@@ -297,7 +297,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
         _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
         if (_listShade is not null) _listShade.Visible = _operation!.IsOpen;
-        _pausedTitle.Modulate = Colors.White.Lerp(MenuStyle.Ink, views.Share);
+        _pausedTitle.Outline = 0.85f * views.Share;
     }
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)

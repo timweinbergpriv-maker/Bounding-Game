@@ -20,6 +20,8 @@ public sealed class MeshSketch
 
     public ArrayMesh Build(Material material)
     {
+        // Nothing drawn gives a mesh without a surface: Godot reports empty arrays as an error.
+        if (!HasShapes) return new ArrayMesh();
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
