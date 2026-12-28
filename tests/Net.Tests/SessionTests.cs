@@ -111,6 +111,25 @@ public class SessionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_direct_order_of_the_client_reaches_the_host()
+    {
+        using var table = new Table();
+        var client = table.Join();
+        table.Run(1);
+        var squad = table.SquadsOf(1)[..1];
+
+        client.Send(new ActCommand(squad, Deed.Smoke, new Vector2(150, 100)));
+        client.Send(new ActCommand(table.SquadsOf(0)[..1], Deed.Smoke, new Vector2(50, 100)));
+        table.Run(1);
+
+        var executed = Assert.Single(table.Host.Simulation.TakeReplay().Commands);
+        Assert.Equal(1, executed.Player);
+        var act = Assert.IsType<ActCommand>(executed.Command);
+        Assert.Equal(squad, act.SquadIds);
+        Assert.Equal((Deed.Smoke, new Vector2(150, 100)), (act.Deed, act.Target));
+    }
+
+    [Fact]
     public void Over_a_bad_line_nothing_is_lost_and_the_picture_runs_evenly()
     {
         // 150 ms there and back, packets up to 30 ms late, one in twenty lost, and packets so

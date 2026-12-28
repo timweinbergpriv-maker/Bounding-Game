@@ -4,10 +4,20 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The card at the target: how the squads carry out this one order.</summary>
+/// <summary>The card at the target: deeds that a squad does there at once, and how it moves there.</summary>
 public partial class OrderCard : PanelContainer
 {
     private const float DistanceToTarget = 28;
+
+    /// <summary>In the order of the keys 1 to 5.</summary>
+    private static readonly (string Name, Deed Deed)[] Deeds =
+    [
+        ("Niederhalten", Deed.Suppress),
+        ("Rauch", Deed.Smoke),
+        ("Sturm", Deed.Storm),
+        ("Bergen", Deed.Recover),
+        ("Lösen", Deed.BreakAway),
+    ];
 
     private readonly VBoxContainer _rows = new();
     private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.FaintLight);
@@ -15,7 +25,8 @@ public partial class OrderCard : PanelContainer
     private Setting _freedom = null!;
     private Setting _fireRule = null!;
     private Setting _formation = null!;
-    private Action<Order>? _give;
+    private Action<Command>? _send;
+    private int[] _squads = [];
     private System.Numerics.Vector2 _target;
 
     public OrderCard()
@@ -38,10 +49,10 @@ public partial class OrderCard : PanelContainer
     public bool IsOpen => Visible;
 
     /// <summary>Opens the card next to a point of the screen, filled with the player's defaults.</summary>
-    public void Open(Vector2 screen, System.Numerics.Vector2 target, string title, Formation formation, Action<Order> give)
+    public void Open(Vector2 screen, System.Numerics.Vector2 target, int[] squads, Formation formation, Action<Command> send)
     {
-        (_target, _give) = (target, give);
-        _title.Text = title;
+        (_target, _squads, _send) = (target, squads, send);
+        _title.Text = squads.Length == 1 ? "Befehl für einen Trupp" : $"Befehl für {squads.Length} Trupps";
         _approach = GameSettings.OrderApproach.Copy();
         _freedom = GameSettings.OrderFreedom.Copy();
         _fireRule = GameSettings.OrderFireRule.Copy();
@@ -52,6 +63,7 @@ public partial class OrderCard : PanelContainer
             _rows.RemoveChild(row);
             row.QueueFree();
         }
+        AddDeeds();
         foreach (var setting in new[] { _approach, _freedom, _fireRule, _formation }) AddRow(setting);
         AddButtons();
 
@@ -66,31 +78,50 @@ public partial class OrderCard : PanelContainer
     public void Close()
     {
         Visible = false;
-        _give = null;
+        _send = null;
     }
 
     public override void _Input(InputEvent input)
     {
         if (!Visible) return;
         if (input.IsActionPressed("ui_cancel")) Close();
-        else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Give();
+        else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
+        else if (input is InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, PhysicalKeycode: >= Key.Key1 and <= Key.Key5 } key)
+            Send(Deeds[(int)(key.PhysicalKeycode - Key.Key1)].Deed);
         else return;
         GetViewport().SetInputAsHandled();
     }
 
-    private void Give()
+    private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target));
+
+    private void Move() => Send(new MoveCommand(_squads, new Order(_target, null,
+        _formation.Pick(Formation.Wedge, Formation.Line, Formation.Column),
+        ApproachOf(_approach), FreedomOf(_freedom), FireRuleOf(_fireRule))));
+
+    private void Send(Command command)
     {
-        var give = _give;
+        var send = _send;
         Close();
-        give?.Invoke(new Order(_target, null,
-            _formation.Pick(Formation.Wedge, Formation.Line, Formation.Column),
-            ApproachOf(_approach), FreedomOf(_freedom), FireRuleOf(_fireRule)));
+        send?.Invoke(command);
     }
 
     public static Approach ApproachOf(Setting setting) => setting.Pick(Approach.Fast, Approach.Careful, Approach.Stealthy);
     public static Freedom FreedomOf(Setting setting) => setting.Pick(Freedom.Tight, Freedom.Normal, Freedom.Free);
     public static FireRule FireRuleOf(Setting setting) =>
         setting.Pick(FireRule.Free, FireRule.OnSight, FireRule.ReturnFire, FireRule.Hold);
+
+    private void AddDeeds()
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 20);
+        for (var i = 0; i < Deeds.Length; i++)
+        {
+            var (name, deed) = Deeds[i];
+            row.AddChild(new ChoiceEntry($"{i + 1} {name}", 16, () => Send(deed), isLight: true, isAction: true));
+        }
+        _rows.AddChild(WithoutFocus(row));
+        _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
+    }
 
     private void AddRow(Setting setting)
     {
@@ -108,19 +139,19 @@ public partial class OrderCard : PanelContainer
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 30);
         row.AddChild(new ChoiceEntry("Abbrechen", 16, Close, isLight: true));
-        var give = new Button { Text = "Befehl geben", MouseDefaultCursorShape = CursorShape.PointingHand };
+        var move = new Button { Text = "Vorrücken", MouseDefaultCursorShape = CursorShape.PointingHand };
         foreach (var (state, color) in new[] { ("normal", MenuStyle.Light), ("hover", MenuStyle.Paper), ("pressed", MenuStyle.FaintLight) })
         {
-            give.AddThemeStyleboxOverride(state, new StyleBoxFlat
+            move.AddThemeStyleboxOverride(state, new StyleBoxFlat
             {
                 BgColor = color, ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 6, ContentMarginBottom = 6,
             });
         }
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" }) give.AddThemeColorOverride(state, MenuStyle.Ink);
-        give.AddThemeFontOverride("font", MenuStyle.Bold);
-        give.AddThemeFontSizeOverride("font_size", 16);
-        give.Pressed += Give;
-        row.AddChild(give);
+        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" }) move.AddThemeColorOverride(state, MenuStyle.Ink);
+        move.AddThemeFontOverride("font", MenuStyle.Bold);
+        move.AddThemeFontSizeOverride("font_size", 16);
+        move.Pressed += Move;
+        row.AddChild(move);
         _rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
         _rows.AddChild(WithoutFocus(row));
     }
