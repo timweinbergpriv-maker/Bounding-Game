@@ -116,6 +116,72 @@ public class GoalTests(ITestOutputHelper output)
         Assert.True(StateSchema.Match.Problems.Count == 0, string.Join('\n', StateSchema.Match.Problems));
     }
 
+    private static readonly Vector2 Behind = new(210, 185);
+
+    /// <summary>
+    /// The straight way to the flag leads across a field that a machine gun on a rise overlooks
+    /// from 120 m. Beyond a long hedge there is a way it does not see, and the flag lies there too.
+    /// </summary>
+    private static (Simulation Simulation, Squad Squad, Squad Gun) WithWayRound(uint seed, Freedom freedom = Freedom.Normal)
+    {
+        var map = new GameMap(240, 200);
+        map.Fill(0, 160, 240, 1, Terrain.Hedge);
+        // A second hedge hides where the squad starts.
+        map.Fill(10, 125, 50, 1, Terrain.Hedge);
+        map.Fill(110, 23, 20, 1, Terrain.LowWall);
+        var simulation = new Simulation(map, seed);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(30, 140), 0);
+        var gun = simulation.AddSquad(1, SquadType.MachineGun, new(120, 20), MathF.PI / 2);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(Behind, 0, Formation.Line, Freedom: freedom)));
+        return (simulation, squad, gun);
+    }
+
+    [Fact]
+    public void Thrown_back_a_squad_takes_a_way_to_its_goal_that_the_enemy_does_not_see()
+    {
+        int round = 0, roundAndThere = 0, fit = 0, fitAndThere = 0, shown = 0;
+        Parallel.For(1, Runs + 1, seed =>
+        {
+            var (simulation, squad, _) = WithWayRound((uint)seed);
+            bool wentRound = false, isThere = false, isShown = false;
+            Run(simulation, 900, () =>
+            {
+                wentRound |= squad.Tactics.OnBypass;
+                // The plan the player sees leads along the far side of the hedge, like the squad.
+                isShown |= squad.Tactics.OnBypass && squad.Tactics.Plan.Way.Count(corner => corner.Y > 160) >= 2;
+                if (isThere || simulation.World.Tick % Simulation.TicksPerSecond != 0) return;
+                var able = squad.Fit.Where(man => man.Condition.Wound < Wound.Severe).ToList();
+                isThere = able.Count > 0 && able.Count(man => Vector2.Distance(man.Position, Behind) < 20) * 4 >= able.Count * 3;
+            });
+            if (wentRound) Interlocked.Increment(ref round);
+            if (wentRound && isThere) Interlocked.Increment(ref roundAndThere);
+            if (isShown) Interlocked.Increment(ref shown);
+            // The machine gun is never put out here. Whoever has half his men left could get there round it.
+            if (squad.Fit.Count(man => man.Condition.Wound < Wound.Severe) * 2 < squad.Members.Count) return;
+            Interlocked.Increment(ref fit);
+            if (isThere) Interlocked.Increment(ref fitAndThere);
+        });
+        output.WriteLine($"went round {round}, of them arrived {roundAndThere}, half the men left {fit}, of them arrived {fitAndThere}");
+        Assert.True(round >= 10, $"Only {round} squads looked for a way round.");
+        Assert.Equal(round, shown);
+        Assert.True(roundAndThere >= 0.8 * round, $"{roundAndThere} of {round} squads that went round arrived.");
+        Assert.True(fitAndThere >= 0.7 * fit, $"{fitAndThere} of {fit} squads with half their men left arrived.");
+    }
+
+    [Fact]
+    public void Told_to_do_exactly_as_ordered_a_squad_does_not_leave_its_way()
+    {
+        var round = 0;
+        Parallel.For(1, 41, seed =>
+        {
+            var (simulation, squad, _) = WithWayRound((uint)seed, Freedom.Tight);
+            var wentRound = false;
+            Run(simulation, 400, () => wentRound |= squad.Tactics.OnBypass);
+            if (wentRound) Interlocked.Increment(ref round);
+        });
+        Assert.Equal(0, round);
+    }
+
     private static readonly Vector2 Village = new(100, 118);
 
     /// <summary>

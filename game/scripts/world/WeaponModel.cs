@@ -22,6 +22,9 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     /// <summary>Where the rocket sits in the launcher. The meshes below are built with it, so it stands before them.</summary>
     public static readonly Vector3 RocketAt = new(0, 0.085f, 0.42f);
 
+    /// <summary>Where a bomb goes into the mortar.</summary>
+    public static readonly Vector3 MuzzleAt = new(0, 0, 0.78f);
+
     private static readonly Color Canvas = new("565b43");
 
     /// <summary>A short spade with its handle at the origin and its blade along +Z.</summary>
@@ -45,6 +48,65 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
 
     /// <summary>What sticks out of the tube at the front, from the muzzle on.</summary>
     public static Mesh Rocket { get; } = CreateRocket();
+
+    /// <summary>The tube of a light mortar along +Z, with its base plate at the origin and its sight to the left.</summary>
+    public static Mesh Mortar { get; } = CreateMortar();
+
+    /// <summary>Its two legs, from the joint towards -Z.</summary>
+    public static Mesh MortarLegs { get; } = CreateMortarLegs();
+
+    /// <summary>A bomb with its tail at the origin and its nose towards +Z.</summary>
+    public static Mesh Bomb { get; } = CreateBomb();
+
+    /// <summary>The legs lie along the tube, from 0, or stand on the ground, up to 1.</summary>
+    public static Transform3D LegsAt(float open) => new(new Basis(Vector3.Right, Mathf.DegToRad(-46 * open)) * Basis.FromScale(new Vector3(Mathf.Lerp(0.3f, 1, open), 1, 1)), new Vector3(0, -0.055f, 0.52f));
+
+    private static ArrayMesh CreateMortar()
+    {
+        var sketch = new MeshSketch { Paint = new Color("40463a") };
+        sketch.Tube([new(0, 0, 0.02f), new(0, 0, 0.06f), new(0, 0, 0.1f), new(0, 0, 0.75f), new(0, 0, 0.75f), new(0, 0, 0.78f)], [0.03f, 0.045f, 0.036f, 0.036f, 0.043f, 0.043f], 14);
+        sketch.Paint = new Color("161716");
+        sketch.Rod(new(0, 0, 0.77f), new(0, 0, 0.783f), 0.031f, 14);
+        sketch.Paint = Polymer;
+        sketch.Rod(new(0, 0, 0.49f), new(0, 0, 0.55f), 0.048f, 14);
+        sketch.Box(new(0, -0.05f, 0.52f), new(0.05f, 0.04f, 0.05f));
+        sketch.Rod(new(0.02f, 0.02f, 0.52f), new(0.085f, 0.03f, 0.52f), 0.011f);
+        sketch.Rod(new(0.085f, 0.03f, 0.52f), new(0.1f, 0.03f, 0.52f), 0.032f, 12);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0.07f, 0.06f, 0.56f), new(0.07f, 0.06f, 0.67f), 0.017f, 10);
+        sketch.Rod(new(0.02f, 0.02f, 0.6f), new(0.07f, 0.06f, 0.6f), 0.009f);
+        // The plate lies flat on the ground when the tube points up as steeply as it always does.
+        sketch.Paint = new Color("353a30");
+        var up = new Vector3(0, 0.309f, 0.951f);
+        sketch.Rod(-up * 0.02f, up * 0.012f, 0.155f, 16);
+        sketch.Rod(up * 0.01f, up * 0.035f, 0.06f, 12);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.3f));
+    }
+
+    private static ArrayMesh CreateMortarLegs()
+    {
+        var sketch = new MeshSketch { Paint = new Color("40463a") };
+        foreach (var side in new[] { -1, 1 })
+        {
+            Vector3 foot = new(side * 0.21f, 0, -0.55f);
+            sketch.Rod(new(side * 0.015f, 0, 0), foot, 0.012f);
+            sketch.Rod(foot * 0.97f, foot * 1.02f, 0.026f);
+        }
+        sketch.Rod(new(-0.115f, 0, -0.3f), new(0.115f, 0, -0.3f), 0.007f, 6);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.3f));
+    }
+
+    private static ArrayMesh CreateBomb()
+    {
+        var sketch = new MeshSketch { Paint = new Color("5d5c3c") };
+        sketch.Tube([new(0, 0, 0.05f), new(0, 0, 0.09f), new(0, 0, 0.13f), new(0, 0, 0.18f), new(0, 0, 0.24f)], [0.012f, 0.022f, 0.03f, 0.03f, 0.012f], 12);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0, 0), new(0, 0, 0.07f), 0.01f);
+        sketch.Rod(new(0, 0, 0.235f), new(0, 0, 0.262f), 0.01f);
+        sketch.Box(new(0, 0, 0.02f), new(0.056f, 0.004f, 0.04f));
+        sketch.Box(new(0, 0, 0.02f), new(0.004f, 0.056f, 0.04f));
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
 
     private static ArrayMesh CreateLauncher()
     {
@@ -146,42 +208,53 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     {
         var material = WorldMaterials.Surface(0.15f, 0.3f, 0.5f);
         MeshSketch whole = new(), bare = new(), magazine = new();
-        DrawRifle(whole);
-        if (isLong) DrawLongBarrel(whole);
+        DrawRifle(whole, isLong);
         DrawMagazine(whole);
-        DrawRifle(bare);
-        if (isLong) DrawLongBarrel(bare);
+        DrawRifle(bare, isLong);
         DrawMagazine(magazine);
         return new WeaponModel(whole.Build(material),
             new WeaponGrip(PistolGrip, new(new(0.055f, -0.015f, 0.2f), new(-0.5f, 0.1f, 0.85f), new(0.35f, 0.9f, 0.1f))),
             new(0, 0.05f, isLong ? 0.86f : 0.62f), bare.Build(material), magazine.Build(material));
     }
 
-    /// <summary>What a marksman has more than the others: a long barrel and a large scope.</summary>
-    private static void DrawLongBarrel(MeshSketch sketch)
+    /// <summary>What a marksman has instead of the small sight: a long barrel, a large scope in two rings, a rest for the cheek and two legs folded under the front.</summary>
+    private static void DrawMarksmanParts(MeshSketch sketch)
     {
-        sketch.Paint = Steel;
-        sketch.Rod(new(0, 0.05f, 0.57f), new(0, 0.05f, 0.8f), 0.012f);
-        sketch.Rod(new(0, 0.05f, 0.78f), new(0, 0.05f, 0.85f), 0.017f, 10);
-        sketch.Rod(new(0, 0.125f, -0.08f), new(0, 0.125f, 0.2f), 0.018f, 10);
-        sketch.Rod(new(0, 0.125f, 0.16f), new(0, 0.125f, 0.26f), 0.03f, 10);
+        sketch.Rod(new(0, 0.05f, 0.4f), new(0, 0.05f, 0.8f), 0.012f);
+        sketch.Rod(new(0, 0.05f, 0.78f), new(0, 0.05f, 0.86f), 0.017f, 10);
+        sketch.Tube([new(0, 0.132f, -0.09f), new(0, 0.132f, -0.04f), new(0, 0.132f, -0.02f), new(0, 0.132f, 0.13f), new(0, 0.132f, 0.17f), new(0, 0.132f, 0.25f)], [0.021f, 0.021f, 0.015f, 0.015f, 0.027f, 0.028f], 12);
+        sketch.Rod(new(0, 0.132f, 0.055f), new(0, 0.162f, 0.055f), 0.011f);
+        sketch.Rod(new(0, 0.132f, 0.055f), new(-0.03f, 0.132f, 0.055f), 0.011f);
+        foreach (var along in new[] { 0.005f, 0.105f }) sketch.Box(new(0, 0.108f, along), new(0.026f, 0.05f, 0.022f));
+        foreach (var side in new[] { -1, 1 })
+        {
+            sketch.Rod(new(side * 0.02f, 0.012f, 0.39f), new(side * 0.024f, 0.008f, 0.2f), 0.007f, 6);
+            sketch.Rod(new(side * 0.024f, 0.008f, 0.215f), new(side * 0.024f, 0.008f, 0.19f), 0.011f, 6);
+        }
+        sketch.Paint = Polymer;
+        sketch.Box(new(0, 0.083f, -0.21f), new(0.03f, 0.026f, 0.11f));
     }
 
-    private static void DrawRifle(MeshSketch sketch)
+    private static void DrawRifle(MeshSketch sketch, bool isLong)
     {
         sketch.Paint = Polymer;
         sketch.Beam(new(0, 0, 0), new(0, -0.105f, -0.045f), 0.03f, 0.045f);
         sketch.Paint = Steel;
         sketch.Box(new(0, 0.035f, 0.045f), new(0.042f, 0.065f, 0.25f));
         sketch.Rod(new(0, 0.045f, -0.08f), new(0, 0.045f, -0.27f), 0.015f);
-        sketch.Rod(new(0, 0.05f, 0.4f), new(0, 0.05f, 0.57f), 0.0095f);
-        sketch.Rod(new(0, 0.05f, 0.55f), new(0, 0.05f, 0.61f), 0.014f);
         sketch.Paint = Polymer;
         sketch.Box(new(0, 0.025f, -0.225f), new(0.034f, 0.095f, 0.15f));
         sketch.Box(new(0, 0.005f, -0.3f), new(0.036f, 0.135f, 0.022f));
         sketch.Box(new(0, 0.048f, 0.285f), new(0.046f, 0.056f, 0.24f));
         sketch.Paint = Steel;
         sketch.Box(new(0, 0.079f, 0.16f), new(0.02f, 0.012f, 0.46f));
+        if (isLong)
+        {
+            DrawMarksmanParts(sketch);
+            return;
+        }
+        sketch.Rod(new(0, 0.05f, 0.4f), new(0, 0.05f, 0.57f), 0.0095f);
+        sketch.Rod(new(0, 0.05f, 0.55f), new(0, 0.05f, 0.61f), 0.014f);
         sketch.Rod(new(0, 0.12f, -0.01f), new(0, 0.12f, 0.12f), 0.021f, 10);
         sketch.Box(new(0, 0.095f, 0.055f), new(0.022f, 0.03f, 0.05f));
         sketch.Box(new(0, 0.1f, 0.385f), new(0.008f, 0.04f, 0.012f));

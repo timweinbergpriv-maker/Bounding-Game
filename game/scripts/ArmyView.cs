@@ -275,6 +275,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
+            if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }
     }
 

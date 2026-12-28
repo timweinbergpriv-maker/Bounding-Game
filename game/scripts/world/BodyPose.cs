@@ -13,10 +13,11 @@ public enum Tool : byte
     Controller,
     Antenna,
     Launcher,
+    Mortar,
 }
 
-/// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
-public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 Thumb, float Share = 1);
+/// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it. IsOnTool: seen from what he works with, not from the chest.</summary>
+public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 Thumb, float Share = 1, bool IsOnTool = false);
 
 /// <summary>
 /// The posture of a soldier in metres: X to his left, Y up from the ground, Z forward. The weapon
@@ -51,7 +52,14 @@ public readonly record struct BodyPose
     public Vector3 ToolAt { get; init; }
     public Quaternion ToolTurn { get; init; }
 
-    /// <summary>Set while there is a rocket with the launcher: how far it is from its place in the tube, seen from the launcher.</summary>
+    /// <summary>What he works with stands so far, from 0 to 1, on the ground at this place, seen from his feet, and no longer in his hands.</summary>
+    public float ToolStands { get; init; }
+    public Transform3D ToolGround { get; init; }
+
+    /// <summary>How far the legs of the mortar are folded out.</summary>
+    public float ToolLegs { get; init; }
+
+    /// <summary>Set while there is a rocket with the launcher or a bomb with the mortar: how far it is from its place at the muzzle, seen from the tube.</summary>
     public Vector3? Rocket { get; init; }
 
     private const float Ankle = 0.1f;
@@ -504,6 +512,101 @@ public readonly record struct BodyPose
         HandHold Held(HandHold hold) => new(at + inChest * hold.Wrist, inChest * hold.Fingers, inChest * hold.Thumb);
     }
 
+    /// <summary>How the folded mortar hangs on his back, seen from the chest.</summary>
+    public static readonly Transform3D SlungMortar = new(SlungLauncher.Basis, new Vector3(0.2f, -0.215f, -0.5f));
+
+    /// <summary>From this moment of setting it up on, the mortar is on the ground.</summary>
+    public const float MortarStands = 0.34f;
+
+    /// <summary>Where the mortar stands in front of him, seen from his feet.</summary>
+    private static readonly Transform3D StandingMortar = new(new Basis(Turned(-72)), new Vector3(-0.11f, 0.04f, 0.43f));
+
+    private static BodyPose AtMortar => KneelingAim with
+    {
+        Hips = Turned(12, -8),
+        Chest = Turned(26, -8),
+        Head = Turned(30, -4),
+        WeaponAt = OnBack,
+        Weapon = Turned(26, -8) * SlungAcross,
+        LeftElbow = new(0.8f, -0.7f, -0.1f),
+        RightElbow = new(-0.8f, -0.7f, -0.1f),
+        Tool = Tool.Mortar,
+        ToolTurn = Quaternion.Identity,
+        ToolGround = StandingMortar,
+    };
+
+    private static readonly HandHold TubeRight = new(new(-0.07f, 0.06f, 0.56f), new(0.5f, -0.75f, 0.2f), new(0.3f, 0.2f, 1), 1, true);
+    private static readonly HandHold TubeLeft = new(new(0.07f, 0.06f, 0.42f), new(-0.5f, -0.75f, 0.2f), new(-0.3f, 0.2f, 1), 1, true);
+
+    /// <summary>A hand somewhere near the standing mortar, seen from his feet.</summary>
+    private static HandHold Near(Vector3 wrist, Vector3 fingers, Vector3 thumb)
+    {
+        var back = StandingMortar.AffineInverse();
+        return new HandHold(back * wrist, back.Basis * fingers, back.Basis * thumb, 1, true);
+    }
+
+    /// <summary>One moment of setting up a mortar: from the back to the ground, pressed down, the legs out, then he looks through the sight and turns the wheel.</summary>
+    public static BodyPose SettingUpMortar(float share)
+    {
+        var swung = Mathf.SmoothStep(0.05f, MortarStands - 0.03f, share);
+        var pressed = Mathf.SmoothStep(MortarStands, 0.4f, share) * (1 - Mathf.SmoothStep(0.46f, 0.54f, share));
+        var aims = Mathf.SmoothStep(0.64f, 0.74f, share);
+        var turning = Mathf.Sin(share * 60) * aims * (1 - Mathf.SmoothStep(0.94f, 1, share));
+        var chest = Turned(8, -14).Slerp(AtMortar.Chest * Turned(9 * pressed + 5 * aims), swung);
+        var wheel = new HandHold(new(0.1f, 0.07f, 0.5f + 0.015f * turning), new Vector3(-0.6f, -0.6f, 0.4f * turning), new(-0.3f, 0.2f, 1), 1, true);
+        var knee = Near(new(0.2f, 0.62f, 0.3f), new(0, -0.5f, 1), new(-1, 0.2f, 0));
+        return AtMortar with
+        {
+            Chest = chest,
+            Weapon = chest * SlungAcross,
+            Head = Turned(10, -4).Slerp(AtMortar.Head * Turned(4 * pressed + 6 * aims, 0, 7 * aims), swung),
+            ToolAt = SlungMortar.Origin + new Vector3(-0.14f, 0.34f, 0) * Mathf.Sin(swung * Mathf.Pi),
+            ToolTurn = chest * SlungMortar.Basis.GetRotationQuaternion(),
+            ToolStands = swung,
+            ToolLegs = Mathf.SmoothStep(0.46f, 0.6f, share),
+            RightHandFree = TubeRight,
+            LeftHandFree = share < 0.5f ? Blend(knee, TubeLeft, Mathf.SmoothStep(0.2f, MortarStands, share)) : Blend(TubeLeft, wheel, aims),
+        };
+    }
+
+    /// <summary>One moment between two bombs: he lets one go into the tube, holds his ears, takes the next from the bag at his hip and holds it over the muzzle.</summary>
+    public static BodyPose DroppingBombs(float share)
+    {
+        var ducks = Mathf.SmoothStep(0.03f, 0.1f, share) * (1 - Mathf.SmoothStep(0.26f, 0.36f, share));
+        var reaches = Mathf.SmoothStep(0.3f, 0.42f, share) * (1 - Mathf.SmoothStep(0.5f, 0.64f, share));
+        var chest = AtMortar.Chest * Turned(12 * ducks - 4 * reaches, -10 * reaches);
+        var above = new Vector3(0, 0, 0.05f);
+        var bag = StandingMortar.AffineInverse() * new Vector3(-0.32f, 0.42f, 0.1f) - WeaponModel.MuzzleAt;
+        Vector3? bomb = share switch
+        {
+            < 0.06f => above.Lerp(new(0, 0, -0.3f), share / 0.06f * share / 0.06f),
+            < 0.46f => null,
+            _ => bag.Lerp(above + new Vector3(0, 0.05f, 0.06f), Mathf.SmoothStep(0.48f, 0.74f, share)).Lerp(above, Mathf.SmoothStep(0.74f, 0.86f, share)),
+        };
+        var over = HandAt(above);
+        var ear = Near(new(-0.18f, 0.94f, 0.22f), new(0.2f, 1, 0.1f), new(0, 0.1f, 1));
+        var otherEar = Near(new(0.1f, 0.94f, 0.24f), new(-0.2f, 1, 0.1f), new(0, 0.1f, 1));
+        var hand = share switch
+        {
+            < 0.28f => Blend(over, ear, Mathf.SmoothStep(0.05f, 0.13f, share)),
+            < 0.46f => Blend(ear, HandAt(bag), Mathf.SmoothStep(0.29f, 0.43f, share)),
+            _ => HandAt(bomb!.Value),
+        };
+        return AtMortar with
+        {
+            Chest = chest,
+            Weapon = chest * SlungAcross,
+            Head = AtMortar.Head * Turned(14 * ducks, -30 * reaches),
+            ToolStands = 1,
+            ToolLegs = 1,
+            Rocket = bomb,
+            RightHandFree = hand,
+            LeftHandFree = Blend(TubeLeft, otherEar, Mathf.SmoothStep(0.05f, 0.13f, share) * (1 - Mathf.SmoothStep(0.28f, 0.4f, share))),
+        };
+
+        static HandHold HandAt(Vector3 bomb) => new(WeaponModel.MuzzleAt + bomb + new Vector3(-0.05f, 0.09f, 0.08f), new(0.35f, -0.9f, 0.1f), new(0.4f, 0, 0.9f), 1, true);
+    }
+
     /// <summary>On one knee with both hands free, the weapon on his back.</summary>
     private static BodyPose Unarmed(Quaternion chest) => KneelingAim with
     {
@@ -812,13 +915,16 @@ public readonly record struct BodyPose
         HasMagazineInHand = share < 0.5f ? a.HasMagazineInHand : b.HasMagazineInHand,
         Tool = share < 0.5f ? a.Tool : b.Tool,
         ToolAt = a.Tool == Tool.None ? b.ToolAt : b.Tool == Tool.None ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
+        ToolStands = a.Tool == Tool.None ? b.ToolStands : b.Tool == Tool.None ? a.ToolStands : Mathf.Lerp(a.ToolStands, b.ToolStands, share),
+        ToolGround = share < 0.5f && a.Tool != Tool.None || b.Tool == Tool.None ? a.ToolGround : b.ToolGround,
+        ToolLegs = Mathf.Lerp(a.Tool == Tool.None ? b.ToolLegs : a.ToolLegs, b.Tool == Tool.None ? a.ToolLegs : b.ToolLegs, share),
         Rocket = a.Rocket is { } old && b.Rocket is { } next ? old.Lerp(next, share) : share < 0.5f ? a.Rocket : b.Rocket,
         ToolTurn = a.Tool == Tool.None ? b.ToolTurn : b.Tool == Tool.None ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
     };
 
     private static HandHold? Blend(HandHold? a, HandHold? b, float share) => (a, b) switch
     {
-        ({ } old, { } next) => new HandHold(old.Wrist.Lerp(next.Wrist, share), old.Fingers.Lerp(next.Fingers, share), old.Thumb.Lerp(next.Thumb, share), Mathf.Lerp(old.Share, next.Share, share)),
+        ({ } old, { } next) => new HandHold(old.Wrist.Lerp(next.Wrist, share), old.Fingers.Lerp(next.Fingers, share), old.Thumb.Lerp(next.Thumb, share), Mathf.Lerp(old.Share, next.Share, share), share < 0.5f ? old.IsOnTool : next.IsOnTool),
         ({ } old, null) => old with { Share = old.Share * (1 - share) },
         (null, { } next) => next with { Share = next.Share * share },
         _ => null,
