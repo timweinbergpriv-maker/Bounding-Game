@@ -95,6 +95,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var bearing = bearings.GetValueOrDefault(now.Id);
             // On a stretcher he is as high as those hold it who carry him.
             var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + (bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0);
+            view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
+            if (now.Details is { Action: ActionKind.Dig }) view.StacksSandbags = IsBySandbags(now.Position);
             view.Show(place, facing, shown, lift, (float)delta, PauseAt(place), bearing.Bearing);
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
@@ -124,6 +126,16 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             }
         }
         return bearings;
+    }
+
+    /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
+    public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+
+    /// <summary>The piece of work closest to him is a wall of sandbags that is not finished yet.</summary>
+    private bool IsBySandbags(SimVector position)
+    {
+        var works = session.Current.Works.Where(work => work.Progress < 1).ToArray();
+        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind == WorkKind.Sandbags;
     }
 
     private void Gather(float seconds)
