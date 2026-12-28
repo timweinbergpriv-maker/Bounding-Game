@@ -83,11 +83,16 @@ internal sealed class Destruction(World world)
                 var distance = Vector2.Distance(middle, place);
                 if (distance >= charge.Radius) continue;
                 var house = HouseNumber(x, z);
-                // The buildings of a base belong to the operation, which has no damage for them yet.
-                if (house < 0 && world.Map[x, z] == Terrain.Building) continue;
                 var share = 1 - distance / charge.Radius;
                 var force = charge.Power * share * share * (IsSheltered(centre, middle, distance) ? ShelteredShare : 1);
 
+                if (house < 0 && world.Map[x, z] == Terrain.Building)
+                {
+                    // The buildings of a base wear down by the rules of the operation. As with the
+                    // houses only the outer walls count, though here the map is solid behind them.
+                    if (IsOuter(x, z)) world.Operation?.Hit(x, z, force);
+                    continue;
+                }
                 if (house >= 0) strain[house] = strain.GetValueOrDefault(house) + force;
                 // A house that cannot be entered has no single walls to break.
                 if (house >= 0 && !world.Map.Buildings[house].IsEnterable) continue;
@@ -98,6 +103,7 @@ internal sealed class Destruction(World world)
         }
         var hit = HouseNumber((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y));
         if (hit >= 0) strain[hit] = strain.GetValueOrDefault(hit) + charge.Power * InsideFactor;
+        else world.Operation?.Hit((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y), charge.Power * InsideFactor);
 
         foreach (var cell in broken) Break(cell);
         foreach (var (number, force) in strain) Strain(number, force);
@@ -168,6 +174,10 @@ internal sealed class Destruction(World world)
         // The line ends where it enters the cell itself, at most a diagonal before its middle.
         return Trace.Reach(world.Map, centre + Vector3.UnitY * 0.3f, target, () => true) * distance < distance - 0.8f;
     }
+
+    private bool IsOuter(int x, int z) =>
+        world.Map[x - 1, z] != Terrain.Building || world.Map[x + 1, z] != Terrain.Building
+        || world.Map[x, z - 1] != Terrain.Building || world.Map[x, z + 1] != Terrain.Building;
 
     /// <summary>The place in the list of the house that stands on the cell, or -1.</summary>
     private int HouseNumber(int x, int z) =>

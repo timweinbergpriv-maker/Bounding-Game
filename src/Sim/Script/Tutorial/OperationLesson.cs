@@ -1,0 +1,80 @@
+using System.Numerics;
+using static Bounding.Sim.Tutorial;
+
+namespace Bounding.Sim;
+
+/// <summary>What an operation adds to the fighting: buildings, new squads, places to take, supply by road and how to win.</summary>
+internal static class OperationLesson
+{
+    private const string Raiders = "Straße";
+
+    private static readonly Vector2 Road = new(62, 68);
+
+    public static Scenario Create() => new("tutorial_operation", "Operation",
+        "Aufbauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.",
+        PracticeGround.CreateWithRoadside, stage => stage.BeginOperation(Alfa, Bravo),
+        [
+            new Step("op_base", "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. "
+                + "Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. "
+                + "Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.")
+            {
+                Marks = stage => [new Mark(stage.Base, 8, "Stützpunkt")],
+                PointsAt = ScreenPart.Operation,
+            },
+
+            new Step("op_build", "Neue Schützen kommen aus einer Baracke, und die bauen deine Pioniere. Drück {key:build}, nimm „Baracke“ "
+                + "und klick auf einen freien Platz neben dem Stützpunkt. Die Pioniere gehen dann von selbst hin.",
+                new Goal("Einen Platz für die Baracke wählen", stage => stage.HasBegun(StructureKind.Barracks)))
+            {
+                PointsAt = ScreenPart.Operation,
+                Hint = "Mit {key:turn_building} drehst du das Gebäude. Auf Straßen, zwischen Bäumen und am Hang ist kein Platz.",
+            },
+
+            new Step("op_take", "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. "
+                + "Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke.",
+                new Goal("Den Hof einnehmen", stage => stage.Holds(PracticeGround.Roadside)))
+            {
+                Marks = _ => [new Mark(PracticeGround.Roadside, Balance.Default.Operation.SiteRadius[SiteKind.Farm], "Hof")],
+                HintAfter = 60,
+                Hint = "Je mehr Soldaten im Ring stehen, desto schneller geht es.",
+            },
+
+            new Step("op_recruit", "Gebaut wird nur, solange Pioniere an der Baustelle stehen und niemand auf sie schießt. "
+                + "Sobald die Baracke fertig ist, drück {key:recruit} und fordere Schützen an.",
+                new Goal("Warten, bis die Baracke steht", stage => stage.HasBuilt(StructureKind.Barracks)),
+                new Goal("Einen neuen Trupp Schützen bekommen", stage => stage.Squads.Count(squad => squad.Type == SquadType.Rifle) > 1))
+            {
+                PointsAt = ScreenPart.Operation,
+                HintAfter = 45,
+                Hint = "Hast du die Pioniere weggeschickt? Ein Rechtsklick auf die Baustelle bringt sie wieder an die Arbeit.",
+            },
+
+            new Step("op_trucks", "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. "
+                + "Er zählt erst, wenn sie am Stützpunkt ankommen. Steht der Gegner an der Straße, kommen sie nicht durch, "
+                + "und er kann ihre Ladung erbeuten. Umgekehrt kannst du das auch."),
+
+            new Step("op_road", "Genau das passiert jetzt: Ein gegnerischer Trupp will die Straße zwischen Hof und Stützpunkt sperren. "
+                + "Schalte ihn aus, damit die Lastwagen weiter fahren können.",
+                new Goal("Den Gegner an der Straße ausschalten", stage => stage.IsOut(Raiders)))
+            {
+                Begin = stage =>
+                {
+                    // Out of the wood, so that nobody sees them appear.
+                    stage.Add(Raiders, Enemy, SquadType.Rifle, new Vector2(70, 26), MathF.PI / 2);
+                    stage.Order(Raiders, new Order(Road, MathF.PI / 2, Formation.Line, Freedom: Freedom.Tight));
+                },
+                Marks = _ => [new Mark(Road, 8, "Straße")],
+                HintAfter = 60,
+                Hint = "Greif von zwei Seiten an: mit den Schützen am Hof und mit den neuen aus der Baracke.",
+            },
+
+            new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
+                + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
+            {
+                PointsAt = ScreenPart.Operation,
+            },
+        ])
+        {
+            WhenWon = "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
+        };
+}
