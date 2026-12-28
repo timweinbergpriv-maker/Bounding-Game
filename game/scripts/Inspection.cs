@@ -114,6 +114,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
+        if (wishes.TryGetValue("--poses", out var moment)) ShowPoses(focus, moment);
         if (wishes.ContainsKey("--burst"))
         {
             float[] ages = [0.03f, 0.25f, 0.8f, 2.2f];
@@ -148,6 +149,32 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             if (wishes.ContainsKey("--after")) Engine.TimeScale = 10;
             var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < pause; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        }
+    }
+
+    /// <summary>Six moments of one movement side by side.</summary>
+    private void ShowPoses(Vector3 focus, string name)
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var share = i / 5f;
+            var rig = new SoldierRig(WeaponModel.Rifle, WorldMaterials.Uniform(new Color("54553f")));
+            GetParent().AddChild(rig);
+            rig.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 2.5f) * 1.5f }).ToSim());
+            rig.RotationDegrees = new Vector3(0, 60, 0);
+            rig.Take(name switch
+            {
+                "reload" => BodyPose.Reloading(BodyPose.KneelingAim, 0.05f + share * 0.8f, false),
+                "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
+                "dig" => BodyPose.Digging(share * 0.85f),
+                "aid" => BodyPose.SelfAid(share),
+                "fall" => share < 0.5f ? BodyPose.Blend(BodyPose.Aim, BodyPose.Buckling(false), share * 2) : BodyPose.Blend(BodyPose.Buckling(false), BodyPose.FallenOnFace, share * 2 - 1),
+                "fallback" => share < 0.5f ? BodyPose.Blend(BodyPose.Aim, BodyPose.Buckling(true), share * 2) : BodyPose.Blend(BodyPose.Buckling(true), BodyPose.FallenOnBack, share * 2 - 1),
+                "dive" => share < 0.5f ? BodyPose.Blend(BodyPose.Moving(0.1f, true), BodyPose.Diving, share * 2) : BodyPose.Blend(BodyPose.Diving, BodyPose.ProneAim, share * 2 - 1),
+                "vault" => BodyPose.Vaulting(share),
+                "throw" => BodyPose.Throwing(share),
+                _ => BodyPose.Resting,
+            });
         }
     }
 

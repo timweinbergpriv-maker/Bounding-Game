@@ -21,7 +21,12 @@ public partial class SoldierRig : Node3D
     private readonly Limb _leftLeg, _rightLeg, _leftArm, _rightArm;
     private readonly Transform3D[] _rest;
     private readonly Transform3D[] _now;
+    private readonly WeaponModel _model3D;
     private readonly WeaponGrip _grip;
+    private readonly MeshInstance3D _weaponMesh;
+    // Only made for a man who needs them.
+    private MeshInstance3D? _magazine;
+    private MeshInstance3D? _spade;
 
     /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
     private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
@@ -38,8 +43,9 @@ public partial class SoldierRig : Node3D
             if (uniform is not null) ((MeshInstance3D)node).MaterialOverride = uniform;
         _skeleton.AddChild(_weapon);
         _skeleton.AddChild(_back);
-        _weapon.AddChild(new MeshInstance3D { Mesh = weapon.Mesh });
-        _grip = weapon.Grip;
+        _weaponMesh = new MeshInstance3D { Mesh = weapon.Mesh };
+        _weapon.AddChild(_weaponMesh);
+        (_model3D, _grip) = (weapon, weapon.Grip);
 
         _rest = new Transform3D[_skeleton.GetBoneCount()];
         _now = new Transform3D[_rest.Length];
@@ -84,14 +90,36 @@ public partial class SoldierRig : Node3D
         _weapon.Transform = weapon;
         Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, chest, pose.RightElbow);
         Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, chest, pose.LeftElbow);
+        ShowMagazine(pose.HasMagazineInHand && _model3D.Magazine is not null, weapon.Basis);
+        if (pose.HasSpade && _spade is null) _skeleton.AddChild(_spade = new MeshInstance3D { Mesh = WeaponModel.Spade });
+        if (_spade is null) return;
+        _spade.Visible = pose.HasSpade;
+        if (pose.HasSpade) _spade.Transform = new Transform3D(new Basis(pose.Spade), chest * pose.SpadeAt);
+    }
+
+    private void ShowMagazine(bool isInHand, Basis turn)
+    {
+        if (isInHand && _magazine is null) _skeleton.AddChild(_magazine = new MeshInstance3D { Mesh = _model3D.Magazine });
+        if (_magazine is null) return;
+        _weaponMesh.Mesh = isInHand ? _model3D.Bare : _model3D.Mesh;
+        _magazine.Visible = isInHand;
+        if (!isInHand) return;
+        var palm = _now[_leftArm.End].Origin.Lerp(_now[_leftArm.End] * (_rest[_leftArm.End].AffineInverse() * _rest[_leftArm.Tip].Origin), 0.6f);
+        _magazine.Transform = new Transform3D(turn, palm - turn * WeaponModel.MagazineAt);
     }
 
     /// <summary>Puts a hand on the weapon, or where the pose wants it when it is free.</summary>
     private void Hold(Limb arm, in Transform3D weapon, HandHold hold, HandHold? free, in Transform3D chest, Vector3 elbow)
     {
-        var (frame, at) = free is { } own ? (chest, own) : (weapon, hold);
-        Bend(arm, frame * at.Wrist, elbow, Vector3.Back);
-        var wanted = Frame(frame.Basis * at.Fingers, frame.Basis * at.Thumb);
+        var (wrist, fingers, thumb) = (weapon * hold.Wrist, weapon.Basis * hold.Fingers, weapon.Basis * hold.Thumb);
+        if (free is { } own)
+        {
+            wrist = wrist.Lerp(chest * own.Wrist, own.Share);
+            fingers = fingers.Normalized().Lerp(chest.Basis * own.Fingers.Normalized(), own.Share);
+            thumb = thumb.Normalized().Lerp(chest.Basis * own.Thumb.Normalized(), own.Share);
+        }
+        Bend(arm, wrist, elbow, Vector3.Back);
+        var wanted = Frame(fingers, thumb);
         var rest = Frame(_rest[arm.Tip].Origin - _rest[arm.End].Origin, Vector3.Back);
         Turn(arm.End, arm.Lower, wanted * rest.Transposed());
     }
