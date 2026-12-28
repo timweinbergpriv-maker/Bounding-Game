@@ -58,7 +58,7 @@ internal sealed class World
 
     /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
     public bool IsSheltered(Vector2 place) =>
-        Map.HouseAt(place) is not null || Map.DugAt((int)place.X, (int)place.Y) >= 0.5f;
+        Map.HouseAt(place) is not null || Map.DugAt((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y)) >= 0.5f;
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)

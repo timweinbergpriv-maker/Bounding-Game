@@ -211,7 +211,7 @@ public sealed class GameMap
     }
 
     /// <summary>How deep the cell has been dug out, in metres.</summary>
-    public float DugAt(int x, int z) => _dug[Index(x, z)];
+    public float DugAt(int x, int z) => Contains(x, z) ? _dug[Index(x, z)] : 0;
 
     /// <summary>Digs a hole or a stretch of trench. The ground of the cell then lies that much lower.</summary>
     public void Dig(int x, int z, float depth)
