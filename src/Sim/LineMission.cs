@@ -7,7 +7,7 @@ namespace Bounding.Sim;
 /// machine guns where they see furthest. Squads that do not fit wait behind the middle and move
 /// up when one in front is spent. With fewer squads the others close the gap.
 /// </summary>
-internal sealed class LineMission(World world, int player, int key) : Mission(world, player, key)
+internal sealed class LineMission(World world, int player, int key) : DrawnMission(world, player, key)
 {
     private const float FrontagePerSquad = 28;
     private const float NarrowestSquad = 6;

@@ -20,7 +20,7 @@ internal enum AttackStage : byte
 /// is on. Shortly before they are there the fire is lifted. An attack that fails is tried again
 /// from another side, and after the third time the squads hold what they have.
 /// </summary>
-internal sealed class AttackPlan(Mission mission, Vector2 objective, float radius)
+internal sealed class AttackPlan(DrawnMission mission, Vector2 objective, float radius)
 {
     private const float ApproachSeconds = 240;
     private const float ApproachSecondsInContact = 90;
@@ -92,8 +92,8 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
             case AttackStage.Approach:
                 if (assault.Count == 0) return GiveUp(fighters);
                 var limit = fighters.Any(assignment => assignment.Squad.IsInCombat) ? ApproachSecondsInContact : ApproachSeconds;
-                var isSupportReady = support.All(Mission.IsInPlace) || Seconds > limit;
-                if (!isSupportReady || !(_goesStraight || assault.All(Mission.IsInPlace) || Seconds > limit))
+                var isSupportReady = support.All(DrawnMission.IsInPlace) || Seconds > limit;
+                if (!isSupportReady || !(_goesStraight || assault.All(DrawnMission.IsInPlace) || Seconds > limit))
                 {
                     if (support.Count == 0 || !isSupportReady) return "Geht in Stellung";
                     // Whoever is in position keeps the enemy's head down while the others close in.
@@ -120,7 +120,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
                 if (assault.Count == 0) return GiveUp(fighters);
                 CoverTheStorm(support, assault, known);
                 var isThere = assault.All(assignment => assignment.Squad.Tactics.Drill != Drill.Assault
-                    && Vector2.Distance(Mission.CentreOf(assignment.Squad), objective) < radius + 12);
+                    && Vector2.Distance(DrawnMission.CentreOf(assignment.Squad), objective) < radius + 12);
                 var isClear = !known.Any(contact => mission.IsFresh(contact) && Vector2.Distance(contact.Position, objective) <= radius + 5);
                 if (isThere && isClear)
                 {
@@ -158,13 +158,13 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         if (_gunsFor != mission.Revision)
         {
             _gunsFor = mission.Revision;
-            var back = Formations.Facing(Mission.Middle(guns) - objective + new Vector2(0.01f, 0));
+            var back = Formations.Facing(DrawnMission.Middle(guns) - objective + new Vector2(0.01f, 0));
             _supportPlace = FindSupportPlace(guns, back);
             _fireAt = objective;
         }
         Order(guns, MissionRole.Support, _supportPlace);
         PlaceAid();
-        if (guns.All(Mission.IsInPlace) && World.Tick - _lastSuppress >= World.Ticks(SuppressAgainSeconds)) Suppress(guns, known);
+        if (guns.All(DrawnMission.IsInPlace) && World.Tick - _lastSuppress >= World.Ticks(SuppressAgainSeconds)) Suppress(guns, known);
     }
 
     /// <summary>Hands out the parts and finds the places to fire and to storm from.</summary>
@@ -175,13 +175,13 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         if (support.Count == 0 && assault.Count > 1)
         {
             // Without a machine gun the squad furthest back keeps the enemy down.
-            var rear = assault.MaxBy(assignment => Vector2.Distance(Mission.CentreOf(assignment.Squad), objective))!;
+            var rear = assault.MaxBy(assignment => Vector2.Distance(DrawnMission.CentreOf(assignment.Squad), objective))!;
             assault.Remove(rear);
             support.Add(rear);
         }
 
-        var back = Formations.Facing(Mission.Middle(fighters) - objective + new Vector2(0.01f, 0));
-        _supportPlace = support.Count > 0 ? FindSupportPlace(support, back) : Mission.Middle(fighters);
+        var back = Formations.Facing(DrawnMission.Middle(fighters) - objective + new Vector2(0.01f, 0));
+        _supportPlace = support.Count > 0 ? FindSupportPlace(support, back) : DrawnMission.Middle(fighters);
         float? supportBearing = support.Count > 0 ? Formations.Facing(_supportPlace - objective) : null;
         _fireAt = objective;
         _hasLifted = false;
@@ -191,7 +191,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         // the enemy the squads rather close in straight away, from where they are.
         var hidden = FindAssaultPlace(assault, Spots(known), back, supportBearing);
         _goesStraight = hidden is null;
-        _assaultPlace = hidden ?? Mission.Middle(assault);
+        _assaultPlace = hidden ?? DrawnMission.Middle(assault);
         if (hidden is { } place)
         {
             _tried.Add(Formations.Facing(place - objective));
@@ -212,11 +212,11 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         var right = Formations.Right(facing);
         // Those who fire lie side by side. Those who wait to storm keep apart: one burst must not catch two squads.
         var (formation, gap) = role == MissionRole.Assault ? (Formation.Wedge, AssaultGap) : (Formation.Line, 0f);
-        var ordered = squads.OrderBy(assignment => Vector2.Dot(Mission.CentreOf(assignment.Squad), right)).ThenBy(assignment => assignment.Squad.Id).ToList();
+        var ordered = squads.OrderBy(assignment => Vector2.Dot(DrawnMission.CentreOf(assignment.Squad), right)).ThenBy(assignment => assignment.Squad.Id).ToList();
         var places = gap > 0
             ? [.. ordered.Select((_, i) => mission.OnMap(place + right * ((i - (ordered.Count - 1) / 2f) * gap)))]
             : Formations.Spread(Formation.Line, ordered.Select(assignment =>
-                new SquadPlace(assignment.Squad.Id, Mission.CentreOf(assignment.Squad), assignment.Squad.Fit.Count())), place, facing)
+                new SquadPlace(assignment.Squad.Id, DrawnMission.CentreOf(assignment.Squad), assignment.Squad.Fit.Count())), place, facing)
                 .Select(spot => spot.Centre).ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
@@ -241,7 +241,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
     /// <summary>A place that overlooks the objective, with cover if there is any, and not far to go.</summary>
     private Vector2 FindSupportPlace(List<Assignment> support, float back)
     {
-        var from = Mission.Middle(support);
+        var from = DrawnMission.Middle(support);
         var here = World.Map.CellOf(support[0].Squad.Leader!.Position);
         var best = Vector2.Distance(from, objective) >= ClosestSupport ? from : mission.OnMap(objective + Formations.Direction(back) * 70);
         var most = float.MinValue;
@@ -271,7 +271,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
     /// </summary>
     private Vector2? FindAssaultPlace(List<Assignment> assault, List<Vector2> spots, float back, float? supportBearing)
     {
-        var from = Mission.Middle(assault);
+        var from = DrawnMission.Middle(assault);
         var here = World.Map.CellOf(assault[0].Squad.Leader!.Position);
         Vector2? best = null;
         var most = float.MinValue;
@@ -288,10 +288,10 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
                 var points = -2.5f * exposure - onTheWay - Vector2.Distance(place, from) / 120 - distance / 200f;
                 if (supportBearing is { } support)
                 {
-                    var apart = MathF.Abs(Mission.Turn(support, bearing));
+                    var apart = MathF.Abs(DrawnMission.Turn(support, bearing));
                     points += apart < float.DegreesToRadians(30) ? -1 : apart <= float.DegreesToRadians(110) ? 0.4f : 0;
                 }
-                if (_tried.Any(tried => MathF.Abs(Mission.Turn(tried, bearing)) < float.DegreesToRadians(35))) points -= 1.5f;
+                if (_tried.Any(tried => MathF.Abs(DrawnMission.Turn(tried, bearing)) < float.DegreesToRadians(35))) points -= 1.5f;
                 if (points <= most) continue;
                 (best, most) = (place, points);
             }
@@ -339,7 +339,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         Enter(AttackStage.Storm);
         _hasSmoked = false;
         // The direction is fixed once, so that nobody is given a new place with every step he takes.
-        _stormFrom = Mission.Middle(assault);
+        _stormFrom = DrawnMission.Middle(assault);
         PressOn(assault, known);
     }
 
@@ -367,7 +367,7 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
             var assignment = assault[i];
             var target = objective + aside * ((i - (assault.Count - 1) / 2f) * StormSpacing);
             if (assignment.IsStorming) isStorming = true;
-            else if (isStrongEnough && Vector2.Distance(Mission.CentreOf(assignment.Squad), objective) <= StormFrom)
+            else if (isStrongEnough && Vector2.Distance(DrawnMission.CentreOf(assignment.Squad), objective) <= StormFrom)
             {
                 mission.Storm(assignment, target);
                 isStorming = true;

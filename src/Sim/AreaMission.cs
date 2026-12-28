@@ -8,7 +8,7 @@ namespace Bounding.Sim;
 /// enemy found inside it is attacked. An objective is attacked in any case, because the player
 /// says that there is something to take.
 /// </summary>
-internal sealed class AreaMission(World world, int player, int key, MissionKind kind) : Mission(world, player, key)
+internal sealed class AreaMission(World world, int player, int key, MissionKind kind) : DrawnMission(world, player, key)
 {
     private const float RingShare = 0.7f;
     private const float SmallestRing = 6;

@@ -51,7 +51,7 @@ internal sealed class Assignment(Squad squad)
 /// so every squad still fights its own fight on the way, and it knows of the enemy only what
 /// the leaders of its squads know.
 /// </summary>
-internal abstract class Mission(World world, int player, int key)
+internal abstract class DrawnMission(World world, int player, int key)
 {
     /// <summary>Every free squad this close to the marking takes part.</summary>
     private const float NearRange = 35;
@@ -356,11 +356,11 @@ internal sealed class Missions(World world)
     public const int MostPerPlayer = 24;
     private const float ShortestLine = 3;
 
-    private readonly List<Mission> _missions = [];
+    private readonly List<DrawnMission> _missions = [];
 
-    public IReadOnlyList<Mission> All => _missions;
+    public IReadOnlyList<DrawnMission> All => _missions;
 
-    public Mission? Find(int player, int key) => _missions.Find(mission => mission.Player == player && mission.Key == key);
+    public DrawnMission? Find(int player, int key) => _missions.Find(mission => mission.Player == player && mission.Key == key);
 
     /// <summary>Sets up a mission or changes the one with the same key. False when the command asks for something impossible.</summary>
     public bool Set(int player, SetMissionCommand command, List<Squad> squads)
@@ -373,7 +373,7 @@ internal sealed class Missions(World world)
         if (mission is null || mission.Kind != command.Kind)
         {
             if (mission is null && _missions.Count(other => other.Player == player) >= MostPerPlayer) return false;
-            Mission created = command.Kind == MissionKind.HoldLine
+            DrawnMission created = command.Kind == MissionKind.HoldLine
                 ? new LineMission(world, player, command.Key)
                 : new AreaMission(world, player, command.Key, command.Kind);
             if (mission is not null)

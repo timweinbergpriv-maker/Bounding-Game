@@ -17,6 +17,18 @@ public enum Stance : byte
     Prone,
 }
 
+/// <summary>What a soldier has been through. It steadies him far more than it helps him to hit.</summary>
+public enum Experience : byte
+{
+    New,
+    Settled,
+    Seasoned,
+    Veteran,
+}
+
+/// <summary>A certain man to be put into a squad, instead of just anyone. Nobody needs to know the name of an enemy.</summary>
+public sealed record Recruit(string? Name, Experience Experience);
+
 public enum Activity : byte
 {
     Idle,
@@ -31,8 +43,10 @@ public sealed class Soldier
     private readonly World _world;
     private readonly Mind _mind;
 
-    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed)
+    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed, Recruit? recruit = null)
     {
+        Name = recruit?.Name;
+        Experience = recruit?.Experience ?? Experience.Settled;
         _world = world;
         Id = world.Soldiers.Count;
         Squad = squad;
@@ -40,12 +54,16 @@ public sealed class Soldier
         Random = new RandomStream(seed, Id);
         var spread = Balance.Default.Movement.PaceSpread;
         Pace = 1 - spread + 2 * spread * Random.Next();
-        Condition = new Condition(Random);
+        Condition = new Condition(Random, Experience);
         Weapon = new Weapon(weapon);
         _mind = new Mind(world, this);
     }
 
     public int Id { get; }
+
+    /// <summary>Only known men of the campaign have a name.</summary>
+    public string? Name { get; }
+    public Experience Experience { get; }
     public Squad Squad { get; }
     public int Fireteam { get; }
 
@@ -167,6 +185,14 @@ public sealed class Soldier
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
     }
 
+    /// <summary>Others carry him away. Whoever follows him in the squad takes over the lead.</summary>
+    internal void Evacuate()
+    {
+        Condition.Evacuate();
+        FallDown();
+        Squad.LosesLeader(this);
+    }
+
     private void Drop()
     {
         // A duty that was interrupted is taken up again from the start.
@@ -213,7 +239,7 @@ public sealed class Squad
     public Order? Order { get; internal set; }
 
     /// <summary>The mission the squad takes part in, which then gives it its orders.</summary>
-    internal Mission? Mission { get; set; }
+    internal DrawnMission? Mission { get; set; }
 
     /// <summary>Middle and facing of the last order, to return to after a fight.</summary>
     internal Vector2 OrderCentre { get; private set; }

@@ -175,6 +175,7 @@ internal sealed class Perception(World world)
             * (isBehind ? Rules.Behind : angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
             * Rules.Stance[target.Stance]
             * Rules.Pressure[observer.Condition.Pressure]
+            * Balance.Default.Experience[observer.Experience].Attention
             * target.Activity switch
             {
                 Activity.Running or Activity.Climbing => Rules.Running,
