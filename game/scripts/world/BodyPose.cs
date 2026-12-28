@@ -2,8 +2,16 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Where a wrist is and how the hand lies there.</summary>
-public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 Thumb);
+/// <summary>What a man holds in his hands to work with. A spade points along Z, a sandbag lies along X.</summary>
+public enum Tool : byte
+{
+    None,
+    Spade,
+    Sandbag,
+}
+
+/// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
+public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 Thumb, float Share = 1);
 
 /// <summary>
 /// The posture of a soldier in metres: X to his left, Y up from the ground, Z forward. The weapon
@@ -29,6 +37,14 @@ public readonly record struct BodyPose
     /// <summary>Set, relative to the chest, when the hand is not on the weapon.</summary>
     public HandHold? LeftHandFree { get; init; }
     public HandHold? RightHandFree { get; init; }
+
+    /// <summary>The magazine is in the left hand and not in the weapon.</summary>
+    public bool HasMagazineInHand { get; init; }
+
+    /// <summary>What he works with, placed like the weapon.</summary>
+    public Tool Tool { get; init; }
+    public Vector3 ToolAt { get; init; }
+    public Quaternion ToolTurn { get; init; }
 
     private const float Ankle = 0.1f;
 
@@ -134,6 +150,28 @@ public readonly record struct BodyPose
         RightElbow = new(-1, 0, 0.2f),
     };
 
+    /// <summary>One moment of being pulled along on his back by the shoulder, the weapon on his chest and the legs trailing.</summary>
+    public static BodyPose Dragged(float phase)
+    {
+        var sway = Mathf.Sin(phase * Mathf.Tau);
+        return FallenOnBack with
+        {
+            HipsAt = new(0.02f * sway, 0.13f, 0.02f),
+            Hips = Turned(-84, 0, 5 * sway),
+            Chest = Turned(-66, 4, 6 * sway),
+            Head = Turned(-46, 0, 14 + 12 * sway),
+            LeftFoot = new(0.14f + 0.03f * sway, 0.09f, 0.95f),
+            RightFoot = new(-0.12f + 0.04f * sway, 0.09f, 0.93f),
+            LeftFootTurn = Turned(-66, 34),
+            RightFootTurn = Turned(-66, -38),
+            RightKnee = new(-0.4f, 1, 0),
+            WeaponAt = new(0.06f, -0.3f, 0.2f),
+            Weapon = Turned(10, 22, 88),
+            LeftHandFree = new(new(0.42f, -0.22f, -0.08f), new(0.5f, -0.9f, 0), new(0, 0.3f, 1)),
+            RightHandFree = new(new(-0.16f, 0.52f, 0.02f), new(0.1f, 1, 0.1f), new(0.8f, 0, 0.6f)),
+        };
+    }
+
     /// <summary>Lying as he fell forward.</summary>
     public static BodyPose FallenOnFace => Hugging with
     {
@@ -208,20 +246,193 @@ public readonly record struct BodyPose
         RightElbow = new(-1, -0.5f, -0.2f),
     };
 
-    /// <summary>One moment of digging or stacking on his knees: both hands reach down in front of him and come up again.</summary>
-    public static BodyPose Digging(float phase)
+    /// <summary>One moment of dressing a wound: the hands wind the bandage around it.</summary>
+    public static BodyPose Bandaging(float phase)
     {
-        var up = 0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau);
+        var (sin, cos) = (Mathf.Sin(phase * Mathf.Tau), Mathf.Cos(phase * Mathf.Tau));
         return Treating with
         {
-            HipsAt = new(0, 0.46f + 0.05f * up, -0.05f),
-            Chest = Turned(50 - 22 * up, 14 * up),
-            Head = Turned(34),
-            LeftHandFree = new(new(0.1f, -0.2f + 0.12f * up, 0.44f), new(-0.35f, -0.5f, 1), new(-0.5f, 0.8f, 0)),
-            RightHandFree = new(new(-0.14f, -0.24f + 0.16f * up, 0.4f), new(0.3f, -0.5f, 1), new(0.5f, 0.8f, 0)),
+            Chest = Turned(44 + 2 * sin, 4 + 4 * cos),
+            LeftHandFree = Treating.LeftHandFree!.Value with { Wrist = new(0.12f + 0.04f * sin, -0.13f + 0.05f * cos, 0.42f) },
+            RightHandFree = Treating.RightHandFree!.Value with { Wrist = new(-0.1f + 0.07f * cos, -0.14f + 0.07f * sin, 0.41f) },
         };
     }
 
+    /// <summary>One moment of dressing the own thigh, low on the ground.</summary>
+    public static BodyPose SelfAid(float phase)
+    {
+        var (sin, cos) = (Mathf.Sin(phase * Mathf.Tau), Mathf.Cos(phase * Mathf.Tau));
+        return SittingWounded with
+        {
+            Hips = Turned(-42),
+            Chest = Turned(-14 + 2 * sin, 6),
+            Head = Turned(34, 6),
+            RightFoot = new(-0.2f, 0.1f, 0.46f),
+            LeftHandFree = new(new(-0.02f + 0.05f * cos, -0.24f + 0.03f * sin, 0.36f), new(-0.8f, -0.3f, 0.6f), new(0, 1, 0.2f)),
+            RightHandFree = new(new(-0.24f - 0.05f * cos, -0.24f + 0.06f * sin, 0.34f), new(0.4f, -0.4f, 0.8f), new(0.3f, 1, 0)),
+        };
+    }
+
+    /// <summary>Sitting on the ground with the weapon across his knees.</summary>
+    public static BodyPose Resting => Ready with
+    {
+        HipsAt = new(0, 0.14f, -0.05f),
+        Hips = Turned(-12),
+        Chest = Turned(20, 4),
+        Head = Turned(16),
+        LeftFoot = new(0.17f, 0.1f, 0.55f),
+        RightFoot = new(-0.19f, 0.1f, 0.42f),
+        LeftFootTurn = Turned(-6, 14),
+        RightFootTurn = Turned(0, -20),
+        LeftKnee = new(0.35f, 1, 0),
+        RightKnee = new(-0.4f, 1, 0),
+        WeaponAt = new(-0.14f, -0.12f, 0.3f),
+        Weapon = Turned(4, 72, 0),
+    };
+
+    /// <summary>One moment of digging on his knees: the spade goes into the earth, lifts it and throws it to the side.</summary>
+    public static BodyPose Digging(float phase)
+    {
+        phase = Mathf.PosMod(phase, 1);
+        var lift = Mathf.SmoothStep(0.34f, 0.6f, phase) * (1 - Mathf.SmoothStep(0.74f, 1, phase));
+        var push = Mathf.SmoothStep(0.05f, 0.22f, phase) * (1 - Mathf.SmoothStep(0.34f, 0.5f, phase));
+        var toss = Mathf.SmoothStep(0.55f, 0.68f, phase) * (1 - Mathf.SmoothStep(0.74f, 0.95f, phase));
+        var chest = Turned(40 + 10 * push - 16 * lift, 4 + 26 * toss);
+        var spade = Turned(Mathf.Lerp(62, 12, lift), 6 + 52 * toss, 70 * toss);
+        var spadeAt = new Vector3(-0.08f + 0.04f * lift, -0.02f - 0.05f * push, 0.2f + 0.06f * push);
+        // The hands hold the shaft, which is placed in the rig, while they are told where to go from the chest.
+        var inChest = chest.Inverse() * spade;
+        return Treating with
+        {
+            HipsAt = new(0, 0.5f - 0.04f * push + 0.05f * lift, -0.05f),
+            Chest = chest,
+            Head = Turned(40 - 14 * lift, 30 * toss),
+            Tool = Tool.Spade,
+            ToolAt = spadeAt,
+            ToolTurn = spade,
+            RightHandFree = new(spadeAt + inChest * new Vector3(-0.05f, 0.04f, -0.02f), inChest * new Vector3(0.8f, -0.3f, 0.5f), inChest * new Vector3(0, 0.4f, 1)),
+            LeftHandFree = new(spadeAt + inChest * new Vector3(0.06f, -0.03f, 0.34f), inChest * new Vector3(-0.8f, 0.4f, 0.4f), inChest * new Vector3(0, 0.3f, 1)),
+        };
+    }
+
+    /// <summary>One moment of building with sandbags: he takes one from beside him, sets it on the wall and beats it firm.</summary>
+    public static BodyPose Stacking(float phase)
+    {
+        phase = Mathf.PosMod(phase, 1);
+        var aside = 1 - Mathf.SmoothStep(0.22f, 0.46f, phase) + Mathf.SmoothStep(0.9f, 1, phase);
+        var raised = Mathf.SmoothStep(0.14f, 0.32f, phase) * (1 - Mathf.SmoothStep(0.46f, 0.6f, phase));
+        var beat = phase is > 0.68f and < 0.9f ? Mathf.Abs(Mathf.Sin((phase - 0.68f) / 0.22f * Mathf.Tau)) : 0;
+        var sackAt = new Vector3(-0.2f * aside, -0.36f + 0.2f * raised, 0.44f - 0.1f * aside);
+        var apart = Mathf.Lerp(0.24f, 0.13f, Mathf.SmoothStep(0.6f, 0.68f, phase) * (1 - Mathf.SmoothStep(0.9f, 1, phase)));
+        var chest = Turned(46 - 22 * raised, -44 * aside);
+        return Treating with
+        {
+            HipsAt = new(0, 0.5f + 0.05f * raised, -0.05f),
+            Chest = chest,
+            Head = Turned(40 - 12 * raised, -40 * aside),
+            Tool = phase is > 0.1f and < 0.64f ? Tool.Sandbag : Tool.None,
+            ToolAt = sackAt,
+            ToolTurn = Turned(0, -44 * aside),
+            LeftHandFree = new(sackAt + new Vector3(apart, 0.03f + 0.13f * beat, -0.06f), new(-0.5f, -0.45f, 0.75f), new(0, 0.8f, 0.6f)),
+            RightHandFree = new(sackAt + new Vector3(-apart, 0.03f + 0.13f * beat, -0.06f), new(0.5f, -0.45f, 0.75f), new(0, 0.8f, 0.6f)),
+        };
+    }
+
+    /// <summary>
+    /// One moment of changing the magazine, from 0 to 1. The weapon stays up, the left hand takes the
+    /// old one out, fetches a new one from the pouch and works the bolt.
+    /// </summary>
+    public static BodyPose Reloading(in BodyPose stance, float share, bool isProne)
+    {
+        var tilt = Mathf.SmoothStep(0, 0.12f, share) * (1 - Mathf.SmoothStep(0.88f, 1, share));
+        var weapon = stance.Weapon.Slerp(isProne ? Turned(-6, 6, -38) : Turned(-20, 14, -24), tilt);
+        var weaponAt = stance.WeaponAt.Lerp(isProne ? new Vector3(-0.1f, 0.38f, 0.2f) : new Vector3(-0.07f, -0.04f, 0.36f), tilt);
+        var inChest = stance.Chest.Inverse() * weapon;
+        var well = new HandHold(weaponAt + inChest * new Vector3(0.05f, -0.2f, 0.06f), inChest * new Vector3(-0.5f, 0.6f, 0.6f), inChest * new Vector3(0.2f, 0.7f, 0.6f));
+        var below = well with { Wrist = well.Wrist + inChest * new Vector3(0.05f, -0.13f, 0.02f) };
+        var pouch = isProne
+            ? new HandHold(new(0.26f, -0.02f, 0.06f), new(-0.7f, -0.6f, 0.1f), new(0, 0.3f, 1))
+            : new HandHold(new(0.2f, -0.3f, 0.14f), new(-0.6f, -0.7f, 0.1f), new(0, 0.3f, 1));
+        var bolt = new HandHold(weaponAt + inChest * new Vector3(0.08f, 0.08f, 0.04f), inChest * new Vector3(-0.8f, 0, 0.5f), inChest * new Vector3(0, 0.4f, -1));
+        var drawn = bolt with { Wrist = bolt.Wrist + inChest * new Vector3(0.01f, 0, -0.1f) };
+        var hand = share switch
+        {
+            < 0.12f => well with { Share = Mathf.SmoothStep(0, 0.12f, share) },
+            < 0.22f => Way(well, below, 0.13f, 0.22f),
+            < 0.4f => Way(below, pouch, 0.22f, 0.36f),
+            < 0.62f => Way(pouch, below, 0.44f, 0.62f),
+            < 0.7f => Way(below, well, 0.62f, 0.69f),
+            < 0.8f => Way(well, bolt, 0.72f, 0.8f),
+            < 0.85f => Way(bolt, drawn, 0.8f, 0.85f),
+            _ => drawn with { Share = 1 - Mathf.SmoothStep(0.87f, 0.98f, share) },
+        };
+        return stance with
+        {
+            Weapon = weapon,
+            WeaponAt = weaponAt,
+            Head = stance.Head.Slerp(stance.Head * Turned(14, 8), tilt),
+            LeftHandFree = hand,
+            LeftElbow = new(0.7f, -0.9f, -0.1f),
+            HasMagazineInHand = share is > 0.14f and < 0.69f,
+        };
+
+        HandHold Way(HandHold from, HandHold to, float start, float end) => Blend(from, to, Mathf.SmoothStep(start, end, share))!.Value;
+    }
+
+    /// <summary>Halfway to the ground after a leap, the body stretched out.</summary>
+    public static BodyPose Diving => ProneAim with
+    {
+        HipsAt = new(0.02f, 0.56f, -0.2f),
+        Hips = Turned(62, -6),
+        Chest = Turned(66, -8),
+        Head = Turned(24),
+        LeftFoot = new(0.16f, 0.42f, -0.98f),
+        RightFoot = new(-0.16f, 0.14f, -0.86f),
+        LeftKnee = new(0.3f, -1, 0.2f),
+        RightKnee = new(-0.3f, -1, 0.2f),
+        WeaponAt = new(-0.1f, 0.12f, 0.42f),
+        Weapon = Turned(6, 30, 20),
+    };
+
+    /// <summary>The knees give way under a man who has been hit. He drops the weapon.</summary>
+    public static BodyPose Buckling(bool isBackwards) => Ready with
+    {
+        HipsAt = new(isBackwards ? 0.05f : -0.04f, 0.44f, isBackwards ? -0.2f : 0.08f),
+        Hips = isBackwards ? Turned(-22, 10, 6) : Turned(30, -14, 8),
+        Chest = isBackwards ? Turned(-30, 22, 10) : Turned(56, -22, 12),
+        Head = isBackwards ? Turned(-42, 10, 14) : Turned(78, -10, 16),
+        LeftFoot = new(0.16f, Ankle, 0.12f),
+        RightFoot = new(-0.18f, 0.13f, -0.36f),
+        RightFootTurn = Turned(54, -14),
+        LeftKnee = new(0.35f, 0.4f, 1),
+        RightKnee = new(-0.4f, -0.3f, 1),
+        WeaponAt = new(-0.36f, -0.28f, 0.28f),
+        Weapon = Turned(34, 20, 60),
+        LeftHandFree = new(isBackwards ? new(0.5f, 0.1f, 0.12f) : new(0.12f, -0.1f, 0.22f), isBackwards ? new(0.8f, 0.6f, 0.2f) : new(-0.9f, -0.2f, -0.2f), new(0, 0.6f, 0.8f)),
+        RightHandFree = new(new(-0.34f, -0.26f, 0.2f), new(-0.2f, -0.8f, 0.5f), new(0.6f, 0.2f, 0.6f)),
+    };
+
+    /// <summary>One moment of getting over a wall, from 0 to 1: a hand on its top and one leg after the other.</summary>
+    public static BodyPose Vaulting(float share)
+    {
+        var over = Mathf.Sin(Mathf.Clamp(share, 0, 1) * Mathf.Pi);
+        return Ready with
+        {
+            HipsAt = new(-0.03f, 0.5f + 0.08f * over, Mathf.Lerp(-0.12f, 0.1f, share)),
+            Hips = Turned(26, -18, -10),
+            Chest = Turned(42, -14, -8),
+            Head = Turned(14),
+            LeftFoot = new(0.17f, Mathf.Lerp(0, 0.12f, over) + Ankle, Mathf.Lerp(-0.55f, 0.24f, Mathf.SmoothStep(0.35f, 1, share))),
+            RightFoot = new(-0.2f, Mathf.Lerp(0, 0.2f, over) + Ankle, Mathf.Lerp(-0.3f, 0.5f, Mathf.SmoothStep(0, 0.6f, share))),
+            LeftFootTurn = Turned(30 * (1 - share), 10),
+            LeftKnee = new(0.7f, 0.5f, 1),
+            RightKnee = new(-0.5f, 0.6f, 1),
+            WeaponAt = new(-0.14f, -0.1f, 0.26f),
+            Weapon = Turned(10, 34, 20),
+            LeftHandFree = new(new(0.24f, -0.44f, 0.2f), new(0.1f, -0.5f, 0.9f), new(-1, 0, 0)),
+            LeftElbow = new(1, 0.2f, -0.4f),
+        };
+    }
     /// <summary>One moment of throwing on one knee: the right arm swings from behind the head to the front.</summary>
     public static BodyPose Throwing(float share)
     {
@@ -248,6 +459,22 @@ public readonly record struct BodyPose
         RightHandFree = new(new(-0.3f, -0.42f, -0.22f), new(-0.1f, -1, -0.5f), new(1, 0, 0)),
         RightElbow = new(-1, 0, -0.6f),
     };
+
+    /// <summary>One moment of going through a house: short steps, the weapon in the shoulder, looking into the corners.</summary>
+    public static BodyPose Clearing(float phase, float glance)
+    {
+        var walk = Moving(phase, isRunning: false, crouch: 0.1f);
+        var swing = Mathf.Sin(phase * Mathf.Tau);
+        var turn = Turned(0, 14 * glance);
+        return walk with
+        {
+            Hips = Aim.Hips.Slerp(walk.Hips, 0.5f),
+            Chest = turn * Aim.Chest * Turned(6, 0, 1.5f * swing),
+            Head = turn * Aim.Head,
+            WeaponAt = Aim.WeaponAt + new Vector3(0, -0.01f + 0.006f * swing, 0),
+            Weapon = turn * Aim.Weapon * Turned(3),
+        };
+    }
 
     /// <summary>
     /// One moment of walking or running. The phase runs from 0 to 1 over two steps and must grow with
@@ -326,7 +553,19 @@ public readonly record struct BodyPose
         Weapon = a.Weapon.Slerp(b.Weapon, share),
         LeftElbow = a.LeftElbow.Lerp(b.LeftElbow, share),
         RightElbow = a.RightElbow.Lerp(b.RightElbow, share),
-        LeftHandFree = share < 0.5f ? a.LeftHandFree : b.LeftHandFree,
-        RightHandFree = share < 0.5f ? a.RightHandFree : b.RightHandFree,
+        LeftHandFree = Blend(a.LeftHandFree, b.LeftHandFree, share),
+        RightHandFree = Blend(a.RightHandFree, b.RightHandFree, share),
+        HasMagazineInHand = share < 0.5f ? a.HasMagazineInHand : b.HasMagazineInHand,
+        Tool = share < 0.5f ? a.Tool : b.Tool,
+        ToolAt = a.Tool == Tool.None ? b.ToolAt : b.Tool == Tool.None ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
+        ToolTurn = a.Tool == Tool.None ? b.ToolTurn : b.Tool == Tool.None ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
+    };
+
+    private static HandHold? Blend(HandHold? a, HandHold? b, float share) => (a, b) switch
+    {
+        ({ } old, { } next) => new HandHold(old.Wrist.Lerp(next.Wrist, share), old.Fingers.Lerp(next.Fingers, share), old.Thumb.Lerp(next.Thumb, share), Mathf.Lerp(old.Share, next.Share, share)),
+        ({ } old, null) => old with { Share = old.Share * (1 - share) },
+        (null, { } next) => next with { Share = next.Share * share },
+        _ => null,
     };
 }

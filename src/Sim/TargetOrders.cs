@@ -98,7 +98,7 @@ public static class TargetOrders
         switch (target.Kind)
         {
             case TargetKind.Enemy:
-                return squads.All(squad => squad.Type == SquadType.Medic) ? [] : [new AttackCommand(all, there)];
+                return !squads.Exists(squad => squad.Type.IsFighting()) ? [] : [new AttackCommand(all, there)];
 
             case TargetKind.Wounded:
                 // One squad is enough, and medics do it best. The others stay at what they are doing.
@@ -125,7 +125,7 @@ public static class TargetOrders
 
     /// <summary>
     /// As many squads as there is room for go into the house, the others into the nearest houses
-    /// around it. Whoever finds none stays beside it, and so do medics as long as others can go.
+    /// around it. Whoever finds none stays beside it, and so do medics and crews as long as others can go.
     /// </summary>
     private static Command[] Occupy(GameMap map, Snapshot snapshot, int player, List<(SquadType Type, SquadPlace Place)> squads, Order order)
     {
@@ -137,9 +137,9 @@ public static class TargetOrders
         var outside = new List<SquadPlace>();
         var room = RoomIn(chosen);
         var isEmpty = true;
-        foreach (var (type, squad) in squads.OrderBy(squad => squad.Type == SquadType.Medic ? 1 : 0))
+        foreach (var (type, squad) in squads.OrderBy(squad => squad.Type.IsFighting() ? 0 : 1))
         {
-            if (type == SquadType.Medic && commands.Count > 0)
+            if (!type.IsFighting() && commands.Count > 0)
             {
                 outside.Add(squad);
                 continue;

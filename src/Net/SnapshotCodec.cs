@@ -19,6 +19,8 @@ internal static class SnapshotCodec
     private const byte SameSmoke = 1;
     private const byte SameWorks = 2;
     private const byte SameWrecks = 4;
+    /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
+    private const int ActivityBits = 3;
 
     [Flags]
     private enum SoldierPart : uint
@@ -319,15 +321,16 @@ internal static class SnapshotCodec
     private static void WriteSoldier(ByteWriter writer, in WireSoldier now, in WireSoldier before, bool isNew)
     {
         var parts = isNew ? SoldierPart.All : 0;
-        if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
+        if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.Gear != before.Gear || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
-        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth) parts |= SoldierPart.Posture;
+        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth
+            || now.Gesture != before.Gesture) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding) parts |= SoldierPart.Mood;
         if (now.Stamina != before.Stamina) parts |= SoldierPart.Stamina;
-        if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines) parts |= SoldierPart.Ammunition;
+        if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines || now.GearLeft != before.GearLeft) parts |= SoldierPart.Ammunition;
         if (now.Doing != before.Doing || now.Action != before.Action) parts |= SoldierPart.Doing;
         // What an enemy does not show is never sent, also when he first comes into view.
         if (isNew && !now.IsOwn) parts &= ~(SoldierPart.Destination | SoldierPart.Mood | SoldierPart.Stamina | SoldierPart.Ammunition | SoldierPart.Doing);
@@ -338,6 +341,7 @@ internal static class SnapshotCodec
             writer.UInt(now.SquadId);
             writer.Byte(now.Player);
             writer.Byte(now.Weapon);
+            writer.Byte(now.Gear);
             writer.Flag(now.IsOwn);
         }
         if (parts.HasFlag(SoldierPart.Place))
@@ -351,7 +355,8 @@ internal static class SnapshotCodec
         {
             writer.Byte(now.Stance);
             writer.Byte(now.Height);
-            writer.Byte(now.Activity);
+            // How he moves and what his hands do share a byte.
+            writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
             writer.Byte(now.Depth);
         }
         if (parts.HasFlag(SoldierPart.Wound)) writer.Byte(now.Wound);
@@ -371,6 +376,7 @@ internal static class SnapshotCodec
         {
             writer.Int(now.Rounds - before.Rounds);
             writer.Int(now.SpareMagazines - before.SpareMagazines);
+            writer.Int(now.GearLeft - before.GearLeft);
         }
         if (parts.HasFlag(SoldierPart.Doing))
         {
@@ -384,12 +390,18 @@ internal static class SnapshotCodec
         var parts = (SoldierPart)reader.UInt((int)SoldierPart.All);
         var soldier = before with { Id = id };
         if (parts.HasFlag(SoldierPart.Identity))
-            soldier = soldier with { SquadId = reader.UInt(HighestNumber), Player = reader.Byte(), Weapon = reader.Byte(), IsOwn = reader.Flag() };
+            soldier = soldier with { SquadId = reader.UInt(HighestNumber), Player = reader.Byte(), Weapon = reader.Byte(), Gear = reader.Byte(), IsOwn = reader.Flag() };
         if (parts.HasFlag(SoldierPart.Place))
             soldier = soldier with { X = Step(ref reader, before.X), Y = Step(ref reader, before.Y) };
         if (parts.HasFlag(SoldierPart.Facing)) soldier = soldier with { Facing = (ushort)(before.Facing + reader.Int()) };
         if (parts.HasFlag(SoldierPart.Posture))
-            soldier = soldier with { Stance = reader.Byte(), Height = reader.Byte(), Activity = reader.Byte(), Depth = reader.Byte() };
+        {
+            byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
+            soldier = soldier with
+            {
+                Stance = stance, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
+            };
+        }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Destination))
             soldier = soldier with { DestinationX = Step(ref reader, before.DestinationX), DestinationY = Step(ref reader, before.DestinationY) };
@@ -397,7 +409,7 @@ internal static class SnapshotCodec
             soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag() };
         if (parts.HasFlag(SoldierPart.Stamina)) soldier = soldier with { Stamina = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Ammunition))
-            soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines) };
+            soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines), GearLeft = Count(ref reader, before.GearLeft) };
         if (parts.HasFlag(SoldierPart.Doing)) soldier = soldier with { Doing = reader.UInt(TextTable.Limit), Action = reader.Byte() };
         return soldier;
     }

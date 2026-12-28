@@ -162,6 +162,9 @@ public partial class Radio(IGameSession session) : Node
         if (Find(session.Current, next.SoldierId) is not { Wound: < Wound.Critical } sender) return;
 
         var mood = MoodOf(sender);
+        var recordings = next.Sentences.Select(sentence => RadioVoices.Of(sentence, sender.Id, mood)).OfType<AudioStream>().ToList();
+        // A name with nothing behind it would only puzzle. The log shows the words all the same.
+        if (recordings.Count == 0) return;
         // To one squad it is "Alfa von Bravo", to all only the own name.
         if (next.To is { } to && _callSigns.TryGetValue(to, out var other) && RadioVoices.Of(RadioVoices.From, sender.Id, mood, isOptional: true) is { } from
             && RadioVoices.Of(other, sender.Id, mood) is { } called)
@@ -171,8 +174,7 @@ public partial class Radio(IGameSession session) : Node
         }
         if (_callSigns.TryGetValue(next.SquadId, out var name) && RadioVoices.Of(name, sender.Id, mood) is { } callSign)
             _sentences.Enqueue(callSign);
-        foreach (var sentence in next.Sentences)
-            if (RadioVoices.Of(sentence, sender.Id, mood) is { } recording) _sentences.Enqueue(recording);
+        foreach (var recording in recordings) _sentences.Enqueue(recording);
 
         _sender = sender.Id;
         _voice.PitchScale = Shouts.PitchOf(sender.Id);

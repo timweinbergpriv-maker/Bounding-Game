@@ -173,6 +173,8 @@ internal sealed class ThrowGrenadeAction(World world, Vector2 target) : SoldierA
 
     private int _ticksLeft = World.Ticks(ThrowSeconds);
 
+    public override Gesture Gesture => Gesture.ThrowingGrenade;
+
     internal override bool IsInterruptible => false;
 
     internal override ActionStatus Step(Soldier soldier)

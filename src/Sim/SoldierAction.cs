@@ -22,6 +22,29 @@ public enum ActionKind : byte
     Dig,
 }
 
+/// <summary>
+/// What anyone who sees a man can tell he is doing with his hands, friend or enemy. It names no
+/// intention: whether he falls back, keeps watch or rests is not seen by looking at him.
+/// </summary>
+public enum Gesture : byte
+{
+    None,
+    Reloading,
+    ThrowingGrenade,
+    ThrowingSmoke,
+    Digging,
+    /// <summary>Kneels over a wounded man and looks after him.</summary>
+    Treating,
+    /// <summary>Pulls a wounded man along.</summary>
+    Dragging,
+    /// <summary>Dresses his own wound.</summary>
+    Bandaging,
+    /// <summary>Takes up a weapon that lies on the ground.</summary>
+    PickingUp,
+    /// <summary>Gets his breath back, the weapon down.</summary>
+    Resting,
+}
+
 public enum ActionStatus : byte
 {
     Running,
@@ -39,6 +62,9 @@ public abstract class SoldierAction(ActionKind kind, string reason)
 
     /// <summary>Why the soldier does this, in words the player may read.</summary>
     public virtual string Reason { get; } = reason;
+
+    /// <summary>What an onlooker sees of it right now.</summary>
+    public virtual Gesture Gesture => Gesture.None;
 
     /// <summary>False while something else may only take over in an emergency.</summary>
     internal virtual bool IsInterruptible => true;
@@ -88,11 +114,15 @@ internal abstract class TimedAction(ActionKind kind, string reason, float second
 internal sealed class SelfAidAction()
     : TimedAction(ActionKind.SelfAid, "Verbindet sich selbst", Balance.Default.Wounds.SelfAidSeconds, Stance.Prone)
 {
+    public override Gesture Gesture => Gesture.Bandaging;
+
     protected override void Finish(Soldier soldier) => soldier.Condition.StopBleeding();
 }
 
 internal sealed class ReloadAction(float seconds) : TimedAction(ActionKind.Reload, "Lädt nach", seconds, Stance.Kneeling)
 {
+    public override Gesture Gesture => Gesture.Reloading;
+
     protected override void Finish(Soldier soldier) => soldier.Weapon.Reload();
 }
 
@@ -103,6 +133,9 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
     private const float SecondsUntilKneeling = 3;
 
     private int _ticks;
+
+    /// <summary>A man on watch shows nothing, a man who rests does.</summary>
+    public override Gesture Gesture => Kind == ActionKind.Rest ? Gesture.Resting : Gesture.None;
 
     internal override ActionStatus Step(Soldier soldier)
     {
