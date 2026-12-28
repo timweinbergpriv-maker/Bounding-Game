@@ -30,7 +30,7 @@ public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEven
 /// <summary>What the owner knows about one of his men beyond what everyone can see. GearLeft is how often he can still use his gear.</summary>
 public sealed record SoldierDetails(
     Vector2 Destination, Pressure Pressure, Spirit Spirit, float Stamina, bool IsBleeding,
-    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action, int GearLeft = 0);
+    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action, int GearLeft = 0, bool IsTended = false);
 
 /// <summary>
 /// Height is the visible height of the body in metres. Lift is how far his feet are above the

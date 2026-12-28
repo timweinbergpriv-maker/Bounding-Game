@@ -123,6 +123,8 @@ public class MissionTests
         run.Script.Stage.Wound(men[0], Wound.Severe);
         run.Script.Stage.Wound(men[1], Wound.Critical);
         men[0].Condition.StopBleeding();
+        // Medics would treat the first one on the spot, and then he stays to fight.
+        foreach (var medic in run.Script.Stage["Delta"].Members) run.Script.Stage.Wound(medic, Wound.Dead);
         for (var tick = 0; tick < 241 * Simulation.TicksPerSecond && !men[0].Condition.IsEvacuated; tick++)
         {
             run.Advance(Simulation.TickSeconds);
