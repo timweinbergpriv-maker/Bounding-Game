@@ -16,6 +16,9 @@ internal enum ClearingState : byte
 internal sealed class Clearing(World world, Squad squad)
 {
     private const float LongestStackSeconds = 25;
+
+    /// <summary>A team that starts far from the door gets this long for each metre of the way, on top.</summary>
+    private const float SecondsForEachMetre = 1;
     private const float LongestGrenadeSeconds = 8;
     private const float LongestEntrySeconds = 40;
     private const float QuietSeconds = 2;
@@ -38,6 +41,7 @@ internal sealed class Clearing(World world, Squad squad)
     private Phase _phase;
     private int _phaseStart;
     private int _lastEnemy;
+    private float _wayToDoor;
 
     public Building House => _house;
 
@@ -59,6 +63,8 @@ internal sealed class Clearing(World world, Squad squad)
             .MinBy(o => Vector2.DistanceSquared(new Vector2(o.X + 0.5f, o.Z + 0.5f), middle));
         var (outX, outZ) = house.Outward(door.X, door.Z);
         Approach((door.X, door.Z), (-outX, -outZ));
+        // Ordered from far away, the team first has to get there.
+        _wayToDoor = team.Min(m => Vector2.Distance(m.Position, Centre(_door)));
     }
 
     public Advance? AdvanceOf(Soldier soldier) =>
@@ -76,7 +82,7 @@ internal sealed class Clearing(World world, Squad squad)
         switch (_phase)
         {
             case Phase.Stack:
-                if (atDoor.Count < Math.Min(2, able.Count) && PhaseSeconds < LongestStackSeconds) break;
+                if (atDoor.Count < Math.Min(2, able.Count) && PhaseSeconds < LongestStackSeconds + _wayToDoor * SecondsForEachMetre) break;
                 if (atDoor.Count == 0) return ClearingState.Failed;
                 if (!ThrowIn(atDoor)) Enter(atDoor, able);
                 break;

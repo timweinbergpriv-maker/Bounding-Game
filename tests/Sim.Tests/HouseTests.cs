@@ -183,6 +183,29 @@ public class HouseTests
     }
 
     [Fact]
+    public void Told_to_storm_a_house_from_far_away_a_squad_first_walks_to_its_door()
+    {
+        var brokenOff = 0;
+        var inside = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            var map = new GameMap(200, 70);
+            var house = House();
+            map.AddBuilding(house);
+            var simulation = new Simulation(map, (uint)seed + 1);
+            // Nobody is in the house: only the way to it can keep the squad from taking it.
+            var attackers = simulation.AddSquad(0, SquadType.Rifle, new(160, 34), MathF.PI);
+            simulation.Submit(0, new ActCommand([attackers.Id], Deed.Storm, new(64, 34)));
+            var hasBrokenOff = false;
+            Run(simulation, 170, () => hasBrokenOff |= attackers.Tactics.HasGivenUp);
+            if (hasBrokenOff) Interlocked.Increment(ref brokenOff);
+            if (attackers.Fit.Count(man => simulation.Map.HouseAt(man.Position) == house) >= 2) Interlocked.Increment(ref inside);
+        });
+        Assert.True(brokenOff == 0, $"The storm was broken off on the way in {brokenOff} of {Runs} runs.");
+        Assert.True(inside == Runs, $"The squad got into the house in {inside} of {Runs} runs.");
+    }
+
+    [Fact]
     public void A_squad_clears_a_house_with_a_grenade_through_the_door_and_room_by_room()
     {
         var taken = 0;
