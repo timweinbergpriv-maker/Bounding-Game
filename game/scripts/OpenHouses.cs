@@ -16,21 +16,22 @@ public partial class OpenHouses(IGameSession session, BattlefieldView field) : N
     /// <summary>Keeps every house open, to look at the rooms.</summary>
     public bool OpensAll { get; set; }
 
-    private readonly Dictionary<HouseModel, double> _emptyFor = [];
+    private readonly Dictionary<int, double> _emptyFor = [];
 
     public override void _Process(double delta)
     {
         var soldiers = session.Current.Soldiers;
-        foreach (var (building, model) in field.Houses)
+        foreach (var house in field.Houses)
         {
+            if (house is not { Layout: not null, Model: { } model }) continue;
             var isUsed = OpensAll;
             foreach (var soldier in soldiers)
             {
-                if (!building.Contains(soldier.Position)) continue;
+                if (!house.Building.Contains(soldier.Position)) continue;
                 isUsed = true;
                 break;
             }
-            var emptyFor = _emptyFor[model] = isUsed ? 0 : _emptyFor.GetValueOrDefault(model, StaysOpen) + delta;
+            var emptyFor = _emptyFor[house.Number] = isUsed ? 0 : _emptyFor.GetValueOrDefault(house.Number, StaysOpen) + delta;
             var shouldBeOpen = emptyFor < StaysOpen;
             if (model.IsOpen != shouldBeOpen) model.IsOpen = shouldBeOpen;
         }

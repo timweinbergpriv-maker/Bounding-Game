@@ -55,7 +55,7 @@ internal sealed class Grenades(World world)
             if (!grenade.HasLanded && world.Tick >= grenade.LandTick) Land(grenade);
             if (world.Tick < grenade.BurstTick) continue;
             _live.RemoveAt(i);
-            Burst(grenade);
+            Burst(grenade.Place, Explosive.HandGrenade, grenade.Thrower.Squad.Player);
         }
     }
 
@@ -126,39 +126,43 @@ internal sealed class Grenades(World world)
         }
     }
 
-    private void Burst(Grenade grenade)
+    /// <summary>Goes off at the place: hits and stuns the men around it and damages what stands there.</summary>
+    public void Burst(Vector2 place, Explosive explosive, int player)
     {
-        var centre = At(grenade.Place) + Vector3.UnitY * 0.2f;
-        world.Events.Add(new BlastEvent(centre));
-        var isIndoors = world.Map.HouseAt(grenade.Place) is not null;
+        var reach = Balance.Default.Destruction.Charges[explosive].Reach;
+        var (radius, suppressionRange) = (Rules.Radius * reach, SuppressionRange * reach);
+        var centre = At(place) + Vector3.UnitY * 0.2f;
+        world.Events.Add(new BlastEvent(centre, explosive));
+        var isIndoors = world.Map.HouseAt(place) is not null;
         foreach (var soldier in world.Soldiers)
         {
             if (!soldier.Condition.IsAlive) continue;
-            var distance = Vector2.Distance(soldier.Position, grenade.Place);
-            if (distance > SuppressionRange) continue;
+            var distance = Vector2.Distance(soldier.Position, place);
+            if (distance > suppressionRange) continue;
             // Splinters fly straight: a wall, the edge of a trench or the floor above stops them.
             var isExposed = Trace.Reach(world.Map, centre, soldier.Above(soldier.TopHeight / 2), () => false) > 0.98f
                 || Trace.Reach(world.Map, centre, soldier.Top, () => false) > 0.98f;
             if (soldier.Condition.IsConscious)
             {
                 // In the same room it leaves nobody able to do anything for some seconds.
-                var isStunned = isIndoors && isExposed && distance < Rules.Radius;
-                soldier.Condition.Suppress(isStunned ? 100 : Rules.Suppression * (1 - distance / SuppressionRange) * (isExposed ? 1 : 0.5f), fromFlank: false);
-                if (soldier.Squad.Player != grenade.Thrower.Squad.Player) soldier.Squad.NoteIncoming();
+                var isStunned = isIndoors && isExposed && distance < radius;
+                soldier.Condition.Suppress(isStunned ? 100 : Rules.Suppression * (1 - distance / suppressionRange) * (isExposed ? 1 : 0.5f), fromFlank: false);
+                if (soldier.Squad.Player != player) soldier.Squad.NoteIncoming();
             }
-            if (!isExposed || distance > Rules.Radius) continue;
+            if (!isExposed || distance > radius) continue;
 
             // Between walls nothing gets lost: the blast and the splinters stay in the room.
-            var half = Rules.HalfRadius * (isIndoors ? Rules.IndoorsFactor : 1);
+            var half = Rules.HalfRadius * reach * (isIndoors ? Rules.IndoorsFactor : 1);
             var chance = Rules.ChanceAtCentre * MathF.Exp(-(distance * distance) / (half * half) * 0.693f);
             // Flat on the ground most of it goes over him, unless it lies right beside him.
-            if (soldier.Stance == Stance.Prone && distance > 2 && !isIndoors) chance *= Rules.ProneShare;
+            if (soldier.Stance == Stance.Prone && distance > 2 * reach && !isIndoors) chance *= Rules.ProneShare;
             if (soldier.Random.Next() > chance) continue;
             var roll = soldier.Random.Next();
-            var part = distance < 2.5f || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
+            var part = distance < 2.5f * reach || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
             soldier.Condition.Hit(part, soldier.Random);
             world.Combat.Shock(soldier);
         }
+        world.Destruction.Strike(centre, explosive);
     }
 }
 

@@ -29,6 +29,9 @@ public sealed class Simulation
     internal World World => _world;
     public int Tick => _world.Tick;
     public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
+
+    /// <summary>True when the player may let shells come down to try things out. Never in a match against people.</summary>
+    public bool AllowsTrials { get; set; }
     public IReadOnlyList<Squad> Squads => _world.Squads;
     public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
 
@@ -88,6 +91,7 @@ public sealed class Simulation
         _world.Smoke.Update();
         _world.Grenades.Update();
         _world.Works.Update();
+        _world.Destruction.Update();
         _world.Detours.Update();
         _world.Missions.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
@@ -142,6 +146,15 @@ public sealed class Simulation
 
     private void Execute(int player, Command command)
     {
+        if (command is TrialShellCommand shell)
+        {
+            if (!AllowsTrials || !shell.IsValid) return;
+            _world.Grenades.Burst(Clamp(shell.Target), Explosive.Shell, player);
+            // Whoever tries it out wants to see what it does, wherever the own men are.
+            _world.Destruction.Reveal(player);
+            _history.Add(new IssuedCommand(Tick, player, command));
+            return;
+        }
         if (command is BuildCommand or RecruitCommand)
         {
             if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));

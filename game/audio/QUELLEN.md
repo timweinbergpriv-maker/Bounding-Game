@@ -4,7 +4,7 @@ Alle Klänge außer den [Stimmen](#stimmen) sind aus echten Aufnahmen geschnitte
 unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) freigegeben: Sie darf auch in einem
 verkauften Spiel verwendet und verändert werden, eine Nennung ist nicht nötig. Lizenz geprüft am 28.12.2026.
 
-`tools/audio/build_sounds.py` baut alle Dateien aus den Originalen neu. Die Originale sind zu groß für das Repo.
+`tools/audio/build_sounds.py` baut alle Dateien aus den Originalen neu, mit einem Gruppennamen dahinter (etwa `blasts`) nur diesen Teil. Die Originale sind zu groß für das Repo.
 Das Skript erwartet sie in einem Ordner mit diesen Unterordnern:
 
 ## `schiessstand/`
@@ -27,8 +27,8 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 789222 | Fly-by whiz SFX | modusmogulus | Vorbeifliegende Kugeln |
 | 30932 | bullet ricochet | aust_paul | Querschläger |
 | 319214, 319216, 319222, 319229 | Sticks in dirt 2, Stick into soft dirt, Single Rock hit Dirt, Single Rock hit dirt 2 | worthahep88 | Einschläge in Erde, Treffer |
-| 179341 | Gravel Impacts and Falls | lolamadeus | Aufspritzende Erde |
-| 554148 | Foley Impact Stones Strong Debris | Nox_Sound | Splitter von Stein |
+| 179341 | Gravel Impacts and Falls | lolamadeus | Aufspritzende Erde, Sandsäcke |
+| 554148 | Foley Impact Stones Strong Debris | Nox_Sound | Splitter von Stein, herabfallende Trümmer |
 | 567701 | Foley Rocks Stones Impacts | Nox_Sound | Einschläge in Stein |
 | 521587 | Hiking Boot Footsteps on Grass | Fission9 | Schritte auf Gras |
 | 813621 | Footsteps - Dirt, Grass, Ground, Nature | SecureSubset | Schritte auf Gras |
@@ -38,6 +38,25 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 504626 | BODY FALL - V HVY - DIRT | leonelmail | Fallen |
 | 853591 | A body falling to the ground, with leaf crush | Wigglesworth | Fallen |
 | 855953, 855955, 855957 | 03, 04 und 05 - Birds_stereo | Nordliecht | Vogelstimmen |
+| 840508 | Illegal Explosion | qubodup | Explosionen |
+| 784163 | Real explosion recording (new year's eve, no effects) | modusmogulus | Explosionen |
+| 737321 | Pipe Bomb | modusmogulus | Explosionen |
+| 529239 | Mortar | Mozfoo | Explosionen |
+| 879283 | Distant Explosion | Qvantor | Tiefer Druck von Explosionen und Einsturz |
+| 784660 | Distant Explosion | VanEngelen | Entfernte Explosionen |
+| 320788 | distant explosions | Kostrava | Nachgrollen, entfernte Explosionen |
+| 438538 | G33-32-Distant Bomb Explosion | craigsmith | Entfernte Explosionen |
+| 487142 | R29-04-Crashing Collapse of Wood Building | craigsmith | Einsturz eines Hauses |
+| 693397 | Sập Tường 2 | SieuAmThanh | Einsturz eines Hauses |
+| 567249, 567251 | Bricks/Stones/Rocks/Gravel Falling, Stones Falling | iwanPlays | Einsturz eines Hauses |
+| 691986 | Bag of rubble being tossed | Sadiquecat | Einsturz eines Hauses |
+| 500638 | Cathedral Mountain rock slide, slow blocky chunks | betchkal | Nachrieselnder Schutt |
+| 384362 | Digging a Hole and Shovelling Soil/Dirt 2 | Ali_6868 | Graben, Sandsäcke |
+| 503672 | Shovel in dirt | RavenWolfProds | Graben, Sandsäcke |
+| 481107 | R28-56-Sand Bags Dropped onto Wood Floor | craigsmith | Sandsäcke |
+| 332383 | idle_mitsubishi_canter_lorry_truck_in_traffic_jam | gladkiy | Motor der Lastwagen |
+| 187564 | Truck Engine Idle Loops | qubodup | Motor der Lastwagen |
+| 251662 | Tires on Gravel Road 2 | OBXJohn | Reifen der Lastwagen |
 
 ## `opengameart/`
 

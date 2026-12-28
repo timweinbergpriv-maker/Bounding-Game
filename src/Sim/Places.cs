@@ -50,7 +50,7 @@ internal sealed class Places(GameMap map)
         soldier.Position = soldier.Destination = Take(soldier, wish, _ => true);
 
     /// <summary>Nobody stops on a wall or in a doorway.</summary>
-    public bool CanStandAt(int x, int z) => map.IsPassable(x, z) && !map.IsBarrier(x, z) && map[x, z] != Terrain.Door;
+    public bool CanStandAt(int x, int z) => map.IsPassable(x, z) && !map.IsBarrier(x, z) && map[x, z] is not (Terrain.Door or Terrain.Breach);
 
     private Vector2 NearestLand(Vector2 wish)
     {

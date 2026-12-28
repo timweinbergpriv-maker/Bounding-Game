@@ -20,6 +20,7 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
+/// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand.
@@ -122,21 +123,32 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(session.Map.ToWorld(middle.ToSim()), ages[i]);
             }
         }
-        if (!wishes.TryGetValue("--order", out var target)) return;
-        var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
-        if (wishes.ContainsKey("--near"))
+        if (wishes.TryGetValue("--order", out var target))
         {
-            var home = session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position;
-            for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
+            var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            if (wishes.ContainsKey("--near"))
+            {
+                var home = session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position;
+                for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
+            }
+            var there = new SimVector(ordered[0], ordered[1]);
+            session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+                : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
+                : new MoveCommand([.. army.Selected], new Order(there)));
+            var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
+            for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "works" && session.Current.Works is [_, ..] works)
+                camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
         }
-        var there = new SimVector(ordered[0], ordered[1]);
-        session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
-            : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
-            : new MoveCommand([.. army.Selected], new Order(there)));
-        var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
-        for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
-        if (view[0] == "works" && session.Current.Works is [_, ..] works)
-            camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
+        if (wishes.TryGetValue("--shells", out var shells))
+        {
+            foreach (var shell in shells.Split('/').Select(place => place.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray()))
+                session.Send(new TrialShellCommand(new SimVector(shell[0], shell[1])));
+            // The match stands still for the picture, but its dust is to settle when a time is given.
+            if (wishes.ContainsKey("--after")) Engine.TimeScale = 10;
+            var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
+            for (var time = 0d; time < pause; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        }
     }
 
     private IEnumerable<T> Wished<T>(string wish) where T : struct, Enum =>

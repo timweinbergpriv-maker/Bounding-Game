@@ -57,7 +57,7 @@ public static class HouseInterior
             new(new(length / 2, 0, -span / 2 + OuterWall), Vector3.Left, Vector3.Back, Mathf.RoundToInt(length)),
             new(new(length / 2 - OuterWall, 0, span / 2), Vector3.Forward, Vector3.Left, Mathf.RoundToInt(span)),
             new(new(-length / 2 + OuterWall, 0, -span / 2), Vector3.Back, Vector3.Right, Mathf.RoundToInt(span)),
-        }) FurnishSide(things, random, layout, side);
+        }) FurnishSide(things, seed, layout, side);
         things.Place = Transform3D.Identity;
 
         Add(things, WorldMaterials.Surface(0.35f, 0.6f));
@@ -124,8 +124,14 @@ public static class HouseInterior
         const float half = InnerWall / 2;
         foreach (var cell in layout.InnerWalls)
         {
-            var isDoor = false;
-            foreach (var hole in layout.Holes) isDoor |= hole.IsInside && hole.Centre.DistanceTo(cell) < 0.5f;
+            bool isDoor = false, isBreach = false;
+            foreach (var hole in layout.Holes)
+            {
+                if (!hole.IsInside || hole.Centre.DistanceTo(cell) > 0.5f) continue;
+                isDoor = true;
+                isBreach |= hole.IsBreach;
+            }
+            if (isBreach) continue;
             float back = cell.Z - 0.5f, front = cell.Z + 0.5f;
             if (isDoor)
             {
@@ -153,31 +159,36 @@ public static class HouseInterior
         }
     }
 
-    private static void FurnishSide(MeshSketch sketch, Random random, HouseModel.Layout layout, Side side)
+    private static void FurnishSide(MeshSketch sketch, int seed, HouseModel.Layout layout, Side side)
     {
         // Seen from the wall: X runs along it, Z into the room.
         var frame = new Basis(side.Along, Vector3.Up, side.Inwards);
         // The corners belong to both walls and stay empty.
-        var free = 0;
-        for (var i = 1; i < side.Cells; i++)
+        for (var i = 1; i < side.Cells - 1; i++)
         {
-            var middle = side.From + side.Along * (i + 0.5f);
-            var hole = HoleAt(layout, middle);
-            var isFree = i < side.Cells - 1 && hole is null && !IsAtInnerWall(layout, middle, side.Along);
-            if (isFree)
+            var hole = HoleAt(layout, MiddleOf(i));
+            if (hole is { IsDoor: false, IsBreach: false })
             {
-                free++;
-                continue;
+                sketch.Place = new Transform3D(frame, MiddleOf(i));
+                sketch.Paint = Slabs.Lightened(0.1f);
+                sketch.Box(new Vector3(0, 0.955f, -0.13f), new Vector3(0.9f, 0.05f, OuterWall + 0.1f));
             }
-            if (free > 0) FurnishStretch(sketch, random, new Transform3D(frame, side.From + side.Along * (i - free)), free);
-            free = 0;
-            if (hole is not { IsDoor: false }) continue;
-            sketch.Place = new Transform3D(frame, middle);
-            sketch.Paint = Slabs.Lightened(0.1f);
-            sketch.Box(new Vector3(0, 0.955f, -0.13f), new Vector3(0.9f, 0.05f, OuterWall + 0.1f));
+            if (!CanHold(i)) continue;
+            // Every place has its own fate, so that a hole in the wall leaves the other furniture where it is.
+            var random = new Random(HashCode(seed, side, i));
+            var isWide = random.Next(3) > 0 && i + 2 < side.Cells && CanHold(i + 1);
+            var isBroken = hole is { IsBreach: true } || isWide && HoleAt(layout, MiddleOf(i + 1)) is { IsBreach: true };
+            sketch.Place = new Transform3D(frame, side.From + side.Along * (i + (isWide ? 1 : 0.5f)) + Vector3.Up * Floor);
+            if (!isBroken) AddPiece(sketch, random, isWide);
+            if (isWide) i++;
         }
+
+        Vector3 MiddleOf(int cell) => side.From + side.Along * (cell + 0.5f);
+        bool CanHold(int cell) => HoleAt(layout, MiddleOf(cell)) is null or { IsBreach: true } && !IsAtInnerWall(layout, MiddleOf(cell), side.Along);
     }
 
+    private static int HashCode(int seed, Side side, int cell) =>
+        seed * 7919 + cell * 389 + Mathf.RoundToInt(side.Along.X * 3 + side.Along.Z * 7) * 97;
     private static HouseModel.Hole? HoleAt(HouseModel.Layout layout, Vector3 place)
     {
         foreach (var hole in layout.Holes)
@@ -197,38 +208,21 @@ public static class HouseInterior
         return false;
     }
 
-    /// <summary>Puts one or two things in front of a piece of wall that is so many metres long.</summary>
-    private static void FurnishStretch(MeshSketch sketch, Random random, Transform3D start, int metres)
+    /// <summary>Puts something in front of the wall, one or two metres wide. Some places stay empty.</summary>
+    private static void AddPiece(MeshSketch sketch, Random random, bool isWide)
     {
-        for (var at = 0; at < metres;)
+        switch (isWide, random.Next(isWide ? 5 : 6))
         {
-            var width = Math.Min(metres - at, 1 + random.Next(2));
-            sketch.Place = start.TranslatedLocal(new Vector3(at + width / 2f, Floor, 0));
-            at += width;
-            var kind = random.Next(width == 1 ? 6 : 5);
-            if (width == 1)
-            {
-                switch (kind)
-                {
-                    case 0: AddStove(sketch); break;
-                    case 1: AddChair(sketch, random); break;
-                    case 2: AddDrawers(sketch, 0.84f, 0.95f); break;
-                    case 3: AddCrates(sketch, random); break;
-                }
-            }
-            else
-            {
-                switch (kind)
-                {
-                    case 0: AddDrawers(sketch, 1.5f, 0.86f); break;
-                    case 1: AddShelf(sketch, random, 1.4f); break;
-                    case 2: AddBench(sketch); break;
-                    case 3: AddTable(sketch, random); break;
-                }
-            }
+            case (true, 0): AddDrawers(sketch, 1.5f, 0.86f); break;
+            case (true, 1): AddShelf(sketch, random, 1.4f); break;
+            case (true, 2): AddBench(sketch); break;
+            case (true, 3): AddTable(sketch, random); break;
+            case (false, 0): AddStove(sketch); break;
+            case (false, 1): AddChair(sketch, random); break;
+            case (false, 2): AddDrawers(sketch, 0.84f, 0.95f); break;
+            case (false, 3): AddCrates(sketch, random); break;
         }
     }
-
     private static void AddDrawers(MeshSketch sketch, float width, float height)
     {
         const float depth = Depth - 0.06f;

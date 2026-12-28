@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Bounding.Sim;
 using Godot;
@@ -25,6 +26,7 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
 
     private readonly MapLand _land = new(session.Map, showsFields: true);
     private readonly MapMarks _marks = new(session, army, situation);
+    private WreckState[] _wrecks = [];
     private Vector2 _centre = new(session.Map.Width / 2f, session.Map.Depth / 2f);
     private float _zoom = 1;
     private float _wantedZoom = 1;
@@ -103,6 +105,11 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     public override void _Process(double delta)
     {
         if (!Visible) return;
+        if (!session.Current.Wrecks.AsSpan().SequenceEqual(_wrecks))
+        {
+            _wrecks = session.Current.Wrecks;
+            _land.Know(_wrecks);
+        }
         var step = (float)delta;
         if (IsActive)
         {
