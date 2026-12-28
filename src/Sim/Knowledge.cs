@@ -25,6 +25,13 @@ public sealed class Contact
     public float Height { get; set; } = 1;
 
     public bool IsVisible { get; set; }
+
+    /// <summary>
+    /// Metres per second by which his place gets less certain while he is out of view: little
+    /// for a man last seen settled in a position, much for one on the move.
+    /// </summary>
+    internal float Drift { get; set; } = Balance.Default.Perception.UncertaintyGrowth;
+
     public float Danger => Kind == ContactKind.MachineGun ? 4 : 1;
 }
 
@@ -73,7 +80,7 @@ public sealed class Knowledge
         {
             if (contact.IsVisible) continue;
             contact.Uncertainty = MathF.Max(contact.Uncertainty,
-                MathF.Min(rules.MaxUncertainty, contact.Uncertainty + rules.UncertaintyGrowth * seconds));
+                MathF.Min(rules.MaxUncertainty, contact.Uncertainty + contact.Drift * seconds));
             var limit = contact.Kind == ContactKind.MachineGun ? rules.ForgetMachineGunSeconds : rules.ForgetSeconds;
             if ((tick - contact.Tick) * Simulation.TickSeconds > limit) (expired ??= []).Add(contact.EnemyId);
         }

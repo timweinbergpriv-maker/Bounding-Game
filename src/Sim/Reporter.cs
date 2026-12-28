@@ -33,7 +33,7 @@ internal static class Reporter
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
             .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation,
                 s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(s) : null,
-                s.Player == player ? [.. s.Tactics.Route ?? []] : [])).ToArray();
+                s.Player == player ? s.Tactics.Plan : null)).ToArray();
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
