@@ -39,6 +39,32 @@ internal static class Scenarios
         ("Angriff im Dorf", seed => Village(seed, SkirmishKind.Attack)),
     ];
 
+    /// <summary>Whole matches as they are played: both armies, each led by the simple opponent of the game.</summary>
+    public static readonly (string Name, Func<uint, Scenario> Create)[] Whole =
+    [
+        ("Dorfkarte, ganze Armeen", seed => Match(VillageMatch.CreateMap(), seed, 420)),
+        ("400 m mit Stadt", seed => Match(MapGenerator.Create(Town(seed)), seed, 600)),
+        ("400 m mit Fluss", seed => Match(MapGenerator.Create(River(seed)), seed, 600)),
+    ];
+
+    public static MapSettings Town(uint seed) => MapSettings.Default with { Towns = 1, Villages = 1, Farms = 3, Seed = seed };
+
+    public static MapSettings River(uint seed) => MapSettings.Default with { Rivers = 1, Villages = 2, Farms = 3, Seed = seed };
+
+    public static Scenario Match(GameMap map, uint seed, float seconds)
+    {
+        var simulation = new Simulation(map, seed);
+        Armies.Deploy(simulation);
+        IBot[] bots = [new GarrisonBot(0, map), new GarrisonBot(1, map)];
+        return new Scenario(simulation, seconds, () =>
+        {
+            foreach (var bot in bots)
+                foreach (var command in bot.Think(simulation.TakeSnapshot(bot.Player)))
+                    simulation.Submit(bot.Player, command);
+            simulation.Step();
+        });
+    }
+
     /// <summary>A halted squad looks east while an enemy squad walks up from the west.</summary>
     public static Scenario FromBehind(uint seed) => Approached(seed, new Vector2(30, 50));
 

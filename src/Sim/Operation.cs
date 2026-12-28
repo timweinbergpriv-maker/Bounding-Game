@@ -219,6 +219,9 @@ internal sealed class Operation
     /// <summary>The squads that are building something in this tick.</summary>
     public HashSet<int> Working { get; } = [];
 
+    /// <summary>As in <see cref="Begin"/>.</summary>
+    private bool IsLesson { get; init; }
+
     /// <summary>The player who has won, or -1 while the operation goes on.</summary>
     public int Winner { get; private set; } = -1;
 
@@ -227,9 +230,10 @@ internal sealed class Operation
     private SupplyRoads Roads => _roads ??= SupplyRoads.Of(_world.Map);
 
     /// <summary>Sets up both sides: a base on the own road near the edge of the map, riflemen and engineers.</summary>
-    public static Operation Begin(Simulation simulation)
+    /// <param name="isLesson">Then the other side has nothing but its base, and nobody wins: the script says when it is over.</param>
+    public static Operation Begin(Simulation simulation, bool isLesson = false)
     {
-        var operation = new Operation(simulation.World);
+        var operation = new Operation(simulation.World) { IsLesson = isLesson };
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -245,7 +249,7 @@ internal sealed class Operation
         foreach (var side in Sides) Provide(side);
         Haul();
         Medical.Update();
-        Judge();
+        if (!IsLesson) Judge();
     }
 
     public bool Execute(Simulation simulation, int player, Command command) => command switch
@@ -434,6 +438,7 @@ internal sealed class Operation
         side.Base.IsKnownTo[0] = side.Base.IsKnownTo[1] = true;
         Shape(side.Base);
 
+        if (IsLesson && side.Player != 0) return;
         var facing = Formations.Facing(middle - home.Rally);
         simulation.AddSquad(side.Player, SquadType.Rifle, home.Rally, facing);
         simulation.AddSquad(side.Player, SquadType.Engineer, home.Rally - Formations.Direction(facing) * 5, facing);

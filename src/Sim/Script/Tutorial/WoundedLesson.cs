@@ -12,7 +12,7 @@ internal static class WoundedLesson
 
     public static Scenario Create() => Lesson("wounded", "Funk, Verwundete und Rückzug",
         "Meldungen verstehen, Männer retten und rechtzeitig ausweichen.",
-        "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht.",
+        "Du kannst deine Leute retten und weißt, wann es genug ist.",
         stage =>
         {
             stage.Add(Alfa, Player, SquadType.Rifle, PracticeGround.Hedge + new Vector2(-4, 4), East);

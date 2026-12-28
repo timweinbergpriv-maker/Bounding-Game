@@ -97,7 +97,7 @@ public class SaveTests
                 }
             }
         });
-        // A grenade is thrown and dodged within seconds, so no save above is sure to catch it.
+        // A grenade is thrown and dodged within seconds, and a gun changes hands only now and then: no save above is sure to catch either.
         foreach (var kind in GrenadeAmongTheOwnMen()) kinds[kind] = true;
         // These battles have no base, so nobody is carried to an aid station in them.
         foreach (var kind in ManOnAStretcher()) kinds[kind] = true;
@@ -141,7 +141,7 @@ public class SaveTests
     }
 
     /// <summary>
-    /// A grenade falls short among the own men while others dig. Saved at every tick at which a man begins something
+    /// A grenade falls short among the own men while others dig and a third squad loses its machine gunner. Saved at every tick at which a man begins something
     /// new, and each loaded match then has to go on like the original. Returns what was caught.
     /// </summary>
     private static HashSet<string> GrenadeAmongTheOwnMen()
@@ -153,6 +153,9 @@ public class SaveTests
         // Out of the way of the grenade a second squad digs a trench.
         var diggers = simulation.AddSquad(0, SquadType.Engineer, new(90, 20), 0);
         original.Send(new FortifyCommand([diggers.Id], WorkKind.Trench, new(95, 14), new(95, 26)));
+        // And a third loses its machine gunner, so that another man takes the gun over.
+        var gunners = simulation.AddSquad(0, SquadType.MachineGun, new(15, 20), 0);
+        simulation.World.Combat.Strike(gunners.Members.First(man => man.Weapon.Type == WeaponType.MachineGun), Wound.Critical);
 
         var kinds = new HashSet<string>();
         var copies = new List<(LocalSession Loaded, int Until)>();
@@ -169,6 +172,7 @@ public class SaveTests
             if (doing.Count(kinds.Add) > 0) copies.Add((Load(Save(original)), tick + 60));
         }
         Assert.Contains(nameof(DigAction), kinds);
+        Assert.Contains(nameof(TakeWeaponAction), kinds);
         Assert.Contains(original.Current.Works, work => work.Progress > 0);
         return kinds;
     }
