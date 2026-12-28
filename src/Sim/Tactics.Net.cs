@@ -42,7 +42,9 @@ internal sealed partial class Tactics
                 _ => "Geben schon Feuerschutz.",
             });
         }
-        if (Drill is Drill.Flank or Drill.Assault) return (0, "Greifen selbst an.");
+        if (Drill is Drill.Flank or Drill.Assault or Drill.Clear) return (0, "Greifen selbst an.");
+        // Told to dig in, the squad stays at its work. It would not take it up again afterwards.
+        if (Drill == Drill.Build) return (0, "Eigener Auftrag geht vor.");
         if (Drill is Drill.BreakAway or Drill.Regroup) return (0, "");
         var isPinned = fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count;
         if (isPinned || squad.Leader!.Condition.Pressure >= Pressure.Pinned) return (0, "Liegen selbst fest.");
