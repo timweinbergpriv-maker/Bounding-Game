@@ -15,7 +15,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private const int Margin = 24;
     private const int Top = 64;
     private const float TextWidth = 340;
-    private const float SubtitleWidth = 720;
+    private const float SubtitleWidth = 800;
     private const int SubtitleTop = 118;
 
     private const double LeastSeconds = 3.5;
