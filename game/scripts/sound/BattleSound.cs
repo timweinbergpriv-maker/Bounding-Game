@@ -1,0 +1,206 @@
+using System.Collections.Generic;
+using System.Linq;
+using Bounding.Sim;
+using Godot;
+using SimVector = System.Numerics.Vector2;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// Makes the battle audible: shots, passing bullets, impacts, reloading and steps. It only hears
+/// what the snapshot tells, so no sound betrays more than the player may know.
+/// </summary>
+public partial class BattleSound(IGameSession session) : Node3D
+{
+    private const float SpeedOfSound = 343;
+
+    /// <summary>Between these distances one layer of a shot takes over from the one before.</summary>
+    private static readonly (float From, float To) CloseToMid = (12, 45);
+    private static readonly (float From, float To) MidToFar = (70, 150);
+
+    /// <summary>How far away an enemy is assumed who shoots without being seen.</summary>
+    private const float UnseenShooter = 130;
+
+    private const float CrackDistance = 30;
+    private const float RicochetChance = 0.15f;
+
+    private const float CasingDistance = 14;
+
+    private readonly Voices _closeShots = new(24, "CloseShots");
+    private readonly Voices _shots = new(40, "Shots");
+    private readonly Voices _tails = new(20, "Shots", direction: 0.4f);
+    private readonly Voices _bullets = new(28, "Bullets");
+    private readonly Voices _men = new(20, "Men");
+    private readonly AudioListener3D _ear = new();
+    private readonly List<Pending> _pending = [];
+    private readonly Dictionary<int, float> _strides = [];
+
+    /// <summary>A sound that is still on its way to the ear.</summary>
+    private sealed record Pending(Voices Voices, Sound Sound, Vector3 Place, float Volume)
+    {
+        public float Wait { get; set; }
+    }
+
+    public override void _Ready()
+    {
+        AddChild(_closeShots);
+        AddChild(_shots);
+        AddChild(_tails);
+        AddChild(_bullets);
+        AddChild(_men);
+        AddChild(_ear);
+        _ear.MakeCurrent();
+        MoveEar();
+        session.Ticked += Listen;
+    }
+
+    public override void _ExitTree() => session.Ticked -= Listen;
+
+    public override void _Process(double delta)
+    {
+        MoveEar();
+        foreach (var sound in _pending)
+        {
+            sound.Wait -= (float)delta;
+            if (sound.Wait <= 0) sound.Voices.Play(sound.Sound, sound.Place, sound.Volume);
+        }
+        _pending.RemoveAll(sound => sound.Wait <= 0);
+    }
+
+    /// <summary>
+    /// At the camera itself a fight would always be faint and in the middle, so the ear hangs
+    /// closer to the ground. Zoomed in it is right among the men, zoomed out it stays far above
+    /// and hears the rumble of the whole battlefield.
+    /// </summary>
+    private void MoveEar()
+    {
+        if (GetViewport().GetCamera3D() is not { } camera) return;
+        var ahead = -camera.GlobalBasis.Z;
+        var drop = camera.GlobalPosition.Y - session.Map.HeightAt(camera.GlobalPosition.ToSim());
+        var distance = drop / Mathf.Max(0.2f, -ahead.Y);
+        var share = Mathf.Lerp(0.7f, 0.3f, Mathf.Clamp(distance / 130, 0, 1));
+        _ear.GlobalTransform = new Transform3D(camera.GlobalBasis, camera.GlobalPosition + ahead * distance * share);
+    }
+
+    private void Listen(Snapshot snapshot)
+    {
+        var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
+        foreach (var soldier in snapshot.Soldiers)
+        {
+            if (!before.TryGetValue(soldier.Id, out var last)) continue;
+            HearSteps(last, soldier);
+            if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)
+                Send(_men, soldier.Weapon == WeaponType.MachineGun ? Sounds.MachineGunReload : Sounds.Reload, session.Map.ToWorld(soldier.Position) + Vector3.Up);
+        }
+        foreach (var cloud in snapshot.Smoke)
+            if (session.Previous.Smoke.All(known => known.Centre != cloud.Centre))
+                Send(_bullets, Sounds.Smoke, new Vector3(cloud.Centre.X, cloud.Centre.Y, cloud.Centre.Z));
+        foreach (var simEvent in snapshot.Events)
+        {
+            if (simEvent is ShotEvent shot) HearShot(shot);
+            if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
+        }
+    }
+
+    private void HearShot(ShotEvent shot)
+    {
+        var from = new Vector3(shot.From.X, shot.From.Y, shot.From.Z);
+        var to = new Vector3(shot.To.X, shot.To.Y, shot.To.Z);
+        // The start of an unseen enemy's shot is not known, only the direction it came from.
+        var muzzle = shot.SoldierId >= 0 ? from : to + (from - to).Normalized() * UnseenShooter;
+        // Ticks are coarse. Without a little disorder two men would fire at exactly the same time.
+        var disorder = shot.Weapon == WeaponType.MachineGun ? 0.008f : 0.045f;
+        HearMuzzle(shot.Weapon, muzzle, GD.Randf() * disorder);
+
+        // Seen and heard together with the streak and the dust.
+        var flight = from.DistanceTo(to) / FireEffects.BulletSpeed;
+        HearBullet(from, to);
+        if (shot.HitSomeone)
+        {
+            Send(_bullets, Sounds.HitBody, to, wait: flight);
+            return;
+        }
+        var impact = ImpactAt(to);
+        Send(_bullets, impact, to, wait: flight);
+        if (impact == Sounds.HitStone && GD.Randf() < RicochetChance) Send(_bullets, Sounds.Ricochet, to, wait: flight);
+    }
+
+    private void HearMuzzle(WeaponType weapon, Vector3 place, float wait)
+    {
+        var sound = weapon == WeaponType.MachineGun ? Sounds.MachineGun : Sounds.Rifle;
+        var distance = _ear.GlobalPosition.DistanceTo(place);
+        var pastClose = Progress(distance, CloseToMid);
+        var pastMid = Progress(distance, MidToFar);
+        SendLayer(_closeShots, sound.Close, 1 - pastClose);
+        SendLayer(_shots, sound.Mid, pastClose * (1 - pastMid));
+        SendLayer(_shots, sound.Far, pastMid);
+        // The far recordings carry their own echo.
+        SendLayer(_tails, sound.Tail, 1 - pastMid);
+        if (distance < CasingDistance) Send(_men, Sounds.Casing, place + Vector3.Down, wait: wait + 0.45f + GD.Randf() * 0.2f);
+
+        void SendLayer(Voices voices, Sound layer, float share)
+        {
+            if (share > 0.01f) Send(voices, layer, place, Mathf.LinearToDb(Mathf.Sqrt(share)), wait);
+        }
+    }
+
+    private static float Progress(float distance, (float From, float To) change) =>
+        Mathf.Clamp(Mathf.InverseLerp(change.From, change.To, distance), 0, 1);
+
+    /// <summary>The crack of a bullet comes from the point of its way that is closest to the ear.</summary>
+    private void HearBullet(Vector3 from, Vector3 to)
+    {
+        var closest = Geometry3D.GetClosestPointToSegment(_ear.GlobalPosition, from, to);
+        var flown = from.DistanceTo(closest);
+        if (flown < 12 || closest.DistanceTo(to) < 3 || closest.DistanceTo(_ear.GlobalPosition) > CrackDistance) return;
+        Send(_bullets, Sounds.Crack, closest, wait: flown / FireEffects.BulletSpeed);
+    }
+
+    private Sound ImpactAt(Vector3 place) => session.Map.TerrainAt(place.ToSim()) switch
+    {
+        Terrain.Building or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
+        Terrain.Tree or Terrain.Hedge => Sounds.HitWood,
+        _ => Sounds.HitGround,
+    };
+
+    private void HearFall(Snapshot snapshot, int soldierId)
+    {
+        foreach (var soldier in snapshot.Soldiers)
+            if (soldier.Id == soldierId) Send(_men, Sounds.Fall, session.Map.ToWorld(soldier.Position), wait: 0.35f);
+    }
+
+    /// <summary>One sound for every step on the ground covered, so that the pace is right by itself.</summary>
+    private void HearSteps(in SoldierState last, in SoldierState now)
+    {
+        if (now.Activity == Activity.Idle) return;
+        var isCrawling = now.Stance == Stance.Prone;
+        var length = isCrawling ? 0.6f : now.Activity == Activity.Running ? 1.25f : 0.75f;
+        var stride = _strides.GetValueOrDefault(now.Id, now.Id % 5 * 0.2f * length) + SimVector.Distance(last.Position, now.Position);
+        if (stride >= length)
+        {
+            stride %= length;
+            var quiet = now.Activity == Activity.Running || isCrawling ? 0 : now.Stance == Stance.Standing ? -5 : -9;
+            Send(_men, isCrawling || now.Activity == Activity.Climbing ? Sounds.Rustle : StepOn(now.Position),
+                session.Map.ToWorld(now.Position), quiet, GD.Randf() * 0.04f);
+            // Whoever runs is heard by his gear as well.
+            if (now.Activity == Activity.Running && !isCrawling && GD.Randf() < 0.4f)
+                Send(_men, Sounds.Rustle, session.Map.ToWorld(now.Position) + Vector3.Up, -3);
+        }
+        _strides[now.Id] = stride;
+    }
+
+    private Sound StepOn(SimVector place) => session.Map.TerrainAt(place) switch
+    {
+        Terrain.Road => Sounds.StepRoad,
+        Terrain.Field => Sounds.StepDirt,
+        _ => Sounds.StepGrass,
+    };
+
+    /// <summary>Sound needs its time: a shot 100 metres away is heard 0.3 seconds after the flash.</summary>
+    private void Send(Voices voices, Sound sound, Vector3 place, float volume = 0, float wait = 0)
+    {
+        var distance = _ear.GlobalPosition.DistanceTo(place);
+        if (distance > sound.Range) return;
+        _pending.Add(new Pending(voices, sound, place, volume) { Wait = wait + distance / SpeedOfSound });
+    }
+}

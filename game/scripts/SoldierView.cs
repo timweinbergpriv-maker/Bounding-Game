@@ -41,9 +41,13 @@ public partial class SoldierView : Node3D
         Fallen,
     }
 
+    /// <summary>The weapon this figure was built with.</summary>
+    public WeaponType Weapon { get; }
+
     public SoldierView(int number, bool isMedic, WeaponType weapon, Material uniform, Material ring, Material selected)
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
+        Weapon = weapon;
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
         if (isMedic) _rig.Wear(MedicBag);

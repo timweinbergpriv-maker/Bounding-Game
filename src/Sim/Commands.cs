@@ -49,12 +49,29 @@ public sealed record Order(
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
+[JsonDerivedType(typeof(ActCommand), "act")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
 public sealed record MoveCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 public sealed record StopCommand(int[] SquadIds) : Command(SquadIds);
+
+/// <summary>Something a squad does at once, whatever its freedom allows.</summary>
+public enum Deed : byte
+{
+    Suppress,
+    Smoke,
+    Storm,
+    Recover,
+    BreakAway,
+}
+
+/// <summary>Orders a deed. The target matters for suppressing, smoke and storming.</summary>
+public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
+{
+    internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
+}
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
 public sealed record IssuedCommand(int Tick, int Player, Command Command);

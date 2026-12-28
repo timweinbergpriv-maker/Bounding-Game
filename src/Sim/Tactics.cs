@@ -1,0 +1,618 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>What a squad does as a whole.</summary>
+public enum Drill : byte
+{
+    March,
+    Bounding,
+    Support,
+    Flank,
+    Assault,
+    BreakAway,
+    Regroup,
+}
+
+/// <summary>Leave of the leader to move: how far, along which way, and what to call it.</summary>
+internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null);
+
+/// <summary>
+/// The head of the squad leader. He looks at what he knows, picks a drill and hands out roles;
+/// how a man fulfils his role is decided by that man. He never reads the true enemy.
+/// </summary>
+internal sealed class Tactics(World world, Squad squad)
+{
+    private const float ContactSeconds = 15;
+    private const float BoundMetres = 18;
+    private const float ShortestTurnSeconds = 1;
+    private const float LongestTurnSeconds = 7;
+    private const float SecondsBetweenPlans = 8;
+    private const float SecondsAfterFailedFlank = 60;
+    private const float LongestFlankSeconds = 150;
+    private const float LongestAssaultSeconds = 90;
+    private const float RallySeconds = 15;
+    private const float RegroupSeconds = 6;
+    private const float MissionRadius = 30;
+    private const float PartnerRange = 80;
+    private const float FallBackMetres = 40;
+    private const int ThreatsPlannedFor = 4;
+
+    private static readonly TacticsValues Rules = Balance.Default.Tactics;
+
+    private readonly Casualties _casualties = new(world, squad);
+    private readonly HashSet<int> _doneThisTurn = [];
+    private List<Soldier> _movers = [];
+    private List<List<Soldier>> _groups = [];
+    private List<Vector2>? _route;
+    private Squad? _supported;
+    private Vector2 _objective;
+    private int _turn;
+    private int _turnStart;
+    private int _drillStart;
+    private int _goFrom;
+    private int _nextPlan;
+    private int _noFlankUntil;
+    private int _sideTried;
+    private int _lastContact = -100000;
+    private int _lastRally = -100000;
+    private int _moversAtStart;
+    private bool _hasGivenUp;
+    private bool _hasConfirmed;
+    private bool _isUrgent;
+    private bool _isWithoutLeader;
+
+    public Drill Drill { get; private set; }
+
+    /// <summary>The way around the enemy while the squad flanks.</summary>
+    public IReadOnlyList<Vector2>? Route => Drill == Drill.Flank ? _route : null;
+
+    /// <summary>What the player should know, such as why the squad does not get on.</summary>
+    public string? Report { get; private set; }
+
+    /// <summary>From this tick on the squad has a leader again.</summary>
+    public int LeadsFrom { get; set; }
+
+    private bool HasLeader => squad.Leader is not null && world.Tick >= LeadsFrom;
+    private Freedom Freedom => squad.Order?.Freedom ?? Freedom.Normal;
+    private float DrillSeconds => (world.Tick - _drillStart) * Simulation.TickSeconds;
+
+    /// <summary>A new order of the player ends whatever the squad was up to.</summary>
+    public void Reset()
+    {
+        Report = null;
+        _hasGivenUp = false;
+        _noFlankUntil = 0;
+        Enter(Drill.March);
+        foreach (var member in squad.Members) member.Duty = null;
+    }
+
+    /// <summary>Makes the leader think again at once, for example because a man went down.</summary>
+    public void Reconsider() => _isUrgent = true;
+
+    public void Update()
+    {
+        if (!HasLeader)
+        {
+            _isWithoutLeader = true;
+            return;
+        }
+        if (_isWithoutLeader) world.Say(squad.Leader!, "Ich übernehme den Trupp!");
+        _isWithoutLeader = false;
+        if (_groups.Count > 0) TakeTurns();
+        if (!_isUrgent && (world.Tick + squad.Id * 3) % Simulation.TicksPerSecond != 0) return;
+        _isUrgent = false;
+
+        var leader = squad.Leader!;
+        // Pinned down, a leader hardly gets to lead.
+        var isSlow = leader.Condition.Pressure >= Pressure.Pinned && world.Tick / Simulation.TicksPerSecond % 3 != 0;
+        if (leader.Condition.Pressure == Pressure.Paralysed || isSlow) return;
+
+        var threats = Certain(leader);
+        if (threats.Count > 0) _lastContact = world.Tick;
+        ConfirmSupport(leader);
+        Rally(leader);
+        _casualties.Care(threats, Freedom);
+        TakeOverMachineGun(threats);
+        Decide(threats);
+    }
+
+    /// <summary>May this man move towards his ordered place now, and how?</summary>
+    public Advance? AdvanceOf(Soldier soldier)
+    {
+        switch (Drill)
+        {
+            case Drill.March:
+                return new Advance("Befehl: Bewegen");
+            case Drill.Flank when HasLeader && world.Tick >= _goFrom && _movers.Contains(soldier):
+                return new Advance("Umgeht den Gegner", Route: _route);
+            case Drill.Bounding or Drill.Assault or Drill.BreakAway when HasLeader && _groups.Count > 0:
+                if (_doneThisTurn.Contains(soldier.Id) || !_groups[_turn].Contains(soldier)) return null;
+                return new Advance(Drill switch
+                {
+                    Drill.Assault => "Stürmt",
+                    Drill.BreakAway => "Löst sich vom Gegner",
+                    _ => "Springt vor",
+                }, BoundMetres);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Whoever stops has had his bound. The next one is up when the turn comes round.</summary>
+    public void FinishBound(Soldier soldier) => _doneThisTurn.Add(soldier.Id);
+
+    /// <summary>True for men whose task it is to fire while others move.</summary>
+    public bool GivesCover(Soldier soldier) => Drill switch
+    {
+        Drill.Support => _supported is null || _hasConfirmed,
+        Drill.Flank => !_movers.Contains(soldier),
+        Drill.Bounding or Drill.Assault or Drill.BreakAway => AdvanceOf(soldier) is null,
+        _ => false,
+    };
+
+    /// <summary>Gives up the order and falls back, one half covering the other.</summary>
+    public void BreakAway(string reason)
+    {
+        var fit = squad.Fit.ToList();
+        if (fit.Count == 0) return;
+        Enter(Drill.BreakAway);
+        Report = reason;
+        _hasGivenUp = true;
+        _groups = [.. fit.Select((man, index) => (man, index)).GroupBy(p => p.index % 2, p => p.man).Select(g => g.ToList())];
+
+        var threats = Certain(squad.Leader);
+        var enemy = Nearest(threats);
+        var goal = FallBackPlace(threats);
+        var facing = enemy is null ? squad.OrderFacing : Formations.Facing(enemy.Position - goal);
+        squad.Assign(fit, goal, facing, Formation.Line);
+        if (enemy is not null && Freedom != Freedom.Tight) _casualties.LaySmoke(squad.Centre, enemy.Position);
+        if (squad.Leader is { } leader) world.Say(leader, "Zurück, sprungweise!");
+    }
+
+    /// <summary>Storms a place by order of the player and stays there.</summary>
+    public void Storm(Vector2 objective)
+    {
+        var fit = squad.Fit.ToList();
+        if (fit.Count == 0) return;
+        Reset();
+        squad.Head(objective, Formations.Facing(objective - squad.Centre + new Vector2(0.01f, 0)));
+        BeginAssault(fit, objective);
+    }
+
+    /// <summary>Everyone who can fires at a place named by the player.</summary>
+    public void Suppress(Vector2 target)
+    {
+        var shooters = squad.Fit.Where(m => m.Weapon.Rounds + m.Weapon.SpareMagazines > 0
+            && world.Combat.FiringHeight(m, target, 1) is not null).ToList();
+        foreach (var man in shooters)
+        {
+            man.Duty = new Duty(ActionKind.SuppressiveFire, () => new SuppressPlaceAction(world, man, target), isDirect: true);
+            man.Reconsider();
+        }
+        if (shooters.Count == 0 && squad.Leader is { } leader) world.Say(leader, "Kein Schussfeld!");
+    }
+
+    public void LaySmoke(Vector2 target)
+    {
+        if (!_casualties.LaySmoke(target, target, isDirect: true) && squad.Leader is { } leader)
+            world.Say(leader, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch: zu weit!" : "Kein Rauch mehr!");
+    }
+
+    public void Recover()
+    {
+        if (squad.Leader is not { } leader) return;
+        var threats = Certain(leader);
+        if (!_casualties.Care(threats, Freedom, isDirect: true)) world.Say(leader, "Niemand zu bergen!");
+    }
+
+    /// <summary>The enemies the leader knows well enough to plan against.</summary>
+    private List<Contact> Certain(Soldier? leader) => leader is null ? [] : [.. leader.Knowledge.Contacts
+        .Where(c => c.Uncertainty <= Rules.CertainContact && Vector2.Distance(c.Position, squad.Centre) < Rules.ContactRange)];
+
+    private Contact? Nearest(List<Contact> threats) => threats.MinBy(c => Vector2.Distance(c.Position, squad.Centre));
+
+    private void Enter(Drill drill)
+    {
+        Drill = drill;
+        _drillStart = _turnStart = world.Tick;
+        _turn = 0;
+        _doneThisTurn.Clear();
+        _movers = [];
+        _groups = [];
+        _route = null;
+        _supported = null;
+        _hasConfirmed = false;
+    }
+
+    private void Decide(List<Contact> threats)
+    {
+        var fit = squad.Fit.ToList();
+        var hasContact = world.Tick - _lastContact < World.Ticks(ContactSeconds) || squad.IsUnderFire(ContactSeconds);
+
+        switch (Drill)
+        {
+            case Drill.BreakAway:
+                if (!fit.Any(HasWayToGo) || DrillSeconds > LongestAssaultSeconds) Enter(Drill.Regroup);
+                return;
+            case Drill.Regroup:
+                if (DrillSeconds < RegroupSeconds) return;
+                ShareAmmunition(fit);
+                squad.ForgetFight();
+                Resume();
+                return;
+            case Drill.Support when _supported is { } supported:
+                if (supported.Leader is null || supported.Tactics.Drill is not (Drill.Flank or Drill.Assault)) Resume();
+                return;
+        }
+
+        if (!_hasGivenUp && WantsToBreakAway(fit, threats, hasContact))
+        {
+            BreakAway("Auftrag abgebrochen: Verluste und Moral");
+            return;
+        }
+
+        switch (Drill)
+        {
+            case Drill.Flank:
+                ContinueFlank(threats);
+                return;
+            case Drill.Assault:
+                ContinueAssault(hasContact);
+                return;
+        }
+
+        if (!hasContact)
+        {
+            if (Drill != Drill.March) Enter(Drill.Regroup);
+            return;
+        }
+        var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
+        // Ordered to hurry, the squad runs on without looking left or right.
+        if (isOnTheWay && squad.Order!.Approach != Approach.Fast) PlanAttack(fit, threats);
+        else if (Drill != Drill.March) Enter(Drill.March);
+        if (!isOnTheWay && !_hasGivenUp) Report = null;
+    }
+
+    private bool WantsToBreakAway(List<Soldier> fit, List<Contact> threats, bool hasContact)
+    {
+        if (!hasContact || fit.Count == 0 || squad.Members.Count < 2) return false;
+        var broken = fit.Count(m => m.Condition.Spirit == Spirit.Broken);
+        var isShaken = Freedom == Freedom.Tight ? broken == fit.Count
+            : broken * 2 > fit.Count || fit.Average(m => m.Condition.Morale) < Rules.BreakAwayMorale;
+        if (!isShaken) return false;
+        // Behind good cover nobody gets up to run across the open.
+        return Nearest(threats) is not { } enemy || fit.Count(m => IsCovered(m.Position, enemy.Position)) * 2 < fit.Count;
+    }
+
+    private bool IsCovered(Vector2 place, Vector2 enemy) =>
+        world.Cover.Protection(world.Map.CellOf(place), enemy - place, Stance.Kneeling) >= 50;
+
+    private void PlanAttack(List<Soldier> fit, List<Contact> threats)
+    {
+        if (threats.Count == 0)
+        {
+            // Fire from somewhere: nobody walks on before the enemy is found.
+            if (squad.IsUnderFire(5)) Hold("Unter Beschuss: Gegner nicht erkannt");
+            return;
+        }
+
+        var friends = Partners().ToList();
+        var enemy = threats.Sum(c => (c.Kind == ContactKind.MachineGun ? 4 : 1) * (IsInCover(c) ? 2 : 1));
+        var own = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
+        var mayChoose = Freedom != Freedom.Tight;
+
+        // A covered way round is worth taking unless the enemy is hardly worth the detour.
+        if (mayChoose && enemy * 4 > own && world.Tick >= _nextPlan)
+        {
+            _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans);
+            if (TryFlank(fit, friends, threats)) return;
+        }
+
+        if (!mayChoose || enemy <= own || HasFireSuperiority(friends))
+        {
+            if (Drill != Drill.Bounding)
+            {
+                Enter(Drill.Bounding);
+                _groups = Pairs(fit);
+            }
+            Report = null;
+            return;
+        }
+
+        Hold(threats.Any(c => c.Kind == ContactKind.MachineGun)
+            ? "Kommt nicht voran: MG, kein gedeckter Weg"
+            : "Kommt nicht voran: Gegner zu stark");
+        var down = squad.Members.Count(m => !m.Condition.IsConscious);
+        var isHopeless = Freedom == Freedom.Free ? DrillSeconds > Rules.StalledSeconds / 2
+            : DrillSeconds > Rules.StalledSeconds && down * 4 >= squad.Members.Count;
+        if (isHopeless) BreakAway("Auftrag abgebrochen: kein gedeckter Weg");
+    }
+
+    private void Hold(string report)
+    {
+        if (Drill != Drill.Support) Enter(Drill.Support);
+        Report = report;
+    }
+
+    private static int Strength(IEnumerable<Soldier> men) => men
+        .Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
+        .Sum(m => m.Weapon.Type == WeaponType.MachineGun ? 4 : 1);
+
+    private bool IsInCover(Contact contact) => IsCovered(contact.Position, squad.Centre);
+
+    /// <summary>
+    /// The enemy's fire has slackened while the own side keeps firing. Whoever has it and
+    /// advances keeps going a little longer than it takes to get started.
+    /// </summary>
+    private bool HasFireSuperiority(List<Squad> friends)
+    {
+        var shooters = squad.Members.Concat(friends.SelectMany(friend => friend.Members))
+            .Count(m => m.Condition.IsConscious && world.Tick - m.LastShotTick < World.Ticks(5));
+        var share = Drill == Drill.Bounding ? 2 / 3f : 1 / 3f;
+        return shooters >= 2 && squad.IncomingLately <= squad.IncomingPeak * share;
+    }
+
+    /// <summary>Squads close by with the same destination. They talk over the radio.</summary>
+    private IEnumerable<Squad> Partners() => world.Squads.Where(other =>
+        other != squad && other.Player == squad.Player && other.Type != SquadType.Medic
+        && other.Leader is not null && other.Order is not null
+        && Vector2.Distance(other.Order.Target, squad.Order!.Target) < MissionRadius
+        && Vector2.Distance(other.Centre, squad.Centre) < PartnerRange);
+
+    private bool CanSupport => HasLeader && !_hasGivenUp && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;
+
+    private bool TryFlank(List<Soldier> fit, List<Squad> friends, List<Contact> threats)
+    {
+        if (world.Tick < _noFlankUntil || squad.Type == SquadType.Medic) return false;
+        // The machine gun is the base of fire, and one squad on its way round is enough.
+        if (fit.Any(m => m.Weapon.Type == WeaponType.MachineGun)) return false;
+        if (friends.Any(friend => friend.Tactics.Drill is Drill.Flank or Drill.Assault)) return false;
+
+        var helpers = friends.Where(friend => friend.Tactics.CanSupport).ToList();
+        var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
+        // With help the whole squad goes, alone one fireteam stays behind to fire.
+        var movers = helpers.Count > 0 ? able : able.Where(m => m.Fireteam > 0).ToList();
+        if (movers.Count < 2 || (helpers.Count == 0 && fit.Count - movers.Count < 2)) return false;
+
+        // Looking for a way takes a moment of thought: only one leader does it at a time.
+        if (world.LastPlanTick == world.Tick) return false;
+        world.LastPlanTick = world.Tick;
+        var target = Mind.MostUrgent(threats, squad.Centre)!;
+        if (FindFlank(movers, target.Position, threats) is not { } route) return false;
+
+        foreach (var helper in helpers) helper.Tactics.SupportFor(squad);
+        Enter(Drill.Flank);
+        Report = null;
+        _route = route;
+        _movers = movers;
+        _moversAtStart = movers.Count;
+        _objective = target.Position;
+        // Wait for the others to answer on the radio before setting off.
+        _goFrom = world.Tick + World.Ticks(helpers.Count > 0 ? Balance.Default.Perception.RadioSeconds : 1);
+        squad.Assign(movers, route[^1], Formations.Facing(_objective - route[^1]), Formation.Line);
+        world.Say(squad.Leader!, helpers.Count > 0 ? "Wir umgehen, gebt Feuerschutz!" : "Zweiter Halbtrupp umgeht!");
+        return true;
+    }
+
+    /// <summary>Asked by another squad over the radio to keep the enemy down.</summary>
+    private void SupportFor(Squad other)
+    {
+        Enter(Drill.Support);
+        Report = null;
+        _supported = other;
+    }
+
+    private void ConfirmSupport(Soldier leader)
+    {
+        if (_supported is null || _hasConfirmed || DrillSeconds < Balance.Default.Perception.RadioSeconds) return;
+        _hasConfirmed = true;
+        world.Say(leader, "Feuerschutz steht!");
+    }
+
+    /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
+    private List<Vector2>? FindFlank(List<Soldier> movers, Vector2 objective, List<Contact> threats)
+    {
+        var middle = movers.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / movers.Count;
+        var start = movers.MinBy(m => Vector2.Distance(m.Position, middle))!.Position;
+        // The enemy at the objective and the one furthest from him stand for all of them.
+        List<Vector2> spots = [objective];
+        var other = threats.MaxBy(c => Vector2.Distance(c.Position, objective))!.Position;
+        if (Vector2.Distance(other, objective) > 4) spots.Add(other);
+        var longest = Vector2.Distance(start, objective) * Rules.DetourShare[Freedom] + 15;
+        var back = Formations.Facing(squad.Centre - objective);
+
+        // One side is thought through at a time, the more promising one first.
+        var places = new[] { -1, 1 }
+            .Select(side => (Side: side, Place: AssaultPosition(objective, back, side, spots)))
+            .Where(p => p.Place is not null)
+            .OrderBy(p => p.Side == _sideTried).ThenBy(p => p.Place!.Value.Rating).ToList();
+        if (places.Count == 0) return null;
+        _sideTried = places[0].Side;
+        if (places.Count > 1) _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans / 2);
+
+        // Ground in view of the enemy costs five times as much as hidden ground.
+        if (world.Detours.Find(start, places[0].Place!.Value.Place, spots, longest) is not var (route, length, seen)) return null;
+        return length <= longest && seen <= Rules.SeenMetres ? route : null;
+    }
+
+    /// <summary>The best hidden place to the given side of the enemy to storm from.</summary>
+    private (Vector2 Place, float Rating)? AssaultPosition(Vector2 objective, float back, int side, List<Vector2> spots)
+    {
+        Vector2? best = null;
+        var least = float.MaxValue;
+        foreach (var degrees in (ReadOnlySpan<int>)[60, 80, 100])
+        {
+            foreach (var distance in (ReadOnlySpan<int>)[20, 28, 36])
+            {
+                var place = objective + Formations.Direction(back + side * float.DegreesToRadians(degrees)) * distance;
+                if (place.X < 2 || place.Y < 2 || place.X > world.Map.Width - 2 || place.Y > world.Map.Depth - 2) continue;
+                if (!world.Places.CanStandAt((int)place.X, (int)place.Y) || spots.Any(spot => Vector2.Distance(spot, place) < 15)) continue;
+                var rating = world.Exposure.At(place, spots) * 100 + distance;
+                if (rating >= least) continue;
+                (best, least) = (place, rating);
+            }
+        }
+        return best is null ? null : (best.Value, least);
+    }
+
+    private void ContinueFlank(List<Contact> threats)
+    {
+        var able = _movers.Where(IsAble).ToList();
+        var arrived = able.Count(m => m.OrderedPlace is null || Vector2.Distance(m.Position, _route![^1]) < 10);
+        if (able.Count == 0 || LostTooMany() || (DrillSeconds > LongestFlankSeconds && arrived == 0))
+        {
+            CallOff();
+            return;
+        }
+        if (arrived * 3 < able.Count * 2 && DrillSeconds < LongestFlankSeconds) return;
+
+        // Storm where the enemy is believed to be by now.
+        var enemy = threats.MinBy(c => Vector2.Distance(c.Position, _objective));
+        BeginAssault(able, enemy is not null && Vector2.Distance(enemy.Position, _objective) < 25 ? enemy.Position : _objective);
+    }
+
+    private void ContinueAssault(bool hasContact)
+    {
+        if (LostTooMany())
+        {
+            CallOff();
+            return;
+        }
+        var isOver = !_movers.Any(HasWayToGo) || (DrillSeconds > 10 && !hasContact);
+        if (isOver || DrillSeconds > LongestAssaultSeconds) Enter(Drill.Regroup);
+    }
+
+    private void CallOff()
+    {
+        _noFlankUntil = world.Tick + World.Ticks(SecondsAfterFailedFlank);
+        world.Say(squad.Leader!, "Abbrechen, zurück!");
+        Resume();
+    }
+
+    private void BeginAssault(List<Soldier> movers, Vector2 objective)
+    {
+        Enter(Drill.Assault);
+        _movers = movers;
+        _moversAtStart = movers.Count;
+        _objective = objective;
+        _groups = Pairs(movers);
+        var middle = movers.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / movers.Count;
+        squad.Assign(movers, objective, Formations.Facing(objective - middle + new Vector2(0.01f, 0)), Formation.Line);
+        if (squad.Leader is { } leader) world.Say(leader, "Sturm!");
+    }
+
+    private bool LostTooMany() => _movers.Count(m => !IsAble(m)) * 3 > _moversAtStart;
+
+    /// <summary>Takes up the order of the player again, from wherever the men are now.</summary>
+    private void Resume()
+    {
+        Enter(Drill.March);
+        if (_hasGivenUp || !squad.HasDestination) return;
+        Report = null;
+        squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
+    }
+
+    /// <summary>
+    /// Where to fall back to: the nearest place out of the enemy's sight that is not closer to him,
+    /// else where the squad came from, else simply away.
+    /// </summary>
+    private Vector2 FallBackPlace(List<Contact> threats)
+    {
+        var centre = squad.Centre;
+        var isFarFromStart = Vector2.Distance(centre, squad.Start) > FallBackMetres / 2;
+        if (Nearest(threats) is not { } enemy) return isFarFromStart ? squad.Start : centre;
+
+        var map = world.Map;
+        var spots = threats.Take(ThreatsPlannedFor).Select(c => c.Position).ToList();
+        var here = map.CellOf((squad.Leader ?? squad.Fit.First()).Position);
+        var gap = Vector2.Distance(centre, enemy.Position);
+        for (var radius = 10; radius <= 50; radius += 8)
+        {
+            Vector2? best = null;
+            for (var step = 0; step < 16; step++)
+            {
+                var place = centre + Formations.Direction(step * MathF.Tau / 16) * radius;
+                if (!map.Contains((int)place.X, (int)place.Y) || !world.Places.CanStandAt((int)place.X, (int)place.Y)) continue;
+                var distance = Vector2.Distance(place, enemy.Position);
+                if (distance < gap - 5 || !map.AreConnected(here, map.CellOf(place)) || world.Exposure.At(place, spots) >= 0.2f) continue;
+                if (best is null || distance > Vector2.Distance(best.Value, enemy.Position)) best = place;
+            }
+            if (best is not null) return best.Value;
+        }
+
+        if (isFarFromStart && Vector2.Distance(squad.Start, enemy.Position) > gap + 10) return squad.Start;
+        var away = Vector2.Normalize(centre - enemy.Position + new Vector2(0.01f, 0));
+        return Vector2.Clamp(centre + away * FallBackMetres, Vector2.One, new Vector2(map.Width - 1, map.Depth - 1));
+    }
+
+    /// <summary>Never more than two men are up at the same time.</summary>
+    private static List<List<Soldier>> Pairs(List<Soldier> men) =>
+        [.. men.OrderBy(m => m.Fireteam).ThenBy(m => m.Id).Chunk(2).Select(pair => pair.ToList())];
+
+    private void TakeTurns()
+    {
+        var seconds = (world.Tick - _turnStart) * Simulation.TickSeconds;
+        if (seconds < ShortestTurnSeconds) return;
+        var isOver = _groups[_turn].All(m => _doneThisTurn.Contains(m.Id) || !CanBound(m));
+        if (!isOver && seconds < LongestTurnSeconds) return;
+
+        // The turn goes to the next men who can get up at all. If nobody can, everyone stays down.
+        _turnStart = world.Tick;
+        for (var i = 1; i <= _groups.Count; i++)
+        {
+            var next = (_turn + i) % _groups.Count;
+            if (_groups[next].Find(CanBound) is not { } first) continue;
+            _turn = next;
+            _doneThisTurn.Clear();
+            world.Say(first, "Sprung!");
+            foreach (var man in _groups[next]) man.Reconsider();
+            return;
+        }
+    }
+
+    /// <summary>Whoever is badly wounded stays where he is and is not waited for.</summary>
+    private static bool IsAble(Soldier man) => man.Condition.Wound < Wound.Severe;
+
+    private static bool HasWayToGo(Soldier man) => IsAble(man) && man.OrderedPlace is not null;
+    private static bool CanBound(Soldier man) => HasWayToGo(man) && man.Condition.Pressure < Pressure.Pinned;
+
+    /// <summary>The leader steadies men who waver, if they can hear him.</summary>
+    private void Rally(Soldier leader)
+    {
+        if (leader.Condition.Pressure >= Pressure.Pinned || world.Tick - _lastRally < World.Ticks(RallySeconds)) return;
+        var shaken = squad.Fit.Where(m => m != leader && m.Condition.Spirit != Spirit.Steady
+            && Vector2.Distance(m.Position, leader.Position) < Balance.Default.Perception.CallRangeInCombat).ToList();
+        if (shaken.Count == 0) return;
+        _lastRally = world.Tick;
+        world.Say(leader, "Reißt euch zusammen!");
+        foreach (var man in shaken) man.Condition.ChangeMorale(Balance.Default.Morale.Rallied);
+    }
+
+    private void TakeOverMachineGun(List<Contact> threats)
+    {
+        if (squad.Members.Any(m => m.Duty?.Kind == ActionKind.TakeWeapon)) return;
+        var fallen = squad.Members.FirstOrDefault(m => !m.Condition.IsConscious && m.Weapon.Type == WeaponType.MachineGun);
+        if (fallen is null) return;
+        var heir = squad.Fit
+            .Where(m => m.Duty is null && m.Weapon.Type != WeaponType.MachineGun && m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
+            .MinBy(m => Vector2.Distance(m.Position, fallen.Position));
+        if (heir is null) return;
+        // Across open ground under the eyes of the enemy the gun stays where it is.
+        var distance = Vector2.Distance(heir.Position, fallen.Position);
+        if (distance > 40 || (distance > 6 && world.IsSeenByAny(fallen.Position, threats))) return;
+        heir.Duty = new Duty(ActionKind.TakeWeapon, () => new TakeWeaponAction(world, fallen));
+        world.Say(heir, "Übernehme das MG!");
+    }
+
+    private static void ShareAmmunition(List<Soldier> fit)
+    {
+        foreach (var sameWeapon in fit.GroupBy(m => m.Weapon.Type))
+        {
+            var men = sameWeapon.ToList();
+            var magazines = men.Sum(m => m.Weapon.SpareMagazines);
+            for (var i = 0; i < men.Count; i++)
+                men[i].Weapon.SpareMagazines = magazines / men.Count + (i < magazines % men.Count ? 1 : 0);
+        }
+    }
+}

@@ -24,6 +24,9 @@ public partial class Main : Node3D
         AddChild(camera);
         AddChild(army);
         AddChild(new FireEffects(_session));
+        AddChild(new BattleSound(_session));
+        AddChild(new Ambience(_session));
+        AddChild(new TacticsView(_session));
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
         // The pause menu would stop the match as soon as the window is in the background.

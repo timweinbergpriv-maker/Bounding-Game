@@ -4,7 +4,8 @@ namespace Bounding.Sim;
 
 /// <summary>Walks to the reserved destination of the soldier and then looks the given way.</summary>
 internal sealed class MoveAction(
-    World world, ActionKind kind, Approach approach, float finalFacing, string reason) : SoldierAction(kind, reason)
+    World world, ActionKind kind, Approach approach, float finalFacing, string reason,
+    float limit = float.MaxValue, IReadOnlyList<Vector2>? route = null) : SoldierAction(kind, reason)
 {
     private const float ArrivalDistance = 0.12f;
     private const float WaypointDistance = 0.45f;
@@ -15,6 +16,7 @@ internal sealed class MoveAction(
     private int _step;
     private int _stuckTicks;
     private Vector2 _lastPosition;
+    private float _walked;
 
     internal override bool IsInterruptible => Kind == ActionKind.FollowOrder;
 
@@ -23,12 +25,41 @@ internal sealed class MoveAction(
     /// <summary>Metres left to walk, or null while the way is not known yet.</summary>
     public float? RemainingDistance { get; private set; }
 
-    internal override void Start(Soldier soldier) => world.Navigation.Request(soldier, this);
+    internal override void Start(Soldier soldier)
+    {
+        _lastPosition = soldier.Position;
+        if (route is null)
+        {
+            world.Navigation.Request(soldier, this);
+            return;
+        }
+        SetPath(JoinRoute(soldier.Position, soldier.Destination));
+    }
 
     internal override void End(Soldier soldier)
     {
         base.End(soldier);
         IsEnded = true;
+        if (Kind == ActionKind.FollowOrder) soldier.Squad.Tactics.FinishBound(soldier);
+    }
+
+    /// <summary>Joins the common way at its nearest stretch and leaves it at the end for the own place.</summary>
+    private List<Vector2> JoinRoute(Vector2 position, Vector2 destination)
+    {
+        var next = 0;
+        var least = Vector2.Distance(route![0], position);
+        for (var i = 1; i < route.Count; i++)
+        {
+            var along = route[i] - route[i - 1];
+            var share = Math.Clamp(Vector2.Dot(position - route[i - 1], along) / MathF.Max(along.LengthSquared(), 0.01f), 0, 1);
+            var distance = Vector2.Distance(position, route[i - 1] + along * share);
+            if (distance >= least) continue;
+            (least, next) = (distance, i);
+        }
+        List<Vector2> rest = [.. route.Skip(next), destination];
+        // Whoever has strayed finds his own way back, around whatever lies in between.
+        if (least > 3 && world.Navigation.FindNow(position, route[next]) is { } back) return [.. back, .. rest.Skip(1)];
+        return rest;
     }
 
     /// <summary>Answer to the request. No path means that the destination cannot be reached.</summary>
@@ -63,7 +94,9 @@ internal sealed class MoveAction(
             return ActionStatus.Done;
         }
 
+        _walked += Vector2.Distance(_lastPosition, soldier.Position);
         WatchProgress(soldier);
+        if (_walked > limit) return ActionStatus.Done;
         var offset = _path[_step] - soldier.Position;
         var distance = offset.Length();
         if (distance < 0.001f) return ActionStatus.Running;
@@ -103,8 +136,11 @@ internal sealed class MoveAction(
         if (Kind != ActionKind.FollowOrder || soldier.Squad.IsInCombat) return speed * ground;
 
         // The point man slows down and stragglers hurry, so the squad stays together.
+        // Going carefully, the second fireteam keeps back so that not everyone walks into the same fire.
         var average = soldier.Squad.AverageRemaining;
-        var lead = average - (RemainingDistance ?? average);
+        var hasFireteams = soldier.Squad.Members[^1].Fireteam > 0;
+        var gap = hasFireteams && approach == Approach.Careful && average > 30 ? Balance.Default.Tactics.FollowingTeamGap : 0;
+        var lead = average - (RemainingDistance ?? average) - (soldier.Fireteam > 0 ? -gap / 2 : gap / 2);
         return speed * ground * Math.Clamp(1f - lead * 0.04f, 0.6f, 1.25f);
     }
 }

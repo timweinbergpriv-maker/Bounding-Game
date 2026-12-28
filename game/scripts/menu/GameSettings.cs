@@ -20,7 +20,7 @@ public sealed class Setting(string key, string label, string[] options, int stan
     public Setting Copy() => new(key, label, options, Standard) { Choice = Choice };
 }
 
-/// <summary>The player's settings: stored in the user folder and applied to the window.</summary>
+/// <summary>The player's settings: stored in the user folder and applied to the window and the sound.</summary>
 public static class GameSettings
 {
     private const string Path = "user://settings.cfg";
@@ -44,11 +44,17 @@ public static class GameSettings
     public static readonly Setting Smoothing = new("smoothing", "Kantenglättung", ["Aus", "Niedrig", "Hoch"], 2);
     public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2);
 
+    public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke");
+    public static readonly Setting BattleVolume = Volume("battle_volume", "Gefecht");
+    public static readonly Setting AmbienceVolume = Volume("ambience_volume", "Umgebung");
+    public static readonly Setting InterfaceVolume = Volume("interface_volume", "Menüs");
+
     public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
+    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, AmbienceVolume, InterfaceVolume];
 
-    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics);
+    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound);
 
     public static void Load(Window window)
     {
@@ -101,5 +107,22 @@ public static class GameSettings
         RenderingServer.DirectionalShadowAtlasSetSize(Shadows.Pick(1024, 2048, 4096), is16Bits: true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(Shadows.Pick(
             RenderingServer.ShadowQuality.SoftVeryLow, RenderingServer.ShadowQuality.SoftLow, RenderingServer.ShadowQuality.SoftHigh));
+
+        ApplyVolume("Master", MasterVolume);
+        ApplyVolume("Battle", BattleVolume);
+        ApplyVolume("Ambience", AmbienceVolume);
+        ApplyVolume("Interface", InterfaceVolume);
+    }
+
+    private static Setting Volume(string key, string label) =>
+        new(key, label, [.. Enumerable.Range(0, 11).Select(step => $"{step * 10} %")], 10);
+
+    private static void ApplyVolume(string busName, Setting setting)
+    {
+        var bus = AudioServer.GetBusIndex(busName);
+        var share = setting.Choice / (float)(setting.Options.Count - 1);
+        AudioServer.SetBusMute(bus, share == 0);
+        // Squared, so that every step sounds about equally large.
+        if (share > 0) AudioServer.SetBusVolumeDb(bus, Mathf.LinearToDb(share * share));
     }
 }

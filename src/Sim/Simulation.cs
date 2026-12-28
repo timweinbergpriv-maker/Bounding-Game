@@ -25,6 +25,7 @@ public sealed class Simulation
     }
 
     public GameMap Map => _world.Map;
+    internal World World => _world;
     public int Tick => _world.Tick;
     public IReadOnlyList<Squad> Squads => _world.Squads;
     public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
@@ -52,6 +53,7 @@ public sealed class Simulation
             _world.Soldiers.Add(soldier);
             squad.Add(soldier);
         }
+        squad.Start = squad.Centre;
         return squad;
     }
 
@@ -64,6 +66,8 @@ public sealed class Simulation
         while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
+        _world.Smoke.Update();
+        foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
         foreach (var soldier in _world.Soldiers) soldier.Act();
@@ -120,6 +124,9 @@ public sealed class Simulation
             case MoveCommand { Order.IsValid: true } move:
                 Move(squads, move.Order);
                 break;
+            case ActCommand act when act.IsValid:
+                foreach (var squad in squads) Act(squad, act);
+                break;
             case StopCommand:
                 Stop(squads);
                 break;
@@ -140,26 +147,34 @@ public sealed class Simulation
 
         squads = [.. squads.OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id)];
         var centres = Formations.SquadCentres(order.Formation, [.. squads.Select(squad => squad.Fit.Count())], target, facing);
-        for (var i = 0; i < squads.Count; i++)
-        {
-            squads[i].Formation = order.Formation;
-            squads[i].Order = order;
-            Assign(squads[i], centres[i], facing);
-        }
-    }
-
-    private static void Assign(Squad squad, Vector2 centre, float facing)
-    {
-        // Left men take left slots, so that the squad does not cross its own ways.
-        var right = Formations.Right(facing);
-        var members = squad.Fit.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).ToList();
-        var slots = Formations.Slots(squad.Formation, members.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
-        foreach (var (soldier, slot) in members.Zip(slots)) soldier.Receive(slot, facing);
+        for (var i = 0; i < squads.Count; i++) squads[i].Follow(order, centres[i], facing);
     }
 
     private static void Stop(List<Squad> squads)
     {
-        foreach (var soldier in squads.SelectMany(squad => squad.Fit).Where(s => s.OrderedPlace is not null))
-            soldier.Receive(soldier.Position, soldier.Facing);
+        foreach (var squad in squads) squad.Halt();
+    }
+
+    private void Act(Squad squad, ActCommand command)
+    {
+        var target = Vector2.Clamp(command.Target, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+        switch (command.Deed)
+        {
+            case Deed.Suppress:
+                squad.Tactics.Suppress(target);
+                break;
+            case Deed.Smoke:
+                squad.Tactics.LaySmoke(target);
+                break;
+            case Deed.Storm:
+                squad.Tactics.Storm(target);
+                break;
+            case Deed.Recover:
+                squad.Tactics.Recover();
+                break;
+            case Deed.BreakAway:
+                squad.Tactics.BreakAway("Löst sich auf Befehl");
+                break;
+        }
     }
 }

@@ -121,11 +121,16 @@ public partial class ArmyView(IGameSession session) : Node3D
 
     private SoldierView ViewOf(in SoldierState soldier, SquadType type)
     {
-        if (_soldiers.TryGetValue(soldier.Id, out var view)) return view;
+        if (_soldiers.TryGetValue(soldier.Id, out var view))
+        {
+            if (view.Weapon == soldier.Weapon) return view;
+            // He has picked up another weapon, such as the machine gun of a man who is down.
+            view.QueueFree();
+        }
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
         view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, _uniforms[side],
-            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing);
+            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);
         return view;
@@ -148,7 +153,9 @@ public partial class ArmyView(IGameSession session) : Node3D
             var men = fit[squad.Id];
             var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
             sign.Position = centre + Vector3.Up * 3;
-            sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
+            var drill = TacticsView.DrillName(squad.Drill);
+            sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (drill is null ? "" : $" · {drill}")
+                + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
             sign.Modulate = WorldSpace.Bright(squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm);
             sign.OutlineModulate = new Color(MenuStyle.Night, _selected.Contains(squad.Id) ? 1 : 0.85f);
         }

@@ -4,7 +4,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Camera looking at a point on the ground: pan, turn and zoom.</summary>
-public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
+public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi / 2) : Node3D
 {
     private const float MinDistance = 8;
     private const float MaxDistance = 130;
@@ -12,8 +12,8 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
 
     private readonly Camera3D _camera = new() { Fov = 45, Far = 600 };
     private Vector3 _focus = focus;
-    private float _yaw = -QuarterTurn;
-    private float _wantedYaw = -QuarterTurn;
+    private float _yaw = yaw;
+    private float _wantedYaw = yaw;
     private Vector3? _grabbed;
     private float _distance = 60;
     private float _wantedDistance = 60;

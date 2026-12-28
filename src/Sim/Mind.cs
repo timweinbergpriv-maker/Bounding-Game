@@ -17,6 +17,9 @@ internal sealed class Mind(World world, Soldier self)
     private const float SecondsBetweenSearches = 1.5f;
     private const float FallBackDistance = 35;
 
+    /// <summary>Nobody fires blindly at a place this close to his own side.</summary>
+    private const float OwnMenClearance = 12;
+
     /// <summary>Whoever is up is easy to hit and coming closer, so he is the first target.</summary>
     private const float UprightHeight = 1.3f;
 
@@ -29,6 +32,9 @@ internal sealed class Mind(World world, Soldier self)
 
     /// <summary>Set to decide at the next tick instead of waiting for the regular turn.</summary>
     public bool IsUrgent { get; set; }
+
+    private float FireBonus =>
+        Condition.Spirit != Spirit.Broken && (IsGunner || self.Squad.Tactics.GivesCover(self)) ? Rules.RoleBonus : 0;
 
     private Condition Condition => self.Condition;
     private Order? Order => self.Squad.Order;
@@ -58,6 +64,7 @@ internal sealed class Mind(World world, Soldier self)
         _options.Clear();
         var threat = MostUrgent(self.Knowledge.Contacts, self.Position);
         ConsiderOrder(threat);
+        ConsiderDuty();
         ConsiderFallingBack(threat);
         ConsiderCover(threat);
         ConsiderSelfAid();
@@ -90,11 +97,11 @@ internal sealed class Mind(World world, Soldier self)
         if (action != self.Action) self.Begin(action);
     }
 
-    private void Offer(ActionKind kind, float factors, Func<SoldierAction> begin, bool isRole = false)
+    private void Offer(ActionKind kind, float factors, Func<SoldierAction> begin, float bonus = 0)
     {
         if (factors <= 0) return;
         var score = Rules.Scores[kind] * factors
-            + (isRole ? Rules.RoleBonus : 0)
+            + bonus
             // Watching is what he does without a better idea, so it holds nobody back.
             + (self.Action?.Kind == kind && kind is not (ActionKind.Guard or ActionKind.Rest) ? Rules.RunningBonus : 0);
         _options.Add(new Option(kind, score, begin));
@@ -102,19 +109,18 @@ internal sealed class Mind(World world, Soldier self)
 
     private void ConsiderOrder(Contact? threat)
     {
-        if (self.OrderedPlace is not { } place || Condition.Spirit == Spirit.Broken) return;
+        if (self.OrderedPlace is not { } place) return;
+        // Whoever has lost his nerve only follows when the squad falls back anyway.
+        if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway) return;
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
+        if (self.Squad.Tactics.AdvanceOf(self) is not { } advance) return;
         var approach = Order?.Approach ?? Approach.Careful;
-        if (approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit })
+        // Good cover close to the ordered place is as good as the place itself.
+        if (approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
+            && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
         {
-            // In contact one part of the squad moves while the other one fires.
-            if (!IsMyBound()) return;
-            // Good cover close to the ordered place is as good as the place itself.
-            if (Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
-            {
-                self.OrderedPlace = null;
-                return;
-            }
+            self.OrderedPlace = null;
+            return;
         }
 
         var factor = Condition.Pressure == Pressure.Pressed ? 0.8f : 1f;
@@ -123,15 +129,17 @@ internal sealed class Mind(World world, Soldier self)
         {
             if (self.Action is MoveAction { Kind: ActionKind.FollowOrder } running) return running;
             world.Places.Reserve(self, place);
-            return new MoveAction(world, ActionKind.FollowOrder, approach, self.OrderedFacing, "Befehl: Bewegen");
-        }, isRole: true);
+            return new MoveAction(world, ActionKind.FollowOrder, approach, self.OrderedFacing, advance.Reason, advance.Limit, advance.Route);
+        }, Rules.RoleBonus);
     }
 
-    private bool IsMyBound()
+    private void ConsiderDuty()
     {
-        var hasFireteams = self.Squad.Members[^1].Fireteam > 0;
-        var group = hasFireteams ? self.Fireteam : self.Id % 2;
-        return (world.Tick / World.Ticks(Rules.BoundSeconds) + group) % 2 == 0;
+        if (self.Duty is not { } duty || Condition.Spirit == Spirit.Broken) return;
+        // Under heavy fire nobody sets out to fetch a man. Whoever is out there already crawls on.
+        if (duty.Kind == ActionKind.Rescue && duty.Action is null && Condition.Pressure >= Pressure.Pinned) return;
+        Offer(duty.Kind, 1, () => duty.Action ?? duty.Begin(),
+            duty.IsDirect ? Rules.DirectBonus : Rules.RoleBonus);
     }
 
     private void ConsiderFallingBack(Contact? threat)
@@ -247,45 +255,58 @@ internal sealed class Mind(World world, Soldier self)
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
         var contacts = self.Knowledge.Contacts
             .Where(c => Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
-            .OrderByDescending(c => Urgency(c, self.Position) * (c.Height > UprightHeight ? 2 : 1)).Take(4).ToList();
+            .OrderByDescending(Worth).Take(4).ToList();
 
         foreach (var contact in contacts.Where(c => c.IsVisible))
         {
-            if (FindFiringHeight(contact, contact.Height - 0.12f) is not { } height) continue;
+            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f) is not { } height) continue;
             Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.AimedFire, "Schießt gezielt"), IsGunner);
+                () => Fire(contact, height, ActionKind.AimedFire, "Schießt gezielt"), FireBonus);
             break;
         }
 
-        if (FireRule == FireRule.OnSight) return;
+        // The last quarter of the ammunition is kept for enemies in plain view.
+        var weapon = self.Weapon;
+        var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
+        if (FireRule == FireRule.OnSight || isLow) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;
-            if (age > SuppressSeconds || FindFiringHeight(contact, 1) is not { } height) continue;
-            var ammunition = self.Weapon.SpareMagazines > 1 ? 1 : 0.5f;
-            Offer(ActionKind.SuppressiveFire, (1 - age / SuppressSeconds * 0.5f) * calm * ammunition * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält nieder"), IsGunner);
+            if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, 1) is not { } height) continue;
+            if (IsNearOwnMen(contact.Position)) continue;
+            Offer(ActionKind.SuppressiveFire, (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact),
+                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält nieder"), FireBonus);
             break;
         }
     }
 
-    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason) =>
-        self.Action is FireAction running && running.Kind == kind && running.Matches(contact.EnemyId, height)
-            ? running
-            : new FireAction(world, contact.EnemyId, height, kind, reason);
-
-    /// <summary>The lowest eye height from which a bullet reaches the contact, or null.</summary>
-    private float? FindFiringHeight(Contact contact, float targetHeight)
+    /// <summary>
+    /// How much a contact is worth shooting at. The squad spreads its rifles over the enemies;
+    /// the machine gun always takes the most dangerous one.
+    /// </summary>
+    private float Worth(Contact contact)
     {
-        if (!world.Combat.IsLineFree(self, contact.Position)) return null;
-        var target = new Vector3(contact.Position.X, world.Map.HeightAt(contact.Position) + targetHeight, contact.Position.Y);
-        foreach (var height in Balance.Default.Postures.EyeHeights)
-        {
-            if (Condition.Wound == Wound.Severe && height > Balance.Default.Postures.StanceEyeHeights[Stance.Prone]) return null;
-            if (Trace.Reach(world.Map, self.Above(height), target, () => true) > 0.97f) return height;
-        }
-        return null;
+        var worth = Urgency(contact, self.Position) * (contact.Height > UprightHeight ? 2 : 1);
+        if (self.Action is FireAction mine && mine.TargetId == contact.EnemyId) return worth * 1.3f;
+        if (IsGunner) return worth;
+        var others = self.Squad.Members.Count(m => m != self && m.Action is FireAction theirs && theirs.TargetId == contact.EnemyId);
+        return worth / (1 + 0.5f * others);
     }
+
+    private bool IsNearOwnMen(Vector2 place)
+    {
+        foreach (var other in world.Soldiers)
+        {
+            if (other == self || other.Squad.Player != self.Squad.Player || !other.Condition.IsAlive) continue;
+            if (Vector2.Distance(other.Position, place) < OwnMenClearance) return true;
+        }
+        return false;
+    }
+
+    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason) =>
+        self.Action is FireAction running && running.Kind == kind && running.Matches(contact, height)
+            ? running
+            : new FireAction(world, contact, height, kind, reason);
 
     private float HitChance(Contact contact)
     {
@@ -306,8 +327,14 @@ internal sealed class Mind(World world, Soldier self)
         var used = 1 - (float)weapon.Rounds / weapon.Values.Magazine;
         if (used < 0.3f) return;
         var protection = threat is null ? 1 : MathF.Max(0.4f, ProtectionAt(self.Position, threat) / 100f);
-        Offer(ActionKind.Reload, weapon.Rounds == 0 ? 1 : used * protection, () => new TimedAction(ActionKind.Reload,
-            "Lädt nach", weapon.Values.ReloadSeconds, Stance.Kneeling, _ => weapon.Reload()));
+        // Neighbours do not reload at the same time, so that the fire never stops.
+        var isNeighbourLoading = self.Squad.Fit.Any(m => m != self && m.Action?.Kind == ActionKind.Reload
+            && Vector2.Distance(m.Position, self.Position) < 10);
+        Offer(ActionKind.Reload, weapon.Rounds == 0 ? 1 : used * protection * (isNeighbourLoading ? 0.3f : 1), () =>
+        {
+            if (self.Squad.IsUnderFire(10)) world.Say(self, "Lade nach!");
+            return new TimedAction(ActionKind.Reload, "Lädt nach", weapon.Values.ReloadSeconds, Stance.Kneeling, _ => weapon.Reload());
+        });
     }
 
     private void ConsiderWatching(Contact? threat)
