@@ -256,6 +256,7 @@ internal sealed class Operation
         Train(simulation);
         foreach (var side in Sides) Provide(side);
         Haul();
+        Refill();
         if (!IsLesson) Judge();
     }
 
@@ -892,6 +893,24 @@ internal sealed class Operation
             }
             (truck.Position, truck.Point, truck.Next) = (goal, truck.Next, -1);
             left -= distance;
+        }
+    }
+
+    /// <summary>True at the own base and in own places with an open road to it.</summary>
+    public bool IsSupplied(int player, Vector2 place) => Sides[player].Base.DistanceTo(place) <= Rules.RefillRange || Sites.Exists(site =>
+        site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
+
+    /// <summary>Whoever carries a launcher or a mortar gets new rounds for supply, one after the other.</summary>
+    private void Refill()
+    {
+        foreach (var soldier in _world.Soldiers)
+        {
+            if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom || !soldier.Condition.IsConscious) continue;
+            var side = Sides[soldier.Squad.Player];
+            if (side.Supply < gear.Values.Cost || !IsSupplied(side.Player, soldier.Position)) continue;
+            side.Supply -= gear.Values.Cost;
+            gear.Left++;
+            gear.RefillFrom = _world.Tick + World.Ticks(gear.Values.RefillSeconds);
         }
     }
 

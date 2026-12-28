@@ -51,6 +51,9 @@ public sealed class Gear(GearType type)
 
     /// <summary>From this tick on it can be used again.</summary>
     internal int ReadyFrom { get; set; }
+
+    /// <summary>From this tick on the next round can be fetched from the stores.</summary>
+    internal int RefillFrom { get; set; }
 }
 
 public static class SquadKinds

@@ -20,8 +20,8 @@
     "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" }
   },
   "gear": {
-    "Launcher": { "supply": 4 },
-    "Mortar": { "supply": 24 }
+    "Launcher": { "supply": 4, "cost": 8, "refillSeconds": 6 },
+    "Mortar": { "supply": 24, "cost": 2, "refillSeconds": 2 }
   },
   "postures": {
     "eyeHeights": [0.3, 0.95, 1.25, 1.55],
@@ -137,7 +137,7 @@
     "launchSeconds": 4, "batterySeconds": 25, "secondsBetweenStrikes": 12,
     "viewRadius": 60, "noticeSeconds": 2, "reportError": 1,
     "hitChance": 0.35, "dudChance": 0.5, "crashBurstChance": 0.15,
-    "alarmRange": 45, "fireRange": 90, "fireDispersion": 6, "fireRounds": 3, "firePause": 1.2, "refillRange": 25, "refillSeconds": 10,
+    "alarmRange": 45, "fireRange": 90, "fireDispersion": 6, "fireRounds": 3, "firePause": 1.2, "refillSeconds": 10,
     "jammerRadius": 60, "jammerSeconds": 20, "bearingError": 20
   },
   "tactics": {
@@ -148,7 +148,7 @@
   "operation": {
     "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
     "startMen": 24, "menPerSite": 8,
-    "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
+    "refillRange": 25, "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
     "structures": {
       "Base": { "cost": 0, "seconds": 60, "width": 8, "depth": 6, "height": 3.0, "strength": 30 },
       "Barracks": { "cost": 150, "seconds": 40, "width": 10, "depth": 6, "height": 3.0, "strength": 14 },

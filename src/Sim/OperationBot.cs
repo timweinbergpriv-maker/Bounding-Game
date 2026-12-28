@@ -141,6 +141,14 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private void Lead(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 home, List<Command> commands)
     {
         var free = units.Where(unit => unit.Fights).ToList();
+        // Whoever has fired his last rocket or bomb fetches new ones, and stays until he has them all.
+        var empty = units.Where(unit => unit.Men.Exists(man => man.Details is { } details && man.Gear != GearType.None
+            && (details.GearLeft == 0 || (details.GearLeft < Balance.Default.Gear[man.Gear].Supply && Vector2.Distance(unit.Centre, home) < Rules.RefillRange)))).ToList();
+        foreach (var crew in empty)
+        {
+            Send(snapshot, crew, new Order(Place(crew, home)), commands);
+            free.Remove(crew);
+        }
         // What is left of a squad that was shot to pieces guards the base.
         foreach (var worn in free.Where(unit => unit.Fit * 3 <= Balance.Default.Squads[unit.Type].Size).ToList())
         {
@@ -183,7 +191,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
 
         // Crews with equipment work from behind the foremost place, on the side of the own base.
-        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear))
+        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear && !empty.Contains(unit)))
             Send(snapshot, crew, new Order(Place(crew, Behind(crew.Type == SquadType.Jammer ? JammerMetres : RearMetres))), commands);
 
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
