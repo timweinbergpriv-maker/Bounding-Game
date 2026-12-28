@@ -24,6 +24,9 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     private float _distance = 60;
     private float _wantedDistance = 60;
 
+    /// <summary>Metres from the camera to the ground that it looks at.</summary>
+    public float Distance => _distance;
+
     /// <summary>Where the camera looks, to save it with a match.</summary>
     public CameraPlace Looks
     {
