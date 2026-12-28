@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
@@ -19,8 +20,11 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     private Vector2? _selectFrom;
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
+    private Vector3? _orderGround;
+    private OrderTarget? _orderThing;
     private Approach? _orderApproach;
     private double _orderHeld;
+    private readonly TargetPicker _picker = new(session, views, army);
     private readonly MeshInstance3D _target = new()
     {
         Mesh = new TorusMesh { InnerRadius = 0.9f, OuterRadius = 1.05f, Rings = 40, RingSegments = 4 },
@@ -28,6 +32,12 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         Visible = false,
     };
+
+    /// <summary>
+    /// Goes into the tree beside the views, after them: layers with the same number are ordered by
+    /// their place under their parent, so as a child of this node it would lie behind the map.
+    /// </summary>
+    public TargetHint Hint { get; } = new(session, views);
 
     public override void _Ready()
     {
@@ -41,6 +51,12 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         hud.CardWanted += ToggleCard;
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
     }
+
+    /// <summary>True while a click belongs to something else, such as the choice of a place for a building.</summary>
+    public Func<bool> IsClickTaken { get; set; } = () => false;
+
+    /// <summary>The place of the mission whose sign is at a point of the screen. A right click there is not heard here.</summary>
+    public Func<Vector2, System.Numerics.Vector2?> MissionAt { get; set; } = _ => null;
 
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups => _groups;
@@ -58,6 +74,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     public override void _Process(double delta)
     {
         Welcome();
+        Hint.Target = Announced();
         _target.Visible = hud.OrderCard.HasTarget;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;
@@ -88,7 +105,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
                 if (!motion.ButtonMask.HasFlag(MouseButtonMask.Left)) CancelSelection();
                 if (!motion.ButtonMask.HasFlag(MouseButtonMask.Right)) CancelOrder();
                 if (_selectFrom is { } from && IsDrag(from, motion.Position)) hud.ShowBox(new Rect2(from, motion.Position - from).Abs());
-                if (_orderTarget is { } target) Preview(target, DraggedFacing(target, motion.Position));
+                if (_orderTarget is not null) Preview(CommandsFor(motion.Position));
                 break;
             case InputEventKey { Pressed: true, Echo: false } key:
                 Press(key);
@@ -138,17 +155,47 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         hud.OrderCard.Close();
         _orderHeld = 0;
         _orderFrom = button.Position;
-        _orderTarget = views.GroundAt(button.Position);
+        _orderGround = views.GroundAt(button.Position);
+        _orderThing = _picker.At(button.Position) is { } thing && Meaning(thing).Length > 0 ? thing : null;
+        _orderTarget = _orderThing is { } meant ? session.Map.ToWorld(meant.Place) : _orderGround;
         _orderApproach = button.DoubleClick ? Approach.Fast : button.AltPressed ? Approach.Stealthy : null;
     }
 
     private void FinishOrder(Vector2 position)
     {
-        if (_orderTarget is not { } target) return;
+        if (_orderTarget is null) return;
+        var commands = CommandsFor(position);
         CancelOrder();
-        planning.Send(new MoveCommand([.. army.Selected],
-            // What is left open each squad does in its own way.
-            new Order(target.ToSim(), DraggedFacing(target, position), null, _orderApproach, null, null)));
+        foreach (var command in commands) planning.Send(command);
+    }
+
+    /// <summary>What the order comes to when the button is let go there.</summary>
+    private Command[] CommandsFor(Vector2 position)
+    {
+        if (_orderTarget is not { } target) return [];
+        var facing = DraggedFacing(target, position);
+        // Whoever draws a direction beside an enemy or a wounded man wants a place on the ground.
+        var isPlace = facing is not null && _orderThing is { Kind: TargetKind.Enemy or TargetKind.Wounded };
+        if (!isPlace && _orderThing is { } thing && Meaning(thing, facing) is { Length: > 0 } meant) return meant;
+        var place = isPlace ? _orderGround ?? target : target;
+        return [new MoveCommand([.. army.Selected], NewOrder(isPlace ? DraggedFacing(place, position) : facing) with { Target = place.ToSim() })];
+    }
+
+    private Command[] Meaning(OrderTarget thing, float? facing = null) =>
+        TargetOrders.For(session.Map, session.Current, session.Player, army.Selected, thing, NewOrder(facing));
+
+    /// <summary>What is left open each squad does in its own way.</summary>
+    private Order NewOrder(float? facing) => new(default, facing, null, _orderApproach, null, null);
+
+    /// <summary>The thing under the mouse that a right click would be meant for, or the one it was pressed on.</summary>
+    private OrderTarget? Announced()
+    {
+        if (army.Selected.Count == 0 || hud.OrderCard.HasTarget || _selectFrom is not null || IsClickTaken()) return null;
+        var mouse = GetViewport().GetMousePosition();
+        if (_orderTarget is not null) return IsDrag(_orderFrom, mouse) && _orderThing is { Kind: TargetKind.Enemy or TargetKind.Wounded } ? null : _orderThing;
+        if (GetViewport().GuiGetHoveredControl() is not null) return null;
+        if (MissionAt(mouse) is { } mission) return new OrderTarget(TargetKind.Mission, mission);
+        return _picker.At(mouse) is { } thing && Meaning(thing).Length > 0 ? thing : null;
     }
 
     private float? DraggedFacing(Vector3 target, Vector2 position)
@@ -158,9 +205,11 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         return direction.Length() < MinFacingDrag ? null : Formations.Facing(direction);
     }
 
-    private void Preview(Vector3 target, float? facing)
+    /// <summary>In a house the men find their own places at the windows, so there is nothing to show.</summary>
+    private void Preview(Command[] commands)
     {
-        if (facing is not { } angle)
+        if (commands is not [MoveCommand { Order: { Facing: { } angle } order }] || !IsDrag(_orderFrom, GetViewport().GetMousePosition())
+            || session.Map.HouseAt(order.Target) is not null)
         {
             ShowPreview([]);
             return;
@@ -169,7 +218,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
             .GroupBy(soldier => soldier.SquadId).Select(squad => new SquadPlace(squad.Key,
                 squad.Aggregate(System.Numerics.Vector2.Zero, (sum, soldier) => sum + soldier.Position) / squad.Count(),
                 squad.Count(), session.ConductOf(squad.Key).Formation));
-        ShowPreview([.. Formations.Spread(null, squads, target.ToSim(), angle)
+        ShowPreview([.. Formations.Spread(order.Formation, squads, order.Target, angle)
             .SelectMany(squad => Formations.Slots(squad.Formation, squad.Size, squad.Centre, angle)).Select(slot => (slot, angle))]);
     }
 

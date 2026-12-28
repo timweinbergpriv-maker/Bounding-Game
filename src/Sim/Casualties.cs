@@ -10,6 +10,7 @@ internal sealed class Casualties(World world, Squad squad)
 {
     private const float SearchRange = 45;
     private const float MedicRange = 60;
+    private const float SamePlace = 5;
     private const float QuietSeconds = 8;
     private const float LockedSeconds = 30;
     private const float SecondsBetweenSmoke = 20;
@@ -24,15 +25,15 @@ internal sealed class Casualties(World world, Squad squad)
     private readonly Dictionary<int, (Soldier Rescuer, Wound Wound)> _rescues = [];
     private int _lastSmoke = -100000;
 
-    /// <summary>Sends a rescuer to a man who is down. Returns false when none could be sent.</summary>
-    public bool Care(List<Contact> threats, Freedom freedom, bool isDirect = false)
+    /// <summary>Sends a rescuer to a man who is down, to a certain one if the player asked for him. Returns false when none could be sent.</summary>
+    public bool Care(List<Contact> threats, Freedom freedom, bool isDirect = false, Soldier? wanted = null)
     {
         Review(threats, freedom);
         var fit = squad.Fit.ToList();
         // At most a third of the squad is busy with the wounded. Medics have no other task.
         if (squad.Type != SquadType.Medic && fit.Count > 2 && (_rescues.Count + 1) * 3 > fit.Count) return false;
 
-        foreach (var victim in Down())
+        foreach (var victim in wanted is null ? Down() : [wanted])
         {
             var isSafe = IsSafeToReach(victim, threats);
             if (!isSafe && (isDirect || freedom != Freedom.Tight))
@@ -98,6 +99,17 @@ internal sealed class Casualties(World world, Squad squad)
         var place = _rescues.Values.First().Rescuer.Position;
         if (world.IsSeenByAny(place, threats, throughSmoke: true)) LaySmoke(place, Nearest(place, threats)?.Position ?? place);
     }
+
+    /// <summary>The man of the own side who lies at a place and still needs someone, or null.</summary>
+    public Soldier? LyingAt(Vector2 place) => world.Soldiers
+        .Where(man => man.Squad.Player == squad.Player && NeedsHelp(man) && Vector2.Distance(man.Position, place) <= SamePlace)
+        .MinBy(man => Vector2.Distance(man.Position, place));
+
+    public static bool NeedsHelp(Soldier man) => man.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true } && man.Rescuer is null;
+
+    /// <summary>Whether one man may be sent to him from where the squad is.</summary>
+    public bool IsInReach(Soldier victim) =>
+        Vector2.Distance(victim.Position, squad.Centre) < (squad.Type == SquadType.Medic ? MedicRange : SearchRange);
 
     private static Contact? Nearest(Vector2 place, List<Contact> threats) =>
         threats.MinBy(c => Vector2.Distance(c.Position, place));
