@@ -14,8 +14,11 @@ namespace Bounding.Game;
 /// own squads then advance on the village, and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating or smoke instead of fight the match goes on until there is one.
+/// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
+/// with "--deed=Storm", has them do that there, and
+/// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// </summary>
-public partial class Inspection(IGameSession session, CameraRig camera, Dictionary<string, string> wishes) : Node
+public partial class Inspection(IGameSession session, CameraRig camera, ArmyView army, Dictionary<string, string> wishes) : Node
 {
     private const double WarmUp = 2;
     private const double Measured = 8;
@@ -25,11 +28,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
     private double _clock;
     private int _frames;
 
-    public static Inspection? FromCommandLine(IGameSession session, CameraRig camera)
+    public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, ArmyView army)
     {
         var wishes = OS.GetCmdlineUserArgs().Where(argument => argument.StartsWith("--", StringComparison.Ordinal))
             .Select(argument => argument.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts.Length > 1 ? parts[1] : "");
-        return wishes.ContainsKey("--shot") || wishes.ContainsKey("--measure") ? new Inspection(session, camera, wishes) : null;
+        return wishes.ContainsKey("--shot") || wishes.ContainsKey("--measure") ? new Inspection(session, camera, army, wishes) : null;
     }
 
     /// <summary>For a picture the match stands still at the wanted moment.</summary>
@@ -59,6 +62,16 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
+
+        if (wishes.TryGetValue("--select", out var chosen)) army.Select(chosen.Split(',').Select(number => own[int.Parse(number, CultureInfo.InvariantCulture)]));
+        foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
+        if (!wishes.TryGetValue("--order", out var target)) return;
+        var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+        var there = new SimVector(ordered[0], ordered[1]);
+        session.Send(wishes.TryGetValue("--deed", out var deed)
+            ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+            : new MoveCommand([.. army.Selected], new Order(there)));
     }
 
     public override void _ExitTree() => session.Ticked -= Remember;
