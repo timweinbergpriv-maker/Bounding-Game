@@ -53,6 +53,10 @@ public sealed record VehicleShape(Mesh Hull, Mesh Turret, Mesh Mantlet, Mesh Tub
 
     public Mesh? Ramp { get; init; }
     public Vector3 RampAt { get; init; }
+    public float RampLength { get; init; } = 1.36f;
+
+    /// <summary>On the floor below each seat in the back. Whoever sits there looks to the middle.</summary>
+    public Vector3[] Seats { get; init; } = [];
 
     public Mesh? Link { get; init; }
 

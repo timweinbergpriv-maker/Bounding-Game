@@ -78,17 +78,19 @@ public sealed class MeshSketch
     }
 
     /// <summary>Everything that lies behind all of the planes. The edges are cut off by so much and shine a little, as on worn metal.</summary>
-    public void Solid(IReadOnlyList<Plane> sides, float bevel = 0)
+    /// <param name="open">The number of a plane that is left out, for something hollow.</param>
+    public void Solid(IReadOnlyList<Plane> sides, float bevel = 0, int open = -1)
     {
         var cuts = new List<Plane>();
         for (var i = 0; bevel > 0 && i < sides.Count; i++)
         {
+            if (i == open) continue;
             var face = Face(sides[i], sides);
             for (var j = i + 1; j < sides.Count; j++)
             {
                 var dot = sides[i].Normal.Dot(sides[j].Normal);
                 var shared = face.Where(point => Mathf.Abs(sides[j].DistanceTo(point)) < 0.001f).ToList();
-                if (dot > 0.95f || shared.Count < 2) continue;
+                if (dot > 0.95f || shared.Count < 2 || j == open) continue;
                 var normal = (sides[i].Normal + sides[j].Normal).Normalized();
                 cuts.Add(new Plane(normal, normal.Dot(shared[0]) - bevel * Mathf.Sqrt((1 - dot) / 2)));
             }
@@ -97,6 +99,7 @@ public sealed class MeshSketch
         var paint = Paint;
         for (var i = 0; i < all.Count; i++)
         {
+            if (i == open) continue;
             Paint = i < sides.Count ? paint : paint.Lightened(0.07f);
             var face = Face(all[i], all);
             for (var corner = 2; corner < face.Count; corner++) Triangle(face[0], face[corner - 1], face[corner]);
@@ -108,7 +111,10 @@ public sealed class MeshSketch
     /// A solid with this outline, seen from its right side, and sides that lean from the half width
     /// at its lowest to the one at its highest point. More planes can cut pieces off.
     /// </summary>
-    public void Solid(Vector2[] outline, float lowHalf, float highHalf, float bevel, params Plane[] cuts)
+    public void Solid(Vector2[] outline, float lowHalf, float highHalf, float bevel, params Plane[] cuts) => Solid(outline, lowHalf, highHalf, bevel, -1, cuts);
+
+    /// <summary>The same, with one of the cuts left open.</summary>
+    public void Solid(Vector2[] outline, float lowHalf, float highHalf, float bevel, int open, params Plane[] cuts)
     {
         var centre = outline.Aggregate((a, b) => a + b) / outline.Length;
         var sides = new List<Plane>(cuts);
@@ -125,7 +131,24 @@ public sealed class MeshSketch
             var normal = new Vector3(0, lowHalf - highHalf, side * (high - low)).Normalized();
             sides.Add(new Plane(normal, normal.Dot(new Vector3(0, low, side * lowHalf))));
         }
-        Solid(sides, bevel);
+        Solid(sides, bevel, open);
+    }
+
+    /// <summary>A room seen from within, without its wall towards -X.</summary>
+    public void Room(Vector3 low, Vector3 high)
+    {
+        Vector3 At(int x, int y, int z) => new(x == 0 ? low.X : high.X, y == 0 ? low.Y : high.Y, z == 0 ? low.Z : high.Z);
+        void Wall(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            var isSeen = (c - a).Cross(b - a).Dot((low + high) / 2 - a) > 0;
+            if (isSeen) Quad(a, b, c, d);
+            else Quad(d, c, b, a);
+        }
+        Wall(At(0, 0, 0), At(1, 0, 0), At(1, 0, 1), At(0, 0, 1));
+        Wall(At(0, 1, 0), At(1, 1, 0), At(1, 1, 1), At(0, 1, 1));
+        Wall(At(1, 0, 0), At(1, 1, 0), At(1, 1, 1), At(1, 0, 1));
+        Wall(At(0, 0, 0), At(1, 0, 0), At(1, 1, 0), At(0, 1, 0));
+        Wall(At(0, 0, 1), At(1, 0, 1), At(1, 1, 1), At(0, 1, 1));
     }
 
     /// <summary>A block with its edges cut off.</summary>

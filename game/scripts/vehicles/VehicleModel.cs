@@ -9,13 +9,15 @@ public partial class VehicleModel : Node3D
     /// <summary>How long the tube takes to come back after a shot.</summary>
     private const float RecoilSeconds = 0.7f;
     private const float RampSeconds = 1.6f;
-    private const float RampOpen = 122;
+    private const float RampOpen = 117;
 
     /// <summary>From this damage on it smokes.</summary>
     private const float SmokesFrom = 0.35f;
     /// <summary>For so long a wreck stands in flames.</summary>
     public const float BurnSeconds = 45;
     private const float PuffsPerSecond = 9;
+
+    private static readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
 
     private readonly VehicleKind _kind;
     private readonly bool _isOwn;
@@ -24,6 +26,7 @@ public partial class VehicleModel : Node3D
     private readonly Node3D _gun = new();
     private readonly MeshInstance3D _hullMesh = new(), _turretMesh = new(), _mantlet = new(), _tube = new(), _ramp = new();
     private readonly VehicleSmoke _smoke = new();
+    private readonly List<SoldierRig> _riders = [];
     private readonly List<MeshInstance3D> _wheels = [];
     private readonly MultiMesh?[] _tracks = new MultiMesh?[2];
     private readonly float[] _driven = new float[2];
@@ -73,6 +76,26 @@ public partial class VehicleModel : Node3D
 
     /// <summary>Whether the ramp at the back is down, or on its way there.</summary>
     public bool IsOpen { get; set; }
+
+    public bool HasRamp => _shape.Ramp is not null;
+
+    /// <summary>The ramp lies on the ground, so that one can walk over it.</summary>
+    public bool IsRampDown => _open > 0.9f;
+
+    /// <summary>So many men sit in the back. They can only be seen while the ramp is open.</summary>
+    public int Seated { get; set; }
+
+    /// <summary>The way into the back: from the ground behind the ramp to its upper end and on between the benches.</summary>
+    public Vector3[] WayIn
+    {
+        get
+        {
+            var angle = Mathf.DegToRad(RampOpen);
+            var hinge = _shape.RampAt;
+            var foot = hinge + new Vector3(-Mathf.Sin(angle), Mathf.Cos(angle), 0) * _shape.RampLength;
+            return [_body.ToGlobal(foot + Vector3.Left * 0.25f), _body.ToGlobal(hinge), _body.ToGlobal(hinge + Vector3.Right * 1.3f)];
+        }
+    }
 
     /// <summary>Turns the turret, as seen from the hull, to the left and raises the gun, both in radians.</summary>
     public void Aim(float turn, float rise)
@@ -149,6 +172,7 @@ public partial class VehicleModel : Node3D
             _body.Rotation = new Vector3(Mathf.Sin(turn) * swing, 0, Mathf.Cos(turn) * swing);
         }
         _open = Mathf.MoveToward(_open, IsOpen ? 1 : 0, (float)delta / RampSeconds);
+        ShowRiders();
         _ramp.RotationDegrees = new Vector3(0, 0, RampOpen * Mathf.SmoothStep(0, 1, _open));
     }
 
@@ -178,6 +202,22 @@ public partial class VehicleModel : Node3D
             var engine = _kind == VehicleKind.Tank ? new Vector3(-2.7f, 1.5f, 0) : new Vector3(1.25f, 2.1f, 0.55f);
             _smoke.Smoke(ToGlobal(engine), (Damage - SmokesFrom) * 0.8f);
         }
+    }
+
+    private void ShowRiders()
+    {
+        var shown = _open > 0 && !IsWreck ? Mathf.Min(Seated, _shape.Seats.Length) : 0;
+        while (_riders.Count < shown)
+        {
+            // The first take the seats at the front.
+            var seat = _shape.Seats[_shape.Seats.Length - 1 - _riders.Count];
+            var rider = new SoldierRig(WeaponModel.Rifle, _uniforms[_isOwn ? 0 : 1]) { HasPack = false };
+            AddChild(rider);
+            rider.Transform = new Transform3D(new Basis(Vector3.Up, seat.Z > 0 ? Mathf.Pi : 0), seat * _shape.Scale);
+            rider.Take(BodyPose.Sitting(_riders.Count));
+            _riders.Add(rider);
+        }
+        for (var i = 0; i < _riders.Count; i++) _riders[i].Visible = i < shown;
     }
 
     private void Dress()
