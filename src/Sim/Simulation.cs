@@ -170,6 +170,10 @@ public sealed class Simulation
                 foreach (var squad in squads) _world.Missions.Release(squad);
                 Move(squads, move.Order);
                 break;
+            case AttackCommand { Order.IsValid: true } attack when squads.Count > 0:
+                foreach (var squad in squads) _world.Missions.Release(squad);
+                Attack(squads, attack.Order);
+                break;
             case ActCommand act when act.IsValid && squads.Count > 0:
                 foreach (var squad in squads) Act(squad, act);
                 break;
@@ -210,6 +214,34 @@ public sealed class Simulation
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
 
+    private void Attack(List<Squad> squads, Order order)
+    {
+        const float medicsBehind = 30;
+        var enemy = Clamp(order.Target);
+        // The nearest squad goes into the house he is in. There is no room for the others.
+        var isInHouse = Map.HouseAt(enemy) is not null;
+        var first = squads.Where(squad => squad.Type is SquadType.Rifle or SquadType.Engineer)
+            .MinBy(squad => Vector2.Distance(squad.Centre, enemy));
+        foreach (var kind in squads.GroupBy(squad => (squad.Type, IsFirst: isInHouse && squad == first)))
+        {
+            var places = kind.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count(), squad.Conduct.Formation)).ToList();
+            var facing = order.Facing ?? Formations.TravelFacing(places, enemy, kind.First().Leader!.Facing);
+            var target = kind.Key.Type switch
+            {
+                SquadType.MachineGun => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadType.Medic => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * medicsBehind),
+                _ => enemy,
+            };
+            foreach (var place in Formations.Spread(order.Formation, places, target, facing))
+            {
+                var squad = _world.Squads[place.Id];
+                squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
+                if (squad.Type != SquadType.Medic) squad.Tactics.Pursue(enemy);
+            }
+        }
+        _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
+    }
+
     private void Stop(List<Squad> squads)
     {
         foreach (var squad in squads) squad.Halt();
@@ -232,7 +264,7 @@ public sealed class Simulation
                 squad.Tactics.Storm(target);
                 break;
             case Deed.Recover:
-                squad.Tactics.Recover();
+                squad.Tactics.Recover(target);
                 break;
             case Deed.BreakAway:
                 _world.Missions.Release(squad);
