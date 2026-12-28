@@ -35,7 +35,7 @@ public abstract class SoldierAction(ActionKind kind, string reason)
     public ActionKind Kind { get; } = kind;
 
     /// <summary>Why the soldier does this, in words the player may read.</summary>
-    public string Reason { get; } = reason;
+    public virtual string Reason { get; } = reason;
 
     /// <summary>False while something else may only take over in an emergency.</summary>
     internal virtual bool IsInterruptible => true;

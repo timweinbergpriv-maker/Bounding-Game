@@ -40,7 +40,8 @@ public sealed record PerceptionValues(
     Dictionary<Pressure, float> Pressure, float MuzzleFlash, float MuzzleFlashSeconds,
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
-    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds);
+    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds,
+    float AllRoundRange, float Behind, float SmokeSight);
 
 /// <summary>
 /// How well a soldier keeps track of an enemy he has lost sight of. Growth is in metres per
@@ -67,6 +68,13 @@ public sealed record WoundValues(
 
 public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds, float ThrowRange, int GrenadesPerMan);
 
+/// <summary>
+/// Shooting on the way. Dispersions multiply that of the stance; a halt from a walk has none on top.
+/// </summary>
+public sealed record MovingFireValues(
+    float CloseRange, float CloseSpeed, float MoveDispersion, float SnapSeconds, float HaltSeconds,
+    float RunHaltSeconds, float RunHaltDispersion, float RunHaltEverySeconds, float ReloadFactor);
+
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
 public sealed record TacticsValues(
     float CertainContact, float ContactRange, float BreakAwayMorale, float SeenMetres, Dictionary<Freedom, float> DetourShare,
@@ -75,6 +83,7 @@ public sealed record TacticsValues(
 public sealed record DecisionValues(
     float RoleBonus, float DirectBonus, float RunningBonus, float TieMargin, float CoverAdvantage,
     Dictionary<Freedom, float> CoverRadius, float CoverRadiusUnderFire,
+    float CloseFightRange, float CloseFightBonus, float CloseFightPause, float FleeRange,
     Dictionary<ActionKind, float> Scores);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
@@ -92,6 +101,7 @@ public sealed record Balance(
     WoundValues Wounds,
     DecisionValues Decisions,
     SmokeValues Smoke,
+    MovingFireValues MovingFire,
     TacticsValues Tactics,
     Dictionary<Terrain, TerrainValues> Terrain)
 {

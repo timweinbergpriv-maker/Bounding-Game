@@ -345,8 +345,10 @@ internal sealed class Tactics(World world, Squad squad)
             return;
         }
         var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
-        // Ordered to hurry, the squad runs on without looking left or right.
-        if (isOnTheWay && squad.Order!.Approach != Approach.Fast) PlanAttack(fit, threats);
+        // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights
+        // its way forward like any other, unless it was told to do exactly as ordered.
+        var runsOn = squad.Order?.Approach == Approach.Fast && (Freedom == Freedom.Tight || !squad.IsUnderFire(ContactSeconds));
+        if (isOnTheWay && !runsOn) PlanAttack(fit, threats);
         else if (Drill != Drill.March) Enter(Drill.March);
         if (!isOnTheWay && !_hasGivenUp) Report = null;
     }
