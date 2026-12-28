@@ -71,7 +71,7 @@ internal static class PositionsLesson
                 HintAfter = 40,
             },
 
-            new Step("works", "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin gehen deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. "
+            new Step("works", "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. "
                 + "Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. "
                 + "Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."),
         ])

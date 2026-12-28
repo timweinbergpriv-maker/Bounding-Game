@@ -31,7 +31,8 @@ kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenk
 
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
-trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
+trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
+nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
 
 ## Starten
 
@@ -42,7 +43,7 @@ trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht d
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in neun kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in zehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -157,7 +158,9 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
   jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Vor einer gesperrten Straße wartet er.
   Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
-  die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen.
+  die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen. Am Stützpunkt steht
+  der Lastwagen 4 Sekunden zum Abladen, dann fährt er leer zurück zum Kartenrand und verlässt dort die Karte. Kein
+  Lastwagen verschwindet mitten auf der Karte.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,

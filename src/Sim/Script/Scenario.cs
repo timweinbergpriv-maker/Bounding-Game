@@ -99,6 +99,9 @@ public enum ScreenPart : byte
     ViewButton,
     MissionButtons,
     CardButton,
+
+    /// <summary>Supply, strength and support, and the lists to build and to send for squads.</summary>
+    Operation,
 }
 
 /// <summary>All scripted matches of the game, to find the one a saved match belongs to.</summary>

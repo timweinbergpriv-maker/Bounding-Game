@@ -66,6 +66,9 @@ public sealed class Simulation
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
     public void BeginOperation() => Operation.Begin(this);
 
+    /// <summary>An operation for a script: only the first player gets squads, and nobody wins.</summary>
+    internal void BeginLesson() => Operation.Begin(this, isLesson: true);
+
     /// <summary>Whether the player may put the building there in an operation, leaving aside what it costs.</summary>
     public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned = false) =>
         _world.Operation?.CanBuild(player, kind, centre, isTurned) == true;
