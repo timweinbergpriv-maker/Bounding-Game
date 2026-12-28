@@ -32,7 +32,7 @@ internal static class Reporter
 
         var soldiers = world.Soldiers
             .Where(s => !s.Condition.IsEvacuated)
-            .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious))
+            .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious && s.Vehicle is null))
             .Select(s => Describe(s, isOwn: s.Squad.Player == player)).ToArray();
         var shown = soldiers.Select(s => s.SquadId).ToHashSet();
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
@@ -48,6 +48,7 @@ internal static class Reporter
         {
             Operation = world.Operation?.Report(player),
             Air = world.Drones.Report(player),
+            Vehicles = world.Vehicles.Report(player, seen),
         };
     }
 
@@ -62,7 +63,7 @@ internal static class Reporter
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
             -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), soldier.Action?.Gesture ?? Gesture.None,
-            soldier.Gear?.Type ?? GearType.None);
+            soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null);
     }
 
     private static string? Trouble(World world, Squad squad)
@@ -90,6 +91,9 @@ internal static class Reporter
             case RocketEvent rocket when world.Soldiers[rocket.SoldierId].Squad.Player != player && !seen.Contains(rocket.SoldierId):
                 var share = MathF.Min(1, VisibleFlight / Vector3.Distance(rocket.From, rocket.To));
                 return rocket with { SoldierId = -1, From = Vector3.Lerp(rocket.To, rocket.From, share), Seconds = rocket.Seconds * share };
+            // Nobody sees a bomb coming, and a tube out of sight only gives itself away by its thump.
+            case MortarEvent bomb when world.Soldiers[bomb.SoldierId].Squad.Player != player && !seen.Contains(bomb.SoldierId):
+                return null;
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
                 return null;
             // A grenade is seen coming by those it is meant for, and by whoever watches the thrower.

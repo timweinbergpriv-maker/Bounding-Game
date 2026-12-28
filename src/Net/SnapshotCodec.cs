@@ -20,9 +20,13 @@ internal static class SnapshotCodec
     private const byte SameWorks = 2;
     private const byte SameWrecks = 4;
     private const byte SameAir = 8;
+    private const byte SameVehicles = 16;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
     private const int ActivityBits = 3;
+
+    /// <summary>Whether he sits in a vehicle shares a byte with the stance.</summary>
+    private const byte AboardBit = 128;
 
     [Flags]
     private enum SoldierPart : uint
@@ -81,7 +85,9 @@ internal static class SnapshotCodec
         var isSameWorks = baseline is not null && snapshot.Works.AsSpan().SequenceEqual(baseline.Works);
         var isSameWrecks = baseline is not null && snapshot.Wrecks.AsSpan().SequenceEqual(baseline.Wrecks);
         var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
-        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0) | (isSameAir ? SameAir : 0)));
+        var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
+        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -121,6 +127,7 @@ internal static class SnapshotCodec
         WriteChanges(writer, snapshot.Missions, baseline?.Missions ?? [], mission => mission.Id, WriteMission);
         WireOperation.Write(writer, snapshot.Operation, baseline?.Operation);
         if (!isSameAir) WireAir.Write(writer, snapshot.Air);
+        if (!isSameVehicles) WireVehicles.Write(writer, snapshot.Vehicles);
 
         writer.UInt(events.Count);
         foreach (var simEvent in events)
@@ -175,7 +182,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -202,6 +209,7 @@ internal static class SnapshotCodec
         var missions = ReadChanges(ref reader, baseline?.Missions ?? [], MostMissions, mission => mission.Id, ReadMission);
         var operation = WireOperation.Read(ref reader, baseline?.Operation);
         var air = (same & SameAir) != 0 ? baseline!.Air : WireAir.Read(ref reader);
+        var vehicles = (same & SameVehicles) != 0 ? baseline!.Vehicles : WireVehicles.Read(ref reader);
 
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)
@@ -223,7 +231,7 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
-                WireEventKind.Grenade or WireEventKind.Rocket => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Grenade or WireEventKind.Rocket or WireEventKind.Mortar => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast => new WireEvent(tick - age, kind, soldier, detail, false,
@@ -234,7 +242,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)
@@ -330,7 +338,7 @@ internal static class SnapshotCodec
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
         if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth
-            || now.Gesture != before.Gesture) parts |= SoldierPart.Posture;
+            || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended) parts |= SoldierPart.Mood;
@@ -358,7 +366,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Facing)) writer.Int((short)(now.Facing - before.Facing));
         if (parts.HasFlag(SoldierPart.Posture))
         {
-            writer.Byte(now.Stance);
+            writer.Byte((byte)(now.Stance | (now.IsAboard ? AboardBit : 0)));
             writer.Byte(now.Height);
             // How he moves and what his hands do share a byte.
             writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
@@ -405,7 +413,7 @@ internal static class SnapshotCodec
             byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
             soldier = soldier with
             {
-                Stance = stance, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
+                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
             };
         }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };

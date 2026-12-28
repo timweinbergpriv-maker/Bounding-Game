@@ -9,6 +9,7 @@ internal enum Need : byte
     Medic,
     Smoke,
     Reinforcement,
+    Ammunition,
 }
 
 /// <summary>What the asking squad is up to. It decides how long the help is needed.</summary>
@@ -21,6 +22,7 @@ internal enum Occasion : byte
     Wounded,
     Hidden,
     Outnumbered,
+    Low,
 }
 
 /// <summary>One squad asked for something, and these are the squads that said yes.</summary>
@@ -45,6 +47,9 @@ internal sealed class Request(Squad asker, Need need, Occasion occasion, Vector2
 
     /// <summary>The asker is about to be where the fire goes: whoever fires blindly at the place stops.</summary>
     public bool IsFireShifted { get; set; }
+
+    /// <summary>What was asked for has been handed over. There is nothing more to come.</summary>
+    public bool IsSettled { get; set; }
 }
 
 /// <summary>
@@ -209,6 +214,7 @@ internal sealed class Net(World world)
                     {
                         Need.Medic => "Sanitäter bricht ab.",
                         Need.Reinforcement => "Verstärkung bricht ab.",
+                        Need.Ammunition => "Munition kommt nicht.",
                         _ => "Stellen Feuerschutz ein.",
                     }, request.Asker);
             }
@@ -227,6 +233,8 @@ internal sealed class Net(World world)
         foreach (var other in world.Squads)
         {
             if (other == asker || other.Player != asker.Player || other.Leader is null) continue;
+            // A vehicle goes where the player sends it.
+            if (other.Vehicle is not null) continue;
             if (request.Need == Need.Medic != (other.Type == SquadType.Medic)) continue;
             if (request.Need == Need.Reinforcement && other.Type is not (SquadType.Rifle or SquadType.MachineGun)) continue;
             if (Vector2.Distance(other.Centre, asker.Centre) > HelpRange) continue;

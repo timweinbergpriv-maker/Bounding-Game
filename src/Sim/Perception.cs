@@ -36,7 +36,8 @@ internal sealed class Perception(World world)
         DeliverCalls();
         foreach (var soldier in world.Soldiers)
         {
-            if (!soldier.Condition.IsConscious) continue;
+            // Of the men in a vehicle the commander looks out for all of them.
+            if (!soldier.Condition.IsConscious || IsHidden(soldier)) continue;
             Follow(soldier);
             if ((world.Tick + soldier.Id) % LookInterval == 0) LookAround(soldier);
         }
@@ -81,16 +82,23 @@ internal sealed class Perception(World world)
             var enemy = world.Soldiers[contact.EnemyId];
             contact.Position = enemy.Position;
             contact.Height = enemy.TopHeight;
+            contact.Velocity = enemy.Vehicle?.Velocity ?? enemy.Velocity;
             contact.Tick = world.Tick;
         }
     }
+
+    /// <summary>True for men in a vehicle, except for the one it is known by.</summary>
+    private static bool IsHidden(Soldier soldier) => soldier.Vehicle is { } vehicle && vehicle.Commander != soldier;
+
+    private static ContactKind KindOf(Soldier enemy) => enemy.Vehicle is not null ? ContactKind.Vehicle
+        : enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
 
     private void LookAround(Soldier soldier)
     {
         soldier.Knowledge.Age(world.Tick, LookSeconds);
         foreach (var enemy in world.Soldiers)
         {
-            if (enemy.Squad.Player == soldier.Squad.Player) continue;
+            if (enemy.Squad.Player == soldier.Squad.Player || IsHidden(enemy)) continue;
             var known = soldier.Knowledge.About(enemy.Id);
             if (!enemy.Condition.IsConscious && known is null) continue;
 
@@ -101,7 +109,7 @@ internal sealed class Perception(World world)
             var glances = distance > FarAway && known is not { IsVisible: true } ? FarGlances : 1;
             if (((world.Tick + soldier.Id) / LookInterval + enemy.Id) % glances != 0) continue;
 
-            var rate = distance > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
+            var rate = distance / Sight(soldier) > Rules.Range * (enemy.Vehicle is null ? 1 : Rules.VehicleRange) ? 0 : NoticeRate(soldier, enemy, distance);
             // Whoever knows where to look finds a man again much sooner than a new one.
             if (known is { IsVisible: false } && Vector2.Distance(known.Position, enemy.Position) <= known.Uncertainty + 2)
                 rate *= Tracking.LookingAtHisPlace;
@@ -120,7 +128,7 @@ internal sealed class Perception(World world)
 
     private void Listen(Soldier soldier, Soldier enemy, float distance)
     {
-        var (range, error) = enemy.Activity switch
+        var (range, error) = enemy.Vehicle is { } vehicle ? (vehicle.Values.HeardFrom * (enemy.Activity == Activity.Idle ? 0.5f : 1), 10f) : enemy.Activity switch
         {
             Activity.Running or Activity.Climbing => (Rules.HearRunning, 5f),
             Activity.Walking when enemy.Stance == Stance.Standing => (Rules.HearWalking, 3f),
@@ -140,7 +148,7 @@ internal sealed class Perception(World world)
             soldier.Knowledge.SeeDown(enemy.Id);
             return;
         }
-        var kind = enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
+        var kind = KindOf(enemy);
         soldier.Knowledge.Learn(enemy.Id, kind, enemy.Position, 0, world.Tick);
         var contact = soldier.Knowledge.About(enemy.Id)!;
         contact.IsVisible = true;
@@ -155,6 +163,10 @@ internal sealed class Perception(World world)
 
     /// <summary>A man who is down in a position and not going anywhere is likely to be there a while.</summary>
     private static bool IsSettled(Soldier enemy) => enemy.Activity == Activity.Idle && enemy.Stance != Stance.Standing;
+
+    /// <summary>A scope and binoculars bring the enemy closer, but nobody looks through them on the move or under heavy fire.</summary>
+    private static float Sight(Soldier observer) =>
+        observer.Activity == Activity.Idle && observer.Condition.Pressure < Pressure.Pinned ? Balance.Default.Squads[observer.Squad.Type].Sight : 1;
 
     /// <summary>Share of the noticing done per second. 0 when he cannot be seen at all.</summary>
     internal float NoticeRate(Soldier observer, Soldier target, float distance)
@@ -174,7 +186,8 @@ internal sealed class Perception(World world)
         var factor = visibility
             * (isBehind ? Rules.Behind : angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
             // Of a man in a hole no more shows than of one who lies flat.
-            * Rules.Stance[world.Map.DugAt((int)target.Position.X, (int)target.Position.Y) >= 0.5f ? Stance.Prone : target.Stance]
+            * (target.Vehicle is not null ? Rules.VehicleSize
+                : Rules.Stance[world.Map.DugAt((int)target.Position.X, (int)target.Position.Y) >= 0.5f ? Stance.Prone : target.Stance])
             * Rules.Pressure[observer.Condition.Pressure]
             * Balance.Default.Experience[observer.Experience].Attention
             * target.Activity switch
@@ -186,7 +199,7 @@ internal sealed class Perception(World world)
         // Behind a window or deeper in a room a man stands in the shadow for everyone outside.
         if (world.Map.HouseAt(target.Position) is { } house && world.Map.HouseAt(observer.Position) != house) factor *= Rules.InShadow;
         if (world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds)) factor *= Rules.MuzzleFlash;
-        var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance, 1) / 100, Rules.DistanceExponent);
+        var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance / Sight(observer), 1) / 100, Rules.DistanceExponent);
         return factor / seconds;
     }
 
@@ -197,7 +210,7 @@ internal sealed class Perception(World world)
         var last = _lastShout.GetValueOrDefault(caller.Squad.Id, -100000);
         if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
         _lastShout[caller.Squad.Id] = world.Tick;
-        world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
+        world.Say(caller, contact.Kind switch { ContactKind.Vehicle => "Panzer!", ContactKind.MachineGun => "Kontakt, MG!", _ => "Kontakt!" });
         ReportContact(caller, contact);
     }
 
@@ -207,11 +220,11 @@ internal sealed class Perception(World world)
     /// </summary>
     private void ReportContact(Soldier caller, Contact contact)
     {
-        var text = (contact.Kind == ContactKind.MachineGun ? "Feindliches MG. " : "Feindkontakt. ")
+        var text = (contact.Kind switch { ContactKind.Vehicle => "Feindlicher Panzer. ", ContactKind.MachineGun => "Feindliches MG. ", _ => "Feindkontakt. " })
             + Compass.NameOf(contact.Position - caller.Position) + ".";
         var squad = caller.Squad.Id;
         if (_lastReport.TryGetValue(squad, out var last) && world.Tick - last.Tick < World.Ticks(SecondsBetweenReports)
-            && (last.Text == text || contact.Kind != ContactKind.MachineGun && world.Tick - last.Tick < World.Ticks(SecondsBetweenDirections))) return;
+            && (last.Text == text || contact.Kind is not (ContactKind.MachineGun or ContactKind.Vehicle) && world.Tick - last.Tick < World.Ticks(SecondsBetweenDirections))) return;
         if (world.ReportOnce(caller.Squad, text)) _lastReport[squad] = (world.Tick, text);
     }
 
@@ -232,7 +245,7 @@ internal sealed class Perception(World world)
     /// </summary>
     internal void Relay(Soldier pilot, Soldier enemy, float error)
     {
-        var kind = enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
+        var kind = KindOf(enemy);
         pilot.Knowledge.Learn(enemy.Id, kind, enemy.Position, error, world.Tick);
         if (pilot.Knowledge.About(enemy.Id) is not { IsVisible: false } contact) return;
         contact.Drift = IsSettled(enemy) ? Tracking.SettledGrowth : Rules.UncertaintyGrowth;

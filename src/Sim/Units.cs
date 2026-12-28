@@ -67,6 +67,9 @@ public sealed class Soldier
     public Condition Condition { get; }
     public Weapon Weapon { get; internal set; }
 
+    /// <summary>The vehicle he sits in, or null on foot. It moves and fights for him.</summary>
+    public Vehicle? Vehicle { get; internal set; }
+
     /// <summary>What he carries for the whole squad, or null.</summary>
     public Gear? Gear { get; internal set; }
     public int SmokeGrenades { get; internal set; } = Balance.Default.Smoke.GrenadesPerMan;
@@ -157,7 +160,7 @@ public sealed class Soldier
 
     internal void Act()
     {
-        if (!Condition.IsConscious) return;
+        if (!Condition.IsConscious || Vehicle is not null) return;
         if (IsCarried)
         {
             WantedVelocity = Vector2.Zero;
@@ -288,6 +291,9 @@ public sealed class Squad
     /// <summary>Everyone who ever belonged to the squad, including the fallen.</summary>
     public IReadOnlyList<Soldier> Members => _members;
 
+    /// <summary>What the squad is the crew of, as long as that can drive.</summary>
+    public Vehicle? Vehicle { get; internal set; }
+
     /// <summary>The first man who can still lead, or null when all are out of action.</summary>
     public Soldier? Leader => _leader;
 
@@ -396,6 +402,7 @@ public sealed class Squad
         HasDestination = false;
         Way = null;
         Tactics.Reset();
+        if (Vehicle is not null) _world.Vehicles.Halt(Vehicle);
         foreach (var soldier in Fit.Where(s => s.OrderedPlace is not null)) soldier.Receive(soldier.Position, soldier.Facing);
     }
 
@@ -412,6 +419,11 @@ public sealed class Squad
     internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)
     {
         (Way, WayEnd) = (null, centre);
+        if (Vehicle is not null)
+        {
+            _world.Vehicles.Drive(Vehicle, centre, facing);
+            return;
+        }
         if (_world.Map.HouseAt(centre) is { } house)
         {
             Occupy(men, house, centre, facing);

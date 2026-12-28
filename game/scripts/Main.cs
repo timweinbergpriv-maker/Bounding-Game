@@ -56,10 +56,11 @@ public partial class Main : Node3D
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
+                Inspection.AddSquads(simulation);
                 simulation.AllowsTrials = true;
                 // An operation needs an opponent who builds up and takes sites as well.
-                IBot opponent = simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map);
-                Open(new LocalSession(simulation, player: 0, opponent));
+                IBot[] opponents = Inspection.IsAlone ? [] : [simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map)];
+                Open(new LocalSession(simulation, player: 0, opponents));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
@@ -175,10 +176,12 @@ public partial class Main : Node3D
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
+        var vehicles = new VehicleView(session, _army);
+        _army.Vehicles = vehicles;
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,

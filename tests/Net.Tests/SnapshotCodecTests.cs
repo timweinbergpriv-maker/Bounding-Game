@@ -15,7 +15,7 @@ public class SnapshotCodecTests
                 Activity.Running, Wound.Light,
                 new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true), Gear: GearType.Launcher),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
-                Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher),
+                Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher, IsAboard: true),
         ],
         Squads:
         [
@@ -46,6 +46,7 @@ public class SnapshotCodecTests
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new RocketEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
+            new MortarEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 11.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
@@ -76,6 +77,11 @@ public class SnapshotCodecTests
             ],
             [new JammerState(7, new Vector2(60, 199.5f), 60)],
             [new DroneTeamState(1, 2, 6)]),
+        Vehicles =
+        [
+            new VehicleState(0, 7, 0, VehicleType.Carrier, new Vector2(60, 199.5f), MathF.PI / 2, 0, -3.5f, 0.6f, false),
+            new VehicleState(3, 12, 1, VehicleType.Carrier, new Vector2(88.25f, 40), 0, MathF.PI / 2, 0, 1, true),
+        ],
     };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -107,6 +113,7 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Missions, actual.Missions);
         Assert.Equal(expected.Operation, actual.Operation);
         Assert.Equal(expected.Air, actual.Air);
+        Assert.Equal(expected.Vehicles, actual.Vehicles);
     }
 
     [Fact]
@@ -133,6 +140,13 @@ public class SnapshotCodecTests
         Assert.Equal(original.Air.Teams, arrived.Air.Teams);
         Assert.Equal(original.Air.Drones.Select(drone => drone with { Facing = 0 }), arrived.Air.Drones.Select(drone => drone with { Facing = 0 }));
         Assert.Equal(original.Air.Drones[1].Facing, arrived.Air.Drones[1].Facing, 0.0002f);
+        Assert.Equal(original.Vehicles.Length, arrived.Vehicles.Length);
+        foreach (var (expected, actual) in original.Vehicles.Zip(arrived.Vehicles))
+        {
+            Assert.Equal(expected with { Facing = 0, TurretFacing = 0 }, actual with { Facing = 0, TurretFacing = 0 });
+            Assert.Equal(expected.Facing, actual.Facing, 0.0002f);
+            Assert.Equal(expected.TurretFacing, actual.TurretFacing, 0.0002f);
+        }
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
         {
             Assert.Equal(expected with { Facing = 0 }, actual with { Facing = 0 });
@@ -381,7 +395,8 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles");
+        AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck");
         AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
         AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");
         AssertFields<JammerState>(hint, "SquadId", "Position", "Radius");
@@ -395,7 +410,7 @@ public class SnapshotCodecTests
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
-        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear");
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
         AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
@@ -409,6 +424,7 @@ public class SnapshotCodecTests
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
+        AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
         AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 
@@ -445,6 +461,7 @@ public class SnapshotCodecTests
     [InlineData(typeof(SquadType))]
     [InlineData(typeof(GearType))]
     [InlineData(typeof(DroneKind))]
+    [InlineData(typeof(VehicleType))]
     [InlineData(typeof(DronePhase))]
     [InlineData(typeof(Formation))]
     [InlineData(typeof(Drill))]

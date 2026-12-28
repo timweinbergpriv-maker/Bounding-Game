@@ -136,7 +136,7 @@ internal sealed class Grenades(World world)
         var isIndoors = world.Map.HouseAt(place) is not null;
         foreach (var soldier in world.Soldiers)
         {
-            if (!soldier.Condition.IsAlive) continue;
+            if (!soldier.Condition.IsAlive || soldier.Vehicle is not null) continue;
             var distance = Vector2.Distance(soldier.Position, place);
             if (distance > suppressionRange) continue;
             // Splinters fly straight: a wall, the edge of a trench or the floor above stops them.
@@ -164,6 +164,7 @@ internal sealed class Grenades(World world)
         }
         world.Destruction.Strike(centre, explosive);
         world.Operation?.HitLorries(place, explosive);
+        world.Vehicles.Strike(place, explosive);
     }
 }
 

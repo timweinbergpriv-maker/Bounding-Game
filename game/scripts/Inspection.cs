@@ -14,14 +14,15 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
-/// Gesture looks for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
-/// "--poses=reload" shows six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
+/// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station, launcher at an own man with rockets, mortar and marksman likewise.
+/// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
+/// "--vehicles=Tank" shows one kind of vehicle from several sides and as a wreck, with "--drive" on the move, "--poses=reload" six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
 /// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
-/// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
+/// first man of the squads, and the view "works,12,0" looks at what they have built, "selected,12,0" at their heavy weapon after the order; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
@@ -32,6 +33,10 @@ namespace Bounding.Game;
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
+/// "--again=3" gives the order again after so many seconds, over and over.
+/// "--follow" keeps the camera on the man that the view has found.
+/// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
+/// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
@@ -44,6 +49,21 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
+
+    /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
+    public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
+
+    /// <summary>Squads that are only there to be looked at.</summary>
+    public static void AddSquads(Simulation simulation)
+    {
+        const string wish = "--add=";
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith(wish, StringComparison.Ordinal)) is not { } wished) return;
+        foreach (var parts in wished[wish.Length..].Split(';').Select(squad => squad.Split(',')))
+        {
+            float Number(int part) => float.Parse(parts[part], CultureInfo.InvariantCulture);
+            simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
+        }
+    }
 
     public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, BattleViews views, ArmyView army)
     {
@@ -98,7 +118,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         var isPlace = char.IsAsciiDigit(view[0][0]);
         var numbers = view.Skip(isPlace ? 0 : 1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var focus = isPlace ? new Vector3(numbers[0], 0, numbers[1])
-            : WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
+            : view[0] != "piloting" && WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
@@ -120,6 +140,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }).CallDeferred();
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
         if (wishes.TryGetValue("--poses", out var moment)) ShowPoses(focus, moment);
+        if (wishes.TryGetValue("--vehicles", out var vehicles)) ShowVehicles(focus, Enum.Parse<VehicleKind>(vehicles));
         if (wishes.ContainsKey("--burst"))
         {
             float[] ages = [0.03f, 0.25f, 0.8f, 2.2f];
@@ -147,11 +168,14 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
             }
             var there = new SimVector(ordered[0], ordered[1]);
-            session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+            _order = wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
                 : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
-                : new MoveCommand([.. army.Selected], new Order(there)));
+                : new MoveCommand([.. army.Selected], new Order(there));
+            session.Send(_order);
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "piloting" && WaitFor(view[0]) is { } pilot) camera.Show(session.Map.ToWorld(pilot), numbers[^2], numbers[^1]);
+            if (view[0] == "selected") camera.Show(session.Map.ToWorld(session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId)).MaxBy(soldier => soldier.Gear)!.Position), numbers[^2], numbers[^1]);
             if (view[0] == "works" && session.Current.Works is [_, ..] works)
                 camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
         }
@@ -169,6 +193,67 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < pause; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
         }
+    }
+
+    private int? _followed;
+    private Command? _order;
+    private double _sinceOrder;
+    private (VehicleModel Model, VehicleKind Kind, Vector3 Start)? _driven;
+    private float _way, _heading, _driveTime;
+
+    /// <summary>With "--drive" one vehicle drives a bend, stops, fires, is hit and burns out, all within twenty seconds.</summary>
+    private void DriveVehicles(float seconds)
+    {
+        if (_driven is not var (model, kind, start)) return;
+        var before = _driveTime;
+        _driveTime += seconds;
+        bool Passes(float moment) => before < moment && _driveTime >= moment;
+
+        var speed = 6 * Mathf.SmoothStep(0, 1.5f, _driveTime) * (1 - Mathf.SmoothStep(5, 6.2f, _driveTime));
+        var bend = _driveTime is > 2 and < 4.5f ? -0.25f : 0;
+        (_way, _heading) = (_way + speed * seconds, _heading + bend * seconds);
+        if (before == 0) model.Position = session.Map.ToWorld(start.ToSim());
+        var ahead = new Vector3(Mathf.Cos(_heading), 0, -Mathf.Sin(_heading));
+        model.Position = session.Map.ToWorld((model.Position + ahead * speed * seconds).ToSim());
+        model.Rotation = new Vector3(0, _heading, 0);
+        model.Drive((speed - bend * 1.4f) * seconds, (speed + bend * 1.4f) * seconds, bend * 1.1f);
+        model.Aim(0.9f * Mathf.SmoothStep(5.5f, 7.5f, _driveTime), 0.07f * Mathf.SmoothStep(7, 7.8f, _driveTime));
+        foreach (var moment in kind == VehicleKind.Tank ? new[] { 8.2f, 10 } : []) if (Passes(moment)) model.Fire();
+        if (kind == VehicleKind.Carrier && _driveTime is > 8.2f and < 10.8f && Mathf.PosMod(_driveTime, 0.9f) < 0.5f && Mathf.PosMod(_driveTime, 0.1f) < seconds)
+        {
+            model.Fire();
+            GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault()?.ShowShot(model.Muzzle.GlobalPosition, model.Muzzle.GlobalPosition + model.Muzzle.GlobalBasis.X.Normalized() * 90);
+        }
+        model.IsOpen = kind == VehicleKind.Carrier && _driveTime is > 6 and < 11.5f;
+        if (Passes(11.5f)) model.Damage = 0.8f;
+        if (Passes(11.5f) || Passes(14.5f)) GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(model.Position + Vector3.Up, 0);
+        if (Passes(14.55f)) model.BurnOut();
+        var numbers = wishes["--view"].Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+        camera.Show(model.Position + ahead * (kind == VehicleKind.Tank ? 2 : -1), numbers[2], Mathf.DegToRad(numbers[3]));
+    }
+
+    /// <summary>One kind of vehicle four times: its own side from the front and from behind with an open ramp, the enemy's, and a wreck. A man beside them shows how large they are.</summary>
+    private void ShowVehicles(Vector3 focus, VehicleKind kind)
+    {
+        if (wishes.ContainsKey("--drive"))
+        {
+            _driven = (new VehicleModel(kind, isOwn: true), kind, focus);
+            GetParent().AddChild(_driven.Value.Model);
+            return;
+        }
+        for (var i = 0; i < 4; i++)
+        {
+            var model = new VehicleModel(kind, isOwn: i != 2) { IsOpen = i == 1 };
+            GetParent().AddChild(model);
+            model.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 1.5f) * 5.5f }).ToSim());
+            model.RotationDegrees = new Vector3(0, i switch { 0 => -60, 1 => 125, 2 => -100, _ => -50 }, 0);
+            model.Aim(i switch { 0 => 0.3f, 1 => -0.5f, _ => 0 }, 0.06f);
+            if (i == 3) model.BurnOut();
+        }
+        var man = new SoldierRig(WeaponModel.Rifle, WorldMaterials.Uniform(new Color("54553f")));
+        GetParent().AddChild(man);
+        man.Position = session.Map.ToWorld((focus with { X = focus.X - 5.5f, Z = focus.Z + 3.4f }).ToSim());
+        man.Take(BodyPose.Aim);
     }
 
     private readonly List<SoldierRig> _actors = [];
@@ -191,6 +276,14 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 rig.RotationDegrees = new Vector3(0, 240, 0);
             }
             if (name == "all") _actors.Add(rig);
+            if (name == "stretcher") rig = ShowStretcher(focus, i, rig);
+            if (name == "drones")
+            {
+                // One lies on its side to show its belly.
+                var drone = new DroneModel(isStrike: i % 2 == 1) { Position = rig.Position + new Vector3(0, 1.2f, 0), RotationDegrees = new Vector3(i < 2 ? 0 : i < 4 ? 70 : -35, 50, 0) };
+                GetParent().AddChild(drone);
+                rig.Hide();
+            }
             if (name == "fire" && GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault() is { } fire)
             {
                 Callable.From(() => fire.ShowShot(rig.Muzzle, rig.Muzzle + new Vector3(Mathf.Sin(Mathf.Pi / 3), 0, Mathf.Cos(Mathf.Pi / 3)) * 60)).CallDeferred();
@@ -201,6 +294,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
                 "drag" => i % 2 == 0 ? BodyPose.Dragging(share) : BodyPose.Dragged(share),
                 "build" => BodyPose.Hammering(share * 0.75f, isKneeling: i > 3),
+                "stretcher" => i switch { < 2 => BodyPose.Carrying(0.15f), 2 or 5 => BodyPose.OnStretcher, _ => BodyPose.Bandaging(0.3f) },
+                "launch" => BodyPose.Launching(share),
+                "rocket" => i < 3 ? BodyPose.Shouldering(i == 1 ? BodyPose.KneelingAim : BodyPose.Aim, i / 2f) : i == 3 ? BodyPose.AimingRocket(BodyPose.KneelingAim) : BodyPose.LoadingRocket(BodyPose.KneelingAim, i == 4 ? 0.45f : 0.62f),
+                "rocketprone" => BodyPose.LoadingRocketProne(share),
+                "mortar" => BodyPose.SettingUpMortar(i switch { 0 => 0.05f, 1 => 0.18f, 2 => 0.36f, 3 => 0.44f, 4 => 0.6f, _ => 0.85f }),
+                "bombs" => BodyPose.DroppingBombs(i switch { 0 => 0.02f, 1 => 0.2f, 2 => 0.45f, 3 => 0.6f, 4 => 0.74f, _ => 1 }),
+                "steer" => i < 2 ? BodyPose.Steering(share) : i < 4 ? BodyPose.Jamming(share) : BodyPose.JammingProne(share),
                 "door" => BodyPose.AtDoor(isKneeling: i % 2 == 1),
                 "clear" => BodyPose.Clearing(share, share * 2 - 1),
                 "stack" => BodyPose.Stacking(0.05f + share * 0.8f),
@@ -215,6 +315,27 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 _ => BodyPose.Resting,
             });
         }
+    }
+
+    /// <summary>One stretcher in the hands of two men, and one on the ground with two men beside it.</summary>
+    private SoldierRig ShowStretcher(Vector3 focus, int number, SoldierRig rig)
+    {
+        var isCarried = number < 3;
+        var middle = session.Map.ToWorld((focus with { X = focus.X + (isCarried ? -1.5f : 1.5f) }).ToSim());
+        var lift = Vector3.Up * (isCarried ? StretcherModel.CarriedHeight : 0);
+        if (number is 2 or 5) GetParent().AddChild(new StretcherModel { Position = middle + lift, HasPatient = true });
+        rig.Position = middle + number switch
+        {
+            0 => new Vector3(StretcherModel.Length / 2, 0, 0),
+            1 => new Vector3(-StretcherModel.Length / 2, 0, 0),
+            3 => new Vector3(-0.4f, 0, -0.8f),
+            4 => new Vector3(0.4f, 0, 0.8f),
+            _ => lift + Vector3.Up * StretcherModel.CanvasHeight,
+        };
+        rig.RotationDegrees = new Vector3(0, number switch { 3 => 0, 4 => 180, _ => 90 }, 0);
+        if (number == 3) rig.Wear(StretcherModel.OnBack);
+        rig.HasPack = number is not (2 or 5);
+        return rig;
     }
 
     private void MoveActors(double delta)
@@ -304,6 +425,19 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     public override void _Process(double delta)
     {
         MoveActors(delta);
+        DriveVehicles((float)delta);
+        if (_followed is { } id && session.Current.Soldiers.Where(man => man.Id == id).ToArray() is [var man])
+        {
+            var before = session.Previous.Soldiers.Where(other => other.Id == id).Append(man).First();
+            var numbers = wishes["--view"].Split(',')[1..].Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            camera.Show(session.Map.ToWorld(SimVector.Lerp(before.Position, man.Position, session.Blend)), numbers[0], numbers[1]);
+        }
+        _sinceOrder += delta;
+        if (_order is not null && wishes.TryGetValue("--again", out var pause) && _sinceOrder >= double.Parse(pause, CultureInfo.InvariantCulture))
+        {
+            session.Send(_order);
+            _sinceOrder = 0;
+        }
         if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
         if (wishes.TryGetValue("--shot", out var file))
         {
@@ -325,16 +459,25 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
     private SimVector? WaitFor(string kind)
     {
+        if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
         Func<SoldierState, bool>? isMeant = kind switch
         {
             "enemy" => soldier => soldier.Player != session.Player && soldier.Wound < Wound.Critical,
             "climbing" => soldier => soldier.Activity == Activity.Climbing && session.Map.TerrainAt(soldier.Position) == Terrain.LowWall,
             "crawling" => soldier => soldier.Activity != Activity.Idle && soldier.Stance == Stance.Prone,
             "fallen" => soldier => soldier.Wound >= Wound.Critical,
+            "carrying" => soldier => session.Current.Operation is { } field && field.Stretchers.Any(one => one.IsCarried && one.PatientId == soldier.Id),
+            "loading" => soldier => soldier is { Gesture: Gesture.Treating, Details.Action: ActionKind.CarryStretcher },
+            "medics" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Medic),
+            "launcher" => soldier => soldier.Player == session.Player && soldier.Gear == GearType.Launcher && soldier.Activity == Activity.Idle,
+            "mortar" => soldier => soldier.Player == session.Player && soldier.Gear == GearType.Mortar && soldier.Activity == Activity.Idle,
+            "marksman" => soldier => soldier.Player == session.Player && soldier.Weapon == WeaponType.Marksman && soldier.Activity == Activity.Idle,
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
             "gesture" => soldier => soldier.Player != session.Player && soldier.Gesture is not (Gesture.None or Gesture.Resting),
+            "piloting" => soldier => soldier.Details?.Action == ActionKind.FlyDrone,
+            "jamming" => soldier => session.Current.Air.Jammers.Any(jammer => SimVector.Distance(jammer.Position, soldier.Position) < 0.1f),
             "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
             "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
                 && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)
@@ -345,7 +488,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         Func<DroneState, bool>? isMeantDrone = kind switch
         {
             "scout" => drone => drone is { Kind: DroneKind.Scout, Phase: DronePhase.OnStation },
-            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling, Battery: < 0.96f },
+            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling } && (drone.Player != session.Player || drone.Battery < 0.96f),
             _ => null,
         };
         if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors")) return null;
@@ -367,7 +510,17 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 if (session.Current.Smoke.FirstOrDefault(cloud => cloud.Radius > 6.5f) is { Radius: > 0 } cloud) return new SimVector(cloud.Centre.X, cloud.Centre.Z);
             }
-            else if (session.Current.Soldiers.Where(isMeant).ToArray() is [var first, ..]) return first.Position;
+            else if (session.Current.Soldiers.Where(isMeant).ToArray() is [var first, ..])
+            {
+                _followed = wishes.ContainsKey("--follow") ? first.Id : null;
+                return first.Position;
+            }
+            if (kind is "carrying" or "loading" && (int)(time / Simulation.TickSeconds) % (15 * Simulation.TicksPerSecond) == 0 && session.Current.Soldiers.All(man => man.Wound < Wound.Critical)
+                && session.Current.Soldiers.Where(man => session.Current.Squads.Any(squad => squad.Id == man.SquadId && squad.Player == session.Player && squad.Type == SquadType.Rifle)).ToArray() is [.., var target])
+            {
+                GD.Print($"Shell at {time} s: {string.Join(' ', session.Current.Soldiers.Where(man => man.Player == session.Player).Select(man => man.Wound))}");
+                session.Send(new TrialShellCommand(target.Position + new SimVector(4, 3)));
+            }
             session.Advance(Simulation.TickSeconds);
         }
         GD.Print($"No {kind} within three minutes");

@@ -116,11 +116,12 @@ public static class TargetOrders
                 // Drone teams strike from where they are, the others go for him.
                 int[] fliers = [.. squads.Where(squad => squad.Type == SquadType.Drone).Select(squad => squad.Place.Id)];
                 Command[] strikes = fliers.Length == 0 ? [] : [new ActCommand(fliers, Deed.DroneStrike, target.Place)];
-                return !squads.Exists(squad => squad.Type.IsFighting()) ? strikes : [new AttackCommand([.. all.Except(fliers)], there), .. strikes];
+                return !squads.Exists(squad => squad.Type.IsFighting() || squad.Type.Part() == SquadPart.Armour) ? strikes : [new AttackCommand([.. all.Except(fliers)], there), .. strikes];
 
             case TargetKind.Wounded:
-                // One squad is enough, and medics do it best. The others stay at what they are doing.
-                var helper = squads.OrderBy(squad => squad.Type == SquadType.Medic ? 0 : 1).First();
+                // One squad is enough, and medics do it best. The others stay at what they are doing. Nobody climbs out of a vehicle for it.
+                var helper = squads.OrderBy(squad => squad.Type == SquadType.Medic ? 0 : 1).FirstOrDefault(squad => squad.Type.Part() != SquadPart.Armour);
+                if (helper == default) return [];
                 var man = snapshot.Soldiers.Where(man => man.Player == player && man.Wound is Wound.Severe or Wound.Critical).MinBy(man => Vector2.Distance(man.Position, target.Place));
                 if (HelpFor(man, snapshot, helper.Type == SquadType.Medic) == Help.None) return [];
                 return [new ActCommand([helper.Place.Id], Deed.Recover, target.Place)];
@@ -159,7 +160,7 @@ public static class TargetOrders
         var isEmpty = true;
         foreach (var (type, squad) in squads.OrderBy(squad => squad.Type.IsFighting() ? 0 : 1))
         {
-            if (!type.IsFighting() && commands.Count > 0)
+            if ((!type.IsFighting() && commands.Count > 0) || type.Part() == SquadPart.Armour)
             {
                 outside.Add(squad);
                 continue;

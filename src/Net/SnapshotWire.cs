@@ -15,7 +15,7 @@ internal readonly record struct WireSoldier(
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth, byte Gesture,
-    byte Gear, int GearLeft, bool IsTended);
+    byte Gear, int GearLeft, bool IsTended, bool IsAboard);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
@@ -83,6 +83,7 @@ internal enum WireEventKind : byte
     Grenade,
     Blast,
     Rocket,
+    Mortar,
 }
 
 /// <summary>
@@ -103,6 +104,7 @@ internal sealed record WireSnapshot(
     WireOperation? Operation = null)
 {
     public WireAir Air { get; init; } = WireAir.Empty;
+    public WireVehicle[] Vehicles { get; init; } = [];
 }
 
 /// <summary>
@@ -156,7 +158,7 @@ internal static class WireForm
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
     public static readonly Type[] KnownEvents = [
-        typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent), typeof(RocketEvent),
+        typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent), typeof(RocketEvent), typeof(MortarEvent),
     ];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
@@ -216,6 +218,7 @@ internal static class WireForm
         return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation))
         {
             Air = WireAir.ToWire(snapshot.Air),
+            Vehicles = [.. snapshot.Vehicles.Select(WireVehicles.ToWire)],
         };
     }
 
@@ -259,6 +262,10 @@ internal static class WireForm
                 case RocketEvent rocket:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Rocket, rocket.SoldierId, Small(rocket.Seconds * FlightSteps), false,
                         Shot(rocket.From.X), Shot(rocket.From.Y), Shot(rocket.From.Z), Shot(rocket.To.X), Shot(rocket.To.Y), Shot(rocket.To.Z)));
+                    break;
+                case MortarEvent bomb:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Mortar, bomb.SoldierId, Small(bomb.Seconds * FlightSteps), false,
+                        Shot(bomb.From.X), Shot(bomb.From.Y), Shot(bomb.From.Z), Shot(bomb.To.X), Shot(bomb.To.Y), Shot(bomb.To.Z)));
                     break;
                 case BlastEvent blast:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
@@ -324,6 +331,7 @@ internal static class WireForm
         {
             Operation = wire.Operation?.ToState(),
             Air = wire.Air.ToState(),
+            Vehicles = [.. wire.Vehicles.Select(WireVehicles.ToState)],
         };
     }
 
@@ -358,7 +366,7 @@ internal static class WireForm
             // Nobody stands above the ground yet, so only the depth of a hole travels.
             Small(-soldier.Lift * HeightSteps), (byte)soldier.Gesture,
             (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0),
-            details?.IsTended ?? false);
+            details?.IsTended ?? false, soldier.IsAboard);
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -375,7 +383,7 @@ internal static class WireForm
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear));
+            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard);
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
@@ -414,6 +422,8 @@ internal static class WireForm
         WireEventKind.Grenade => new GrenadeEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Rocket => new RocketEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
+            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
+        WireEventKind.Mortar => new MortarEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),

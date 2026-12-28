@@ -20,17 +20,45 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 
 /// <summary>
 /// The leader has his hands free. The men after him, as many as Carriers, have the given weapon
-/// and gear, all others a rifle.
+/// and gear, all others a rifle. Sight is how many times as far they make out an enemy while they
+/// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
 }
 
-/// <summary>Supply is how often a full load can be used, such as the number of rockets.</summary>
-public sealed record GearValues(int Supply);
+/// <summary>
+/// What an explosion does to a vehicle, as a share of what it stands, by the side it strikes. Within is
+/// how close to the hull it has to go off.
+/// </summary>
+public sealed record ArmourValues(float Front, float Side, float Rear, float Within);
+
+/// <summary>
+/// Lengths in metres, speeds in metres per second, turning in degrees per second. Off the road it does OffRoad
+/// of its speed. An explosion that is not listed does nothing to it. The escape chance is that of each man when it burns out.
+/// The repair of a hull that is nearly gone takes the whole repair cost and time, a smaller damage its share.
+/// </summary>
+public sealed record VehicleValues(
+    float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
+    float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance,
+    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits);
+
+/// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
+public sealed record GearValues(int Supply, float Cost, float RefillSeconds);
+
+/// <summary>
+/// The light mortar. The first bomb falls within the scatter; as long as somebody watches, each
+/// further one within the corrected share of that. By itself the crew fires at what is known this
+/// closely and freshly, and only when all enemies within the group radius are worth it together:
+/// one man counts one, a machine gun two.
+/// </summary>
+public sealed record MortarValues(
+    float ShortestRange, float Range, float FlightSeconds, float LongerSeconds, float SetUpSeconds, float SecondsBetweenBombs,
+    float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
+    float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
@@ -62,7 +90,8 @@ public sealed record PerceptionValues(
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
     float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds,
-    float AllRoundRange, float Behind, float SmokeSight, float InShadow);
+    float AllRoundRange, float Behind, float SmokeSight, float InShadow,
+    float VehicleRange, float VehicleSize);
 
 /// <summary>
 /// How well a soldier keeps track of an enemy he has lost sight of. Growth is in metres per
@@ -146,7 +175,7 @@ public sealed record DroneValues(
 public sealed record DroneRules(
     Dictionary<DroneKind, DroneValues> Kinds, float LaunchSeconds, float BatterySeconds, float SecondsBetweenStrikes,
     float ViewRadius, float NoticeSeconds, float ReportError, float HitChance, float DudChance, float CrashBurstChance,
-    float AlarmRange, float FireRange, float FireDispersion, int FireRounds, float FirePause, float RefillRange, float RefillSeconds,
+    float AlarmRange, float FireRange, float FireDispersion, int FireRounds, float FirePause, float RefillSeconds,
     float JammerRadius, float JammerSeconds, float BearingError);
 
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
@@ -184,7 +213,7 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
-    float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+    float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
@@ -192,6 +221,7 @@ public sealed record Balance(
     FormationValues Formations,
     Dictionary<SquadType, SquadValues> Squads,
     Dictionary<GearType, GearValues> Gear,
+    Dictionary<VehicleType, VehicleValues> Vehicles,
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,
@@ -207,6 +237,7 @@ public sealed record Balance(
     MovingFireValues MovingFire,
     GrenadeValues Grenades,
     LauncherValues Launcher,
+    MortarValues Mortar,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,

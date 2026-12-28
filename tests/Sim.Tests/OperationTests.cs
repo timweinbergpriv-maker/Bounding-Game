@@ -18,7 +18,7 @@ public class OperationTests
     }
 
     /// <summary>An operation in which nobody shoots or acts on his own, to try the rules without a fight getting in the way.</summary>
-    private static Simulation Quiet(uint seed = 1)
+    internal static Simulation Quiet(uint seed = 1)
     {
         var simulation = Village(seed);
         foreach (var squad in simulation.Squads)
@@ -183,6 +183,23 @@ public class OperationTests
         }
         Assert.True(left >= 4, $"Only {left} lorries have left the map.");
         Assert.True(shown, "No lorry was shown on its way back.");
+    }
+
+    [Fact]
+    public void Launchers_and_mortars_are_refilled_for_supply_at_the_base_only()
+    {
+        var simulation = Quiet();
+        var side = simulation.World.Operation!.Sides[0];
+        var home = side.Base.Centre;
+        var near = simulation.AddSquad(0, SquadType.Mortar, home + new Vector2(0, 12), 0).Members.Single(man => man.Gear is not null).Gear!;
+        var far = simulation.AddSquad(0, SquadType.AntiTank, home + new Vector2(0, 70), 0).Members.Single(man => man.Gear is not null).Gear!;
+        (near.Left, far.Left) = (0, 0);
+        side.Supply = 7;
+        Run(simulation, 12);
+        // Seven is enough for three bombs.
+        Assert.Equal(3, near.Left);
+        Assert.Equal(0, far.Left);
+        Assert.InRange(side.Supply, 0.9f, 1.1f);
     }
 
     [Fact]

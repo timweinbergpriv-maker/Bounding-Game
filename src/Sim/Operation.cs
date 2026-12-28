@@ -263,6 +263,8 @@ internal sealed class Operation
         foreach (var side in Sides) Provide(side);
         Haul();
         Medical.Update();
+        Refill();
+        Service();
         if (!IsLesson) Judge();
     }
 
@@ -906,6 +908,48 @@ internal sealed class Operation
             }
             (truck.Position, truck.Point, truck.Next) = (goal, truck.Next, -1);
             left -= distance;
+        }
+    }
+
+    /// <summary>True at the own base and in own places with an open road to it.</summary>
+    public bool IsSupplied(int player, Vector2 place) => Sides[player].Base.DistanceTo(place) <= Rules.RefillRange || Sites.Exists(site =>
+        site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
+
+    /// <summary>Whoever carries a launcher or a mortar gets new rounds for supply, one after the other.</summary>
+    private void Refill()
+    {
+        foreach (var soldier in _world.Soldiers)
+        {
+            if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom || !soldier.Condition.IsConscious) continue;
+            var side = Sides[soldier.Squad.Player];
+            if (side.Supply < gear.Values.Cost || !IsSupplied(side.Player, soldier.Position)) continue;
+            side.Supply -= gear.Values.Cost;
+            gear.Left++;
+            gear.RefillFrom = _world.Tick + World.Ticks(gear.Values.RefillSeconds);
+        }
+    }
+
+    /// <summary>A vehicle that stands at a supplied place gets new magazines, and its hull is mended bit by bit.</summary>
+    private void Service()
+    {
+        foreach (var vehicle in _world.Vehicles.All)
+        {
+            var weapon = vehicle.Commander.Weapon;
+            var needsRounds = weapon.SpareMagazines < vehicle.Values.SpareMagazines && _world.Tick >= vehicle.RefillFrom;
+            if (vehicle.IsWreck || vehicle.Speed != 0 || (!needsRounds && vehicle.Damage <= 0)) continue;
+            var side = Sides[vehicle.Squad.Player];
+            if (!IsSupplied(side.Player, vehicle.Position)) continue;
+            if (needsRounds && side.Supply >= vehicle.Values.MagazineCost)
+            {
+                side.Supply -= vehicle.Values.MagazineCost;
+                weapon.SpareMagazines++;
+                vehicle.RefillFrom = _world.Tick + World.Ticks(vehicle.Values.MagazineSeconds);
+            }
+            // Nobody works on it while it is shot at.
+            var share = MathF.Min(vehicle.Damage, 1 / (vehicle.Values.RepairSeconds * Simulation.TicksPerSecond));
+            if (share <= 0 || vehicle.Squad.IsUnderFire(5) || side.Supply < share * vehicle.Values.RepairCost) continue;
+            side.Supply -= share * vehicle.Values.RepairCost;
+            vehicle.Damage -= share;
         }
     }
 

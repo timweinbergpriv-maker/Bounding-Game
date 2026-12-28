@@ -4,7 +4,10 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Rockets on their way: the flash at the launcher, the burning tail and the thin trail of smoke that hangs in the air.</summary>
+/// <summary>
+/// Rockets on their way: the flash at the launcher, the burning tail and the thin trail of smoke that
+/// hangs in the air. Of a mortar bomb only the flash and the puff above the tube are seen.
+/// </summary>
 public partial class RocketEffects(IGameSession session) : Node3D
 {
     private const float FlashSeconds = 0.1f;
@@ -24,6 +27,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
     private sealed record Flight(Vector3 From, Vector3 To, float Seconds, bool HasFlash)
     {
         public float Age { get; set; }
+        public bool HasJet { get; init; } = true;
     }
 
     public override void _Ready()
@@ -52,10 +56,10 @@ public partial class RocketEffects(IGameSession session) : Node3D
             }
             if (flight.HasFlash && flight.Age < FlashSeconds)
             {
-                Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.1f), flight.From + ahead * 0.8f), new Color(4, 2.8f, 1.4f));
-                Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.8f), flight.From - ahead * 1.4f), new Color(4, 2.8f, 1.4f));
+                Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.1f), flight.From + ahead * (flight.HasJet ? 0.8f : 0.2f)), new Color(4, 2.8f, 1.4f));
+                if (flight.HasJet) Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.8f), flight.From - ahead * 1.4f), new Color(4, 2.8f, 1.4f));
             }
-            if (flight.HasFlash) ShowJet(flight, ahead, ref smoke);
+            if (flight is { HasFlash: true, HasJet: true }) ShowJet(flight, ahead, ref smoke);
 
             for (var along = 1f; along < way.Length() * share; along += MetresPerPuff)
             {
@@ -88,8 +92,17 @@ public partial class RocketEffects(IGameSession session) : Node3D
     private void Collect(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
+        {
+            if (simEvent is MortarEvent bomb)
+            {
+                // Out of the tube it is too fast to be followed, so it ends a few metres above it.
+                var level = new Vector3(bomb.To.X - bomb.From.X, 0, bomb.To.Z - bomb.From.Z).Normalized();
+                var tube = new Vector3(bomb.From.X, bomb.From.Y - 0.1f, bomb.From.Z) + level * 0.7f;
+                _flights.Add(new Flight(tube, tube + Vector3.Up * 7 + level * 2, 0.08f, true) { HasJet = false });
+            }
             if (simEvent is RocketEvent rocket && rocket.From != rocket.To)
                 _flights.Add(new Flight(new(rocket.From.X, rocket.From.Y, rocket.From.Z), new(rocket.To.X, rocket.To.Y, rocket.To.Z), Mathf.Max(0.05f, rocket.Seconds), rocket.SoldierId >= 0));
+        }
     }
 
     private static void Put(MultiMesh many, ref int count, Transform3D place, Color color)

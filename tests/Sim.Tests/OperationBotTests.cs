@@ -71,6 +71,35 @@ public class OperationBotTests
     }
 
     [Fact]
+    public void Not_every_match_brings_the_same_heavier_squads()
+    {
+        var kinds = new System.Collections.Concurrent.ConcurrentDictionary<SquadType, bool>();
+        Parallel.For(1, 7, seed =>
+        {
+            var simulation = Operation(Generated, (uint)seed);
+            Play(simulation, 700, 0, 1);
+            foreach (var squad in simulation.Squads) kinds[squad.Type] = true;
+        });
+        Assert.Contains(SquadType.MachineGun, kinds.Keys);
+        Assert.Contains(SquadType.Drone, kinds.Keys);
+        Assert.Contains(SquadType.Mortar, kinds.Keys);
+    }
+
+    [Fact]
+    public void A_crew_without_bombs_goes_home_for_new_ones_and_comes_back()
+    {
+        var simulation = Operation("village", 1);
+        // Nobody disturbs it on its way.
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        var crew = simulation.AddSquad(1, SquadType.Mortar, home + new Vector2(-90, 0), 0);
+        var gear = crew.Members.Single(man => man.Gear is not null).Gear!;
+        gear.Left = 0;
+        Play(simulation, 160, 1);
+        Assert.Equal(gear.Values.Supply, gear.Left);
+    }
+
+    [Fact]
     public void Against_nobody_it_wins_the_operation()
     {
         var simulation = Operation("village", 1);

@@ -11,6 +11,9 @@ internal sealed class Rockets(World world)
     /// <summary>Metres that the warhead goes through a wall before it goes off.</summary>
     private const float BehindWall = 0.7f;
 
+    /// <summary>So many metres higher he aims at a house when he does not get to the foot of its wall.</summary>
+    private const float HigherUp = 1;
+
     private static readonly LauncherValues Rules = Balance.Default.Launcher;
 
     private readonly List<Rocket> _live = [];
@@ -25,16 +28,27 @@ internal sealed class Rockets(World world)
     /// The lowest eye height from which a rocket gets to the place or to the wall right in front
     /// of it, or null. Nobody fires one lying down: the jet at the back would burn his legs.
     /// </summary>
-    public float? FiringHeight(Soldier gunner, Vector2 target)
+    public float? FiringHeight(Soldier gunner, Vector2 target) => Lay(gunner, target)?.Height;
+
+    /// <summary>
+    /// From which height he aims at what. In a house any part of the wall will do, and he aims
+    /// higher where a garden wall stands in front of it.
+    /// </summary>
+    private (float Height, Vector3 Aim)? Lay(Soldier gunner, Vector2 target)
     {
         if (gunner.Condition.Wound == Wound.Severe || !IsInRange(gunner, target) || !world.Combat.IsLineFree(gunner, target)) return null;
-        var aim = Aim(target);
-        foreach (var height in Balance.Default.Postures.EyeHeights)
+        var house = world.Map.HouseAt(target);
+        foreach (var above in house is null ? [Rules.AimHeight] : (float[])[Rules.AimHeight, Rules.AimHeight + HigherUp])
         {
-            if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
-            var from = gunner.Above(height);
-            var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
-            if (Vector3.Distance(hit, aim) <= GoodEnough) return height;
+            var aim = new Vector3(target.X, world.Map.HeightAt(target) + above, target.Y);
+            foreach (var height in Balance.Default.Postures.EyeHeights)
+            {
+                if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
+                var from = gunner.Above(height);
+                var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
+                var inside = hit + Vector3.Normalize(aim - from) * BehindWall;
+                if (Vector3.Distance(hit, aim) <= GoodEnough || (house is not null && world.Map.HouseAt(new(inside.X, inside.Z)) == house)) return (height, aim);
+            }
         }
         return null;
     }
@@ -42,11 +56,11 @@ internal sealed class Rockets(World world)
     /// <summary>Fires. The rocket flies straight until it hits something, or on and away when it hits nothing.</summary>
     public void Launch(Soldier gunner, Vector2 target)
     {
+        if (Lay(gunner, target) is not (_, var aim)) return;
         gunner.Gear!.Left--;
         gunner.Gear.ReadyFrom = world.Tick + World.Ticks(Rules.ReloadSeconds);
         gunner.LastShotTick = world.Tick;
         var from = gunner.Eyes;
-        var aim = Aim(target);
         var spread = Rules.Dispersion / 1000 * Vector3.Distance(from, aim) * gunner.Condition.Dispersion;
         var way = Vector3.Normalize(aim - from);
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
@@ -55,6 +69,7 @@ internal sealed class Rockets(World world)
         way = Vector3.Normalize(aim - from);
         var end = from + way * Rules.Range * 1.5f;
         var reach = Trace.Reach(world.Map, from, end, () => false);
+        world.Vehicles.FirstInLine(from, end, ref reach, speed: Rules.Speed);
         var hit = Vector3.Lerp(from, end, reach);
         var seconds = Vector3.Distance(from, hit) / Rules.Speed;
         world.Events.Add(new RocketEvent(gunner.Id, from, hit, seconds));
@@ -73,8 +88,6 @@ internal sealed class Rockets(World world)
         }
     }
 
-    private Vector3 Aim(Vector2 target) => new(target.X, world.Map.HeightAt(target) + Rules.AimHeight, target.Y);
-
     /// <summary>
     /// The warhead goes through the outer wall of a house and off in the room behind it. Whatever
     /// else it hits, also a wall inside after it came in through a window, it goes off in front of.
@@ -91,10 +104,11 @@ internal sealed class Rockets(World world)
     }
 }
 
-/// <summary>Gets up on one knee, aims and fires a rocket at a place.</summary>
-internal sealed class LaunchAction(World world, Vector2 target) : SoldierAction(ActionKind.LaunchRocket, "Zielt mit der Panzerfaust")
+/// <summary>Gets up on one knee, aims and fires a rocket at a place, or at an enemy whom he then follows and leads by as much as he moves.</summary>
+internal sealed class LaunchAction(World world, Vector2 target, int enemy = -1) : SoldierAction(ActionKind.LaunchRocket, "Zielt mit der Panzerfaust")
 {
     private int _ticksLeft = World.Ticks(Balance.Default.Launcher.AimSeconds);
+    private Vector2 _target = target;
 
     public override Gesture Gesture => Gesture.Launching;
 
@@ -103,17 +117,19 @@ internal sealed class LaunchAction(World world, Vector2 target) : SoldierAction(
     internal override ActionStatus Step(Soldier soldier)
     {
         if (soldier.Gear is not { Type: GearType.Launcher, Left: > 0 } gear || soldier.Condition.Pressure >= Pressure.Pinned) return ActionStatus.Failed;
-        soldier.WantedFacing = Formations.Facing(target - soldier.Position);
+        if (enemy >= 0 && soldier.Knowledge.About(enemy) is { IsVisible: true } seen)
+            _target = seen.Position + seen.Velocity * (Vector2.Distance(seen.Position, soldier.Position) / Balance.Default.Launcher.Speed);
+        soldier.WantedFacing = Formations.Facing(_target - soldier.Position);
         // He loads with his head down.
         if (world.Tick + _ticksLeft < gear.ReadyFrom)
         {
             soldier.LowerTo(soldier.EyeHeight);
             return ActionStatus.Running;
         }
-        if (world.Rockets.FiringHeight(soldier, target) is not { } height) return ActionStatus.Failed;
+        if (world.Rockets.FiringHeight(soldier, _target) is not { } height) return ActionStatus.Failed;
         soldier.RaiseTo(height);
         if (--_ticksLeft > 0) return ActionStatus.Running;
-        world.Rockets.Launch(soldier, target);
+        world.Rockets.Launch(soldier, _target);
         return ActionStatus.Done;
     }
 }

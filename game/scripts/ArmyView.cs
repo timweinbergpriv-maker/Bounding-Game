@@ -28,6 +28,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
     private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
     private const float AtTheEnd = 0.9f;
+    private const float AtTheStretcher = 4;
+
+    // Medics who have been at an aid station and took a stretcher along.
+    private readonly HashSet<int> _withStretcher = [];
 
     private readonly MultiMesh _destinations = new()
     {
@@ -48,6 +52,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
+    /// <summary>A drone this near and on its way out has just been started.</summary>
+    private const float LaunchMetres = 8;
+
     /// <summary>So close to a door a man waits to go in and not for something else.</summary>
     private const float DoorRange = 2;
 
@@ -64,6 +71,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.AntiTank => "Panzerabwehr",
         SquadType.Drone => "Drohnen",
         SquadType.Jammer => "Störtrupp",
+        SquadType.Mortar => "Mörsertrupp",
+        SquadType.Marksman => "Scharfschützen",
+        SquadType.Carrier => "Transportpanzer",
         _ => type.ToString(),
     };
 
@@ -88,6 +98,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
         var destinations = 0;
         var bearings = Bearings();
+        var keepers = StretcherKeepers();
         foreach (var view in _soldiers.Values) view.Visible = false;
         foreach (var now in session.Current.Soldiers)
         {
@@ -96,8 +107,14 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var position = SimVector.Lerp(last.Position, now.Position, session.Blend);
             var facing = Mathf.LerpAngle(last.Facing, now.Facing, session.Blend);
             var view = ViewOf(now, squads[now.SquadId].Type);
-            view.Visible = true;
             var place = session.Map.ToWorld(position);
+            // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
+            view.Visible = !now.IsAboard;
+            if (now.IsAboard)
+            {
+                view.Position = place;
+                continue;
+            }
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
@@ -107,6 +124,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + (bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0);
             view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
             view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(position, facing) : 0;
+            view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
+                && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
+            view.HasStretcher = keepers.Contains(now.Id);
+            view.Jams = session.Current.Air.Jammers.Any(jammer => jammer.SquadId == now.SquadId && SimVector.Distance(jammer.Position, now.Position) < 0.1f);
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
             if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
@@ -120,6 +141,28 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
         ShowSuspicions();
+    }
+
+    /// <summary>
+    /// In each squad of medics with a stretcher the last man has it on his back, unless it is in use. The simulation only
+    /// tells of those in the field, so this goes by its rule that medics take one along when they are at the tent.
+    /// </summary>
+    private HashSet<int> StretcherKeepers()
+    {
+        if (session.Current.Operation is not { } operation) return [];
+        var keepers = new HashSet<int>();
+        foreach (var squad in session.Current.Squads.Where(squad => squad.Type == SquadType.Medic))
+        {
+            var men = session.Current.Soldiers.Where(man => man.SquadId == squad.Id && man.Wound < Wound.Severe).ToArray();
+            if (men.Length == 0) continue;
+            if (!_withStretcher.Contains(squad.Id) && operation.Structures.Any(tent => tent is { Kind: StructureKind.AidStation, Built: >= 1 } && tent.Player == squad.Player
+                && SimVector.Distance(OperationText.Middle(tent), men[0].Position) < Balance.Default.Medical.TentRange * 2)) _withStretcher.Add(squad.Id);
+            if (!_withStretcher.Contains(squad.Id)) continue;
+            var isInUse = men.Any(man => man is { Gesture: Gesture.Treating, Details.Action: ActionKind.CarryStretcher }
+                || operation.Stretchers.Any(one => one.Player == squad.Player && one.PatientId >= 0 && SimVector.Distance(one.Position, man.Position) < AtTheStretcher));
+            if (!isInUse) keepers.Add(men[^1].Id);
+        }
+        return keepers;
     }
 
     /// <summary>Who lies on a stretcher and how high it is held, and who is carrying one: the two men at its ends.</summary>
@@ -141,8 +184,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         return bearings;
     }
 
+    /// <summary>Knows where the guns of the vehicles are.</summary>
+    public VehicleView? Vehicles { get; set; }
+
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
-    public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+    public Vector3? MuzzleOf(int soldier) => Vehicles?.MuzzleOf(soldier) ?? (_soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : (Vector3?)null);
 
     /// <summary>How far a man lying here has to move back so that his weapon does not stick in a wall.</summary>
     private float CrowdedBy(SimVector position, float facing)
@@ -202,7 +248,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
-        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher });
+        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher or GearType.Mortar });
 
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>
@@ -226,7 +272,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private void NoticeShots(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
+        {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
+            if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
+            if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
+        }
     }
 
     private SoldierView ViewOf(in SoldierState soldier, SquadType type)
@@ -239,7 +289,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
-        view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, soldier.Gear, _uniforms[side],
+        view = new SoldierView(soldier.Id, type, soldier.Weapon, soldier.Gear, _uniforms[side],
             isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);

@@ -90,6 +90,7 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderFire();
         ConsiderGrenade();
         ConsiderRocket();
+        ConsiderMortar();
         ConsiderDigging(threat);
         ConsiderFieldOfFire();
         ConsiderReload(threat);
@@ -333,7 +334,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self.Grenades == 0 || FireRule == FireRule.Hold || Condition.Spirit == Spirit.Broken) return;
         if (world.Tick - self.Squad.LastGrenadeTick < World.Ticks(rules.FuseSeconds)) return;
         var target = self.Knowledge.Contacts
-            .Where(c => c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
+            .Where(c => !c.IsArmoured && c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
             .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && distance > rules.SafeDistance)
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
@@ -398,7 +399,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
         var contacts = self.Knowledge.Contacts
-            .Where(c => Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
+            .Where(c => !c.IsArmoured && Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
             .OrderByDescending(Worth).Take(4).ToList();
         // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot
         // would ever fall. Only an enemy a few steps away is reason enough to swing round.
@@ -432,7 +433,8 @@ internal sealed partial class Mind(World world, Soldier self)
         // The last quarter of the ammunition is kept for enemies in plain view.
         var weapon = self.Weapon;
         var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
-        if (FireRule == FireRule.OnSight || isLow) return;
+        // A marksman waits until he sees his man.
+        if (FireRule == FireRule.OnSight || isLow || weapon.Type == WeaponType.Marksman) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;

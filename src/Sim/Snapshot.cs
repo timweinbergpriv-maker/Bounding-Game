@@ -24,6 +24,9 @@ public sealed record GrenadeEvent(int SoldierId, Vector3 From, Vector3 To, float
 /// <summary>A rocket leaves its launcher and flies straight to where it hits something, for the given seconds.</summary>
 public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
+/// <summary>A mortar bomb leaves its tube and comes down after the given seconds.</summary>
+public sealed record MortarEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 
@@ -35,12 +38,12 @@ public sealed record SoldierDetails(
 /// <summary>
 /// Height is the visible height of the body in metres. Lift is how far his feet are above the
 /// ground as it lies: below zero in a hole or a trench. Details are null for enemies. Gesture is
-/// what anyone sees him do, so it is there for enemies in view as well.
+/// what anyone sees him do, so it is there for enemies in view as well. Aboard he sits in a vehicle and is not seen himself.
 /// </summary>
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
-    GearType Gear = GearType.None);
+    GearType Gear = GearType.None, bool IsAboard = false);
 
 /// <summary>
 /// What an own squad is about to do. Way holds the corners of the way it is taking, from where it
@@ -81,4 +84,7 @@ public sealed record Snapshot(
 
     /// <summary>Drones and jammers as far as the player knows of them.</summary>
     public AirState Air { get; init; } = AirState.Empty;
+
+    /// <summary>The own vehicles, those of the enemy in view, and wrecks near the own men.</summary>
+    public VehicleState[] Vehicles { get; init; } = [];
 }

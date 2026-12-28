@@ -12,8 +12,11 @@ namespace Bounding.Game;
 public partial class SoldierRig : Node3D
 {
     private static PackedScene? _model;
+    private static ArrayMesh? _bodyWithoutPack;
 
     private readonly Skeleton3D _skeleton;
+    private readonly MeshInstance3D _body;
+    private readonly Mesh _bodyWithPack;
     private readonly Node3D _weapon = new();
     private readonly Node3D _back = new();
     private readonly int[] _spine;
@@ -27,6 +30,8 @@ public partial class SoldierRig : Node3D
     // Only made for a man who needs them.
     private MeshInstance3D? _magazine;
     private MeshInstance3D? _tool;
+    private MeshInstance3D? _rocket;
+    private MeshInstance3D? _legs;
 
     /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
     private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
@@ -39,8 +44,9 @@ public partial class SoldierRig : Node3D
         RotationDegrees = new Vector3(0, 180, 0);
         AddChild(model);
         _skeleton = (Skeleton3D)model.FindChildren("*", nameof(Skeleton3D), owned: false)[0];
-        foreach (var node in model.FindChildren("*", nameof(MeshInstance3D), owned: false))
-            if (uniform is not null) ((MeshInstance3D)node).MaterialOverride = uniform;
+        _body = (MeshInstance3D)model.FindChildren("*", nameof(MeshInstance3D), owned: false)[0];
+        _bodyWithPack = _body.Mesh;
+        if (uniform is not null) _body.MaterialOverride = uniform;
         _skeleton.AddChild(_weapon);
         _skeleton.AddChild(_back);
         _weaponMesh = new MeshInstance3D { Mesh = weapon.Mesh };
@@ -66,6 +72,30 @@ public partial class SoldierRig : Node3D
         var worn = new MeshInstance3D { Mesh = gear };
         _back.AddChild(worn);
         return worn;
+    }
+
+    /// <summary>False once somebody has taken the backpack off him.</summary>
+    public bool HasPack { set => _body.Mesh = value ? _bodyWithPack : _bodyWithoutPack ??= WithoutPack(_bodyWithPack); }
+
+    /// <summary>The model is one piece, so what stands out behind the back is pressed flat against it.</summary>
+    private static ArrayMesh WithoutPack(Mesh body)
+    {
+        const float back = -0.05f;
+        var arrays = body.SurfaceGetArrays(0);
+        var places = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        for (var i = 0; i < places.Length; i++)
+        {
+            if (places[i].Z >= back || places[i].Y is < 0.86f or > 1.58f) continue;
+            places[i].Z = back;
+            normals[i] = Vector3.Forward;
+        }
+        arrays[(int)Mesh.ArrayType.Vertex] = places;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        var flat = new ArrayMesh();
+        flat.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        flat.SurfaceSetMaterial(0, body.SurfaceGetMaterial(0));
+        return flat;
     }
 
     /// <summary>Where the bullets leave the weapon, in the world.</summary>
@@ -96,15 +126,34 @@ public partial class SoldierRig : Node3D
         Turn(_rightArm.Root, _spine[^1], chest.Basis);
         var weapon = new Transform3D(new Basis(pose.Weapon), chest * pose.WeaponAt);
         _weapon.Transform = weapon;
-        Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, chest, pose.RightElbow);
-        Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, chest, pose.LeftElbow);
+        var tool = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
+        if (pose.ToolStands > 0) tool = tool.InterpolateWith(pose.ToolGround, pose.ToolStands);
+        Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, pose.RightHandFree is { IsOnTool: true } ? tool : chest, pose.RightElbow);
+        Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, pose.LeftHandFree is { IsOnTool: true } ? tool : chest, pose.LeftElbow);
         ShowMagazine(pose.HasMagazineInHand && _model3D.Magazine is not null, weapon.Basis);
         if (pose.Tool != Tool.None && _tool is null) _skeleton.AddChild(_tool = new MeshInstance3D());
         if (_tool is null) return;
         _tool.Visible = pose.Tool != Tool.None;
         if (!_tool.Visible) return;
-        _tool.Mesh = pose.Tool switch { Tool.Spade => WeaponModel.Spade, Tool.Hammer => WeaponModel.Hammer, _ => Sandbags.Full };
-        _tool.Transform = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
+        _tool.Mesh = pose.Tool switch
+        {
+            Tool.Spade => WeaponModel.Spade,
+            Tool.Hammer => WeaponModel.Hammer,
+            Tool.Drone => DroneModel.Held,
+            Tool.Controller => WeaponModel.Controller,
+            Tool.Antenna => WeaponModel.Antenna,
+            Tool.Launcher => WeaponModel.Launcher,
+            Tool.Mortar => WeaponModel.Mortar,
+            _ => Sandbags.Full,
+        };
+        _tool.Transform = tool;
+        if (pose.Tool == Tool.Mortar && _legs is null) _tool.AddChild(_legs = new MeshInstance3D { Mesh = WeaponModel.MortarLegs });
+        if (_legs is not null) (_legs.Visible, _legs.Transform) = (pose.Tool == Tool.Mortar, WeaponModel.LegsAt(pose.ToolLegs));
+        if (pose.Rocket is not null && _rocket is null) _tool.AddChild(_rocket = new MeshInstance3D());
+        if (_rocket is null) return;
+        _rocket.Visible = pose is { Tool: Tool.Launcher or Tool.Mortar, Rocket: not null };
+        _rocket.Mesh = pose.Tool == Tool.Mortar ? WeaponModel.Bomb : WeaponModel.Rocket;
+        _rocket.Position = (pose.Tool == Tool.Mortar ? WeaponModel.MuzzleAt : WeaponModel.RocketAt) + (pose.Rocket ?? Vector3.Zero);
     }
 
     private void ShowMagazine(bool isInHand, Basis turn)
