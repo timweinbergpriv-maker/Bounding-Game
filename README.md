@@ -44,7 +44,16 @@ Freiraum „Eng“ läuft er weiter.
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | Leertaste oder P | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
+| M | Funk stumm schalten. Mitlesen geht unten links trotzdem, ein Klick auf eine Meldung wählt den Trupp aus |
+| Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Titelbildschirm |
+
+## Spielstände
+
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
+angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
+`%APPDATA%\Godot\app_userdata\Bounding\saves`.
+
+Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
 
 ## Mehrspieler ausprobieren
 
@@ -90,6 +99,9 @@ Hilfe braucht.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/StateSchema.cs`: legt fest, was zu einem Spielstand gehört, nämlich jedes Feld der laufenden Partie. Neue Felder sind
+  von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
+  sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
@@ -101,6 +113,8 @@ Hilfe braucht.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher.
+- `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
+- `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
   Bekommt der Snapshot in `src/Sim/Snapshot.cs` ein neues Feld, schlägt hier ein Test fehl und nennt die Stellen, die es noch brauchen.

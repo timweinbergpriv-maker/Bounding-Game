@@ -50,7 +50,7 @@ public static class Shouts
         var key = (SpeakerOf(soldierId), text);
         if (Known.TryGetValue(key, out var known)) return known;
         if (Names.TryGetValue(text, out var name))
-            return Known[key] = new Sound($"{Folder}/{key.Item1}/{name}", 1, reach: 14, pitchSpread: 0.015f);
+            return Known[key] = new Sound($"{Folder}/{key.Item1}/{name}", -5, reach: 10, pitchSpread: 0.015f);
         GD.PushWarning($"Der Zuruf „{text}“ ist nicht vertont");
         return null;
     }

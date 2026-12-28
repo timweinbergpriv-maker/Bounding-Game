@@ -37,7 +37,7 @@ internal sealed class Detours
     private readonly int[] _reachedIn;
     private readonly float[] _seen;
     private readonly int[] _seenIn;
-    private readonly float[] _efforts;
+    [NotSaved] private readonly float[] _efforts;
     private readonly PriorityQueue<int, float> _open = new();
     private int _search;
 

@@ -45,7 +45,7 @@ internal static class Reporter
         var condition = soldier.Condition;
         var details = isOwn
             ? new SoldierDetails(soldier.Destination, condition.Pressure, condition.Spirit, condition.Stamina,
-                condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason)
+                condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason, soldier.Action?.Kind)
             : null;
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details);
@@ -71,6 +71,8 @@ internal static class Reporter
                 var from = Vector3.Lerp(shot.To, shot.From, MathF.Min(1, VisibleFlight / length));
                 return shot with { SoldierId = -1, From = from };
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
+                return null;
+            case RadioEvent report when world.Soldiers[report.SoldierId].Squad.Player != player:
                 return null;
             case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
                 return null;

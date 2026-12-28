@@ -29,7 +29,7 @@ public sealed class GameMap
     private readonly float[] _heights;
     private readonly float[] _obstacleHeights;
     private readonly float[] _tops;
-    private int[]? _regions;
+    [NotSaved] private int[]? _regions;
 
     public GameMap(int width, int depth)
     {
@@ -42,6 +42,7 @@ public sealed class GameMap
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
+    [field: NotSaved]
     public event Action<int, int>? Changed;
 
     public int Width { get; }

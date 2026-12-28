@@ -12,6 +12,7 @@ namespace Bounding.Game;
 /// </summary>
 public partial class ArmyView(IGameSession session) : Node3D
 {
+    private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
 
@@ -23,8 +24,7 @@ public partial class ArmyView(IGameSession session) : Node3D
     private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
-    private readonly Material[] _uniforms = [WorldSpace.Paint(new Color("4a4f38")), WorldSpace.Paint(new Color("4c4439"))];
-    private readonly Material[] _gear = [WorldSpace.Paint(new Color("3a4030")), WorldSpace.Paint(new Color("3b342c"))];
+    private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
     private readonly MultiMesh _destinations = new()
     {
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -50,12 +50,18 @@ public partial class ArmyView(IGameSession session) : Node3D
         _ => type.ToString(),
     };
 
-    public override void _Ready() => AddChild(new MultiMeshInstance3D
+    public override void _Ready()
     {
-        Multimesh = _destinations,
-        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
-    });
+        AddChild(new MultiMeshInstance3D
+        {
+            Multimesh = _destinations,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
+        });
+        session.Ticked += NoticeShots;
+    }
+
+    public override void _ExitTree() => session.Ticked -= NoticeShots;
 
     public override void _Process(double delta)
     {
@@ -71,8 +77,9 @@ public partial class ArmyView(IGameSession session) : Node3D
             var facing = Mathf.LerpAngle(last.Facing, now.Facing, session.Blend);
             var view = ViewOf(now, squads[now.SquadId].Type);
             view.Visible = true;
-            var moved = SimVector.Distance(view.Position.ToSim(), position);
-            view.Show(session.Map.ToWorld(position), facing, now, Mathf.Min(moved, 0.5f), (float)delta);
+            var place = session.Map.ToWorld(position);
+            var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
+            view.Show(place, facing, now, isOnWall ? 0.95f : 0, (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
@@ -98,6 +105,21 @@ public partial class ArmyView(IGameSession session) : Node3D
             .Where(soldier => _soldiers.ContainsKey(soldier.Id))
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 
+    /// <summary>Seconds between two changes of the body: far away or out of the picture nobody sees them.</summary>
+    private float PauseAt(Vector3 place)
+    {
+        if (GetViewport().GetCamera3D() is not { } camera) return 0;
+        var distance = camera.GlobalPosition.DistanceTo(place);
+        if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
+        return distance < 45 ? 0 : distance < 90 ? 0.03f : 0.06f;
+    }
+
+    private void NoticeShots(Snapshot snapshot)
+    {
+        foreach (var simEvent in snapshot.Events)
+            if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
+    }
+
     private SoldierView ViewOf(in SoldierState soldier, SquadType type)
     {
         if (_soldiers.TryGetValue(soldier.Id, out var view))
@@ -108,7 +130,7 @@ public partial class ArmyView(IGameSession session) : Node3D
         }
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
-        view = new SoldierView(type == SquadType.Medic, soldier.Weapon, _uniforms[side], _gear[side],
+        view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, _uniforms[side],
             isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);
@@ -133,7 +155,7 @@ public partial class ArmyView(IGameSession session) : Node3D
             var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
             sign.Position = centre + Vector3.Up * 3;
             var drill = TacticsView.DrillName(squad.Drill);
-            sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (drill is null ? "" : $" · {drill}")
+            sign.Text = $"{_callSigns[squad.Id]}, {TypeName(squad.Type)} {men.Count}" + (drill is null ? "" : $" · {drill}")
                 + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
             sign.Modulate = WorldSpace.Bright(squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm);
             sign.OutlineModulate = new Color(MenuStyle.Night, _selected.Contains(squad.Id) ? 1 : 0.85f);

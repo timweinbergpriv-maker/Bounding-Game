@@ -25,8 +25,11 @@ internal sealed class Mind(World world, Soldier self)
 
     private static readonly DecisionValues Rules = Balance.Default.Decisions;
 
-    private readonly List<Option> _options = [];
-    private Contact? _inSight;
+    /// <summary>Filled and used up within one decision.</summary>
+    [NotSaved] private readonly List<Option> _options = [];
+
+    /// <summary>The enemy he could shoot at right now, found anew in every decision.</summary>
+    [NotSaved] private Contact? _inSight;
     private int _nextSearch;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
@@ -261,8 +264,7 @@ internal sealed class Mind(World world, Soldier self)
     private void ConsiderSelfAid()
     {
         if (!Condition.IsBleeding) return;
-        Offer(ActionKind.SelfAid, 1, () => new TimedAction(ActionKind.SelfAid, "Verbindet sich selbst",
-            Balance.Default.Wounds.SelfAidSeconds, Stance.Prone, soldier => soldier.Condition.StopBleeding()));
+        Offer(ActionKind.SelfAid, 1, () => new SelfAidAction());
     }
 
     private void ConsiderFire()
@@ -361,7 +363,7 @@ internal sealed class Mind(World world, Soldier self)
         Offer(ActionKind.Reload, weapon.Rounds == 0 ? 1 : used * protection * (isNeighbourLoading ? 0.3f : 1), () =>
         {
             if (self.Squad.IsUnderFire(10)) world.Say(self, "Lade nach!");
-            return new TimedAction(ActionKind.Reload, "Lädt nach", weapon.Values.ReloadSeconds, Stance.Kneeling, _ => weapon.Reload());
+            return new ReloadAction(weapon.Values.ReloadSeconds);
         });
     }
 
