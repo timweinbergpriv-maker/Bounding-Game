@@ -8,7 +8,7 @@ using SimVector = System.Numerics.Vector2;
 namespace Bounding.Game;
 
 /// <summary>Everything on the map that is not land: grid, smoke, shots, ways, orders and one sign for every squad. Single men are not shown.</summary>
-public partial class MapMarks(IGameSession session, ArmyView army) : Control
+public partial class MapMarks(IGameSession session, ArmyView army, Situation situation) : Control
 {
     private const float SquadHeight = 24;
 
@@ -78,7 +78,7 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 
-        var signs = Situation.Of(session, army, joinsSuspicions: true);
+        var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
         {
             var (middle, radius) = (OnScreen(sign.Place), Mathf.Max(4, sign.Uncertainty * _scale));
