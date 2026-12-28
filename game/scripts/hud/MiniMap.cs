@@ -7,7 +7,7 @@ namespace Bounding.Game;
 /// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
 public partial class MiniMap(IGameSession session, ArmyView army, Situation situation, BattleViews views) : Control
 {
-    private const float SignHeight = 11;
+    private const float SignHeight = 8;
 
     private Texture2D _ground = null!;
 
