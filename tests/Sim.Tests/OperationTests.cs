@@ -238,7 +238,7 @@ public class OperationTests
         // Not before it stands.
         simulation.Submit(0, new RecruitCommand(site.Id, SquadType.Rifle));
         Run(simulation, 1);
-        Assert.Null(StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id).Training);
+        Assert.Null(StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id).Queue.First);
 
         var seconds = 0;
         while (StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id).Built < 1 && seconds++ < 120) Run(simulation, 1);
@@ -251,7 +251,7 @@ public class OperationTests
         simulation.Submit(0, new RecruitCommand(site.Id, SquadType.MachineGun));
         Run(simulation, 1);
         var barracks = StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id);
-        Assert.Equal((SquadType.Rifle, 0), (barracks.Training, barracks.Waiting));
+        Assert.Equal(new SquadQueue(SquadType.Rifle), barracks.Queue);
         Assert.Equal(before - Rules.Squads[SquadType.Rifle].Cost, StateOf(simulation, 0).Supply, 1f);
 
         Run(simulation, Rules.Squads[SquadType.Rifle].Seconds + 1);
@@ -358,7 +358,7 @@ public class OperationTests
         var supply = StateOf(simulation, 0).Supply;
         simulation.Submit(0, new RecruitCommand(hit.Id, SquadType.Rifle));
         Run(simulation, 10);
-        Assert.Null(Barracks(simulation).Training);
+        Assert.Null(Barracks(simulation).Queue.First);
         Assert.Equal(supply, StateOf(simulation, 0).Supply, 0.5f);
         Assert.Equal(0.6f, Barracks(simulation).Built, 0.02f);
 
@@ -374,7 +374,7 @@ public class OperationTests
         Assert.Equal((1f, false), (Barracks(simulation).Built, Barracks(simulation).IsDamaged));
         simulation.Submit(0, new RecruitCommand(hit.Id, SquadType.Rifle));
         Run(simulation, 1);
-        Assert.Equal(SquadType.Rifle, Barracks(simulation).Training);
+        Assert.Equal(SquadType.Rifle, Barracks(simulation).Queue.First);
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public class OperationTests
         var barracks = Barracks(simulation);
         simulation.Submit(0, new RecruitCommand(barracks.Id, SquadType.Rifle));
         Run(simulation, 1);
-        Assert.Equal(SquadType.Rifle, Barracks(simulation).Training);
+        Assert.Equal(SquadType.Rifle, Barracks(simulation).Queue.First);
         var supply = StateOf(simulation, 0).Supply;
 
         Strike(simulation, barracks, 0.7f);
@@ -428,7 +428,7 @@ public class OperationTests
         // Engineers can still be sent for, or nobody could ever mend it.
         simulation.Submit(0, new RecruitCommand(home.Id, SquadType.Engineer));
         Run(simulation, 1);
-        Assert.Equal(SquadType.Engineer, StateOf(simulation, 0).Structures.Single(structure => structure.Id == home.Id).Training);
+        Assert.Equal(SquadType.Engineer, StateOf(simulation, 0).Structures.Single(structure => structure.Id == home.Id).Queue.First);
 
         // The enemy's base is not touched by any of it.
         Assert.Equal(1, StateOf(simulation, 1).Structures.Single(structure => structure is { Player: 1, Kind: StructureKind.Base }).Built);
@@ -587,7 +587,7 @@ public class OperationTests
         Run(simulation, 3 * Rules.Squads[SquadType.Rifle].Seconds + 5);
         Assert.Equal(20, StateOf(simulation, 0).Men);
         var waiting = StateOf(simulation, 0).Structures.Single(structure => structure.Player == 0);
-        Assert.Equal((SquadType.Rifle, 1f, 1), (waiting.Training, waiting.Trained, waiting.Waiting));
+        Assert.Equal((SquadType.Rifle, 1f, 2), (waiting.Queue.First, waiting.Trained, waiting.Queue.Count));
     }
 
     [Fact]

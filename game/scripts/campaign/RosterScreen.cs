@@ -62,6 +62,7 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         SquadType.Rifle => "Schützen",
         SquadType.MachineGun => "Maschinengewehr",
         SquadType.Engineer => "Pioniere",
+        SquadType.AntiTank => "Panzerabwehr",
         _ => "Sanitäter",
     };
 

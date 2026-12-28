@@ -79,11 +79,11 @@ internal sealed class AttackPlan(DrawnMission mission, Vector2 objective, float 
         {
             case AttackStage.Prepare:
                 if (fighters.Count == 0) return "Kein Trupp ist mehr einsatzfähig";
-                if (fighters.All(assignment => assignment.Squad.Type == SquadType.MachineGun))
+                if (fighters.All(assignment => assignment.Squad.Type.Part() == SquadPart.Support))
                 {
-                    // Machine guns do not storm. Until somebody comes who can, they keep the enemy down.
+                    // Machine guns and rocket teams do not storm. Until somebody comes who can, they keep the enemy down.
                     FireOnly(fighters, known);
-                    return "Nur MG-Trupps da: sie halten den Gegner nieder";
+                    return "Nur Trupps für Feuerschutz da: sie halten den Gegner nieder";
                 }
                 Prepare(fighters, known);
                 Enter(AttackStage.Approach);
@@ -170,7 +170,7 @@ internal sealed class AttackPlan(DrawnMission mission, Vector2 objective, float 
     /// <summary>Hands out the parts and finds the places to fire and to storm from.</summary>
     private void Prepare(List<Assignment> fighters, List<Contact> known)
     {
-        var support = fighters.Where(assignment => assignment.Squad.Type == SquadType.MachineGun).ToList();
+        var support = fighters.Where(assignment => assignment.Squad.Type.Part() == SquadPart.Support).ToList();
         var assault = fighters.Except(support).ToList();
         if (support.Count == 0 && assault.Count > 1)
         {
@@ -225,15 +225,15 @@ internal sealed class AttackPlan(DrawnMission mission, Vector2 objective, float 
         }
     }
 
-    /// <summary>The medics wait behind those who fire, where the objective does not see them.</summary>
+    /// <summary>The medics and crews wait behind those who fire, where the objective does not see them.</summary>
     private void PlaceAid()
     {
         var away = Vector2.Normalize(_supportPlace - objective + new Vector2(0.01f, 0));
         var place = mission.OnMap(_supportPlace + away * AidDepth);
         foreach (var assignment in mission.Assignments)
         {
-            if (assignment.Squad.Type != SquadType.Medic) continue;
-            assignment.Role = MissionRole.Aid;
+            if (assignment.Squad.Type.IsFighting()) continue;
+            assignment.Role = assignment.Squad.Type.Part() == SquadPart.Aid ? MissionRole.Aid : MissionRole.Reserve;
             mission.Send(assignment, place, Formations.Facing(-away), Formation.Wedge, tolerance: 15);
         }
     }

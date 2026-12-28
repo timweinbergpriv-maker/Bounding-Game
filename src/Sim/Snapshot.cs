@@ -24,10 +24,10 @@ public sealed record GrenadeEvent(int SoldierId, Vector3 From, Vector3 To, float
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 
-/// <summary>What the owner knows about one of his men beyond what everyone can see.</summary>
+/// <summary>What the owner knows about one of his men beyond what everyone can see. GearLeft is how often he can still use his gear.</summary>
 public sealed record SoldierDetails(
     Vector2 Destination, Pressure Pressure, Spirit Spirit, float Stamina, bool IsBleeding,
-    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action);
+    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action, int GearLeft = 0);
 
 /// <summary>
 /// Height is the visible height of the body in metres. Lift is how far his feet are above the
@@ -36,7 +36,8 @@ public sealed record SoldierDetails(
 /// </summary>
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
-    Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None);
+    Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
+    GearType Gear = GearType.None);
 
 /// <summary>
 /// What an own squad is about to do. Way holds the corners of the way it is taking, from where it
