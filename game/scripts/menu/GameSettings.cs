@@ -88,7 +88,7 @@ public static class GameSettings
     public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
     public static readonly Setting MapVillages = Count("map_villages", "Dörfer", MapSettings.Default.Villages, limits => limits.Places, "Jedes Dorf ist ein Punkt zum Einnehmen. Ist die Karte voll, weichen dafür Höfe.");
     public static readonly Setting MapFarms = Count("map_farms", "Höfe", MapSettings.Default.Farms, limits => limits.Places, "Einzelne Höfe mit wenigen Gebäuden. Jeder ist ein Punkt zum Einnehmen.");
-    public static readonly Setting MapRivers = Count("map_rivers", "Flüsse", MapSettings.Default.Rivers, limits => limits.Rivers, "Über einen Fluss kommen Soldaten nur an Brücken und Furten. Weitere Flüsse münden in den ersten.");
+    public static readonly Setting MapRivers = Count("map_rivers", "Flüsse", MapSettings.Default.Rivers, limits => limits.Rivers, "Über einen Fluss kommen Soldaten nur auf Brücken. Weitere Flüsse münden in den ersten.");
     public static readonly Setting MapStreams = Count("map_streams", "Bäche", MapSettings.Default.Streams, limits => limits.Streams, "Durch einen Bach können Soldaten überall waten.");
     public static readonly Setting MapWoods = Count("map_wood_count", "Wälder", MapSettings.Default.Woods, limits => limits.Woods, "Wie viele Wälder es gibt. Wald gibt Sichtschutz. Stehen sie dicht, wachsen sie zusammen.");
     public static readonly Setting MapWoodSize = new("map_wood_size", "Größe der Wälder", ["Klein", "Mittel", "Groß"], 1, "Wie weit sich ein einzelner Wald ausdehnt.");

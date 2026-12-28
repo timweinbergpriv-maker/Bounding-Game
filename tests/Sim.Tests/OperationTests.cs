@@ -61,11 +61,11 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen1-200-village-none-flat-little-little-3")]
-    [InlineData("gen1-400-village-stream-hilly-medium-medium-1")]
-    [InlineData("gen1-400-town-river-hilly-medium-medium-7")]
-    [InlineData("gen1-600-villages-river-steep-much-much-2")]
-    [InlineData("gen1-800-farms-none-flat-little-much-5")]
+    [InlineData("gen3-200-flat-0.1.2-0.0-4.medium-little-little-3")]
+    [InlineData("gen3-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen3-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
+    [InlineData("gen3-600-steep-0.5.4-2.2-20.large-much-much-2")]
+    [InlineData("gen3-800-flat-0.0.8-0.0-10.small-little-much-5")]
     public void Both_sides_start_with_a_base_riflemen_and_engineers(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -364,8 +364,10 @@ public class OperationTests
         var engineers = SquadOf(simulation, 0, SquadType.Engineer);
         original.Send(new BuildCommand([engineers.Id], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
         original.Send(new RecruitCommand(0, SquadType.Engineer));
-        original.Send(new MoveCommand([SquadOf(simulation, 0, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
-        simulation.Submit(1, new MoveCommand([SquadOf(simulation, 1, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
+        // Both stay near their base: a fight would reach the engineers, and who is shot at does not build.
+        Squad own = SquadOf(simulation, 0, SquadType.Rifle), other = SquadOf(simulation, 1, SquadType.Rifle);
+        original.Send(new MoveCommand([own.Id], new Order(own.Centre + new Vector2(12, 0), Approach: Approach.Fast)));
+        simulation.Submit(1, new MoveCommand([other.Id], new Order(other.Centre - new Vector2(12, 0), Approach: Approach.Fast)));
         Advance(original, 25);
 
         using var file = new MemoryStream();
@@ -414,7 +416,7 @@ public class OperationTests
     [Fact]
     public void An_operation_costs_little_time_to_compute()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen1-800-town-river-hilly-medium-medium-7")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen3-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation();
         Run(simulation, 5);
