@@ -35,6 +35,10 @@ internal sealed class World
 
     public int Tick { get; set; }
 
+    private const int UrgentTurnsPerTick = 8;
+    private int _urgentTick = -1;
+    private int _urgentTurns;
+
     /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between.</summary>
     public float Visibility(Vector3 from, Vector3 to)
     {
@@ -54,8 +58,15 @@ internal sealed class World
         return false;
     }
 
-    /// <summary>The tick in which a leader last worked out a way round the enemy.</summary>
-    public int LastPlanTick { get; set; } = -1;
+    /// <summary>
+    /// Lets only a few men decide out of turn in the same tick. When a burst startles a whole
+    /// platoon, the others react a moment later, which is also how it is.
+    /// </summary>
+    public bool TakeUrgentTurn()
+    {
+        if (_urgentTick != Tick) (_urgentTick, _urgentTurns) = (Tick, 0);
+        return _urgentTurns++ < UrgentTurnsPerTick;
+    }
 
     public void Say(Soldier speaker, string text) => Events.Add(new CallEvent(speaker.Id, text));
 

@@ -1,0 +1,66 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Bounding.Net;
+using Godot;
+
+namespace Bounding.Game;
+
+public enum MatchKind
+{
+    /// <summary>Alone against the computer.</summary>
+    Local,
+    Host,
+    Join,
+}
+
+/// <summary>
+/// How matches of this program are started. Until there is a lobby this comes from the command
+/// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
+/// </summary>
+/// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
+/// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
+/// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
+public sealed record MatchLaunch(
+    MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false)
+{
+    /// <summary>What the next match will be. A lobby may set this before it changes to the match.</summary>
+    public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
+
+    public bool IsNetwork => Kind != MatchKind.Local;
+
+    public LineQuality Line => new(LagMs / 1000.0, LagMs / 3000.0, LagMs > 0 ? 0.02 : 0);
+
+    public static MatchLaunch FromCommandLine(IEnumerable<string> arguments)
+    {
+        var launch = new MatchLaunch(MatchKind.Local);
+        foreach (var argument in arguments)
+        {
+            var (name, value) = argument.Split('=', 2) is [var left, var right] ? (left, right) : (argument, "");
+            launch = name switch
+            {
+                "--host" => launch with { Kind = MatchKind.Host, Port = Number(value, launch.Port) },
+                "--join" => WithAddress(launch with { Kind = MatchKind.Join }, value),
+                "--lag" => launch with { LagMs = Math.Clamp(Number(value, 75), 0, 1000) },
+                "--demo" => launch with { IsDemo = true },
+                "--netlog" => launch with { IsLogged = true },
+                _ => launch,
+            };
+        }
+        return launch;
+    }
+
+    private static MatchLaunch WithAddress(MatchLaunch launch, string value)
+    {
+        if (value.Length == 0) return launch;
+        // "host:port", but not the colons of a bare IPv6 address.
+        var colon = value.LastIndexOf(':');
+        return colon > 0 && value.IndexOf(':') == colon && int.TryParse(value[(colon + 1)..], out var port)
+            ? launch with { Address = value[..colon], Port = port }
+            : launch with { Address = value };
+    }
+
+    private static int Number(string value, int otherwise) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : otherwise;
+}

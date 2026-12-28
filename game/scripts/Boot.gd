@@ -12,7 +12,7 @@ Bounding braucht Godot 4.8 in der .NET-Ausgabe:
 
 func _ready() -> void:
 	if ClassDB.class_exists("CSharpScript"):
-		get_tree().change_scene_to_file.call_deferred("res://scenes/Title.tscn")
+		get_tree().change_scene_to_file.call_deferred(_first_scene())
 		return
 	var label := Label.new()
 	label.text = MESSAGE
@@ -21,3 +21,11 @@ func _ready() -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(label)
+
+
+## A program started as host or to join a host goes straight into the match.
+func _first_scene() -> String:
+	for argument in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if argument.begins_with("--host") or argument.begins_with("--join"):
+			return "res://scenes/Main.tscn"
+	return "res://scenes/Title.tscn"
