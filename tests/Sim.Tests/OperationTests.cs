@@ -98,11 +98,93 @@ public class OperationTests
     }
 
     [Fact]
-    public void Supply_comes_in_by_the_minute()
+    public void Supply_comes_by_lorry_from_the_edge_of_the_map()
     {
-        var simulation = Village();
-        Run(simulation, 60);
-        Assert.Equal(Rules.StartSupply + Rules.BaseInflow, StateOf(simulation, 0).Supply, 0.5f);
+        var simulation = Quiet();
+        var load = Rules.BaseInflow * Rules.TruckSeconds / 60;
+        Run(simulation, Rules.TruckSeconds - 2);
+        Assert.Empty(StateOf(simulation, 0).Trucks);
+        Assert.Equal(Rules.StartSupply, StateOf(simulation, 0).Supply);
+
+        // The first one sets out and has not arrived yet.
+        Run(simulation, 2);
+        var truck = Assert.Single(StateOf(simulation, 0).Trucks);
+        Assert.Equal((0, load), (truck.Player, truck.Load));
+        Assert.Equal(Rules.StartSupply, StateOf(simulation, 0).Supply);
+        // The other side has nobody near and does not see it.
+        Assert.DoesNotContain(StateOf(simulation, 1).Trucks, other => other.Player == 0);
+
+        // Over the minutes it adds up to the inflow, less what is still on the road.
+        Run(simulation, 240 - Rules.TruckSeconds);
+        Assert.InRange(StateOf(simulation, 0).Supply, Rules.StartSupply + 4 * Rules.BaseInflow - 2 * load, Rules.StartSupply + 4 * Rules.BaseInflow);
+    }
+
+    [Fact]
+    public void A_site_sends_its_supply_down_the_road_to_the_base()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First();
+        (site.Owner, site.KnownOwner[0]) = (0, 0);
+        Run(simulation, Rules.TruckSeconds + 1);
+
+        var roads = SupplyRoads.Of(simulation.Map);
+        var start = roads.Points[site.Point];
+        var truck = operation.Trucks.Where(truck => truck.Player == 0).MinBy(truck => Vector2.Distance(truck.Position, start))!;
+        Assert.Equal(Rules.SiteInflow[site.Kind] * Rules.TruckSeconds / 60, truck.Load);
+        Assert.InRange(Vector2.Distance(truck.Position, start), 1, Rules.TruckSpeed * 2);
+        // It keeps to the road and comes closer to the base.
+        var home = roads.Points[operation.Sides[0].BasePoint];
+        var before = Vector2.Distance(truck.Position, home);
+        Run(simulation, 3);
+        Assert.Contains(roads.Points, point => Vector2.Distance(point, truck.Position) < 6);
+        Assert.True(Vector2.Distance(truck.Position, home) < before - Rules.TruckSpeed, "It does not drive towards the base.");
+
+        var supply = operation.Sides[0].Supply;
+        var gone = Enumerable.Range(0, 60 * Simulation.TicksPerSecond).Any(_ =>
+        {
+            simulation.Step();
+            return !operation.Trucks.Contains(truck);
+        });
+        Assert.True(gone, "It never arrives.");
+        Assert.True(operation.Sides[0].Supply >= supply + truck.Load, "Its load does not count.");
+    }
+
+    [Fact]
+    public void A_lorry_waits_where_the_road_is_closed_and_an_enemy_alone_at_it_takes_the_load()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First();
+        (site.Owner, site.KnownOwner[0]) = (0, 0);
+        Run(simulation, Rules.TruckSeconds + 2);
+        var start = SupplyRoads.Of(simulation.Map).Points[site.Point];
+        var truck = operation.Trucks.Where(truck => truck.Player == 0).MinBy(truck => Vector2.Distance(truck.Position, start))!;
+
+        // The only road from the village to the base runs along the middle of the map.
+        var enemies = SquadOf(simulation, 1, SquadType.Engineer);
+        Put(enemies, new(60, 112));
+        Run(simulation, 20);
+        Assert.Contains(operation.Trucks, other => other == truck);
+        var stopped = truck.Position;
+        Assert.True(Vector2.Distance(stopped, new(60, 112)) > Rules.AmbushRange, "It drove into the enemy.");
+        Run(simulation, 3);
+        Assert.Equal(stopped, truck.Position);
+
+        // Escorted it is only stopped. Alone it is taken, and both sides hear of it.
+        Put(enemies, truck.Position + new Vector2(0, 5));
+        Put(SquadOf(simulation, 0, SquadType.Rifle), truck.Position - new Vector2(0, 5));
+        Run(simulation, Rules.AmbushSeconds + 2);
+        Assert.Contains(operation.Trucks, other => other == truck);
+        Assert.True(StateOf(simulation, 0).Trucks.Single(other => other.Id == truck.Id).IsHeld);
+        Assert.Contains(StateOf(simulation, 1).Trucks, other => other.Id == truck.Id);
+
+        Put(SquadOf(simulation, 0, SquadType.Rifle), new(20, 60));
+        var supply = operation.Sides[1].Supply;
+        var news = Events(simulation, 1, (int)((Rules.AmbushSeconds + 1) * Simulation.TicksPerSecond)).OfType<NewsEvent>().ToList();
+        Assert.Contains(news, item => item.News == News.TruckTaken);
+        Assert.DoesNotContain(operation.Trucks, other => other == truck);
+        Assert.True(operation.Sides[1].Supply >= supply + truck.Load, "The load is not his.");
     }
 
     [Fact]
