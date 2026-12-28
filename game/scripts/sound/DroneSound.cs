@@ -19,7 +19,7 @@ public partial class DroneSound(DroneKind kind) : Node3D
 
     public override void _Ready()
     {
-        var stream = GD.Load<AudioStreamOggVorbis>("res://audio/drone_rotors.ogg");
+        var stream = GD.Load<AudioStreamOggVorbis>(kind == DroneKind.Strike ? "res://audio/drone_strike.ogg" : "res://audio/drone_scout.ogg");
         stream.Loop = true;
         _rotors = new AudioStreamPlayer3D
         {
@@ -27,7 +27,7 @@ public partial class DroneSound(DroneKind kind) : Node3D
             Bus = "Men",
             UnitSize = Reach,
             MaxDistance = Range,
-            VolumeDb = kind == DroneKind.Strike ? 0 : -5,
+            VolumeDb = kind == DroneKind.Strike ? 2 : -3,
             // Far away only the deep part is left.
             AttenuationFilterCutoffHz = 5000,
             AttenuationFilterDb = -18,
@@ -52,6 +52,6 @@ public partial class DroneSound(DroneKind kind) : Node3D
     private void Tune(float share)
     {
         _speed = Mathf.Lerp(_speed, IsRunning ? Mathf.Clamp(Speed, 0, 1.4f) : -1.2f, share);
-        _rotors.PitchScale = Mathf.Max(0.2f, (kind == DroneKind.Strike ? 1.25f : 0.85f) + 0.3f * _speed);
+        _rotors.PitchScale = Mathf.Max(0.2f, 0.95f + 0.3f * _speed);
     }
 }

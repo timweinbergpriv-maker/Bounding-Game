@@ -57,6 +57,8 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 332383 | idle_mitsubishi_canter_lorry_truck_in_traffic_jam | gladkiy | Motor der Lastwagen |
 | 187564 | Truck Engine Idle Loops | qubodup | Motor der Lastwagen |
 | 251662 | Tires on Gravel Road 2 | OBXJohn | Reifen der Lastwagen |
+| 332036 | Parrot AR drone 2.0 take off, flight and landing | timsc | Aufklärungsdrohne |
+| 677833 | Tiny Hawk 2 short flight | Sadiquecat | Angriffsdrohne |
 
 ## `opengameart/`
 
@@ -90,10 +92,6 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
 dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
-
-### Drohnen
-
-`drone_rotors.ogg` berechnet `tools/audio/build_drone.py`, braucht also keine Lizenz.
 
 ### Tutorial
 
