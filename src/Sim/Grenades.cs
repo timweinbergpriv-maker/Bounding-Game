@@ -163,6 +163,7 @@ internal sealed class Grenades(World world)
             world.Combat.Shock(soldier);
         }
         world.Destruction.Strike(centre, explosive);
+        world.Operation?.HitLorries(place, explosive);
     }
 }
 

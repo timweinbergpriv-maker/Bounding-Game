@@ -186,6 +186,26 @@ public class OperationTests
     }
 
     [Fact]
+    public void A_rocket_burns_out_a_lorry_and_the_wreck_stays_beside_the_road()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        Run(simulation, Rules.TruckSeconds + 3);
+        var truck = operation.Trucks.First(truck => truck.Player == 0);
+        var place = truck.Position;
+        simulation.World.Grenades.Burst(place, Explosive.Rocket, 1);
+        Assert.True(truck.IsWreck);
+        Assert.InRange(Vector2.Distance(truck.Position, place), 2, 5);
+
+        var lies = truck.Position;
+        Run(simulation, 30);
+        Assert.Equal(lies, truck.Position);
+        Assert.True(StateOf(simulation, 0).Trucks.Single(other => other.Id == truck.Id).IsWreck);
+        // It is no target any more, and the next lorry gets past it.
+        Assert.Contains(operation.Trucks, other => other.Player == 0 && !other.IsWreck);
+    }
+
+    [Fact]
     public void A_lorry_waits_where_the_road_is_closed_and_an_enemy_alone_at_it_takes_the_load()
     {
         var simulation = Quiet();

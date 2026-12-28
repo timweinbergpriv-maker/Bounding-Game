@@ -17,6 +17,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const float FlashSeconds = 0.09f;
     private const float CloudSeconds = 6;
     private const float ShellSize = 3;
+    private const float RocketSize = 1.5f;
 
     // Every blast keeps its own places in the lists of what is drawn. If they moved, each puff
     // would change its shape whenever another blast is over.
@@ -200,7 +201,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             }
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            Start(place, blast.Explosive == Explosive.Shell ? ShellSize : 1, flashes: true);
+            Start(place, blast.Explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket => RocketSize, _ => 1 }, flashes: true);
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);

@@ -11,7 +11,7 @@ internal readonly record struct WireStructure(
     SquadQueue Queue, byte Trained, bool IsDamaged);
 
 /// <summary>The load travels in tenths.</summary>
-internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort Y, ushort Facing, ushort Load, bool IsHeld);
+internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort Y, ushort Facing, ushort Load, bool IsHeld, bool IsWreck);
 
 /// <summary>
 /// The operation as it travels. The figures and the lorries change all the time and are always sent; sites,
@@ -66,7 +66,7 @@ internal sealed record WireOperation(
         {
             var truck = state.Trucks[i];
             trucks[i] = new WireTruck(truck.Id, (byte)truck.Player, Place(truck.Position.X), Place(truck.Position.Y),
-                WireForm.Angle(truck.Facing), (ushort)Whole(truck.Load * LoadSteps, ushort.MaxValue), truck.IsHeld);
+                WireForm.Angle(truck.Facing), (ushort)Whole(truck.Load * LoadSteps, ushort.MaxValue), truck.IsHeld, truck.IsWreck);
         }
         return new WireOperation(
             (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
@@ -99,7 +99,7 @@ internal sealed record WireOperation(
             var truck = Trucks[i];
             // Angles come back between -π and π, as the simulation gives them.
             trucks[i] = new TruckState(truck.Id, truck.Player, new Vector2(truck.X, truck.Y) / WireForm.PlaceSteps,
-                (short)truck.Facing / WireForm.AngleSteps, truck.Load / LoadSteps, truck.IsHeld);
+                (short)truck.Facing / WireForm.AngleSteps, truck.Load / LoadSteps, truck.IsHeld, truck.IsWreck);
         }
         return new OperationState(Supply, Inflow, Men, MenLimit, Support / SupportSteps, EnemySupport / SupportSteps, IsBaseLinked,
             BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>(Ending))
@@ -133,6 +133,7 @@ internal sealed record WireOperation(
             writer.Fixed16(truck.Facing);
             writer.UInt(truck.Load);
             writer.Flag(truck.IsHeld);
+            writer.Flag(truck.IsWreck);
         }
 
         var isSame = before is not null && now.Sites.AsSpan().SequenceEqual(before.Sites);
@@ -200,7 +201,7 @@ internal sealed record WireOperation(
         var trucks = new WireTruck[reader.UInt(MostTrucks)];
         for (var i = 0; i < trucks.Length; i++)
             trucks[i] = new WireTruck(reader.UInt(int.MaxValue), reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16(),
-                (ushort)reader.UInt(ushort.MaxValue), reader.Flag());
+                (ushort)reader.UInt(ushort.MaxValue), reader.Flag(), reader.Flag());
 
         var sites = before?.Sites;
         if (!reader.Flag())

@@ -12,6 +12,9 @@ public enum Explosive : byte
 
     /// <summary>What a strike drone carries.</summary>
     DroneCharge,
+
+    /// <summary>From a launcher on the shoulder. Its warhead goes through a wall and off behind it.</summary>
+    Rocket,
 }
 
 /// <summary>How a house has come through the fighting so far.</summary>
