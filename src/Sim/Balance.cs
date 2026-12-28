@@ -148,7 +148,7 @@ public sealed record OperationValues(
     Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
-    float BaseLeft, float BaseBurns, float HitNewsSeconds,
+    float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
     float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>

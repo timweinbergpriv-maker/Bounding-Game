@@ -98,7 +98,14 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
 {
     public int Id { get; } = id;
     public int Player { get; } = player;
-    public float Load { get; } = load;
+
+    /// <summary>What it carries. Nothing once it has unloaded and drives back off the map.</summary>
+    public float Load { get; set; } = load;
+
+    public bool IsEmpty => Load <= 0;
+
+    /// <summary>For how many seconds it still stands at the base to be unloaded.</summary>
+    public float Unloading { get; set; }
 
     /// <summary>The point of the supply roads it passed last, and the one it is driving to, or -1 while it stands at a point.</summary>
     public int Point { get; set; } = point;
@@ -147,6 +154,9 @@ internal sealed class Side(int player)
 
     /// <summary>For every point of the supply roads the next one on the free way to the base, or -1 where none leads there.</summary>
     public int[] ToBase { get; set; } = [];
+
+    /// <summary>For every point of the supply roads the next one on the way off the map, where the lorries came from.</summary>
+    public int[] ToEntry { get; set; } = [];
 
     /// <summary>For how many seconds supply has come together at the edge of the map since the last lorry left.</summary>
     public float Loading { get; set; }
@@ -666,6 +676,7 @@ internal sealed class Operation
                 if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
 
             side.ToBase = roads.WaysFrom(side.BasePoint, closed);
+            side.ToEntry = side.Entry >= 0 ? roads.WaysFrom(side.Entry, closed) : [];
             var use = new byte[count];
             var wasLinked = side.IsBaseLinked;
             side.IsBaseLinked = count == 0 || Trace(roads, side.Entry, side.BasePoint, closed, use);
@@ -773,7 +784,8 @@ internal sealed class Operation
     /// <summary>
     /// Supply comes by lorry: from the edge of the map and from every site that a road links to the
     /// base. It counts when the lorry has arrived. An enemy who stands at a lorry stops it, and
-    /// takes its load when nobody defends it.
+    /// takes its load when nobody defends it. A lorry that has unloaded drives back to the edge
+    /// of the map and leaves there, so none appears or is gone in the middle of the map.
     /// </summary>
     private void Haul()
     {
@@ -826,27 +838,43 @@ internal sealed class Operation
         truck.HeldSeconds = foes > 0 && guards == 0 ? truck.HeldSeconds + Step : 0;
         if (truck.HeldSeconds >= Rules.AmbushSeconds)
         {
-            Sides[1 - truck.Player].Supply += truck.Load;
-            Tell(truck.Player, News.TruckLost, truck.Position);
-            Tell(1 - truck.Player, News.TruckTaken, truck.Position);
+            // An empty one is taken as well, but there is nothing on it to tell of.
+            if (!truck.IsEmpty)
+            {
+                Sides[1 - truck.Player].Supply += truck.Load;
+                Tell(truck.Player, News.TruckLost, truck.Position);
+                Tell(1 - truck.Player, News.TruckTaken, truck.Position);
+            }
             Trucks.Remove(truck);
             return;
         }
         if (truck.IsHeld) return;
+        if (truck.Unloading > 0)
+        {
+            truck.Unloading -= Step;
+            return;
+        }
 
         var left = Rules.TruckSpeed * Step;
         while (left > 0)
         {
             if (truck.Next < 0)
             {
-                if (truck.Point == side.BasePoint)
+                if (!truck.IsEmpty && truck.Point == side.BasePoint)
                 {
                     side.Supply += truck.Load;
+                    truck.Load = 0;
+                    truck.Unloading = Rules.UnloadSeconds;
+                    return;
+                }
+                if (truck.IsEmpty && (truck.Point == side.Entry || side.Entry < 0))
+                {
                     Trucks.Remove(truck);
                     return;
                 }
                 // Where the road is closed it waits for it to open again or for another way.
-                var next = truck.Point < side.ToBase.Length ? side.ToBase[truck.Point] : -1;
+                var ways = truck.IsEmpty ? side.ToEntry : side.ToBase;
+                var next = truck.Point < ways.Length ? ways[truck.Point] : -1;
                 if (next < 0 || next == truck.Point) return;
                 truck.Next = next;
             }
