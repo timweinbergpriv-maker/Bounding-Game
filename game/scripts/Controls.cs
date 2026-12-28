@@ -75,7 +75,7 @@ public static class Controls
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
-    public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp bringt seine Verwundeten in Deckung.", Key.Key4);
+    public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp hilft seinen Verwundeten: Er bringt sie in Deckung und stillt die Blutung. Wer mehr braucht, kommt ins Sanitätszelt, wenn du eins hast.", Key.Key4);
     public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
 
     public static readonly Shortcut Grenade = Deed("grenade", "Handgranate", "Ein Soldat des Trupps wirft eine Handgranate auf diese Stelle. Das geht nur aus der Nähe, etwa 25 Meter weit.", Key.Key6);

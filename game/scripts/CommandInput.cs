@@ -75,6 +75,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     {
         Welcome();
         Hint.Target = Announced();
+        Hint.Help = Hint.Target is { Kind: TargetKind.Wounded } wounded ? _picker.HelpAt(wounded.Place) : Help.None;
         _target.Visible = hud.OrderCard.HasTarget;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;

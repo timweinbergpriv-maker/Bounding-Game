@@ -9,7 +9,8 @@ public static class ManText
     {
         var name = man.Weapon == WeaponType.MachineGun ? "MG-Schütze" : "Schütze";
         if (man.Wound == Wound.Dead) return $"{name}. Gefallen.";
-        if (man.Wound == Wound.Critical || man.Details is not { } details) return $"{name}. Bewusstlos.";
+        if (man.Details is not { } details) return $"{name}. {(man.Wound == Wound.Critical ? "Bewusstlos." : "")}".TrimEnd();
+        if (man.Wound == Wound.Critical) return $"{name}. Bewusstlos" + (details.IsBleeding ? " und blutet." : ". Die Blutung ist gestillt, behandeln kann man ihn nur im Sanitätszelt.");
         var spirit = (details.Spirit, details.Pressure) switch
         {
             (Spirit.Broken, _) => "In Panik",
@@ -21,8 +22,8 @@ public static class ManText
         };
         var wound = man.Wound switch
         {
-            Wound.Severe => ", schwer verwundet" + (details.IsBleeding ? " und blutet" : ""),
-            Wound.Light => ", leicht verwundet",
+            Wound.Severe => ", schwer verwundet" + (details.IsBleeding ? " und blutet" : ", braucht einen Sanitäter"),
+            Wound.Light => ", leicht verwundet" + (details.IsTended ? " und verbunden" : ""),
             _ => "",
         };
         var doing = details.Doing is null ? "" : $"{details.Doing}. ";

@@ -45,11 +45,16 @@ internal static class WoundedLesson
         new Step("saved", "Er wird es schaffen. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, "
             + "auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter.")
         {
-            Next = _ => "retreat",
+            Next = _ => "stages",
         },
 
         new Step("bled", "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. "
             + "Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer."),
+
+        new Step("stages", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Leichte Wunden verbinden die Männer sich selbst oder gegenseitig. "
+            + "Bei schweren Wunden können Kameraden nur die Blutung stillen, dann wird das Kreuz gelb. Ein Sanitäter behandelt den Mann an Ort und Stelle, danach kämpft er wieder. "
+            + "Wer bewusstlos ist, muss ins Sanitätszelt, das in der Operation deine Pioniere bauen. Dort gibt es Tragen. "
+            + "Zwei Mann bringen ihn damit viel schneller hin, als wenn ihn einer allein zieht. Sanitäter machen das von selbst, andere Trupps nach einem Rechtsklick auf ihn."),
 
         new Step("retreat", "Achtung, vom Hof her kommt ein starker Gegner. Alfa ist allein und kann das nicht gewinnen. "
             + "Beim „Zurückziehen“ deckt eine Hälfte die andere, und der Trupp wirft Rauch, wenn er kann.",

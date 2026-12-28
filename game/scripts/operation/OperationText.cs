@@ -11,7 +11,7 @@ public static class OperationText
         StructureKind.Base => "Hauptstützpunkt",
         StructureKind.Barracks => "Baracke",
         StructureKind.Armoury => "Waffenkammer",
-        _ => "Sanitätsstelle",
+        _ => "Sanitätszelt",
     };
 
     public static string HelpOf(StructureKind kind) => kind switch
@@ -19,7 +19,7 @@ public static class OperationText
         StructureKind.Base => "Hier kommt dein Nachschub an. Verlierst du ihn, ist die Operation verloren.",
         StructureKind.Barracks => "Aus der Baracke kommen neue Schützentrupps.",
         StructureKind.Armoury => "Aus der Waffenkammer kommen MG-Trupps.",
-        _ => "Aus der Sanitätsstelle kommen Sanitäter.",
+        _ => "Aus dem Sanitätszelt kommen Sanitäter. Hier werden Bewusstlose behandelt, und hier stehen Tragen, mit denen zwei Mann einen Verwundeten schnell herbringen.",
     };
 
     public static string NameOf(SiteKind kind) => kind switch
@@ -60,8 +60,9 @@ public static class OperationText
             News.TruckLost => "Der Gegner hat einen deiner Lastwagen erbeutet.",
             News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
             News.StructureHit when structure == StructureKind.Base => "Dein Hauptstützpunkt ist getroffen. Vorräte sind verbrannt, Pioniere müssen ihn reparieren.",
-            News.StructureHit => $"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen sie reparieren.",
+            News.StructureHit => $"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen {(structure == StructureKind.AidStation ? "es" : "sie")} reparieren.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
+            News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
             News.Repaired => $"{NameOf(structure ?? StructureKind.Barracks)} ist repariert.",
             _ => "Der Gegner steht in deinem Stützpunkt!",
         };

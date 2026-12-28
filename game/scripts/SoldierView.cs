@@ -35,6 +35,15 @@ public partial class SoldierView : Node3D
     private float _sinceShot = 1000;
     private float _waiting;
     private float _throwing;
+    private Bearing _bearing;
+
+    /// <summary>What he has to do with a stretcher just now.</summary>
+    public enum Bearing
+    {
+        None,
+        Carries,
+        LiesOn,
+    }
 
     private enum Posture
     {
@@ -45,6 +54,7 @@ public partial class SoldierView : Node3D
         Prone,
         Hugging,
         Fallen,
+        OnStretcher,
     }
 
     /// <summary>The weapon this figure was built with.</summary>
@@ -85,8 +95,9 @@ public partial class SoldierView : Node3D
     /// Lift is how high he stands above the ground, on a wall that he climbs, or below it in a trench. The body only follows
     /// after the given pause, which saves time for men far away.
     /// </summary>
-    public void Show(Vector3 position, float facing, in SoldierState state, float lift, float seconds, float pause)
+    public void Show(Vector3 position, float facing, in SoldierState state, float lift, float seconds, float pause, Bearing bearing = Bearing.None)
     {
+        _bearing = bearing;
         var moved = new Vector2(position.X - Position.X, position.Z - Position.Z).Length();
         _travelled += Mathf.Min(moved, 0.5f);
         Position = position;
@@ -119,7 +130,7 @@ public partial class SoldierView : Node3D
         }
         _throwing = posture == Posture.Throwing ? _throwing + seconds : 0;
         _change = Mathf.Min(1, _change + seconds / (posture >= Posture.Prone ? 0.7f : 0.45f));
-        var isMoving = state.Activity != Activity.Idle && posture != Posture.Fallen;
+        var isMoving = state.Activity != Activity.Idle && posture < Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
         _rig.Position = Vector3.Up * _lift;
@@ -133,13 +144,14 @@ public partial class SoldierView : Node3D
 
     private Posture PostureOf(in SoldierState state)
     {
+        if (_bearing == Bearing.LiesOn) return Posture.OnStretcher;
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
         if (state.Stance == Stance.Prone)
             return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
         switch (state.Details?.Action)
         {
             case ActionKind.ThrowSmoke: return Posture.Throwing;
-            case ActionKind.Rescue or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
+            case ActionKind.Rescue or ActionKind.CarryStretcher or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
         }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
     }
@@ -156,6 +168,7 @@ public partial class SoldierView : Node3D
             Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _throwing / ThrowSeconds)),
             Posture.Prone => BodyPose.ProneAim,
             Posture.Hugging => BodyPose.Hugging,
+            Posture.OnStretcher => BodyPose.OnStretcher,
             _ => _number % 2 == 0 ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
         };
         if (posture < Posture.Prone)
@@ -170,6 +183,7 @@ public partial class SoldierView : Node3D
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
         if (state is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue }) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
+        if (_bearing == Bearing.Carries) return BodyPose.Carrying(_travelled / BodyPose.Stride(isRunning: false));
         var isRunning = state.Activity == Activity.Running;
         var crouch = state.Activity == Activity.Climbing ? 0.2f : Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
         return BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);
@@ -185,7 +199,9 @@ public partial class SoldierView : Node3D
     public static (string Text, Color Color) AlertOf(in SoldierState state) => state switch
     {
         { Details: null } or { Wound: Wound.Dead } => ("", Colors.White),
-        { Wound: >= Wound.Severe } => ("+", new Color("c8402f")),
+        { Wound: >= Wound.Severe, Details.IsBleeding: true } => ("+", new Color("c8402f")),
+        // He will live, but needs a medic or the tent to get up again.
+        { Wound: >= Wound.Severe } => ("+", new Color("d98a1f")),
         { Details.Spirit: Spirit.Broken } => ("!!", new Color("c8402f")),
         { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
         _ => ("", Colors.White),

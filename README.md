@@ -2,7 +2,7 @@
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
 Stand: Etappe 4, Häuser und Stellungen. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
-niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
+niedergehalten und verwundet. Leichte Wunden verbinden sie selbst, schwere behandelt ein Sanitäter, Bewusstlose das Sanitätszelt. Gegner erscheinen nur, wenn jemand sie sieht.
 
 Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
 vorgehen, sucht einen gedeckten Weg um den Gegner herum, bittet Nachbartrupps um Feuerschutz, stürmt,
@@ -64,7 +64,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
-| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
@@ -151,8 +151,14 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
   Rechtsklick auf die Baustelle wieder an die Arbeit.
-- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
+- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
   Pioniere aus dem Hauptstützpunkt.
+- Verwundete: Leichte Wunden verbinden die Männer sich selbst oder gegenseitig, danach hindern sie nicht mehr. Schwer
+  Verwundeten stillen Kameraden nur die Blutung, ein Sanitäter behandelt sie an Ort und Stelle. Bewusstlose kommen nur
+  im Sanitätszelt wieder auf die Beine und gehen dann von selbst zu ihrem Trupp zurück. Das Zelt hat zwei Betten und
+  zwei Tragen, verlorene Tragen ersetzt es nach einer Weile. Zwei Mann tragen einen Verwundeten viel schneller, als
+  einer allein ihn zieht. Sanitäter nehmen eine Trage mit und holen Bewusstlose in der Nähe von selbst, sobald es dort
+  ruhig ist. Andere Trupps tun es nach einem Rechtsklick auf den Mann. Die Zahlen stehen in `balance.json` unter `medical`.
 - Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
   Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
 - Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
@@ -170,7 +176,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
-Sanitätsstelle, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
+Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
@@ -210,7 +216,7 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
 | `!` | Liegt unter Feuer fest |
 | `!!` | In Panik, flieht |
-| `+` | Schwer verwundet oder bewusstlos |
+| `+` | Schwer verwundet oder bewusstlos. Rot: Er blutet. Gelb: Die Blutung ist gestillt, er braucht noch einen Sanitäter oder das Sanitätszelt |
 | Zeile unter dem Rufnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
 | Gestrichelte Linie mit Ring | Der Weg des ausgewählten Trupps und sein Ziel, die Spitze am Ring zeigt die Blickrichtung. Mit gedrückter Taste V erscheinen alle eigenen Trupps |
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
@@ -233,7 +239,7 @@ Hilfe braucht.
   von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
   sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
-- `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
+- `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` kümmert sich um Verwundete, `Medical.cs` und `Stretchers.cs` um Sanitätszelt und Tragen, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
 - `src/Sim/Destruction.cs`: was Explosionen an Häusern und Hindernissen anrichten und welche Seite davon weiß. Neue Waffen rufen `Grenades.Burst`
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
