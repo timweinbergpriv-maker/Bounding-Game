@@ -12,6 +12,8 @@ internal sealed class Perception(World world)
     /// <summary>Seconds after which a half noticed or lost enemy has to be noticed anew.</summary>
     private const float AttentionSeconds = 5;
 
+    private const float FarAway = 80;
+    private const int FarGlances = 4;
     private const float SecondsBetweenCalls = 5;
     private const float FaintestSight = 0.05f;
     private const float SecondsBetweenShouts = 6;
@@ -79,12 +81,17 @@ internal sealed class Perception(World world)
 
             var distance = Vector2.Distance(soldier.Position, enemy.Position);
             Listen(soldier, enemy, distance);
+            // Far away nothing is noticed within a moment. Whoever is not in view there is looked
+            // for only every few glances, each of which then counts for all of them.
+            var glances = distance > FarAway && known is not { IsVisible: true } ? FarGlances : 1;
+            if (((world.Tick + soldier.Id) / LookInterval + enemy.Id) % glances != 0) continue;
+
             var rate = distance > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
             var key = (soldier.Id, enemy.Id);
             var attention = _attention.GetValueOrDefault(key);
             attention = rate > 0
-                ? MathF.Min(1, attention + rate * LookSeconds)
-                : MathF.Max(0, attention - LookSeconds / AttentionSeconds);
+                ? MathF.Min(1, attention + rate * LookSeconds * glances)
+                : MathF.Max(0, attention - LookSeconds * glances / AttentionSeconds);
             if (attention > 0) _attention[key] = attention;
             else _attention.Remove(key);
 

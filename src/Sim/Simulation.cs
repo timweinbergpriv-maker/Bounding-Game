@@ -67,6 +67,7 @@ public sealed class Simulation
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
+        _world.Detours.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.

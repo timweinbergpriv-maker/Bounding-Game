@@ -44,12 +44,37 @@ public static class Trace
     private readonly record struct Crossing(int X, int Z, float Enter, bool IsUnderground, bool IsBelowObstacle);
 
     /// <summary>Visits the cells under a line, without the one it starts in.</summary>
-    private struct GridWalk(GameMap map, Vector3 from, Vector3 to)
+    private struct GridWalk
     {
-        private readonly Vector3 _way = to - from;
-        private int _x = (int)MathF.Floor(from.X);
-        private int _z = (int)MathF.Floor(from.Z);
-        private float _enter;
+        private readonly GameMap _map;
+        private readonly Vector3 _from;
+        private readonly Vector3 _way;
+        private readonly int _stepX;
+        private readonly int _stepZ;
+        private readonly float _acrossX;
+        private readonly float _acrossZ;
+        private readonly float _corner;
+        private int _x;
+        private int _z;
+        private float _nextX;
+        private float _nextZ;
+
+        public GridWalk(GameMap map, Vector3 from, Vector3 to)
+        {
+            _map = map;
+            _from = from;
+            _way = to - from;
+            _x = (int)MathF.Floor(from.X);
+            _z = (int)MathF.Floor(from.Z);
+            _stepX = Math.Sign(_way.X);
+            _stepZ = Math.Sign(_way.Z);
+            // All along the line is measured as a share of it, from 0 at the start to 1 at the end.
+            _acrossX = _stepX == 0 ? float.MaxValue : 1 / MathF.Abs(_way.X);
+            _acrossZ = _stepZ == 0 ? float.MaxValue : 1 / MathF.Abs(_way.Z);
+            _nextX = _stepX == 0 ? float.MaxValue : ((_stepX > 0 ? _x + 1 : _x) - from.X) / _way.X;
+            _nextZ = _stepZ == 0 ? float.MaxValue : ((_stepZ > 0 ? _z + 1 : _z) - from.Z) / _way.Z;
+            _corner = 0.0001f / MathF.Max(0.0001f, _way.Length());
+        }
 
         public Crossing Current { get; private set; }
 
@@ -57,36 +82,36 @@ public static class Trace
 
         public bool MoveNext()
         {
-            _enter = ExitOfCell();
-            if (_enter >= 1) return false;
-
-            // Step just over the border and read the cell there; this also handles exact corners.
-            var inside = from + _way * MathF.Min(1, _enter + 0.0001f / MathF.Max(0.0001f, _way.Length()));
-            var x = (int)MathF.Floor(inside.X);
-            var z = (int)MathF.Floor(inside.Z);
-            if (x == _x && z == _z)
+            while (true)
             {
-                if (NextIsAlongX()) x += Math.Sign(_way.X);
-                else z += Math.Sign(_way.Z);
+                var enter = MathF.Min(_nextX, _nextZ);
+                if (enter >= 1) return false;
+
+                // Through an exact corner the line goes on diagonally and touches neither neighbour.
+                var alongX = _nextX <= _nextZ + _corner;
+                var alongZ = _nextZ <= _nextX + _corner;
+                if (alongX)
+                {
+                    _x += _stepX;
+                    _nextX += _acrossX;
+                }
+                if (alongZ)
+                {
+                    _z += _stepZ;
+                    _nextZ += _acrossZ;
+                }
+                if (!_map.Contains(_x, _z)) return false;
+
+                var exit = MathF.Min(1, MathF.Min(_nextX, _nextZ));
+                var lowest = MathF.Min(_from.Y + _way.Y * enter, _from.Y + _way.Y * exit);
+                // Most cells lie well below the line: nothing in them can be in its way.
+                if (lowest >= _map.TopOf(_x, _z)) continue;
+
+                var middle = _from + _way * ((enter + exit) / 2);
+                var ground = _map.HeightAt(new Vector2(middle.X, middle.Z));
+                Current = new Crossing(_x, _z, enter, middle.Y < ground, lowest < ground + _map.ObstacleHeight(_x, _z));
+                return true;
             }
-            (_x, _z) = (x, z);
-            if (!map.Contains(_x, _z)) return false;
-
-            var exit = MathF.Min(1, ExitOfCell());
-            var middle = from + _way * ((_enter + exit) / 2);
-            var ground = map.HeightAt(new Vector2(middle.X, middle.Z));
-            var lowest = MathF.Min(from.Y + _way.Y * _enter, from.Y + _way.Y * exit);
-            Current = new Crossing(_x, _z, _enter, middle.Y < ground, lowest < ground + map.ObstacleHeight(_x, _z));
-            return true;
         }
-
-        private readonly float ExitX() =>
-            _way.X == 0 ? float.MaxValue : ((_way.X > 0 ? _x + 1 : _x) - from.X) / _way.X;
-
-        private readonly float ExitZ() =>
-            _way.Z == 0 ? float.MaxValue : ((_way.Z > 0 ? _z + 1 : _z) - from.Z) / _way.Z;
-
-        private readonly bool NextIsAlongX() => ExitX() <= ExitZ();
-        private readonly float ExitOfCell() => MathF.Max(_enter, MathF.Min(ExitX(), ExitZ()));
     }
 }

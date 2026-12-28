@@ -5,12 +5,20 @@ namespace Bounding.Sim;
 /// <summary>Finds ways for soldiers and keeps them out of each other's way.</summary>
 internal sealed class Navigation(GameMap map)
 {
-    /// <summary>Searches per tick. Spreads the load and lets a squad set off man by man.</summary>
-    private const int PathsPerTick = 6;
+    /// <summary>
+    /// Cells the searches of one tick may look at together; the one that crosses the line is the
+    /// last. Spreads the load and lets a squad set off man by man.
+    /// </summary>
+    private const int EffortPerTick = 600;
+
+    /// <summary>A way found for one man serves his comrades who start and end this close to him.</summary>
+    private const float SharedWithin = 16;
 
     private readonly Pathfinder _pathfinder = new(map);
     private readonly Queue<(Soldier Soldier, MoveAction Action)> _requests = new();
     private readonly Dictionary<int, List<Soldier>> _nearby = [];
+    private readonly Dictionary<int, (Vector2 Start, Vector2 Goal, List<Vector2> Path)> _trunks = [];
+    private bool _watchesMap;
 
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 
@@ -21,11 +29,24 @@ internal sealed class Navigation(GameMap map)
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>
     public void Update(List<Soldier> soldiers)
     {
-        for (var budget = PathsPerTick; budget > 0 && _requests.TryDequeue(out var request);)
+        if (!_watchesMap)
+        {
+            _watchesMap = true;
+            map.Changed += (_, _) => _trunks.Clear();
+        }
+        var limit = _pathfinder.Effort + EffortPerTick;
+        while (_pathfinder.Effort < limit && _requests.TryDequeue(out var request))
         {
             if (request.Action.IsEnded) continue;
-            request.Action.SetPath(_pathfinder.FindPath(request.Soldier.Position, request.Soldier.Destination));
-            budget--;
+            var soldier = request.Soldier;
+            if (Shared(soldier) is { } shared)
+            {
+                request.Action.SetPath(shared);
+                continue;
+            }
+            var path = _pathfinder.FindPath(soldier.Position, soldier.Destination);
+            if (path is not null) _trunks[soldier.Squad.Id] = (soldier.Position, soldier.Destination, path);
+            request.Action.SetPath(path);
         }
 
         foreach (var list in _nearby.Values) list.Clear();
@@ -35,6 +56,28 @@ internal sealed class Navigation(GameMap map)
             if (!_nearby.TryGetValue(cell, out var list)) _nearby[cell] = list = [];
             list.Add(soldier);
         }
+    }
+
+    /// <summary>
+    /// The way of a comrade, moved over so that it starts and ends where this man does. A squad
+    /// then walks side by side on one search, as long as nothing stands in the shifted way.
+    /// </summary>
+    private List<Vector2>? Shared(Soldier soldier)
+    {
+        if (!_trunks.TryGetValue(soldier.Squad.Id, out var trunk)) return null;
+        Vector2 atStart = soldier.Position - trunk.Start, atGoal = soldier.Destination - trunk.Goal;
+        if (atStart.Length() > SharedWithin || atGoal.Length() > SharedWithin) return null;
+
+        var path = new List<Vector2>(trunk.Path.Count);
+        var last = soldier.Position;
+        for (var i = 0; i < trunk.Path.Count; i++)
+        {
+            var point = trunk.Path[i] + Vector2.Lerp(atStart, atGoal, (i + 1f) / trunk.Path.Count);
+            if (!_pathfinder.IsLineClear(last, point)) return null;
+            path.Add(point);
+            last = point;
+        }
+        return path;
     }
 
     public float SpeedAt(Vector2 position) => GameMap.Values(map.TerrainAt(position)).Speed;

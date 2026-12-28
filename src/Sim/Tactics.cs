@@ -54,6 +54,8 @@ internal sealed class Tactics(World world, Squad squad)
     private int _nextPlan;
     private int _noFlankUntil;
     private int _sideTried;
+    private bool _awaitsRoute;
+    private float _longestDetour;
     private int _lastContact = -100000;
     private int _lastRally = -100000;
     private int _moversAtStart;
@@ -303,7 +305,7 @@ internal sealed class Tactics(World world, Squad squad)
         var mayChoose = Freedom != Freedom.Tight;
 
         // A covered way round is worth taking unless the enemy is hardly worth the detour.
-        if (mayChoose && enemy * 4 > own && world.Tick >= _nextPlan)
+        if (mayChoose && enemy * 4 > own && (world.Tick >= _nextPlan || _awaitsRoute))
         {
             _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans);
             if (TryFlank(fit, friends, threats)) return;
@@ -375,9 +377,6 @@ internal sealed class Tactics(World world, Squad squad)
         var movers = helpers.Count > 0 ? able : able.Where(m => m.Fireteam > 0).ToList();
         if (movers.Count < 2 || (helpers.Count == 0 && fit.Count - movers.Count < 2)) return false;
 
-        // Looking for a way takes a moment of thought: only one leader does it at a time.
-        if (world.LastPlanTick == world.Tick) return false;
-        world.LastPlanTick = world.Tick;
         var target = Mind.MostUrgent(threats, squad.Centre)!;
         if (FindFlank(movers, target.Position, threats) is not { } route) return false;
 
@@ -411,8 +410,20 @@ internal sealed class Tactics(World world, Squad squad)
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
+    /// <remarks>
+    /// Looking for the way takes a moment of thought, and only one leader does it at a time. The
+    /// first call asks, a later one brings the answer.
+    /// </remarks>
     private List<Vector2>? FindFlank(List<Soldier> movers, Vector2 objective, List<Contact> threats)
     {
+        if (_awaitsRoute && !world.Detours.IsThinkingFor(squad)) _awaitsRoute = false;
+        if (_awaitsRoute)
+        {
+            if (world.Detours.Take(squad) is not { } detour) return null;
+            _awaitsRoute = false;
+            return detour.Length <= _longestDetour && detour.Seen <= Rules.SeenMetres ? detour.Route : null;
+        }
+
         var middle = movers.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / movers.Count;
         var start = movers.MinBy(m => Vector2.Distance(m.Position, middle))!.Position;
         // The enemy at the objective and the one furthest from him stand for all of them.
@@ -432,8 +443,11 @@ internal sealed class Tactics(World world, Squad squad)
         if (places.Count > 1) _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans / 2);
 
         // Ground in view of the enemy costs five times as much as hidden ground.
-        if (world.Detours.Find(start, places[0].Place!.Value.Place, spots, longest) is not var (route, length, seen)) return null;
-        return length <= longest && seen <= Rules.SeenMetres ? route : null;
+        _awaitsRoute = world.Detours.Begin(squad, start, places[0].Place!.Value.Place, spots, longest);
+        _longestDetour = longest;
+        // While another leader is thinking, ask again in a moment.
+        if (!_awaitsRoute) _nextPlan = world.Tick + World.Ticks(1);
+        return null;
     }
 
     /// <summary>The best hidden place to the given side of the enemy to storm from.</summary>
