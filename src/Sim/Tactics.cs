@@ -84,7 +84,7 @@ internal sealed class Tactics(World world, Squad squad)
             var (deed, aim) = Purpose;
             var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March);
             return new SquadPlan(isUnderWay ? [.. squad.Way ?? []] : [], deed, aim, hasGoal ? squad.OrderCentre : null,
-                squad.OrderFacing, squad.Order?.Approach ?? Approach.Careful);
+                squad.OrderFacing, squad.Order?.Approach ?? squad.Conduct.Approach);
         }
     }
 
@@ -112,7 +112,7 @@ internal sealed class Tactics(World world, Squad squad)
     public int LeadsFrom { get; set; }
 
     private bool HasLeader => squad.Leader is not null && world.Tick >= LeadsFrom;
-    private Freedom Freedom => squad.Order?.Freedom ?? Freedom.Normal;
+    private Freedom Freedom => squad.Order?.Freedom ?? squad.Conduct.Freedom;
     private float DrillSeconds => (world.Tick - _drillStart) * Simulation.TickSeconds;
 
     /// <summary>A new order of the player ends whatever the squad was up to.</summary>

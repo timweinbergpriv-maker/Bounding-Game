@@ -41,6 +41,14 @@ internal static class OrderCardLesson
             + "Bei „Normal“ sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei „Gering“ tut er nur, was du sagst. "
             + "Womit die Karte anfängt, stellst du in den Einstellungen unter „Befehle“ ein."),
 
+        new Step("keep", "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: "
+            + "Wähl den Trupp aus und öffne die Karte mit {key:order_card} oder mit dem Knopf „Befehlskarte“ unten.",
+            new Goal("Bei Bravo „Schießen“ wieder auf „Frei“ stellen", stage => stage[Bravo].Conduct.FireRule == FireRule.Free))
+        {
+            PointsAt = ScreenPart.CardButton,
+            Hint = "Bravo auswählen, die Karte öffnen und bei „Schießen“ auf „Frei“ klicken.",
+        },
+
         new Step("deeds", "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. "
             + "Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
             new Goal("Alfa an die Mauer schicken", stage => stage.IsAt(Alfa, PracticeGround.Wall, 9)),

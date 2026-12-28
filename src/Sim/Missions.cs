@@ -184,7 +184,8 @@ internal abstract class DrawnMission(World world, int player, int key)
         if (squad.Tactics.Drill is Drill.BreakAway or Drill.Regroup) return;
 
         var target = OnMap(place);
-        squad.Follow(new Order(target, facing, formation), target, facing);
+        // The mission decides on place and formation; how careful to be and when to fire is set for the squad.
+        squad.Follow(new Order(target, facing, formation, null, null, null).FilledWith(squad.Conduct), target, facing);
         assignment.HasOrder = true;
         assignment.IsStorming = false;
         (assignment.OrderedPlace, assignment.OrderedFacing, assignment.OrderedFormation) = (place, facing, formation);
@@ -195,7 +196,7 @@ internal abstract class DrawnMission(World world, int player, int key)
     {
         var squad = assignment.Squad;
         target = OnMap(target);
-        squad.Order ??= new Order(target);
+        squad.Order ??= new Order(target, null, null, null, null, null).FilledWith(squad.Conduct);
         (assignment.Place, assignment.Facing) = (target, Formations.Facing(target - CentreOf(squad) + new Vector2(0.01f, 0)));
         (assignment.HasOrder, assignment.IsStorming, assignment.OrderedPlace) = (true, true, target);
         squad.Tactics.Storm(target);

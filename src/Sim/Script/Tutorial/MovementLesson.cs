@@ -46,9 +46,10 @@ internal static class MovementLesson
 
         new Step("formation", "Mit {key:next_formation} wechselst du die Formation: Keil, Linie oder Reihe. Welche gerade gilt, steht unten in der Mitte. "
             + "Sie gilt ab dem nächsten Befehl.",
-            new Goal("Formation wechseln", stage => stage.View.Formation != stage.ViewBefore.Formation),
+            new Goal("Formation wechseln", stage => stage.Heard<ConductCommand>().Any(command => command.Formation is not null)),
             new Goal("Einen Trupp in der neuen Formation losschicken", stage =>
-                stage.Heard<MoveCommand>().Any(command => command.Order.Formation != stage.ViewBefore.Formation))) { PointsAt = ScreenPart.Men },
+                stage.Heard<ConductCommand>().Any(command => command.Formation is not null
+                    && stage.Heard<MoveCommand>().Any(move => move.SquadIds.Intersect(command.SquadIds).Any())))) { PointsAt = ScreenPart.Men },
 
         new Step("fast", "Wenn es eilt, klick doppelt mit der rechten Maustaste. Dann rennt der Trupp. "
             + "Das macht müde, und aus vollem Lauf trifft kaum jemand.",

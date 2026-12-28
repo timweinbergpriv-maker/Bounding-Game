@@ -40,7 +40,8 @@ internal static class SnapshotCodec
         Drill = 8,
         Way = 16,
         Plan = 32,
-        All = 63,
+        Conduct = 64,
+        All = 127,
     }
 
     /// <summary>Events must be those up to the tick of the snapshot, oldest first.</summary>
@@ -352,6 +353,7 @@ internal static class SnapshotCodec
         if (now.Formation != before.Formation) parts |= SquadPart.Formation;
         if (now.Trouble != before.Trouble) parts |= SquadPart.Trouble;
         if (now.Drill != before.Drill) parts |= SquadPart.Drill;
+        if (now.Conduct != before.Conduct) parts |= SquadPart.Conduct;
         // The way is by far the longest part and changes less often than the rest of the plan.
         if (!now.Plan.Way.Equals(before.Plan.Way)) parts |= SquadPart.Way;
         if (now.Plan != before.Plan with { Way = now.Plan.Way }) parts |= SquadPart.Plan;
@@ -367,6 +369,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SquadPart.Formation)) writer.Byte(now.Formation);
         if (parts.HasFlag(SquadPart.Trouble)) writer.UInt(now.Trouble);
         if (parts.HasFlag(SquadPart.Drill)) writer.Byte(now.Drill);
+        if (parts.HasFlag(SquadPart.Conduct)) writer.Byte(now.Conduct);
         if (parts.HasFlag(SquadPart.Way))
         {
             writer.UInt(now.Plan.Way.Points.Length / 2);
@@ -383,6 +386,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SquadPart.Formation)) squad = squad with { Formation = reader.Byte() };
         if (parts.HasFlag(SquadPart.Trouble)) squad = squad with { Trouble = reader.UInt(TextTable.Limit) };
         if (parts.HasFlag(SquadPart.Drill)) squad = squad with { Drill = reader.Byte() };
+        if (parts.HasFlag(SquadPart.Conduct)) squad = squad with { Conduct = reader.Byte() };
         if (parts.HasFlag(SquadPart.Way))
         {
             var points = new ushort[2 * reader.UInt(WireRoute.MostPoints)];

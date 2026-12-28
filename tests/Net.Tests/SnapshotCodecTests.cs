@@ -21,7 +21,8 @@ public class SnapshotCodecTests
         [
             new SquadState(1, 1, SquadType.MachineGun, Formation.Column, Drill.Flank, "Niedergehalten",
                 new SquadPlan([new Vector2(120.5f, 40), new Vector2(150.25f, 80.5f), new Vector2(140.75f, 60)],
-                    Deed.Storm, new Vector2(130, 62.5f), new Vector2(160, 70.25f), 0, Approach.Stealthy)),
+                    Deed.Storm, new Vector2(130, 62.5f), new Vector2(160, 70.25f), 0, Approach.Stealthy),
+                new Conduct(Formation.Column, Approach.Stealthy, Freedom.Free, FireRule.Hold)),
             new SquadState(7, 0, SquadType.Engineer, Formation.Line, Drill.Support, null, null),
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
@@ -353,7 +354,8 @@ public class SnapshotCodecTests
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
-        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan");
+        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
+        AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");
         AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");
         AssertFields<ShotEvent>(hint, "SoldierId", "Weapon", "From", "To", "HitSomeone");
