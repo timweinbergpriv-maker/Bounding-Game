@@ -73,6 +73,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(JoinMissionCommand), "join")]
 [JsonDerivedType(typeof(RemoveMissionCommand), "dismiss")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
+[JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
 public abstract record Command(int[] SquadIds);
 
@@ -102,15 +103,25 @@ public enum Deed : byte
     Storm,
     Recover,
     BreakAway,
+    Grenade,
 }
 
-/// <summary>Orders a deed. The target matters for suppressing, smoke and storming.</summary>
+/// <summary>Orders a deed. The target matters for suppressing, smoke, storming and grenades.</summary>
 public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
 }
 
 /// <summary>
+/// Has squads dig or build along a line. Holes are spread along it, one for every man; a
+/// trench or a row of sandbags fills it.
+/// </summary>
+public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
+{
+    internal bool IsValid => Enum.IsDefined(Kind)
+        && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
+}
+
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
 /// so that he can change or remove a mission before the simulation has even seen it. The named
 /// squads take part in any case. Beyond them the mission takes on the free squads around by itself.

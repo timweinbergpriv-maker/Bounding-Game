@@ -205,8 +205,13 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
                 .Select(squad => (squad.Id, new WaitingOrder(new MoveCommand([squad.Id], order.FilledWith(session.ConductOf(squad.Id))), squad.Centre, facing,
                     [.. Formations.Slots(squad.Formation, squad.Size, squad.Centre, facing)])));
         }
-        SimVector? target = command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm } act ? act.Target
-            : command is BuildCommand build ? build.Position : null;
+        SimVector? target = command switch
+        {
+            ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm or Deed.Grenade } act => act.Target,
+            FortifyCommand fortify => (fortify.From + fortify.To) / 2,
+            BuildCommand build => build.Position,
+            _ => null,
+        };
         return squads.Select(squad => (squad.Id, new WaitingOrder(command, target,
             target is { } place && place != squad.Centre ? Formations.Facing(place - squad.Centre) : presentFacing, [])));
     }

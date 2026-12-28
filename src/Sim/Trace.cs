@@ -9,10 +9,16 @@ public static class Trace
     public static float Visibility(GameMap map, Vector3 from, Vector3 to)
     {
         var visibility = 1f;
+        if (SillInTheWay(map, from, to) is not null) return 0;
         foreach (var crossing in new GridWalk(map, from, to))
         {
             if (crossing.IsUnderground) return 0;
-            if (!crossing.IsBelowObstacle) continue;
+            if (!crossing.IsBelowObstacle)
+            {
+                if (IsUnderRoof(map, crossing)) return 0;
+                continue;
+            }
+            if (PassesOpening(map, crossing)) continue;
             var values = GameMap.Values(map[crossing.X, crossing.Z]);
             visibility *= 1 - values.Concealment;
             if (visibility < 0.02f) return 0;
@@ -26,13 +32,19 @@ public static class Trace
     /// </summary>
     public static float Reach(GameMap map, Vector3 from, Vector3 to, Func<bool> passesWood)
     {
+        if (SillInTheWay(map, from, to) is { } sill) return sill;
         foreach (var crossing in new GridWalk(map, from, to))
         {
             if (crossing.IsUnderground) return crossing.Enter;
-            if (!crossing.IsBelowObstacle) continue;
+            if (!crossing.IsBelowObstacle)
+            {
+                if (IsUnderRoof(map, crossing)) return crossing.Enter;
+                continue;
+            }
+            if (PassesOpening(map, crossing)) continue;
             var stops = GameMap.Values(map[crossing.X, crossing.Z]).Material switch
             {
-                ObstacleMaterial.Stone or ObstacleMaterial.Brick => true,
+                ObstacleMaterial.Stone or ObstacleMaterial.Brick or ObstacleMaterial.Earth => true,
                 ObstacleMaterial.Wood => !passesWood(),
                 _ => false,
             };
@@ -41,7 +53,64 @@ public static class Trace
         return 1;
     }
 
-    private readonly record struct Crossing(int X, int Z, float Enter, bool IsUnderground, bool IsBelowObstacle);
+    /// <summary>
+    /// For a line that starts at a window or door and goes out through it: where it hits the wall
+    /// below or above the opening, as a share of the way, or null when it gets through.
+    /// </summary>
+    private static float? SillInTheWay(GameMap map, Vector3 from, Vector3 to)
+    {
+        int x = (int)MathF.Floor(from.X), z = (int)MathF.Floor(from.Z);
+        if (!map.Contains(x, z) || map.GapsAt(x, z) is not { } gaps) return null;
+        var (outX, outZ) = map.OutwardOf(x, z);
+        var way = to - from;
+        float share;
+        if (outX != 0 && way.X * outX > 0) share = ((outX > 0 ? x + 1 : x) - from.X) / way.X;
+        else if (outZ != 0 && way.Z * outZ > 0) share = ((outZ > 0 ? z + 1 : z) - from.Z) / way.Z;
+        else return null;
+        if (share >= 1) return null;
+        // Out through the side of the cell: that is along the wall, not through it.
+        var along = outX != 0 ? from.Z + way.Z * share - z : from.X + way.X * share - x;
+        if (along is < 0 or > 1) return null;
+
+        var height = from.Y + way.Y * share - map.HouseAt(x, z)!.Floor;
+        foreach (var (bottom, top) in gaps)
+            if (height >= bottom && height <= top) return null;
+        return share;
+    }
+
+    /// <summary>True for a line that comes down into a room from above the walls: the roof is in its way.</summary>
+    private static bool IsUnderRoof(GameMap map, in Crossing crossing) =>
+        map.HouseAt(crossing.X, crossing.Z) is { } house
+        && MathF.Max(crossing.EnterHeight, crossing.ExitHeight) > house.Floor + house.Height;
+
+    /// <summary>
+    /// True for a line that goes through a door or window instead of the wall around it. The
+    /// wall stands on the outer edge of its cell: a man at a window is behind it for everyone
+    /// outside and in plain view for everyone in the room.
+    /// </summary>
+    private static bool PassesOpening(GameMap map, in Crossing crossing)
+    {
+        if (map.GapsAt(crossing.X, crossing.Z) is not { } gaps) return false;
+        var (outX, outZ) = map.OutwardOf(crossing.X, crossing.Z);
+        float height;
+        if (outX == 0 && outZ == 0) height = (crossing.EnterHeight + crossing.ExitHeight) / 2;
+        else if ((outX != 0 && crossing.StepX == -outX) || (outZ != 0 && crossing.StepZ == -outZ)) height = crossing.EnterHeight;
+        else if (crossing.Leaves && ((outX != 0 && crossing.NextStepX == outX) || (outZ != 0 && crossing.NextStepZ == outZ))) height = crossing.ExitHeight;
+        else return true;
+
+        height -= map.HouseAt(crossing.X, crossing.Z)!.Floor;
+        foreach (var (bottom, top) in gaps)
+            if (height >= bottom && height <= top) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A cell under the line. The steps say through which edge the line came in and through
+    /// which it goes on; the heights are those of the line at these edges.
+    /// </summary>
+    private readonly record struct Crossing(
+        int X, int Z, float Enter, bool IsUnderground, bool IsBelowObstacle,
+        int StepX, int StepZ, int NextStepX, int NextStepZ, bool Leaves, float EnterHeight, float ExitHeight);
 
     /// <summary>Visits the cells under a line, without the one it starts in.</summary>
     private struct GridWalk
@@ -103,13 +172,17 @@ public static class Trace
                 if (!_map.Contains(_x, _z)) return false;
 
                 var exit = MathF.Min(1, MathF.Min(_nextX, _nextZ));
-                var lowest = MathF.Min(_from.Y + _way.Y * enter, _from.Y + _way.Y * exit);
+                float enterHeight = _from.Y + _way.Y * enter, exitHeight = _from.Y + _way.Y * exit;
+                var lowest = MathF.Min(enterHeight, exitHeight);
                 // Most cells lie well below the line: nothing in them can be in its way.
                 if (lowest >= _map.TopOf(_x, _z)) continue;
 
                 var middle = _from + _way * ((enter + exit) / 2);
                 var ground = _map.HeightAt(new Vector2(middle.X, middle.Z));
-                Current = new Crossing(_x, _z, enter, middle.Y < ground, lowest < ground + _map.ObstacleHeight(_x, _z));
+                Current = new Crossing(_x, _z, enter, middle.Y < ground, lowest < ground + _map.ObstacleHeight(_x, _z),
+                    alongX ? _stepX : 0, alongZ ? _stepZ : 0,
+                    _nextX <= _nextZ + _corner ? _stepX : 0, _nextZ <= _nextX + _corner ? _stepZ : 0,
+                    MathF.Min(_nextX, _nextZ) < 1, enterHeight, exitHeight);
                 return true;
             }
         }

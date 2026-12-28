@@ -135,7 +135,7 @@ public partial class Main : Node3D
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
-        Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
+        Node[] action = [new FireEffects(session), new GrenadeEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
@@ -169,9 +169,10 @@ public partial class Main : Node3D
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
+        var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,

@@ -21,6 +21,15 @@ public partial class OrderCard : PanelContainer
         (Controls.Storm, Deed.Storm),
         (Controls.Recover, Deed.Recover),
         (Controls.BreakAway, Deed.BreakAway),
+        (Controls.Grenade, Deed.Grenade),
+    ];
+
+    /// <summary>What a squad can build at the target.</summary>
+    private static readonly (Shortcut Shortcut, WorkKind Kind)[] Works =
+    [
+        (Controls.DigHoles, WorkKind.Foxhole),
+        (Controls.DigTrench, WorkKind.Trench),
+        (Controls.StackSandbags, WorkKind.Sandbags),
     ];
 
     private readonly VBoxContainer _rows = new();
@@ -52,6 +61,8 @@ public partial class OrderCard : PanelContainer
     public bool HasTarget => Visible && _target is not null;
 
     public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Shortcut.Label;
+
+    public static string NameOf(WorkKind kind) => Array.Find(Works, entry => entry.Kind == kind).Shortcut.Label;
 
     /// <summary>Opens the card beside a target, which stands at this point of the screen.</summary>
     public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
@@ -103,6 +114,7 @@ public partial class OrderCard : PanelContainer
         else if (Controls.OpenCard.IsPressed(input)) Close();
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
+        else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(Works[work].Kind);
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -115,6 +127,12 @@ public partial class OrderCard : PanelContainer
     private void Move()
     {
         if (_target is { } target) Send(new MoveCommand(_squads, new Order(target, null, null, null, null, null)));
+    }
+
+    /// <summary>A single point: the squad lays the line through it, as long as it needs.</summary>
+    private void Build(WorkKind kind)
+    {
+        if (_target is { } target) Send(new FortifyCommand(_squads, kind, target, target));
     }
 
     private void Send(Command command)
@@ -130,12 +148,28 @@ public partial class OrderCard : PanelContainer
         row.AddThemeConstantOverride("separation", 20);
         foreach (var (shortcut, deed) in Deeds)
         {
-            if (!IsPossible(deed)) continue;
-            var text = shortcut.Key == Key.None ? shortcut.Label : $"{shortcut.KeyName} {shortcut.Label}";
-            row.AddChild(new ChoiceEntry(text, 16, () => Send(deed), isLight: true, isAction: true).Explain(shortcut));
+            if (IsPossible(deed)) row.AddChild(Entry(shortcut, () => Send(deed)));
         }
         _rows.AddChild(WithoutFocus(row));
+
+        // A position is built at a place, so this row needs a target.
+        if (_target is not null)
+        {
+            var building = new HBoxContainer();
+            building.AddThemeConstantOverride("separation", 20);
+            var name = MenuStyle.Text("Stellung bauen", 16, MenuStyle.FaintLight);
+            name.CustomMinimumSize = new Vector2(150, 0);
+            building.AddChild(name);
+            foreach (var (shortcut, kind) in Works) building.AddChild(Entry(shortcut, () => Build(kind)));
+            _rows.AddChild(WithoutFocus(building));
+        }
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
+    }
+
+    private static Control Entry(Shortcut shortcut, Action press)
+    {
+        var text = shortcut.Key == Key.None ? shortcut.Label : $"{shortcut.KeyName} {shortcut.Label}";
+        return new ChoiceEntry(text, 16, press, isLight: true, isAction: true).Explain(shortcut);
     }
 
     private void AddRow(Setting setting, Func<int, ConductCommand> change)
