@@ -288,9 +288,27 @@ internal sealed class Tactics(World world, Squad squad)
         thrower.Reconsider();
     }
 
-    /// <summary>A rocket at a place named by the player. Squads without a launcher do nothing.</summary>
+    private void Shell(Soldier gunner, Vector2 target)
+    {
+        if (gunner.Gear!.Left == 0) world.Say(gunner, "Keine Granaten mehr!");
+        else if (!Mortars.IsInRange(gunner.Position, target) || !world.Mortars.CanFireFrom(gunner.Position)) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+        else if (world.Mortars.EndangersOwnMen(squad.Player, target)) world.Say(gunner, "Da sind eigene Leute!");
+        else
+        {
+            gunner.Duty = new FireMissionDuty(world, target);
+            gunner.Reconsider();
+            world.Acknowledge(squad, "Verstanden.");
+        }
+    }
+
+    /// <summary>With the heavy weapon of the squad at a place named by the player. Squads without one do nothing.</summary>
     public void Bombard(Vector2 target)
     {
+        if (squad.Fit.FirstOrDefault(m => m.Gear?.Type == GearType.Mortar) is { } mortar)
+        {
+            Shell(mortar, target);
+            return;
+        }
         var gunners = squad.Fit.Where(m => m.Gear?.Type == GearType.Launcher).ToList();
         if (gunners.Count == 0) return;
         if (gunners.All(m => m.Gear!.Left == 0))

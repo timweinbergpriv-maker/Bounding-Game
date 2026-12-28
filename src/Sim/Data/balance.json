@@ -16,10 +16,12 @@
     "Medic": { "size": 2, "fireteams": 1, "part": "Aid" },
     "AntiTank": { "size": 3, "fireteams": 1, "part": "Support", "gear": "Launcher" },
     "Drone": { "size": 3, "fireteams": 1, "part": "Rear" },
-    "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" }
+    "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" },
+    "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" }
   },
   "gear": {
-    "Launcher": { "supply": 4 }
+    "Launcher": { "supply": 4 },
+    "Mortar": { "supply": 24 }
   },
   "postures": {
     "eyeHeights": [0.3, 0.95, 1.25, 1.55],
@@ -86,7 +88,7 @@
     "scores": {
       "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
       "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15,
-      "ThrowGrenade": 45, "Dodge": 120, "LaunchRocket": 50, "Dig": 18,
+      "ThrowGrenade": 45, "Dodge": 120, "LaunchRocket": 50, "FireMission": 50, "Dig": 18,
       "FlyDrone": 22, "ShootDrone": 32, "EvadeDrone": 110
     }
   },
@@ -103,6 +105,11 @@
     "shortestRange": 20, "range": 220, "speed": 140, "dispersion": 6, "aimSeconds": 2, "reloadSeconds": 10, "aimHeight": 1,
     "ownMenClearance": 14, "mostUncertain": 6
   },
+  "mortar": {
+    "shortestRange": 60, "range": 450, "flightSeconds": 7, "longerSeconds": 7, "setUpSeconds": 7, "secondsBetweenBombs": 3,
+    "pauseSeconds": 25, "bombsPerMission": 4, "bombsOrdered": 6, "scatter": 16, "leastScatter": 5, "correction": 0.65, "spotterRange": 250,
+    "ownMenClearance": 32, "whistleSeconds": 1.2, "whistleRange": 25, "mostUncertain": 14, "freshSeconds": 25, "groupRadius": 15, "leastWorth": 2
+  },
   "works": {
     "foxholeDepth": 0.8, "foxholeSeconds": 40, "trenchDepth": 1.4, "trenchSeconds": 60, "sandbagSeconds": 30, "engineerSpeed": 2,
     "restSeconds": 30, "longestLine": 30
@@ -117,7 +124,8 @@
       "HandGrenade": { "power": 1.5, "radius": 3, "reach": 1, "wrecksLorry": 1 },
       "Shell": { "power": 40, "radius": 9, "reach": 3, "wrecksLorry": 6 },
       "Rocket": { "power": 18, "radius": 4, "reach": 1, "wrecksLorry": 3 },
-      "DroneCharge": { "power": 4, "radius": 3.5, "reach": 1, "wrecksLorry": 1.5 }
+      "DroneCharge": { "power": 4, "radius": 3.5, "reach": 1, "wrecksLorry": 1.5 },
+      "MortarBomb": { "power": 9, "radius": 4, "reach": 1.2, "wrecksLorry": 3 }
     },
     "buried": { "Dead": 0.3, "Critical": 0.25, "Severe": 0.25, "Light": 0.15 }
   },
@@ -151,6 +159,7 @@
       "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks" },
       "MachineGun": { "cost": 100, "seconds": 30, "from": "Armoury", "riflesPer": 2 },
       "AntiTank": { "cost": 110, "seconds": 35, "from": "Armoury", "riflesPer": 3 },
+      "Mortar": { "cost": 140, "seconds": 45, "from": "Armoury", "riflesPer": 4 },
       "Engineer": { "cost": 90, "seconds": 25, "from": "Base" },
       "Medic": { "cost": 50, "seconds": 20, "from": "AidStation" },
       "Drone": { "cost": 130, "seconds": 35, "from": "Armoury", "riflesPer": 1 },

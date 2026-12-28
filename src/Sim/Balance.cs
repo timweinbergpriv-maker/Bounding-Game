@@ -33,6 +33,17 @@ public sealed record SquadValues(
 public sealed record GearValues(int Supply);
 
 /// <summary>
+/// The light mortar. The first bomb falls within the scatter; as long as somebody watches, each
+/// further one within the corrected share of that. By itself the crew fires at what is known this
+/// closely and freshly, and only when all enemies within the group radius are worth it together:
+/// one man counts one, a machine gun two.
+/// </summary>
+public sealed record MortarValues(
+    float ShortestRange, float Range, float FlightSeconds, float LongerSeconds, float SetUpSeconds, float SecondsBetweenBombs,
+    float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
+    float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
+
+/// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
 /// how far own men have to be from the target. He fires only at what is known this closely.
 /// </summary>
@@ -197,6 +208,7 @@ public sealed record Balance(
     MovingFireValues MovingFire,
     GrenadeValues Grenades,
     LauncherValues Launcher,
+    MortarValues Mortar,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,

@@ -29,6 +29,7 @@ public static class OperationText
         SquadType.MachineGun => "Hält den Gegner nieder, während andere vorrücken.",
         SquadType.Engineer => "Bauen Gebäude und Stellungen und reparieren sie.",
         SquadType.Medic => "Holen Verwundete und versorgen sie.",
+        SquadType.Mortar => "Schießt über Hügel und Häuser hinweg auf Gegner, die andere Trupps melden. Bleibt am besten weit hinten.",
         SquadType.AntiTank => "Schießt Raketen auf Gegner in Häusern und hinter Deckung und auf Lastwagen.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",

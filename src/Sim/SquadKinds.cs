@@ -9,6 +9,7 @@ public enum SquadType : byte
     AntiTank,
     Drone,
     Jammer,
+    Mortar,
 }
 
 /// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>
@@ -34,6 +35,9 @@ public enum GearType : byte
 
     /// <summary>A shoulder launcher with rockets against vehicles, houses and positions.</summary>
     Launcher,
+
+    /// <summary>A light mortar for targets that others see and report.</summary>
+    Mortar,
 }
 
 /// <summary>A piece of equipment with what is left to use up.</summary>
