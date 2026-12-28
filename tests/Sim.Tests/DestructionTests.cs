@@ -152,6 +152,31 @@ public class DestructionTests
     }
 
     [Fact]
+    public void Shells_wear_down_the_buildings_of_a_base_but_never_the_base_itself()
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), 1) { AllowsTrials = true };
+        simulation.BeginOperation();
+        var home = simulation.World.Operation!.Sides[0].Base;
+        var place = Enumerable.Range(0, 600).Select(i => home.Centre + (8 + i / 24) * Formations.Direction(i * MathF.Tau / 24))
+            .First(place => simulation.CanBuild(0, StructureKind.Barracks, place));
+        simulation.Submit(0, new BuildCommand([], StructureKind.Barracks, place));
+        simulation.Step();
+        var barracks = simulation.World.Operation.Structures.Single(structure => structure is { Player: 0, Kind: StructureKind.Barracks });
+        barracks.Built = 1;
+        barracks.HasStood = true;
+
+        Shell(simulation, barracks.Centre);
+        Assert.InRange(barracks.Built, 0.2f, 0.95f);
+        Assert.True(simulation.TakeSnapshot(0).Operation!.Structures.Single(structure => structure.Id == barracks.Id).IsDamaged);
+        for (var i = 0; i < 10; i++) Shell(simulation, barracks.Centre);
+        Assert.DoesNotContain(barracks, simulation.World.Operation.Structures);
+
+        for (var i = 0; i < 20; i++) Shell(simulation, home.Centre);
+        Assert.Contains(home, simulation.World.Operation.Structures);
+        Assert.Equal(-1, simulation.World.Operation.Winner);
+    }
+
+    [Fact]
     public void Whoever_tries_out_a_shell_sees_what_it_did()
     {
         var (simulation, house) = Meadow();
