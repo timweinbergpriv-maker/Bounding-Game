@@ -110,6 +110,10 @@ unter dem Namen des Auftrags, wie es läuft.
 Ein direkter Befehl (Gehen, Anhalten, Stürmen, Zurückziehen) nimmt einen Trupp aus seinem Auftrag heraus. Er kommt erst
 wieder dazu, wenn du ihn mit einem Rechtsklick auf die Raute zuteilst. Esc bricht das Zeichnen ab.
 
+Auf der Lagekarte stehen die Aufträge als Zeichen nach APP-6: die Front als Bogenlinie, deren Bögen zum Gegner zeigen, der
+gesicherte Bereich als Kreis mit S, das Angriffsziel als Kreis mit OBJ und einem Pfeil vom stürmenden Trupp. Wie es läuft, steht
+da, sobald die Maus auf der Raute liegt.
+
 ## Spielstände
 
 Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
@@ -143,6 +147,10 @@ oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern u
   Pioniere aus dem Hauptstützpunkt.
 - Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
   Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
+- Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
+  jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Vor einer gesperrten Straße wartet er.
+  Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
+  die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen.
 - Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
@@ -226,11 +234,11 @@ Hilfe braucht.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
-- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und auf der Karte und nimmt die Maus dafür entgegen. `MissionPlans.cs` fügt
+- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und nimmt für beide Ansichten die Maus entgegen. `map/MissionSigns.cs` zeichnet ihre Zeichen auf der Karte. `MissionPlans.cs` fügt
   Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
-- `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude und Nachschubwege im Gelände und auf der Lagekarte. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
+- `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude, Nachschubwege und Lastwagen im Gelände und auf der Lagekarte, `TruckView.cs` zeigt die Lastwagen. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).

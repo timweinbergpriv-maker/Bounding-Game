@@ -115,6 +115,11 @@
   "spoken": "Mit Eigenständigkeit bestimmst du, wie viel der Truppführer selbst entscheidet. Bei Normal sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei Gering tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter Befehle ein."
  },
  {
+  "name": "tutorial_order_card/keep",
+  "shown": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit {key:order_card} oder mit dem Knopf „Befehlskarte“ unten.",
+  "spoken": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit der Taste, die hier steht, oder mit dem Knopf Befehlskarte unten."
+ },
+ {
   "name": "tutorial_order_card/deeds",
   "shown": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
   "spoken": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
@@ -223,6 +228,31 @@
   "name": "tutorial_wounded/won",
   "shown": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht.",
   "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht."
+ },
+ {
+  "name": "tutorial_missions/mission_line",
+  "shown": "Du musst nicht jeden Trupp einzeln führen. Zeichne einen Auftrag ins Gelände, dann kümmern sich alle freien Trupps in der Nähe von selbst darum. Drück {key:mission_line} und zieh mit gedrückter Maustaste eine Linie vom einen Ring zum anderen.",
+  "spoken": "Du musst nicht jeden Trupp einzeln führen. Zeichne einen Auftrag ins Gelände, dann kümmern sich alle freien Trupps in der Nähe von selbst darum. Drück die Taste, die hier steht, und zieh mit gedrückter Maustaste eine Linie vom einen Ring zum anderen."
+ },
+ {
+  "name": "tutorial_missions/mission_card",
+  "shown": "Jeder Auftrag hat eine Raute. Klick sie an, dann kannst du ihn verschieben, neu zeichnen, wenden oder löschen. Lösch die Linie jetzt, damit deine Trupps wieder frei sind.",
+  "spoken": "Jeder Auftrag hat eine Raute. Klick sie an, dann kannst du ihn verschieben, neu zeichnen, wenden oder löschen. Lösche jetzt die Linie, damit deine Trupps wieder frei sind."
+ },
+ {
+  "name": "tutorial_missions/mission_attack",
+  "shown": "Am Hof sitzt ein Gegner. Drück {key:mission_attack} und klick auf den Ring. Deine Trupps teilen sich selbst auf: Wer ein Maschinengewehr hat, gibt Feuerschutz, die anderen gehen vor.",
+  "spoken": "Am Hof sitzt ein Gegner. Drück die Taste, die hier steht, und klick auf den Ring. Deine Trupps teilen sich selbst auf: Wer ein Maschinengewehr hat, gibt Feuerschutz, die anderen gehen vor."
+ },
+ {
+  "name": "tutorial_missions/mission_more",
+  "shown": "Ein direkter Befehl geht immer vor: Der Trupp gehört dann wieder dir allein. Mit einem Rechtsklick auf die Raute teilst du ausgewählte Trupps wieder zu. Mit {key:mission_area} sicherst du einen Bereich rundum, zum Beispiel den Hof. Aufträge kannst du auch in der Pause und auf der Karte zeichnen.",
+  "spoken": "Ein direkter Befehl geht immer vor: Der Trupp gehört dann wieder dir allein. Mit einem Rechtsklick auf die Raute teilst du ausgewählte Trupps wieder zu. Mit der Taste, die hier steht, sicherst du einen Bereich rundum, zum Beispiel den Hof. Aufträge kannst du auch in der Pause und auf der Karte zeichnen."
+ },
+ {
+  "name": "tutorial_missions/won",
+  "shown": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit.",
+  "spoken": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit."
  },
  {
   "name": "tutorial_battle/briefing",
