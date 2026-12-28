@@ -395,6 +395,41 @@
   "spoken": "Jetzt kennst du Drohnen und was gegen sie hilft. Lass deine Leute nie lange im Freien stehen, wenn es über ihnen surrt."
  },
  {
+  "name": "tutorial_heavy/rocket",
+  "shown": "Im Haus gegenüber sitzt ein Maschinengewehr. Alfa hat eine Panzerfaust, und deren Raketen gehen durch die Wand. Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte {key:bombard}.",
+  "spoken": "Im Haus gegenüber sitzt ein Maschinengewehr. Alfa hat eine Panzerfaust, und deren Raketen gehen durch die Wand. Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_heavy/rockets_left",
+  "shown": "Der Trupp hat nur vier Raketen. Ohne Befehl hebt er sie für Gegner in Häusern, Maschinengewehre und Lastwagen auf. In die Nähe eigener Leute schießt er nie.",
+  "spoken": "Der Trupp hat nur vier Raketen. Ohne Befehl hebt er sie für Gegner in Häusern, Maschinengewehre und Lastwagen auf. In die Nähe eigener Leute schießt er nie."
+ },
+ {
+  "name": "tutorial_heavy/mortar",
+  "shown": "Hinter dem Haus sitzen noch mehr Gegner. Dorthin kommt keine Rakete, aber Bravos Mörser schießt über alles hinweg. Wähl Bravo aus und lass den Trupp die Stelle am Ring beschießen, wieder mit {key:bombard}.",
+  "spoken": "Hinter dem Haus sitzen noch mehr Gegner. Dorthin kommt keine Rakete, aber Bravos Mörser schießt über alles hinweg. Wähl Bravo aus und lass den Trupp die Stelle am Ring beschießen, wieder mit der Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_heavy/watch",
+  "shown": "Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Ohne Befehl schießt der Mörser auf Gegner, die andere über Funk melden. Lass ihn weit hinten stehen: Auf kurze Entfernung kann er nicht schießen.",
+  "spoken": "Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Ohne Befehl schießt der Mörser auf Gegner, die andere über Funk melden. Lass ihn weit hinten stehen: Auf kurze Entfernung kann er nicht schießen."
+ },
+ {
+  "name": "tutorial_heavy/marksmen",
+  "shown": "Charlie sind Scharfschützen, ein Schütze und ein Beobachter. Wenn sie sich nicht bewegen, sehen sie viel weiter als andere und melden dir, was sie finden. Such ihnen einen Platz mit weiter Sicht und halt den Gegner von ihnen fern.",
+  "spoken": "Charlie sind Scharfschützen, ein Schütze und ein Beobachter. Wenn sie sich nicht bewegen, sehen sie viel weiter als andere und melden dir, was sie finden. Such ihnen einen Platz mit weiter Sicht und halt den Gegner von ihnen fern."
+ },
+ {
+  "name": "tutorial_heavy/refill",
+  "shown": "In einer Operation kommen Panzerabwehr und Mörser aus der Waffenkammer, Scharfschützen aus der Baracke. Neue Raketen und Granaten gibt es gegen Nachschub am Stützpunkt und in deinen Orten.",
+  "spoken": "In einer Operation kommen Panzerabwehr und Mörser aus der Waffenkammer, Scharfschützen aus der Baracke. Neue Raketen und Granaten gibt es gegen Nachschub am Stützpunkt und in deinen Orten."
+ },
+ {
+  "name": "tutorial_heavy/won",
+  "shown": "Raketen gegen Häuser und Maschinengewehre, der Mörser gegen alles, was sich dahinter versteckt. Damit kommst du auch an Gegner, die sich eingegraben haben.",
+  "spoken": "Raketen gegen Häuser und Maschinengewehre, der Mörser gegen alles, was sich dahinter versteckt. Damit kommst du auch an Gegner, die sich eingegraben haben."
+ },
+ {
   "name": "lost",
   "shown": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal.",
   "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."
