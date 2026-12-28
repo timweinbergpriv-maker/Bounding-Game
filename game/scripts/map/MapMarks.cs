@@ -10,7 +10,11 @@ namespace Bounding.Game;
 /// <summary>Everything on the map that is not land: grid, shots, ways, orders and one sign for every squad. Single men and smoke are not shown.</summary>
 public partial class MapMarks(IGameSession session, ArmyView army, Situation situation) : Control
 {
-    private const float SquadHeight = 24;
+    /// <summary>The height of a squad's sign from far and from close by, and the pixels for one metre at which it has them.</summary>
+    private const float SmallSign = 11;
+    private const float LargeSign = 21;
+    private const float SmallUpTo = 1;
+    private const float LargeFrom = 16;
 
     /// <summary>From so many pixels for one metre there is room to write what every squad is doing.</summary>
     private const float ScaleForNotes = 8;
@@ -35,6 +39,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
 
     /// <summary>Where the men of the order that is being given will stand and look.</summary>
     public IReadOnlyList<(SimVector Place, float Facing)> Preview { get; set; } = [];
+
+    private float SignHeight => Mathf.Lerp(SmallSign, LargeSign,
+        Mathf.Clamp(Mathf.Log(_scale / SmallUpTo) / Mathf.Log(LargeFrom / SmallUpTo), 0, 1));
 
     /// <summary>What an operation shows on the map. It then also draws the flags of the sites.</summary>
     public OperationMarks? Operation { get; set; }
@@ -88,7 +95,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         }
         // A squad that stays where it is has its plan at its sign.
         var staying = plans.Where(plan => plan.Notes.All(note => note.IsBesideSquad)).ToDictionary(plan => plan.SquadId, plan => plan.Notes.FirstOrDefault()?.Text);
-        _stack.Draw(this, signs.Select(sign => (WithPlan(sign), OnScreen(sign.Place))), army.Selected, SquadHeight, isOnPaper: true, _seconds,
+        _stack.Draw(this, signs.Select(sign => (WithPlan(sign), OnScreen(sign.Place))), army.Selected, SignHeight, isOnPaper: true, _seconds,
             hasAllNotes: _scale >= ScaleForNotes);
         DrawScale();
 

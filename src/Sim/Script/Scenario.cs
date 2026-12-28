@@ -21,6 +21,12 @@ public sealed record Scenario(
     /// <summary>What the player reads at the end.</summary>
     public string WhenWon { get; init; } = "";
 
+    /// <summary>What goes on beside the steps, such as an enemy who comes at his time. Called again and again, so it has to note what it has done.</summary>
+    public Action<Stage>? Meanwhile { get; init; }
+
+    /// <summary>Set when this is a mission of the campaign.</summary>
+    public Mission? Mission { get; init; }
+
     public int IndexOf(string step)
     {
         for (var i = 0; i < Steps.Count; i++)
@@ -61,6 +67,12 @@ public sealed record Step(string Id, string Text, params Goal[] Goals)
 
     /// <summary>The step that follows, to branch. Without it, or when it returns null, it is the next one in the list.</summary>
     public Func<Stage, string?>? Next { get; init; }
+
+    /// <summary>
+    /// When the step ends, if not simply with its goals. The goals then only tell the player how he is
+    /// doing, and one that fails does not lose the match.
+    /// </summary>
+    public Func<Stage, bool>? Ends { get; init; }
 }
 
 /// <summary>Something the player is to reach. Once met it stays met.</summary>
@@ -90,7 +102,7 @@ public enum ScreenPart : byte
 /// <summary>All scripted matches of the game, to find the one a saved match belongs to.</summary>
 public static class ScenarioCatalog
 {
-    public static IReadOnlyList<Scenario> All => Tutorial.Lessons;
+    public static IReadOnlyList<Scenario> All { get; } = [.. Tutorial.Lessons, .. Campaign.Missions];
 
     public static Scenario? Find(string id) => All.FirstOrDefault(scenario => scenario.Id == id);
 }
