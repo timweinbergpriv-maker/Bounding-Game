@@ -41,7 +41,7 @@ internal sealed class Casualties(World world, Squad squad)
             if (Rescuer(fit, victim) is not { } rescuer) return false;
 
             var safePlace = SafePlace(victim, rescuer, threats);
-            rescuer.Duty = new Duty(ActionKind.Rescue, () => new RescueAction(world, victim, safePlace), isDirect);
+            rescuer.Duty = new RescueDuty(world, victim, safePlace, isDirect);
             _rescues[victim.Id] = (rescuer, rescuer.Condition.Wound);
             world.Say(rescuer, "Ich hole ihn!");
             return true;
@@ -75,7 +75,7 @@ internal sealed class Casualties(World world, Squad squad)
             .Where(m => Vector2.Distance(m.Position, target) < Balance.Default.Smoke.ThrowRange)
             .MinBy(m => m.Condition.Suppression);
         if (thrower is null) return false;
-        thrower.Duty = new Duty(ActionKind.ThrowSmoke, () => new ThrowSmokeAction(world, target), isDirect);
+        thrower.Duty = new ThrowSmokeDuty(world, target, isDirect);
         thrower.Reconsider();
         _lastSmoke = world.Tick;
         return true;

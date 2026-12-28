@@ -245,7 +245,7 @@ public class SquadTests
 
         Assert.Contains("Rauch: zu weit!", calls);
         Assert.Contains("Niemand zu bergen!", calls);
-        Assert.Equal(["Rauch zu weit.", "Niemand zu bergen."], reports);
+        Assert.Equal(["Rauch nicht möglich, zu weit.", "Niemand zu bergen."], reports);
         Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, e => e is CallEvent);
     }
 

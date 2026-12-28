@@ -19,6 +19,7 @@ internal sealed class World
     }
 
     public GameMap Map { get; }
+    [field: NotSaved]
     public CoverMap Cover { get; }
     public Places Places { get; }
     public Navigation Navigation { get; }
@@ -26,6 +27,7 @@ internal sealed class World
     public Detours Detours { get; }
     public Combat Combat { get; }
     public Smoke Smoke { get; }
+    [field: NotSaved]
     public Exposure Exposure { get; }
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];

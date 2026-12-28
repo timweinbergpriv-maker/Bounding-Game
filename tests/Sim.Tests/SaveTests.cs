@@ -1,0 +1,182 @@
+using System.Numerics;
+using System.Text.Json;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>A loaded match has to go on exactly as the original one would have.</summary>
+public class SaveTests
+{
+    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+
+    private static byte[] Save(LocalSession session)
+    {
+        using var file = new MemoryStream();
+        session.Save(file, "Test", new DateTime(2026, 12, 28, 14, 5, 0), "Kamera");
+        return file.ToArray();
+    }
+
+    private static LocalSession Load(byte[] file) => LocalSession.Load(new MemoryStream(file)).Session;
+
+    private static void Run(LocalSession session, int ticks)
+    {
+        for (var i = 0; i < ticks; i++) session.Advance(Simulation.TickSeconds);
+    }
+
+    private static string Describe(Snapshot snapshot) =>
+        JsonSerializer.Serialize(snapshot with { Events = [] }, Json) + JsonSerializer.Serialize(snapshot.Events.Cast<object>(), Json);
+
+    /// <summary>Everyone meets in the village, with direct orders of all kinds in between.</summary>
+    private static (LocalSession Session, Simulation Simulation) Battle(uint seed)
+    {
+        var simulation = VillageMatch.Create(seed);
+        var session = new LocalSession(simulation, 0, new GarrisonBot(1, simulation.Map));
+        int[] own = [.. simulation.Squads.Where(squad => squad.Player == 0).Select(squad => squad.Id)];
+        session.Send(new MoveCommand(own, new Order(new(100, 100), 0, Formation.Line, Approach.Fast)));
+        return (session, simulation);
+    }
+
+    private static void Order(LocalSession session, Simulation simulation, int step)
+    {
+        var squad = simulation.Squads.Where(s => s.Player == 0).ElementAt(step % 11);
+        var deed = (Deed)(step % Enum.GetValues<Deed>().Length);
+        session.Send(new ActCommand([squad.Id], deed, squad.Centre + new Vector2(25, step % 7)));
+    }
+
+    [Fact]
+    public void Everything_a_match_consists_of_can_be_saved() =>
+        Assert.True(StateSchema.Match.Problems.Count == 0, string.Join('\n', StateSchema.Match.Problems));
+
+    [Fact]
+    public void A_loaded_match_goes_on_like_the_original()
+    {
+        // Between them the saves catch every action and drill in the middle of what it does.
+        var kinds = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        Parallel.For(1, 5, seed =>
+        {
+            var (original, simulation) = Battle((uint)seed);
+            for (var step = 0; step < 24; step++)
+            {
+                Run(original, 137);
+                Order(original, simulation, step + seed);
+                foreach (var soldier in simulation.Soldiers) if (soldier.Action is { } action) kinds[action.GetType().Name] = true;
+                foreach (var soldier in simulation.Soldiers) if (soldier.Duty is { } duty) kinds[duty.GetType().Name] = true;
+
+                var file = Save(original);
+                var loaded = Load(file);
+                Assert.Equal(Describe(original.Current), Describe(loaded.Current));
+                // Written again, not a single value may differ.
+                Assert.True(file.AsSpan().SequenceEqual(Save(loaded)), $"Seed {seed}, tick {original.Current.Tick}");
+
+                // The original goes on from its own memory, so both take the same way only if nothing is missing.
+                for (var tick = 0; tick < 60; tick++)
+                {
+                    Run(original, 1);
+                    Run(loaded, 1);
+                    Assert.True(Describe(original.Current) == Describe(loaded.Current),
+                        $"Seed {seed}: different {tick + 1} ticks after the save at tick {original.Current.Tick - tick - 1}.");
+                }
+            }
+        });
+        var expected = typeof(Simulation).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
+        Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    [Fact]
+    public void A_match_loaded_early_ends_the_same_way()
+    {
+        var (original, _) = Battle(3);
+        Run(original, 400);
+        var loaded = Load(Save(original));
+        Run(original, 3000);
+        Run(loaded, 3000);
+        Assert.Equal(Describe(original.Current), Describe(loaded.Current));
+    }
+
+    [Fact]
+    public void Commands_planned_during_a_pause_are_carried_out_after_loading()
+    {
+        var simulation = new Simulation(new GameMap(120, 40), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(20, 20), 0);
+        var session = new LocalSession(simulation, 0);
+        session.Send(new MoveCommand([squad.Id], new Order(new(60, 20))));
+
+        var loaded = Load(Save(session));
+        Run(loaded, 60 * Simulation.TicksPerSecond);
+
+        var men = loaded.Current.Soldiers;
+        Assert.True(Vector2.Distance(men.Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men.Length, new(60, 20)) < 5);
+        Assert.Equal(20, simulation.Squads[0].Centre.X, 3f);
+    }
+
+    [Fact]
+    public void Changes_to_the_map_are_kept()
+    {
+        var simulation = new Simulation(new GameMap(60, 40), 1);
+        simulation.AddSquad(0, SquadType.Rifle, new(20, 20), 0);
+        var session = new LocalSession(simulation, 0);
+        Run(session, 10);
+        simulation.Map.AddBuilding(new Building(30, 10, 5, 6, 4));
+        simulation.Map.SetVertexHeight(40, 20, -1.5f);
+
+        var map = Load(Save(session)).Map;
+        Assert.Equal(simulation.Map.Buildings, map.Buildings);
+        Assert.False(map.IsPassable(32, 12));
+        Assert.Equal(-1.5f, map.VertexHeight(40, 20));
+        Assert.Equal(simulation.Map.TopOf(32, 12), map.TopOf(32, 12));
+    }
+
+    [Fact]
+    public void The_head_tells_what_the_file_holds()
+    {
+        var (session, _) = Battle(1);
+        Run(session, 20);
+        var info = LocalSession.ReadInfo(new MemoryStream(Save(session)));
+        Assert.Equal(new SaveInfo("Test", new DateTime(2026, 12, 28, 14, 5, 0), 20, session.Current.Soldiers.Length, session.Current.Soldiers.Length, "Kamera"), info);
+    }
+
+    [Fact]
+    public void Broken_files_are_refused()
+    {
+        var file = Save(Battle(1).Session);
+        foreach (var length in new[] { 0, 5, 30, file.Length / 2, file.Length - 100 })
+            Assert.Equal(SaveProblem.Damaged, Assert.Throws<SaveException>(() => Load(file[..length])).Problem);
+
+        var changed = file.ToArray();
+        changed[^200] ^= 0x10;
+        Assert.Equal(SaveProblem.Damaged, Assert.Throws<SaveException>(() => Load(changed)).Problem);
+    }
+
+    [Fact]
+    public void Files_from_another_version_are_recognised()
+    {
+        var file = Save(Battle(1).Session);
+        // The fingerprint follows the magic word, the format and its own length.
+        file[8 + 4 + 1] ^= 1;
+        Assert.False(LocalSession.ReadInfo(new MemoryStream(file)).IsLoadable);
+        Assert.Equal(SaveProblem.OtherVersion, Assert.Throws<SaveException>(() => Load(file)).Problem);
+    }
+
+    [Fact]
+    public void Fields_that_cannot_be_saved_are_found_and_named()
+    {
+        var problem = Assert.Single(new StateSchema(typeof(Forgetful)).Problems);
+        Assert.Contains("Forgetful._whatNext", problem);
+        Assert.NotEqual(new StateSchema(typeof(Forgetful)).Fingerprint, new StateSchema(typeof(Mindful)).Fingerprint);
+    }
+
+#pragma warning disable CS0169, CS0649 // Only the declarations matter.
+    private sealed class Forgetful
+    {
+        private Func<int>? _whatNext;
+        private List<int>? _fine;
+        [NotSaved] private Action? _leftOut;
+    }
+
+    private sealed class Mindful
+    {
+        private List<int>? _fine;
+    }
+#pragma warning restore CS0169, CS0649
+}

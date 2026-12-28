@@ -8,6 +8,7 @@ public partial class TitleScreen : Control
     public const string Scene = "res://scenes/Title.tscn";
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
     public override void _Ready()
@@ -31,8 +32,10 @@ public partial class TitleScreen : Control
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
         var battle = Entry("Gefecht", () => GetTree().ChangeSceneToFile(Main.Scene));
+        _load = Entry("Spiel laden", OpenSaves);
         _settings = Entry("Einstellungen", OpenSettings);
         menu.AddChild(battle);
+        menu.AddChild(_load);
         menu.AddChild(Entry("Mehrspieler", null));
         menu.AddChild(Entry("Übungsplatz", null));
         menu.AddChild(Entry("Aufzeichnungen", null));
@@ -52,6 +55,19 @@ public partial class TitleScreen : Control
 
     private static MenuEntry Entry(string text, System.Action? pressed) =>
         new(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed);
+
+    private void OpenSaves()
+    {
+        _front.Hide();
+        SavesScreen screen = null!;
+        screen = SavesScreen.ToLoad(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _load.GrabFocus();
+        });
+        AddChild(screen);
+    }
 
     private void OpenSettings()
     {

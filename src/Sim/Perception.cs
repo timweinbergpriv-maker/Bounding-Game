@@ -167,7 +167,7 @@ internal sealed class Perception(World world)
         if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
         _lastShout[caller.Squad.Id] = world.Tick;
         world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
-        world.Report(caller.Squad, contact.Kind == ContactKind.MachineGun ? "Feindkontakt. MG." : "Feindkontakt.");
+        world.Report(caller.Squad, contact.Kind == ContactKind.MachineGun ? "Feindliches MG." : "Feindkontakt.");
     }
 
     /// <summary>Passes a contact on: by voice, by hand signal and, for leaders, by radio.</summary>

@@ -166,7 +166,8 @@ internal sealed class Combat(World world)
         victim.Condition.Hit(part, victim.Random);
         Shock(victim);
         // When the leader falls, his successor reports it as soon as he has taken over.
-        if (wasFit && !wasLeader && !victim.Condition.IsConscious) world.Report(victim.Squad, "Ein Mann ausgefallen.");
+        if (wasFit && !wasLeader && !victim.Condition.IsConscious)
+            world.Report(victim.Squad, victim.Condition.IsAlive ? "Ein Mann verwundet." : "Ein Mann gefallen.");
     }
 
     private static float Normal(RandomStream random)

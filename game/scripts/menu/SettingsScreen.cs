@@ -24,7 +24,7 @@ public partial class SettingsScreen(Action close) : Control
         ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
         ("Anhalten und Befehle planen", "Leertaste"),
         ("Funk stumm schalten", "M"),
-        ("Menü", "Esc"),
+        ("Menü, Speichern und Laden", "Esc"),
     ];
 
     private readonly VBoxContainer _tabs = new();
