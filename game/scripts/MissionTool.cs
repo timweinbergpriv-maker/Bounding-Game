@@ -47,6 +47,9 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     private BattleViews Views => views;
     private Hud Overlay => hud;
 
+    /// <summary>Where words about the missions stand on the screen, so that others keep clear of them.</summary>
+    public IReadOnlyList<Rect2> Labels => _sheet.Labels;
+
     public override void _Ready()
     {
         // Above the 3D view and the map, below the overlay with its lists and cards.
@@ -234,6 +237,8 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
         private static readonly Color Amber = new("ffcf70");
 
+        public List<Rect2> Labels { get; } = [];
+
         private bool IsMap => tool.Views.Share >= 0.5f;
         private Color Main => IsMap ? MenuStyle.Ink : MenuStyle.Light;
         private Color Edge => IsMap ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
@@ -241,6 +246,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
         public override void _Draw()
         {
+            Labels.Clear();
             var mouse = GetViewport().GetMousePosition();
             var hovered = tool.IsBusy ? null : tool.MissionAt(mouse);
             foreach (var mission in tool._missions)
@@ -381,6 +387,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
         {
             if (text.Length == 0) return;
             var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
+            Labels.Add(new Rect2(top.X - size.X / 2, top.Y, size));
             var baseline = new Vector2(top.X - size.X / 2, top.Y + font.GetAscent(FontSize));
             DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, FontSize, 6, new Color(Edge, strength * (IsMap ? 1 : 0.85f)));
             DrawString(font, baseline, text, HorizontalAlignment.Left, -1, FontSize, new Color(Main, strength));
