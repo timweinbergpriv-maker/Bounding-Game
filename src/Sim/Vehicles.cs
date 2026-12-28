@@ -362,6 +362,13 @@ internal sealed class Vehicles(World world)
         }
     }
 
+    /// <summary>True when a vehicle or a wreck would stop a bullet on its way.</summary>
+    internal bool IsInTheWay(Vector3 from, Vector3 to, Vehicle? except)
+    {
+        var reach = 1f;
+        return FirstInLine(from, to, ref reach, except) is not null;
+    }
+
     /// <summary>
     /// The first vehicle in the way from one point to another, and the share of the way to it.
     /// With a speed it is looked for where it will be when something that fast gets there.
@@ -379,6 +386,8 @@ internal sealed class Vehicles(World world)
             if (!Clip(a.X, b.X - a.X, half.X, ref enter, ref leave) || !Clip(a.Y, b.Y - a.Y, half.Y, ref enter, ref leave)) continue;
             var ground = world.Map.HeightAt(vehicle.Position);
             float atEntry = float.Lerp(from.Y, to.Y, enter) - ground, atExit = float.Lerp(from.Y, to.Y, leave) - ground;
+            // Whoever finds himself inside the hull, such as right after it was hit, still shoots out of it.
+            if (enter <= 0) continue;
             if (MathF.Min(atEntry, atExit) > vehicle.Values.Height || MathF.Max(atEntry, atExit) < 0) continue;
             (first, reach) = (vehicle, enter);
         }

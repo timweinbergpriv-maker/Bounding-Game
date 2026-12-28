@@ -45,6 +45,9 @@ internal sealed class Clearing(World world, Squad squad)
 
     public Building House => _house;
 
+    /// <summary>Why it failed, in the words of the squad's report.</summary>
+    public string Failure { get; private set; } = "";
+
     private float PhaseSeconds => (world.Tick - _phaseStart) * Simulation.TickSeconds;
 
     /// <summary>Starts at the outer door nearest to the team.</summary>
@@ -75,7 +78,7 @@ internal sealed class Clearing(World world, Squad squad)
         var able = _team.Where(IsAble).ToList();
         // Two men down stop a team of four; a whole squad takes one more before it gives up.
         var losses = _team.Count - able.Count;
-        if (losses >= Math.Min(LossesToGiveUp, _team.Count) && losses * 3 > _team.Count) return ClearingState.Failed;
+        if (losses >= Math.Min(LossesToGiveUp, _team.Count) && losses * 3 > _team.Count) return Fail("zu viele Ausfälle");
         var atDoor = able.Where(m => m.OrderedPlace is null || Vector2.Distance(m.Position, Centre(_door)) < 2.5f)
             .OrderBy(m => Vector2.Distance(m.Position, Centre(_door))).ToList();
 
@@ -83,7 +86,7 @@ internal sealed class Clearing(World world, Squad squad)
         {
             case Phase.Stack:
                 if (atDoor.Count < Math.Min(2, able.Count) && PhaseSeconds < LongestStackSeconds + _wayToDoor * SecondsForEachMetre) break;
-                if (atDoor.Count == 0) return ClearingState.Failed;
+                if (atDoor.Count == 0) return Fail("niemand kam bis an die Tür");
                 if (!ThrowIn(atDoor)) Enter(atDoor, able);
                 break;
             case Phase.Grenade:
@@ -96,10 +99,16 @@ internal sealed class Clearing(World world, Squad squad)
                 var seesEnemy = able.Any(m => m.Knowledge.Contacts.Any(c => c.IsVisible && world.Map.HouseAt(c.Position) == _house));
                 if (seesEnemy || inside.Count == 0) _lastEnemy = world.Tick;
                 if (inside.Count > 0 && world.Tick - _lastEnemy > World.Ticks(QuietSeconds)) return TakeNextRoom(inside[0]);
-                if (PhaseSeconds > LongestEntrySeconds) return ClearingState.Failed;
+                if (PhaseSeconds > LongestEntrySeconds) return Fail("kommen nicht hinein");
                 break;
         }
         return ClearingState.Running;
+    }
+
+    private ClearingState Fail(string reason)
+    {
+        Failure = reason;
+        return ClearingState.Failed;
     }
 
     private static bool IsAble(Soldier man) => man.Condition is { IsConscious: true, Wound: < Wound.Severe };
