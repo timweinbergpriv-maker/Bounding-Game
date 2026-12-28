@@ -42,6 +42,13 @@ public sealed record PerceptionValues(
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
     float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds);
 
+/// <summary>
+/// How well a soldier keeps track of an enemy he has lost sight of. Growth is in metres per
+/// second for an enemy last seen staying where he was; a shot from the remembered place brings
+/// the uncertainty back down to <see cref="ShotConfirmsWithin"/>.
+/// </summary>
+public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
+
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float Alone, float NearLeader,
     float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
@@ -78,6 +85,7 @@ public sealed record Balance(
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,
+    TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,
     StaminaValues Stamina,
