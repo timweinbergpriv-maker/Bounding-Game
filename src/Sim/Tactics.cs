@@ -28,6 +28,8 @@ internal sealed class Tactics(World world, Squad squad)
 {
     private const float ContactSeconds = 15;
     private const float StopWorkSeconds = 5;
+    /// <summary>How near to his piece of work a man has to stand to work on it, in metres.</summary>
+    internal const float WorkReach = 0.8f;
     private const float BoundMetres = 18;
     private const float ShortestTurnSeconds = 1;
     private const float LongestTurnSeconds = 7;
@@ -517,7 +519,8 @@ internal sealed class Tactics(World world, Squad squad)
                 return;
             case Drill.Build:
                 // Under fire the spades are dropped. What is dug so far stays, and the squad fights from where it is.
-                if (squad.IsUnderFire(StopWorkSeconds))
+                // Shots from before the order do not count: whoever gives it right after a fight means it.
+                if (squad.IsUnderFire(StopWorkSeconds) && squad.LastUnderFireTick >= _drillStart)
                 {
                     _work.Clear();
                     if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
@@ -528,6 +531,10 @@ internal sealed class Tactics(World world, Squad squad)
                 // Whoever lost his piece of work to a wound or a fight leaves it to the others.
                 foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
                 foreach (var man in fit.Where(m => IsAble(m) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null)) GiveWork(man);
+                // Whoever took cover on the way or was called off for something else goes back to his piece.
+                foreach (var man in fit.Where(m => IsAble(m) && m.OrderedPlace is null && _work.TryGetValue(m.Id, out var cell)
+                    && Vector2.Distance(m.Position, WorkPlace(cell)) > WorkReach))
+                    man.Receive(WorkPlace(_work[man.Id]), _workFacing);
                 return;
         }
 
