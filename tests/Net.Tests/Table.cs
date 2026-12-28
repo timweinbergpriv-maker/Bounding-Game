@@ -1,0 +1,89 @@
+using System.Numerics;
+using Bounding.Sim;
+
+namespace Bounding.Net.Tests;
+
+/// <summary>A host and its clients on a network inside the test, with a clock the test moves.</summary>
+internal sealed class Table : IDisposable
+{
+    public const double Frame = 1 / 60.0;
+
+    private readonly MemoryNetwork _network;
+    private readonly LineQuality _line;
+    private int _ends;
+
+    public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3)
+    {
+        _line = line ?? new LineQuality();
+        _network = new MemoryNetwork(packetSize);
+        Host = new HostSession(new MatchSetup(MatchSetup.Village, seed), Line(_network.Host), options: options);
+    }
+
+    public double Now { get; private set; }
+    public HostSession Host { get; }
+    public List<ClientSession> Clients { get; } = [];
+
+    /// <summary>What the host's simulation reports for a player at every tick so far, as it would arrive.</summary>
+    public Dictionary<int, Snapshot> Truth { get; } = [];
+
+    public int TruthFor { get; set; } = 1;
+
+    public ClientSession Join(ClientOptions? options = null)
+    {
+        var client = new ClientSession(Line(_network.Join()), options);
+        Clients.Add(client);
+        return client;
+    }
+
+    /// <summary>A bare end of the line, to say things no proper client would.</summary>
+    public ITransport JoinRaw() => _network.Join();
+
+    public void Run(double seconds, Action? eachFrame = null)
+    {
+        for (var until = Now + seconds; Now < until;)
+        {
+            Now += Frame;
+            Host.Advance(Frame);
+            if (!Truth.ContainsKey(Host.Simulation.Tick)) Truth[Host.Simulation.Tick] = AsSent(Host.Simulation.TakeSnapshot(TruthFor));
+            foreach (var client in Clients) client.Advance(Frame);
+            eachFrame?.Invoke();
+        }
+    }
+
+    /// <summary>Both sides run for the village centre and meet there.</summary>
+    public void StartBattle()
+    {
+        Host.Send(new MoveCommand(SquadsOf(0), new Order(new Vector2(92, 100), null, Formation.Line, Approach.Fast)));
+        Clients[0].Send(new MoveCommand(SquadsOf(1), new Order(new Vector2(108, 100), null, Formation.Line, Approach.Fast)));
+    }
+
+    public int[] SquadsOf(int player) => [.. Host.Simulation.Squads.Where(squad => squad.Player == player).Select(squad => squad.Id)];
+
+    public void Dispose()
+    {
+        foreach (var client in Clients) client.Dispose();
+        Host.Dispose();
+    }
+
+    /// <summary>A snapshot with its values rounded the way the wire rounds them.</summary>
+    public static Snapshot AsSent(Snapshot snapshot)
+    {
+        var texts = new TextTable();
+        var wire = WireForm.ToWire(snapshot, texts);
+        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
+        var events = new List<WireEvent>();
+        WireForm.ToWire(snapshot, events);
+        return WireForm.ToSnapshot(wire, events, texts);
+    }
+
+    public static void AssertSameState(Snapshot expected, Snapshot actual)
+    {
+        Assert.Equal(expected.Tick, actual.Tick);
+        Assert.Equal(expected.Soldiers, actual.Soldiers);
+        Assert.Equal(expected.Squads, actual.Squads);
+        Assert.Equal(expected.Suspicions, actual.Suspicions);
+    }
+
+    private ITransport Line(ITransport end) =>
+        _line.IsPerfect ? end : new LaggyTransport(end, _line, () => Now, seed: ++_ends);
+}

@@ -1,0 +1,277 @@
+using System.Numerics;
+using System.Reflection;
+using Bounding.Sim;
+
+namespace Bounding.Net.Tests;
+
+public class SnapshotCodecTests
+{
+    /// <summary>A snapshot in which no field has the value it would have by default.</summary>
+    private static Snapshot Colourful() => new(
+        Tick: 4711,
+        Soldiers:
+        [
+            new SoldierState(3, 1, 1, WeaponType.MachineGun, new Vector2(120.5f, 33.25f), -2.5f, Stance.Kneeling, 1.25f,
+                Activity.Running, Wound.Light,
+                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder")),
+            new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
+                Activity.Climbing, Wound.Severe, null),
+        ],
+        Squads:
+        [
+            new SquadState(1, 1, SquadType.MachineGun, Formation.Column, "Niedergehalten"),
+            new SquadState(7, 0, SquadType.Engineer, Formation.Line, null),
+        ],
+        Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
+        Events:
+        [
+            new ShotEvent(3, WeaponType.MachineGun, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(-12.5f, -1.5f, 240), true),
+            new ShotEvent(-1, WeaponType.Rifle, new Vector3(1, 2, 3), new Vector3(4, 5, 6), false),
+            new CasualtyEvent(40, Wound.Critical),
+        ]);
+
+    private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
+    {
+        texts ??= new TextTable();
+        var wire = WireForm.ToWire(snapshot, texts);
+        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
+        var events = new List<WireEvent>();
+        WireForm.ToWire(snapshot, events);
+        return (wire, events, texts);
+    }
+
+    private static (WireSnapshot Wire, List<WireEvent> Events, int Size) Trip(WireSnapshot wire, WireSnapshot? baseline, List<WireEvent> events)
+    {
+        var writer = new ByteWriter();
+        SnapshotCodec.Write(writer, wire, baseline, events);
+        Assert.Equal((wire.Tick, baseline?.Tick ?? -1), SnapshotCodec.Peek(writer.Written));
+        var read = new List<WireEvent>();
+        return (SnapshotCodec.Read(writer.Written, baseline, read), read, writer.Length);
+    }
+
+    private static void AssertSame(WireSnapshot expected, WireSnapshot actual)
+    {
+        Assert.Equal(expected.Tick, actual.Tick);
+        Assert.Equal(expected.Soldiers, actual.Soldiers);
+        Assert.Equal(expected.Squads, actual.Squads);
+        Assert.Equal(expected.Suspicions, actual.Suspicions);
+    }
+
+    [Fact]
+    public void A_whole_snapshot_survives_the_trip()
+    {
+        var original = Colourful();
+        var (wire, events, texts) = Wire(original);
+        var (read, readEvents, _) = Trip(wire, null, events);
+        AssertSame(wire, read);
+        Assert.Equal(events, readEvents);
+
+        // Nothing was rounded here, because every value lies on a step of the wire.
+        var arrived = WireForm.ToSnapshot(read, readEvents, texts);
+        Assert.Equal(original.Tick, arrived.Tick);
+        Assert.Equal(original.Squads, arrived.Squads);
+        Assert.Equal(original.Suspicions, arrived.Suspicions);
+        Assert.Equal(original.Events, arrived.Events);
+        foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
+        {
+            Assert.Equal(expected with { Facing = 0 }, actual with { Facing = 0 });
+            Assert.Equal(expected.Facing, actual.Facing, 0.0002f);
+        }
+    }
+
+    [Fact]
+    public void Values_are_rounded_to_what_the_view_cannot_tell_apart()
+    {
+        var soldier = Colourful().Soldiers[0] with { Position = new Vector2(17.123f, 199.987f), Facing = 10, Height = 1.777f };
+        var (wire, events, texts) = Wire(Colourful() with { Soldiers = [soldier] });
+        var arrived = WireForm.ToSnapshot(wire, events, texts).Soldiers[0];
+        Assert.True(Vector2.Distance(soldier.Position, arrived.Position) < 0.012f);
+        Assert.Equal(1.78f, arrived.Height, 0.001f);
+        // Angles come back between -π and π, whatever turn they had.
+        Assert.Equal(10 - MathF.Tau * 2, arrived.Facing, 0.0002f);
+    }
+
+    [Fact]
+    public void Values_out_of_range_are_cut_off_and_do_no_harm()
+    {
+        var soldier = Colourful().Soldiers[0] with { Position = new Vector2(-5, float.NaN), Height = 99, Facing = float.PositiveInfinity };
+        var (wire, events, texts) = Wire(Colourful() with { Soldiers = [soldier] });
+        var arrived = WireForm.ToSnapshot(Trip(wire, null, events).Wire, events, texts).Soldiers[0];
+        Assert.Equal(Vector2.Zero, arrived.Position);
+        Assert.Equal(2.55f, arrived.Height);
+        Assert.True(float.IsFinite(arrived.Facing));
+    }
+
+    [Fact]
+    public void A_snapshot_survives_as_the_difference_to_any_earlier_one()
+    {
+        var simulation = VillageMatch.Create(5);
+        int[] west = [.. simulation.Squads.Where(squad => squad.Player == 0).Select(squad => squad.Id)];
+        int[] east = [.. simulation.Squads.Where(squad => squad.Player == 1).Select(squad => squad.Id)];
+        simulation.Submit(0, new MoveCommand(west, new Order(new Vector2(92, 100), null, Formation.Line, Approach.Fast)));
+        simulation.Submit(1, new MoveCommand(east, new Order(new Vector2(108, 100), null, Formation.Line, Approach.Fast)));
+
+        var texts = new TextTable();
+        var history = new List<WireSnapshot>();
+        var random = new Random(1);
+        int whole = 0, wholes = 0, differences = 0, enemiesSeen = 0;
+        for (var tick = 0; tick < 70 * Simulation.TicksPerSecond; tick++)
+        {
+            simulation.Step();
+            var snapshot = simulation.TakeSnapshot(1);
+            var (wire, events, _) = Wire(snapshot, texts);
+            enemiesSeen = Math.Max(enemiesSeen, snapshot.Soldiers.Count(soldier => soldier.Player == 0));
+            // Against the one before, against an old one, and now and then against none.
+            WireSnapshot?[] baselines = [history.LastOrDefault(), history.Count > 0 ? history[random.Next(history.Count)] : null, null];
+            foreach (var baseline in tick % 100 == 0 ? baselines : baselines[..2])
+            {
+                var (read, readEvents, size) = Trip(wire, baseline, events);
+                AssertSame(wire, read);
+                Assert.Equal(events, readEvents);
+                if (baseline is null) (whole, wholes) = (whole + size, wholes + 1);
+                else differences += size;
+            }
+            history.Add(wire);
+            if (history.Count > 64) history.RemoveAt(0);
+        }
+        Assert.True(enemiesSeen > 5, "The armies never met, so the test saw no enemy come and go.");
+        var (averageWhole, averageDifference) = (whole / wholes, differences / (2 * 70 * Simulation.TicksPerSecond));
+        Assert.True(averageDifference * 3 < averageWhole, $"A difference took {averageDifference} bytes on average, a whole snapshot {averageWhole}.");
+    }
+
+    [Fact]
+    public void An_army_that_stands_still_costs_a_few_bytes()
+    {
+        var simulation = VillageMatch.Create(5);
+        var texts = new TextTable();
+        // Let the men settle: lie down, look around.
+        for (var i = 0; i < 400; i++) simulation.Step();
+        var before = Wire(simulation.TakeSnapshot(0), texts).Wire;
+        simulation.Step();
+        var (now, events, _) = Wire(simulation.TakeSnapshot(0), texts);
+        var whole = Trip(now, null, events).Size;
+        var difference = Trip(now, before, events).Size;
+        Assert.True(whole > 1000, $"A whole snapshot took {whole} bytes.");
+        Assert.True(difference < 80, $"The difference took {difference} bytes.");
+    }
+
+    [Fact]
+    public void An_enemy_out_of_sight_leaves_nothing_behind_in_the_bytes()
+    {
+        // The reporter leaves him out; here it is the bytes that must not remember him.
+        var seen = Colourful();
+        var gone = seen with { Tick = seen.Tick + 1, Soldiers = [seen.Soldiers[0]], Squads = [seen.Squads[0]], Suspicions = [], Events = [] };
+        var texts = new TextTable();
+        var before = Wire(seen, texts).Wire;
+        var (now, events, _) = Wire(gone, texts);
+        var (read, _, size) = Trip(now, before, events);
+        Assert.Equal([3], read.Soldiers.Select(soldier => soldier.Id));
+        Assert.Equal([1], read.Squads.Select(squad => squad.Id));
+        Assert.True(size <= 12, $"Removing one soldier and one squad took {size} bytes.");
+    }
+
+    [Fact]
+    public void Garbage_is_refused_and_never_crashes_the_reader()
+    {
+        var (wire, events, _) = Wire(Colourful());
+        var writer = new ByteWriter();
+        SnapshotCodec.Write(writer, wire, null, events);
+        var good = writer.Written.ToArray();
+        var random = new Random(7);
+        var refused = 0;
+        for (var round = 0; round < 20000; round++)
+        {
+            var bytes = (round % 3) switch
+            {
+                0 => good[..random.Next(good.Length)],
+                1 => Mutated(good, random),
+                _ => Noise(random),
+            };
+            try
+            {
+                SnapshotCodec.Read(bytes, null, []);
+            }
+            catch (WireException)
+            {
+                refused++;
+            }
+        }
+        Assert.True(refused > 10000);
+
+        static byte[] Mutated(byte[] good, Random random)
+        {
+            var bytes = good.ToArray();
+            for (var i = random.Next(1, 4); i > 0; i--) bytes[random.Next(bytes.Length)] = (byte)random.Next(256);
+            return bytes;
+        }
+
+        static byte[] Noise(Random random)
+        {
+            var bytes = new byte[random.Next(200)];
+            random.NextBytes(bytes);
+            return bytes;
+        }
+    }
+
+    [Fact]
+    public void A_snapshot_on_the_wrong_baseline_is_refused()
+    {
+        var (wire, events, _) = Wire(Colourful());
+        var writer = new ByteWriter();
+        SnapshotCodec.Write(writer, wire with { Tick = wire.Tick + 2 }, wire, []);
+        var bytes = writer.Written.ToArray();
+        Assert.Throws<WireException>(() => SnapshotCodec.Read(bytes, null, []));
+        Assert.Throws<WireException>(() => SnapshotCodec.Read(bytes, wire with { Tick = wire.Tick + 1 }, []));
+    }
+
+    /// <summary>
+    /// The simulation is changed by others while this module stands still. This test fails as
+    /// soon as the snapshot carries something the wire form does not know, instead of the
+    /// client silently never seeing it.
+    /// </summary>
+    [Fact]
+    public void The_wire_form_knows_every_field_of_the_snapshot()
+    {
+        var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
+            + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Events");
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
+        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing");
+        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Trouble");
+        AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");
+        AssertFields<ShotEvent>(hint, "SoldierId", "Weapon", "From", "To", "HitSomeone");
+        AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
+
+        static void AssertFields<T>(string hint, params string[] expected)
+        {
+            var actual = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(property => property.Name != "EqualityContract").Select(property => property.Name);
+            Assert.True(expected.Order().SequenceEqual(actual.Order()), typeof(T).Name + hint);
+        }
+    }
+
+    [Fact]
+    public void Every_kind_of_event_can_travel()
+    {
+        var kinds = typeof(SimEvent).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(SimEvent)) && !type.IsAbstract);
+        Assert.Equal(WireForm.KnownEvents.OrderBy(type => type.Name), kinds.OrderBy(type => type.Name));
+    }
+
+    [Theory]
+    [InlineData(typeof(WeaponType))]
+    [InlineData(typeof(Stance))]
+    [InlineData(typeof(Activity))]
+    [InlineData(typeof(Wound))]
+    [InlineData(typeof(Pressure))]
+    [InlineData(typeof(Spirit))]
+    [InlineData(typeof(SquadType))]
+    [InlineData(typeof(Formation))]
+    [InlineData(typeof(ContactKind))]
+    public void Enums_count_up_from_zero_without_gaps(Type type)
+    {
+        // The wire form checks received values against the number of names.
+        var values = Enum.GetValues(type).Cast<object>().Select(Convert.ToInt32).ToArray();
+        Assert.Equal(Enumerable.Range(0, values.Length), values);
+        Assert.True(values.Length <= 256);
+    }
+}

@@ -1,0 +1,335 @@
+namespace Bounding.Net;
+
+/// <summary>
+/// Turns a snapshot into bytes and back. A snapshot is described by what differs from an
+/// earlier one that the receiver is known to have (the baseline): a soldier who stands still
+/// costs nothing, one who walks costs a few bytes. Without a baseline everything is sent.
+/// </summary>
+internal static class SnapshotCodec
+{
+    public const int MostSoldiers = 4096;
+    public const int MostSquads = 1024;
+    public const int MostSuspicions = 4096;
+    public const int MostEvents = 8192;
+    private const int HighestNumber = 1 << 20;
+
+    [Flags]
+    private enum SoldierPart : uint
+    {
+        Identity = 1,
+        Place = 2,
+        Facing = 4,
+        Posture = 8,
+        Wound = 16,
+        Destination = 32,
+        Mood = 64,
+        Stamina = 128,
+        Ammunition = 256,
+        Doing = 512,
+        All = 1023,
+    }
+
+    [Flags]
+    private enum SquadPart : uint
+    {
+        Identity = 1,
+        Formation = 2,
+        Trouble = 4,
+        All = 7,
+    }
+
+    /// <summary>Events must be those up to the tick of the snapshot, oldest first.</summary>
+    public static void Write(ByteWriter writer, WireSnapshot snapshot, WireSnapshot? baseline, IReadOnlyList<WireEvent> events)
+    {
+        if (baseline is not null && baseline.Tick >= snapshot.Tick) throw new ArgumentException("A baseline must be older.");
+        writer.UInt(snapshot.Tick);
+        // The baseline as the number of ticks it lies back, 0 for none.
+        writer.UInt(baseline is null ? 0 : snapshot.Tick - baseline.Tick);
+        WriteChanges(writer, snapshot.Soldiers, baseline?.Soldiers ?? [], soldier => soldier.Id, WriteSoldier);
+        WriteChanges(writer, snapshot.Squads, baseline?.Squads ?? [], squad => squad.Id, WriteSquad);
+
+        // Suspected enemies carry no number to recognise them by, and they drift all the time.
+        writer.UInt(snapshot.Suspicions.Length);
+        foreach (var suspicion in snapshot.Suspicions)
+        {
+            writer.Byte(suspicion.Kind);
+            writer.Fixed16(suspicion.X);
+            writer.Fixed16(suspicion.Y);
+            writer.Fixed16(suspicion.Uncertainty);
+        }
+
+        writer.UInt(events.Count);
+        foreach (var simEvent in events)
+        {
+            writer.UInt(snapshot.Tick - simEvent.Tick);
+            writer.Byte((byte)simEvent.Kind);
+            writer.UInt(simEvent.Soldier + 1);
+            writer.Byte(simEvent.Detail);
+            if (simEvent.Kind != WireEventKind.Shot) continue;
+            writer.Flag(simEvent.Hit);
+            writer.Fixed16((ushort)simEvent.FromX);
+            writer.Fixed16((ushort)simEvent.FromY);
+            writer.Fixed16((ushort)simEvent.FromZ);
+            writer.Fixed16((ushort)simEvent.ToX);
+            writer.Fixed16((ushort)simEvent.ToY);
+            writer.Fixed16((ushort)simEvent.ToZ);
+        }
+    }
+
+    /// <summary>The tick of a snapshot and of its baseline (-1 for none), without reading the rest.</summary>
+    public static (int Tick, int Baseline) Peek(ReadOnlySpan<byte> bytes)
+    {
+        var reader = new ByteReader(bytes);
+        return Head(ref reader);
+    }
+
+    /// <summary>Reads a snapshot. The baseline must be the one that <see cref="Peek"/> names.</summary>
+    public static WireSnapshot Read(ReadOnlySpan<byte> bytes, WireSnapshot? baseline, List<WireEvent> events)
+    {
+        var reader = new ByteReader(bytes);
+        var (tick, baselineTick) = Head(ref reader);
+        if (baselineTick != (baseline?.Tick ?? -1)) throw new WireException("Snapshot builds on another baseline.");
+
+        var soldiers = ReadChanges(ref reader, baseline?.Soldiers ?? [], MostSoldiers, soldier => soldier.Id, ReadSoldier);
+        var squads = ReadChanges(ref reader, baseline?.Squads ?? [], MostSquads, squad => squad.Id, ReadSquad);
+
+        var suspicions = new WireSuspicion[reader.UInt(MostSuspicions)];
+        for (var i = 0; i < suspicions.Length; i++)
+            suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
+
+        var count = reader.UInt(MostEvents);
+        for (var i = 0; i < count; i++)
+        {
+            var age = reader.UInt(tick);
+            var kind = (WireEventKind)reader.Byte();
+            var soldier = reader.UInt(HighestNumber) - 1;
+            var detail = reader.Byte();
+            events.Add(kind switch
+            {
+                WireEventKind.Shot => new WireEvent(tick - age, kind, soldier, detail, reader.Flag(),
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
+                WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
+                _ => throw new WireException($"Unknown event {(byte)kind}."),
+            });
+        }
+        reader.End();
+        return new WireSnapshot(tick, soldiers, squads, suspicions);
+    }
+
+    private static (int Tick, int Baseline) Head(ref ByteReader reader)
+    {
+        var tick = reader.UInt(int.MaxValue - 1);
+        var back = reader.UInt(tick + 1);
+        return (tick, back == 0 ? -1 : tick - back);
+    }
+
+    private delegate void WriteItem<T>(ByteWriter writer, in T now, in T before, bool isNew);
+
+    private delegate T ReadItem<T>(ref ByteReader reader, int number, in T before);
+
+    /// <summary>
+    /// Both lists are in the order of their numbers. Written are the items that are new or
+    /// changed, each with its number as the gap to the one before, then the numbers that are gone.
+    /// </summary>
+    private static void WriteChanges<T>(ByteWriter writer, T[] now, T[] before, Func<T, int> number, WriteItem<T> write)
+        where T : struct, IEquatable<T>
+    {
+        // Sizes are not known before the items are written, so they go to a side buffer first.
+        var changes = Scratch.Changes;
+        var gone = Scratch.Gone;
+        changes.Clear();
+        gone.Clear();
+        int changed = 0, removed = 0, lastChanged = -1, lastGone = -1, old = 0;
+        foreach (var item in now)
+        {
+            var id = number(item);
+            for (; old < before.Length && number(before[old]) < id; old++) Remove(number(before[old]));
+            var isNew = old == before.Length || number(before[old]) != id;
+            var earlier = isNew ? default : before[old++];
+            if (!isNew && item.Equals(earlier)) continue;
+            changes.UInt(id - lastChanged - 1);
+            write(changes, item, earlier, isNew);
+            lastChanged = id;
+            changed++;
+        }
+        for (; old < before.Length; old++) Remove(number(before[old]));
+
+        writer.UInt(changed);
+        writer.Bytes(changes.Written);
+        writer.UInt(removed);
+        writer.Bytes(gone.Written);
+
+        void Remove(int id)
+        {
+            gone.UInt(id - lastGone - 1);
+            lastGone = id;
+            removed++;
+        }
+    }
+
+    private static T[] ReadChanges<T>(ref ByteReader reader, T[] before, int most, Func<T, int> number, ReadItem<T> read)
+        where T : struct
+    {
+        var changed = new List<T>();
+        var count = reader.UInt(most);
+        int last = -1, old = 0;
+        for (var i = 0; i < count; i++)
+        {
+            var id = last + 1 + reader.UInt(HighestNumber);
+            for (; old < before.Length && number(before[old]) < id; old++) { }
+            var isNew = old == before.Length || number(before[old]) != id;
+            changed.Add(read(ref reader, id, isNew ? default : before[old]));
+            last = id;
+        }
+
+        var gone = new HashSet<int>();
+        count = reader.UInt(most);
+        last = -1;
+        for (var i = 0; i < count; i++) gone.Add(last = last + 1 + reader.UInt(HighestNumber));
+
+        // Merge what stays of the old list with the changes, in the order of the numbers.
+        var result = new List<T>(before.Length + changed.Count);
+        var next = 0;
+        foreach (var item in before)
+        {
+            var id = number(item);
+            for (; next < changed.Count && number(changed[next]) < id; next++) result.Add(changed[next]);
+            if (next < changed.Count && number(changed[next]) == id) result.Add(changed[next++]);
+            else if (!gone.Contains(id)) result.Add(item);
+        }
+        for (; next < changed.Count; next++) result.Add(changed[next]);
+        if (result.Count > most) throw new WireException("Snapshot holds too much.");
+        return [.. result];
+    }
+
+    private static void WriteSoldier(ByteWriter writer, in WireSoldier now, in WireSoldier before, bool isNew)
+    {
+        var parts = isNew ? SoldierPart.All : 0;
+        if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
+        if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
+        if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
+        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity) parts |= SoldierPart.Posture;
+        if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
+        if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
+        if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding) parts |= SoldierPart.Mood;
+        if (now.Stamina != before.Stamina) parts |= SoldierPart.Stamina;
+        if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines) parts |= SoldierPart.Ammunition;
+        if (now.Doing != before.Doing) parts |= SoldierPart.Doing;
+        // What an enemy does not show is never sent, also when he first comes into view.
+        if (isNew && !now.IsOwn) parts &= ~(SoldierPart.Destination | SoldierPart.Mood | SoldierPart.Stamina | SoldierPart.Ammunition | SoldierPart.Doing);
+
+        writer.UInt((uint)parts);
+        if (parts.HasFlag(SoldierPart.Identity))
+        {
+            writer.UInt(now.SquadId);
+            writer.Byte(now.Player);
+            writer.Byte(now.Weapon);
+            writer.Flag(now.IsOwn);
+        }
+        if (parts.HasFlag(SoldierPart.Place))
+        {
+            // Steps since the baseline are small, so they fit in one byte each most of the time.
+            writer.Int(now.X - before.X);
+            writer.Int(now.Y - before.Y);
+        }
+        if (parts.HasFlag(SoldierPart.Facing)) writer.Int((short)(now.Facing - before.Facing));
+        if (parts.HasFlag(SoldierPart.Posture))
+        {
+            writer.Byte(now.Stance);
+            writer.Byte(now.Height);
+            writer.Byte(now.Activity);
+        }
+        if (parts.HasFlag(SoldierPart.Wound)) writer.Byte(now.Wound);
+        if (parts.HasFlag(SoldierPart.Destination))
+        {
+            writer.Int(now.DestinationX - before.DestinationX);
+            writer.Int(now.DestinationY - before.DestinationY);
+        }
+        if (parts.HasFlag(SoldierPart.Mood))
+        {
+            writer.Byte(now.Pressure);
+            writer.Byte(now.Spirit);
+            writer.Flag(now.IsBleeding);
+        }
+        if (parts.HasFlag(SoldierPart.Stamina)) writer.Byte(now.Stamina);
+        if (parts.HasFlag(SoldierPart.Ammunition))
+        {
+            writer.Int(now.Rounds - before.Rounds);
+            writer.Int(now.SpareMagazines - before.SpareMagazines);
+        }
+        if (parts.HasFlag(SoldierPart.Doing)) writer.UInt(now.Doing);
+    }
+
+    private static WireSoldier ReadSoldier(ref ByteReader reader, int id, in WireSoldier before)
+    {
+        var parts = (SoldierPart)reader.UInt((int)SoldierPart.All);
+        var soldier = before with { Id = id };
+        if (parts.HasFlag(SoldierPart.Identity))
+            soldier = soldier with { SquadId = reader.UInt(HighestNumber), Player = reader.Byte(), Weapon = reader.Byte(), IsOwn = reader.Flag() };
+        if (parts.HasFlag(SoldierPart.Place))
+            soldier = soldier with { X = Step(ref reader, before.X), Y = Step(ref reader, before.Y) };
+        if (parts.HasFlag(SoldierPart.Facing)) soldier = soldier with { Facing = (ushort)(before.Facing + reader.Int()) };
+        if (parts.HasFlag(SoldierPart.Posture))
+            soldier = soldier with { Stance = reader.Byte(), Height = reader.Byte(), Activity = reader.Byte() };
+        if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };
+        if (parts.HasFlag(SoldierPart.Destination))
+            soldier = soldier with { DestinationX = Step(ref reader, before.DestinationX), DestinationY = Step(ref reader, before.DestinationY) };
+        if (parts.HasFlag(SoldierPart.Mood))
+            soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag() };
+        if (parts.HasFlag(SoldierPart.Stamina)) soldier = soldier with { Stamina = reader.Byte() };
+        if (parts.HasFlag(SoldierPart.Ammunition))
+            soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines) };
+        if (parts.HasFlag(SoldierPart.Doing)) soldier = soldier with { Doing = reader.UInt(TextTable.Limit) };
+        return soldier;
+    }
+
+    private static void WriteSquad(ByteWriter writer, in WireSquad now, in WireSquad before, bool isNew)
+    {
+        var parts = isNew ? SquadPart.All : 0;
+        if (now.Player != before.Player || now.Type != before.Type) parts |= SquadPart.Identity;
+        if (now.Formation != before.Formation) parts |= SquadPart.Formation;
+        if (now.Trouble != before.Trouble) parts |= SquadPart.Trouble;
+
+        writer.UInt((uint)parts);
+        if (parts.HasFlag(SquadPart.Identity))
+        {
+            writer.Byte(now.Player);
+            writer.Byte(now.Type);
+        }
+        if (parts.HasFlag(SquadPart.Formation)) writer.Byte(now.Formation);
+        if (parts.HasFlag(SquadPart.Trouble)) writer.UInt(now.Trouble);
+    }
+
+    private static WireSquad ReadSquad(ref ByteReader reader, int id, in WireSquad before)
+    {
+        var parts = (SquadPart)reader.UInt((int)SquadPart.All);
+        var squad = before with { Id = id };
+        if (parts.HasFlag(SquadPart.Identity)) squad = squad with { Player = reader.Byte(), Type = reader.Byte() };
+        if (parts.HasFlag(SquadPart.Formation)) squad = squad with { Formation = reader.Byte() };
+        if (parts.HasFlag(SquadPart.Trouble)) squad = squad with { Trouble = reader.UInt(TextTable.Limit) };
+        return squad;
+    }
+
+    private static ushort Step(ref ByteReader reader, ushort before)
+    {
+        var value = before + reader.Int();
+        return value is >= 0 and <= ushort.MaxValue ? (ushort)value : throw new WireException("Place outside the map.");
+    }
+
+    private static int Count(ref ByteReader reader, int before)
+    {
+        var value = (long)before + reader.Int();
+        return value is >= 0 and <= HighestNumber ? (int)value : throw new WireException("Count out of range.");
+    }
+
+    /// <summary>Side buffers, one set per thread, so that writing a snapshot allocates nothing.</summary>
+    private static class Scratch
+    {
+        [ThreadStatic] private static ByteWriter? _changes;
+        [ThreadStatic] private static ByteWriter? _gone;
+
+        public static ByteWriter Changes => _changes ??= new ByteWriter();
+        public static ByteWriter Gone => _gone ??= new ByteWriter();
+    }
+}

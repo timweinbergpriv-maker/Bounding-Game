@@ -1,0 +1,122 @@
+using System.Text.Json;
+using Bounding.Sim;
+
+namespace Bounding.Net;
+
+public static class Protocol
+{
+    /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
+    public const int Version = 1;
+
+    public const int DefaultPort = 24680;
+}
+
+internal enum MessageType : byte
+{
+    // Client to host
+    Hello = 1,
+    Command = 2,
+    Received = 3,
+
+    // Host to client
+    Welcome = 16,
+    Refusal = 17,
+    Text = 18,
+    Snapshot = 19,
+    Piece = 20,
+}
+
+public enum Refusal : byte
+{
+    None,
+
+    /// <summary>The two programs are of different versions.</summary>
+    OtherVersion,
+
+    /// <summary>Every place in the match is taken.</summary>
+    Full,
+}
+
+/// <summary>Which match is played. The seed of its chance stays with the host.</summary>
+public sealed record MatchSetup(string Map, uint Seed)
+{
+    public const string Village = "village";
+
+    public static bool Knows(string map) => map == Village;
+
+    /// <summary>The players of the map, numbered from 0.</summary>
+    public int Players => 2;
+
+    public Simulation CreateSimulation() => Map switch
+    {
+        Village => VillageMatch.Create(Seed),
+        _ => throw new ArgumentException($"Unknown map {Map}."),
+    };
+
+    public static GameMap CreateMap(string map) => map switch
+    {
+        Village => VillageMatch.CreateMap(),
+        _ => throw new ArgumentException($"Unknown map {map}."),
+    };
+}
+
+/// <summary>What the host tells a client who may join.</summary>
+internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int TicksPerSnapshot)
+{
+    private const int LongestName = 64;
+
+    public void Write(ByteWriter writer)
+    {
+        writer.Byte((byte)MessageType.Welcome);
+        writer.Byte((byte)Player);
+        writer.Text(Map);
+        writer.Byte((byte)TicksPerSecond);
+        writer.Byte((byte)TicksPerSnapshot);
+    }
+
+    public static Welcome Read(ref ByteReader reader)
+    {
+        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), reader.Byte(), reader.Byte());
+        reader.End();
+        if (welcome.TicksPerSecond == 0 || welcome.TicksPerSnapshot == 0) throw new WireException("Welcome without a rate.");
+        return welcome;
+    }
+}
+
+/// <summary>
+/// Commands travel as the same JSON that replays are stored in. A new kind of command is then
+/// known to the network as soon as the simulation knows it.
+/// </summary>
+internal static class CommandWire
+{
+    public const int LargestCommand = 4096;
+    private const int MostSquads = 256;
+
+    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true };
+
+    public static void Write(ByteWriter writer, Command command)
+    {
+        writer.Byte((byte)MessageType.Command);
+        writer.Bytes(JsonSerializer.SerializeToUtf8Bytes(command, Options));
+    }
+
+    /// <summary>
+    /// Reads what a client sent. The simulation checks whether the command is allowed; here it
+    /// only has to be well-formed enough to be handed over.
+    /// </summary>
+    public static Command Read(ReadOnlySpan<byte> json)
+    {
+        if (json.Length > LargestCommand) throw new WireException("Command too large.");
+        Command? command;
+        try
+        {
+            command = JsonSerializer.Deserialize<Command>(json, Options);
+        }
+        catch (Exception problem) when (problem is JsonException or NotSupportedException)
+        {
+            throw new WireException("Command is not readable.");
+        }
+        if (command?.SquadIds is null || command.SquadIds.Length > MostSquads) throw new WireException("Command names no squads.");
+        return command;
+    }
+}
