@@ -42,7 +42,7 @@
     },
     "Marksman": {
       "magazine": 10, "spareMagazines": 6, "reloadSeconds": 4, "roundsPerBurst": 1, "secondsPerRound": 0.1,
-      "secondsBetweenBursts": 5, "dispersion": 2.0, "range": 500, "suppression": 14, "halfDistance": 3
+      "secondsBetweenBursts": 5, "dispersion": 1.2, "range": 500, "suppression": 14, "halfDistance": 3
     }
   },
   "perception": {

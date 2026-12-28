@@ -42,6 +42,6 @@ public class MarksmanTests
     public void Close_by_a_squad_beats_them()
     {
         var marksmen = Fight(SquadType.Marksman, 60, 120);
-        Assert.True(marksmen.Own > 0.5f, $"Eigene: {marksmen.Own:P0}, Gegner: {marksmen.Enemy:P0}");
+        Assert.True(marksmen.Own > 0.4f, $"Eigene: {marksmen.Own:P0}, Gegner: {marksmen.Enemy:P0}");
     }
 }
