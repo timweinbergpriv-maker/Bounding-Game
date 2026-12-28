@@ -108,13 +108,14 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, SquadPl
             var length = 0f;
             for (var i = 1; i < points.Length; i++) length += SimVector.Distance(points[i - 1], points[i]);
             var unit = Mathf.Max(MetresPerDash(points[^1]), length / MostDashes);
-            var step = (dash + gap) * unit;
+            // Without gaps it is one single dash.
+            var step = gap > 0 ? (dash + gap) * unit : length;
             var strokes = new List<Vector2>();
             var stretch = points.Length - 1;
             var behind = 0f;
             for (var from = skipped; from < length; from += step)
             {
-                var to = Mathf.Min(from + dash * unit, length);
+                var to = gap > 0 ? Mathf.Min(from + dash * unit, length) : length;
                 // A dash that goes round a corner bends with it.
                 var last = At(from);
                 for (var next = from; next < to;)
@@ -124,8 +125,6 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, SquadPl
                     if (Project(last) is { } a && Project(place) is { } b) strokes.AddRange([a, b]);
                     last = place;
                 }
-                if (gap > 0) continue;
-                break;
             }
             if (strokes.Count == 0) return;
             DrawMultiline([.. strokes], new Color(Dark, Dark.A * color.A), width + Edge, true);
