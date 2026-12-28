@@ -242,8 +242,8 @@ public readonly record struct BodyPose
         Hips = Turned(16),
         Chest = Turned(44, 4),
         Head = Turned(46, 6),
-        WeaponAt = new(-0.02f, -0.1f, -0.36f),
-        Weapon = Turned(72, 0, 40),
+        WeaponAt = OnBack,
+        Weapon = Turned(44, 4) * SlungAcross,
         LeftHandFree = new(new(0.12f, -0.1f, 0.42f), new(-0.35f, -0.3f, 1), new(-0.5f, 0.8f, 0)),
         RightHandFree = new(new(-0.12f, -0.16f, 0.42f), new(0.3f, -0.4f, 1), new(0.5f, 0.8f, 0)),
         LeftElbow = new(1, -0.5f, -0.2f),
@@ -589,6 +589,13 @@ public readonly record struct BodyPose
         };
     }
 
+    /// <summary>Where a slung weapon hangs, outside of the backpack.</summary>
+    private static readonly Vector3 OnBack = new(-0.05f, 0.02f, -0.42f);
+    private static readonly Quaternion SlungAcross = Turned(0, 0, 24) * Turned(90, 0, 90);
+
+    /// <summary>The same with a slung weapon so much farther out, for a man who has more than his backpack to carry.</summary>
+    public BodyPose OverGear(float depth) => WeaponAt.Z > OnBack.Z + 0.01f ? this : this with { WeaponAt = WeaponAt + Vector3.Forward * depth };
+
     /// <summary>Stretched out on the back with the hands on the belly. The weapon lies beside him.</summary>
     public static BodyPose OnStretcher => FallenOnBack with
     {
@@ -614,8 +621,8 @@ public readonly record struct BodyPose
     {
         Hips = Turned(4),
         Chest = Turned(8),
-        WeaponAt = new(-0.02f, -0.08f, -0.24f),
-        Weapon = Turned(72, 0, 40),
+        WeaponAt = OnBack,
+        Weapon = Turned(8) * SlungAcross,
         LeftHandFree = new(new(0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
         RightHandFree = new(new(-0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
         LeftElbow = new(0.6f, -0.2f, -1),

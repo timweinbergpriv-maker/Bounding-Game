@@ -33,7 +33,8 @@ public partial class SoldierView : Node3D
 
     private readonly SoldierRig _rig;
     private readonly int _number;
-    private readonly bool _hasPack;
+    private readonly float _gearDepth;
+    private MeshInstance3D? _folded;
     private readonly MeshInstance3D _ring;
     private readonly Material _ringMaterial;
     private readonly Material _selectedMaterial;
@@ -111,7 +112,7 @@ public partial class SoldierView : Node3D
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
         (Weapon, Gear) = (weapon, gear);
-        _hasPack = type is SquadType.Drone or SquadType.Jammer;
+        _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic ? 0.11f : 0;
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
@@ -165,6 +166,16 @@ public partial class SoldierView : Node3D
     /// <summary>A drone of his side has just taken off beside him.</summary>
     public bool HasLaunched { get; set; }
 
+    /// <summary>He has a folded stretcher on his back.</summary>
+    public bool HasStretcher
+    {
+        set
+        {
+            if (value) _folded ??= _rig.Wear(StretcherModel.OnBack);
+            if (_folded is not null) _folded.Visible = value;
+        }
+    }
+
     /// <summary>He carries the jammer of his squad, and it is switched on.</summary>
     public bool Jams { get; set; }
 
@@ -177,6 +188,7 @@ public partial class SoldierView : Node3D
     /// </summary>
     public void Show(Vector3 position, float facing, in SoldierState state, float lift, float seconds, float pause, Bearing bearing = Bearing.None)
     {
+        if ((bearing == Bearing.LiesOn) != (_bearing == Bearing.LiesOn)) _rig.HasPack = bearing != Bearing.LiesOn;
         _bearing = bearing;
         var way = new Vector2(position.X - Position.X, position.Z - Position.Z);
         var moved = way.Length();
@@ -260,12 +272,6 @@ public partial class SoldierView : Node3D
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
-        // The weapon hangs outside of what he carries on his back.
-        if (_hasPack && posture is Posture.Launching or Posture.Steering or Posture.Jamming) pose = pose with
-        {
-            WeaponAt = new Vector3(-0.05f, 0.16f, -0.53f),
-            Weapon = pose.Chest * BodyPose.Turned(0, 0, 24) * BodyPose.Turned(90, 0, 90),
-        };
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
     }
@@ -324,9 +330,10 @@ public partial class SoldierView : Node3D
             case Gesture.Treating or Gesture.Dragging: return Posture.Treating;
             case Gesture.PickingUp: return Posture.PickingUp;
         }
-        if (isIdle && state.Details?.Action == ActionKind.FlyDrone)
+        if (isIdle && state.Gesture == Gesture.Flying)
         {
-            var hasStarted = _posture == Posture.Steering || _posture == Posture.Launching && (HasLaunched || _since >= Balance.Default.Drones.LaunchSeconds + 1);
+            // Whoever comes into view while he does it has started it long ago.
+            var hasStarted = _posture is null or Posture.Steering || _posture == Posture.Launching && (HasLaunched || _since >= Balance.Default.Drones.LaunchSeconds + 1);
             return hasStarted ? Posture.Steering : Posture.Launching;
         }
         if (isIdle && _sinceShot > ReadySeconds)
@@ -363,6 +370,7 @@ public partial class SoldierView : Node3D
             Posture.OnStretcher => BodyPose.OnStretcher,
             _ => FallsBackwards ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
         };
+        pose = pose.OverGear(_gearDepth);
         if (posture < Posture.Prone)
         {
             var breath = Mathf.Sin(_clock * 1.7f);
@@ -389,7 +397,7 @@ public partial class SoldierView : Node3D
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
         if (state.Gesture == Gesture.Dragging) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
-        if (_bearing == Bearing.Carries) return BodyPose.Carrying(_travelled / BodyPose.Stride(isRunning: false));
+        if (_bearing == Bearing.Carries) return BodyPose.Carrying(_travelled / BodyPose.Stride(isRunning: false)).OverGear(_gearDepth);
         if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
         if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 0.8f + _number));
         var isRunning = state.Activity == Activity.Running;
