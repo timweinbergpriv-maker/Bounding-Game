@@ -6,8 +6,8 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>A sign with its place in the world. Own squads have their name on the radio beside it. Suspected enemies belong to no squad and are only known roughly.</summary>
-public readonly record struct PlacedSign(int? SquadId, TacticalSign Sign, Vector3 Place, float Uncertainty = 0, string Name = "", string Note = "", bool IsTrouble = false);
+/// <summary>A sign with its place in the world. Own squads have their name on the radio beside it. Suspected enemies belong to no squad and are only known roughly. A wanted note is written at any scale.</summary>
+public readonly record struct PlacedSign(int? SquadId, TacticalSign Sign, Vector3 Place, float Uncertainty = 0, string Name = "", string Note = "", bool IsTrouble = false, bool IsNoteWanted = false);
 
 /// <summary>What a commander would draw on his map: own squads, enemies in view and suspected ones. It knows no more than the snapshot.</summary>
 public static class Situation
