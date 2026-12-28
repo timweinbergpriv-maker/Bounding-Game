@@ -21,11 +21,9 @@ public partial class TitleScreen : Control
 
         AddChild(_front);
         _front.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        // Haze on the left keeps the text readable without a box.
-        var haze = MenuStyle.Fade(MenuStyle.Paper, [0, 0.6f, 1], [0.9f, 0.85f, 0], Vector2.Zero, Vector2.Right);
-        _front.AddChild(haze);
-        haze.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
-        haze.OffsetRight = 1000;
+        // Haze behind the name and the menu keeps them readable without a box.
+        AddHaze(new Vector2(1020, 470), MenuStyle.Fade(MenuStyle.Paper, [0, 0.86f, 1], [0.95f, 0.92f, 0], Vector2.Zero, Vector2.Right, radial: true));
+        AddHaze(new Vector2(660, 0), MenuStyle.Fade(MenuStyle.Paper, [0, 0.5f, 1], [0.95f, 0.88f, 0], Vector2.Zero, Vector2.Right));
 
         _front.AddChild(new Heading("BOUNDING", 208, MenuStyle.Ink) { Position = new Vector2(80, 54) });
 
@@ -41,6 +39,15 @@ public partial class TitleScreen : Control
         menu.AddChild(_settings);
         menu.AddChild(Entry("Beenden", () => GetTree().Quit()));
         battle.GrabFocus();
+    }
+
+    /// <summary>Lays haze over the upper left corner; without a height it reaches the lower edge.</summary>
+    private void AddHaze(Vector2 size, TextureRect haze)
+    {
+        _front.AddChild(haze);
+        haze.SetAnchorsAndOffsetsPreset(size.Y > 0 ? LayoutPreset.TopLeft : LayoutPreset.LeftWide);
+        haze.OffsetRight = size.X;
+        if (size.Y > 0) haze.OffsetBottom = size.Y;
     }
 
     private static MenuEntry Entry(string text, System.Action? pressed) =>

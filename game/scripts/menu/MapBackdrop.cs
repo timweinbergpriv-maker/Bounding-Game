@@ -1,111 +1,96 @@
 using System;
-using System.Collections.Generic;
+using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The battlefield as a line drawing: contours, houses, trees and two teams that advance by turns.</summary>
+/// <summary>
+/// A map drawn in lines on which small battles play themselves. Every start and every battle
+/// shows another piece of the map, turned another way.
+/// </summary>
 public partial class MapBackdrop : Control
 {
-    private readonly GameMap _map = VillageMatch.CreateMap();
-    private readonly List<Vector2> _contours = [];
-    private readonly List<Vector2> _mainContours = [];
-    private Land _land = null!;
-    private double _time;
+    private const double FadeSeconds = 1.6;
 
-    private float PixelsPerMetre => Mathf.Max(Size.X * 0.0046f, Size.Y * 0.0078f);
-    private Vector2 Origin => new Vector2(Size.X * 0.69f, Size.Y * 0.5f) - new Vector2(92, 96) * PixelsPerMetre;
+    /// <summary>Where on the screen the battle takes place: to the right of the menu.</summary>
+    private static readonly Vector2 Focus = new(0.69f, 0.54f);
 
-    public override void _Ready()
-    {
-        MouseFilter = MouseFilterEnum.Ignore;
-        for (var level = -16; level <= 16; level++) Trace(level * 0.35f, level % 4 == 0 ? _mainContours : _contours);
-        _land = new Land(this);
-        AddChild(_land);
-        _land.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        Resized += () => _land.QueueRedraw();
-    }
+    private Task<Skirmish> _next = Prepare();
+    private Stage? _stage;
+    private bool _isLeaving;
+
+    public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
+
+    public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), MenuStyle.Paper);
 
     public override void _Process(double delta)
     {
-        _time += delta;
-        QueueRedraw();
-    }
-
-    public override void _Draw()
-    {
-        // The teams on the road: one runs past the other and then waits.
-        var scale = PixelsPerMetre;
-        DrawRect(new Rect2(Vector2.Zero, Size), MenuStyle.Paper);
-        DrawSetTransform(Origin, 0, new Vector2(scale, scale));
-        const float bound = 9;
-        for (var team = 0; team < 2; team++)
+        if (_stage is null)
         {
-            var turn = _time / 3 - team;
-            var done = Math.Floor(turn / 2);
-            var within = Mathf.SmoothStep(0, 1, Mathf.Clamp((float)(turn - done * 2), 0, 1));
-            var x = 30 + (float)((done + within) * bound * 2 + team * bound + bound * 40) % 170;
-            for (var i = 0; i < 5; i++)
+            if (_next.IsCompleted) Enter(_next.Result);
+        }
+        else if (_stage.IsOver && !_isLeaving)
+        {
+            _isLeaving = true;
+            var fade = CreateTween();
+            fade.TweenProperty(_stage, "modulate:a", 0, FadeSeconds);
+            fade.TweenCallback(Callable.From(() =>
             {
-                var back = x - i * bound * 2;
-                if (back < 30) break;
-                DrawRect(new Rect2(back, 98 + team * 2.3f, bound - 0.8f, 0.8f), new Color(MenuStyle.Ink, i == 0 ? 1 : 0.55f - i * 0.1f));
-            }
+                _stage.QueueFree();
+                _stage = null;
+                _isLeaving = false;
+            }));
         }
     }
 
-    /// <summary>Marching squares over the heights of the map.</summary>
-    private void Trace(float level, List<Vector2> lines)
+    private void Enter(Skirmish skirmish)
     {
-        const int step = 2;
-        for (var z = 0; z < _map.Depth; z += step)
-        {
-            for (var x = 0; x < _map.Width; x += step)
-            {
-                Span<Vector2I> corners = [new(x, z), new(x + step, z), new(x + step, z + step), new(x, z + step)];
-                var start = lines.Count;
-                for (var i = 0; i < 4; i++)
-                {
-                    Vector2I a = corners[i], b = corners[(i + 1) % 4];
-                    float ha = _map.VertexHeight(a.X, a.Y) - level, hb = _map.VertexHeight(b.X, b.Y) - level;
-                    if (ha > 0 != hb > 0) lines.Add(((Vector2)a).Lerp(b, ha / (ha - hb)));
-                }
-                if ((lines.Count - start) % 2 == 1) lines.RemoveAt(lines.Count - 1);
-            }
-        }
+        _next = Prepare();
+        _stage = new Stage(skirmish) { Modulate = Colors.Transparent };
+        AddChild(_stage);
+        _stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        CreateTween().TweenProperty(_stage, "modulate", Colors.White, FadeSeconds);
     }
 
-    /// <summary>The part that never moves, drawn once.</summary>
-    private partial class Land(MapBackdrop owner) : Control
+    /// <summary>Setting up a battle takes a moment, so it happens beside the menu.</summary>
+    private static Task<Skirmish> Prepare()
     {
-        public override void _Draw()
+        var seed = (uint)Random.Shared.Next();
+        return Task.Run(() => new Skirmish(seed));
+    }
+
+    /// <summary>One battle with the land it takes place on.</summary>
+    private partial class Stage(Skirmish skirmish) : Control
+    {
+        private const float MetresAcross = 118;
+        private const float MetresDown = 66;
+
+        private readonly int _quarterTurns = Random.Shared.Next(4);
+        private MapLand _land = null!;
+        private MapTroops _troops = null!;
+
+        public bool IsOver => skirmish.IsOver;
+
+        public override void _Ready()
         {
-            var map = owner._map;
-            var scale = owner.PixelsPerMetre;
-            var ink = MenuStyle.Ink;
-            DrawSetTransform(owner.Origin, 0, new Vector2(scale, scale));
-            DrawMultiline([.. owner._contours], new Color(ink, 0.2f), 1 / scale, true);
-            DrawMultiline([.. owner._mainContours], new Color(ink, 0.42f), 1.4f / scale, true);
-            for (var z = 0; z < map.Depth; z++)
-            {
-                for (var x = 0; x < map.Width; x++)
-                {
-                    var centre = new Vector2(x + 0.5f, z + 0.5f);
-                    switch (map[x, z])
-                    {
-                        case Terrain.Tree:
-                            DrawArc(centre, 1.5f, 0, Mathf.Tau, 20, new Color(ink, 0.6f), 1.2f / scale, true);
-                            break;
-                        case Terrain.LowWall or Terrain.Hedge:
-                            DrawRect(new Rect2(x, z, 1, 1), new Color(ink, map[x, z] == Terrain.Hedge ? 0.35f : 0.7f));
-                            break;
-                    }
-                }
-            }
-            foreach (var (from, to) in new[] { (new Vector2(0, 97), new Vector2(200, 97)), (new(0, 102), new(200, 102)), (new(97, 0), new(97, 200)), (new(102, 0), new(102, 200)) })
-                DrawLine(from, to, new Color(ink, 0.5f), 1.4f / scale, true);
-            foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+            MouseFilter = MouseFilterEnum.Ignore;
+            _land = new MapLand(skirmish.Simulation.Map);
+            _troops = new MapTroops(skirmish);
+            AddChild(_land);
+            AddChild(_troops);
+            Resized += Place;
+            Place();
+        }
+
+        private void Place()
+        {
+            if (Size.X <= 0 || Size.Y <= 0) return;
+            var scale = Mathf.Max(Size.X / MetresAcross, Size.Y / MetresDown);
+            var view = new Transform2D(_quarterTurns * Mathf.Pi / 2, Vector2.One * scale, 0, Vector2.Zero);
+            view.Origin = Size * Focus - view * new Vector2(skirmish.Centre.X, skirmish.Centre.Y);
+            _land.Show(view);
+            _troops.Show(view);
         }
     }
 }
