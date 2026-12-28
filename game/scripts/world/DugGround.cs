@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Bounding.Sim;
 using Godot;
@@ -18,12 +19,13 @@ public sealed class DugGround(GameMap map)
     private const float BankHeight = 0.2f;
     private const int CutsPerMetre = 8;
 
-    private static readonly Color Floor = new("5a4936");
-    private static readonly Color Side = new("77624a");
-    private static readonly Color Bank = new("93795a");
+    private static readonly Color Floor = new("4d3f2f");
+    private static readonly Color Side = new("6c593f");
+    private static readonly Color Bank = new("8a7252");
 
     private readonly Dictionary<(int X, int Z), float> _depths = [];
-    private readonly FastNoiseLite _bumps = new() { Seed = 3, Frequency = 0.9f, FractalOctaves = 3 };
+    private readonly FastNoiseLite _bumps = new() { Seed = 3, Frequency = 0.7f, FractalOctaves = 3 };
+    private readonly FastNoiseLite _crumbs = new() { Seed = 8, Frequency = 2.3f, FractalOctaves = 2 };
 
     /// <summary>Sets how deep a cell is by now. Returns false when that changes nothing.</summary>
     public bool Dig(int x, int z, float depth)
@@ -48,13 +50,15 @@ public sealed class DugGround(GameMap map)
         distance = Nearest(x, z, out var depth);
         if (distance >= Reach + 0.5f) return -0.06f;
         var rough = _bumps.GetNoise2D(x, z);
-        distance += rough * 0.09f;
+        var crumbs = _crumbs.GetNoise2D(x, z);
+        distance += rough * 0.1f + crumbs * 0.04f;
         // Deep work throws up more earth, but even a scratch is seen.
-        var heap = BankHeight * Mathf.Clamp(0.45f + depth, 0, 1.15f) * (1 + 0.7f * _bumps.GetNoise2D(x + 50, z));
-        var bank = Mathf.SmoothStep(HalfWidth + Slope * 0.6f, HalfWidth + Slope + 0.16f, distance) * (1 - Mathf.SmoothStep(0.95f, Reach + rough * 0.3f, distance));
+        var heap = BankHeight * Mathf.Clamp(0.45f + depth, 0, 1.15f) * (1 + 1.3f * _bumps.GetNoise2D(x + 50, z) + 0.5f * crumbs);
+        var bank = Mathf.SmoothStep(HalfWidth + Slope * 0.6f, HalfWidth + Slope + 0.16f, distance) * (1 - Mathf.SmoothStep(0.8f, Reach, distance + 0.5f * crumbs + 0.3f * rough));
         var hole = 1 - Mathf.SmoothStep(HalfWidth - 0.03f, HalfWidth + Slope, distance);
         var trodden = 0.05f * _bumps.GetNoise2D(x * 2, z * 2);
-        return heap * bank - (depth + trodden) * hole - 0.06f * Mathf.SmoothStep(1.1f, Reach, distance);
+        // It ends in crumbs that lie on the grass, not in a line around it.
+        return heap * bank - (depth + trodden) * hole - 0.07f * Mathf.SmoothStep(0.95f, Reach, distance);
     }
 
     /// <summary>Distance to the middle line of the nearest trench, and how deep that is.</summary>
@@ -119,7 +123,7 @@ public sealed class DugGround(GameMap map)
                     var at = (line + 1) * wide + column + 1;
                     var (px, pz) = (x + (float)column / CutsPerMetre, z + (float)line / CutsPerMetre);
                     var normal = new Vector3(offsets[at - 1] - offsets[at + 1], 2f / CutsPerMetre, offsets[at - wide] - offsets[at + wide]);
-                    sketch.Paint = PaintOf(offsets[at] - map.SurfaceAt(new(px, pz)), distances[at]);
+                    sketch.Paint = PaintOf(offsets[at] - map.SurfaceAt(new(px, pz)), distances[at]).Darkened(0.12f + 0.25f * _crumbs.GetNoise2D(px * 1.7f, pz * 1.7f));
                     var corner = sketch.Vertex(new Vector3(px, offsets[at], pz), normal);
                     if (i == 0) first = corner;
                 }
@@ -137,6 +141,34 @@ public sealed class DugGround(GameMap map)
         return isEmpty ? null : sketch.Build(material);
 
         float HeightAt(float x, float z, out float distance) => map.SurfaceAt(new(x, z)) + OffsetAt(x, z, out distance);
+    }
+
+    /// <summary>Loose lumps of earth on the bank and around it.</summary>
+    public List<Transform3D> Lumps(int left, int top, int size)
+    {
+        var places = new List<Transform3D>();
+        foreach (var ((x, z), depth) in _depths)
+        {
+            if (x < left || z < top || x >= left + size || z >= top + size) continue;
+            var random = new Random(x * 7919 + z);
+            for (var i = (int)(16 * Mathf.Clamp(depth * 1.3f, 0.2f, 1)); i > 0; i--)
+            {
+                var way = Vector2.FromAngle(random.NextSingle() * Mathf.Tau) * (0.72f + 1.25f * random.NextSingle() * random.NextSingle());
+                float px = x + 0.5f + way.X, pz = z + 0.5f + way.Y;
+                var width = 0.05f + 0.13f * random.NextSingle() * random.NextSingle();
+                var turn = Basis.FromEuler(new Vector3(random.NextSingle() * 6, random.NextSingle() * 6, 0)).Scaled(Vector3.One * width);
+                if (Nearest(px, pz, out _) < HalfWidth + Slope) continue;
+                places.Add(new Transform3D(turn, new Vector3(px, map.SurfaceAt(new(px, pz)) + OffsetAt(px, pz) + width * 0.2f, pz)));
+            }
+        }
+        return places;
+    }
+
+    public static Mesh Lump()
+    {
+        var sketch = new MeshSketch { Paint = Bank.Darkened(0.12f) };
+        sketch.Stone(new Random(5));
+        return sketch.Build(WorldMaterials.Surface(0.6f, 0.4f));
     }
 
     private static Color PaintOf(float offset, float distance) =>

@@ -26,11 +26,13 @@ public partial class Earthworks(IGameSession session) : Node3D
     private WorkState[] _shown = [];
     private ImageTexture _pitsPicture = null!;
     private Material _earth = null!;
+    private Mesh _lump = null!;
     private MultiMesh _sacks = null!;
 
     public override void _Ready()
     {
         _earth = WorldMaterials.Surface(0.5f, 0.6f);
+        _lump = DugGround.Lump();
         _pitsPicture = ImageTexture.CreateFromImage(PitsImage());
         WorldMaterials.LeaveOut(_pitsPicture);
         _sacks = new MultiMesh
@@ -110,6 +112,8 @@ public partial class Earthworks(IGameSession session) : Node3D
             AddChild(shown);
         }
         shown.Mesh = _ground.Build(square.X * Square, square.Y * Square, Square, _earth);
+        foreach (var lumps in shown.GetChildren()) lumps.QueueFree();
+        Scatter.InTiles(shown, _ground.Lumps(square.X * Square, square.Y * Square, Square), null, Square, new Detail(_lump, 70, false));
     }
 
     private void Stack(WorkState[] works)
