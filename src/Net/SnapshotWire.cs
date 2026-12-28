@@ -45,11 +45,12 @@ internal enum WireEventKind : byte
     Shot,
     Casualty,
     Call,
+    Radio,
 }
 
 /// <summary>
 /// Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a
-/// casualty, Text the number of what was called.
+/// casualty, Text the number of what was called or reported.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
@@ -107,7 +108,7 @@ internal static class WireForm
     private const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
-    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent)];
+    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent)];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
     {
@@ -154,6 +155,9 @@ internal static class WireForm
                     break;
                 case CallEvent call:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Call, call.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(call.Text)));
+                    break;
+                case RadioEvent report:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text)));
                     break;
             }
         }
@@ -252,6 +256,7 @@ internal static class WireForm
             new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Hit),
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
+        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
 

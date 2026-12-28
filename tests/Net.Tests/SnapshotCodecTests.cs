@@ -31,6 +31,7 @@ public class SnapshotCodecTests
             new ShotEvent(-1, WeaponType.Rifle, new Vector3(1, 2, 3), new Vector3(4, 5, 6), false),
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
+            new RadioEvent(3, "Feindkontakt."),
         ]);
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -282,6 +283,7 @@ public class SnapshotCodecTests
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {

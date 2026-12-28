@@ -36,12 +36,13 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     {
         AddShade();
 
+        var names = CallSigns.Of(session.Current, session.Player);
         _squadList.Position = new Vector2(Margin, Margin);
         _squadList.AddThemeConstantOverride("separation", 0);
         AddChild(_squadList);
         foreach (var squad in session.Current.Squads.Where(squad => squad.Player == session.Player))
         {
-            var entry = new SquadEntry(squad.Type, add => SquadPicked?.Invoke(squad.Id, add));
+            var entry = new SquadEntry(squad.Type, names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
             _squads[squad.Id] = entry;
             _squadList.AddChild(entry);
         }
@@ -62,6 +63,10 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
 
         Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
+        Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        radio.OffsetTop = radio.OffsetBottom = -(Margin + 184 + 14);
 
         var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _men.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -163,7 +168,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         var top = MenuStyle.Fade(MenuStyle.Night, [0, 0.4f, 1], [0.75f, 0.5f, 0], Vector2.Zero, Vector2.Down);
         var bottom = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0, 0.45f, 0.75f], Vector2.Zero, Vector2.Down);
         var left = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.8f, 0.6f, 0], Vector2.Zero, Vector2.Right, radial: true);
-        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft) })
+        var corner = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.7f, 0.55f, 0], Vector2.Down, Vector2.One, radial: true);
+        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft), (corner, Control.LayoutPreset.BottomLeft) })
         {
             AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(place);
@@ -172,6 +178,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         bottom.OffsetTop = -230;
         left.OffsetRight = 420;
         left.OffsetBottom = 560;
+        corner.OffsetRight = 560;
+        corner.OffsetTop = -480;
     }
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)
