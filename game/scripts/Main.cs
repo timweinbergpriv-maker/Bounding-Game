@@ -165,7 +165,7 @@ public partial class Main : Node3D
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
         Node[] parts =
         [

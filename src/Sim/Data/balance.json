@@ -111,6 +111,7 @@
     "siteRadius": { "Farm": 30, "Village": 30, "Town": 40 }, "villageHouses": 4, "townHouses": 12, "houseRange": 45,
     "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
     "blockRange": 20, "blockSeconds": 20,
+    "truckSeconds": 30, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "terrain": {

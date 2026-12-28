@@ -113,7 +113,7 @@ internal static class WireForm
     public const float StaminaSteps = 2;
     public const float StrengthSteps = 255;
 
-    private const float AngleSteps = 65536 / MathF.Tau;
+    internal const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
     public static readonly Type[] KnownEvents =
@@ -295,7 +295,7 @@ internal static class WireForm
 
     private static byte Small(float value) => (byte)Whole(value, 0, byte.MaxValue);
 
-    private static ushort Angle(float radians) => (ushort)(Whole(radians * AngleSteps, int.MinValue / 2, int.MaxValue / 2) & 0xFFFF);
+    internal static ushort Angle(float radians) => (ushort)(Whole(radians * AngleSteps, int.MinValue / 2, int.MaxValue / 2) & 0xFFFF);
 
     private static int Whole(float value, int least, int most) =>
         float.IsNaN(value) ? Math.Max(0, least) : (int)Math.Clamp(MathF.Round(value), least, most);

@@ -97,7 +97,8 @@ public sealed record RecruitValues(float Cost, float Seconds, StructureKind From
 
 /// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
-/// a road is closed for a while after an enemy stood within the block range.
+/// a road is closed for a while after an enemy stood within the block range. Every so many seconds
+/// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
 /// </summary>
 public sealed record OperationValues(
     float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
@@ -105,7 +106,8 @@ public sealed record OperationValues(
     Dictionary<StructureKind, StructureValues> Structures, Dictionary<SquadType, RecruitValues> Squads,
     Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
-    float BlockRange, float BlockSeconds, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+    float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
+    float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
