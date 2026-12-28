@@ -60,7 +60,10 @@ public class SnapshotCodecTests
                 new StructureState(5, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0),
             ],
             Roads: [0, 1, 1, 2, 0],
-            Winner: 1, Ending: Ending.SupportLost),
+            Winner: 1, Ending: Ending.SupportLost)
+        {
+            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
+        },
     };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -121,7 +124,13 @@ public class SnapshotCodecTests
 
     private static void AssertSame(OperationState expected, OperationState actual)
     {
-        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [] }, actual with { Sites = [], Structures = [], Roads = [] });
+        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [] }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [] });
+        Assert.Equal(expected.Trucks.Length, actual.Trucks.Length);
+        foreach (var (truck, arrived) in expected.Trucks.Zip(actual.Trucks))
+        {
+            Assert.Equal(truck with { Facing = 0 }, arrived with { Facing = 0 });
+            Assert.Equal(truck.Facing, arrived.Facing, 0.0002f);
+        }
         Assert.Equal(expected.Sites, actual.Sites);
         Assert.Equal(expected.Structures, actual.Structures);
         Assert.Equal(expected.Roads, actual.Roads);
@@ -352,7 +361,8 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
+        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");

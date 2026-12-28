@@ -57,12 +57,14 @@ public static class OperationText
             News.RoadCut => "Dein Stützpunkt ist abgeschnitten. Es kommen kein Nachschub und keine neuen Trupps mehr.",
             News.RoadFree when site is { } free => $"Der Weg {WayTo(free)} ist wieder frei.",
             News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
+            News.TruckLost => "Der Gegner hat einen deiner Lastwagen erbeutet.",
+            News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
             _ => "Der Gegner steht in deinem Stützpunkt!",
         };
     }
 
     /// <summary>Bad news stand out.</summary>
-    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked;
+    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.BaseAttacked;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

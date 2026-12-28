@@ -51,6 +51,10 @@ public enum News : byte
     RoadCut,
     RoadFree,
     BaseAttacked,
+
+    /// <summary>The enemy took a lorry and its load.</summary>
+    TruckLost,
+    TruckTaken,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -72,11 +76,21 @@ public readonly record struct StructureState(
     SquadType? Training, float Trained, int Waiting);
 
 /// <summary>
-/// What a player knows of the operation. Supply comes in per minute. Roads holds a number for every
+/// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is
+/// at it. A player sees those of the enemy only near his own men.
+/// </summary>
+public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld);
+
+/// <summary>
+/// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
 /// travels on and 2 where a way he needs is closed. BaseFall and EnemyBaseFall run from 0 to 1 while
 /// a base is in the hands of the other side; at 1 it is lost.
 /// </summary>
 public sealed record OperationState(
     float Supply, float Inflow, int Men, int MenLimit, float Support, float EnemySupport, bool IsBaseLinked,
-    float BaseFall, float EnemyBaseFall, SiteState[] Sites, StructureState[] Structures, byte[] Roads, int Winner, Ending Ending);
+    float BaseFall, float EnemyBaseFall, SiteState[] Sites, StructureState[] Structures, byte[] Roads, int Winner, Ending Ending)
+{
+    /// <summary>The lorries he can see: all of his own, and those of the enemy near his men.</summary>
+    public TruckState[] Trucks { get; init; } = [];
+}
