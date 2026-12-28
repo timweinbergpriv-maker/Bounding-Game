@@ -59,12 +59,16 @@ public static class OperationText
             News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
             News.TruckLost => "Der Gegner hat einen deiner Lastwagen erbeutet.",
             News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
+            News.StructureHit when structure == StructureKind.Base => "Dein Hauptstützpunkt ist getroffen. Vorräte sind verbrannt, Pioniere müssen ihn reparieren.",
+            News.StructureHit => $"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen sie reparieren.",
+            News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
+            News.Repaired => $"{NameOf(structure ?? StructureKind.Barracks)} ist repariert.",
             _ => "Der Gegner steht in deinem Stützpunkt!",
         };
     }
 
     /// <summary>Bad news stand out.</summary>
-    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.BaseAttacked;
+    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.StructureHit or News.StructureLost or News.BaseAttacked;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

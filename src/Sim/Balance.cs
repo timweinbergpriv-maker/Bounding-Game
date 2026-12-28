@@ -118,7 +118,9 @@ public sealed record DecisionValues(
     Dictionary<ActionKind, float> Scores);
 
 /// <summary>What a building of a base costs, how long a full crew of engineers works on it, and its size in cells.</summary>
-public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height);
+/// <param name="Seconds">How long engineers take to build it, or to make it whole again from the ground up.</param>
+/// <param name="Strength">How much an explosion has to bring to destroy it, as with the houses: for every metre of wall.</param>
+public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height, float Strength);
 
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From);
@@ -127,6 +129,8 @@ public sealed record RecruitValues(float Cost, float Seconds, StructureKind From
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
 /// a road is closed for a while after an enemy stood within the block range. Every so many seconds
 /// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
+/// Explosions wear the buildings down. A base keeps BaseLeft of itself whatever hits it, and a hit that
+/// would level it burns BaseBurns of the supply in store.
 /// </summary>
 public sealed record OperationValues(
     float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
@@ -135,6 +139,7 @@ public sealed record OperationValues(
     Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
+    float BaseLeft, float BaseBurns, float HitNewsSeconds,
     float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>

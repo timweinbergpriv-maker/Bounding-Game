@@ -107,7 +107,7 @@ public partial class OperationPanel : VBoxContainer
         foreach (var (type, row) in _recruits)
         {
             var values = Rules.Squads[type];
-            var from = own.Where(structure => structure.Kind == values.From && structure.Built >= 1).ToList();
+            var from = own.Where(structure => structure.Kind == values.From && Serves(structure)).ToList();
             if (from.Count == 0)
             {
                 row.Show(values.Cost, $"{OperationText.NameOf(values.From)} fehlt", isEnabled: false);
@@ -132,7 +132,8 @@ public partial class OperationPanel : VBoxContainer
             var values = Rules.Structures[kind];
             var same = own.Where(structure => structure.Kind == kind).ToList();
             var growing = same.Where(structure => structure.Built < 1).ToList();
-            var state = growing.Count > 0 ? $"im Bau, {growing.Max(structure => structure.Built) * 100:0} %" : same.Count > 0 ? "steht" : "";
+            var state = growing.Count == 0 ? same.Count > 0 ? "steht" : ""
+                : $"{(growing.Any(structure => structure.IsDamaged) ? "beschädigt" : "im Bau")}, {growing.Max(structure => structure.Built) * 100:0} %";
             row.Show(values.Cost, state, hasEngineers && operation.Supply >= values.Cost);
             if (growing.Count > 0) onTheWay.Add($"{OperationText.NameOf(kind)}: {state}");
         }
@@ -167,11 +168,14 @@ public partial class OperationPanel : VBoxContainer
         BuildWanted?.Invoke(kind);
     }
 
+    /// <summary>A damaged building sends for nobody until it is mended. Only the base always does.</summary>
+    private static bool Serves(in StructureState structure) => structure.Built >= 1 || structure.Kind == StructureKind.Base;
+
     private void Recruit(SquadType type)
     {
         if (_session.Current.Operation is not { } operation) return;
         var from = operation.Structures
-            .Where(structure => structure.Player == _session.Player && structure.Kind == Rules.Squads[type].From && structure.Built >= 1)
+            .Where(structure => structure.Player == _session.Player && structure.Kind == Rules.Squads[type].From && Serves(structure))
             .OrderBy(Ordered).ThenBy(structure => structure.Id).ToList();
         if (from.Count > 0) Send(new RecruitCommand(from[0].Id, type));
         if (!Input.IsKeyPressed(Key.Shift)) Toggle(_recruitList);
