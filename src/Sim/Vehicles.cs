@@ -1,0 +1,505 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+public enum VehicleType : byte
+{
+    /// <summary>An armoured carrier on eight wheels with a machine gun on its roof.</summary>
+    Carrier,
+}
+
+/// <summary>
+/// A vehicle as everybody sees it. Facing is that of the hull, the turret turns freely and its
+/// facing counts from the same zero. Speed is below zero while it backs up. Damage runs from 0 to 1.
+/// </summary>
+public readonly record struct VehicleState(
+    int Id, int SquadId, int Player, VehicleType Type, Vector2 Position, float Facing, float TurretFacing,
+    float Speed, float Damage, bool IsWreck);
+
+/// <summary>
+/// An armoured vehicle. Its crew is a squad like any other and sits inside: it gets its orders,
+/// knows its enemies and talks over the radio as every squad does, but the vehicle moves and fights for it.
+/// </summary>
+public sealed class Vehicle
+{
+    internal Vehicle(int id, VehicleType type, Squad squad, Vector2 position, float facing)
+    {
+        (Id, Type, Squad, Position, Facing, TurretFacing) = (id, type, squad, position, facing, facing);
+    }
+
+    public int Id { get; }
+    public VehicleType Type { get; }
+    public Squad Squad { get; }
+    public VehicleValues Values => Balance.Default.Vehicles[Type];
+
+    /// <summary>The man everything goes through: he looks out and fires, and whoever sees the vehicle knows it by his number.</summary>
+    public Soldier Commander => Squad.Members[0];
+
+    public Vector2 Position { get; internal set; }
+    public float Facing { get; internal set; }
+    public float TurretFacing { get; internal set; }
+    public float Speed { get; internal set; }
+
+    /// <summary>0 for a sound vehicle, 1 for a wreck.</summary>
+    public float Damage { get; internal set; }
+
+    public bool IsWreck { get; internal set; }
+    public Vector2 Velocity => Formations.Direction(Facing) * Speed;
+
+    /// <summary>The way it takes, or null while it stands.</summary>
+    internal List<Vector2>? Way { get; set; }
+
+    internal float FinalFacing { get; set; }
+    internal bool IsBackingUp { get; set; }
+
+    /// <summary>For how long it has not got on although it wants to.</summary>
+    internal float StuckSeconds { get; set; }
+
+    /// <summary>A place the player wants to be fired at, until the tick.</summary>
+    internal Vector2? FirePlace { get; set; }
+    internal int FirePlaceUntil { get; set; }
+
+    internal Contact? Target { get; set; }
+    internal int RoundsInBurst { get; set; }
+    internal int NextRound { get; set; }
+
+    /// <summary>The place in the frame of the hull: metres to the front and to the right.</summary>
+    internal Vector2 Local(Vector2 place)
+    {
+        var (ahead, offset) = (Formations.Direction(Facing), place - Position);
+        return new Vector2(Vector2.Dot(offset, ahead), Vector2.Dot(offset, new Vector2(-ahead.Y, ahead.X)));
+    }
+
+    /// <summary>Metres from the place to the hull, 0 inside.</summary>
+    internal float DistanceTo(Vector2 place)
+    {
+        var local = Vector2.Abs(Local(place)) - new Vector2(Values.Length, Values.Width) / 2;
+        return Vector2.Max(local, Vector2.Zero).Length();
+    }
+}
+
+/// <summary>Everything that drives and is armoured: how it moves, what it fires at and what a hit does to it.</summary>
+internal sealed class Vehicles(World world)
+{
+    /// <summary>How far the middle of a man stays away from the side of a vehicle.</summary>
+    private const float ManClearance = 0.4f;
+    private const int ThinkInterval = 5;
+    private const float WaypointMetres = 2.5f;
+    private const float ArrivalMetres = 0.8f;
+    private const float BackUpMetres = 60;
+    private const float FreshSeconds = 20;
+    private const float MostUncertain = 12;
+    private const float AlignedDegrees = 3;
+    private const float FirePlaceSeconds = 12;
+    private const float LookAheadMetres = 7;
+    private const float GivesUpAfterSeconds = 6;
+    private const float WithdrawMetres = 50;
+
+    /// <summary>Hit this badly, a crew no longer fights it out.</summary>
+    private const float BadlyDamaged = 0.5f;
+
+    private readonly List<Vehicle> _all = [];
+
+    public IReadOnlyList<Vehicle> All => _all;
+
+    /// <summary>Puts the men of a new squad into their vehicle.</summary>
+    public void Man(Squad squad, VehicleType type, Vector2 place, float facing)
+    {
+        var vehicle = new Vehicle(_all.Count, type, squad, world.Navigation.NearestDrivable(place), facing);
+        _all.Add(vehicle);
+        squad.Vehicle = vehicle;
+        foreach (var man in squad.Members)
+        {
+            world.Places.Release(man);
+            man.Vehicle = vehicle;
+        }
+        vehicle.Commander.Weapon = new Weapon(vehicle.Values.Weapon) { SpareMagazines = vehicle.Values.SpareMagazines };
+        Carry(vehicle);
+    }
+
+    /// <summary>Sends it to a place. It backs up when that is close behind it.</summary>
+    public void Drive(Vehicle vehicle, Vector2 goal, float facing)
+    {
+        if (vehicle.IsWreck) return;
+        vehicle.Way = world.Navigation.FindForVehicle(vehicle.Position, goal);
+        vehicle.FinalFacing = facing;
+        vehicle.StuckSeconds = 0;
+        if (vehicle.Way is not [_, ..]) return;
+        vehicle.IsBackingUp = vehicle.Local(vehicle.Way[^1]).X < 0 && Vector2.Distance(vehicle.Position, vehicle.Way[^1]) < BackUpMetres
+            && MathF.Abs(Turn(vehicle.Facing, facing)) < MathF.PI / 2;
+        vehicle.Commander.OrderedPlace = vehicle.Way[^1];
+        vehicle.Squad.NoteWay([vehicle.Position, .. vehicle.Way]);
+    }
+
+    public void Halt(Vehicle vehicle)
+    {
+        vehicle.Way = null;
+        vehicle.Commander.OrderedPlace = null;
+    }
+
+    /// <summary>What the player tells a crew to do at once.</summary>
+    public void Act(Vehicle vehicle, Deed deed, Vector2 target)
+    {
+        switch (deed)
+        {
+            case Deed.Suppress:
+                (vehicle.FirePlace, vehicle.FirePlaceUntil) = (target, world.Tick + World.Ticks(FirePlaceSeconds));
+                world.Acknowledge(vehicle.Squad, "Verstanden.");
+                break;
+            case Deed.Storm:
+                vehicle.Squad.Head(target, Formations.Facing(target - vehicle.Position + new Vector2(0.01f, 0)));
+                Drive(vehicle, target, vehicle.Squad.OrderFacing);
+                world.Acknowledge(vehicle.Squad, "Verstanden. Rücken vor.");
+                break;
+            case Deed.BreakAway:
+                Withdraw(vehicle);
+                break;
+        }
+    }
+
+    public void Update()
+    {
+        foreach (var vehicle in _all)
+        {
+            if (vehicle.IsWreck) continue;
+            Move(vehicle);
+            if ((world.Tick + vehicle.Id) % ThinkInterval == 0) vehicle.Target = Choose(vehicle);
+            Aim(vehicle);
+            Carry(vehicle);
+        }
+        foreach (var vehicle in _all) MakeRoom(vehicle);
+    }
+
+    /// <summary>What an explosion does to the vehicles around it. The side it strikes counts.</summary>
+    public void Strike(Vector2 place, Explosive explosive)
+    {
+        foreach (var vehicle in _all)
+        {
+            if (vehicle.IsWreck || !vehicle.Values.Hits.TryGetValue(explosive, out var hit) || vehicle.DistanceTo(place) > hit.Within) continue;
+            var local = vehicle.Local(place) / new Vector2(vehicle.Values.Length, vehicle.Values.Width);
+            var share = MathF.Abs(local.X) < MathF.Abs(local.Y) ? hit.Side : local.X > 0 ? hit.Front : hit.Rear;
+            Suffer(vehicle, share * (0.7f + 0.6f * vehicle.Commander.Random.Next()), place);
+        }
+    }
+
+    /// <summary>
+    /// The first vehicle in the way from one point to another, and the share of the way to it.
+    /// With a speed it is looked for where it will be when something that fast gets there.
+    /// </summary>
+    public Vehicle? FirstInLine(Vector3 from, Vector3 to, ref float reach, Vehicle? except = null, float speed = float.PositiveInfinity)
+    {
+        Vehicle? first = null;
+        foreach (var vehicle in _all)
+        {
+            if (vehicle == except) continue;
+            var drift = vehicle.Velocity * (Vector2.Distance(new(from.X, from.Z), vehicle.Position) / speed);
+            Vector2 a = vehicle.Local(new Vector2(from.X, from.Z) - drift), b = vehicle.Local(new Vector2(to.X, to.Z) - drift);
+            var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2;
+            var (enter, leave) = (0f, reach);
+            if (!Clip(a.X, b.X - a.X, half.X, ref enter, ref leave) || !Clip(a.Y, b.Y - a.Y, half.Y, ref enter, ref leave)) continue;
+            var ground = world.Map.HeightAt(vehicle.Position);
+            float atEntry = float.Lerp(from.Y, to.Y, enter) - ground, atExit = float.Lerp(from.Y, to.Y, leave) - ground;
+            if (MathF.Min(atEntry, atExit) > vehicle.Values.Height || MathF.Max(atEntry, atExit) < 0) continue;
+            (first, reach) = (vehicle, enter);
+        }
+        return first;
+    }
+
+    public VehicleState[] Report(int player, HashSet<int> seen) => [.. _all
+        .Where(vehicle => vehicle.Squad.Player == player || (vehicle.IsWreck ? world.IsNearAnyOf(player, vehicle.Position) : seen.Contains(vehicle.Commander.Id)))
+        .Select(vehicle => new VehicleState(vehicle.Id, vehicle.Squad.Id, vehicle.Squad.Player, vehicle.Type, vehicle.Position,
+            vehicle.Facing, vehicle.TurretFacing, vehicle.Speed, vehicle.Damage, vehicle.IsWreck))];
+
+    /// <summary>Keeps the part of the line that lies between -half and +half on one axis.</summary>
+    private static bool Clip(float start, float way, float half, ref float enter, ref float leave)
+    {
+        if (MathF.Abs(way) < 0.0001f) return MathF.Abs(start) <= half;
+        float a = (-half - start) / way, b = (half - start) / way;
+        enter = MathF.Max(enter, MathF.Min(a, b));
+        leave = MathF.Min(leave, MathF.Max(a, b));
+        return enter < leave;
+    }
+
+    private static float Turn(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
+
+    private void Move(Vehicle vehicle)
+    {
+        var values = vehicle.Values;
+        var wanted = 0f;
+        var heading = vehicle.Facing;
+        if (vehicle.Way is { } way)
+        {
+            while (way.Count > 0 && Vector2.Distance(vehicle.Position, way[0]) < (way.Count == 1 ? ArrivalMetres : WaypointMetres)) way.RemoveAt(0);
+            if (way.Count == 0 || vehicle.StuckSeconds > GivesUpAfterSeconds)
+            {
+                Halt(vehicle);
+                vehicle.StuckSeconds = 0;
+                world.Report(vehicle.Squad, "Stellung erreicht.");
+            }
+            else
+            {
+                var ahead = SteerClear(vehicle, Vector2.Normalize(way[0] - vehicle.Position), out var mustWait);
+                heading = Formations.Facing(vehicle.IsBackingUp ? -ahead : ahead);
+                var off = MathF.Abs(Turn(vehicle.Facing, heading));
+                var left = Vector2.Distance(vehicle.Position, way[0]);
+                for (var i = 1; i < way.Count; i++) left += Vector2.Distance(way[i - 1], way[i]);
+                var ground = MathF.Sqrt(GameMap.Values(world.Map.TerrainAt(vehicle.Position)).Speed)
+                    * (world.Map.TerrainAt(vehicle.Position) == Terrain.Road ? 1 : values.OffRoad);
+                wanted = (vehicle.IsBackingUp ? values.ReverseSpeed : values.Speed) * ground * Pace(vehicle)
+                    * (vehicle.Damage >= BadlyDamaged ? 0.5f : 1) * MathF.Max(0.12f, MathF.Cos(MathF.Min(off * 1.5f, MathF.PI / 2)));
+                wanted = mustWait ? 0 : MathF.Min(wanted, MathF.Sqrt(2 * values.Acceleration * left));
+                if (vehicle.IsBackingUp) wanted = -wanted;
+            }
+        }
+        else if (vehicle.Speed == 0) heading = vehicle.Commander.OrderedPlace is null && vehicle.Squad.HasDestination ? vehicle.FinalFacing : vehicle.Facing;
+
+        var change = values.Acceleration * Simulation.TickSeconds;
+        vehicle.Speed += Math.Clamp(wanted - vehicle.Speed, -2 * change, change);
+        var limit = float.DegreesToRadians(values.TurnDegrees) * Simulation.TickSeconds;
+        var turn = Math.Clamp(Turn(vehicle.Facing, heading), -limit, limit);
+        vehicle.Facing = MathF.IEEERemainder(vehicle.Facing + turn, MathF.Tau);
+        // The turret keeps pointing where it did relative to the hull until the gunner turns it.
+        vehicle.TurretFacing += turn;
+
+        var next = vehicle.Position + vehicle.Velocity * Simulation.TickSeconds;
+        if (world.Navigation.CanDrive(vehicle.Position, next)) vehicle.Position = next;
+        else vehicle.Speed = 0;
+        var isStuck = vehicle.Way is not null && MathF.Abs(vehicle.Speed) < 0.1f && MathF.Abs(turn) < limit / 2;
+        vehicle.StuckSeconds = isStuck ? vehicle.StuckSeconds + Simulation.TickSeconds : 0;
+    }
+
+    private static float Pace(Vehicle vehicle) => (vehicle.Squad.Order?.Approach ?? vehicle.Squad.Conduct.Approach) switch
+    {
+        Approach.Fast => 1,
+        Approach.Stealthy => 0.35f,
+        _ => 0.7f,
+    };
+
+    /// <summary>Passes wrecks and standing vehicles on the freer side, and lets a moving one with a lower number go first.</summary>
+    private Vector2 SteerClear(Vehicle vehicle, Vector2 ahead, out bool mustWait)
+    {
+        mustWait = false;
+        var side = new Vector2(-ahead.Y, ahead.X);
+        foreach (var other in _all)
+        {
+            if (other == vehicle) continue;
+            var offset = other.Position - vehicle.Position;
+            var along = Vector2.Dot(offset, ahead);
+            var across = Vector2.Dot(offset, side);
+            var room = (vehicle.Values.Width + other.Values.Width) / 2 + 1;
+            if (along <= 0 || along > LookAheadMetres + vehicle.Values.Length / 2 || MathF.Abs(across) > room) continue;
+            if (!other.IsWreck && MathF.Abs(other.Speed) > 0.5f && other.Id < vehicle.Id)
+            {
+                mustWait = true;
+                continue;
+            }
+            ahead = Vector2.Normalize(ahead + side * (across > 0 ? -1 : 1) * (room - MathF.Abs(across)) / room);
+        }
+        return ahead;
+    }
+
+    /// <summary>The enemy the gun is worth firing at. Bullets do nothing to armour.</summary>
+    private Contact? Choose(Vehicle vehicle)
+    {
+        var commander = vehicle.Commander;
+        var rule = vehicle.Squad.Order?.FireRule ?? vehicle.Squad.Conduct.FireRule;
+        if (rule == FireRule.Hold || (rule == FireRule.ReturnFire && !vehicle.Squad.IsUnderFire(10))) return null;
+        return commander.Knowledge.Contacts
+            .Where(contact => !contact.IsArmoured && Vector2.Distance(contact.Position, vehicle.Position) < commander.Weapon.Values.Range)
+            .Where(contact => contact.IsVisible || (rule != FireRule.OnSight && contact.Uncertainty <= MostUncertain
+                && world.Tick - contact.Tick <= World.Ticks(FreshSeconds) && !IsNearOwnMen(vehicle, contact.Position)))
+            .OrderByDescending(contact => contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + Vector2.Distance(contact.Position, vehicle.Position) + 3 * contact.Uncertainty))
+            .Take(3).FirstOrDefault(contact => CanHit(commander, contact.Position, contact.IsVisible ? contact.Height - 0.12f : 1));
+    }
+
+    private bool CanHit(Soldier gunner, Vector2 place, float height) => world.Combat.IsLineFree(gunner, place)
+        && Trace.Reach(world.Map, gunner.Eyes, new Vector3(place.X, world.Map.HeightAt(place) + height, place.Y), () => true) > 0.97f;
+
+    private bool IsNearOwnMen(Vehicle vehicle, Vector2 place) => world.Soldiers.Any(man =>
+        man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle && Vector2.Distance(man.Position, place) < 10);
+
+    private void Aim(Vehicle vehicle)
+    {
+        var commander = vehicle.Commander;
+        if (vehicle.FirePlace is not null && world.Tick >= vehicle.FirePlaceUntil) vehicle.FirePlace = null;
+        // What stands right in front of him counts more than a place he was told to fire at.
+        var isSeen = vehicle.Target is { IsVisible: true };
+        var place = isSeen || vehicle.FirePlace is null ? vehicle.Target?.Position : vehicle.FirePlace;
+        var height = isSeen ? vehicle.Target!.Height * 0.6f : 1;
+
+        var wanted = place is { } at ? Formations.Facing(at - vehicle.Position)
+            : Mind.MostUrgent(commander.Knowledge.Contacts, vehicle.Position) is { } known ? Formations.Facing(known.Position - vehicle.Position)
+            : vehicle.Facing;
+        var limit = float.DegreesToRadians(vehicle.Values.TurretDegrees) * Simulation.TickSeconds;
+        vehicle.TurretFacing = MathF.IEEERemainder(vehicle.TurretFacing + Math.Clamp(Turn(vehicle.TurretFacing, wanted), -limit, limit), MathF.Tau);
+        if (place is not { } target || world.Tick < vehicle.NextRound) return;
+        if (MathF.Abs(Turn(vehicle.TurretFacing, wanted)) > float.DegreesToRadians(AlignedDegrees)) return;
+
+        var weapon = commander.Weapon;
+        if (weapon.Rounds == 0)
+        {
+            weapon.Reload();
+            vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.ReloadSeconds);
+            return;
+        }
+        if (vehicle.RoundsInBurst == 0 && !CanHit(commander, target, height)) return;
+        var isMoving = MathF.Abs(vehicle.Speed) > 1;
+        world.Combat.Fire(commander, new Vector3(target.X, world.Map.HeightAt(target) + height, target.Y), isMoving ? vehicle.Values.MovingDispersion : 1);
+        vehicle.RoundsInBurst++;
+        vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.SecondsPerRound);
+        if (vehicle.RoundsInBurst < weapon.Values.RoundsPerBurst) return;
+        vehicle.RoundsInBurst = 0;
+        vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.SecondsBetweenBursts);
+    }
+
+    /// <summary>Takes the men inside along. They look out of the hatches and see where the turret looks.</summary>
+    private void Carry(Vehicle vehicle)
+    {
+        foreach (var man in vehicle.Squad.Members)
+        {
+            if (man.Vehicle != vehicle) continue;
+            man.Position = man.Destination = vehicle.Position;
+            man.Velocity = Vector2.Zero;
+            man.Facing = man.WantedFacing = vehicle.TurretFacing;
+            man.Stance = Stance.Prone;
+            man.RaisedTo = vehicle.Values.Height;
+            man.Activity = MathF.Abs(vehicle.Speed) > 0.5f ? Activity.Walking : Activity.Idle;
+        }
+    }
+
+    /// <summary>Nobody stands where a vehicle is: whoever is in its way steps aside.</summary>
+    private void MakeRoom(Vehicle vehicle)
+    {
+        var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance);
+        foreach (var man in world.Soldiers)
+        {
+            if (man.Vehicle is not null || !man.Condition.IsConscious || Vector2.DistanceSquared(man.Position, vehicle.Position) > half.LengthSquared()) continue;
+            var local = vehicle.Local(man.Position);
+            var room = half - Vector2.Abs(local);
+            if (room.X <= 0 || room.Y <= 0) continue;
+            var ahead = Formations.Direction(vehicle.Facing);
+            var push = room.Y <= room.X
+                ? new Vector2(-ahead.Y, ahead.X) * (local.Y < 0 ? -1 : 1) * room.Y
+                : ahead * (local.X < 0 ? -1 : 1) * room.X;
+            var step = push.Length() > 0.3f ? push / push.Length() * 0.3f : push;
+            if (world.Map.CanStep(man.Position, man.Position + step)) man.Position += step;
+        }
+    }
+
+    /// <summary>
+    /// Where a man heads for on his way to a place when a vehicle stands between: its corner, or the
+    /// place itself. Null when the vehicle stands on the place and he is as near as he gets.
+    /// </summary>
+    internal Vector2? Around(Vector2 from, Vector2 to)
+    {
+        foreach (var vehicle in _all)
+        {
+            var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance);
+            if (Vector2.Distance(from, vehicle.Position) > half.Length() + 4) continue;
+            Vector2 man = vehicle.Local(from), place = vehicle.Local(to);
+            // A little less than MakeRoom pushes away, or whoever leans on the vehicle would count as inside.
+            var solid = half - new Vector2(0.05f);
+            if (!Crosses(man, place, solid)) continue;
+            if (IsWithin(place, solid))
+            {
+                if (IsWithin(man, half + new Vector2(0.2f))) return null;
+                continue;
+            }
+            var corner = half + new Vector2(0.3f);
+            Vector2[] corners = [corner, new(-corner.X, corner.Y), -corner, new(corner.X, -corner.Y)];
+            Vector2? best = null;
+            var least = float.MaxValue;
+            for (var i = 0; i < 4; i++)
+            {
+                if (Vector2.Distance(man, corners[i]) < 0.25f || Crosses(man, corners[i], solid)) continue;
+                var rest = Vector2.Distance(corners[i], place);
+                if (Crosses(corners[i], place, solid))
+                {
+                    Vector2 before = corners[(i + 3) % 4], after = corners[(i + 1) % 4];
+                    rest = MathF.Min(
+                        Vector2.Distance(corners[i], before) + Vector2.Distance(before, place),
+                        Vector2.Distance(corners[i], after) + Vector2.Distance(after, place));
+                }
+                var way = Vector2.Distance(man, corners[i]) + rest;
+                if (way < least) (best, least) = (corners[i], way);
+            }
+            if (best is not { } next) continue;
+            var ahead = Formations.Direction(vehicle.Facing);
+            return vehicle.Position + ahead * next.X + new Vector2(-ahead.Y, ahead.X) * next.Y;
+        }
+        return to;
+    }
+
+    private static bool IsWithin(Vector2 place, Vector2 half) => MathF.Abs(place.X) < half.X && MathF.Abs(place.Y) < half.Y;
+
+    /// <summary>Whether the straight line touches the rectangle around the origin.</summary>
+    private static bool Crosses(Vector2 from, Vector2 to, Vector2 half)
+    {
+        var way = to - from;
+        float enter = 0, leave = 1;
+        for (var axis = 0; axis < 2; axis++)
+        {
+            if (MathF.Abs(way[axis]) < 0.0001f)
+            {
+                if (MathF.Abs(from[axis]) >= half[axis]) return false;
+                continue;
+            }
+            float a = (-half[axis] - from[axis]) / way[axis], b = (half[axis] - from[axis]) / way[axis];
+            enter = MathF.Max(enter, MathF.Min(a, b));
+            leave = MathF.Min(leave, MathF.Max(a, b));
+        }
+        return enter < leave;
+    }
+
+    private void Suffer(Vehicle vehicle, float amount, Vector2 from)
+    {
+        vehicle.Damage = MathF.Min(1, vehicle.Damage + amount);
+        vehicle.Squad.NoteIncoming();
+        if (vehicle.Damage >= 1)
+        {
+            BurnOut(vehicle);
+            return;
+        }
+        if (vehicle.Damage < BadlyDamaged || vehicle.Squad.Order?.Freedom == Freedom.Tight) return;
+        Withdraw(vehicle, from);
+    }
+
+    /// <summary>Backs off from the enemy, or without one towards where it came from.</summary>
+    private void Withdraw(Vehicle vehicle, Vector2? from = null)
+    {
+        var enemy = from ?? Mind.MostUrgent(vehicle.Commander.Knowledge.Contacts, vehicle.Position)?.Position;
+        var away = enemy is { } there ? vehicle.Position - there : vehicle.Squad.Start - vehicle.Position;
+        if (away.Length() < 0.1f) away = -Formations.Direction(vehicle.Facing);
+        var goal = Vector2.Clamp(vehicle.Position + Vector2.Normalize(away) * WithdrawMetres, new Vector2(4), new Vector2(world.Map.Width - 4, world.Map.Depth - 4));
+        vehicle.Squad.Head(goal, Formations.Facing(-away));
+        Drive(vehicle, goal, vehicle.Squad.OrderFacing);
+        world.Report(vehicle.Squad, "Weichen aus.");
+    }
+
+    /// <summary>It is done for. Whoever gets out goes on as a man on foot.</summary>
+    private void BurnOut(Vehicle vehicle)
+    {
+        (vehicle.IsWreck, vehicle.Speed, vehicle.Way, vehicle.Target) = (true, 0, null, null);
+        var squad = vehicle.Squad;
+        squad.Vehicle = null;
+        foreach (var man in squad.Members)
+        {
+            if (man.Vehicle != vehicle) continue;
+            man.OrderedPlace = null;
+            // The gun on the roof burns with the rest.
+            if (man.Weapon.Type != WeaponType.Rifle) man.Weapon = new Weapon(WeaponType.Rifle);
+            if (man.Random.Next() >= vehicle.Values.EscapeChance)
+            {
+                world.Combat.Strike(man, Wound.Dead);
+                continue;
+            }
+            man.Vehicle = null;
+            man.RaisedTo = null;
+            var side = Formations.Direction(vehicle.Facing + MathF.PI + (man.Id % 3 - 1)) * (vehicle.Values.Length / 2 + 1.5f);
+            world.Places.Deploy(man, vehicle.Position + side);
+            man.Condition.Suppress(60, fromFlank: false);
+            man.Reconsider();
+        }
+        squad.Tactics.Reset();
+    }
+}

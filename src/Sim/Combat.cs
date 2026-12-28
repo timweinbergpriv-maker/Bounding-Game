@@ -39,6 +39,12 @@ internal sealed class Combat(World world)
         var end = from + Vector3.Normalize(target - from) * weapon.Values.Range;
         var reach = Trace.Reach(world.Map, from, end, () => shooter.Random.Next() < ChanceToPassWood);
         var victim = FirstInLine(shooter, from, end, ref reach);
+        // Armour stops every bullet, whoever stands behind it.
+        if (world.Vehicles.FirstInLine(from, end, ref reach, shooter.Vehicle) is { } hit)
+        {
+            victim = null;
+            if (hit.Squad.Player != shooter.Squad.Player) hit.Squad.NoteIncoming();
+        }
         var impact = Vector3.Lerp(from, end, reach);
         world.Events.Add(new ShotEvent(shooter.Id, weapon.Type, from, impact, victim is not null));
 
@@ -54,7 +60,7 @@ internal sealed class Combat(World world)
         var way = target - shooter.Position;
         foreach (var other in world.Soldiers)
         {
-            if (other == shooter || other.Squad.Player != shooter.Squad.Player || !other.Condition.IsAlive) continue;
+            if (other == shooter || other.Squad.Player != shooter.Squad.Player || !other.Condition.IsAlive || (shooter.Vehicle is not null && other.Vehicle == shooter.Vehicle)) continue;
             var along = Vector2.Dot(other.Position - shooter.Position, way) / way.LengthSquared();
             if (along is <= 0 or >= 1 || along * way.Length() < SafeDistance) continue;
             if (Vector2.Distance(shooter.Position + way * along, other.Position) < 0.8f) return false;
@@ -114,7 +120,7 @@ internal sealed class Combat(World world)
         var length = way.Length();
         foreach (var other in world.Soldiers)
         {
-            if (other == shooter || !other.Condition.IsAlive) continue;
+            if (other == shooter || !other.Condition.IsAlive || other.Vehicle is not null) continue;
             var along = Vector2.Dot(other.Position - start, way) / (length * length);
             if (along <= 0 || along >= reach) continue;
             if (other.Squad.Player == shooter.Squad.Player && along * length < SafeDistance) continue;
@@ -134,7 +140,7 @@ internal sealed class Combat(World world)
         var way = to - from;
         foreach (var other in world.Soldiers)
         {
-            if (other.Squad.Player == shooter.Squad.Player || !other.Condition.IsConscious) continue;
+            if (other.Squad.Player == shooter.Squad.Player || !other.Condition.IsConscious || other.Vehicle is not null) continue;
             var along = Math.Clamp(Vector3.Dot(other.Top - from, way) / way.LengthSquared(), 0, 1);
             var distance = Vector3.Distance(from + way * along, other.Top);
             if (distance > 3 * values.HalfDistance) continue;

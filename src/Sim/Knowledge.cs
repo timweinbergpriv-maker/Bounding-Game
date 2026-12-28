@@ -7,6 +7,9 @@ public enum ContactKind : byte
     Unknown,
     Infantry,
     MachineGun,
+
+    /// <summary>An armoured vehicle.</summary>
+    Vehicle,
 }
 
 /// <summary>An enemy as one soldier knows him. It may be old, vague or wrong.</summary>
@@ -32,7 +35,13 @@ public sealed class Contact
     /// </summary>
     internal float Drift { get; set; } = Balance.Default.Perception.UncertaintyGrowth;
 
-    public float Danger => Kind == ContactKind.MachineGun ? 4 : 1;
+    /// <summary>How fast it goes and where to, as long as it is in view.</summary>
+    internal Vector2 Velocity { get; set; }
+
+    /// <summary>True for what bullets and splinters do nothing to.</summary>
+    public bool IsArmoured => Kind == ContactKind.Vehicle;
+
+    public float Danger => Kind switch { ContactKind.Vehicle => 6, ContactKind.MachineGun => 4, _ => 1 };
 }
 
 /// <summary>
@@ -94,7 +103,7 @@ public sealed class Knowledge
             if (contact.IsVisible) continue;
             contact.Uncertainty = MathF.Max(contact.Uncertainty,
                 MathF.Min(rules.MaxUncertainty, contact.Uncertainty + contact.Drift * seconds));
-            var limit = contact.Kind == ContactKind.MachineGun ? rules.ForgetMachineGunSeconds : rules.ForgetSeconds;
+            var limit = contact.Kind != ContactKind.Infantry && contact.Kind != ContactKind.Unknown ? rules.ForgetMachineGunSeconds : rules.ForgetSeconds;
             if ((tick - contact.Tick) * Simulation.TickSeconds > limit) (expired ??= []).Add(contact.EnemyId);
         }
         if (expired is null) return;

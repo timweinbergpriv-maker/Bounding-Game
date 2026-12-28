@@ -15,7 +15,11 @@ public sealed class Pathfinder
     private const float BodyRadius = 0.35f;
     private const int Blocked = -1;
 
+    /// <summary>What a step costs a vehicle where it hardly fits through. It takes a long way round instead, but never gets stuck for good.</summary>
+    private const int Tight = 400;
+
     private readonly GameMap _map;
+    private readonly int _clearance;
     private readonly int[] _cost;
     private readonly bool[] _clear;
     private readonly bool[] _isPost;
@@ -30,9 +34,12 @@ public sealed class Pathfinder
     /// <summary>Cells looked at since the start: the measure of how much work the searches were.</summary>
     public int Effort { get; private set; }
 
-    public Pathfinder(GameMap map)
+    /// <param name="map">The ground.</param>
+    /// <param name="clearance">Cells to each side that a vehicle needs besides the one its middle is on. 0 stands for a man on foot.</param>
+    public Pathfinder(GameMap map, int clearance = 0)
     {
         _map = map;
+        _clearance = clearance;
         var cells = map.Width * map.Depth;
         _cost = new int[cells];
         _clear = new bool[cells];
@@ -57,36 +64,65 @@ public sealed class Pathfinder
     {
         int from = _map.CellOf(start), to = _map.CellOf(goal);
         if (from == to) return [goal];
-        if (!_map.AreConnected(from, to)) return null;
+        if (_clearance == 0 && !_map.AreConnected(from, to)) return null;
 
         _search++;
         _open.Clear();
         Reach(from, 0, from);
+        // A vehicle that cannot get to the place goes as near to it as it can.
+        var (nearest, least) = (from, Estimate(from, to));
         while (_open.TryDequeue(out var cell, out _))
         {
             if (_closed[cell]) continue;
             if (cell == to) return Route(start, goal, from, to, straighten: extraCost is null);
             _closed[cell] = true;
             Effort++;
+            if (_clearance > 0 && Estimate(cell, to) < least) (nearest, least) = (cell, Estimate(cell, to));
             Expand(cell, to, extraCost);
         }
-        return null;
+        return nearest == from ? null : Route(start, _map.Centre(nearest), from, nearest, straighten: true);
     }
 
     private void UpdateAround(int x, int z)
     {
-        for (var cz = z - 1; cz <= z + 1; cz++)
-            for (var cx = x - 1; cx <= x + 1; cx++)
+        var reach = Math.Max(1, _clearance);
+        for (var cz = z - reach; cz <= z + reach; cz++)
+            for (var cx = x - reach; cx <= x + reach; cx++)
                 if (_map.Contains(cx, cz)) Measure(cx, cz);
     }
 
     private void Measure(int x, int z)
     {
+        if (_clearance > 0)
+        {
+            MeasureForVehicle(x, z);
+            return;
+        }
         _cost[_map.Index(x, z)] = _map.IsPassable(x, z) ? StepCost(x, z) : Blocked;
         // Nobody walks through a window: the way to one ends there.
         _clear[_map.Index(x, z)] = _map.IsPassable(x, z) && !_map.IsBarrier(x, z) && !_map.IsPost(x, z);
         _isPost[_map.Index(x, z)] = _map.IsPost(x, z);
         _isRoom[_map.Index(x, z)] = _map.IsRoom(x, z);
+    }
+
+    /// <summary>True where the middle of a vehicle can be at all.</summary>
+    public static bool IsDrivable(GameMap map, int x, int z) => map.IsPassable(x, z) && map.HouseAt(x, z) is null;
+
+    private void MeasureForVehicle(int x, int z)
+    {
+        var cell = _map.Index(x, z);
+        var isRoomy = true;
+        var isOpen = true;
+        for (var dz = -_clearance; dz <= _clearance; dz++)
+        {
+            for (var dx = -_clearance; dx <= _clearance; dx++)
+            {
+                if (!_map.Contains(x + dx, z + dz) || !IsDrivable(_map, x + dx, z + dz)) isRoomy = false;
+                else if (_map.IsBarrier(x + dx, z + dz)) isOpen = false;
+            }
+        }
+        _cost[cell] = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
+        _clear[cell] = isRoomy && isOpen;
     }
 
     private int StepCost(int x, int z)
@@ -181,6 +217,9 @@ public sealed class Pathfinder
         }
         return true;
     }
+
+    /// <summary>True where the body fits without touching or climbing over anything.</summary>
+    internal bool IsRoomy(Vector2 p) => IsClear(p);
 
     private bool IsClear(Vector2 p)
     {

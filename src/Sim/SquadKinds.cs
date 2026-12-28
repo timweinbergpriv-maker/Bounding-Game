@@ -11,6 +11,9 @@ public enum SquadType : byte
     Jammer,
     Mortar,
     Marksman,
+
+    /// <summary>The crew of an armoured carrier.</summary>
+    Carrier,
 }
 
 /// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>
@@ -27,6 +30,9 @@ public enum SquadPart : byte
 
     /// <summary>Looks after the wounded.</summary>
     Aid,
+
+    /// <summary>Sits in an armoured vehicle and goes only where the player sends it.</summary>
+    Armour,
 }
 
 /// <summary>What a man carries besides his weapon. What it can do is written where it is used.</summary>

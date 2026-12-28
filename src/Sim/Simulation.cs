@@ -59,6 +59,7 @@ public sealed class Simulation
             _world.Soldiers.Add(soldier);
             squad.Add(soldier);
         }
+        if (values.Vehicle is { } vehicle) _world.Vehicles.Man(squad, vehicle, centre, facing);
         squad.Start = squad.Centre;
         _world.Drones.Enlist(squad);
         return squad;
@@ -101,6 +102,7 @@ public sealed class Simulation
         _world.Net.Update();
         _world.Missions.Update();
         _world.Drones.Update();
+        _world.Vehicles.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
@@ -135,6 +137,14 @@ public sealed class Simulation
             Mix(drone.Position.Y);
             Mix(drone.Position.Z);
         }
+        foreach (var vehicle in _world.Vehicles.All)
+        {
+            Mix(vehicle.Position.X);
+            Mix(vehicle.Position.Y);
+            Mix(vehicle.Facing);
+            Mix(vehicle.TurretFacing);
+            Mix(vehicle.Damage);
+        }
         foreach (var side in _world.Operation?.Sides ?? [])
         {
             Mix(side.Supply);
@@ -148,7 +158,7 @@ public sealed class Simulation
     private void Live(Soldier soldier)
     {
         if (!soldier.Condition.IsAlive) return;
-        if (soldier.Condition.IsConscious) _world.Navigation.MoveBody(soldier);
+        if (soldier.Condition.IsConscious && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
         var squad = soldier.Squad;
         var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !squad.Fit.Any(other =>
             other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance);
@@ -202,7 +212,7 @@ public sealed class Simulation
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                foreach (var squad in squads)
+                foreach (var squad in squads.Where(squad => squad.Vehicle is null))
                 {
                     _world.Missions.Release(squad);
                     squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
@@ -252,7 +262,7 @@ public sealed class Simulation
             var facing = order.Facing ?? Formations.TravelFacing(places, enemy, kind.First().Leader!.Facing);
             var target = kind.Key.Type.Part() switch
             {
-                SquadPart.Support => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Support or SquadPart.Armour => Pursuit.FirePlace(_world, kind.First(), enemy),
                 SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind),
                 _ => enemy,
             };
@@ -275,6 +285,12 @@ public sealed class Simulation
     private void Act(Squad squad, ActCommand command)
     {
         var target = Vector2.Clamp(command.Target, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+        if (squad.Vehicle is { } vehicle)
+        {
+            if (command.Deed is Deed.Storm or Deed.BreakAway) _world.Missions.Release(squad);
+            _world.Vehicles.Act(vehicle, command.Deed, target);
+            return;
+        }
         switch (command.Deed)
         {
             case Deed.Suppress:

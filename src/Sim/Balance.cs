@@ -24,11 +24,25 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 /// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
 }
+
+/// <summary>
+/// What an explosion does to a vehicle, as a share of what it stands, by the side it strikes. Within is
+/// how close to the hull it has to go off.
+/// </summary>
+public sealed record ArmourValues(float Front, float Side, float Rear, float Within);
+
+/// <summary>
+/// Lengths in metres, speeds in metres per second, turning in degrees per second. Off the road it does OffRoad
+/// of its speed. An explosion that is not listed does nothing to it. The escape chance is that of each man when it burns out.
+/// </summary>
+public sealed record VehicleValues(
+    float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
+    float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance, Dictionary<Explosive, ArmourValues> Hits);
 
 /// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
 public sealed record GearValues(int Supply, float Cost, float RefillSeconds);
@@ -74,7 +88,8 @@ public sealed record PerceptionValues(
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
     float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds,
-    float AllRoundRange, float Behind, float SmokeSight, float InShadow);
+    float AllRoundRange, float Behind, float SmokeSight, float InShadow,
+    float VehicleRange, float VehicleSize);
 
 /// <summary>
 /// How well a soldier keeps track of an enemy he has lost sight of. Growth is in metres per
@@ -204,6 +219,7 @@ public sealed record Balance(
     FormationValues Formations,
     Dictionary<SquadType, SquadValues> Squads,
     Dictionary<GearType, GearValues> Gear,
+    Dictionary<VehicleType, VehicleValues> Vehicles,
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,

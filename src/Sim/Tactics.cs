@@ -205,6 +205,8 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     public void Update()
     {
+        // A crew in its vehicle has nothing to lead: that is up to Vehicles.
+        if (squad.Vehicle is not null) return;
         if (!HasLeader)
         {
             _isWithoutLeader = true;
@@ -805,7 +807,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     private bool CanEngage(List<Soldier> fit, List<Contact> threats)
     {
         var nearest = threats.OrderBy(c => Vector2.DistanceSquared(c.Position, squad.Centre)).Take(ThreatsToAimAt).ToList();
-        var able = fit.Count(man => nearest.Exists(c =>
+        var able = fit.Count(man => nearest.Exists(c => (!c.IsArmoured || man.Gear is { Type: GearType.Launcher, Left: > 0 }) &&
             Vector2.Distance(c.Position, man.Position) < man.Weapon.Values.Range
             && world.Combat.FiringHeight(man, c.Position, 1) is not null));
         return able * 2 >= fit.Count;
