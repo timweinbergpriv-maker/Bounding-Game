@@ -181,7 +181,10 @@ public sealed class Simulation
         var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count())).ToList();
         var facing = order.Facing ?? Formations.TravelFacing(places, target, squads[0].Leader!.Facing);
         foreach (var place in Formations.Spread(order.Formation, places, target, facing))
+        {
             _world.Squads[place.Id].Follow(order, place.Centre, facing);
+            _world.Operation?.Resume(_world.Squads[place.Id], target);
+        }
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
 

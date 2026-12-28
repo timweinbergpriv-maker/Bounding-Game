@@ -357,6 +357,28 @@ public class OperationTests
     }
 
     [Fact]
+    public void Engineers_who_are_sent_back_to_an_unfinished_building_go_on_with_it()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        var place = RoomFor(simulation, 0, StructureKind.Barracks);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, place));
+        Run(simulation, 15);
+        var away = place + Vector2.Normalize(new Vector2(100, 100) - place) * 30;
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(away, Approach: Approach.Fast)));
+        Run(simulation, 25);
+        var before = StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks).Built;
+        Assert.InRange(before, 0.01f, 0.9f);
+        Run(simulation, 5);
+        Assert.Equal(before, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks).Built);
+
+        // An ordinary order to go to the building is enough.
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(place)));
+        Run(simulation, 70);
+        Assert.Equal(1, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks).Built);
+    }
+
+    [Fact]
     public void An_operation_can_be_saved_and_goes_on_the_same_way()
     {
         var simulation = Village(5);
