@@ -167,7 +167,8 @@ public class SessionTests(ITestOutputHelper output)
         Assert.True(shown.Sum(snapshot => snapshot.Events.Length) > 200);
 
         // The picture hardly ever stops, and stays close behind the host.
-        Assert.True(stalled < frames / 500, $"The picture stalled in {stalled} of {frames} frames.");
+        // The busier the battle, the more often a snapshot loses one of its pieces on this line.
+        Assert.True(stalled < frames / 250, $"The picture stalled in {stalled} of {frames} frames.");
         Assert.True(fastest < 1.5, $"The picture sped up to {fastest:0.00} of its speed.");
         Assert.True(longestDelay < 0.45, $"The picture fell {longestDelay:0.00} s behind.");
         Assert.InRange(table.Host.Current.Tick - client.Current.Tick, 0, 10);

@@ -20,11 +20,14 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
 
     private const int MainContourEvery = 4;
 
+    /// <summary>How much the four metres around a corner count in each direction.</summary>
+    private static readonly float[] Weights = [0.125f, 0.375f, 0.375f, 0.125f];
+
     private readonly List<Vector2> _contours = [];
     private readonly List<Vector2> _mainContours = [];
     private readonly List<Vector2> _roadEdges = [];
     private readonly List<Vector2> _banks = [];
-    private readonly List<(Rect2 Row, bool IsDeep)> _water = [];
+    private ImageTexture? _water;
     private ImageTexture? _plants;
     private float _pixel = 1;
 
@@ -43,10 +46,9 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         var interval = Array.Find(Intervals, step => (highest - lowest) / step <= MostContours);
         if (interval == 0) interval = Intervals[^1];
         for (var level = Mathf.CeilToInt(lowest / interval); level * interval < highest; level++)
-            Trace(level * interval, level % MainContourEvery == 0 ? _mainContours : _contours);
+            Trace(map.VertexHeight, 2, level * interval, level % MainContourEvery == 0 ? _mainContours : _contours);
         TraceEdges(_roadEdges, terrain => terrain == Terrain.Road);
         TraceEdges(_banks, terrain => terrain is Terrain.Water or Terrain.Shallows);
-        CollectWater();
         map.Changed += Renew;
     }
 
@@ -74,9 +76,12 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         if (showsFields && 1 / _pixel >= SmallScale) DrawFields(new Color(ink, 0.28f));
         if (_contours.Count > 0) DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
         if (_mainContours.Count > 0) DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
-        foreach (var (row, isDeep) in _water) DrawRect(row, new Color(ink, isDeep ? 0.24f : 0.1f));
-        if (_banks.Count > 0) DrawMultiline([.. _banks], new Color(ink, 0.55f), 1.4f * _pixel);
-        if (_roadEdges.Count > 0) DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel);
+        if (_banks.Count > 0)
+        {
+            DrawTexture(_water ??= PaintWater(), Vector2.Zero);
+            DrawMultiline([.. _banks], new Color(ink, 0.55f), 1.4f * _pixel, true);
+        }
+        if (_roadEdges.Count > 0) DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel, true);
         if (1 / _pixel < SmallScale) DrawTexture(_plants ??= DotPlants(), Vector2.Zero);
         else DrawPlants();
         foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
@@ -127,21 +132,14 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         return ImageTexture.CreateFromImage(image);
     }
 
-    /// <summary>Water row by row, as few rectangles as possible.</summary>
-    private void CollectWater()
+    /// <summary>Water as a picture with a pixel per metre. Drawn larger, its border becomes soft.</summary>
+    private ImageTexture PaintWater()
     {
+        var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
-        {
-            var x = 0;
-            while (x < map.Width)
-            {
-                var from = x++;
-                var kind = map[from, z];
-                if (kind is not (Terrain.Water or Terrain.Shallows)) continue;
-                while (x < map.Width && map[x, z] == kind) x++;
-                _water.Add((new Rect2(from, z, x - from, 1), kind == Terrain.Water));
-            }
-        }
+            for (var x = 0; x < map.Width; x++)
+                image.SetPixel(x, z, new Color(MenuStyle.Ink, map[x, z] switch { Terrain.Water => 0.24f, Terrain.Shallows => 0.1f, _ => 0 }));
+        return ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>Rows of short strokes, as on a topographic map.</summary>
@@ -154,10 +152,9 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         if (strokes.Count > 0) DrawMultiline([.. strokes], color, 1.2f * _pixel);
     }
 
-    /// <summary>Marching squares over the heights of the map.</summary>
-    private void Trace(float level, List<Vector2> lines)
+    /// <summary>Marching squares: the lines along which something known at the corners of the metres has a certain level.</summary>
+    private void Trace(Func<int, int, float> valueAt, int step, float level, List<Vector2> lines)
     {
-        const int step = 2;
         Span<Vector2I> corners = stackalloc Vector2I[4];
         for (var z = 0; z < map.Depth; z += step)
         {
@@ -168,7 +165,7 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
                 for (var i = 0; i < 4; i++)
                 {
                     Vector2I a = corners[i], b = corners[(i + 1) % 4];
-                    float ha = map.VertexHeight(a.X, a.Y) - level, hb = map.VertexHeight(b.X, b.Y) - level;
+                    float ha = valueAt(a.X, a.Y) - level, hb = valueAt(b.X, b.Y) - level;
                     if (ha > 0 != hb > 0) lines.Add(((Vector2)a).Lerp(b, ha / (ha - hb)));
                 }
                 if ((lines.Count - start) % 2 == 1) lines.RemoveAt(lines.Count - 1);
@@ -176,21 +173,27 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         }
     }
 
-    /// <summary>The border around all ground of a kind.</summary>
+    /// <summary>The border around all ground of a kind. Smoothed, or whatever runs aslant would look like a staircase.</summary>
     private void TraceEdges(List<Vector2> edges, Predicate<Terrain> isInside)
     {
-        for (var z = 0; z < map.Depth; z++)
+        var shares = new float[(map.Width + 1) * (map.Depth + 1)];
+        for (var z = 0; z <= map.Depth; z++)
         {
-            for (var x = 0; x < map.Width; x++)
+            for (var x = 0; x <= map.Width; x++)
             {
-                if (!isInside(map[x, z])) continue;
-                if (IsBeside(x, z - 1)) edges.AddRange([new(x, z), new(x + 1, z)]);
-                if (IsBeside(x, z + 1)) edges.AddRange([new(x, z + 1), new(x + 1, z + 1)]);
-                if (IsBeside(x - 1, z)) edges.AddRange([new(x, z), new(x, z + 1)]);
-                if (IsBeside(x + 1, z)) edges.AddRange([new(x + 1, z), new(x + 1, z + 1)]);
+                var share = 0f;
+                for (var dz = 0; dz < 4; dz++)
+                {
+                    for (var dx = 0; dx < 4; dx++)
+                    {
+                        // Beyond the map the ground goes on as it is at its border.
+                        var cell = new Vector2I(Math.Clamp(x + dx - 2, 0, map.Width - 1), Math.Clamp(z + dz - 2, 0, map.Depth - 1));
+                        if (isInside(map[cell.X, cell.Y])) share += Weights[dx] * Weights[dz];
+                    }
+                }
+                shares[z * (map.Width + 1) + x] = share;
             }
         }
-
-        bool IsBeside(int x, int z) => map.Contains(x, z) && !isInside(map[x, z]);
+        Trace((x, z) => shares[z * (map.Width + 1) + x], 1, 0.5f, edges);
     }
 }
