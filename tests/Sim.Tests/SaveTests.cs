@@ -97,9 +97,45 @@ public class SaveTests
                 }
             }
         });
+        // A grenade is thrown and dodged within seconds, so no save above is sure to catch it.
+        foreach (var kind in GrenadeAmongTheOwnMen()) kinds[kind] = true;
+
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
         Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    /// <summary>
+    /// A grenade falls short among the own men while others dig. Saved at every tick at which a man begins something
+    /// new, and each loaded match then has to go on like the original. Returns what was caught.
+    /// </summary>
+    private static HashSet<string> GrenadeAmongTheOwnMen()
+    {
+        var simulation = new Simulation(new GameMap(120, 40), 5);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 20), 0);
+        var original = new LocalSession(simulation, 0);
+        original.Send(new ActCommand([squad.Id], Deed.Grenade, squad.Members[^1].Position + new Vector2(2, 0)));
+        // Out of the way of the grenade a second squad digs a trench.
+        var diggers = simulation.AddSquad(0, SquadType.Engineer, new(90, 20), 0);
+        original.Send(new FortifyCommand([diggers.Id], WorkKind.Trench, new(95, 14), new(95, 26)));
+
+        var kinds = new HashSet<string>();
+        var copies = new List<(LocalSession Loaded, int Until)>();
+        for (var tick = 0; tick < 15 * Simulation.TicksPerSecond; tick++)
+        {
+            Run(original, 1);
+            foreach (var (loaded, until) in copies)
+            {
+                if (tick >= until) continue;
+                Run(loaded, 1);
+                Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Grenade: different at tick {original.Current.Tick}.");
+            }
+            var doing = simulation.Soldiers.SelectMany(soldier => new object?[] { soldier.Action, soldier.Duty }).OfType<object>().Select(o => o.GetType().Name);
+            if (doing.Count(kinds.Add) > 0) copies.Add((Load(Save(original)), tick + 60));
+        }
+        Assert.Contains(nameof(DigAction), kinds);
+        Assert.Contains(original.Current.Works, work => work.Progress > 0);
+        return kinds;
     }
 
     [Fact]

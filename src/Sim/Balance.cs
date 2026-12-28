@@ -10,6 +10,7 @@ public enum ObstacleMaterial : byte
     Wood,
     Stone,
     Brick,
+    Earth,
 }
 
 public sealed record MovementValues(
@@ -41,7 +42,7 @@ public sealed record PerceptionValues(
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
     float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds,
-    float AllRoundRange, float Behind, float SmokeSight);
+    float AllRoundRange, float Behind, float SmokeSight, float InShadow);
 
 /// <summary>
 /// How well a soldier keeps track of an enemy he has lost sight of. Growth is in metres per
@@ -51,7 +52,7 @@ public sealed record PerceptionValues(
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
 
 public sealed record SuppressionValues(
-    float Exponent, float BehindCover, float Alone, float NearLeader,
+    float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
     float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
 
 public sealed record MoraleValues(
@@ -77,6 +78,19 @@ public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds,
 public sealed record MovingFireValues(
     float CloseRange, float CloseSpeed, float MoveDispersion, float SnapSeconds, float HaltSeconds,
     float RunHaltSeconds, float RunHaltDispersion, float RunHaltEverySeconds, float ReloadFactor);
+
+/// <summary>
+/// Hand grenades. The chance to be hit halves every <see cref="HalfRadius"/> metres squared
+/// away from the burst; beyond <see cref="Radius"/> nobody is hit.
+/// </summary>
+public sealed record GrenadeValues(
+    int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
+    float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance);
+
+/// <summary>Depths in metres, and the seconds one man works on one metre of each.</summary>
+public sealed record WorkValues(
+    float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
+    float RestSeconds, int LongestLine);
 
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
 public sealed record TacticsValues(
@@ -126,6 +140,8 @@ public sealed record Balance(
     DecisionValues Decisions,
     SmokeValues Smoke,
     MovingFireValues MovingFire,
+    GrenadeValues Grenades,
+    WorkValues Works,
     TacticsValues Tactics,
     OperationValues Operation,
     Dictionary<Terrain, TerrainValues> Terrain)

@@ -11,12 +11,12 @@ namespace Bounding.Game;
 /// <summary>
 /// Takes pictures of a match and measures its speed without a player. Start the scene Main.tscn with
 /// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
-/// own squads then advance on the village, and after that many seconds of the match the camera shows
+/// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
-/// with "--deed=Storm", has them do that there, and
-/// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
+/// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--then=40" lets the match go on
+/// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand.
@@ -64,7 +64,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         var script = (session as LocalSession)?.Script;
         while (script is not null && wishes.TryGetValue("--step", out var step) && script.Outcome == Outcome.Open && script.Step.Id != step) script.GoOn();
-        var staysPut = script is not null || session.Current.Operation is not null || wishes.ContainsKey("--mission");
+        var staysPut = script is not null || session.Current.Operation is not null || wishes.ContainsKey("--mission") || wishes.ContainsKey("--stay");
         for (var i = 0; i < own.Length && !staysPut; i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var toBuild = new Queue<StructureKind>(Wished<StructureKind>("--build"));
@@ -78,7 +78,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             // The enemies of a mission come because its script sends them.
             if (script is { Scenario.Mission: not null }) script.Update(new PlayerView(), Simulation.TickSeconds);
         }
-        GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view");
+        GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view, "
+            + $"the first own one at {session.Current.Soldiers.First(soldier => soldier.Player == session.Player).Position}");
         if (wishes.ContainsKey("--measure"))
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -110,8 +111,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var there = new SimVector(ordered[0], ordered[1]);
-        session.Send(wishes.TryGetValue("--deed", out var deed)
-            ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+        session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+            : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
             : new MoveCommand([.. army.Selected], new Order(there)));
         var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
         for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);

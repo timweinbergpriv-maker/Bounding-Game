@@ -8,7 +8,7 @@ internal static class OperationLesson
 {
     private const string Raiders = "Straße";
 
-    private static readonly Vector2 Road = new(62, 78);
+    private static readonly Vector2 Road = new(62, 68);
 
     public static Scenario Create() => new("tutorial_operation", "Operation",
         "Aufbauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.",
@@ -59,8 +59,9 @@ internal static class OperationLesson
             {
                 Begin = stage =>
                 {
-                    stage.Add(Raiders, Enemy, SquadType.Rifle, new Vector2(Road.X + 4, 108), -MathF.PI / 2);
-                    stage.Order(Raiders, new Order(Road, -MathF.PI / 2, Formation.Line, Freedom: Freedom.Tight));
+                    // Out of the wood, so that nobody sees them appear.
+                    stage.Add(Raiders, Enemy, SquadType.Rifle, new Vector2(70, 26), MathF.PI / 2);
+                    stage.Order(Raiders, new Order(Road, MathF.PI / 2, Formation.Line, Freedom: Freedom.Tight));
                 },
                 Marks = _ => [new Mark(Road, 8, "Straße")],
                 HintAfter = 60,

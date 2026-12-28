@@ -116,7 +116,16 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is ShotEvent shot) HearShot(shot);
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
+            if (simEvent is BlastEvent blast) HearBlast(new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z));
         }
+    }
+
+    /// <summary>Until it has a recording of its own, a hand grenade is the deep end of the loudest shot.</summary>
+    private void HearBlast(Vector3 place)
+    {
+        Send(_closeShots, Sounds.MachineGun.Close, place, volume: 6, pitch: 0.4f);
+        Send(_tails, Sounds.MachineGun.Tail, place, volume: 5, pitch: 0.5f);
+        Send(_bullets, Sounds.HitGround, place, volume: 4, pitch: 0.6f);
     }
 
     private void HearShot(ShotEvent shot)
@@ -175,7 +184,7 @@ public partial class BattleSound(IGameSession session) : Node3D
 
     private Sound ImpactAt(Vector3 place) => session.Map.TerrainAt(place.ToSim()) switch
     {
-        Terrain.Building or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
+        Terrain.Building or Terrain.Window or Terrain.Door or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
         Terrain.Tree or Terrain.Hedge => Sounds.HitWood,
         _ => Sounds.HitGround,
     };

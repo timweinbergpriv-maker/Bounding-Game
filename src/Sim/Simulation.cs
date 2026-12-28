@@ -89,6 +89,8 @@ public sealed class Simulation
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
+        _world.Grenades.Update();
+        _world.Works.Update();
         _world.Detours.Update();
         _world.Missions.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
@@ -171,6 +173,14 @@ public sealed class Simulation
             case ActCommand act when act.IsValid && squads.Count > 0:
                 foreach (var squad in squads) Act(squad, act);
                 break;
+            // Told to dig in at a place, a squad leaves its mission as it does for a march order.
+            case FortifyCommand build when build.IsValid && squads.Count > 0:
+                foreach (var squad in squads)
+                {
+                    _world.Missions.Release(squad);
+                    squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
+                }
+                break;
             case ConductCommand { IsValid: true } conduct when squads.Count > 0:
                 foreach (var squad in squads) squad.Take(conduct);
                 break;
@@ -183,6 +193,8 @@ public sealed class Simulation
         }
         _history.Add(new IssuedCommand(Tick, player, command));
     }
+
+    private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
 
     private void Move(List<Squad> squads, Order order)
     {
@@ -225,6 +237,9 @@ public sealed class Simulation
             case Deed.BreakAway:
                 _world.Missions.Release(squad);
                 squad.Tactics.BreakAway();
+                break;
+            case Deed.Grenade:
+                squad.Tactics.ThrowGrenade(target);
                 break;
         }
     }

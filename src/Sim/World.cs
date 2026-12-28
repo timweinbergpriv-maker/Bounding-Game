@@ -15,6 +15,8 @@ internal sealed class World
         Detours = new Detours(this);
         Combat = new Combat(this);
         Smoke = new Smoke(this);
+        Grenades = new Grenades(this);
+        Works = new Works(this);
         Exposure = new Exposure(map);
         Missions = new Missions(this);
     }
@@ -28,6 +30,8 @@ internal sealed class World
     public Detours Detours { get; }
     public Combat Combat { get; }
     public Smoke Smoke { get; }
+    public Grenades Grenades { get; }
+    public Works Works { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
     public Missions Missions { get; }
@@ -60,6 +64,25 @@ internal sealed class World
 
     /// <summary>What fog leaves of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
     private float Haze(float distance) => float.IsPositiveInfinity(Map.Sight) ? 1 : MathF.Exp(-3 * distance / Map.Sight);
+
+    /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
+    public bool IsSheltered(Vector2 place) =>
+        Map.HouseAt(place) is not null || Map.DugAt((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y)) >= 0.5f;
+
+    /// <summary>
+    /// True for a prepared position towards that side: a window, a hole or trench, or sandbags
+    /// right in front. There a man rests his rifle and ducks between his shots.
+    /// </summary>
+    public bool IsPosition(Vector2 place, Vector2 towards)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        if (!Map.Contains(x, z)) return false;
+        if (Map.IsPost(x, z) || Map.DugAt(x, z) > 0) return true;
+        if (towards.LengthSquared() < 0.0001f) return false;
+        var step = Vector2.Normalize(towards);
+        int stepX = MathF.Abs(step.X) > 0.38f ? MathF.Sign(step.X) : 0, stepZ = MathF.Abs(step.Y) > 0.38f ? MathF.Sign(step.Y) : 0;
+        return Map.Contains(x + stepX, z + stepZ) && Map[x + stepX, z + stepZ] == Terrain.Sandbags;
+    }
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)
