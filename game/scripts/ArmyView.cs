@@ -14,6 +14,8 @@ public partial class ArmyView(IGameSession session) : Node3D
 {
     /// <summary>So much of a man in a hole stays above the ground, in metres, or he could not be found.</summary>
     private const float LeastToSee = 0.35f;
+    private const float DeepAsATrench = 1;
+    private const float CrouchedHeight = 1.1f;
 
     private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
     private static readonly Color OwnColor = Colors.White;
@@ -82,9 +84,12 @@ public partial class ArmyView(IGameSession session) : Node3D
             view.Visible = true;
             var place = session.Map.ToWorld(position);
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
+            // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
+            var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
+                ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
             // In a hole or a trench he stands lower, but never so low that nothing of him is left to see.
-            var inHole = -Mathf.Min(-now.Lift, Mathf.Max(0, now.Height - LeastToSee));
-            view.Show(place, facing, now, isOnWall ? 0.95f : inHole, (float)delta, PauseAt(place));
+            var inHole = -Mathf.Min(-now.Lift, Mathf.Max(0, shown.Height - LeastToSee));
+            view.Show(place, facing, shown, isOnWall ? 0.95f : inHole, (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;

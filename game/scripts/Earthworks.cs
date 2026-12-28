@@ -58,11 +58,11 @@ public partial class Earthworks(IGameSession session) : Node3D
             switch (work.Kind)
             {
                 case WorkKind.Foxhole:
-                    Put(_pits, ref pits, new Transform3D(Basis.FromScale(new Vector3(0.85f, 1, 0.85f) * (0.5f + 0.5f * done)), middle), Pit);
+                    Put(_pits, ref pits, new Transform3D(Basis.FromScale(new Vector3(0.85f, 1, 0.85f) * (0.5f + 0.5f * done)), middle), Colors.White);
                     foreach (var (x, z) in Sides) PutBank(ref banks, middle, x, z, 0.75f, 0.55f * done);
                     break;
                 case WorkKind.Trench:
-                    Put(_pits, ref pits, new Transform3D(Basis.Identity, middle), Pit.Lerp(Earth, 1 - done));
+                    Put(_pits, ref pits, new Transform3D(Basis.Identity, middle), Colors.White);
                     foreach (var (x, z) in Sides)
                         if (!trenches.Contains((work.X + x, work.Z + z))) PutBank(ref banks, middle, x, z, 1, done);
                     break;
@@ -97,12 +97,13 @@ public partial class Earthworks(IGameSession session) : Node3D
         many.SetInstanceColor(count++, color);
     }
 
-    /// <summary>The dark floor of a hole, lying just above the ground. It takes the colour of its place.</summary>
-    private static Mesh Slab() => new BoxMesh
+    /// <summary>The dark floor of a hole, lying just above the ground.</summary>
+    private static Mesh Slab()
     {
-        Size = new Vector3(1.02f, 0.05f, 1.02f),
-        Material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1 },
-    };
+        var sketch = new MeshSketch { Paint = Pit };
+        sketch.Box(Vector3.Zero, new Vector3(1.02f, 0.2f, 1.02f));
+        return sketch.Build(WorldMaterials.Surface(0.3f, 0.5f));
+    }
 
     /// <summary>A low heap along X, flat on top.</summary>
     private static Mesh Bank()
