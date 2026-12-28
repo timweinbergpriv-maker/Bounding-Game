@@ -14,7 +14,8 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke or blast instead of fight the match goes on until there is one.
-/// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment.
+/// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
+/// "--burst" shows a hand grenade going off at four moments side by side.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
@@ -111,6 +112,15 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
+        if (wishes.ContainsKey("--burst"))
+        {
+            float[] ages = [0.03f, 0.25f, 0.8f, 2.2f];
+            for (var i = 0; i < ages.Length; i++)
+            {
+                var middle = focus with { X = focus.X + (i - 1.5f) * 6 };
+                GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(session.Map.ToWorld(middle.ToSim()), ages[i]);
+            }
+        }
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         if (wishes.ContainsKey("--near"))

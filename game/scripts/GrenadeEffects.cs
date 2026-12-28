@@ -27,9 +27,9 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const int Lumps = 26;
     private const int MostMarks = 48;
 
-    private static readonly Color Earth = new("6f604a");
-    private static readonly Color Dust = new("b3a184");
-    private static readonly Color Smoke = new("8b857a");
+    private static readonly Color Earth = new("6b5233");
+    private static readonly Color Dust = new("c2a47a");
+    private static readonly Color Smoke = new("a08f76");
     private static readonly Vector3 Wind = new(0.55f, 0.12f, 0.2f);
 
     private readonly List<Grenade> _grenades = [];
@@ -86,6 +86,9 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     /// <summary>A cloud of dust without fire, such as where a house falls in.</summary>
     public void RaiseDust(Vector3 place, float size) => Start(place, size, flashes: false);
 
+    /// <summary>Shows a hand grenade that went off so many seconds ago, to look at one moment of it.</summary>
+    public void ShowAt(Vector3 place, float age) => Start(place, 1, flashes: true).Age = age;
+
     public override void _Process(double delta)
     {
         var seconds = (float)delta;
@@ -121,8 +124,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             if (blast.Flashes && age < FlashSeconds)
             {
                 var share = 1 - age / FlashSeconds;
-                _flashes.SetInstanceTransform(flashes, new Transform3D(Basis.FromScale(Vector3.One * (1.6f + 1.4f * share) * size), blast.Place + Vector3.Up * 0.35f * size));
-                _flashes.SetInstanceColor(flashes++, new Color(5, 3.4f, 1.7f) * share);
+                _flashes.SetInstanceTransform(flashes, new Transform3D(Basis.FromScale(Vector3.One * (0.9f + 0.7f * share) * size), blast.Place + Vector3.Up * 0.75f * size));
+                _flashes.SetInstanceColor(flashes++, new Color(6, 3.2f, 1.2f) * share);
             }
             var glow = blast.Flashes ? Mathf.Exp(-age * 16) : 0;
             if (glow > Mathf.Max(0.02f, brightest))
@@ -155,9 +158,9 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             // Earth shoots up and falls back.
             < Jets => (1.5f, Earth, Dust, 0.9f),
             // Dust runs along the ground.
-            < Jets + Skirts => (2.6f, Dust, Dust, 0.55f),
+            < Jets + Skirts => (2.6f, Dust, Dust, 0.8f),
             // What is left drifts away with the wind.
-            _ => (CloudSeconds, Smoke, Dust, 0.4f),
+            _ => (CloudSeconds, Smoke, Dust, 0.6f),
         };
         var share = age / life;
         if (share >= 1)
@@ -167,7 +170,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         }
         var fall = number < Jets ? 1.5f * age * age : 0;
         var place = blast.Place + (flown + Wind * age + Vector3.Down * fall) * scale + Vector3.Up * 0.15f;
-        var size = piece.Size * (0.3f + 0.9f * Mathf.Sqrt(share) + 0.4f * share) * scale;
+        var size = piece.Size * (0.45f + 1.1f * Mathf.Sqrt(share) + 0.4f * share) * scale;
         // It takes a moment until the smoke stands: right away the earth hides it.
         var alpha = strength * Mathf.Min(1, age * (number < Jets ? 40 : 8)) * Mathf.Pow(1 - share, 1.5f);
         _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * size), place));
@@ -203,7 +206,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         }
     }
 
-    private void Start(Vector3 place, float size, bool flashes)
+    private Blast Start(Vector3 place, float size, bool flashes)
     {
         var slot = Array.FindIndex(_blasts, blast => blast is null);
         // When there is no room, the oldest cloud makes way.
@@ -216,8 +219,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             var flat = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around));
             puffs[i] = i switch
             {
-                < Jets => new Piece(flat * Some(0.2f, 1.1f) + Vector3.Up * Some(1, 2.9f), Vector3.Zero, Some(0.8f, 1.5f)),
-                < Jets + Skirts => new Piece(flat * Some(1.6f, 3) + Vector3.Up * Some(0.1f, 0.4f), Vector3.Zero, Some(1.1f, 1.8f)),
+                < Jets => new Piece(flat * Some(0.2f, 1.1f) + Vector3.Up * Some(0.2f, 2.8f), Vector3.Zero, Some(0.9f, 1.6f)),
+                < Jets + Skirts => new Piece(flat * Some(1.6f, 3) + Vector3.Up * Some(0.2f, 0.5f), Vector3.Zero, Some(1.4f, 2.2f)),
                 _ => new Piece(flat * Some(0.3f, 1.2f) + Vector3.Up * Some(0.8f, 2.1f), Vector3.Zero, Some(1.8f, 2.8f)),
             };
         }
@@ -228,8 +231,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             var way = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around)) * Some(0.8f, 4.5f) + Vector3.Up * Some(2.5f, 7);
             lumps[i] = new Piece(way * Mathf.Sqrt(size), new Vector3(Some(0, 6), Some(0, 6), Some(0, 6)), Some(0.03f, 0.1f) * Mathf.Sqrt(size));
         }
-        _blasts[slot] = new Blast(place, size, flashes, puffs, lumps);
         if (flashes) LeaveMark(place, size);
+        return _blasts[slot] = new Blast(place, size, flashes, puffs, lumps);
 
         float Oldest()
         {
