@@ -17,6 +17,18 @@ public enum Stance : byte
     Prone,
 }
 
+/// <summary>What a soldier has been through. It steadies him far more than it helps him to hit.</summary>
+public enum Experience : byte
+{
+    New,
+    Settled,
+    Seasoned,
+    Veteran,
+}
+
+/// <summary>A certain man to be put into a squad, instead of just anyone.</summary>
+public sealed record Recruit(string Name, Experience Experience);
+
 public enum Activity : byte
 {
     Idle,
@@ -31,8 +43,10 @@ public sealed class Soldier
     private readonly World _world;
     private readonly Mind _mind;
 
-    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed)
+    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed, Recruit? recruit = null)
     {
+        Name = recruit?.Name;
+        Experience = recruit?.Experience ?? Experience.Settled;
         _world = world;
         Id = world.Soldiers.Count;
         Squad = squad;
@@ -40,12 +54,16 @@ public sealed class Soldier
         Random = new RandomStream(seed, Id);
         var spread = Balance.Default.Movement.PaceSpread;
         Pace = 1 - spread + 2 * spread * Random.Next();
-        Condition = new Condition(Random);
+        Condition = new Condition(Random, Experience);
         Weapon = new Weapon(weapon);
         _mind = new Mind(world, this);
     }
 
     public int Id { get; }
+
+    /// <summary>Only known men of the campaign have a name.</summary>
+    public string? Name { get; }
+    public Experience Experience { get; }
     public Squad Squad { get; }
     public int Fireteam { get; }
 

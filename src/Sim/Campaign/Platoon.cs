@@ -1,0 +1,142 @@
+namespace Bounding.Sim;
+
+public enum Fate : byte
+{
+    /// <summary>Alive and in the platoon, though perhaps in hospital for some missions.</summary>
+    Serving,
+    Fallen,
+    Missing,
+}
+
+/// <summary>One of the men and women of the campaign, with all that has become of them so far.</summary>
+/// <param name="Fights">Missions gone through, from which experience grows.</param>
+/// <param name="Away">Missions still to be missed because of a wound.</param>
+/// <param name="LastPlace">Where and when he fell or was last seen, or null while he serves.</param>
+public sealed record Fighter(string Name, int Fights, int Away = 0, Fate Fate = Fate.Serving, string? LastPlace = null)
+{
+    private const int FightsUntilSettled = 1;
+    private const int FightsUntilSeasoned = 3;
+    private const int FightsUntilVeteran = 6;
+
+    public Experience Experience => Fights switch
+    {
+        < FightsUntilSettled => Experience.New,
+        < FightsUntilSeasoned => Experience.Settled,
+        < FightsUntilVeteran => Experience.Seasoned,
+        _ => Experience.Veteran,
+    };
+
+    public bool IsReady => Fate == Fate.Serving && Away == 0;
+}
+
+/// <summary>A squad on the roll. Whoever has ever been in it stays on it.</summary>
+public sealed record SquadRoll(SquadType Type, IReadOnlyList<Fighter> Members)
+{
+    public IEnumerable<Fighter> Ready => Members.Where(member => member.IsReady);
+}
+
+/// <summary>What the platoon carries besides rifles and what it can still get.</summary>
+public sealed record Supplies(int Smoke, int Dressings);
+
+/// <summary>
+/// The player's platoon between two missions. It never changes itself: a mission makes the next
+/// one out of it. The order of the squads is the order of their call signs.
+/// </summary>
+public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
+{
+    /// <summary>With fewer than this the campaign could not go on, so replacements come.</summary>
+    public const int Least = 28;
+
+    private const int AwayWhenLight = 1;
+    private const int AwayWhenSevere = 2;
+    private const int AwayWhenCritical = 3;
+
+    public IEnumerable<Fighter> Members => Squads.SelectMany(squad => squad.Members);
+    public int Strength => Members.Count(member => member.IsReady);
+
+    /// <summary>The men of a squad who go into the next mission, its leader first.</summary>
+    public IReadOnlyList<Recruit> Recruits(int squad) =>
+        [.. Squads[squad].Ready.Select(member => new Recruit(member.Name, member.Experience))];
+
+    /// <summary>
+    /// The platoon after a mission. Whoever was not in it has had time to recover.
+    /// </summary>
+    /// <param name="soldiers">The own soldiers as the mission has left them.</param>
+    /// <param name="isBroughtOut">Whether a soldier who is still alive has come away with the others.</param>
+    /// <param name="place">Written behind the names of those who did not.</param>
+    public Platoon After(IEnumerable<Soldier> soldiers, Func<Soldier, bool> isBroughtOut, string place)
+    {
+        var deployed = soldiers.Where(soldier => soldier.Name is not null).ToDictionary(soldier => soldier.Name!);
+        return this with { Squads = [.. Squads.Select(squad => squad with { Members = [.. squad.Members.Select(Next)] })] };
+
+        Fighter Next(Fighter member)
+        {
+            if (member.Fate != Fate.Serving) return member;
+            if (!deployed.TryGetValue(member.Name, out var soldier)) return member with { Away = Math.Max(0, member.Away - 1) };
+            var condition = soldier.Condition;
+            // Nobody who lies unconscious and bleeding lives until the next morning.
+            if (!condition.IsAlive || condition is { IsConscious: false, IsBleeding: true }) return member with { Fate = Fate.Fallen, LastPlace = place };
+            if (!isBroughtOut(soldier)) return member with { Fate = Fate.Missing, LastPlace = place };
+            return member with
+            {
+                Fights = member.Fights + 1,
+                Away = condition.Wound switch
+                {
+                    Wound.Light => AwayWhenLight,
+                    Wound.Severe => AwayWhenSevere,
+                    Wound.Critical => AwayWhenCritical,
+                    _ => 0,
+                },
+            };
+        }
+    }
+
+    /// <summary>Fills the weakest squads up with new people until the platoon can fight again.</summary>
+    public Platoon Replenish(uint seed)
+    {
+        var squads = Squads.ToList();
+        var names = new Names(seed, Members.Select(member => member.Name));
+        for (var strength = Strength; strength < Least; strength++)
+        {
+            var weakest = squads.MinBy(squad => (float)squad.Ready.Count() / Balance.Default.Squads[squad.Type].Size)!;
+            squads[squads.IndexOf(weakest)] = weakest with { Members = [.. weakest.Members, new Fighter(names.Next(), Fights: 0)] };
+        }
+        return this with { Squads = squads };
+    }
+
+    /// <summary>The platoon in the morning of the first day. Always the same people.</summary>
+    public static Platoon Create()
+    {
+        var names = new Names(seed: 14, [Cast.Wiebe, Cast.Ahlers, Cast.Kolb, Cast.Thaler]);
+        return new Platoon(
+        [
+            Squad(SquadType.Rifle, Cast.Wiebe),
+            Squad(SquadType.Rifle, Cast.Ahlers),
+            Squad(SquadType.MachineGun),
+            Squad(SquadType.Medic, Cast.Kolb),
+            Squad(SquadType.Rifle),
+            Squad(SquadType.Rifle),
+            Squad(SquadType.Engineer, Cast.Thaler),
+        ], new Supplies(Smoke: 1, Dressings: 1));
+
+        SquadRoll Squad(SquadType type, string? leader = null)
+        {
+            // The leaders have served before, everyone else is here for the first time.
+            var members = new List<Fighter> { new(leader ?? names.Next(), Fights: 1) };
+            while (members.Count < Balance.Default.Squads[type].Size) members.Add(new Fighter(names.Next(), Fights: 0));
+            return new SquadRoll(type, members);
+        }
+    }
+}
+
+/// <summary>The people of the campaign who have a part in its story.</summary>
+public static class Cast
+{
+    public const string Wiebe = "Janek Wiebe";
+    public const string Ahlers = "Lorenz Ahlers";
+    public const string Kolb = "Birgit Kolb";
+    public const string Thaler = "Ruben Thaler";
+    public const string Soltau = "Grit Soltau";
+    public const string Dahlke = "Henrike Dahlke";
+    public const string Reinders = "Leutnant Reinders";
+}

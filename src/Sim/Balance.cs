@@ -60,6 +60,9 @@ public sealed record MoraleValues(
     float RecoveryPerSecond, float RecoveryAfterSeconds, float Rallied, float CapPerDead, float LowestCap,
     float Wavering, float Broken, float Hysteresis);
 
+/// <summary>Factors on what near shots do to a man, on his morale, on how soon he notices something and on his aim.</summary>
+public sealed record ExperienceValues(float Nerves, float Courage, float Attention, float Dispersion);
+
 public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
 
 public sealed record WoundValues(
@@ -97,6 +100,7 @@ public sealed record Balance(
     TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,
+    Dictionary<Experience, ExperienceValues> Experience,
     StaminaValues Stamina,
     WoundValues Wounds,
     DecisionValues Decisions,

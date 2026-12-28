@@ -72,6 +72,9 @@ public sealed class GameMap
     public List<Bridge> Bridges { get; } = [];
     public List<Vector2> CapturePoints { get; } = [];
 
+    /// <summary>In fog or rain, the distance in metres at which a man can no longer be made out. Without end in clear air.</summary>
+    public float Sight { get; init; } = float.PositiveInfinity;
+
     /// <summary>Height of the surface wherever there is water.</summary>
     public float WaterLevel { get; init; }
 

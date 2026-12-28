@@ -33,17 +33,19 @@ public sealed class Simulation
     /// <summary>What happened during the last step.</summary>
     public IReadOnlyList<SimEvent> Events => _world.Events;
 
-    public Squad AddSquad(int player, SquadType type, Vector2 centre, float facing)
+    /// <param name="men">Who is in it, the leader first. Without them it is a full squad of nobody in particular.</param>
+    public Squad AddSquad(int player, SquadType type, Vector2 centre, float facing, IReadOnlyList<Recruit>? men = null)
     {
         var values = Balance.Default.Squads[type];
+        var size = men?.Count ?? values.Size;
         var squad = new Squad(_world, player, type);
         _world.Squads.Add(squad);
-        foreach (var slot in Formations.Slots(squad.Formation, values.Size, centre, facing))
+        foreach (var slot in Formations.Slots(squad.Formation, size, centre, facing))
         {
             var number = squad.Members.Count;
             // The leader has his hands free, the second man of a gun team carries the gun.
-            var weapon = type == SquadType.MachineGun && number == 1 ? WeaponType.MachineGun : WeaponType.Rifle;
-            var soldier = new Soldier(_world, squad, number * values.Fireteams / values.Size, weapon, _seed)
+            var weapon = type == SquadType.MachineGun && number == Math.Min(1, size - 1) ? WeaponType.MachineGun : WeaponType.Rifle;
+            var soldier = new Soldier(_world, squad, number * values.Fireteams / size, weapon, _seed, men?[number])
             {
                 Facing = facing,
                 WantedFacing = facing,
