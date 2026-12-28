@@ -33,6 +33,7 @@ public partial class SoldierView : Node3D
 
     private readonly SoldierRig _rig;
     private readonly int _number;
+    private readonly bool _hasPack;
     private readonly MeshInstance3D _ring;
     private readonly Material _ringMaterial;
     private readonly Material _selectedMaterial;
@@ -100,6 +101,7 @@ public partial class SoldierView : Node3D
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
         (Weapon, Gear) = (weapon, gear);
+        _hasPack = type is SquadType.Drone or SquadType.Jammer;
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
@@ -246,6 +248,8 @@ public partial class SoldierView : Node3D
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
+        // The weapon hangs outside of what he carries on his back.
+        if (_hasPack && posture is Posture.Launching or Posture.Steering or Posture.Jamming) pose = pose with { WeaponAt = pose.WeaponAt + new Vector3(0, 0, -0.18f) };
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
     }
