@@ -129,8 +129,8 @@ internal sealed partial class Mind
     /// </summary>
     private Vector2? NearestOfTheBest(List<(float Points, Vector2 Place)> rated)
     {
-        rated.Sort((a, b) => b.Points.CompareTo(a.Points));
-        foreach (var (_, place) in rated.Take(MostWaysMeasured))
+        // Of places worth the same the one found first stays first.
+        foreach (var (_, place) in rated.OrderByDescending(r => r.Points).Take(MostWaysMeasured))
         {
             var straight = Vector2.Distance(self.Position, place);
             if (world.Navigation.WayLength(self.Position, place) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
