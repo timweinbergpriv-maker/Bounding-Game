@@ -43,11 +43,11 @@
     "shotBearingDegrees": 20, "shotDistanceError": 0.4,
     "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
     "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3,
-    "allRoundRange": 8, "behind": 0.05, "smokeSight": 4
+    "allRoundRange": 8, "behind": 0.05, "smokeSight": 4, "inShadow": 0.3
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
-    "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
+    "exponent": 1.2, "behindCover": 0.6, "behindWalls": 0.25, "alone": 1.4, "nearLeader": 0.85,
     "decay": 2, "fastDecay": 8, "fastDecayAfterSeconds": 3,
     "dispersion": { "Calm": 1.0, "Pressed": 1.5, "Pinned": 3.0, "Paralysed": 3.0 }
   },
@@ -79,7 +79,8 @@
     "closeFightRange": 15, "closeFightBonus": 60, "closeFightPause": 0.4, "fleeRange": 30,
     "scores": {
       "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
-      "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15
+      "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15,
+      "ThrowGrenade": 45, "Dodge": 120, "Dig": 18
     }
   },
   "movingFire": {
@@ -87,6 +88,14 @@
     "runHaltSeconds": 1.0, "runHaltDispersion": 1.3, "runHaltEverySeconds": 5, "reloadFactor": 1.5
   },
   "smoke": { "radius": 7, "growSeconds": 4, "seconds": 60, "throwRange": 32, "grenadesPerMan": 1 },
+  "grenades": {
+    "perMan": 2, "throwRange": 25, "fuseSeconds": 4, "speed": 14, "scatter": 0.06,
+    "chanceAtCentre": 0.95, "halfRadius": 4, "radius": 12, "proneShare": 0.5, "indoorsFactor": 2, "suppression": 80, "noticeChance": 0.7, "safeDistance": 10
+  },
+  "works": {
+    "foxholeDepth": 0.8, "foxholeSeconds": 40, "trenchDepth": 1.4, "trenchSeconds": 60, "sandbagSeconds": 30, "engineerSpeed": 2,
+    "restSeconds": 30, "longestLine": 30
+  },
   "tactics": {
     "certainContact": 12, "contactRange": 180, "breakAwayMorale": 40, "stalledSeconds": 45, "seenMetres": 25,
     "detourShare": { "Tight": 1.0, "Normal": 1.5, "Free": 2.5 },
@@ -122,6 +131,10 @@
     "Tree": { "passable": false, "pathCost": 0, "speed": 0, "height": 5, "material": "Wood", "concealment": 0.7 },
     "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 },
     "Water": { "passable": false, "pathCost": 0, "speed": 0, "height": 0, "material": "None", "concealment": 0 },
-    "Shallows": { "passable": true, "pathCost": 24, "speed": 0.45, "height": 0, "material": "None", "concealment": 0 }
+    "Shallows": { "passable": true, "pathCost": 24, "speed": 0.45, "height": 0, "material": "None", "concealment": 0 },
+    "Floor": { "passable": true, "pathCost": 11, "speed": 0.9, "height": 0, "material": "None", "concealment": 0 },
+    "Door": { "passable": true, "pathCost": 14, "speed": 0.8, "height": 0, "material": "Brick", "concealment": 1 },
+    "Window": { "passable": true, "pathCost": 30, "speed": 0.6, "height": 0, "material": "Brick", "concealment": 1 },
+    "Sandbags": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Earth", "concealment": 1 }
   }
 }

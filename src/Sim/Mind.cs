@@ -15,6 +15,7 @@ internal sealed partial class Mind(World world, Soldier self)
     private const float UncertainContactLimit = 12;
     private const float SuppressSeconds = 20;
     private const float SecondsBetweenSearches = 1.5f;
+    private const float SecondsWithoutSpade = 20;
     private const float FallBackDistance = 35;
 
     /// <summary>Nobody fires blindly at a place this close to his own side. Less at short range, where the shots lie closer together.</summary>
@@ -33,6 +34,7 @@ internal sealed partial class Mind(World world, Soldier self)
     /// <summary>The enemy he could shoot at right now, found anew in every decision.</summary>
     [NotSaved] private Contact? _inSight;
     private int _nextSearch;
+    private int _restingSince;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
 
@@ -74,12 +76,15 @@ internal sealed partial class Mind(World world, Soldier self)
         _options.Clear();
         _inSight = null;
         var threat = MostUrgent(self.Knowledge.Contacts, self.Position);
+        ConsiderGrenadeNearby();
         ConsiderOrder(threat);
         ConsiderDuty();
         ConsiderFallingBack(threat);
         ConsiderCover(threat);
         ConsiderSelfAid();
         ConsiderFire();
+        ConsiderGrenade();
+        ConsiderDigging(threat);
         ConsiderFieldOfFire();
         ConsiderReload(threat);
         ConsiderWatching(threat);
@@ -142,7 +147,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self.Squad.Tactics.AdvanceOf(self) is not { } advance) return;
         var approach = Order?.Approach ?? Approach.Careful;
         // Good cover close to the ordered place is as good as the place itself.
-        if (approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
+        if (!advance.IsExact && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
         {
             self.OrderedPlace = null;
@@ -175,6 +180,8 @@ internal sealed partial class Mind(World world, Soldier self)
         // He runs from fire, and from an enemy he sees coming close.
         var isChased = threat.IsVisible && Vector2.Distance(threat.Position, self.Position) <= Rules.FleeRange;
         if ((Condition.SecondsSinceFire > 10 && !isChased) || world.Tick < _nextSearch) return;
+        // Out of a house or a trench the way back leads across the open: he stays and keeps his head down.
+        if (world.IsSheltered(self.Position)) return;
         Offer(ActionKind.FallBack, 1, () =>
         {
             _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
@@ -215,13 +222,15 @@ internal sealed partial class Mind(World world, Soldier self)
         if (Condition.Pressure >= Pressure.Pinned) radius = MathF.Min(radius, 4);
 
         var here = world.Map.CellOf(self.Position);
+        var house = world.Map.HouseAt(self.Position);
         var candidates = new List<(float Distance, int Cell)>();
         int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
         for (var z = cz - reach; z <= cz + reach; z++)
         {
             for (var x = cx - reach; x <= cx + reach; x++)
             {
-                if (!world.Map.Contains(x, z) || !world.Places.CanStandAt(x, z)) continue;
+                // Nobody runs round a house to its door, or out of it, just to get behind something.
+                if (!world.Map.Contains(x, z) || !world.Places.CanStandAt(x, z) || world.Map.HouseAt(x, z) != house) continue;
                 var cell = world.Map.Index(x, z);
                 var centre = world.Map.Centre(cell);
                 var distance = Vector2.Distance(centre, self.Position);
@@ -265,6 +274,62 @@ internal sealed partial class Mind(World world, Soldier self)
         foreach (var member in self.Squad.Fit)
             if (member != self) nearest = MathF.Min(nearest, Vector2.Distance(member.Destination, place));
         return points + 2 * nearest - 30 * distance / radius;
+    }
+
+    private void ConsiderGrenadeNearby()
+    {
+        if (world.Grenades.ThreatTo(self) is not { } threat) return;
+        Offer(ActionKind.Dodge, 1, () => self.Action as DodgeAction ?? new DodgeAction(world, threat.Place));
+    }
+
+    /// <summary>
+    /// A grenade for the enemy close by whom bullets do not reach: behind a wall, in a hole or in
+    /// a house. One at a time per squad, and never where own men are near.
+    /// </summary>
+    private void ConsiderGrenade()
+    {
+        var rules = Balance.Default.Grenades;
+        if (self.Grenades == 0 || FireRule == FireRule.Hold || Condition.Spirit == Spirit.Broken) return;
+        if (world.Tick - self.Squad.LastGrenadeTick < World.Ticks(rules.FuseSeconds)) return;
+        var target = self.Knowledge.Contacts
+            .Where(c => c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
+            .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && distance > rules.SafeDistance)
+            .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
+            .OrderBy(c => Vector2.Distance(c.Position, self.Position))
+            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance) && world.Grenades.CanReach(self, c.Position));
+        if (target is null || world.Grenades.IsLiveNear(target.Position, rules.HalfRadius)) return;
+        var place = target.Position;
+        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place));
+    }
+
+    /// <summary>
+    /// Digs when the leader has given him a piece of work, and on his own when he has been
+    /// lying in the open for a while with nothing happening.
+    /// </summary>
+    private void ConsiderDigging(Contact? threat)
+    {
+        var isMoving = self.OrderedPlace is not null || self.Velocity.Length() > 0.2f;
+        if (isMoving || self.Squad.IsInCombat) _restingSince = world.Tick;
+        if (Condition.Pressure > Pressure.Calm || threat is { IsVisible: true } || Condition.Wound >= Wound.Severe) return;
+        // Nobody kneels over a spade while the squad is shot at.
+        if (self.Squad.IsUnderFire(SecondsWithoutSpade)) return;
+
+        if (self.Squad.Tactics.WorkOf(self) is { } work)
+        {
+            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > 0.8f) return;
+            Offer(ActionKind.Dig, 1, () => self.Action is DigAction running && running.Cell == work.Cell
+                ? running
+                : new DigAction(world, work.Cell, work.Kind), Rules.RoleBonus);
+            return;
+        }
+
+        var rules = Balance.Default.Works;
+        var cell = world.Map.CellOf(self.Position);
+        if (self.Action is not DigAction && (self.Squad.Order is null || Freedom == Freedom.Tight
+            || world.Tick - _restingSince < World.Ticks(rules.RestSeconds))) return;
+        if (world.IsSheltered(self.Position) || !world.Works.IsOpen(cell, WorkKind.Foxhole)) return;
+        if (world.Cover.Protection(cell, Formations.Direction(self.OrderedFacing), Stance.Kneeling) >= 50) return;
+        Offer(ActionKind.Dig, 1, () => self.Action as DigAction ?? new DigAction(world, cell, WorkKind.Foxhole));
     }
 
     private void ConsiderSelfAid()
@@ -329,9 +394,9 @@ internal sealed partial class Mind(World world, Soldier self)
         return worth / (1 + 0.5f * others);
     }
 
-    private bool IsNearOwnMen(Vector2 place)
+    private bool IsNearOwnMen(Vector2 place, float? within = null)
     {
-        var clearance = MathF.Min(OwnMenClearance, LeastOwnMenClearance + ClearancePerMetre * Vector2.Distance(place, self.Position));
+        var clearance = within ?? MathF.Min(OwnMenClearance, LeastOwnMenClearance + ClearancePerMetre * Vector2.Distance(place, self.Position));
         foreach (var other in world.Soldiers)
         {
             if (other == self || other.Squad.Player != self.Squad.Player || !other.Condition.IsAlive) continue;

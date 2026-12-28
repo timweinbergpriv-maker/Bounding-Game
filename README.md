@@ -1,7 +1,7 @@
 # Bounding
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
-Stand: Etappe 3, selbstständige Trupps. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
+Stand: Etappe 4, Häuser und Stellungen. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
 niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
 
 Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
@@ -16,6 +16,17 @@ geschossen. Steht ein Gegner wenige Schritte entfernt, hat der Kampf mit ihm Vor
 anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt sofort. Ein Trupp, der
 „Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
 Freiraum „Eng“ läuft er weiter.
+
+Häuser lassen sich betreten: Ein Trupp, der in ein Haus geschickt wird, geht durch die Tür hinein,
+besetzt die Fenster zur Feindseite und hält dort deutlich länger als auf freiem Feld. Sitzt der Gegner
+im Haus, wirft der Trupp erst eine Handgranate durch Tür oder Fenster und säubert dann Raum für Raum.
+Handgranaten fliegen auch auf Befehl; wer eine neben sich landen sieht, springt weg oder wirft sich hin.
+
+Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
+Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
+Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
+niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen. Der Gegner kennt
+eine Stellung erst, wenn einer seiner Männer sie gesehen hat.
 
 ## Starten
 
@@ -49,6 +60,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
+| 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
+| 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
@@ -156,6 +169,8 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
+| Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
+| Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
 
 Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
@@ -200,4 +215,10 @@ Hilfe braucht.
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
 Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
+Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie graben oder Sandsäcke stapeln.
 Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
+
+Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`
+in `src/Sim`). Das Modell des Hauses in `game/scripts/world/HouseModel.cs` liest Öffnungen und Innenwände von dort, hat aber
+keinen Einfluss auf das Gefecht. Gegrabenes ist eine Tiefe je Zelle (`GameMap.DugAt`), sodass sich Stellungen später
+verbinden und ausbauen lassen; die Anzeige bekommt bekannte Stellungen über `Snapshot.Works`.

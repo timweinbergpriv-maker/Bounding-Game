@@ -15,7 +15,7 @@ public class SnapshotCodecTests
                 Activity.Running, Wound.Light,
                 new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire)),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
-                Activity.Climbing, Wound.Severe, null),
+                Activity.Climbing, Wound.Severe, null, Lift: -0.75f),
         ],
         Squads:
         [
@@ -26,6 +26,7 @@ public class SnapshotCodecTests
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
+        Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1)],
         Events:
         [
             new ShotEvent(3, WeaponType.MachineGun, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(-12.5f, -1.5f, 240), true),
@@ -33,6 +34,9 @@ public class SnapshotCodecTests
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
             new RadioEvent(3, "Feindkontakt."),
+            new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
+            new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
+            new BlastEvent(new Vector3(131, 1.5f, 40.25f)),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
     {
@@ -97,6 +101,7 @@ public class SnapshotCodecTests
         Table.AssertSameSquads(original.Squads, arrived.Squads);
         Assert.Equal(original.Suspicions, arrived.Suspicions);
         Assert.Equal(original.Smoke, arrived.Smoke);
+        Assert.Equal(original.Works, arrived.Works);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
@@ -329,13 +334,13 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Events", "Operation");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Events", "Operation");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
-        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");
@@ -345,6 +350,9 @@ public class SnapshotCodecTests
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
         AssertFields<RadioEvent>(hint, "SoldierId", "Text");
+        AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
+        AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
+        AssertFields<BlastEvent>(hint, "Position");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
@@ -375,6 +383,7 @@ public class SnapshotCodecTests
     [InlineData(typeof(ContactKind))]
     [InlineData(typeof(Deed))]
     [InlineData(typeof(Approach))]
+    [InlineData(typeof(WorkKind))]
     [InlineData(typeof(SiteKind))]
     [InlineData(typeof(StructureKind))]
     [InlineData(typeof(Ending))]

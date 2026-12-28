@@ -424,7 +424,9 @@ public class OperationTests
         original.Submit(0, new BuildCommand([SquadOf(original, 0, SquadType.Engineer).Id], StructureKind.Barracks, RoomFor(original, 0, StructureKind.Barracks)));
         original.Submit(0, new MoveCommand([SquadOf(original, 0, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
         original.Submit(1, new RecruitCommand(1, SquadType.Engineer));
-        Run(original, 90);
+        // The engineers do not work while shots fly past them, so the barracks takes as long as the fight in the village lets it.
+        Run(original, 1);
+        for (var second = 1; second < 240 && !original.World.Operation!.Structures[2].IsDone; second++) Run(original, 1);
         original.Submit(0, new RecruitCommand(2, SquadType.Rifle));
         Run(original, 50);
         Assert.Equal(3, original.Squads.Count(squad => squad.Player == 0));

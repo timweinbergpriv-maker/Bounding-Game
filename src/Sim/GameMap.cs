@@ -10,6 +10,8 @@ public enum Terrain : byte
     LowWall,
     Hedge,
     Tree,
+
+    /// <summary>The wall of a house, or all of a house that cannot be entered.</summary>
     Building,
 
     /// <summary>A river, too deep to wade: only a bridge leads across.</summary>
@@ -17,10 +19,81 @@ public enum Terrain : byte
 
     /// <summary>A stream: slow going, and no cover at all.</summary>
     Shallows,
+
+    /// <summary>The inside of a house.</summary>
+    Floor,
+
+    /// <summary>A doorway in a wall.</summary>
+    Door,
+
+    /// <summary>A window on the ground floor. A man can stand at it, but only gets there from inside.</summary>
+    Window,
+
+    Sandbags,
 }
 
-/// <summary>Axis-aligned building footprint in cells.</summary>
-public readonly record struct Building(int X, int Z, int Width, int Depth, float Height);
+public enum OpeningKind : byte
+{
+    Door,
+    Window,
+}
+
+/// <summary>A door or window: the wall cell it is in and the storey, counted from 0.</summary>
+public readonly record struct Opening(int X, int Z, OpeningKind Kind, int Storey = 0);
+
+/// <summary>
+/// A house: its footprint in cells and the height of its walls. Without openings it is a solid
+/// block. With them, the outer ring of cells is the wall and the rest can be entered.
+/// </summary>
+public sealed record Building(int X, int Z, int Width, int Depth, float Height)
+{
+    /// <summary>From one floor to the next.</summary>
+    public const float StoreyHeight = 3;
+
+    public const float DoorTop = 2;
+    public const float WindowSill = 0.9f;
+    public const float WindowTop = 2.1f;
+
+    /// <summary>1 or 2.</summary>
+    public int Storeys { get; init; } = 1;
+
+    public Opening[] Openings { get; init; } = [];
+
+    /// <summary>Cells of walls between rooms, the same on every storey. Their doors are openings.</summary>
+    public (int X, int Z)[] InnerWalls { get; init; } = [];
+
+    /// <summary>Height of the ground floor. The ground under an enterable house is level.</summary>
+    public float Floor { get; internal set; }
+
+    /// <summary>The cells of every room on the ground floor.</summary>
+    public (int X, int Z)[][] Rooms { get; internal set; } = [];
+
+    public bool IsEnterable => Openings.Length > 0;
+
+    /// <summary>Two houses are the same when they are built the same, not when they are the same object.</summary>
+    public bool Equals(Building? other) =>
+        other is not null && (X, Z, Width, Depth, Height, Storeys) == (other.X, other.Z, other.Width, other.Depth, other.Height, other.Storeys)
+        && Openings.SequenceEqual(other.Openings) && InnerWalls.SequenceEqual(other.InnerWalls);
+
+    public override int GetHashCode() => HashCode.Combine(X, Z, Width, Depth, Height, Storeys, Openings.Length);
+    public bool Contains(int x, int z) => x >= X && z >= Z && x < X + Width && z < Z + Depth;
+    public bool Contains(Vector2 p) => Contains((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
+
+    /// <summary>True for the outer ring and the walls between rooms, whatever openings they have.</summary>
+    public bool IsWall(int x, int z) =>
+        x == X || z == Z || x == X + Width - 1 || z == Z + Depth - 1 || InnerWalls.Contains((x, z));
+
+    /// <summary>The way out of a cell in the outer wall, or (0, 0) for a cell that is not in it.</summary>
+    public (int X, int Z) Outward(int x, int z) =>
+        x == X ? (-1, 0) : x == X + Width - 1 ? (1, 0) : z == Z ? (0, -1) : z == Z + Depth - 1 ? (0, 1) : (0, 0);
+
+    /// <summary>Lower and upper edge of an opening above the ground floor.</summary>
+    public static (float Bottom, float Top) Gap(Opening opening)
+    {
+        var floor = opening.Storey * StoreyHeight;
+        return opening.Kind == OpeningKind.Door ? (floor, floor + DoorTop) : (floor + WindowSill, floor + WindowTop);
+    }
+}
 
 /// <summary>
 /// A straight bridge with a parapet on both sides, in cells. On the map it is road and low wall,
@@ -50,6 +123,9 @@ public sealed class GameMap
     private readonly float[] _heights;
     private readonly float[] _obstacleHeights;
     private readonly float[] _tops;
+    private readonly Building?[] _houses;
+    private readonly (float Bottom, float Top)[]?[] _gaps;
+    private readonly float[] _dug;
     [NotSaved] private int[]? _regions;
     [NotSaved] private int[]? _sides;
 
@@ -61,6 +137,9 @@ public sealed class GameMap
         _heights = new float[(width + 1) * (depth + 1)];
         _obstacleHeights = new float[width * depth];
         _tops = new float[width * depth];
+        _houses = new Building?[width * depth];
+        _gaps = new (float, float)[]?[width * depth];
+        _dug = new float[width * depth];
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
@@ -87,8 +166,74 @@ public sealed class GameMap
     public bool IsPassable(int x, int z) => Contains(x, z) && Values(this[x, z]).Passable;
     public bool IsPassable(Vector2 p) => IsPassable((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
 
+    /// <summary>True for a window a man can stand at.</summary>
+    public bool IsPost(int x, int z) => Contains(x, z) && this[x, z] == Terrain.Window;
+
+    /// <summary>
+    /// False where no step leads from one cell to its neighbour although both can be stood on:
+    /// a window is reached and left through the room behind it.
+    /// </summary>
+    public bool CanStep(int fromX, int fromZ, int toX, int toZ)
+    {
+        if (!IsPassable(toX, toZ)) return false;
+        if (fromX == toX && fromZ == toZ) return true;
+        return (!IsPost(fromX, fromZ) || IsRoom(toX, toZ)) && (!IsPost(toX, toZ) || IsRoom(fromX, fromZ));
+    }
+
+    public bool CanStep(Vector2 from, Vector2 to) =>
+        CanStep((int)MathF.Floor(from.X), (int)MathF.Floor(from.Y), (int)MathF.Floor(to.X), (int)MathF.Floor(to.Y));
+
+    public bool IsRoom(int x, int z) => Contains(x, z) && this[x, z] == Terrain.Floor;
+
+    /// <summary>The enterable house the cell belongs to, with its walls, or null.</summary>
+    public Building? HouseAt(int x, int z) => Contains(x, z) ? _houses[Index(x, z)] : null;
+
+    public Building? HouseAt(Vector2 p) => HouseAt((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
+
+    /// <summary>The place itself, or the nearest one in front of the wall when it lies in a house.</summary>
+    public Vector2 Outside(Vector2 p)
+    {
+        if (HouseAt(p) is not { } house) return p;
+        float west = p.X - house.X, east = house.X + house.Width - p.X, north = p.Y - house.Z, south = house.Z + house.Depth - p.Y;
+        var least = MathF.Min(MathF.Min(west, east), MathF.Min(north, south));
+        return least == west ? new Vector2(house.X - 0.5f, p.Y)
+            : least == east ? new Vector2(house.X + house.Width + 0.5f, p.Y)
+            : least == north ? new Vector2(p.X, house.Z - 0.5f)
+            : new Vector2(p.X, house.Z + house.Depth + 0.5f);
+    }
+
+    /// <summary>The openings in a wall cell as heights above the ground floor, or null for none.</summary>
+    public (float Bottom, float Top)[]? GapsAt(int x, int z) => _gaps[Index(x, z)];
+
+    /// <summary>How high the cell covers a man behind it: up to the sill of a window, not at all in a doorway.</summary>
+    public float CoverHeight(int x, int z)
+    {
+        var lowest = ObstacleHeight(x, z);
+        if (_gaps[Index(x, z)] is { } gaps)
+            foreach (var gap in gaps) lowest = MathF.Min(lowest, gap.Bottom);
+        return lowest;
+    }
+
+    /// <summary>How deep the cell has been dug out, in metres.</summary>
+    public float DugAt(int x, int z) => Contains(x, z) ? _dug[Index(x, z)] : 0;
+
+    /// <summary>Digs a hole or a stretch of trench. The ground of the cell then lies that much lower.</summary>
+    public void Dig(int x, int z, float depth)
+    {
+        if (!Contains(x, z) || _dug[Index(x, z)] >= depth) return;
+        _dug[Index(x, z)] = depth;
+        Changed?.Invoke(x, z);
+    }
+
+    /// <summary>True where a spade gets into the ground.</summary>
+    public bool CanDig(int x, int z) => Contains(x, z) && this[x, z] is Terrain.Grass or Terrain.Field;
+
     /// <summary>True for what can be climbed over but is no place to stand or run through.</summary>
     public bool IsBarrier(int x, int z) => Values(this[x, z]) is { Passable: true, Height: > 0.5f };
+
+    /// <summary>The way out of a door or window in an outer wall, or (0, 0) elsewhere.</summary>
+    public (int X, int Z) OutwardOf(int x, int z) =>
+        _gaps[Index(x, z)] is null ? (0, 0) : _houses[Index(x, z)]!.Outward(x, z);
 
     public bool IsBarrier(Vector2 p) => IsBarrier(Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1));
     public Vector2 Centre(int index) => new(index % Width + 0.5f, index / Width + 0.5f);
@@ -125,9 +270,77 @@ public sealed class GameMap
     public void AddBuilding(Building building)
     {
         Buildings.Add(building);
+        if (!building.IsEnterable)
+        {
+            for (var z = building.Z; z < building.Z + building.Depth; z++)
+                for (var x = building.X; x < building.X + building.Width; x++)
+                    Set(x, z, Terrain.Building, building.Height);
+            return;
+        }
+
+        Level(building);
         for (var z = building.Z; z < building.Z + building.Depth; z++)
+        {
             for (var x = building.X; x < building.X + building.Width; x++)
-                Set(x, z, Terrain.Building, building.Height);
+            {
+                if (!Contains(x, z)) continue;
+                _houses[Index(x, z)] = building;
+                if (building.IsWall(x, z)) Set(x, z, Terrain.Building, building.Height);
+                else Set(x, z, Terrain.Floor);
+            }
+        }
+        foreach (var group in building.Openings.GroupBy(opening => (opening.X, opening.Z)))
+        {
+            var (x, z) = group.Key;
+            if (!Contains(x, z) || !building.IsWall(x, z)) continue;
+            _gaps[Index(x, z)] = [.. group.Select(Building.Gap)];
+            var below = group.Where(opening => opening.Storey == 0).Select(opening => (OpeningKind?)opening.Kind).FirstOrDefault();
+            if (below is { } kind) Set(x, z, kind == OpeningKind.Door ? Terrain.Door : Terrain.Window, building.Height);
+        }
+        building.Rooms = FindRooms(building);
+    }
+
+    private (int X, int Z)[][] FindRooms(Building building)
+    {
+        var rooms = new List<(int X, int Z)[]>();
+        var seen = new HashSet<(int, int)>();
+        for (var z = building.Z; z < building.Z + building.Depth; z++)
+        {
+            for (var x = building.X; x < building.X + building.Width; x++)
+            {
+                if (!IsRoom(x, z) || !seen.Add((x, z))) continue;
+                var room = new List<(int X, int Z)>();
+                var open = new Queue<(int X, int Z)>([(x, z)]);
+                while (open.TryDequeue(out var cell))
+                {
+                    room.Add(cell);
+                    foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        if (IsRoom(cell.X + dx, cell.Z + dz) && seen.Add((cell.X + dx, cell.Z + dz))) open.Enqueue((cell.X + dx, cell.Z + dz));
+                }
+                rooms.Add([.. room]);
+            }
+        }
+        return [.. rooms];
+    }
+
+    /// <summary>Makes the ground under a house level, at its mean height.</summary>
+    private void Level(Building building)
+    {
+        var sum = 0f;
+        var count = 0;
+        for (var z = building.Z; z <= building.Z + building.Depth; z++)
+        {
+            for (var x = building.X; x <= building.X + building.Width; x++)
+            {
+                if (x < 0 || z < 0 || x > Width || z > Depth) continue;
+                sum += VertexHeight(x, z);
+                count++;
+            }
+        }
+        building.Floor = count == 0 ? 0 : sum / count;
+        for (var z = building.Z; z <= building.Z + building.Depth; z++)
+            for (var x = building.X; x <= building.X + building.Width; x++)
+                if (x >= 0 && z >= 0 && x <= Width && z <= Depth) SetVertexHeight(x, z, building.Floor);
     }
 
     public void SetVertexHeight(int x, int z, float height)
@@ -138,13 +351,16 @@ public sealed class GameMap
                 if (Contains(cx, cz)) MeasureTop(cx, cz);
     }
 
-    private void MeasureTop(int x, int z) => _tops[Index(x, z)] = _obstacleHeights[Index(x, z)]
+    private void MeasureTop(int x, int z) => _tops[Index(x, z)] = MathF.Max(_obstacleHeights[Index(x, z)], _houses[Index(x, z)]?.Height ?? 0)
         + MathF.Max(MathF.Max(VertexHeight(x, z), VertexHeight(x + 1, z)), MathF.Max(VertexHeight(x, z + 1), VertexHeight(x + 1, z + 1)));
 
     public float VertexHeight(int x, int z) => _heights[z * (Width + 1) + x];
 
-    /// <summary>Ground height, interpolated between the corners of the cell.</summary>
-    public float HeightAt(Vector2 p)
+    /// <summary>Height a man stands at: the ground, or the bottom of the hole dug there.</summary>
+    public float HeightAt(Vector2 p) => SurfaceAt(p) - _dug[CellOf(p)];
+
+    /// <summary>Height of the ground as it was before anyone dug, interpolated between the corners of the cell.</summary>
+    public float SurfaceAt(Vector2 p)
     {
         var x = Math.Clamp(p.X, 0, Width - 0.001f);
         var z = Math.Clamp(p.Y, 0, Depth - 0.001f);
@@ -187,10 +403,10 @@ public sealed class GameMap
             while (open.TryDequeue(out var cell))
             {
                 int x = cell % Width, z = cell / Width;
-                Visit(x - 1, z);
-                Visit(x + 1, z);
-                Visit(x, z - 1);
-                Visit(x, z + 1);
+                Visit(x, z, x - 1, z);
+                Visit(x, z, x + 1, z);
+                Visit(x, z, x, z - 1);
+                Visit(x, z, x, z + 1);
             }
         }
         return regions;
@@ -198,9 +414,9 @@ public sealed class GameMap
         bool IsOpen(int x, int z) => IsPassable(x, z) && (withBridges || !Bridges.Exists(bridge =>
             x >= bridge.X && z >= bridge.Z && x < bridge.X + bridge.Width && z < bridge.Z + bridge.Depth));
 
-        void Visit(int x, int z)
+        void Visit(int fromX, int fromZ, int x, int z)
         {
-            if (!IsOpen(x, z) || regions[Index(x, z)] != 0) return;
+            if (!IsOpen(x, z) || !CanStep(fromX, fromZ, x, z) || regions[Index(x, z)] != 0) return;
             regions[Index(x, z)] = next;
             open.Enqueue(Index(x, z));
         }
