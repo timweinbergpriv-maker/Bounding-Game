@@ -36,7 +36,7 @@ MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp 
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| P | Anhalten, Befehle bleiben möglich |
+| Leertaste oder P | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
 
 ## Mehrspieler ausprobieren
