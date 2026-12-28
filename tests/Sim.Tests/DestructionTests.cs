@@ -117,7 +117,7 @@ public class DestructionTests
             house.Damage = 0.9999f;
             simulation.World.Grenades.Burst(new(house.X - 1, house.Z - 1), Explosive.HandGrenade, 1);
             Assert.Equal(HouseCondition.Ruin, house.Condition);
-            Assert.Contains(simulation.Events, e => e is RadioEvent { Text: "Das Haus ist eingestürzt!" } || squad.Leader is null || !squad.Leader.Condition.IsConscious);
+            Assert.Contains(simulation.Events, e => e is RadioEvent { Text: "Das Haus ist eingestürzt." } || squad.Leader is null || !squad.Leader.Condition.IsConscious);
             men += squad.Members.Count;
             hurt += squad.Members.Count(m => m.Condition.Wound >= Wound.Severe);
             for (var i = 0; i < 30 * Simulation.TicksPerSecond; i++) simulation.Step();

@@ -208,8 +208,8 @@ internal sealed class Destruction(World world)
         }
         foreach (var squad in squads.Where(squad => inside.Any(soldier => soldier.Squad == squad)))
         {
-            if (house.Condition == HouseCondition.Ruin) world.Report(squad, "Das Haus ist eingestürzt!");
-            else if (house.Condition == HouseCondition.Shattered) world.Report(squad, "Das Haus hält nicht mehr lange!");
+            if (house.Condition == HouseCondition.Ruin) world.Report(squad, "Das Haus ist eingestürzt.");
+            else if (house.Condition == HouseCondition.Shattered) world.Report(squad, "Das Haus hält nicht mehr lange.");
         }
     }
 
