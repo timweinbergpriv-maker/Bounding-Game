@@ -15,13 +15,14 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     /// <summary>Metres between the axles that steer and those that do not.</summary>
     private const float Wheelbase = 3.4f;
 
-    private sealed class Shown(VehicleType type, VehicleModel model, EngineSound? engine, MeshInstance3D ring)
+    private sealed class Shown(VehicleType type, VehicleModel model, VehicleSound? sound, MeshInstance3D ring)
     {
         public VehicleType Type { get; } = type;
         public VehicleModel Model { get; } = model;
-        public EngineSound? Engine { get; set; } = engine;
+        public VehicleSound? Sound { get; } = sound;
         public MeshInstance3D Ring { get; } = ring;
         public float Facing { get; set; }
+        public float Aim { get; set; }
         public float Steering { get; set; }
     }
 
@@ -92,19 +93,22 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
             if (!_vehicles.TryGetValue(vehicle.Id, out var shown)) _vehicles[vehicle.Id] = shown = Add(vehicle, facing);
             Lay(shown, vehicle, position, facing, (float)delta);
             // Seen from above the simulation counts angles to the right, the model to the left.
-            shown.Model.Aim(facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend), 0);
+            var aim = facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend);
+            shown.Model.Aim(aim, 0);
+            if (delta > 0 && shown.Sound is { } sound) sound.TurretSpeed = Mathf.Abs(Mathf.AngleDifference(shown.Aim, aim)) / (float)delta;
+            shown.Aim = aim;
             shown.Model.Damage = vehicle.Damage;
             shown.Model.IsOpen = vehicle.IsOpen;
             shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
             if (!vehicle.IsWreck || shown.Model.IsWreck) continue;
-            shown.Engine?.FadeOut(this);
-            shown.Engine = null;
             // One that only now comes into view has burnt out long ago.
-            shown.Model.BurnOut(longAgo: !before.ContainsKey(vehicle.Id));
+            var isFresh = before.ContainsKey(vehicle.Id);
+            shown.Model.BurnOut(longAgo: !isFresh);
+            shown.Sound?.BurnOut(isFresh ? VehicleModel.BurnSeconds : 0);
         }
         foreach (var id in _vehicles.Keys.Where(id => !seen.Contains(id)).ToList())
         {
-            _vehicles[id].Engine?.FadeOut(this);
+            _vehicles[id].Sound?.FadeOut(this);
             _vehicles[id].Model.QueueFree();
             _vehicles.Remove(id);
         }
@@ -115,8 +119,8 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         var values = Balance.Default.Vehicles[vehicle.Type];
         var model = new VehicleModel(KindOf(vehicle.Type), vehicle.Player == session.Player);
         AddChild(model);
-        EngineSound? engine = null;
-        if (!vehicle.IsWreck) model.AddChild(engine = new EngineSound { Position = Vector3.Up });
+        VehicleSound? sound = null;
+        if (!vehicle.IsWreck) model.AddChild(sound = new VehicleSound(KindOf(vehicle.Type)) { Position = Vector3.Up });
         var ring = new MeshInstance3D
         {
             Mesh = new TorusMesh { InnerRadius = 0.97f, OuterRadius = 1, Rings = 48, RingSegments = 6 },
@@ -128,7 +132,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         };
         model.AddChild(ring);
         model.Position = session.Map.ToWorld(vehicle.Position);
-        return new Shown(vehicle.Type, model, engine, ring) { Facing = facing };
+        return new Shown(vehicle.Type, model, sound, ring) { Facing = facing, Aim = facing - vehicle.TurretFacing };
     }
 
     private static VehicleKind KindOf(VehicleType type) => type switch
@@ -151,7 +155,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         var middle = (frontLeft + frontRight + backLeft + backRight) / 4;
         // Taken from the picture, so that the engine idles as well while the battle is held.
         var moved = middle - shown.Model.Position;
-        if (seconds > 0 && shown.Engine is { } engine) engine.Speed = moved.Length() / seconds;
+        if (seconds > 0 && shown.Sound is { } sound) sound.Speed = moved.Length() / seconds;
         if (!shown.Model.IsWreck)
         {
             var driven = moved.Dot(along);

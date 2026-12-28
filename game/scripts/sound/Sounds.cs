@@ -72,6 +72,12 @@ public static class Sounds
         new("shell_far", 4, reach: 170, pitchSpread: 0.06f),
         new("debris", 7, reach: 16, pitchSpread: 0.15f), From: 80, To: 260);
 
+    /// <summary>The shot of a tank, sharper than what its shell does where it strikes.</summary>
+    public static readonly BlastSound Cannon = new(
+        new("cannon_close", 11, reach: 45, pitchSpread: 0.03f),
+        new("cannon_far", 5, reach: 160, pitchSpread: 0.05f),
+        new("debris", -2, reach: 9, pitchSpread: 0.15f), From: 70, To: 240);
+
     public static readonly Sound Collapse = new("collapse", 9, reach: 38, pitchSpread: 0.06f);
 
     public static readonly Sound Casing = new("casing", -8, reach: 4);
@@ -84,6 +90,10 @@ public static class Sounds
     public static readonly Sound HitWood = new("hit_wood", 0, reach: 13, pitchSpread: 0.12f);
     public static readonly Sound HitBody = new("hit_body", 0, reach: 8);
     public static readonly Sound Ricochet = new("ricochet", -5, reach: 14, pitchSpread: 0.15f);
+
+    /// <summary>A bullet that armour stops, and a hit that goes through it.</summary>
+    public static readonly Sound ArmourPing = new("armour_ping", 3, reach: 17, pitchSpread: 0.12f);
+    public static readonly Sound ArmourHit = new("armour_hit", 6, reach: 36, pitchSpread: 0.06f);
 
     public static readonly Sound Smoke = new("smoke", -2, reach: 14);
 
