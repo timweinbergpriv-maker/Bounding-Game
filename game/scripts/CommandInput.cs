@@ -6,7 +6,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Turns mouse and keyboard into a selection and into commands for the session.</summary>
-public partial class CommandInput(IGameSession session, CameraRig camera, ArmyView army, Hud hud, Planning planning) : Node3D
+public partial class CommandInput(IGameSession session, BattleViews views, ArmyView army, Hud hud, Planning planning) : Node3D
 {
     private const float ClickRadius = 32;
     private const float DragThreshold = 8;
@@ -54,6 +54,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     public override void _Process(double delta)
     {
         _target.Visible = hud.OrderCard.IsOpen;
+        views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;
         _orderHeld += delta;
         if (_orderHeld < HoldForCard) return;
@@ -97,8 +98,8 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         if (_selectFrom is not { } from) return;
         CancelSelection();
 
-        var visible = army.OwnSoldiers().Where(soldier => !camera.IsBehind(soldier.Chest))
-            .Select(soldier => (soldier.SquadId, Screen: camera.ToScreen(soldier.Chest)));
+        var visible = army.OwnSoldiers().Where(soldier => !views.IsBehind(soldier.Chest))
+            .Select(soldier => (soldier.SquadId, Screen: views.ToScreen(soldier.Chest)));
         IEnumerable<int> hit;
         if (IsDrag(from, button.Position))
         {
@@ -107,7 +108,8 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         }
         else
         {
-            hit = visible.Where(soldier => soldier.Screen.DistanceTo(button.Position) < ClickRadius)
+            // The sign of a squad stands for all of its men.
+            hit = views.SquadAt(button.Position) is { } squad ? [squad] : visible.Where(soldier => soldier.Screen.DistanceTo(button.Position) < ClickRadius)
                 .OrderBy(soldier => soldier.Screen.DistanceTo(button.Position)).Select(soldier => soldier.SquadId).Take(1);
         }
         Select(button.ShiftPressed ? hit.Union(army.Selected) : hit);
@@ -122,7 +124,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private void CancelOrder()
     {
         _orderTarget = null;
-        _preview.Show([]);
+        ShowPreview([]);
     }
 
     private void StartOrder(InputEventMouseButton button)
@@ -131,7 +133,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         hud.OrderCard.Close();
         _orderHeld = 0;
         _orderFrom = button.Position;
-        _orderTarget = camera.GroundAt(button.Position);
+        _orderTarget = views.GroundAt(button.Position);
         _orderApproach = button.DoubleClick ? Approach.Fast : button.AltPressed ? Approach.Stealthy : OrderCard.ApproachOf(GameSettings.OrderApproach);
     }
 
@@ -146,7 +148,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
 
     private float? DraggedFacing(Vector3 target, Vector2 position)
     {
-        if (!IsDrag(_orderFrom, position) || camera.GroundAt(position) is not { } ground) return null;
+        if (!IsDrag(_orderFrom, position) || views.GroundAt(position) is not { } ground) return null;
         var direction = (ground - target).ToSim();
         return direction.Length() < MinFacingDrag ? null : Formations.Facing(direction);
     }
@@ -155,13 +157,19 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     {
         if (facing is not { } angle)
         {
-            _preview.Show([]);
+            ShowPreview([]);
             return;
         }
         var sizes = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.Wound < Wound.Critical)
             .GroupBy(soldier => soldier.SquadId).Select(squad => squad.Count()).ToList();
         var centres = Formations.SquadCentres(hud.Formation, sizes, target.ToSim(), angle);
-        _preview.Show(centres.Zip(sizes).SelectMany(s => Formations.Slots(hud.Formation, s.Second, s.First, angle)).Select(slot => (slot, angle)));
+        ShowPreview([.. centres.Zip(sizes).SelectMany(s => Formations.Slots(hud.Formation, s.Second, s.First, angle)).Select(slot => (slot, angle))]);
+    }
+
+    private void ShowPreview(IReadOnlyList<(System.Numerics.Vector2 Place, float Facing)> places)
+    {
+        _preview.Show(places);
+        views.Marks.Preview = places;
     }
 
     private void Press(InputEventKey key)

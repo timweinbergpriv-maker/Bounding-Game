@@ -113,7 +113,7 @@ public partial class OrderCard : PanelContainer
     private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target));
 
     /// <summary>A single point: the squad lays the line through it, as long as it needs.</summary>
-    private void Build(WorkKind kind) => Send(new BuildCommand(_squads, kind, _target, _target));
+    private void Build(WorkKind kind) => Send(new FortifyCommand(_squads, kind, _target, _target));
 
     private void Move() => Send(new MoveCommand(_squads, new Order(_target, null,
         _formation.Pick(Formation.Wedge, Formation.Line, Formation.Column),

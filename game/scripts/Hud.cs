@@ -7,7 +7,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Flat overlay in white on darkened edges: squads, situation, map and the men of the selection.</summary>
-public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) : CanvasLayer
+public partial class Hud(IGameSession session, ArmyView army, Situation situation, BattleViews views) : CanvasLayer
 {
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
@@ -20,9 +20,12 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     private readonly HBoxContainer _men = new();
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Heading _pausedTitle = new("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _pausedHint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
+    private Control _topShade = null!;
+    private Control _bottomShade = null!;
+    private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
@@ -52,21 +55,29 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
             _squadList.AddChild(entry);
         }
 
-        var situation = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        situation.AddThemeConstantOverride("separation", 26);
-        situation.AddChild(_time);
-        situation.AddChild(_strength);
-        Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        var numbers = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        numbers.AddThemeConstantOverride("separation", 26);
+        numbers.AddChild(_time);
+        numbers.AddChild(_strength);
+        Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
-        _paused.AddChild(new Heading("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _paused.AddChild(_pausedTitle);
         (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
         _paused.AddChild(_pausedHint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
+        Add(new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
+        view.Pressed += () => views.Switch(!views.IsMap);
+        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("separation", 28);
+        buttons.AddChild(_plans);
+        buttons.AddChild(view);
+        Add(buttons, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -80,11 +91,6 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         selection.AddChild(_line);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
-
-        MenuStyle.MakePlain(_plans, 16, MenuStyle.Light, MenuStyle.FaintLight, marginBelow: 6, marginAbove: 6);
-        _plans.AddThemeConstantOverride("outline_size", 5);
-        _plans.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
-        Add(_plans, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
@@ -103,6 +109,7 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
 
     public override void _Process(double delta)
     {
+        FitShade();
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
@@ -186,12 +193,20 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
             AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(place);
         }
-        top.OffsetBottom = 110;
-        bottom.OffsetTop = -230;
+        (_topShade, _bottomShade) = (top, bottom);
+        FitShade();
         left.OffsetRight = 420;
         left.OffsetBottom = 560;
         corner.OffsetRight = 560;
         corner.OffsetTop = -480;
+    }
+
+    /// <summary>On the map the shade is lower, because it would darken signs at the edge of the sheet, and the title stands dark on the paper.</summary>
+    private void FitShade()
+    {
+        _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
+        _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
+        _pausedTitle.Modulate = Colors.White.Lerp(MenuStyle.Ink, views.Share);
     }
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)

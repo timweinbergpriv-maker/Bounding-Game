@@ -328,7 +328,7 @@ public sealed class Squad
         // Sent to a place beside a house, nobody goes inside.
         var slots = Formations.Slots(formation, men.Count, centre, facing).Select(_world.Map.Outside).OrderBy(slot => Vector2.Dot(slot, right));
         foreach (var (soldier, slot) in men.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).Zip(slots))
-            soldier.Receive(slot, facing);
+            soldier.Receive(_world.Places.KeepAshore(slot, centre), facing);
     }
 
     /// <summary>

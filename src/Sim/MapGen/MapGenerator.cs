@@ -15,6 +15,9 @@ public static class MapGenerator
     /// <summary>Below this difference between the two sides a map is taken without looking further.</summary>
     private const float FairEnough = 0.035f;
 
+    /// <summary>Share of the land that may lie out of reach, such as a corner behind a bend of a river.</summary>
+    private const float MostCutOff = 0.005f;
+
     /// <summary>
     /// Tries a few maps when the first gives one side a clear advantage, and returns the fairest.
     /// </summary>
@@ -26,23 +29,23 @@ public static class MapGenerator
         {
             if (attempt > 50) throw new InvalidOperationException($"No playable map for {settings.ToCode()}.");
             var map = Try(settings, settings.Seed + (uint)attempt * 0x6C8E9CF5u);
-            if (Fairness.Difference(map) is not { } difference || difference >= least) continue;
+            if (map is null || !IsWhole(map) || Fairness.Difference(map) is not { } difference || difference >= least) continue;
             (best, least) = (map, difference);
             if (least < FairEnough) break;
         }
         return best;
     }
 
-    private static GameMap Try(MapSettings settings, uint seed)
+    private static GameMap? Try(MapSettings settings, uint seed)
     {
         var draft = new Draft(settings, seed);
         Landform.RaiseHills(draft);
-        var crossings = Landform.CutRiver(draft);
+        var crossings = Landform.CutWaters(draft);
         var settlements = new Settlements(draft);
         settlements.ChooseSites();
         settlements.LevelGround();
-        var roads = new Roads(draft, crossings);
-        LayRoads(draft, roads);
+        var roads = new Roads(draft, crossings.SelectMany(river => river));
+        if (!LayRoads(draft, roads, crossings)) return null;
         settlements.LayStreets(roads);
         settlements.BuildHouses();
         new Countryside(draft).Grow();
@@ -52,12 +55,12 @@ public static class MapGenerator
         return map;
     }
 
-    private static void LayRoads(Draft draft, Roads roads)
+    private static bool LayRoads(Draft draft, Roads roads, List<List<Bridge>> crossings)
     {
         var dice = new Dice(draft.Seed, 4);
         var size = draft.Size;
         var centre = draft.Sites[0].Centre;
-        // Two roads cross the map and meet in the middle; the first sites lie north and south.
+        // Two roads cross the map and meet in the middle; the first places lie north and south.
         Vector2[] borders =
         [
             new(0, size * dice.Between(0.38f, 0.62f)), new(size - 0.1f, size * dice.Between(0.38f, 0.62f)),
@@ -65,23 +68,42 @@ public static class MapGenerator
         ];
         roads.Connect(borders[0], centre, MainRoad);
         roads.Connect(centre, borders[1], MainRoad);
-        for (var i = 1; i < draft.Sites.Count; i++)
+        foreach (var (direction, border) in new[] { (PlaceSide.North, borders[2]), (PlaceSide.South, borders[3]) })
         {
-            var site = draft.Sites[i];
-            roads.Connect(site.Centre, centre, i <= 2 ? MainRoad : Track);
-            if (i <= 2) roads.Connect(site.Centre, borders[i + 1], MainRoad);
+            // Through the place on the way, if there is one.
+            var place = draft.Sites.Find(site => site.Side == direction)?.Centre ?? centre;
+            if (place != centre) roads.Connect(place, centre, MainRoad);
+            roads.Connect(place, border, MainRoad);
         }
-        if (draft.Settings.Waters != Waters.River) return;
+        foreach (var site in draft.Sites.Skip(1).Where(site => site.Side == PlaceSide.Elsewhere)) roads.Connect(site.Centre, centre, Track);
+        // Rivers can only be crossed on bridges, and a single one would decide the whole match.
+        var isTown = draft.Settings.Towns > 0;
+        Vector2[] places = [.. borders, .. draft.Sites.Select(site => site.Centre)];
+        Vector2[] ways = [.. Enumerable.Range(1, 9).Select(i => size * i / 10f).SelectMany(at => (Vector2[])[new(at, 0), new(at, size - 0.1f), new(0, at), new(size - 0.1f, at)])];
+        for (var river = 0; river < crossings.Count; river++)
+        {
+            // The first one is as long as the map, the others about half of that.
+            var wanted = river == 0 ? 1 + size / 200 : 1 + size / 400;
+            // A town has a second bridge close to the first.
+            Vector2? wish = null;
+            if (isTown && river == 0)
+            {
+                wanted++;
+                wish = centre + new Vector2(1, 1) * (draft.Sites[0].Radius * (dice.Chance(0.5f) ? 0.65f : -0.65f));
+            }
+            if (!roads.AddBridges(crossings[river], wanted, wish, places, ways, isTown && river == 0 ? MainRoad : Track)) return false;
+        }
+        return true;
+    }
 
-        // A single bridge would decide the whole match. A town has more of them, close together.
-        var isTown = draft.Settings.Settlement == Settlement.Town;
-        var further = size switch { <= 200 => 0, <= 400 => 1, _ => 2 } + (isTown && size > 200 ? 1 : 0);
-        var side = dice.Chance(0.5f) ? 1 : -1;
-        for (var i = 0; i < further; i++, side = -side)
-        {
-            var along = isTown && i < 2 ? draft.Sites[0].Radius * 0.65f : size * dice.Between(0.22f, 0.32f);
-            roads.AddBridge(centre + new Vector2(along * side, along * side), borders, isTown ? MainRoad : Track);
-        }
+    /// <summary>True when nearly all of the open land can be reached from the first point.</summary>
+    private static bool IsWhole(GameMap map)
+    {
+        var centre = map.CellOf(map.CapturePoints[0]);
+        var cutOff = 0;
+        for (var cell = 0; cell < map.Width * map.Depth; cell++)
+            if (map.IsPassable(cell % map.Width, cell / map.Width) && !map.AreConnected(centre, cell)) cutOff++;
+        return cutOff < map.Width * map.Depth * MostCutOff;
     }
 
     private static Vector2 NearestRoad(Draft draft, Vector2 wish)

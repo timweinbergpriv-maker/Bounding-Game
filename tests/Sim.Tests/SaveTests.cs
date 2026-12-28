@@ -50,7 +50,7 @@ public class SaveTests
     [Fact]
     public void A_match_on_a_generated_map_can_be_saved()
     {
-        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Waters = Waters.River, Seed = 4 });
+        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Villages = 1, Farms = 2, Rivers = 1, Woods = 4, Seed = 4 });
         Assert.NotEmpty(map.Bridges);
         var simulation = new Simulation(map, seed: 4);
         Armies.Deploy(simulation);
@@ -117,7 +117,7 @@ public class SaveTests
         original.Send(new ActCommand([squad.Id], Deed.Grenade, squad.Members[^1].Position + new Vector2(2, 0)));
         // Out of the way of the grenade a second squad digs a trench.
         var diggers = simulation.AddSquad(0, SquadType.Engineer, new(90, 20), 0);
-        original.Send(new BuildCommand([diggers.Id], WorkKind.Trench, new(95, 14), new(95, 26)));
+        original.Send(new FortifyCommand([diggers.Id], WorkKind.Trench, new(95, 14), new(95, 26)));
 
         var kinds = new HashSet<string>();
         var copies = new List<(LocalSession Loaded, int Until)>();

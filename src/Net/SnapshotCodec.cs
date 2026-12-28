@@ -95,6 +95,7 @@ internal static class SnapshotCodec
                 writer.Byte(work.Progress);
             }
         }
+        WireOperation.Write(writer, snapshot.Operation, baseline?.Operation);
 
         writer.UInt(events.Count);
         foreach (var simEvent in events)
@@ -108,6 +109,12 @@ internal static class SnapshotCodec
                 continue;
             }
             writer.Byte(simEvent.Detail);
+            if (simEvent.Kind == WireEventKind.News)
+            {
+                writer.Fixed16((ushort)simEvent.FromX);
+                writer.Fixed16((ushort)simEvent.FromY);
+                continue;
+            }
             if (simEvent.Kind == WireEventKind.Casualty) continue;
             if (simEvent.Kind == WireEventKind.Shot) writer.Flag(simEvent.Hit);
             writer.Fixed16((ushort)simEvent.FromX);
@@ -160,6 +167,8 @@ internal static class SnapshotCodec
             for (var i = 0; i < works.Length; i++) works[i] = new WireWork(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte());
         }
 
+        var operation = WireOperation.Read(ref reader, baseline?.Operation);
+
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)
         {
@@ -183,11 +192,13 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0),
+                WireEventKind.News => new WireEvent(tick - age, kind, soldier, detail, false,
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0, 0),
                 _ => throw new WireException($"Unknown event {(byte)kind}."),
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works);
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, operation);
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

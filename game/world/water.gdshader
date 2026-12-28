@@ -27,6 +27,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x, 1.0, -slope.y)), 0.0)).xyz);
 	ALBEDO = mix(shallow, deep, smoothstep(0.1, 0.8, depth));
 	ALPHA = smoothstep(0.0, 0.12, depth) * mix(0.6, 0.95, smoothstep(0.05, 0.5, depth));
-	ROUGHNESS = 0.24;
-	SPECULAR = 0.45;
+	// Rough enough that the low sun lies on it as a sheen and not as white sparks.
+	ROUGHNESS = 0.42;
+	SPECULAR = 0.35;
 }

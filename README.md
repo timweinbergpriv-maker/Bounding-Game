@@ -1,7 +1,7 @@
 # Bounding
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
-Stand: Etappe 3, selbstständige Trupps. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
+Stand: Etappe 4, Häuser und Stellungen. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
 niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
 
 Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
@@ -16,6 +16,17 @@ geschossen. Steht ein Gegner wenige Schritte entfernt, hat der Kampf mit ihm Vor
 anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt sofort. Ein Trupp, der
 „Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
 Freiraum „Eng“ läuft er weiter.
+
+Häuser lassen sich betreten: Ein Trupp, der in ein Haus geschickt wird, geht durch die Tür hinein,
+besetzt die Fenster zur Feindseite und hält dort deutlich länger als auf freiem Feld. Sitzt der Gegner
+im Haus, wirft der Trupp erst eine Handgranate durch Tür oder Fenster und säubert dann Raum für Raum.
+Handgranaten fliegen auch auf Befehl; wer eine neben sich landen sieht, springt weg oder wirft sich hin.
+
+Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
+Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
+Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
+niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen. Der Gegner kennt
+eine Stellung erst, wenn einer seiner Männer sie gesehen hat.
 
 ## Starten
 
@@ -32,6 +43,8 @@ Freiraum „Eng“ läuft er weiter.
 | Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
+| 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
+| 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
@@ -43,6 +56,7 @@ Freiraum „Eng“ läuft er weiter.
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
+| M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
@@ -65,12 +79,15 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 ## Karten erzeugen
 
 „Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
-wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
+Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
-Karte; nur der Host gibt ihn an.
+Startparameter `--map=gen3-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
+erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
+Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
-Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
+Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
+(200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
 
 ## Mehrspieler ausprobieren
 
@@ -99,17 +116,26 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
+| Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
+| Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
+| Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |
+| Gestrichelte rote Raute mit roter Fläche | Hier werden nur Gegner vermutet. Leer heißt: Art unbekannt |
+| Blaues Sechseck | Einzelner Mann eines ausgewählten Trupps, nur in der 3D-Ansicht |
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
-| `?` mit roter Fläche | Hier wird ein Gegner vermutet |
 | `!` | Liegt unter Feuer fest |
 | `!!` | In Panik, flieht |
 | `+` | Schwer verwundet oder bewusstlos |
-| Zeile unter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
+| Zeile unter dem Rufnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
 | Gestrichelte Linie mit Ring | Der Weg des ausgewählten Trupps und sein Ziel, die Spitze am Ring zeigt die Blickrichtung. Mit gedrückter Taste V erscheinen alle eigenen Trupps |
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
-| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
+| Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
+| Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
+| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
+
+Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
 
 Ist genau ein Trupp ausgewählt, zeigen die Figuren unten jeden Mann in seiner Haltung, der Balken ist
 seine Ausdauer. Die Zeile darunter beschreibt den Mann unter der Maus, sonst den, der am dringendsten
@@ -128,7 +154,9 @@ Hilfe braucht.
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
-- `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanOverlay.cs` zeichnet sie.
+- `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
+  `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
+- `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
@@ -145,4 +173,10 @@ Hilfe braucht.
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
 Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
+Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie graben oder Sandsäcke stapeln.
 Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
+
+Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`
+in `src/Sim`). Das Modell des Hauses in `game/scripts/world/HouseModel.cs` liest Öffnungen und Innenwände von dort, hat aber
+keinen Einfluss auf das Gefecht. Gegrabenes ist eine Tiefe je Zelle (`GameMap.DugAt`), sodass sich Stellungen später
+verbinden und ausbauen lassen; die Anzeige bekommt bekannte Stellungen über `Snapshot.Works`.

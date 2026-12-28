@@ -117,20 +117,24 @@ public partial class Main : Node3D
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
-        _hud = new Hud(session, _army, _camera);
+        var situation = new Situation(session, _army);
+        var views = new BattleViews(_camera, new SignLayer(session, _army, situation, _camera), new TacticalMap(session, _army, situation));
+        _hud = new Hud(session, _army, situation, views);
         Node[] action = [new FireEffects(session), new GrenadeEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
-        _input = new CommandInput(session, _camera, _army, _hud, _planning);
-        var plans = new PlanOverlay(session, _camera, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        _input = new CommandInput(session, views, _army, _hud, _planning);
+        var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        views.Marks.Planning = _planning;
+        views.Marks.Plans = () => plans.Current;
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
-        var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, _army);
+        var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
         _stands = inspection is { HoldsMatch: true };
         var field = new BattlefieldView(session.Map);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, _hud, _input,
+            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)

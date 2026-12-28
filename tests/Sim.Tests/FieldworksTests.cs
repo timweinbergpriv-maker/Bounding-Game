@@ -31,7 +31,7 @@ public class FieldworksTests
     {
         var simulation = new Simulation(new GameMap(120, 60), 2);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Foxhole, new(50, 30), new(50, 30)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(50, 30), new(50, 30)));
 
         Run(simulation, 20);
         Assert.Equal(Drill.Build, squad.Tactics.Drill);
@@ -53,10 +53,10 @@ public class FieldworksTests
     {
         var simulation = new Simulation(new GameMap(120, 60), 2);
         var squad = simulation.AddSquad(0, SquadType.Engineer, new(40, 30), 0);
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Trench, new(50, 26), new(50, 32)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 26), new(50, 32)));
         Run(simulation, 150);
         // The second piece starts at the end of the first and runs off at a right angle.
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Trench, new(50, 32), new(56, 32)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 32), new(56, 32)));
         Run(simulation, 150);
 
         var trench = Dug(simulation.Map);
@@ -80,11 +80,11 @@ public class FieldworksTests
         map.Fill(0, 28, 120, 5, Terrain.Road);
         var simulation = new Simulation(map, 2);
         var squad = simulation.AddSquad(0, SquadType.Engineer, new(40, 30), 0);
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Trench, new(50, 28), new(50, 32)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 28), new(50, 32)));
         Run(simulation, 60);
         Assert.Empty(Dug(map));
 
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Sandbags, new(50, 28), new(50, 32)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Sandbags, new(50, 28), new(50, 32)));
         Run(simulation, 90);
         for (var z = 28; z <= 32; z++) Assert.Equal(Terrain.Sandbags, map[50, z]);
         // Behind them a man who kneels is covered from the front and from nowhere else.
@@ -102,7 +102,7 @@ public class FieldworksTests
         var simulation = new Simulation(map, 2);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(70, 30), 0);
         var enemy = simulation.AddSquad(1, SquadType.Medic, new(125, 30), MathF.PI);
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Foxhole, new(80, 30), new(80, 30)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(80, 30), new(80, 30)));
         Run(simulation, 120);
         Assert.Equal(squad.Members.Count, simulation.TakeSnapshot(0).Works.Count(work => work.Progress == 1));
         Assert.Empty(simulation.TakeSnapshot(1).Works);
@@ -122,7 +122,7 @@ public class FieldworksTests
     {
         var simulation = new Simulation(new GameMap(160, 60), 4);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
-        simulation.Submit(0, new BuildCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
         Run(simulation, 15);
         Assert.Contains(squad.Members, man => man.Action is DigAction);
 
@@ -142,8 +142,8 @@ public class FieldworksTests
     {
         var simulation = new Simulation(new GameMap(160, 60), seed);
         var defenders = simulation.AddSquad(1, SquadType.Rifle, new(120, 30), MathF.PI);
-        if (work == WorkKind.Trench) simulation.Submit(1, new BuildCommand([defenders.Id], WorkKind.Trench, new(120, 24), new(120, 36)));
-        if (work == WorkKind.Foxhole) simulation.Submit(1, new BuildCommand([defenders.Id], WorkKind.Foxhole, new(120, 20), new(120, 40)));
+        if (work == WorkKind.Trench) simulation.Submit(1, new FortifyCommand([defenders.Id], WorkKind.Trench, new(120, 24), new(120, 36)));
+        if (work == WorkKind.Foxhole) simulation.Submit(1, new FortifyCommand([defenders.Id], WorkKind.Foxhole, new(120, 20), new(120, 40)));
         Run(simulation, 150);
         int[] attackers = [simulation.AddSquad(0, SquadType.Rifle, new(15, 16), 0).Id, simulation.AddSquad(0, SquadType.Rifle, new(15, 30), 0).Id];
         simulation.Submit(0, new MoveCommand(attackers, new Order(new(120, 30), 0, Formation.Line, Approach.Careful)));

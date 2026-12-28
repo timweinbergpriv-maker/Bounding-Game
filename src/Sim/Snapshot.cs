@@ -57,4 +57,8 @@ public readonly record struct SmokeState(Vector3 Centre, float Radius, float Str
 /// enemies that one of them sees. The view knows nothing else.
 /// </summary>
 public sealed record Snapshot(
-    int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, WorkState[] Works, SimEvent[] Events);
+    int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, WorkState[] Works, SimEvent[] Events)
+{
+    /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
+    public OperationState? Operation { get; init; }
+}

@@ -51,6 +51,8 @@ public sealed record Order(
 [JsonDerivedType(typeof(StopCommand), "stop")]
 [JsonDerivedType(typeof(ActCommand), "act")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
+[JsonDerivedType(typeof(FortifyCommand), "fortify")]
+[JsonDerivedType(typeof(RecruitCommand), "recruit")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -79,11 +81,20 @@ public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Com
 /// Has squads dig or build along a line. Holes are spread along it, one for every man; a
 /// trench or a row of sandbags fills it.
 /// </summary>
-public sealed record BuildCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
+public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Kind)
         && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
 }
+
+/// <summary>
+/// Orders a building of the own base with its middle at the position, and sends the engineers
+/// among the squads there to build it. Only in an operation.
+/// </summary>
+public sealed record BuildCommand(int[] SquadIds, StructureKind Kind, Vector2 Position, bool IsTurned = false) : Command(SquadIds);
+
+/// <summary>Asks for a new squad from a building of the own base. Only in an operation.</summary>
+public sealed record RecruitCommand(int StructureId, SquadType Type) : Command([]);
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
 public sealed record IssuedCommand(int Tick, int Player, Command Command);

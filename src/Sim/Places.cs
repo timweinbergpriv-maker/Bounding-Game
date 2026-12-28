@@ -10,6 +10,9 @@ internal sealed class Places(GameMap map)
     public bool IsFreeFor(int cell, Soldier soldier) =>
         !_owners.TryGetValue(cell, out var owner) || owner == soldier.Id;
 
+    /// <summary>True when someone stands there or is on his way there.</summary>
+    public bool IsTaken(int cell) => _owners.ContainsKey(cell);
+
     public void Release(Soldier soldier)
     {
         var cell = map.CellOf(soldier.Destination);
@@ -17,11 +20,29 @@ internal sealed class Places(GameMap map)
     }
 
     /// <summary>Gives up the old place and takes the nearest free and reachable one to the wish.</summary>
-    public void Reserve(Soldier soldier, Vector2 wish)
+    /// <param name="staysAshore">He does not go over a bridge for it.</param>
+    public void Reserve(Soldier soldier, Vector2 wish, bool staysAshore = false)
     {
         Release(soldier);
         var here = map.CellOf(soldier.Position);
-        soldier.Destination = Take(soldier, wish, cell => map.AreConnected(here, cell));
+        soldier.Destination = Take(soldier, wish, cell => staysAshore ? map.AreOnOneSide(here, cell) : map.AreConnected(here, cell));
+    }
+
+    /// <summary>
+    /// Moves a place that has come to lie in a river or beyond it back towards the middle of the
+    /// squad, so that nobody has to go round over the next bridge to stand beside the others.
+    /// </summary>
+    public Vector2 KeepAshore(Vector2 place, Vector2 middle)
+    {
+        if (map.Bridges.Count == 0) return place;
+        middle = NearestLand(middle);
+        var home = map.CellOf(middle);
+        for (var steps = (int)Vector2.Distance(place, middle); steps > 0; steps--)
+        {
+            if (map.IsPassable(place) && map.AreOnOneSide(home, map.CellOf(place))) return place;
+            place += Vector2.Normalize(middle - place);
+        }
+        return middle;
     }
 
     /// <summary>First place of a soldier who is not on the map yet.</summary>
@@ -30,6 +51,20 @@ internal sealed class Places(GameMap map)
 
     /// <summary>Nobody stops on a wall or in a doorway.</summary>
     public bool CanStandAt(int x, int z) => map.IsPassable(x, z) && !map.IsBarrier(x, z) && map[x, z] != Terrain.Door;
+
+    private Vector2 NearestLand(Vector2 wish)
+    {
+        const int widest = 20;
+        for (var radius = 0; radius <= widest; radius++)
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                var place = wish + Formations.Direction(step * MathF.Tau / 16) * radius;
+                if (map.IsPassable(place)) return place;
+            }
+        }
+        return wish;
+    }
 
     private Vector2 Take(Soldier soldier, Vector2 wish, Func<int, bool> isReachable)
     {

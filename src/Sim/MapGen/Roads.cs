@@ -18,9 +18,13 @@ internal sealed class Roads
     private readonly Draft _draft;
     private readonly int _columns;
     private readonly float[] _cost;
+
+    /// <summary>The same number for all nodes that can be reached from each other without a bridge, 0 in the water.</summary>
+    private readonly int[] _banks;
+
     private readonly Dictionary<int, (int Far, Bridge Bridge)> _crossings = [];
 
-    public Roads(Draft draft, List<Bridge> crossings)
+    public Roads(Draft draft, IEnumerable<Bridge> crossings)
     {
         _draft = draft;
         _columns = draft.Size / Step;
@@ -43,6 +47,7 @@ internal sealed class Roads
         }
         var whims = new Noise(draft.Seed ^ 0x71u);
         for (var node = 0; node < _cost.Length; node++) _cost[node] = CostOf(node, whims);
+        _banks = FindBanks();
     }
 
     /// <summary>Connects two places. False when there is no way, or none without a bridge.</summary>
@@ -69,26 +74,43 @@ internal sealed class Roads
     }
 
     /// <summary>
-    /// Builds one more bridge, as near as possible to the wish and well away from the others, and
-    /// connects each end with the nearer of the given places.
+    /// Builds bridges over a river until it has as many as wanted, each as far as possible from the
+    /// others, and connects both ends with the nearest of the places on their side. False when there
+    /// is not even room for one.
     /// </summary>
-    public void AddBridge(Vector2 wish, Vector2[] places, float width)
+    /// <param name="wish">Where the first further one belongs, if anywhere.</param>
+    /// <param name="ways">Points at the border for a side without any of the places.</param>
+    public bool AddBridges(List<Bridge> river, int wanted, Vector2? wish, Vector2[] places, Vector2[] ways, float width)
     {
-        const float apart = 60;
-        var ends = _crossings
-            .Where(crossing => _draft.Bridges.TrueForAll(built => Vector2.Distance(built.Centre, crossing.Value.Bridge.Centre) > apart))
-            .OrderBy(crossing => Vector2.Distance(crossing.Value.Bridge.Centre, wish)).ThenBy(crossing => crossing.Key)
-            .Take(1).ToList();
-        if (ends.Count == 0) return;
-        var (near, (far, bridge)) = ends[0];
-        Build(bridge);
-        foreach (var end in (ReadOnlySpan<int>)[near, far])
+        const float apart = 45;
+        while (true)
         {
-            // To a place on its own side, or the road would turn round and go back over the bridge.
-            foreach (var place in places.OrderBy(place => Vector2.Distance(place, Centre(end))))
-                if (Connect(Centre(end), place, width, staysAshore: true)) break;
+            var built = _draft.Bridges.Where(river.Contains).ToList();
+            if (built.Count >= wanted) return true;
+            var chosen = river.Where(site => built.TrueForAll(bridge => Vector2.Distance(bridge.Centre, site.Centre) > apart) && HasRoom(site))
+                .OrderByDescending(site => wish is { } near ? -Vector2.Distance(site.Centre, near) : Room(site, built))
+                .Select(site => (Bridge?)site).FirstOrDefault();
+            if (chosen is not { } next) return built.Count > 0;
+            wish = null;
+            Build(next);
+            var ends = _crossings.Where(crossing => crossing.Value.Bridge == next).Select(crossing => crossing.Key).Order().ToList();
+            foreach (var end in ends) Connect(Centre(end), PlaceAshore(end)!.Value, width, staysAshore: true);
+            Pave(Centre(ends[0]), Centre(ends[1]), width);
         }
-        Pave(Centre(near), Centre(far), width);
+
+        bool HasRoom(Bridge site) => _crossings.Where(crossing => crossing.Value.Bridge == site).All(crossing => PlaceAshore(crossing.Key) is not null);
+
+        // The border counts as well, so that the bridges spread over the whole river.
+        float Room(Bridge site, List<Bridge> built)
+        {
+            var toBorder = MathF.Min(MathF.Min(site.Centre.X, site.Centre.Y), _draft.Size - MathF.Max(site.Centre.X, site.Centre.Y));
+            return built.Select(bridge => Vector2.Distance(bridge.Centre, site.Centre)).Append(toBorder * 1.7f).Min();
+        }
+
+        Vector2? PlaceAshore(int end) => Nearest(places, end) ?? Nearest(ways, end);
+
+        Vector2? Nearest(Vector2[] all, int end) => all.Where(place => _banks[NodeOf(place)] == _banks[end])
+            .OrderBy(place => Vector2.Distance(place, Centre(end))).Select(place => (Vector2?)place).FirstOrDefault();
     }
 
     /// <summary>Paves a straight stretch and makes it attractive for the roads to come.</summary>
@@ -108,7 +130,7 @@ internal sealed class Roads
                     ref var known = ref _draft.RoadDistance(x, z);
                     known = MathF.Min(known, distance);
                     if (distance > 0) continue;
-                    if (_draft[x, z] == Terrain.Shallows && _draft.Settings.Waters == Waters.Stream) Culvert(x, z);
+                    if (_draft[x, z] == Terrain.Shallows) Culvert(x, z);
                     if (_draft[x, z] == Terrain.Grass) _draft[x, z] = Terrain.Road;
                 }
             }
@@ -152,7 +174,7 @@ internal sealed class Roads
     {
         var p = Centre(node);
         int x = (int)p.X, z = (int)p.Y;
-        if (_draft[x, z] is Terrain.Water || (_draft[x, z] is Terrain.Shallows && _draft.Settings.Waters == Waters.River)) return -1;
+        if (_draft[x, z] == Terrain.Water) return -1;
         var slopeX = _draft.HeightAt(p + Vector2.UnitX * 3) - _draft.HeightAt(p - Vector2.UnitX * 3);
         var slopeZ = _draft.HeightAt(p + Vector2.UnitY * 3) - _draft.HeightAt(p - Vector2.UnitY * 3);
         var cost = 1.2f + MathF.Sqrt(slopeX * slopeX + slopeZ * slopeZ) * 0.7f + 0.5f * whims.At(p.X / 25, p.Y / 25);
@@ -161,6 +183,34 @@ internal sealed class Roads
         if (_draft.WaterDistanceAt(p) < 14) cost += 1.5f;
         if (p.X < 8 || p.Y < 8 || p.X > _draft.Size - 8 || p.Y > _draft.Size - 8) cost += 1;
         return cost;
+    }
+
+    private int[] FindBanks()
+    {
+        var banks = new int[_cost.Length];
+        var open = new Queue<int>();
+        var number = 0;
+        for (var start = 0; start < banks.Length; start++)
+        {
+            if (banks[start] != 0 || _cost[start] <= 0) continue;
+            banks[start] = ++number;
+            open.Enqueue(start);
+            while (open.TryDequeue(out var node))
+            {
+                int x = node % _columns, z = node / _columns;
+                for (var nz = Math.Max(0, z - 1); nz <= Math.Min(_columns - 1, z + 1); nz++)
+                {
+                    for (var nx = Math.Max(0, x - 1); nx <= Math.Min(_columns - 1, x + 1); nx++)
+                    {
+                        var next = nz * _columns + nx;
+                        if (banks[next] != 0 || _cost[next] <= 0) continue;
+                        banks[next] = number;
+                        open.Enqueue(next);
+                    }
+                }
+            }
+        }
+        return banks;
     }
 
     private List<int>? FindWay(int from, int to, bool staysAshore)
