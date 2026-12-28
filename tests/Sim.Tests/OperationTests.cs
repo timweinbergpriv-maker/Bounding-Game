@@ -234,10 +234,10 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen3-200-flat-0.1.2-0.0-4.medium-little-little-7")]
-    [InlineData("gen3-200-hilly-0.2.1-0.1-6.small-little-much-3")]
-    [InlineData("gen3-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
-    [InlineData("gen3-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen4-200-flat-0.1.2-0.0-4.medium-little-little-7")]
+    [InlineData("gen4-200-hilly-0.2.1-0.1-6.small-little-much-3")]
+    [InlineData("gen4-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
+    [InlineData("gen4-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
     public void Where_the_land_gives_cover_the_bases_stand_out_of_sight_of_each_other(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
