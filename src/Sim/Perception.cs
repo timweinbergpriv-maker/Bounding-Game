@@ -137,7 +137,7 @@ internal sealed class Perception(World world)
     {
         if (!enemy.Condition.IsConscious)
         {
-            soldier.Knowledge.Forget(enemy.Id);
+            soldier.Knowledge.SeeDown(enemy.Id);
             return;
         }
         var kind = enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;

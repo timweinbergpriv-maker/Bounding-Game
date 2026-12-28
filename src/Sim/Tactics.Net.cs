@@ -49,7 +49,7 @@ internal sealed partial class Tactics
 
         // An order of the player comes first: on its way a squad does not stop for others. Only squads
         // that share an order settle between them who goes round and who covers.
-        var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
+        var isOnTheWay = squad.HasDestination && !IsOffOrder && fit.Any(HasWayToGo);
         var shares = SharesOrderWith(request.Asker);
         if (isOnTheWay && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
         // A mission drawn on the map has given every squad its part. Nobody leaves it for somebody else.
@@ -153,7 +153,7 @@ internal sealed partial class Tactics
         }
         else if (squad.Fit.Any())
         {
-            if (squad.HasDestination && !_hasGivenUp) squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
+            if (squad.HasDestination && !IsOffOrder) squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
             else GoTo(_cameFrom);
         }
     }
@@ -204,7 +204,7 @@ internal sealed partial class Tactics
     {
         if (squad.Type == SquadType.Medic || !squad.IsUnderFire(10) || Drill is Drill.Flank or Drill.Assault or Drill.BreakAway or Drill.Regroup) return;
         var fit = squad.Fit.ToList();
-        if (squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo)) return;
+        if (squad.HasDestination && !IsOffOrder && fit.Any(HasWayToGo)) return;
         var threats = Certain(squad.Leader);
         if (Mind.MostUrgent(threats, squad.Centre) is not { } enemy) return;
         var strength = threats.Sum(c => c.Kind == ContactKind.MachineGun ? 4 : 1);
