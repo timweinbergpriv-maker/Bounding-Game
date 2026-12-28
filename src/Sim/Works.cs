@@ -109,6 +109,8 @@ internal sealed class DigAction(World world, int cell, WorkKind kind)
 {
     internal int Cell => cell;
 
+    public override Gesture Gesture => Gesture.Digging;
+
     internal override ActionStatus Step(Soldier soldier)
     {
         soldier.WantedVelocity = Vector2.Zero;

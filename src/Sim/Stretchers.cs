@@ -73,6 +73,9 @@ internal sealed class StretcherRun
     /// <summary>True from the moment the wounded man lies on it.</summary>
     public bool IsLoaded { get; private set; }
 
+    /// <summary>Both kneel beside him and lift him onto it.</summary>
+    public bool IsLoading => !IsLoaded && _loadTicks > 0;
+
     public bool IsMoving => _world.Tick - _lastMoved <= 2;
     public bool IsOver { get; private set; }
 
@@ -204,6 +207,9 @@ internal sealed class StretcherDuty(StretcherRun run, bool isDirect) : Duty(Acti
 internal sealed class StretcherAction(StretcherRun run) : SoldierAction(ActionKind.CarryStretcher, "")
 {
     public override string Reason => run.IsLoaded ? "Trägt einen Verwundeten zum Sanitätszelt" : "Holt einen Verwundeten mit der Trage";
+
+    /// <summary>The two men lift him onto it. Who carries it is seen from the stretcher between them.</summary>
+    public override Gesture Gesture => run.IsLoading ? Gesture.Treating : Gesture.None;
 
     internal override ActionStatus Step(Soldier soldier) => run.Step(soldier);
 }

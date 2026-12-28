@@ -117,7 +117,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             if (!before.TryGetValue(soldier.Id, out var last)) continue;
             HearSteps(last, soldier);
-            if (soldier.Details?.Action == ActionKind.Dig) HearWork(snapshot, soldier);
+            if (soldier.Gesture == Gesture.Digging) HearWork(snapshot, soldier);
             if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)
                 Send(_men, soldier.Weapon == WeaponType.MachineGun ? Sounds.MachineGunReload : Sounds.Reload, session.Map.ToWorld(soldier.Position) + Vector3.Up);
         }
