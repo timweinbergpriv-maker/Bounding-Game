@@ -35,7 +35,7 @@ public partial class Hud(IGameSession session, ArmyView army) : CanvasLayer
         AddPanel(new Label
         {
             Text = "Linksklick oder Rahmen: auswählen\nRechtsklick: gehen, doppelt: laufen\nAlt+Rechtsklick: schleichen\nRechts ziehen: Blickrichtung\n"
-                + "F: Formation   X: Halt   P: Pause\nStrg+1–9: Gruppe speichern\nWASD, Q/E, Mausrad: Kamera",
+                + "F: Formation   X: Halt   P: Pause\nStrg+1–9: Gruppe speichern\nWASD oder Mausrad gedrückt: Kamera schieben\nQ/E: Vierteldrehung, mit Umschalt frei\nMausrad: Zoom",
             LabelSettings = Letters(14, Quiet),
         }, Control.LayoutPreset.BottomRight);
         _framesPerSecond.LabelSettings = Letters(14, Quiet);

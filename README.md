@@ -23,8 +23,9 @@ niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn
 | F | Formation wechseln: Keil, Linie, Reihe |
 | X | Halt |
 | Strg+1 bis 9, dann 1 bis 9 | Gruppe speichern und abrufen |
-| WASD oder Pfeiltasten | Kamera bewegen |
-| Q und E, mittlere Maustaste | Kamera drehen |
+| WASD oder Pfeiltasten, Mausrad drücken und ziehen | Kamera verschieben |
+| Q und E | Kamera um 90 Grad drehen |
+| Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | P | Pause |
 

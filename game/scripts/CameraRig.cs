@@ -8,10 +8,13 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
 {
     private const float MinDistance = 8;
     private const float MaxDistance = 130;
+    private const float QuarterTurn = Mathf.Pi / 2;
 
     private readonly Camera3D _camera = new() { Fov = 45, Far = 600 };
     private Vector3 _focus = focus;
-    private float _yaw = -Mathf.Pi / 2;
+    private float _yaw = -QuarterTurn;
+    private float _wantedYaw = -QuarterTurn;
+    private Vector3? _grabbed;
     private float _distance = 60;
     private float _wantedDistance = 60;
 
@@ -29,7 +32,9 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
             Axis(Key.W, Key.Up, Key.S, Key.Down)).LimitLength();
         var move = new Vector3(pan.X, 0, pan.Y).Rotated(Vector3.Up, _yaw) * _distance * 0.9f * step;
         _focus = (_focus + move).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
-        _yaw += Axis(Key.Q, Key.None, Key.E, Key.None) * 1.8f * step;
+        // With Shift the keys turn freely, without it they turn by quarters (see TurnByQuarter).
+        if (Input.IsKeyPressed(Key.Shift)) _wantedYaw += Axis(Key.Q, Key.None, Key.E, Key.None) * 1.8f * step;
+        _yaw = Mathf.Lerp(_yaw, _wantedYaw, 1 - Mathf.Exp(-10 * step));
         _distance = Mathf.Lerp(_distance, _wantedDistance, 1 - Mathf.Exp(-12 * step));
         Place();
     }
@@ -44,8 +49,15 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
                 Zoom(1.15f);
                 break;
-            case InputEventMouseMotion motion when motion.ButtonMask.HasFlag(MouseButtonMask.Middle):
-                _yaw -= motion.Relative.X * 0.006f;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Middle } button:
+                _grabbed = button.Pressed ? PlaneAt(button.Position, map.HeightAt(_focus.ToSim())) : null;
+                break;
+            case InputEventMouseMotion motion when _grabbed is { } grabbed:
+                Drag(grabbed, motion.Position);
+                break;
+            case InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false } key:
+                if (key.PhysicalKeycode == Key.Q) TurnByQuarter(-1);
+                if (key.PhysicalKeycode == Key.E) TurnByQuarter(1);
                 break;
         }
     }
@@ -65,6 +77,36 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
             if (point.Y <= ground) return new Vector3(point.X, ground, point.Z);
         }
         return null;
+    }
+
+    /// <summary>Turns on to the next of the four main directions, also from an angle in between.</summary>
+    private void TurnByQuarter(int direction)
+    {
+        var quarters = _wantedYaw / QuarterTurn;
+        _wantedYaw = (direction > 0 ? Mathf.Floor(quarters + 0.01f) + 1 : Mathf.Ceil(quarters - 0.01f) - 1) * QuarterTurn;
+    }
+
+    /// <summary>Moves the camera so that the grabbed point of the ground stays under the mouse.</summary>
+    private void Drag(Vector3 grabbed, Vector2 screen)
+    {
+        if (!Input.IsMouseButtonPressed(MouseButton.Middle))
+        {
+            _grabbed = null;
+            return;
+        }
+        if (PlaneAt(screen, grabbed.Y) is not { } now) return;
+        var move = (grabbed - now).LimitLength(_distance);
+        _focus = (_focus + new Vector3(move.X, 0, move.Z)).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
+        Place();
+    }
+
+    /// <summary>Where the ray through a screen position meets a level plane, or null near the horizon.</summary>
+    private Vector3? PlaneAt(Vector2 screen, float height)
+    {
+        var origin = _camera.ProjectRayOrigin(screen);
+        var direction = _camera.ProjectRayNormal(screen);
+        if (direction.Y > -0.05f) return null;
+        return origin + direction * ((height - origin.Y) / direction.Y);
     }
 
     private void Zoom(float factor) =>
