@@ -9,10 +9,10 @@ public partial class RocketEffects(IGameSession session) : Node3D
 {
     private const float FlashSeconds = 0.1f;
     private const float TrailSeconds = 2.2f;
-    private const float MetresPerPuff = 2;
+    private const float MetresPerPuff = 1.2f;
     private const int MostPuffs = 512;
 
-    private static readonly Color SmokeColor = new("cfcac0");
+    private static readonly Color SmokeColor = new("a5a196");
     private static readonly Color DustColor = new("b9a27c");
 
     private readonly List<Flight> _flights = [];
@@ -62,7 +62,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
                 var age = (flight.Age - along / way.Length() * flight.Seconds) / TrailSeconds;
                 if (age is < 0 or > 1) continue;
                 Put(_smoke, ref smoke, new Transform3D(Basis.FromScale(Vector3.One * (0.35f + 0.9f * Mathf.Sqrt(age))), flight.From + ahead * along + Vector3.Up * 0.4f * age),
-                    new Color(SmokeColor, 0.4f * (1 - age) * (1 - age)));
+                    new Color(SmokeColor, 0.7f * (1 - age) * (1 - age)));
             }
         }
         foreach (var flight in _flights) flight.Age += (float)delta;
@@ -81,6 +81,9 @@ public partial class RocketEffects(IGameSession session) : Node3D
             Put(_smoke, ref smoke, new Transform3D(Basis.FromScale(Vector3.One * (0.6f + 0.4f * i) * (0.6f + Mathf.Sqrt(age))), flight.From - ahead * i * (0.6f + 0.7f * Mathf.Sqrt(age))),
                 new Color(DustColor, 0.6f * (1 - age) * (1 - age)));
     }
+
+    /// <summary>Shows a flight that began so many seconds ago, for pictures.</summary>
+    public void ShowAt(Vector3 from, Vector3 to, float seconds, float age) => _flights.Add(new Flight(from, to, seconds, true) { Age = age });
 
     private void Collect(Snapshot snapshot)
     {

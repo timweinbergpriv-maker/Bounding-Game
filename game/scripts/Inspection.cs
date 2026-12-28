@@ -16,7 +16,7 @@ namespace Bounding.Game;
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast or indoors instead of fight the match goes on until there is one.
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
-/// "--burst" shows a hand grenade going off at four moments side by side; "--open" takes the top off every house.
+/// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
@@ -101,7 +101,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
 
-        if (wishes.TryGetValue("--select", out var chosen)) army.Select(chosen.Split(',').Select(number => own[int.Parse(number, CultureInfo.InvariantCulture)]));
+        if (wishes.TryGetValue("--select", out var chosen))
+        {
+            // Squads that have come in the meantime count as well.
+            int[] present = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
+            army.Select(chosen.Split(',').Select(number => present[int.Parse(number, CultureInfo.InvariantCulture)]));
+        }
         if (wishes.TryGetValue("--chart", out var map)
             && map.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray() is [var x, var z, var zoom])
             views.OpenMap(new Vector2(x, z), zoom);
@@ -123,6 +128,15 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 var middle = focus with { X = focus.X + (i - 1.5f) * 6 };
                 GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(session.Map.ToWorld(middle.ToSim()), ages[i]);
+            }
+        }
+        if (wishes.ContainsKey("--rockets") && GetParent().GetChildren().OfType<RocketEffects>().FirstOrDefault() is { } rockets)
+        {
+            float[] ages = [0.03f, 0.12f, 0.24f, 0.8f];
+            for (var i = 0; i < ages.Length; i++)
+            {
+                var from = session.Map.ToWorld(new SimVector(focus.X - 14, focus.Z + (i - 1.5f) * 5)) + Vector3.Up * 1.3f;
+                rockets.ShowAt(from, session.Map.ToWorld(new SimVector(focus.X + 21, focus.Z + (i - 1.5f) * 5)) + Vector3.Up, 0.25f, ages[i]);
             }
         }
         if (wishes.TryGetValue("--order", out var target))

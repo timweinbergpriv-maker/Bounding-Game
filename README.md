@@ -22,6 +22,11 @@ besetzt die Fenster zur Feindseite und hält dort deutlich länger als auf freie
 im Haus, wirft der Trupp erst eine Handgranate durch Tür oder Fenster und säubert dann Raum für Raum.
 Handgranaten fliegen auch auf Befehl; wer eine neben sich landen sieht, springt weg oder wirft sich hin.
 
+Der Panzerabwehrtrupp trägt ein Rohr mit vier Raketen. Von selbst schießt er auf Gegner in Häusern, hinter Deckung und an
+Maschinengewehren und auf gegnerische Lastwagen, zwischen 20 und 220 Metern und nie in die Nähe eigener Leute. Eine Rakete
+geht durch die Außenwand und im Raum dahinter hoch. Sie reißt Löcher in Wände, aber vier Stück bringen kein Haus zum
+Einsturz. Fällt der Schütze, nimmt ein anderer das Rohr (`src/Sim/Rockets.cs`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -69,6 +74,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
+| 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
@@ -151,8 +157,8 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
   Rechtsklick auf die Baustelle wieder an die Arbeit.
-- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
-  Pioniere aus dem Hauptstützpunkt.
+- Anfordern: Schützen kommen aus der Baracke, MG-Trupps und Panzerabwehr aus der Waffenkammer,
+  Sanitäter aus der Sanitätsstelle, Pioniere aus dem Hauptstützpunkt.
 - Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
   Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
 - Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
@@ -201,7 +207,7 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
-| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter, Winkel nach oben: Panzerabwehr |
 | Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
 | Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
 | Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |
