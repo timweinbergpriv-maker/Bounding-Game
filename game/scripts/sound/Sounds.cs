@@ -91,9 +91,10 @@ public static class Sounds
     public static readonly Sound HitBody = new("hit_body", 0, reach: 8);
     public static readonly Sound Ricochet = new("ricochet", -5, reach: 14, pitchSpread: 0.15f);
 
-    /// <summary>A bullet that armour stops, and a hit that goes through it.</summary>
+    /// <summary>A bullet that armour stops, a hit that goes through it and one that glances off.</summary>
     public static readonly Sound ArmourPing = new("armour_ping", 3, reach: 17, pitchSpread: 0.12f);
     public static readonly Sound ArmourHit = new("armour_hit", 6, reach: 36, pitchSpread: 0.06f);
+    public static readonly Sound ArmourBounce = new("armour_bounce", 5, reach: 32, pitchSpread: 0.08f);
 
     public static readonly Sound Smoke = new("smoke", -2, reach: 14);
 

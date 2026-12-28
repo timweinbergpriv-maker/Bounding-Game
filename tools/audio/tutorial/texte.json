@@ -430,6 +430,41 @@
   "spoken": "Raketen gegen Häuser und Maschinengewehre, der Mörser gegen alles, was sich dahinter versteckt. Damit kommst du auch an Gegner, die sich eingegraben haben."
  },
  {
+  "name": "tutorial_armour/board",
+  "shown": "Bravo ist ein Transportpanzer. Gewehre und Maschinengewehre können ihm nichts anhaben, und er nimmt einen Trupp mit. Wähl Alfa aus und klick mit der rechten Maustaste auf den Panzer.",
+  "spoken": "Bravo ist ein Transportpanzer. Gewehre und Maschinengewehre können ihm nichts anhaben, und er nimmt einen Trupp mit. Wähl Alfa aus und klick mit der rechten Maustaste auf den Panzer."
+ },
+ {
+  "name": "tutorial_armour/ride",
+  "shown": "Jetzt fährt Alfa mit. Wähl Bravo aus und schick den Panzer zum Ring auf der Straße.",
+  "spoken": "Jetzt fährt Alfa mit. Wähl Bravo aus und schick den Panzer zum Ring auf der Straße."
+ },
+ {
+  "name": "tutorial_armour/dismount",
+  "shown": "Ausgestiegen wird hinten. Lass Bravo ausgewählt, öffne mit {key:order_card} die Befehlskarte und drück {key:dismount}.",
+  "spoken": "Ausgestiegen wird hinten. Lass Bravo ausgewählt, öffne die Befehlskarte und drück die Taste für Absitzen. Beide Tasten stehen hier."
+ },
+ {
+  "name": "tutorial_armour/cannon",
+  "shown": "Charlie ist ein Kampfpanzer. Seine Kanone schießt durch Hauswände. Wähl Charlie aus, halt die rechte Maustaste auf dem Haus am Ring gedrückt und drück auf der Befehlskarte {key:bombard}.",
+  "spoken": "Charlie ist ein Kampfpanzer. Seine Kanone schießt durch Hauswände. Wähl Charlie aus, halt die rechte Maustaste auf dem Haus am Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_armour/flanks",
+  "shown": "Ohne Befehl schießt er auf Panzer, Maschinengewehre, Häuser mit Gegnern darin und auf Gruppen. Vorn ist seine Panzerung am dicksten. Raketen von der Seite oder von hinten treffen ihn schwer. Fahr deshalb nie allein in ein Dorf, sondern schick Schützen mit.",
+  "spoken": "Ohne Befehl schießt er auf Panzer, Maschinengewehre, Häuser mit Gegnern darin und auf Gruppen. Vorn ist seine Panzerung am dicksten. Raketen von der Seite oder von hinten treffen ihn schwer. Fahr deshalb nie allein in ein Dorf, sondern schick Schützen mit."
+ },
+ {
+  "name": "tutorial_armour/repair",
+  "shown": "In einer Operation kommen beide Panzer aus der Waffenkammer. Stell sie am Stützpunkt oder in einem deiner Orte ab, dann werden sie gegen Nachschub repariert und bekommen neue Munition.",
+  "spoken": "In einer Operation kommen beide Panzer aus der Waffenkammer. Stell sie am Stützpunkt oder in einem deiner Orte ab, dann werden sie gegen Nachschub repariert und bekommen neue Munition."
+ },
+ {
+  "name": "tutorial_armour/won",
+  "shown": "Der Transportpanzer bringt deine Leute sicher nach vorn, der Kampfpanzer schießt ihnen den Weg frei. Gegen feindliche Panzer hast du außerdem die Panzerabwehr mit ihren Raketen.",
+  "spoken": "Der Transportpanzer bringt deine Leute sicher nach vorn, der Kampfpanzer schießt ihnen den Weg frei. Gegen feindliche Panzer hast du außerdem die Panzerabwehr mit ihren Raketen."
+ },
+ {
   "name": "lost",
   "shown": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal.",
   "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."

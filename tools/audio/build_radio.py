@@ -45,6 +45,8 @@ MESSAGES = {
                   "sanitaetszelt_repariert"],
     "bitte": ["erbitten_feuerschutz", "kommen_nicht_weiter", "erbitten_sanitaeter", "sanitaeter_kommt", "sanitaeter_bricht_ab"],
     "absage": ["negativ", "liegen_selbst_fest", "haben_feuerverbot", "greifen_selbst_an", "geben_schon_feuerschutz"],
+    "munition_panzer": ["erbitten_munition", "munition_kommt", "munition_uebergeben", "munition_kommt_nicht", "bringen_schon_munition",
+                        "feindlicher_panzer", "sitzen_auf", "sind_an_bord", "sitzen_ab", "kein_platz_mehr"],
     "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
 }
 # Nobody loses his leader calmly, and nobody storms that way.

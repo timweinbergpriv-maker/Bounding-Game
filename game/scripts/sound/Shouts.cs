@@ -44,6 +44,7 @@ public static class Shouts
         ["Feuer! Schanzen einstellen!"] = "schanzen_einstellen",
         ["Feuerschutz steht!"] = "feuerschutz_steht",
         ["Feuer einstellen!"] = "feuer_einstellen",
+        ["Panzer!"] = "panzer",
         ["Drohne ist unten!"] = "drohne_ist_unten",
         ["Drohne, Deckung!"] = "drohne_deckung",
         ["Drohne über uns!"] = "drohne_ueber_uns",

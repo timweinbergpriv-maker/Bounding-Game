@@ -544,6 +544,15 @@ def armour(ring, start, speed, blow, number, weight):
     return drive(high(hit, 45), 8)
 
 
+def bounce(ring, start, speed, whine, number):
+    """What does not get through: the hull rings like a bell, and the thing howls off into the sky."""
+    length = 2.2
+    plate = high(pitch(mono(cut(f"freesound/{ring}.ogg", start, 1.7)), speed), 300)
+    howl = pitch(mono(cut("freesound/30932.ogg", whine, 0.9)), 0.5)
+    hit = mix(length, (plate, 0, 0), (heave(1.9 + 0.1 * number, 0.3), -5, 0.001), (fade(howl, 0.03, 0.6), -11, 0.06))
+    return drive(high(hit, 60), 7)
+
+
 def build_vehicles():
     """Engines come in two loops, standing and working. The game blends them and raises them with the speed."""
     diesel = steady("453415", 2, 23, 0.9)
@@ -570,6 +579,9 @@ def build_vehicles():
         ("351371", 0.0, 1.0), ("587443", 2.52, 1.35), ("587443", 4.76, 1.45), ("351312", 3.42, 1.5), ("351312", 6.76, 1.6), ("587443", 7.97, 1.4)]], -16, 0.3)
     save("armour_hit", [armour(ring, at, s, "614062", i, w) for i, (ring, at, s, w) in enumerate(
         [("841804", 0.0, 0.7, 0), ("351312", 1.66, 0.6, 1), ("614062", 0.0, 0.8, 0), ("351312", 8.68, 0.65, 1)])], -7, 0.8)
+
+    save("armour_bounce", [bounce(ring, at, s, 0.0, i) for i, (ring, at, s) in enumerate(
+        [("351312", 3.42, 0.85), ("841804", 0.0, 1.15), ("351312", 10.52, 0.9), ("587443", 5.24, 0.8)])], -10, 0.9)
 
 
 def build_menu():

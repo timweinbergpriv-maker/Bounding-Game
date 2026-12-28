@@ -33,6 +33,7 @@ SHOUTS = {
     "feuer": ["schanzen_einstellen", "feuerschutz_steht", "feuer_einstellen"],
     "drohne": ["drohne_ist_unten", "drohne_deckung", "drohne_ueber_uns", "angriffsdrohne_im_anflug"],
     "schwere_waffen": ["keine_raketen_mehr", "keine_granaten_mehr", "eigene_leute"],
+    "panzer": ["panzer", "panzer", "panzer"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.

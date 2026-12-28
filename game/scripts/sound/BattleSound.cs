@@ -130,12 +130,13 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
             if (simEvent is BlastEvent blast) HearBlast(blast);
+            // Steel tells a hit from one beside the vehicle, and whether it went through.
+            if (simEvent is ArmourEvent hit) Send(_blasts, hit.IsThrough ? Sounds.ArmourHit : Sounds.ArmourBounce, new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z));
             if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket.From);
             if (simEvent is MortarEvent bomb) HearLaunch(bomb.From);
             if (simEvent is CannonEvent { SoldierId: >= 0 } shell) SendBlast(Sounds.Cannon, new Vector3(shell.From.X, shell.From.Y, shell.From.Z));
         }
         HearHouses(snapshot);
-        HearArmour(snapshot);
     }
 
     /// <summary>A launcher or a mortar goes off with a bang like that of a small charge. Out of sight only the hit is heard.</summary>
@@ -149,11 +150,11 @@ public partial class BattleSound(IGameSession session) : Node3D
     {
         var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
         _strikes.Add((place.ToSim(), _time));
-        var isHeavy = blast.Explosive == Explosive.Shell;
+        var isHeavy = blast.Explosive is Explosive.Shell or Explosive.TankShell;
         var sound = isHeavy ? Sounds.Shell : Sounds.Grenade;
-        SendBlast(sound, place);
+        SendBlast(sound, place, blast.Explosive == Explosive.TankShell ? -5 : 0);
         // Earth and stones take their time to come down again, and not all in the same place.
-        for (var i = 0; i < (isHeavy ? 4 : 1); i++)
+        for (var i = 0; i < (blast.Explosive == Explosive.Shell ? 4 : isHeavy ? 2 : 1); i++)
         {
             var angle = GD.Randf() * Mathf.Tau;
             var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (isHeavy ? 3 + i * 3 : 1);
@@ -167,15 +168,6 @@ public partial class BattleSound(IGameSession session) : Node3D
         var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
         if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)) + volume);
         if (far > 0) Send(_blasts, sound.Far, place, Mathf.LinearToDb(Mathf.Sqrt(far)) + volume);
-    }
-
-    /// <summary>Steel rings when something has gone through it, which tells that hit from one beside the vehicle.</summary>
-    private void HearArmour(Snapshot snapshot)
-    {
-        foreach (var vehicle in snapshot.Vehicles)
-            foreach (var last in session.Previous.Vehicles)
-                if (last.Id == vehicle.Id && vehicle.Damage > last.Damage)
-                    Send(_blasts, Sounds.ArmourHit, session.Map.ToWorld(vehicle.Position) + Vector3.Up * 1.5f);
     }
 
     /// <summary>
