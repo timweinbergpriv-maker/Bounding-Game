@@ -48,12 +48,15 @@ public static class Sandbags
 
     public static Color ColorOf(Random random) => Cloth.Darkened(random.NextSingle() * 0.16f);
 
+    /// <summary>A sack to carry in the hands.</summary>
+    public static ArrayMesh Full { get; } = Sack(Cloth);
+
     /// <summary>One full sack, sagging between a box and a cushion.</summary>
-    public static ArrayMesh Sack()
+    public static ArrayMesh Sack(Color? cloth = null)
     {
         const int around = 12;
         const int up = 6;
-        var sketch = new MeshSketch();
+        var sketch = new MeshSketch { Paint = cloth ?? Colors.White };
         // The sacks press on each other, so each is a little higher than its layer.
         var size = new Vector3(Length, Height * 1.16f, Width) / 2;
         for (var i = 0; i <= up; i++)

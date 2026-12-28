@@ -7,26 +7,64 @@ public sealed record WeaponGrip(HandHold Right, HandHold Left);
 
 /// <summary>
 /// A weapon with its muzzle towards +Z and its pistol grip at the origin. The shapes belong to no
-/// real manufacturer.
+/// real manufacturer. While the magazine is changed, the weapon is drawn without it.
 /// </summary>
-public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle)
+public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mesh? Bare = null, Mesh? Magazine = null)
 {
     private static readonly Color Steel = new("2b2d2e");
     private static readonly Color Polymer = new("33352f");
 
     private static readonly HandHold PistolGrip = new(new(-0.03f, -0.045f, -0.1f), new(0.22f, -0.3f, 0.9f), new(0.2f, 1, 0.2f));
 
+    /// <summary>The middle of the magazine, seen from the weapon.</summary>
+    public static readonly Vector3 MagazineAt = new(0, -0.13f, 0.115f);
+
+    private static readonly Color Canvas = new("565b43");
+
+    /// <summary>A short spade with its handle at the origin and its blade along +Z.</summary>
+    public static Mesh Spade { get; } = CreateSpade();
+
     public static WeaponModel Rifle { get; } = CreateRifle();
     public static WeaponModel MachineGun { get; } = CreateMachineGun();
 
+    private static ArrayMesh CreateSpade()
+    {
+        var sketch = new MeshSketch { Paint = new Color("8a6f4c") };
+        sketch.Rod(new(0, 0, 0), new(0, 0, 0.52f), 0.014f);
+        sketch.Rod(new(-0.06f, 0, 0), new(0.06f, 0, 0), 0.014f);
+        sketch.Paint = Canvas.Darkened(0.35f);
+        sketch.Rod(new(0, 0, 0.46f), new(0, 0, 0.56f), 0.02f);
+        sketch.Box(new(0, 0, 0.64f), new(0.16f, 0.008f, 0.19f));
+        sketch.Beam(new(0, 0, 0.73f), new(0, 0, 0.79f), 0.1f, 0.008f);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.3f, 0.6f));
+    }
+
+    private static void DrawMagazine(MeshSketch sketch)
+    {
+        sketch.Paint = Steel;
+        sketch.Beam(new(0, 0.01f, 0.085f), new(0, -0.09f, 0.1f), 0.026f, 0.065f);
+        sketch.Beam(new(0, -0.08f, 0.098f), new(0, -0.17f, 0.13f), 0.026f, 0.062f);
+    }
+
     private static WeaponModel CreateRifle()
     {
-        var sketch = new MeshSketch { Paint = Polymer };
+        var material = WorldMaterials.Surface(0.15f, 0.3f, 0.5f);
+        MeshSketch whole = new(), bare = new(), magazine = new();
+        DrawRifle(whole);
+        DrawMagazine(whole);
+        DrawRifle(bare);
+        DrawMagazine(magazine);
+        return new WeaponModel(whole.Build(material),
+            new WeaponGrip(PistolGrip, new(new(0.055f, -0.015f, 0.2f), new(-0.5f, 0.1f, 0.85f), new(0.35f, 0.9f, 0.1f))),
+            new(0, 0.05f, 0.62f), bare.Build(material), magazine.Build(material));
+    }
+
+    private static void DrawRifle(MeshSketch sketch)
+    {
+        sketch.Paint = Polymer;
         sketch.Beam(new(0, 0, 0), new(0, -0.105f, -0.045f), 0.03f, 0.045f);
         sketch.Paint = Steel;
         sketch.Box(new(0, 0.035f, 0.045f), new(0.042f, 0.065f, 0.25f));
-        sketch.Beam(new(0, 0.01f, 0.085f), new(0, -0.09f, 0.1f), 0.026f, 0.065f);
-        sketch.Beam(new(0, -0.08f, 0.098f), new(0, -0.17f, 0.13f), 0.026f, 0.062f);
         sketch.Rod(new(0, 0.045f, -0.08f), new(0, 0.045f, -0.27f), 0.015f);
         sketch.Rod(new(0, 0.05f, 0.4f), new(0, 0.05f, 0.57f), 0.0095f);
         sketch.Rod(new(0, 0.05f, 0.55f), new(0, 0.05f, 0.61f), 0.014f);
@@ -39,9 +77,6 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle)
         sketch.Rod(new(0, 0.12f, -0.01f), new(0, 0.12f, 0.12f), 0.021f, 10);
         sketch.Box(new(0, 0.095f, 0.055f), new(0.022f, 0.03f, 0.05f));
         sketch.Box(new(0, 0.1f, 0.385f), new(0.008f, 0.04f, 0.012f));
-        return new WeaponModel(sketch.Build(WorldMaterials.Surface(0.15f, 0.3f, 0.5f)),
-            new WeaponGrip(PistolGrip, new(new(0.055f, -0.015f, 0.2f), new(-0.5f, 0.1f, 0.85f), new(0.35f, 0.9f, 0.1f))),
-            new(0, 0.05f, 0.62f));
     }
 
     private static WeaponModel CreateMachineGun()
