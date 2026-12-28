@@ -13,9 +13,9 @@ public class SnapshotCodecTests
         [
             new SoldierState(3, 1, 1, WeaponType.MachineGun, new Vector2(120.5f, 33.25f), -2.5f, Stance.Kneeling, 1.25f,
                 Activity.Running, Wound.Light,
-                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire)),
+                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2), Gear: GearType.Launcher),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
-                Activity.Climbing, Wound.Severe, null, Lift: -0.75f),
+                Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gear: GearType.Launcher),
         ],
         Squads:
         [
@@ -58,14 +58,21 @@ public class SnapshotCodecTests
             ],
             Structures:
             [
-                new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, SquadType.Engineer, 0.6f, 2),
-                new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0, IsDamaged: true),
+                new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, new SquadQueue(SquadType.Engineer, SquadType.Rifle), 0.6f),
+                new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, default, 0, IsDamaged: true),
             ],
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
         {
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
         },
+        Air = new AirState(
+            [
+                new DroneState(5, 1, DroneKind.Strike, DronePhase.Diving, new Vector3(88.5f, 14.25f, 40.75f), 0, 0.6f),
+                new DroneState(900, 0, DroneKind.Scout, DronePhase.Returning, new Vector3(12, -1.5f, 199.5f), MathF.PI / 2, 1),
+            ],
+            [new JammerState(7, new Vector2(60, 199.5f), 60)],
+            [new DroneTeamState(1, 2, 6)]),
     };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -96,6 +103,7 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Smoke, actual.Smoke);
         Assert.Equal(expected.Missions, actual.Missions);
         Assert.Equal(expected.Operation, actual.Operation);
+        Assert.Equal(expected.Air, actual.Air);
     }
 
     [Fact]
@@ -118,6 +126,10 @@ public class SnapshotCodecTests
         Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
+        Assert.Equal(original.Air.Jammers, arrived.Air.Jammers);
+        Assert.Equal(original.Air.Teams, arrived.Air.Teams);
+        Assert.Equal(original.Air.Drones.Select(drone => drone with { Facing = 0 }), arrived.Air.Drones.Select(drone => drone with { Facing = 0 }));
+        Assert.Equal(original.Air.Drones[1].Facing, arrived.Air.Drones[1].Facing, 0.0002f);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
         {
             Assert.Equal(expected with { Facing = 0 }, actual with { Facing = 0 });
@@ -244,7 +256,7 @@ public class SnapshotCodecTests
     public void An_enemy_out_of_sight_leaves_nothing_behind_in_the_bytes()
     {
         // The reporter leaves him out; here it is the bytes that must not remember him.
-        var seen = Colourful() with { Operation = null };
+        var seen = Colourful() with { Operation = null, Air = AirState.Empty };
         var gone = seen with { Tick = seen.Tick + 1, Soldiers = [seen.Soldiers[0]], Squads = [seen.Squads[0]], Suspicions = [], Events = [] };
         var texts = new TextTable();
         var before = Wire(seen, texts).Wire;
@@ -258,7 +270,7 @@ public class SnapshotCodecTests
     [Fact]
     public void Smoke_plans_and_missions_cost_nothing_while_they_stay_as_they_are()
     {
-        var first = Colourful() with { Operation = null };
+        var first = Colourful() with { Operation = null, Air = AirState.Empty };
         var texts = new TextTable();
         var before = Wire(first, texts).Wire;
         var (same, _, _) = Wire(first with { Tick = first.Tick + 1, Events = [] }, texts);
@@ -360,17 +372,21 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air");
+        AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
+        AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");
+        AssertFields<JammerState>(hint, "SquadId", "Position", "Radius");
+        AssertFields<DroneTeamState>(hint, "SquadId", "Scouts", "Strikes");
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting", "IsDamaged");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
-        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift");
-        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gear");
+        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
         AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");
@@ -416,6 +432,9 @@ public class SnapshotCodecTests
     [InlineData(typeof(Pressure))]
     [InlineData(typeof(Spirit))]
     [InlineData(typeof(SquadType))]
+    [InlineData(typeof(GearType))]
+    [InlineData(typeof(DroneKind))]
+    [InlineData(typeof(DronePhase))]
     [InlineData(typeof(Formation))]
     [InlineData(typeof(Drill))]
     [InlineData(typeof(ActionKind))]

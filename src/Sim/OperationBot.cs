@@ -30,6 +30,9 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     /// <summary>With this many squads beyond those the sites need, the attack on the enemy base begins.</summary>
     private const int SpareForAttack = 3;
 
+    /// <summary>How far crews with equipment stay behind the foremost place.</summary>
+    private const float RearMetres = 40;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly Dictionary<int, Vector2> _goals = [];
@@ -43,7 +46,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private readonly record struct Unit(int Id, SquadType Type, Vector2 Centre, List<SoldierState> Men)
     {
         public int Fit => Men.Count;
-        public bool Fights => Type is SquadType.Rifle or SquadType.MachineGun;
+        public bool Fights => Type.IsFighting() && Type != SquadType.Engineer;
 
         /// <summary>How far the man who is farthest from the building stands from its walls.</summary>
         public float Reach(StructureState structure) => Men.Max(man => DistanceTo(structure, man.Position));
@@ -80,7 +83,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         }
 
         int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
-        var fighters = Count(SquadType.Rifle) + Count(SquadType.MachineGun);
+        var fighters = Enum.GetValues<SquadType>().Where(type => type.IsFighting() && type != SquadType.Engineer).Sum(Count);
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
@@ -111,7 +114,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             }
             if (type is not { } wanted) continue;
             var values = Rules.Squads[wanted];
-            var waiting = Enum.GetValues<SquadType>().Sum(queued => Queued(own, queued) * Balance.Default.Squads[queued].Size);
+            var waiting = own.SelectMany(structure => structure.Queue.Types.ToArray()).Sum(queued => Balance.Default.Squads[queued].Size);
             if (state.Men + waiting + Balance.Default.Squads[wanted].Size > state.MenLimit) continue;
             var from = own.Where(structure => structure.Kind == values.From && (structure.Built >= 1 || structure.Kind == StructureKind.Base) && Line(structure) < Rules.QueueLength)
                 .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
@@ -121,9 +124,10 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             return;
         }
 
-        // Two squads of riflemen for every machine gun.
-        SquadType Fighter() =>
-            Stands(StructureKind.Armoury) && Count(SquadType.Rifle) >= 2 * (Count(SquadType.MachineGun) + 1) ? SquadType.MachineGun : SquadType.Rifle;
+        // So many squads of riflemen for every one of the others, see RiflesPer in balance.json. The kind it has fewest of comes first.
+        SquadType Fighter() => Rules.Squads
+            .Where(squad => squad.Value.RiflesPer > 0 && Stands(squad.Value.From) && Count(SquadType.Rifle) >= squad.Value.RiflesPer * (Count(squad.Key) + 1))
+            .OrderBy(squad => Count(squad.Key)).Select(squad => squad.Key).FirstOrDefault(SquadType.Rifle);
     }
 
     /// <summary>Sends the squads that fight: home when the base is in danger, to a closed road, to the sites and at last against the enemy base.</summary>
@@ -170,6 +174,11 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
             .MinBy(place => Vector2.Distance(place, enemyHome));
         foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
+
+        // Crews with equipment work from behind the foremost place, on the side of the own base.
+        var behind = Vector2.Distance(front, home) <= RearMetres ? home : front + Vector2.Normalize(home - front) * RearMetres;
+        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear))
+            Send(snapshot, crew, new Order(Place(crew, behind)), commands);
     }
 
     private void Send(Snapshot snapshot, Unit squad, Order order, List<Command> commands, int repeatAfter = TicksUntilRepeat, float within = Arrived)
@@ -215,11 +224,10 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         return places.Count == 0 ? null : places[_buildings % places.Count];
     }
 
-    /// <summary>How many squads of the type are on their way. Every building trains one type only.</summary>
-    private static int Queued(List<StructureState> own, SquadType type) =>
-        own.Where(structure => structure.Kind == Rules.Squads[type].From).Sum(Line);
+    /// <summary>How many squads of the type are on their way.</summary>
+    private static int Queued(List<StructureState> own, SquadType type) => own.Sum(structure => structure.Queue.CountOf(type));
 
-    private static int Line(StructureState structure) => (structure.Training is null ? 0 : 1) + structure.Waiting;
+    private static int Line(StructureState structure) => structure.Queue.Count;
 
     private static Vector2 Middle(StructureState structure) => new(structure.X + structure.Width / 2f, structure.Z + structure.Depth / 2f);
 

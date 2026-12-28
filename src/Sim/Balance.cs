@@ -18,7 +18,19 @@ public sealed record MovementValues(
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
-public sealed record SquadValues(int Size, int Fireteams);
+/// <summary>
+/// The leader has his hands free. The men after him, as many as Carriers, have the given weapon
+/// and gear, all others a rifle.
+/// </summary>
+public sealed record SquadValues(
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1)
+{
+    /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
+    public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
+}
+
+/// <summary>Supply is how often a full load can be used, such as the number of rockets.</summary>
+public sealed record GearValues(int Supply);
 
 /// <summary>What stands on a cell. Concealment hides (0 to 1), height and material stop bullets.</summary>
 public sealed record TerrainValues(
@@ -137,7 +149,8 @@ public sealed record DecisionValues(
 public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height, float Strength);
 
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
-public sealed record RecruitValues(float Cost, float Seconds, StructureKind From);
+/// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
+public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
 
 /// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
@@ -161,6 +174,7 @@ public sealed record Balance(
     MovementValues Movement,
     FormationValues Formations,
     Dictionary<SquadType, SquadValues> Squads,
+    Dictionary<GearType, GearValues> Gear,
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,

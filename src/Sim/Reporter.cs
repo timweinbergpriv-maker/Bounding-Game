@@ -56,11 +56,12 @@ internal static class Reporter
         var condition = soldier.Condition;
         var details = isOwn
             ? new SoldierDetails(soldier.Destination, condition.Pressure, condition.Spirit, condition.Stamina,
-                condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason, soldier.Action?.Kind)
+                condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason, soldier.Action?.Kind,
+                soldier.Gear?.Left ?? 0)
             : null;
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
-            -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y));
+            -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), soldier.Gear?.Type ?? GearType.None);
     }
 
     private static string? Trouble(World world, Squad squad)

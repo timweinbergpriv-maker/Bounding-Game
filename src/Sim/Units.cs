@@ -2,16 +2,6 @@ using System.Numerics;
 
 namespace Bounding.Sim;
 
-public enum SquadType : byte
-{
-    Rifle,
-    MachineGun,
-    Engineer,
-    Medic,
-    Drone,
-    Jammer,
-}
-
 public enum Stance : byte
 {
     Standing,
@@ -45,8 +35,9 @@ public sealed class Soldier
     private readonly World _world;
     private readonly Mind _mind;
 
-    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed, Recruit? recruit = null)
+    internal Soldier(World world, Squad squad, int fireteam, WeaponType weapon, uint seed, Recruit? recruit = null, GearType gear = GearType.None)
     {
+        Gear = gear == GearType.None ? null : new Gear(gear);
         Name = recruit?.Name;
         Experience = recruit?.Experience ?? Experience.Settled;
         _world = world;
@@ -75,6 +66,9 @@ public sealed class Soldier
 
     public Condition Condition { get; }
     public Weapon Weapon { get; internal set; }
+
+    /// <summary>What he carries for the whole squad, or null.</summary>
+    public Gear? Gear { get; internal set; }
     public int SmokeGrenades { get; internal set; } = Balance.Default.Smoke.GrenadesPerMan;
     public int Grenades { get; internal set; } = Balance.Default.Grenades.PerMan;
     public Knowledge Knowledge { get; } = new();
