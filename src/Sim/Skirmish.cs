@@ -15,12 +15,16 @@ public enum SkirmishKind : byte
 }
 
 /// <summary>
-/// A small engagement that plays itself: a random piece of the map, random squads and one of
+/// A small engagement that plays itself: a random map and a piece of it, random squads and one of
 /// several situations, all drawn from the seed. For watching, not for playing.
 /// </summary>
 public sealed class Skirmish
 {
     private const float MapMargin = 48;
+    /// <summary>A piece of land with a house this near is more to look at than bare fields.</summary>
+    private const float NearHouse = 30;
+    private const int PlacesToTry = 12;
+
     private const float SquadSpacing = 16;
     private const float BoundLength = 14;
     private const int TicksPerBound = 7 * Simulation.TicksPerSecond;
@@ -35,7 +39,7 @@ public sealed class Skirmish
     public Skirmish(uint seed)
     {
         var random = new RandomStream(seed, 0);
-        var map = VillageMatch.CreateMap();
+        var map = CreateMap(random);
         Simulation = new Simulation(map, seed);
         Kind = (SkirmishKind)Pick(random, 5) switch
         {
@@ -43,8 +47,12 @@ public sealed class Skirmish
             SkirmishKind.Encounter => SkirmishKind.Encounter,
             _ => SkirmishKind.Attack,
         };
-        Centre = new Vector2(
-            MapMargin + random.Next() * (map.Width - 2 * MapMargin), MapMargin + random.Next() * (map.Depth - 2 * MapMargin));
+        for (var i = 0; i < PlacesToTry; i++)
+        {
+            Centre = new Vector2(
+                MapMargin + random.Next() * (map.Width - 2 * MapMargin), MapMargin + random.Next() * (map.Depth - 2 * MapMargin));
+            if (map.Buildings.Any(house => Vector2.Distance(new(house.X + house.Width / 2f, house.Z + house.Depth / 2f), Centre) < NearHouse)) break;
+        }
         var facing = random.Next() * MathF.Tau;
 
         switch (Kind)
@@ -78,6 +86,11 @@ public sealed class Skirmish
         Simulation.Step();
         if (_decidedAt < 0 && IsDecided()) _decidedAt = Simulation.Tick;
     }
+
+    /// <summary>Always a small map, because only a piece of it is seen. A river would keep the sides apart.</summary>
+    private static GameMap CreateMap(RandomStream random) => MapGenerator.Create(new MapSettings(
+        MapSize.Small, (Settlement)Pick(random, 4), (Waters)Pick(random, 2), (Relief)Pick(random, 3),
+        (Amount)Pick(random, 3), (Amount)Pick(random, 3), (uint)Pick(random, int.MaxValue)));
 
     private static int Pick(RandomStream random, int count) => Math.Min((int)(random.Next() * count), count - 1);
 
