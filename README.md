@@ -61,8 +61,9 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
+| Rechtsklick | Gehen, so wie es für den Trupp eingestellt ist |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
+| Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
@@ -84,9 +85,13 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
+| T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
+
+Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
+unter „Einstellungen, Befehle“.
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
 bleibt, bekommt ihn erklärt.
@@ -116,7 +121,7 @@ da, sobald die Maus auf der Raute liegt.
 
 ## Spielstände
 
-Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Spiel beginnt
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
@@ -124,11 +129,11 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 
 ## Karten erzeugen
 
-„Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
+„Operation“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen3-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
+Startparameter `--map=gen3-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
@@ -138,7 +143,7 @@ Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. J
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
-oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern und bauen lässt.
+oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) darunter klappen die Listen auf.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem

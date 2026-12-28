@@ -190,7 +190,7 @@ public partial class Main : Node3D
     private void Save(string name, SavedGame? replaced)
     {
         _guide?.NoteSave();
-        var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
+        var view = new ViewState(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups));
         SaveFiles.Write((LocalSession)_session!, name, view, replaced);
     }
 
@@ -199,7 +199,6 @@ public partial class Main : Node3D
     {
         if (view is null) return;
         _camera!.Looks = view.Camera;
-        _hud!.Formation = view.Formation;
         _input!.Restore(view.Groups, view.Selected);
     }
 

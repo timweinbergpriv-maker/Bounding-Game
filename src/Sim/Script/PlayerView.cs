@@ -20,12 +20,12 @@ public sealed record PlayerView
     public bool IsDragging { get; init; }
 
     public int[] Selected { get; init; } = [];
-    public Formation Formation { get; init; }
 
     /// <summary>The number keys and the squads they select.</summary>
     public Dictionary<int, int[]> Groups { get; init; } = [];
 
     public bool IsCardOpen { get; init; }
+
     /// <summary>True while the flat map takes the place of the 3D view.</summary>
     public bool IsMap { get; init; }
 

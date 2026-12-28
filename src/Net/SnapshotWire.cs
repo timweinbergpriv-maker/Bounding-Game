@@ -16,7 +16,7 @@ internal readonly record struct WireSoldier(
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth);
 
-internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan);
+internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
 /// <summary>Exists is false for enemies. Deed is one more than its number, 0 stands for none.</summary>
 internal readonly record struct WirePlan(
@@ -162,7 +162,7 @@ internal static class WireForm
         {
             var squad = snapshot.Squads[i];
             squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, (byte)squad.Drill,
-                texts.NumberOf(squad.Trouble), ToWire(squad.Plan));
+                texts.NumberOf(squad.Trouble), ToWire(squad.Plan), ToWire(squad.Conduct));
         }
         var suspicions = new WireSuspicion[snapshot.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -210,6 +210,15 @@ internal static class WireForm
         return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation));
     }
 
+    /// <summary>All four settings fit into one byte, with two bits each. The highest value, which no formation has, stands for an enemy.</summary>
+    private const byte NoConduct = 0xff;
+
+    private static byte ToWire(Conduct? conduct) => conduct is not { } known ? NoConduct
+        : (byte)((int)known.Formation << 6 | (int)known.Approach << 4 | (int)known.Freedom << 2 | (int)known.FireRule);
+
+    private static Conduct? ToConduct(byte wire) => wire == NoConduct ? null
+        : new Conduct(Known<Formation>((byte)(wire >> 6)), Known<Approach>((byte)(wire >> 4 & 3)), Known<Freedom>((byte)(wire >> 2 & 3)), Known<FireRule>((byte)(wire & 3)));
+
     /// <summary>Adds the events of the snapshot to the list. Texts that are new get their number here.</summary>
     public static void ToWire(Snapshot snapshot, List<WireEvent> events, TextTable texts)
     {
@@ -256,7 +265,7 @@ internal static class WireForm
         {
             var squad = wire.Squads[i];
             squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation),
-                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan));
+                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan), ToConduct(squad.Conduct));
         }
         var suspicions = new Suspicion[wire.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)

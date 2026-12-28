@@ -266,8 +266,8 @@
  },
  {
   "name": "tutorial_battle/won",
-  "shown": "Der Hof ist genommen, das Tutorial geschafft. Unter „Gefecht“ im Hauptmenü warten größere Karten.",
-  "spoken": "Der Hof ist genommen, das Tutorial geschafft. Unter Gefecht im Hauptmenü warten größere Karten."
+  "shown": "Der Hof ist genommen, das Tutorial geschafft. Unter „Operation“ im Hauptmenü warten größere Karten.",
+  "spoken": "Der Hof ist genommen, das Tutorial geschafft. Unter Operation im Hauptmenü warten größere Karten."
  },
  {
   "name": "lost",

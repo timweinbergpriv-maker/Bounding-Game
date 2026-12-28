@@ -49,7 +49,9 @@ public static class Controls
 
     public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
     public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
-    public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die nächsten Befehle zwischen Keil, Linie und Reihe.", Key.F);
+    public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die ausgewählten Trupps zwischen Keil, Linie und Reihe. Gilt ab dem nächsten Befehl.", Key.F);
+    public static readonly Shortcut OpenCard = new("order_card", "Befehlskarte",
+        "Öffnet die Befehlskarte für die ausgewählten Trupps, ohne dass du ein Ziel brauchst. Was du dort einstellst, behalten sie für alle weiteren Befehle.", Key.Tab);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
@@ -98,7 +100,7 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags]),

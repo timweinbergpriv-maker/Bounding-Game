@@ -84,7 +84,7 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
-    public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf großen Karten dauert ein Gefecht länger.");
+    public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
     public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
     public static readonly Setting MapVillages = Count("map_villages", "Dörfer", MapSettings.Default.Villages, limits => limits.Places, "Jedes Dorf ist ein Punkt zum Einnehmen. Ist die Karte voll, weichen dafür Höfe.");

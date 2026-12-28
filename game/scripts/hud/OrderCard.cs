@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The card at the target: deeds that a squad does there at once, and how it moves there.</summary>
+/// <summary>
+/// The card for the selected squads: deeds that they do at once, and how they go about their orders.
+/// It opens at a target or, only to set the squads up, without one. What is set there stays with the squads.
+/// </summary>
 public partial class OrderCard : PanelContainer
 {
     private const float DistanceToTarget = 28;
@@ -30,13 +34,9 @@ public partial class OrderCard : PanelContainer
 
     private readonly VBoxContainer _rows = new();
     private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.FaintLight);
-    private Setting _approach = null!;
-    private Setting _freedom = null!;
-    private Setting _fireRule = null!;
-    private Setting _formation = null!;
     private Action<Command>? _send;
     private int[] _squads = [];
-    private System.Numerics.Vector2 _target;
+    private System.Numerics.Vector2? _target;
 
     public OrderCard()
     {
@@ -57,40 +57,48 @@ public partial class OrderCard : PanelContainer
 
     public bool IsOpen => Visible;
 
+    /// <summary>True while the card stands open for a place on the ground.</summary>
+    public bool HasTarget => Visible && _target is not null;
+
     public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Shortcut.Label;
 
     public static string NameOf(WorkKind kind) => Array.Find(Works, entry => entry.Kind == kind).Shortcut.Label;
 
-    /// <summary>Opens the card next to a point of the screen, filled with the player's defaults.</summary>
-    public void Open(Vector2 screen, System.Numerics.Vector2 target, int[] squads, Formation formation, Action<Command> send)
+    /// <summary>Opens the card beside a target, which stands at this point of the screen.</summary>
+    public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
+    {
+        Fill(target, squads, conducts, send);
+        // Beside the target, not on it: to the left when there is no room on the right.
+        var x = screen.X + DistanceToTarget > Room.X ? screen.X - DistanceToTarget - Size.X : screen.X + DistanceToTarget;
+        Place(new Vector2(x, screen.Y - 40));
+    }
+
+    /// <summary>Opens the card without a target, with its lower left corner here.</summary>
+    public void OpenAbove(Vector2 corner, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
+    {
+        Fill(null, squads, conducts, send);
+        Place(corner - new Vector2(0, Size.Y));
+    }
+
+    private Vector2 Room => GetViewportRect().Size - Size - new Vector2(16, 16);
+
+    private void Place(Vector2 corner) => Position = corner.Clamp(new Vector2(16, 16), Room);
+
+    private void Fill(System.Numerics.Vector2? target, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
     {
         (_target, _squads, _send) = (target, squads, send);
-        _title.Text = squads.Length == 1 ? "Befehl für einen Trupp" : $"Befehl für {squads.Length} Trupps";
-        _approach = GameSettings.OrderApproach.Copy();
-        _freedom = GameSettings.OrderFreedom.Copy();
-        _fireRule = GameSettings.OrderFireRule.Copy();
-        _formation = new Setting("formation", "Formation", ["Keil", "Linie", "Reihe"], (int)formation, "Wie sich der Trupp am Ziel aufstellt.",
-        [
-            "Vorn einer, die anderen seitlich dahinter. Gut nach allen Seiten.",
-            "Alle nebeneinander. Nach vorn kann jeder schießen.",
-            "Alle hintereinander. Gut auf engen Wegen, nach vorn aber schwach.",
-        ]);
-
+        var whom = squads.Length == 1 ? "einen Trupp" : $"{squads.Length} Trupps";
+        _title.Text = target is null ? $"Einstellungen für {whom}" : $"Befehl für {whom}";
         foreach (var row in _rows.GetChildren())
         {
             _rows.RemoveChild(row);
             row.QueueFree();
         }
         AddDeeds();
-        foreach (var setting in new[] { _approach, _freedom, _fireRule, _formation }) AddRow(setting);
+        foreach (var (setting, change) in Conducts.Choices(squads, conducts)) AddRow(setting, change);
         AddButtons();
-
         Visible = true;
         ResetSize();
-        var room = GetViewportRect().Size - Size - new Vector2(16, 16);
-        // Beside the target, not on it: to the left when there is no room on the right.
-        var x = screen.X + DistanceToTarget > room.X ? screen.X - DistanceToTarget - Size.X : screen.X + DistanceToTarget;
-        Position = new Vector2(x, screen.Y - 40).Clamp(new Vector2(16, 16), room);
     }
 
     public void Close()
@@ -103,21 +111,29 @@ public partial class OrderCard : PanelContainer
     {
         if (!Visible) return;
         if (input.IsActionPressed("ui_cancel")) Close();
-        else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
-        else if (Array.FindIndex(Deeds, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
-        else if (Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(Works[work].Kind);
+        else if (Controls.OpenCard.IsPressed(input)) Close();
+        else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
+        else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
+        else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(Works[work].Kind);
         else return;
         GetViewport().SetInputAsHandled();
     }
 
-    private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target));
+    /// <summary>Without a target only what a squad does where it is.</summary>
+    private bool IsPossible(Deed deed) => _target is not null || deed is Deed.Recover or Deed.BreakAway;
+
+    private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target ?? default));
+
+    private void Move()
+    {
+        if (_target is { } target) Send(new MoveCommand(_squads, new Order(target, null, null, null, null, null)));
+    }
 
     /// <summary>A single point: the squad lays the line through it, as long as it needs.</summary>
-    private void Build(WorkKind kind) => Send(new FortifyCommand(_squads, kind, _target, _target));
-
-    private void Move() => Send(new MoveCommand(_squads, new Order(_target, null,
-        _formation.Pick(Formation.Wedge, Formation.Line, Formation.Column),
-        ApproachOf(_approach), FreedomOf(_freedom), FireRuleOf(_fireRule))));
+    private void Build(WorkKind kind)
+    {
+        if (_target is { } target) Send(new FortifyCommand(_squads, kind, target, target));
+    }
 
     private void Send(Command command)
     {
@@ -126,25 +142,27 @@ public partial class OrderCard : PanelContainer
         send?.Invoke(command);
     }
 
-    public static Approach ApproachOf(Setting setting) => setting.Pick(Approach.Fast, Approach.Careful, Approach.Stealthy);
-    public static Freedom FreedomOf(Setting setting) => setting.Pick(Freedom.Tight, Freedom.Normal, Freedom.Free);
-    public static FireRule FireRuleOf(Setting setting) =>
-        setting.Pick(FireRule.Free, FireRule.OnSight, FireRule.ReturnFire, FireRule.Hold);
-
     private void AddDeeds()
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 20);
-        foreach (var (shortcut, deed) in Deeds) row.AddChild(Entry(shortcut, () => Send(deed)));
+        foreach (var (shortcut, deed) in Deeds)
+        {
+            if (IsPossible(deed)) row.AddChild(Entry(shortcut, () => Send(deed)));
+        }
         _rows.AddChild(WithoutFocus(row));
 
-        var building = new HBoxContainer();
-        building.AddThemeConstantOverride("separation", 20);
-        var name = MenuStyle.Text("Stellung bauen", 16, MenuStyle.FaintLight);
-        name.CustomMinimumSize = new Vector2(150, 0);
-        building.AddChild(name);
-        foreach (var (shortcut, kind) in Works) building.AddChild(Entry(shortcut, () => Build(kind)));
-        _rows.AddChild(WithoutFocus(building));
+        // A position is built at a place, so this row needs a target.
+        if (_target is not null)
+        {
+            var building = new HBoxContainer();
+            building.AddThemeConstantOverride("separation", 20);
+            var name = MenuStyle.Text("Stellung bauen", 16, MenuStyle.FaintLight);
+            name.CustomMinimumSize = new Vector2(150, 0);
+            building.AddChild(name);
+            foreach (var (shortcut, kind) in Works) building.AddChild(Entry(shortcut, () => Build(kind)));
+            _rows.AddChild(WithoutFocus(building));
+        }
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }
 
@@ -154,14 +172,18 @@ public partial class OrderCard : PanelContainer
         return new ChoiceEntry(text, 16, press, isLight: true, isAction: true).Explain(shortcut);
     }
 
-    private void AddRow(Setting setting)
+    private void AddRow(Setting setting, Func<int, ConductCommand> change)
     {
         var row = new HBoxContainer().Explain(setting.Help);
         var name = MenuStyle.Text(setting.Label, 16, MenuStyle.FaintLight);
         name.CustomMinimumSize = new Vector2(150, 0);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(name);
-        row.AddChild(WithoutFocus(new ChoiceRow(setting, 16, choice => setting.Choice = choice, isLight: true)));
+        row.AddChild(WithoutFocus(new ChoiceRow(setting, 16, choice =>
+        {
+            setting.Choice = choice;
+            _send?.Invoke(change(choice));
+        }, isLight: true)));
         _rows.AddChild(row);
     }
 
@@ -169,8 +191,11 @@ public partial class OrderCard : PanelContainer
     {
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 30);
-        row.AddChild(new ChoiceEntry("Abbrechen", 16, Close, isLight: true).Explain("Schließt die Karte, ohne etwas zu befehlen."));
-        var move = new Button { Text = "Vorrücken", MouseDefaultCursorShape = CursorShape.PointingHand }
+        row.AddChild(new ChoiceEntry("Schließen", 16, Close, isLight: true).Explain("Schließt die Karte. Was du eingestellt hast, gilt weiter."));
+        _rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+        _rows.AddChild(WithoutFocus(row));
+        if (_target is null) return;
+        var move = new Button { Text = "Vorrücken", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand }
             .Explain("Der Trupp geht zu dieser Stelle, so wie es oben eingestellt ist. Eingabetaste geht auch.");
         foreach (var (state, color) in new[] { ("normal", MenuStyle.Light), ("hover", MenuStyle.Paper), ("pressed", MenuStyle.FaintLight) })
         {
@@ -184,8 +209,6 @@ public partial class OrderCard : PanelContainer
         move.AddThemeFontSizeOverride("font_size", 16);
         move.Pressed += Move;
         row.AddChild(move);
-        _rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
-        _rows.AddChild(WithoutFocus(row));
     }
 
     /// <summary>The arrow keys belong to the camera during a battle.</summary>
