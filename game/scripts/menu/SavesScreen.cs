@@ -38,7 +38,7 @@ public partial class SavesScreen : Control
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(new Heading(_save is null ? "Spiel laden" : "Speichern", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
-        var back = new ChoiceEntry("Zurück", 20, _close);
+        var back = new ChoiceEntry("Zurück", 20, _close).Explain("Schließt diese Seite.");
         AddChild(back);
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;

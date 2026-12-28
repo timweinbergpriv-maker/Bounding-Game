@@ -53,7 +53,7 @@ public partial class SettingsScreen(Action close) : Control
         _message.GrowVertical = GrowDirection.Begin;
         _message.OffsetBottom -= 6;
 
-        AddFooter(new ChoiceEntry("Zurück", 20, close), LayoutPreset.BottomLeft);
+        AddFooter(new ChoiceEntry("Zurück", 20, close).Explain("Schließt die Einstellungen. Alles ist schon gespeichert."), LayoutPreset.BottomLeft);
         AddFooter(new ChoiceEntry("Seite zurücksetzen", 18, () => _reset()).Explain("Stellt alles auf dieser Seite wieder so ein wie am Anfang."), LayoutPreset.BottomRight);
 
         var first = _tabs.GetChild<ChoiceEntry>(0);

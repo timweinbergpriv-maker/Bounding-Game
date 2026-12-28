@@ -54,6 +54,16 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 
 Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
 
+## Karten erzeugen
+
+„Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
+wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
+Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
+Karte; nur der Host gibt ihn an.
+
+Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
+
 ## Mehrspieler ausprobieren
 
 Zwei Programme spielen gegeneinander, auch auf demselben Rechner. Eines ist der Host und rechnet die
@@ -104,6 +114,9 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
+  nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.

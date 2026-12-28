@@ -8,6 +8,7 @@ public partial class TitleScreen : Control
     public const string Scene = "res://scenes/Title.tscn";
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private MenuEntry _battle = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
@@ -31,17 +32,17 @@ public partial class TitleScreen : Control
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
-        var battle = Entry("Gefecht", "Startet ein neues Gefecht gegen den Computer.", () => GetTree().ChangeSceneToFile(Main.Scene));
+        _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen.", OpenMatch);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
-        menu.AddChild(battle);
+        menu.AddChild(_battle);
         menu.AddChild(_load);
         menu.AddChild(Entry("Mehrspieler", "Gegen andere spielen. Das kommt später.", null));
         menu.AddChild(Entry("Übungsplatz", "Befehle in Ruhe ausprobieren. Das kommt später.", null));
         menu.AddChild(Entry("Aufzeichnungen", "Vergangene Gefechte noch einmal ansehen. Das kommt später.", null));
         menu.AddChild(_settings);
         menu.AddChild(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
-        battle.GrabFocus();
+        _battle.GrabFocus();
     }
 
     /// <summary>Lays haze over the upper left corner; without a height it reaches the lower edge.</summary>
@@ -55,6 +56,19 @@ public partial class TitleScreen : Control
 
     private static MenuEntry Entry(string text, string help, System.Action? pressed) =>
         new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
+
+    private void OpenMatch()
+    {
+        _front.Hide();
+        MatchScreen screen = null!;
+        screen = new MatchScreen(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _battle.GrabFocus();
+        });
+        AddChild(screen);
+    }
 
     private void OpenSaves()
     {

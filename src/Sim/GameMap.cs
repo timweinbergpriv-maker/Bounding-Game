@@ -11,10 +11,31 @@ public enum Terrain : byte
     Hedge,
     Tree,
     Building,
+
+    /// <summary>Too deep to wade.</summary>
+    Water,
+
+    /// <summary>A stream or a ford: slow going, and no cover at all.</summary>
+    Shallows,
 }
 
 /// <summary>Axis-aligned building footprint in cells.</summary>
 public readonly record struct Building(int X, int Z, int Width, int Depth, float Height);
+
+/// <summary>
+/// A straight bridge with a parapet on both sides, in cells. On the map it is road and low wall,
+/// raised to <see cref="DeckHeight"/>; the list tells the view where water flows below.
+/// </summary>
+public readonly record struct Bridge(int X, int Z, int Width, int Depth)
+{
+    public const int DeckWidth = 5;
+
+    /// <summary>Of the deck above the water.</summary>
+    public const float DeckHeight = 1.1f;
+
+    public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
+    public bool RunsAlongX => Depth == DeckWidth + 2;
+}
 
 /// <summary>
 /// The battlefield as a grid of 1 m cells. Positions are metres: X runs east, Y of a
@@ -48,7 +69,11 @@ public sealed class GameMap
     public int Width { get; }
     public int Depth { get; }
     public List<Building> Buildings { get; } = [];
+    public List<Bridge> Bridges { get; } = [];
     public List<Vector2> CapturePoints { get; } = [];
+
+    /// <summary>Height of the surface wherever there is water.</summary>
+    public float WaterLevel { get; init; }
 
     public int Index(int x, int z) => z * Width + x;
     public bool Contains(int x, int z) => x >= 0 && z >= 0 && x < Width && z < Depth;
