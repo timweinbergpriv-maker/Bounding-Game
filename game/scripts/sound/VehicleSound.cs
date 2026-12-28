@@ -26,11 +26,11 @@ public partial class VehicleSound(VehicleKind kind) : Node3D
     private float _effort, _pace, _traverse, _burning, _running = 1;
     private bool _isWreck;
 
-    /// <summary>How a kind of vehicle sounds. Full speed is in metres a second, the pitches are those at rest and at full speed.</summary>
-    private sealed record Kit(string Idle, string Drive, string Ground, float FullSpeed, float Reach, (float From, float To) IdlePitch, (float From, float To) DrivePitch, (float From, float To) GroundPitch);
+    /// <summary>How a kind of vehicle sounds. Full speed is in metres a second, the volume in decibels counts while it drives, the pitches are those at rest and at full speed.</summary>
+    private sealed record Kit(string Idle, string Drive, string Ground, float FullSpeed, float Reach, float Volume, (float From, float To) IdlePitch, (float From, float To) DrivePitch, (float From, float To) GroundPitch);
 
-    private static readonly Kit Carrier = new("carrier_idle", "carrier_drive", "carrier_wheels", 11, 11, (0.95f, 1.35f), (0.8f, 1.25f), (0.65f, 1.05f));
-    private static readonly Kit Tank = new("tank_idle", "tank_drive", "tank_tracks", 12, 17, (0.95f, 1.25f), (0.85f, 1.2f), (0.6f, 1.15f));
+    private static readonly Kit Carrier = new("carrier_idle", "carrier_drive", "carrier_wheels", 11, 11, 0, (0.95f, 1.35f), (0.8f, 1.25f), (0.65f, 1.05f));
+    private static readonly Kit Tank = new("tank_idle", "tank_drive", "tank_tracks", 12, 17, -3, (0.95f, 1.25f), (0.85f, 1.2f), (0.6f, 1.15f));
 
     /// <summary>In metres a second.</summary>
     public float Speed { get; set; }
@@ -86,11 +86,11 @@ public partial class VehicleSound(VehicleKind kind) : Node3D
     private void Tune()
     {
         Set(_idle, _running * Mathf.Sqrt(1 - _effort), -5, _kit.IdlePitch, _effort);
-        Set(_drive, _running * Mathf.Sqrt(_effort), -2, _kit.DrivePitch, _pace);
-        Set(_ground, _running * Mathf.Sqrt(_pace), -1, _kit.GroundPitch, _pace);
+        Set(_drive, _running * Mathf.Sqrt(_effort), _kit.Volume - 2, _kit.DrivePitch, _pace);
+        Set(_ground, _running * Mathf.Sqrt(_pace), _kit.Volume - 1, _kit.GroundPitch, _pace);
         Set(_turret, _traverse, -3, (0.7f, 1.1f), _traverse);
         // It flares up at once and dies down over the last ten seconds.
-        Set(_fire, Mathf.Min(1, _burning / 10), 2, (1, 1), 0);
+        Set(_fire, Mathf.Min(1, _burning / 10), 0, (1, 1), 0);
     }
 
     private static void Set(AudioStreamPlayer3D player, float share, float volume, (float From, float To) pitch, float raise)
