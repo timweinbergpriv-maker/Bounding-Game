@@ -10,7 +10,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Takes pictures of a match and measures its speed without a player. Start the scene Main.tscn with
-/// "-- --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
+/// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village, and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
@@ -22,7 +22,7 @@ namespace Bounding.Game;
 /// one step per frame before the picture, to try what the player would do by hand.
 /// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
 /// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
-/// In an operation ("--mode=operation") the squads stay at the base instead. "--build=Barracks,Armoury" has the
+/// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.

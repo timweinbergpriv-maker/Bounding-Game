@@ -9,7 +9,6 @@ public partial class TitleScreen : Control
     public const string Scene = "res://scenes/Title.tscn";
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
-    private MenuEntry _battle = null!;
     private MenuEntry _operation = null!;
     private MenuEntry _tutorial = null!;
     private MenuEntry _campaign = null!;
@@ -31,13 +30,11 @@ public partial class TitleScreen : Control
 
         var menu = new MenuList(new Vector2(83, 350), MenuStyle.Ink);
         _front.AddChild(menu);
-        _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen. Beide Seiten haben von Anfang an alle Trupps.", () => OpenMatch(GameMode.Battle));
-        _operation = Entry("Operation", "Mit einem Stützpunkt und zwei Trupps beginnen, Gebäude bauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.", () => OpenMatch(GameMode.Operation));
+        _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und zwei Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", OpenMatch);
         _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
         _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
-        _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
+        _load = Entry("Spiel laden", "Setzt ein gespeichertes Spiel fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
-        menu.Add(_battle);
         menu.Add(_operation);
         menu.Add(_tutorial);
         menu.Add(_campaign);
@@ -45,7 +42,7 @@ public partial class TitleScreen : Control
         menu.Add(_settings);
         menu.Add(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
         // Whoever has never played finds the way in here.
-        (LessonProgress.IsNew ? _tutorial : _battle).GrabFocus();
+        (LessonProgress.IsNew ? _tutorial : _operation).GrabFocus();
         if (CampaignFile.Latest is not { } latest) return;
         CampaignFile.Latest = null;
         Show(close => new EndingScreen(latest.Mission, latest.Before, latest.Ending, close), OpenCampaign);
@@ -54,7 +51,7 @@ public partial class TitleScreen : Control
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>
         new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
 
-    private void OpenMatch(GameMode mode)
+    private void OpenMatch()
     {
         _front.Hide();
         MatchScreen screen = null!;
@@ -62,8 +59,8 @@ public partial class TitleScreen : Control
         {
             screen.QueueFree();
             _front.Show();
-            (mode == GameMode.Operation ? _operation : _battle).GrabFocus();
-        }, mode);
+            _operation.GrabFocus();
+        });
         AddChild(screen);
     }
 
