@@ -83,6 +83,9 @@ public static class Controls
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
 
+    public static readonly Shortcut Scout = Deed("scout", "Aufklären", "Der Drohnentrupp schickt eine Aufklärungsdrohne über diese Stelle und meldet, wen er dort sieht. Unter Bäumen und Dächern sieht sie niemanden.", Key.R);
+    public static readonly Shortcut DroneStrike = Deed("drone_strike", "Angriffsdrohne", "Der Drohnentrupp steuert eine Drohne mit Sprengladung in dieses Ziel. Störsender, Bäume und Dächer halten sie ab.", Key.T);
+
     public static readonly Shortcut PanForward = Camera("pan_forward", "Nach vorn", Key.W);
     public static readonly Shortcut PanBack = Camera("pan_back", "Zurück", Key.S);
     public static readonly Shortcut PanLeft = Camera("pan_left", "Nach links", Key.A);
@@ -103,7 +106,7 @@ public static class Controls
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags, Scout, DroneStrike]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
         ("Ausprobieren", [TrialShell]),
