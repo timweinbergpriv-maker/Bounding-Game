@@ -12,6 +12,7 @@ public partial class TitleScreen : Control
     private MenuEntry _battle = null!;
     private MenuEntry _operation = null!;
     private MenuEntry _tutorial = null!;
+    private MenuEntry _campaign = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
@@ -33,16 +34,21 @@ public partial class TitleScreen : Control
         _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen. Beide Seiten haben von Anfang an alle Trupps.", () => OpenMatch(GameMode.Battle));
         _operation = Entry("Operation", "Mit einem Stützpunkt und zwei Trupps beginnen, Gebäude bauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.", () => OpenMatch(GameMode.Operation));
         _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
+        _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.Add(_battle);
         menu.Add(_operation);
         menu.Add(_tutorial);
+        menu.Add(_campaign);
         menu.Add(_load);
         menu.Add(_settings);
         menu.Add(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
         // Whoever has never played finds the way in here.
         (LessonProgress.IsNew ? _tutorial : _battle).GrabFocus();
+        if (CampaignFile.Latest is not { } latest) return;
+        CampaignFile.Latest = null;
+        Show(close => new EndingScreen(latest.Mission, latest.Before, latest.Ending, close), OpenCampaign);
     }
 
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>
@@ -72,6 +78,25 @@ public partial class TitleScreen : Control
             _tutorial.GrabFocus();
         });
         AddChild(screen);
+    }
+
+    private void OpenCampaign() => Show(close => new CampaignScreen(close), () =>
+    {
+        _front.Show();
+        _campaign.GrabFocus();
+    });
+
+    /// <summary>Shows a page in place of the menu.</summary>
+    private void Show(System.Func<System.Action, MenuPage> create, System.Action then)
+    {
+        _front.Hide();
+        MenuPage page = null!;
+        page = create(() =>
+        {
+            page.QueueFree();
+            then();
+        });
+        AddChild(page);
     }
 
     private void OpenSaves()

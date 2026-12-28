@@ -49,12 +49,15 @@ internal sealed class World
     private int _urgentTick = -1;
     private int _urgentTurns;
 
-    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between.</summary>
+    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between and the fog.</summary>
     public float Visibility(Vector3 from, Vector3 to)
     {
         var visibility = Trace.Visibility(Map, from, to);
-        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to);
+        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to));
     }
+
+    /// <summary>What fog leaves of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
+    private float Haze(float distance) => float.IsPositiveInfinity(Map.Sight) ? 1 : MathF.Exp(-3 * distance / Map.Sight);
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)

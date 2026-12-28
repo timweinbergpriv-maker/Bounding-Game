@@ -121,6 +121,9 @@ internal sealed class Operation
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
 
+    /// <summary>A move order that ends this close to an unfinished building means: go on building it.</summary>
+    private const float ResumeRange = 4;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly World _world;
@@ -285,12 +288,24 @@ internal sealed class Operation
         return true;
     }
 
-    /// <summary>Engineers work standing in a line in front of the wall that is nearest to them.</summary>
+    /// <summary>
+    /// Engineers work standing in a line in front of the wall that is nearest to them. They keep
+    /// to it: with more freedom they would look for cover too far away to work.
+    /// </summary>
     private static void SendToWork(Squad squad, Structure structure)
     {
         var place = structure.Outside(squad.Centre, 2.5f);
         var facing = Formations.Facing(structure.Centre - place);
-        squad.Follow(new Order(place, facing, Formation.Line), place, facing);
+        squad.Follow(new Order(place, facing, Formation.Line, Freedom: Freedom.Tight), place, facing);
+    }
+
+    /// <summary>Engineers who are sent to a building of their side that is not finished go on with it.</summary>
+    public void Resume(Squad squad, Vector2 target)
+    {
+        if (squad.Type != SquadType.Engineer) return;
+        var site = Structures.Where(structure => !structure.IsDone && structure.Player == squad.Player && structure.DistanceTo(target) <= ResumeRange)
+            .MinBy(structure => structure.DistanceTo(target));
+        if (site is not null) SendToWork(squad, site);
     }
 
     private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)
