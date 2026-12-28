@@ -51,6 +51,17 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
     }
 
+    /// <summary>The number keys and the squads they select.</summary>
+    public IReadOnlyDictionary<int, int[]> Groups => _groups;
+
+    /// <summary>Takes up the groups and the selection of a saved match.</summary>
+    public void Restore(IReadOnlyDictionary<int, int[]> groups, IEnumerable<int> selected)
+    {
+        _groups.Clear();
+        foreach (var (key, squads) in groups) _groups[key] = squads;
+        Select(selected);
+    }
+
     public override void _Process(double delta)
     {
         _target.Visible = hud.OrderCard.IsOpen;

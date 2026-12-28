@@ -20,6 +20,9 @@ public partial class Main : Node3D
     private IGameSession? _session;
     private ClientSession? _joining;
     private Hud? _hud;
+    private ArmyView? _army;
+    private CameraRig? _camera;
+    private CommandInput? _input;
     private bool _paused;
     private bool _demoSent;
     private double _untilLog;
@@ -29,6 +32,14 @@ public partial class Main : Node3D
         switch (_launch.Kind)
         {
             case MatchKind.Local:
+                if (_launch.Loaded is { } loaded)
+                {
+                    // Beginning anew from the menu then starts a fresh match.
+                    MatchLaunch.Next = _launch with { Loaded = null };
+                    Open(loaded.Session);
+                    Restore(loaded.View);
+                    break;
+                }
                 var simulation = VillageMatch.Create(seed: 1);
                 Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
                 break;
@@ -104,14 +115,15 @@ public partial class Main : Node3D
         var focus = centre + (middle - centre) * Mathf.Min(1, CameraLead / Mathf.Max(1, SimVector.Distance(middle, centre)));
 
         // The camera looks from the own men towards the middle of the map, where the enemy comes from.
-        var camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
+        _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
-        var army = new ArmyView(session);
-        _hud = new Hud(session, army, camera);
+        _army = new ArmyView(session);
+        _hud = new Hud(session, _army, _camera);
+        _input = new CommandInput(session, _camera, _army, _hud);
         Node[] parts =
         [
-            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new BattleSound(session), new Ambience(session),
-            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
+            new BattlefieldView(session.Map), _camera, _army, new FireEffects(session), new BattleSound(session), new Ambience(session),
+            new TacticsView(session), _hud, _input, new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
         {
@@ -119,6 +131,23 @@ public partial class Main : Node3D
             if (_launch.IsNetwork && part is not PauseMenu) part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }
+    }
+
+    private void Save(string name, SavedGame? replaced)
+    {
+        var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
+        SaveFiles.Write((LocalSession)_session!, name, view, replaced);
+    }
+
+    /// <summary>Shows a loaded match as it was left. It waits, so that the player can look around first.</summary>
+    private void Restore(ViewState? view)
+    {
+        _paused = true;
+        _hud!.ShowPaused(true);
+        if (view is null) return;
+        _camera!.Looks = view.Camera;
+        _hud.Formation = view.Formation;
+        _input!.Restore(view.Groups, view.Selected);
     }
 
     private void Report(double delta)

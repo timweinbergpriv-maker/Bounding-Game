@@ -189,7 +189,7 @@ internal sealed class Tactics(World world, Squad squad)
             && world.Combat.FiringHeight(m, target, 1) is not null).ToList();
         foreach (var man in shooters)
         {
-            man.Duty = new Duty(ActionKind.SuppressiveFire, () => new SuppressPlaceAction(world, man, target), isDirect: true);
+            man.Duty = new SuppressDuty(world, man, target);
             man.Reconsider();
         }
         if (shooters.Count == 0 && squad.Leader is { } leader) world.Say(leader, "Kein Schussfeld!");
@@ -615,7 +615,7 @@ internal sealed class Tactics(World world, Squad squad)
         // Across open ground under the eyes of the enemy the gun stays where it is.
         var distance = Vector2.Distance(heir.Position, fallen.Position);
         if (distance > 40 || (distance > 6 && world.IsSeenByAny(fallen.Position, threats))) return;
-        heir.Duty = new Duty(ActionKind.TakeWeapon, () => new TakeWeaponAction(world, fallen));
+        heir.Duty = new TakeWeaponDuty(world, fallen);
         world.Say(heir, "Übernehme das MG!");
     }
 
