@@ -115,4 +115,64 @@ public class GoalTests(ITestOutputHelper output)
         Assert.Equal("Kommt allein nicht ans Ziel, wartet auf Unterstützung", loaded.Current.Squads[0].Trouble);
         Assert.True(StateSchema.Match.Problems.Count == 0, string.Join('\n', StateSchema.Match.Problems));
     }
+
+    private static readonly Vector2 Village = new(100, 118);
+
+    /// <summary>
+    /// The picture the player sent: the squad is to take a village on this side of a river. One
+    /// enemy squad is known on the far side, beyond the only bridge.
+    /// </summary>
+    private static (Simulation Simulation, Squad Squad, Squad Enemy) AcrossTheRiver(uint seed, Approach approach)
+    {
+        var map = new GameMap(200, 200);
+        map.Fill(0, 95, 200, 10, Terrain.Water);
+        map.Fill(98, 95, 5, 10, Terrain.Road);
+        // The houses of the village hide it from the far bank, all but the road to the bridge.
+        map.Fill(60, 107, 36, 6, Terrain.Building);
+        map.Fill(105, 107, 36, 6, Terrain.Building);
+        map.Fill(84, 124, 8, 8, Terrain.Building);
+        map.Fill(110, 124, 8, 8, Terrain.Building);
+        // A farm beyond the river, where the enemy sits.
+        map.Fill(108, 52, 10, 8, Terrain.Building);
+        map.Fill(124, 60, 10, 8, Terrain.Building);
+        map.Fill(120, 43, 14, 1, Terrain.LowWall);
+        var simulation = new Simulation(map, seed);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 165), -MathF.PI / 2);
+        // Two men are left of them, and they look the other way.
+        var enemy = simulation.AddSquad(1, SquadType.Rifle, new(128, 40), -MathF.PI / 2);
+        foreach (var man in enemy.Members.Skip(2).ToList()) simulation.World.Combat.Strike(man, Wound.Dead);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(Village, -MathF.PI / 2, Formation.Line, approach)));
+        return (simulation, squad, enemy);
+    }
+
+    [Theory]
+    [InlineData(Approach.Fast)]
+    [InlineData(Approach.Careful)]
+    public void Sent_to_a_village_a_squad_does_not_cross_the_river_for_an_enemy_beyond_it(Approach approach)
+    {
+        int crossed = 0, planned = 0, arrived = 0, couldArrive = 0;
+        Parallel.For(1, Runs + 1, seed =>
+        {
+            var (simulation, squad, enemy) = AcrossTheRiver((uint)seed, approach);
+            bool hasCrossed = false, hasPlanned = false;
+            Run(simulation, 300, () =>
+            {
+                // The enemy is known all the time, as if somebody watched him and passed it on.
+                if (simulation.World.Tick % Simulation.TicksPerSecond == 0 && squad.Leader is { } leader)
+                    foreach (var man in enemy.Fit) leader.Knowledge.Learn(man.Id, ContactKind.Infantry, man.Position, 0, simulation.World.Tick);
+                hasCrossed |= squad.Fit.Any(man => man.Position.Y < 95);
+                hasPlanned |= squad.Tactics.Drill is Drill.Flank or Drill.Assault;
+            });
+            if (hasCrossed) Interlocked.Increment(ref crossed);
+            if (hasPlanned) Interlocked.Increment(ref planned);
+            var able = squad.Fit.Where(man => man.Condition.Wound < Wound.Severe).ToList();
+            if (able.Count * 2 < squad.Members.Count) return;
+            Interlocked.Increment(ref couldArrive);
+            if (able.Count(man => Vector2.Distance(man.Position, Village) < 25) * 4 >= able.Count * 3) Interlocked.Increment(ref arrived);
+        });
+        output.WriteLine($"RIVER {approach}: crossed the river {crossed}, went round or stormed {planned}, could arrive {couldArrive}, arrived {arrived}");
+        Assert.Equal(0, crossed);
+        Assert.Equal(0, planned);
+        Assert.True(arrived >= 0.9 * couldArrive, $"{arrived} of {couldArrive} squads that still could are in the village.");
+    }
 }
