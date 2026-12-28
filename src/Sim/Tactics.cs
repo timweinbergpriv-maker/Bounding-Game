@@ -1136,7 +1136,7 @@ internal sealed partial class Tactics(World world, Squad squad)
                 Resume();
                 break;
             case ClearingState.Failed:
-                BreakAway("Haus nicht genommen: zu viele Ausfälle");
+                BreakAway($"Haus nicht genommen: {_clearing.Failure}");
                 break;
         }
     }
