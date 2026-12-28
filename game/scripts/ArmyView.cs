@@ -12,15 +12,15 @@ namespace Bounding.Game;
 /// </summary>
 public partial class ArmyView(IGameSession session) : Node3D
 {
-    private static readonly Color OwnColor = new("4f94cf");
+    private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
 
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly Dictionary<int, Label3D> _signs = [];
     private readonly List<(Label3D Mark, MeshInstance3D Area)> _suspicions = [];
     private readonly HashSet<int> _selected = [];
-    private readonly Material _ownRing = WorldSpace.Marker(new Color(OwnColor, 0.75f));
-    private readonly Material _selectedRing = WorldSpace.Marker(new Color("1f6fb5"));
+    private readonly Material _ownRing = WorldSpace.Marker(new Color(OwnColor, 0.7f));
+    private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
     private readonly Material[] _uniforms = [WorldSpace.Paint(new Color("4a4f38")), WorldSpace.Paint(new Color("4c4439"))];
@@ -33,7 +33,7 @@ public partial class ArmyView(IGameSession session) : Node3D
             TopRadius = 0.22f,
             BottomRadius = 0.22f,
             Height = 0.05f,
-            Material = WorldSpace.Marker(new Color(OwnColor, 0.7f)),
+            Material = WorldSpace.OutlinedMarker(OwnColor),
         },
         InstanceCount = 256,
         VisibleInstanceCount = 0,
@@ -128,8 +128,8 @@ public partial class ArmyView(IGameSession session) : Node3D
             var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
             sign.Position = centre + Vector3.Up * 3;
             sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
-            sign.Modulate = squad.Trouble is null ? new Color("1d4f7c") : new Color("a0362a");
-            sign.OutlineModulate = _selected.Contains(squad.Id) ? Colors.White : new Color("f1ede3", 0.75f);
+            sign.Modulate = squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm;
+            sign.OutlineModulate = new Color(MenuStyle.Night, _selected.Contains(squad.Id) ? 1 : 0.85f);
         }
     }
 

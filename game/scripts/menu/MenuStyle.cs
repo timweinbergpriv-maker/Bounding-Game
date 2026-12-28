@@ -11,6 +11,7 @@ public static class MenuStyle
     public static readonly Color Light = new("ffffff");
     public static readonly Color FaintLight = new("d9dbd2");
     public static readonly Color Night = new("0f120d");
+    public static readonly Color Alarm = new("ffb39e");
 
     public static readonly Font Regular = Weight("res://ui/fonts/SofiaSans.ttf", 400);
     public static readonly Font Bold = Weight("res://ui/fonts/SofiaSans.ttf", 750);
@@ -32,7 +33,37 @@ public static class MenuStyle
     public static Label Text(string text, int size, Color color) => new()
     {
         Text = text,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
         LabelSettings = new LabelSettings { Font = Regular, FontSize = size, FontColor = color },
+    };
+
+    /// <summary>Light text with a soft dark edge, readable on top of the battlefield.</summary>
+    public static Label BattleText(string text, int size, Color color, bool bold = false)
+    {
+        var label = Text(text, size, color);
+        label.LabelSettings.Font = bold ? Bold : Regular;
+        label.LabelSettings.OutlineSize = 5;
+        label.LabelSettings.OutlineColor = new Color(Night, 0.45f);
+        return label;
+    }
+
+    /// <summary>
+    /// A colour that fades away and keeps text readable without a box. The direction runs
+    /// between two corners of the rectangle, given as 0 to 1.
+    /// </summary>
+    public static TextureRect Fade(Color color, float[] offsets, float[] alphas, Vector2 from, Vector2 to, bool radial = false) => new()
+    {
+        Texture = new GradientTexture2D
+        {
+            Gradient = new Gradient { Offsets = offsets, Colors = System.Array.ConvertAll(alphas, alpha => new Color(color, alpha)) },
+            Width = 256,
+            Height = 256,
+            Fill = radial ? GradientTexture2D.FillEnum.Radial : GradientTexture2D.FillEnum.Linear,
+            FillFrom = from,
+            FillTo = to,
+        },
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
     };
 
     /// <summary>A button that is only text, without any box around it.</summary>

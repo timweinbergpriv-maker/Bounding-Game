@@ -11,8 +11,9 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private const float ClickRadius = 32;
     private const float DragThreshold = 8;
     private const float MinFacingDrag = 2;
+    private const double HoldForCard = 0.3;
 
-    private readonly Dictionary<Key, int[]> _groups = [];
+    private readonly Dictionary<int, int[]> _groups = [];
     private readonly MultiMesh _preview = new()
     {
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -24,6 +25,14 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
     private Approach _orderApproach;
+    private double _orderHeld;
+    private readonly MeshInstance3D _target = new()
+    {
+        Mesh = new TorusMesh { InnerRadius = 0.9f, OuterRadius = 1.05f, Rings = 40, RingSegments = 4 },
+        MaterialOverride = WorldSpace.OutlinedMarker(Colors.White),
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        Visible = false,
+    };
 
     public override void _Ready()
     {
@@ -33,12 +42,35 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
         });
+        AddChild(_target);
+
+        // Until the player saves groups of his own, the keys select the squads in order.
+        var own = session.Current.Squads.Where(squad => squad.Player == session.Player);
+        foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
+        hud.Groups = _groups;
+        hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
+    }
+
+    public override void _Process(double delta)
+    {
+        _target.Visible = hud.OrderCard.IsOpen;
+        if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;
+        _orderHeld += delta;
+        if (_orderHeld < HoldForCard) return;
+        _orderTarget = null;
+        _target.Position = target + Vector3.Up * 0.1f;
+        int[] squads = [.. army.Selected];
+        var title = squads.Length == 1 ? "Befehl für einen Trupp" : $"Befehl für {squads.Length} Trupps";
+        hud.OrderCard.Open(_orderFrom, target.ToSim(), title, hud.Formation, order => session.Send(new MoveCommand(squads, order)));
     }
 
     public override void _UnhandledInput(InputEvent input)
     {
         switch (input)
         {
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } when hud.OrderCard.IsOpen:
+                hud.OrderCard.Close();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 if (button.Pressed) _selectFrom = button.Position;
                 else FinishSelection(button);
@@ -48,6 +80,9 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
                 else FinishOrder(button.Position);
                 break;
             case InputEventMouseMotion motion:
+                // A button that was released over the overlay does not report here.
+                if (!motion.ButtonMask.HasFlag(MouseButtonMask.Left)) CancelSelection();
+                if (!motion.ButtonMask.HasFlag(MouseButtonMask.Right)) CancelOrder();
                 if (_selectFrom is { } from && IsDrag(from, motion.Position)) hud.ShowBox(new Rect2(from, motion.Position - from).Abs());
                 if (_orderTarget is { } target) Preview(target, DraggedFacing(target, motion.Position));
                 break;
@@ -62,8 +97,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private void FinishSelection(InputEventMouseButton button)
     {
         if (_selectFrom is not { } from) return;
-        _selectFrom = null;
-        hud.ShowBox(null);
+        CancelSelection();
 
         var visible = army.OwnSoldiers().Where(soldier => !camera.IsBehind(soldier.Chest))
             .Select(soldier => (soldier.SquadId, Screen: camera.ToScreen(soldier.Chest)));
@@ -81,21 +115,35 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         Select(button.ShiftPressed ? hit.Union(army.Selected) : hit);
     }
 
+    private void CancelSelection()
+    {
+        _selectFrom = null;
+        hud.ShowBox(null);
+    }
+
+    private void CancelOrder()
+    {
+        _orderTarget = null;
+        _preview.VisibleInstanceCount = 0;
+    }
+
     private void StartOrder(InputEventMouseButton button)
     {
         if (army.Selected.Count == 0) return;
+        hud.OrderCard.Close();
+        _orderHeld = 0;
         _orderFrom = button.Position;
         _orderTarget = camera.GroundAt(button.Position);
-        _orderApproach = button.DoubleClick ? Approach.Fast : button.AltPressed ? Approach.Stealthy : Approach.Careful;
+        _orderApproach = button.DoubleClick ? Approach.Fast : button.AltPressed ? Approach.Stealthy : OrderCard.ApproachOf(GameSettings.OrderApproach);
     }
 
     private void FinishOrder(Vector2 position)
     {
         if (_orderTarget is not { } target) return;
-        _orderTarget = null;
-        _preview.VisibleInstanceCount = 0;
+        CancelOrder();
         session.Send(new MoveCommand([.. army.Selected],
-            new Order(target.ToSim(), DraggedFacing(target, position), hud.Formation, _orderApproach)));
+            new Order(target.ToSim(), DraggedFacing(target, position), hud.Formation, _orderApproach,
+                OrderCard.FreedomOf(GameSettings.OrderFreedom), OrderCard.FireRuleOf(GameSettings.OrderFireRule))));
     }
 
     private float? DraggedFacing(Vector3 target, Vector2 position)
@@ -135,9 +183,9 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
                 session.Send(new StopCommand([.. army.Selected]));
                 break;
             case >= Key.Key1 and <= Key.Key9 when key.CtrlPressed:
-                _groups[key.PhysicalKeycode] = [.. army.Selected];
+                _groups[(int)(key.PhysicalKeycode - Key.Key0)] = [.. army.Selected];
                 break;
-            case >= Key.Key1 and <= Key.Key9 when _groups.TryGetValue(key.PhysicalKeycode, out var group):
+            case >= Key.Key1 and <= Key.Key9 when _groups.TryGetValue((int)(key.PhysicalKeycode - Key.Key0), out var group):
                 Select(group);
                 break;
         }

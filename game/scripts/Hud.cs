@@ -1,65 +1,89 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Flat overlay: the selected squads and their men, controls and the selection box.</summary>
-public partial class Hud(IGameSession session, ArmyView army) : CanvasLayer
+/// <summary>Flat overlay in white on darkened edges: squads, situation, map and the men of the selection.</summary>
+public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) : CanvasLayer
 {
     private const double SecondsBetweenUpdates = 0.2;
+    private const int Margin = 20;
 
-    private static readonly Color Ink = new("2f332d");
-    private static readonly Color Quiet = new("6b6e64");
-    private static readonly Color Warning = new("a8660f");
-    private static readonly Color Alarm = new("a0362a");
-
-    private readonly Label _title = new();
-    private readonly GridContainer _table = new() { Columns = 4 };
-    private readonly Label _paused = new() { Text = "Pause", Visible = false };
-    private readonly Label _framesPerSecond = new();
+    private readonly VBoxContainer _squadList = new();
+    private readonly Dictionary<int, SquadEntry> _squads = [];
+    private readonly Label _time = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
+    private readonly Label _strength = MenuStyle.BattleText("", 16, MenuStyle.FaintLight);
+    private readonly Label _framesPerSecond = MenuStyle.BattleText("", 13, new Color(MenuStyle.FaintLight, 0.7f));
+    private readonly HBoxContainer _men = new();
+    private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
+    private readonly Heading _paused = new("Pause", 56, MenuStyle.Light) { Visible = false };
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
+    public OrderCard OrderCard { get; } = new();
+
+    /// <summary>The number keys and the squads they select.</summary>
+    public IReadOnlyDictionary<int, int[]> Groups { get; set; } = new Dictionary<int, int[]>();
+
+    /// <summary>Raised with a squad that was clicked in the list; true adds it to the selection.</summary>
+    public event Action<int, bool>? SquadPicked;
 
     public override void _Ready()
     {
-        var selection = new VBoxContainer();
-        _title.LabelSettings = Letters(16, Ink);
-        _table.AddThemeConstantOverride("h_separation", 18);
-        _table.AddThemeConstantOverride("v_separation", 1);
-        selection.AddChild(_title);
-        selection.AddChild(_table);
-        AddPanel(selection, Control.LayoutPreset.BottomLeft);
-        AddPanel(new Label
+        AddShade();
+
+        _squadList.Position = new Vector2(Margin, Margin);
+        _squadList.AddThemeConstantOverride("separation", 0);
+        AddChild(_squadList);
+        foreach (var squad in session.Current.Squads.Where(squad => squad.Player == session.Player))
         {
-            Text = "Linksklick oder Rahmen: auswählen\nRechtsklick: gehen, doppelt: laufen\nAlt+Rechtsklick: schleichen\nRechts ziehen: Blickrichtung\n"
-                + "F: Formation   X: Halt   P: Pause\nStrg+1–9: Gruppe speichern\nWASD, Q/E, Mausrad: Kamera",
-            LabelSettings = Letters(14, Quiet),
-        }, Control.LayoutPreset.BottomRight);
-        _framesPerSecond.LabelSettings = Letters(14, Quiet);
-        AddPanel(_framesPerSecond, Control.LayoutPreset.TopRight);
+            var entry = new SquadEntry(squad.Type, add => SquadPicked?.Invoke(squad.Id, add));
+            _squads[squad.Id] = entry;
+            _squadList.AddChild(entry);
+        }
 
-        _paused.LabelSettings = new LabelSettings { FontSize = 40, FontColor = Ink, OutlineSize = 10, OutlineColor = new Color("f1ede3") };
-        AddChild(_paused);
-        _paused.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop, margin: 60);
+        var situation = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        situation.AddThemeConstantOverride("separation", 26);
+        situation.AddChild(_time);
+        situation.AddChild(_strength);
+        Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+        Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        _paused.OffsetTop += 44;
 
+        Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
+            Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _men.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _men.AddThemeConstantOverride("separation", 10);
+        selection.AddThemeConstantOverride("separation", 6);
+        selection.AddChild(_men);
+        selection.AddChild(_line);
+        Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
+
+        var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
-            BgColor = new Color("4f94cf", 0.15f),
-            BorderColor = new Color("4f94cf"),
+            BgColor = new Color(MenuStyle.Light, 0.1f),
+            BorderColor = line,
             BorderWidthLeft = 1,
             BorderWidthTop = 1,
             BorderWidthRight = 1,
             BorderWidthBottom = 1,
         });
         AddChild(_box);
+        AddChild(OrderCard);
+        Refresh();
     }
 
     public override void _Process(double delta)
     {
-        _framesPerSecond.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
@@ -74,106 +98,82 @@ public partial class Hud(IGameSession session, ArmyView army) : CanvasLayer
         _box.Size = rect.Size;
     }
 
-    /// <summary>Shows the present selection: one squad man by man, several with a line each.</summary>
     public void Refresh()
     {
         _untilUpdate = SecondsBetweenUpdates;
-        foreach (var cell in _table.GetChildren())
+        var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
+        var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
+        _time.Text = $"{seconds / 60}:{seconds % 60:00}";
+        _strength.Text = $"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}";
+        _framesPerSecond.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
+
+        var men = own.ToLookup(man => man.SquadId);
+        foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
-            _table.RemoveChild(cell);
-            cell.QueueFree();
+            var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => $"{group.Key}").FirstOrDefault();
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, army.Selected.Contains(squad.Id));
         }
+        ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
+    }
+
+    private void ShowSelection(List<SoldierState> men)
+    {
         var formation = Formation switch
         {
             Formation.Wedge => "Keil",
             Formation.Line => "Linie",
             _ => "Reihe",
         };
-        var squads = session.Current.Squads.Where(squad => army.Selected.Contains(squad.Id)).ToList();
-        _title.Text = squads.Count switch
+        var isOneSquad = army.Selected.Count == 1;
+        var count = isOneSquad ? men.Count : 0;
+        while (_men.GetChildCount() < count) _men.AddChild(new ManFigure());
+        for (var i = count; i < _men.GetChildCount(); i++) _men.GetChild<ManFigure>(i).Visible = false;
+
+        if (!isOneSquad || men.Count == 0)
         {
-            0 => $"Kein Trupp ausgewählt   Formation: {formation}",
-            1 => $"{ArmyView.TypeName(squads[0].Type)}   Formation: {formation}",
-            _ => $"{squads.Count} Trupps   Formation: {formation}",
-        };
-        var men = session.Current.Soldiers.Where(man => man.Details is not null).ToLookup(man => man.SquadId);
-        if (squads.Count == 1)
-        {
-            foreach (var (man, number) in men[squads[0].Id].Select((man, index) => (man, index + 1))) AddMan(man, number);
+            _line.Text = men.Count == 0 ? "" : $"{army.Selected.Count} Trupps ausgewählt. Formation: {formation}.";
             return;
         }
-        foreach (var squad in squads)
+        // The man under the mouse, otherwise the one who needs attention most.
+        var chosen = 0;
+        for (var i = 1; i < count; i++)
+            if (ManText.Urgency(men[i]) > ManText.Urgency(men[chosen])) chosen = i;
+        for (var i = 0; i < count; i++)
         {
-            var all = men[squad.Id].ToList();
-            AddRow(squad.Trouble is null ? Ink : Alarm, ArmyView.TypeName(squad.Type),
-                $"{all.Count(man => man.Wound < Wound.Critical)} von {all.Count}", squad.Trouble ?? "Einsatzbereit", "");
+            var figure = _men.GetChild<ManFigure>(i);
+            if (figure.Visible && figure.GetGlobalRect().HasPoint(figure.GetGlobalMousePosition())) chosen = i;
         }
-    }
-
-    private void AddMan(SoldierState man, int number)
-    {
-        var details = man.Details!;
-        var name = man.Weapon == WeaponType.MachineGun ? $"{number} MG" : $"{number} Gewehr";
-        var (condition, color) = Describe(man, details);
-        if (man.Wound >= Wound.Critical)
+        for (var i = 0; i < count; i++)
         {
-            AddRow(color, name, condition, "", "");
-            return;
+            var figure = _men.GetChild<ManFigure>(i);
+            figure.Visible = true;
+            figure.Show(men[i], i == chosen);
         }
-        AddRow(color, name, condition, $"{details.Rounds} Schuss, {details.SpareMagazines} Magazine", details.Doing ?? "");
+        _line.Text = $"{ManText.Describe(men[chosen])} Formation: {formation}.";
     }
 
-    private static (string Text, Color Color) Describe(SoldierState man, SoldierDetails details)
+    /// <summary>Darkens the edges of the picture, so that white text can stand there without boxes.</summary>
+    private void AddShade()
     {
-        switch (man.Wound)
+        var top = MenuStyle.Fade(MenuStyle.Night, [0, 0.4f, 1], [0.75f, 0.5f, 0], Vector2.Zero, Vector2.Down);
+        var bottom = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0, 0.45f, 0.75f], Vector2.Zero, Vector2.Down);
+        var left = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.8f, 0.6f, 0], Vector2.Zero, Vector2.Right, radial: true);
+        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft) })
         {
-            case Wound.Dead: return ("Gefallen", Quiet);
-            case Wound.Critical: return ("Bewusstlos", Alarm);
+            AddChild(shade);
+            shade.SetAnchorsAndOffsetsPreset(place);
         }
-        var (text, color) = (details.Spirit, details.Pressure) switch
-        {
-            (Spirit.Broken, _) => ("Gebrochen", Alarm),
-            (_, Pressure.Paralysed) => ("Gelähmt", Alarm),
-            (_, Pressure.Pinned) => ("Niedergehalten", Warning),
-            (Spirit.Wavering, _) => ("Wankt", Warning),
-            (_, Pressure.Pressed) => ("Unter Druck", Warning),
-            _ => ("Ruhig", Ink),
-        };
-        return man.Wound switch
-        {
-            Wound.Severe => ($"{text}, schwer verwundet" + (details.IsBleeding ? ", blutet" : ""), Alarm),
-            Wound.Light => ($"{text}, leicht verwundet", color == Ink ? Warning : color),
-            _ => (text, color),
-        };
+        top.OffsetBottom = 110;
+        bottom.OffsetTop = -230;
+        left.OffsetRight = 420;
+        left.OffsetBottom = 560;
     }
 
-    private void AddRow(Color color, params string[] texts)
+    private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)
     {
-        foreach (var text in texts) _table.AddChild(new Label { Text = text, LabelSettings = Letters(14, color) });
-    }
-
-    private static LabelSettings Letters(int size, Color color) => new() { FontSize = size, FontColor = color };
-
-    private void AddPanel(Control content, Control.LayoutPreset place)
-    {
-        var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        content.MouseFilter = Control.MouseFilterEnum.Ignore;
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color("f1ede3", 0.9f),
-            ContentMarginLeft = 14,
-            ContentMarginRight = 14,
-            ContentMarginTop = 10,
-            ContentMarginBottom = 10,
-            CornerRadiusTopLeft = 4,
-            CornerRadiusTopRight = 4,
-            CornerRadiusBottomLeft = 4,
-            CornerRadiusBottomRight = 4,
-        });
-        panel.AddChild(content);
-        AddChild(panel);
-        panel.SetAnchorsAndOffsetsPreset(place, margin: 16);
-        panel.GrowHorizontal = place is Control.LayoutPreset.BottomLeft ? Control.GrowDirection.End : Control.GrowDirection.Begin;
-        panel.GrowVertical = place is Control.LayoutPreset.TopRight ? Control.GrowDirection.End : Control.GrowDirection.Begin;
+        AddChild(content);
+        content.SetAnchorsAndOffsetsPreset(place, margin: Margin);
+        content.GrowHorizontal = horizontal;
+        content.GrowVertical = vertical;
     }
 }

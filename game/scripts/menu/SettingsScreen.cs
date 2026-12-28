@@ -11,13 +11,14 @@ public partial class SettingsScreen(Action close) : Control
     [
         ("Trupps auswählen", "Linksklick oder Rahmen"),
         ("Dazunehmen", "Umschalt + Linksklick"),
-        ("Gehen", "Rechtsklick"),
+        ("Befehl mit Voreinstellungen", "Rechtsklick"),
+        ("Befehl einstellen", "Rechte Maustaste halten"),
         ("Laufen", "Rechts-Doppelklick"),
         ("Geduckt schleichen", "Alt + Rechtsklick"),
         ("Blickrichtung am Ziel", "Rechts klicken und ziehen"),
         ("Formation wechseln", "F"),
         ("Halt", "X"),
-        ("Gruppe speichern und abrufen", "Strg + 1 bis 9, dann 1 bis 9"),
+        ("Trupp abrufen, Gruppe speichern", "1 bis 9, Strg + 1 bis 9"),
         ("Kamera verschieben und drehen", "WASD, Q und E"),
         ("Anhalten und weiter befehlen", "P"),
         ("Menü", "Esc"),
@@ -25,7 +26,7 @@ public partial class SettingsScreen(Action close) : Control
 
     private readonly VBoxContainer _tabs = new();
     private readonly VBoxContainer _rows = new();
-    private readonly List<(Setting Setting, ChoiceEntry[] Entries)> _shown = [];
+    private readonly List<ChoiceRow> _shown = [];
 
     public override void _Ready()
     {
@@ -40,6 +41,7 @@ public partial class SettingsScreen(Action close) : Control
         _tabs.AddThemeConstantOverride("separation", 8);
         AddChild(_tabs);
         AddTab("Spiel", () => ShowSettings(GameSettings.Play));
+        AddTab("Befehle", () => ShowSettings(GameSettings.Orders));
         AddTab("Grafik", () => ShowSettings(GameSettings.Graphics));
         AddTab("Steuerung", ShowControls);
 
@@ -91,27 +93,15 @@ public partial class SettingsScreen(Action close) : Control
     {
         foreach (var setting in settings)
         {
-            var options = new HBoxContainer();
-            options.AddThemeConstantOverride("separation", 28);
-            var entries = new ChoiceEntry[setting.Options.Count];
-            for (var i = 0; i < entries.Length; i++)
-            {
-                var choice = i;
-                entries[i] = new ChoiceEntry(setting.Options[i], 18, () => Choose(setting, choice))
-                {
-                    SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                };
-                options.AddChild(entries[i]);
-            }
-            _shown.Add((setting, entries));
+            var options = new ChoiceRow(setting, 18, choice => GameSettings.Change(GetWindow(), setting, choice));
+            _shown.Add(options);
             AddRow(setting.Label, options, height: 68);
         }
-        MarkChoices();
     }
 
     private void ShowControls()
     {
-        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 34);
+        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 31);
     }
 
     private void AddRow(string label, Control content, int height)
@@ -125,21 +115,9 @@ public partial class SettingsScreen(Action close) : Control
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }
 
-    private void Choose(Setting setting, int choice)
-    {
-        GameSettings.Change(GetWindow(), setting, choice);
-        MarkChoices();
-    }
-
     private void ResetAll()
     {
         GameSettings.Reset(GetWindow());
-        MarkChoices();
-    }
-
-    private void MarkChoices()
-    {
-        foreach (var (setting, entries) in _shown)
-            for (var i = 0; i < entries.Length; i++) entries[i].Chosen = i == setting.Choice;
+        foreach (var row in _shown) row.MarkChoice();
     }
 }

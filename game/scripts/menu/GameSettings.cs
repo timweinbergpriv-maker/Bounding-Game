@@ -15,6 +15,9 @@ public sealed class Setting(string key, string label, string[] options, int stan
 
     /// <summary>The value that belongs to the chosen alternative.</summary>
     public T Pick<T>(params T[] values) => values[Choice];
+
+    /// <summary>The same alternatives with a choice of its own.</summary>
+    public Setting Copy() => new(key, label, options, Standard) { Choice = Choice };
 }
 
 /// <summary>The player's settings: stored in the user folder and applied to the window.</summary>
@@ -30,6 +33,10 @@ public static class GameSettings
     public static readonly Setting PauseInBackground = new("pause_in_background", "Pause beim Verlassen des Fensters", ["An", "Aus"], 0);
     public static readonly Setting TextSize = new("text_size", "Schriftgröße", ["Klein", "Normal", "Groß"], 1);
 
+    public static readonly Setting OrderApproach = new("order_approach", "Vorgehen", ["Schnell", "Vorsichtig", "Schleichend"], 1);
+    public static readonly Setting OrderFreedom = new("order_freedom", "Freiraum", ["Eng", "Normal", "Frei"], 1);
+    public static readonly Setting OrderFireRule = new("order_fire_rule", "Feuer", ["Frei", "Auf Sicht", "Erwidern", "Verbot"], 0);
+
     public static readonly Setting Display = new("display", "Anzeige", ["Fenster", "Vollbild"], 0);
     public static readonly Setting VSync = new("vsync", "Bild synchronisieren", ["An", "Aus"], 0);
     public static readonly Setting FrameLimit = new("frame_limit", "Bilder pro Sekunde", ["60", "120", "Unbegrenzt"], 2);
@@ -38,9 +45,10 @@ public static class GameSettings
     public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2);
 
     public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
+    public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
 
-    private static IEnumerable<Setting> All => Play.Concat(Graphics);
+    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics);
 
     public static void Load(Window window)
     {

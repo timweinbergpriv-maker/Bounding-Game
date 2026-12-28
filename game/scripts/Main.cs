@@ -19,7 +19,7 @@ public partial class Main : Node3D
 
         var camera = new CameraRig(_session.Map, new Vector3(34, 0, 100));
         var army = new ArmyView(_session);
-        _hud = new Hud(_session, army);
+        _hud = new Hud(_session, army, camera);
         AddChild(new BattlefieldView(_session.Map));
         AddChild(camera);
         AddChild(army);

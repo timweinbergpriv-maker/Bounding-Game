@@ -2,7 +2,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>First screen of the game: picture, name and main menu.</summary>
+/// <summary>First screen of the game: map, name and main menu.</summary>
 public partial class TitleScreen : Control
 {
     public const string Scene = "res://scenes/Title.tscn";
@@ -14,33 +14,17 @@ public partial class TitleScreen : Control
     {
         GameSettings.Load(GetWindow());
 
-        var picture = new TextureRect
-        {
-            Texture = GD.Load<Texture2D>("res://ui/title.jpg"),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-        };
-        AddChild(picture);
-        picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var backdrop = new MapBackdrop();
+        AddChild(backdrop);
+        backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         AddChild(_front);
         _front.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // Haze on the left keeps the text readable without a box.
-        var haze = new TextureRect
-        {
-            Texture = new GradientTexture2D
-            {
-                Gradient = new Gradient
-                {
-                    Offsets = [0, 0.45f, 1],
-                    Colors = [new Color(MenuStyle.Paper, 0.86f), new Color(MenuStyle.Paper, 0.72f), new Color(MenuStyle.Paper, 0)],
-                },
-            },
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-        };
+        var haze = MenuStyle.Fade(MenuStyle.Paper, [0, 0.6f, 1], [0.9f, 0.85f, 0], Vector2.Zero, Vector2.Right);
         _front.AddChild(haze);
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
-        haze.OffsetRight = 917;
+        haze.OffsetRight = 1000;
 
         _front.AddChild(new Heading("BOUNDING", 208, MenuStyle.Ink) { Position = new Vector2(80, 54) });
 
