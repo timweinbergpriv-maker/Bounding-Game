@@ -19,6 +19,9 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     /// <summary>The middle of the magazine, seen from the weapon.</summary>
     public static readonly Vector3 MagazineAt = new(0, -0.13f, 0.115f);
 
+    /// <summary>Where the rocket sits in the launcher. The meshes below are built with it, so it stands before them.</summary>
+    public static readonly Vector3 RocketAt = new(0, 0.085f, 0.42f);
+
     private static readonly Color Canvas = new("565b43");
 
     /// <summary>A short spade with its handle at the origin and its blade along +Z.</summary>
@@ -35,6 +38,47 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
 
     /// <summary>A directional antenna on a pistol grip, which stands at the origin. It points along +Z.</summary>
     public static Mesh Antenna { get; } = CreateAntenna();
+
+    /// <summary>A tube for rockets, fired from the shoulder, without a rocket. Its grip is at the origin and its muzzle towards +Z.</summary>
+    public static Mesh Launcher { get; } = CreateLauncher();
+
+    /// <summary>What sticks out of the tube at the front, from the muzzle on.</summary>
+    public static Mesh Rocket { get; } = CreateRocket();
+
+    private static ArrayMesh CreateLauncher()
+    {
+        var axis = Vector3.Up * RocketAt.Y;
+        var sketch = new MeshSketch { Paint = new Color("474d36") };
+        sketch.Tube([axis + Along(-0.56f), axis + Along(-0.49f), axis + Along(-0.45f), axis + Along(0.4f), axis + Along(0.4f), axis + Along(0.42f)],
+            [0.064f, 0.058f, 0.041f, 0.041f, 0.048f, 0.048f], 14);
+        // The rear is open, so its inside is dark.
+        sketch.Paint = new Color("161716");
+        sketch.Rod(axis + Along(-0.563f), axis + Along(-0.55f), 0.055f, 14);
+        sketch.Rod(axis + Along(0.41f), axis + Along(0.423f), 0.036f, 14);
+        sketch.Paint = Polymer;
+        sketch.Tube([axis + Along(-0.27f), axis + Along(-0.26f), axis + Along(-0.08f), axis + Along(-0.07f)], [0.041f, 0.05f, 0.05f, 0.041f], 14);
+        sketch.Beam(new(0, 0.05f, 0), new(0, -0.085f, -0.035f), 0.03f, 0.042f);
+        sketch.Box(new(0, 0.035f, 0.03f), new(0.03f, 0.03f, 0.12f));
+        sketch.Beam(new(0, 0.05f, 0.2f), new(0, -0.07f, 0.2f), 0.032f, 0.038f);
+        // The sight stands out to the side where his head is.
+        foreach (var z in new[] { 0.02f, 0.11f }) sketch.Rod(new(0.02f, 0.095f, z), new(0.08f, 0.145f, z), 0.013f);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0.08f, 0.145f, -0.02f), new(0.08f, 0.145f, 0.15f), 0.021f, 10);
+        sketch.Rod(new(0.08f, 0.145f, -0.04f), new(0.08f, 0.145f, -0.015f), 0.026f, 10);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+
+        static Vector3 Along(float z) => new(0, 0, z);
+    }
+
+    private static ArrayMesh CreateRocket()
+    {
+        var sketch = new MeshSketch { Paint = new Color("5d5c3c") };
+        sketch.Rod(new(0, 0, -0.1f), new(0, 0, 0.09f), 0.03f, 14);
+        sketch.Tube([new(0, 0, -0.02f), new(0, 0, 0.03f), new(0, 0, 0.07f), new(0, 0, 0.15f), new(0, 0, 0.255f)], [0.028f, 0.028f, 0.056f, 0.056f, 0.016f], 14);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0, 0.25f), new(0, 0, 0.285f), 0.013f);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
 
     private static ArrayMesh CreateController()
     {
