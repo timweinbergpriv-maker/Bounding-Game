@@ -58,7 +58,7 @@ public class SnapshotCodecTests
             Structures:
             [
                 new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, SquadType.Engineer, 0.6f, 2),
-                new StructureState(5, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0),
+                new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0, IsDamaged: true),
             ],
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
@@ -365,7 +365,7 @@ public class SnapshotCodecTests
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");

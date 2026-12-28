@@ -153,6 +153,11 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Vor einer gesperrten Straße wartet er.
   Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
   die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen.
+- Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
+  Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
+  bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
+  Pioniere lassen sich weiter anfordern, aber jeder Treffer verbrennt Vorräte. Neue Waffen melden Treffer über
+  `Operation.Hit(x, z, Wucht)`, die Festigkeit steht in `balance.json` unter `operation.structures`.
 - Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
