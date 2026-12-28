@@ -9,19 +9,19 @@ namespace Bounding.Game;
 /// The battlefield as a flat map with north at the top. While it opens it turns out of the view of
 /// the camera; <see cref="Share"/> says how far.
 /// </summary>
-public partial class TacticalMap(IGameSession session, ArmyView army) : Control, IGroundView
+public partial class TacticalMap(IGameSession session, ArmyView army, Situation situation) : Control, IGroundView
 {
     /// <summary>Pixels for one metre at the closest.</summary>
     private const float ClosestScale = 24;
 
-    /// <summary>Room around the whole map for the overlay: the squads on the left, the men and the slider below.</summary>
+    /// <summary>Room around the whole map for the overlay: the squads on the left, the men and the buttons below.</summary>
     private static readonly Vector2 RoomBefore = new(290, 80);
     private static readonly Vector2 RoomAfter = new(44, 104);
 
     private static readonly Color Table = new("2c3029");
 
     private readonly MapLand _land = new(session.Map, showsFields: true);
-    private readonly MapMarks _marks = new(session, army);
+    private readonly MapMarks _marks = new(session, army, situation);
     private Vector2 _centre = new(session.Map.Width / 2f, session.Map.Depth / 2f);
     private float _zoom = 1;
     private float _wantedZoom = 1;

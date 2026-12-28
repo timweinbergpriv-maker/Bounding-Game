@@ -18,6 +18,7 @@ public partial class ArmyView(IGameSession session) : Node3D
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly List<MeshInstance3D> _suspicions = [];
     private readonly HashSet<int> _selected = [];
+    private readonly Dictionary<int, Gathering> _gatherings = [];
     private readonly Material _ownRing = WorldSpace.Marker(WorldSpace.Bright(new Color(OwnColor, 0.6f)));
     private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
@@ -39,6 +40,9 @@ public partial class ArmyView(IGameSession session) : Node3D
 
     public IReadOnlyCollection<int> Selected => _selected;
 
+    /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
+    public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
+
     public static string TypeName(SquadType type) => type switch
     {
         SquadType.Rifle => "Schützen",
@@ -50,6 +54,8 @@ public partial class ArmyView(IGameSession session) : Node3D
 
     public override void _Ready()
     {
+        // The first picture already needs the places.
+        Gather(0);
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = _destinations,
@@ -85,7 +91,17 @@ public partial class ArmyView(IGameSession session) : Node3D
                 new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * 0.08f));
         }
         _destinations.VisibleInstanceCount = destinations;
+        Gather((float)delta);
         ShowSuspicions();
+    }
+
+    private void Gather(float seconds)
+    {
+        foreach (var men in session.Current.Soldiers.Where(man => man.Player == session.Player && man.Wound < Wound.Critical).GroupBy(man => man.SquadId))
+        {
+            if (!_gatherings.TryGetValue(men.Key, out var gathering)) _gatherings[men.Key] = gathering = new Gathering();
+            gathering.Update([.. men.Select(man => PlaceOf(man).ToSim())], seconds);
+        }
     }
 
     public void Select(IEnumerable<int> squads)

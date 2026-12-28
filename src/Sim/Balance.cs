@@ -86,6 +86,24 @@ public sealed record DecisionValues(
     float CloseFightRange, float CloseFightBonus, float CloseFightPause, float FleeRange,
     Dictionary<ActionKind, float> Scores);
 
+/// <summary>What a building of a base costs, how long a full crew of engineers works on it, and its size in cells.</summary>
+public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height);
+
+/// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
+public sealed record RecruitValues(float Cost, float Seconds, StructureKind From);
+
+/// <summary>
+/// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
+/// a road is closed for a while after an enemy stood within the block range.
+/// </summary>
+public sealed record OperationValues(
+    float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
+    float BuildRadius, float WorkRange, int FullCrew, int QueueLength,
+    Dictionary<StructureKind, StructureValues> Structures, Dictionary<SquadType, RecruitValues> Squads,
+    Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
+    float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
+    float BlockRange, float BlockSeconds, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
     MovementValues Movement,
@@ -103,6 +121,7 @@ public sealed record Balance(
     SmokeValues Smoke,
     MovingFireValues MovingFire,
     TacticsValues Tactics,
+    OperationValues Operation,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();

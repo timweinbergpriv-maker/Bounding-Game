@@ -101,7 +101,8 @@ public sealed class GameMap
 
     public void Set(int x, int z, Terrain terrain) => Set(x, z, terrain, Values(terrain).Height);
 
-    private void Set(int x, int z, Terrain terrain, float height)
+    /// <summary>Puts something on the cell that is as high as given, such as a building that is still growing.</summary>
+    public void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
         _terrain[Index(x, z)] = terrain;

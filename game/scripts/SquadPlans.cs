@@ -61,6 +61,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             .Where(man => man.Player == session.Player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
         var squads = session.Current.Squads
             .Where(squad => squad.Player == session.Player && men.Contains(squad.Id)).ToList();
+        // The simulation spreads several squads by these. What is drawn begins where most of the men are.
         var centres = squads.ToDictionary(squad => squad.Id,
             squad => men[squad.Id].Aggregate(SimVector.Zero, (sum, man) => sum + man.Position) / men[squad.Id].Count());
 
@@ -73,8 +74,8 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             if (!all && !isSelected && orders.Count == 0) continue;
             var sketch = new PlanSketch(squad.Id, isSelected, orders.LastOrDefault(order => order.Target is not null)?.Facing ?? squad.Plan?.Facing ?? 0);
             // A waiting order ends the present plan, unless both can be done together.
-            if (orders.All(order => GoesAlong(order.Command))) AddPresent(sketch, squad, centres[squad.Id], sayWhenIdle: all);
-            foreach (var order in orders) AddWaiting(sketch, order, centres[squad.Id]);
+            if (orders.All(order => GoesAlong(order.Command))) AddPresent(sketch, squad, army.PlaceOf(squad.Id), sayWhenIdle: all);
+            foreach (var order in orders) AddWaiting(sketch, order, army.PlaceOf(squad.Id));
             sketches.Add(sketch);
         }
 
