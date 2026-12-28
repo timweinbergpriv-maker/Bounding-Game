@@ -19,11 +19,13 @@ public sealed class Situation(IGameSession session, ArmyView army)
         foreach (var group in _enemies.Current)
             signs.Add(new PlacedSign(null, TacticalSign.OfEnemies(group), session.Map.ToWorld(group.Place), group.IsSeen ? 0 : Mathf.Max(1, group.Reach)));
 
+        // The sign of the vehicle stands for those inside as well.
+        var inside = session.Current.Soldiers.Where(army.IsPassenger).Select(man => man.SquadId).ToHashSet();
         var names = CallSigns.Of(session.Current, session.Player);
         var fit = session.Current.Soldiers.Where(man => man.Player == session.Player && man.Wound < Wound.Critical).GroupBy(man => man.SquadId).ToDictionary(men => men.Key, men => men.Count());
         foreach (var squad in session.Current.Squads)
         {
-            if (!fit.TryGetValue(squad.Id, out var men)) continue;
+            if (!fit.TryGetValue(squad.Id, out var men) || inside.Contains(squad.Id)) continue;
             var strength = (float)men / Balance.Default.Squads[squad.Type].Size;
             var drill = TacticsView.DrillName(squad.Drill);
             signs.Add(new PlacedSign(squad.Id, TacticalSign.OfSquad(squad.Type, strength < 1 ? strength : null), session.Map.ToWorld(army.PlaceOf(squad.Id)),

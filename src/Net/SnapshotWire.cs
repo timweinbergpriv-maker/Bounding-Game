@@ -84,6 +84,8 @@ internal enum WireEventKind : byte
     Blast,
     Rocket,
     Mortar,
+    Cannon,
+    Armour,
 }
 
 /// <summary>
@@ -159,6 +161,7 @@ internal static class WireForm
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
     public static readonly Type[] KnownEvents = [
         typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent), typeof(RocketEvent), typeof(MortarEvent),
+        typeof(CannonEvent), typeof(ArmourEvent),
     ];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
@@ -266,6 +269,14 @@ internal static class WireForm
                 case MortarEvent bomb:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Mortar, bomb.SoldierId, Small(bomb.Seconds * FlightSteps), false,
                         Shot(bomb.From.X), Shot(bomb.From.Y), Shot(bomb.From.Z), Shot(bomb.To.X), Shot(bomb.To.Y), Shot(bomb.To.Z)));
+                    break;
+                case CannonEvent shell:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Cannon, shell.SoldierId, Small(shell.Seconds * FlightSteps), false,
+                        Shot(shell.From.X), Shot(shell.From.Y), Shot(shell.From.Z), Shot(shell.To.X), Shot(shell.To.Y), Shot(shell.To.Z)));
+                    break;
+                case ArmourEvent armour:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Armour, -1, armour.IsThrough ? (byte)1 : (byte)0, false,
+                        Shot(armour.Position.X), Shot(armour.Position.Y), Shot(armour.Position.Z), 0, 0, 0));
                     break;
                 case BlastEvent blast:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
@@ -425,6 +436,9 @@ internal static class WireForm
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Mortar => new MortarEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
+        WireEventKind.Cannon => new CannonEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
+            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
+        WireEventKind.Armour => new ArmourEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, wire.Detail != 0),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),
         _ => throw new WireException($"Unknown event {wire.Kind}."),

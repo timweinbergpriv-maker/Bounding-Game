@@ -33,6 +33,7 @@ public static class OperationText
         SquadType.Mortar => "Schießt über Hügel und Häuser hinweg auf Gegner, die andere Trupps melden. Bleibt am besten weit hinten.",
         SquadType.AntiTank => "Schießt Raketen auf Panzer, auf Lastwagen und auf Gegner in Häusern und hinter Deckung.",
         SquadType.Carrier => "Gepanzert, schnell und mit einem Maschinengewehr auf dem Dach. Gewehre können ihm nichts anhaben, Raketen und Sprengdrohnen schon. Am Stützpunkt und in deinen Orten wird er gegen Nachschub repariert.",
+        SquadType.Tank => "Schwer gepanzert, mit Kanone und Maschinengewehr. Schießt auf Panzer, Häuser und Gruppen. Von vorn hält er viel aus, von der Seite und von hinten treffen ihn Raketen schwer. Er braucht Trupps, die ihn begleiten.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",
         _ => "",

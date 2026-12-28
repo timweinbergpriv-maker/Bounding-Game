@@ -153,7 +153,7 @@ internal static class SnapshotCodec
             writer.Fixed16((ushort)simEvent.FromX);
             writer.Fixed16((ushort)simEvent.FromY);
             writer.Fixed16((ushort)simEvent.FromZ);
-            if (simEvent.Kind == WireEventKind.Blast) continue;
+            if (simEvent.Kind is WireEventKind.Blast or WireEventKind.Armour) continue;
             writer.Fixed16((ushort)simEvent.ToX);
             writer.Fixed16((ushort)simEvent.ToY);
             writer.Fixed16((ushort)simEvent.ToZ);
@@ -231,10 +231,10 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
-                WireEventKind.Grenade or WireEventKind.Rocket or WireEventKind.Mortar => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Grenade or WireEventKind.Rocket or WireEventKind.Mortar or WireEventKind.Cannon => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
-                WireEventKind.Blast => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Blast or WireEventKind.Armour => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0),
                 WireEventKind.News => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0, 0),

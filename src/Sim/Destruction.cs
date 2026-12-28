@@ -18,6 +18,9 @@ public enum Explosive : byte
 
     /// <summary>From a light mortar.</summary>
     MortarBomb,
+
+    /// <summary>From the gun of a tank. Like a rocket it goes through a wall and off behind it.</summary>
+    TankShell,
 }
 
 /// <summary>How a house has come through the fighting so far.</summary>

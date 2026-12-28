@@ -10,6 +10,7 @@ public static class ManText
         var name = man.Gear switch
         {
             GearType.Launcher => "Panzerabwehrschütze",
+            GearType.Cannon => "Panzerkommandant",
             GearType.Mortar => "Mörserschütze",
             _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
@@ -35,6 +36,7 @@ public static class ManText
         var gear = man.Gear switch
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),
+            GearType.Cannon => Left(details.GearLeft, "Panzergranate", "Panzergranaten"),
             GearType.Mortar => Left(details.GearLeft, "Mörsergranate", "Mörsergranaten"),
             _ => "",
         };

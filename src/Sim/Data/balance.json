@@ -19,11 +19,12 @@
     "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" },
     "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" },
     "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6 },
-    "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" }
+    "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" },
+    "Tank": { "size": 4, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Tank" }
   },
   "vehicles": {
     "Carrier": {
-      "length": 7.2, "width": 2.8, "height": 2.4, "speed": 12, "reverseSpeed": 4, "offRoad": 0.65, "acceleration": 2.5, "turnDegrees": 40, "turretDegrees": 60,
+      "seats": 8, "length": 7.2, "width": 2.8, "height": 2.4, "speed": 12, "reverseSpeed": 4, "offRoad": 0.65, "acceleration": 2.5, "turnDegrees": 40, "turretDegrees": 60,
       "heardFrom": 120, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
       "magazineCost": 2, "magazineSeconds": 3, "repairCost": 120, "repairSeconds": 90,
       "hits": {
@@ -31,13 +32,31 @@
         "Shell": { "front": 0.9, "side": 1, "rear": 1, "within": 4 },
         "Rocket": { "front": 0.95, "side": 1.2, "rear": 1.4, "within": 1 },
         "DroneCharge": { "front": 0.45, "side": 0.5, "rear": 0.6, "within": 1 },
-        "MortarBomb": { "front": 0.2, "side": 0.25, "rear": 0.25, "within": 1 }
+        "MortarBomb": { "front": 0.2, "side": 0.25, "rear": 0.25, "within": 1 },
+        "TankShell": { "front": 1.2, "side": 1.5, "rear": 1.5, "within": 1 }
+      }
+    },
+    "Tank": {
+      "seats": 0, "length": 7.2, "width": 3.4, "height": 2.4, "speed": 11, "reverseSpeed": 5, "offRoad": 0.8, "acceleration": 2, "turnDegrees": 35, "turretDegrees": 40,
+      "heardFrom": 180, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
+      "magazineCost": 2, "magazineSeconds": 3, "repairCost": 200, "repairSeconds": 120,
+      "hits": {
+        "HandGrenade": { "front": 0, "side": 0, "rear": 0.02, "within": 0.5 },
+        "Shell": { "front": 0.45, "side": 0.55, "rear": 0.65, "within": 3 },
+        "Rocket": { "front": 0.2, "side": 0.5, "rear": 0.9, "within": 1 },
+        "DroneCharge": { "front": 0.18, "side": 0.25, "rear": 0.4, "within": 1 },
+        "MortarBomb": { "front": 0.04, "side": 0.06, "rear": 0.08, "within": 1 },
+        "TankShell": { "front": 0.35, "side": 0.8, "rear": 1.2, "within": 1 }
+      },
+      "cannon": {
+        "shortestRange": 12, "range": 450, "speed": 900, "dispersion": 1.2, "reloadSeconds": 7, "ownMenClearance": 14, "mostUncertain": 5, "shellsOrdered": 3
       }
     }
   },
   "gear": {
     "Launcher": { "supply": 4, "cost": 8, "refillSeconds": 6 },
-    "Mortar": { "supply": 24, "cost": 2, "refillSeconds": 2 }
+    "Mortar": { "supply": 24, "cost": 2, "refillSeconds": 2 },
+    "Cannon": { "supply": 30, "cost": 5, "refillSeconds": 4 }
   },
   "postures": {
     "eyeHeights": [0.3, 0.95, 1.25, 1.55],
@@ -150,7 +169,8 @@
       "Shell": { "power": 40, "radius": 9, "reach": 3, "wrecksLorry": 6 },
       "Rocket": { "power": 18, "radius": 4, "reach": 1, "wrecksLorry": 3 },
       "DroneCharge": { "power": 4, "radius": 3.5, "reach": 1, "wrecksLorry": 1.5 },
-      "MortarBomb": { "power": 9, "radius": 4, "reach": 1.2, "wrecksLorry": 3 }
+      "MortarBomb": { "power": 9, "radius": 4, "reach": 1.2, "wrecksLorry": 3 },
+      "TankShell": { "power": 16, "radius": 5, "reach": 1.2, "wrecksLorry": 4 }
     },
     "buried": { "Dead": 0.3, "Critical": 0.25, "Severe": 0.25, "Light": 0.15 }
   },
@@ -187,6 +207,7 @@
       "Mortar": { "cost": 140, "seconds": 45, "from": "Armoury", "riflesPer": 2 },
       "Marksman": { "cost": 80, "seconds": 30, "from": "Barracks", "riflesPer": 3 },
       "Carrier": { "cost": 250, "seconds": 60, "from": "Armoury" },
+      "Tank": { "cost": 450, "seconds": 90, "from": "Armoury" },
       "Engineer": { "cost": 90, "seconds": 25, "from": "Base" },
       "Medic": { "cost": 50, "seconds": 20, "from": "AidStation" },
       "Drone": { "cost": 130, "seconds": 35, "from": "Armoury", "riflesPer": 1 },

@@ -132,6 +132,7 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is BlastEvent blast) HearBlast(blast);
             if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket.From);
             if (simEvent is MortarEvent bomb) HearLaunch(bomb.From);
+            if (simEvent is CannonEvent { SoldierId: >= 0 } shell) SendBlast(Sounds.Cannon, new Vector3(shell.From.X, shell.From.Y, shell.From.Z));
         }
         HearHouses(snapshot);
         HearArmour(snapshot);

@@ -35,6 +35,7 @@ public enum SignContent
     Mortar,
     Marksman,
     Carrier,
+    Tank,
 }
 
 /// <summary>
@@ -93,6 +94,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.Mortar => SignContent.Mortar,
         SquadType.Marksman => SignContent.Marksman,
         SquadType.Carrier => SignContent.Carrier,
+        SquadType.Tank => SignContent.Tank,
         _ => SignContent.Infantry,
     };
 
@@ -186,6 +188,9 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     // Infantry in armour.
                     Lines(TrackLine);
                     Lines(sign.IsOwn ? [[new(-75, -50), new(75, 50)], [new(-75, 50), new(75, -50)]] : [[new(-36, -36), new(36, 36)], [new(-36, 36), new(36, -36)]]);
+                    break;
+                case SignContent.Tank:
+                    Lines(TrackLine);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);
