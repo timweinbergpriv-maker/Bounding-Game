@@ -12,11 +12,13 @@ internal static class SnapshotCodec
     public const int MostSuspicions = 4096;
     public const int MostSmoke = 1024;
     public const int MostWorks = 8192;
+    public const int MostWrecks = 8192;
     public const int MostMissions = 256;
     public const int MostEvents = 8192;
     private const int HighestNumber = 1 << 20;
     private const byte SameSmoke = 1;
     private const byte SameWorks = 2;
+    private const byte SameWrecks = 4;
 
     [Flags]
     private enum SoldierPart : uint
@@ -69,10 +71,12 @@ internal static class SnapshotCodec
 
         // Smoke stands unchanged for most of its time, and most of the time there is none.
         // Earthworks grow for a while and then stay as they are for the rest of the match.
-        // Both say in one byte whether they are as before.
+        // Damaged houses and walls only change when something goes off.
+        // They say in one byte whether they are as before.
         var isSameSmoke = baseline is not null && snapshot.Smoke.AsSpan().SequenceEqual(baseline.Smoke);
         var isSameWorks = baseline is not null && snapshot.Works.AsSpan().SequenceEqual(baseline.Works);
-        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0)));
+        var isSameWrecks = baseline is not null && snapshot.Wrecks.AsSpan().SequenceEqual(baseline.Wrecks);
+        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -95,6 +99,17 @@ internal static class SnapshotCodec
                 writer.Fixed16(work.Z);
                 writer.Byte(work.Kind);
                 writer.Byte(work.Progress);
+            }
+        }
+        if (!isSameWrecks)
+        {
+            writer.UInt(snapshot.Wrecks.Length);
+            foreach (var wreck in snapshot.Wrecks)
+            {
+                writer.Fixed16(wreck.X);
+                writer.Fixed16(wreck.Z);
+                writer.Byte(wreck.Kind);
+                writer.Byte(wreck.Damage);
             }
         }
         // Missions change when the player marks something or their state turns, which is rare.
@@ -154,7 +169,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -170,6 +185,12 @@ internal static class SnapshotCodec
         {
             works = new WireWork[reader.UInt(MostWorks)];
             for (var i = 0; i < works.Length; i++) works[i] = new WireWork(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte());
+        }
+        var wrecks = baseline?.Wrecks ?? [];
+        if ((same & SameWrecks) == 0)
+        {
+            wrecks = new WireWreck[reader.UInt(MostWrecks)];
+            for (var i = 0; i < wrecks.Length; i++) wrecks[i] = new WireWreck(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte());
         }
 
         var missions = ReadChanges(ref reader, baseline?.Missions ?? [], MostMissions, mission => mission.Id, ReadMission);
@@ -206,7 +227,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, missions, operation);
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation);
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

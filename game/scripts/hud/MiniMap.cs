@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
@@ -9,21 +10,45 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 {
     private const float SignHeight = 8;
 
-    private Texture2D _ground = null!;
+    private Image _picture = null!;
+    private ImageTexture _ground = null!;
+    private WreckState[] _wrecks = [];
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         ClipContents = true;
         var map = session.Map;
-        var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
+        _picture = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
-                image.SetPixel(x, z, new Color(1, 1, 1, Brightness(map[x, z])));
-        _ground = ImageTexture.CreateFromImage(image);
+                _picture.SetPixel(x, z, new Color(1, 1, 1, Brightness(map[x, z])));
+        _ground = ImageTexture.CreateFromImage(_picture);
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta)
+    {
+        QueueRedraw();
+        if (session.Current.Wrecks.AsSpan().SequenceEqual(_wrecks)) return;
+        _wrecks = session.Current.Wrecks;
+        foreach (var wreck in _wrecks)
+        {
+            if (wreck.Kind == WreckKind.Cell)
+            {
+                // A hole in a wall does not change the picture of a house.
+                if (session.Map.Buildings.Any(house => house.Contains(wreck.X, wreck.Z))) continue;
+                Paint(wreck.X, wreck.Z, 1, 1);
+            }
+            else if (wreck.Damage >= 1 && session.Map.Buildings.Find(house => (house.X, house.Z) == (wreck.X, wreck.Z)) is { } ruin)
+            {
+                Paint(ruin.X, ruin.Z, ruin.Width, ruin.Depth);
+            }
+        }
+        _ground.Update(_picture);
+
+        void Paint(int x, int z, int width, int depth) =>
+            _picture.FillRect(new Rect2I(x, z, width, depth), new Color(1, 1, 1, Brightness(Terrain.Rubble)));
+    }
 
     public override void _Draw()
     {
@@ -86,9 +111,9 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 
     private static float Brightness(Terrain terrain) => terrain switch
     {
-        Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window => 0.75f,
-        Terrain.Road or Terrain.LowWall => 0.4f,
-        Terrain.Hedge or Terrain.Tree => 0.3f,
+        Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window or Terrain.Breach => 0.75f,
+        Terrain.Road or Terrain.LowWall or Terrain.Stump => 0.4f,
+        Terrain.Hedge or Terrain.Tree or Terrain.Rubble or Terrain.FallenTree => 0.3f,
         Terrain.Water => 0.22f,
         Terrain.Shallows => 0.14f,
         Terrain.Field => 0.1f,

@@ -52,6 +52,8 @@ internal sealed partial class Tactics
         var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
         var shares = SharesOrderWith(request.Asker);
         if (isOnTheWay && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
+        // A mission drawn on the map has given every squad its part. Nobody leaves it for somebody else.
+        if (squad.Mission is { } mission) return (0, mission == request.Asker.Mission ? "" : "Eigener Auftrag geht vor.");
 
         return request.Need switch
         {

@@ -70,6 +70,8 @@ internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radi
 /// <summary>A hole, a piece of trench or of sandbags, by its cell. Progress runs from 0 to 255.</summary>
 internal readonly record struct WireWork(ushort X, ushort Z, byte Kind, byte Progress);
 
+internal readonly record struct WireWreck(ushort X, ushort Z, byte Kind, byte Damage);
+
 internal enum WireEventKind : byte
 {
     Shot,
@@ -94,7 +96,8 @@ internal readonly record struct WireEvent(
 
 /// <summary>Soldiers, squads and missions are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
-    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireMission[] Missions,
+    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireWreck[] Wrecks,
+    WireMission[] Missions,
     WireOperation? Operation = null);
 
 /// <summary>
@@ -180,6 +183,14 @@ internal static class WireForm
             var work = snapshot.Works[i];
             works[i] = new WireWork((ushort)work.X, (ushort)work.Z, (byte)work.Kind, Small(work.Progress * StrengthSteps));
         }
+        var wrecks = new WireWreck[snapshot.Wrecks.Length];
+        for (var i = 0; i < wrecks.Length; i++)
+        {
+            var wreck = snapshot.Wrecks[i];
+            // Rounding must not bring down a house that still stands.
+            var damage = wreck.Damage < 1 ? Math.Min((byte)(StrengthSteps - 1), Small(wreck.Damage * StrengthSteps)) : (byte)StrengthSteps;
+            wrecks[i] = new WireWreck((ushort)wreck.X, (ushort)wreck.Z, (byte)wreck.Kind, damage);
+        }
         var missions = new WireMission[snapshot.Missions.Length];
         for (var i = 0; i < missions.Length; i++)
         {
@@ -197,7 +208,7 @@ internal static class WireForm
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(missions, mission => mission.Id)) Array.Sort(missions, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, missions, WireOperation.ToWire(snapshot.Operation));
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation));
     }
 
     /// <summary>All four settings fit into one byte, with two bits each. The highest value, which no formation has, stands for an enemy.</summary>
@@ -238,7 +249,7 @@ internal static class WireForm
                         Shot(grenade.From.X), Shot(grenade.From.Y), Shot(grenade.From.Z), Shot(grenade.To.X), Shot(grenade.To.Y), Shot(grenade.To.Z)));
                     break;
                 case BlastEvent blast:
-                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, 0, false,
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
                         Shot(blast.Position.X), Shot(blast.Position.Y), Shot(blast.Position.Z), 0, 0, 0));
                     break;
             }
@@ -276,6 +287,12 @@ internal static class WireForm
             var work = wire.Works[i];
             works[i] = new WorkState(work.X, work.Z, Known<WorkKind>(work.Kind), work.Progress / StrengthSteps);
         }
+        var wrecks = new WreckState[wire.Wrecks.Length];
+        for (var i = 0; i < wrecks.Length; i++)
+        {
+            var wreck = wire.Wrecks[i];
+            wrecks[i] = new WreckState(wreck.X, wreck.Z, Known<WreckKind>(wreck.Kind), wreck.Damage / StrengthSteps);
+        }
         var missions = new MissionState[wire.Missions.Length];
         for (var i = 0; i < missions.Length; i++)
         {
@@ -291,7 +308,7 @@ internal static class WireForm
             missions[i] = new MissionState(mission.Id, Known<MissionKind>(mission.Kind), ToRoute(mission.Points), mission.Radius / PlaceSteps,
                 (short)mission.Facing / AngleSteps, texts.TextOf(mission.Status), tasks);
         }
-        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
+        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
         {
             Operation = wire.Operation?.ToState(),
         };
@@ -381,7 +398,7 @@ internal static class WireForm
         WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? "", wire.ToSquad == 0 ? null : wire.ToSquad - 1),
         WireEventKind.Grenade => new GrenadeEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
-        WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps),
+        WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };

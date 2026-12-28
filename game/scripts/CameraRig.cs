@@ -101,6 +101,8 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     public bool IsBehind(Vector3 point) => _camera.IsPositionBehind(point);
     public Vector2 ToScreen(Vector3 point) => _camera.UnprojectPosition(point);
 
+    public (Vector3 From, Vector3 Direction) RayAt(Vector2 screen) => (_camera.ProjectRayOrigin(screen), _camera.ProjectRayNormal(screen));
+
     /// <summary>The ground under a screen position, or null when it points at the sky.</summary>
     public Vector3? GroundAt(Vector2 screen)
     {

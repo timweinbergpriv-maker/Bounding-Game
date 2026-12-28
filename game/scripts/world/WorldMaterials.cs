@@ -33,6 +33,9 @@ public static class WorldMaterials
         return material;
     }
 
+    /// <summary>Laid over a material: burnt patches, more of them the higher the damage from 0 to 1.</summary>
+    public static ShaderMaterial Scorch() => Load("scorch");
+
     public static ShaderMaterial Grass() => Load("grass");
 
     public static ShaderMaterial Water() => Load("water");

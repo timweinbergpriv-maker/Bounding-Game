@@ -28,6 +28,7 @@ public class SnapshotCodecTests
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
         Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1)],
+        Wrecks: [new WreckState(84, 82, WreckKind.House, 0.6f), new WreckState(86, 89, WreckKind.Cell, 1)],
         Missions:
         [
             new MissionState(2, MissionKind.HoldLine, [new Vector2(40.5f, 60), new Vector2(80, 62.25f), new Vector2(110, 90)], 0, 1.5f, "Linie steht",
@@ -44,7 +45,7 @@ public class SnapshotCodecTests
             new RadioEvent(3, "Feuerschutz steht.", 2),
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
-            new BlastEvent(new Vector3(131, 1.5f, 40.25f)),
+            new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
     {
@@ -59,7 +60,7 @@ public class SnapshotCodecTests
             Structures:
             [
                 new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, SquadType.Engineer, 0.6f, 2),
-                new StructureState(5, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0),
+                new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0, IsDamaged: true),
             ],
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
@@ -114,6 +115,7 @@ public class SnapshotCodecTests
         Assert.Equal(original.Suspicions, arrived.Suspicions);
         Assert.Equal(original.Smoke, arrived.Smoke);
         Assert.Equal(original.Works, arrived.Works);
+        Assert.Equal(original.Wrecks, arrived.Wrecks);
         Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
@@ -359,14 +361,14 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Missions", "Events", "Operation");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation");
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
@@ -381,7 +383,8 @@ public class SnapshotCodecTests
         AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
-        AssertFields<BlastEvent>(hint, "Position");
+        AssertFields<BlastEvent>(hint, "Position", "Explosive");
+        AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
@@ -389,6 +392,14 @@ public class SnapshotCodecTests
                 .Where(property => property.Name != "EqualityContract").Select(property => property.Name);
             Assert.True(expected.Order().SequenceEqual(actual.Order()), typeof(T).Name + hint);
         }
+    }
+
+    [Fact]
+    public void A_house_about_to_fall_does_not_fall_on_the_way()
+    {
+        var original = Colourful() with { Wrecks = [new WreckState(84, 82, WreckKind.House, 0.9999f)] };
+        var (wire, events, texts) = Wire(original);
+        Assert.InRange(WireForm.ToSnapshot(wire, events, texts).Wrecks[0].Damage, 0.9f, 0.9999f);
     }
 
     [Fact]
@@ -415,6 +426,8 @@ public class SnapshotCodecTests
     [InlineData(typeof(Deed))]
     [InlineData(typeof(Approach))]
     [InlineData(typeof(WorkKind))]
+    [InlineData(typeof(WreckKind))]
+    [InlineData(typeof(Explosive))]
     [InlineData(typeof(SiteKind))]
     [InlineData(typeof(StructureKind))]
     [InlineData(typeof(Ending))]

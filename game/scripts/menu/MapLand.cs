@@ -30,6 +30,8 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
     private ImageTexture? _water;
     private ImageTexture? _plants;
     private float _pixel = 1;
+    private Terrain[] _cover = [];
+    private readonly HashSet<(int X, int Z)> _ruins = [];
 
     public override void _Ready()
     {
@@ -52,6 +54,9 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         _mainContours = LineTrace.Join(mainContours);
         _roadEdges = TraceEdges(terrain => terrain == Terrain.Road);
         _banks = TraceEdges(terrain => terrain is Terrain.Water or Terrain.Shallows);
+        _cover = new Terrain[map.Width * map.Depth];
+        for (var z = 0; z < map.Depth; z++)
+            for (var x = 0; x < map.Width; x++) _cover[z * map.Width + x] = map[x, z];
         map.Changed += Renew;
     }
 
@@ -67,11 +72,28 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         QueueRedraw();
     }
 
-    private void Renew(int x, int z)
+    /// <summary>Shows the damage a player knows of: ruins as an outline, and no more trees, hedges and walls where they are gone.</summary>
+    public void Know(IEnumerable<WreckState> wrecks)
     {
+        foreach (var wreck in wrecks)
+        {
+            if (wreck.Kind == WreckKind.Cell) _cover[wreck.Z * map.Width + wreck.X] = Terrain.Grass;
+            else if (wreck.Damage >= 1) _ruins.Add((wreck.X, wreck.Z));
+        }
         _plants = null;
         QueueRedraw();
     }
+
+    private void Renew(int x, int z)
+    {
+        // Only explosions take these away, and the player hears of that through Know.
+        if (CoverAt(x, z) is Terrain.Tree or Terrain.Hedge or Terrain.LowWall) return;
+        _cover[z * map.Width + x] = map[x, z];
+        _plants = null;
+        QueueRedraw();
+    }
+
+    private Terrain CoverAt(int x, int z) => _cover[z * map.Width + x];
 
     public override void _Draw()
     {
@@ -88,7 +110,13 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         if (1 / _pixel < SmallScale) DrawTexture(_plants ??= DotPlants(), Vector2.Zero);
         else DrawPlants();
         if (!showsHouses) return;
-        foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+        foreach (var house in map.Buildings)
+        {
+            var place = new Rect2(house.X, house.Z, house.Width, house.Depth);
+            var isRuin = _ruins.Contains((house.X, house.Z));
+            DrawRect(place, isRuin ? new Color(ink, 0.2f) : ink);
+            if (isRuin) DrawRect(place, new Color(ink, 0.8f), filled: false, 1.4f * _pixel);
+        }
     }
 
     /// <summary>Drawn in pixels, because Godot blurs the edges of lines on a scaled canvas.</summary>
@@ -106,7 +134,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         {
             for (var x = 0; x < map.Width; x++)
             {
-                switch (map[x, z])
+                switch (CoverAt(x, z))
                 {
                     case Terrain.Tree:
                         DrawArc(new Vector2(x + 0.5f, z + 0.5f), 1.5f, 0, Mathf.Tau, 28, new Color(ink, 0.5f), 1.3f * _pixel, true);
@@ -130,7 +158,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         {
             for (var x = 0; x < map.Width; x++)
             {
-                var strength = map[x, z] switch
+                var strength = CoverAt(x, z) switch
                 {
                     Terrain.Tree => 0.6f,
                     Terrain.LowWall => 0.7f,
@@ -160,7 +188,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         var strokes = new List<Vector2>();
         for (var z = 0; z < map.Depth; z++)
             for (var x = z / 2 % 2 * 2; x < map.Width; x += 4)
-                if (z % 2 == 0 && map[x, z] == Terrain.Field) strokes.AddRange([new(x, z + 0.5f), new(x + 1.6f, z + 0.5f)]);
+                if (z % 2 == 0 && CoverAt(x, z) == Terrain.Field) strokes.AddRange([new(x, z + 0.5f), new(x + 1.6f, z + 0.5f)]);
         if (strokes.Count > 0) DrawMultiline([.. strokes], color, 1.2f * _pixel);
     }
 

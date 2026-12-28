@@ -63,6 +63,7 @@ public partial class TutorialTests
                 case "select_all": Select(Tutorial.Alfa, Tutorial.Bravo, Tutorial.Charlie); break;
                 case "group": View = View with { Groups = new() { [4] = View.Selected } }; break;
                 case "move" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
+                case "target": Point(Tutorial.Bravo, mark!.Value); break;
                 case "facing": Send(Tutorial.Alfa, new Order(new(60, 60), 1)); break;
                 case "formation":
                     Session.Send(new ConductCommand([Stage[Tutorial.Alfa].Id], Formation: Formation.Line));
@@ -111,6 +112,14 @@ public partial class TutorialTests
                 case "mission_attack" when turn == 1:
                     Session.Send(new SetMissionCommand([], 2, MissionKind.Attack, [mark!.Value]));
                     break;
+                case "house" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
+                case "grenade": Do(Tutorial.Alfa, Deed.Grenade, mark!.Value); break;
+                case "clear" when turn == 1: Do(Tutorial.Alfa, Deed.Storm, mark!.Value); break;
+                // Now and then the first squad does not get through. Then the second one goes.
+                case "clear" when turn == 121: Do(Tutorial.Bravo, Deed.Storm, mark!.Value); break;
+                case "dig" when turn == 1:
+                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
+                    break;
                 case "battle" when turn == 1:
                     Send(Tutorial.Charlie, new Order(PracticeGround.Hedge + new Vector2(6, -14)));
                     Send(Tutorial.Bravo, new Order(PracticeGround.Hedge));
@@ -126,6 +135,12 @@ public partial class TutorialTests
 
         private void Select(params string[] squads) => View = View with { Selected = [.. squads.Select(name => Stage[name].Id)] };
         private void Send(string squad, Order order) => Session.Send(new MoveCommand([Stage[squad].Id], order));
+        private void Point(string squad, Vector2 place)
+        {
+            var (map, now) = (Session.Map, Session.Current);
+            foreach (var command in TargetOrders.For(map, now, 0, [Stage[squad].Id], TargetOrders.At(map, now, place)!.Value, new Order(place))) Session.Send(command);
+        }
+
         private void Do(string squad, Deed deed, Vector2 target) => Session.Send(new ActCommand([Stage[squad].Id], deed, target));
     }
 

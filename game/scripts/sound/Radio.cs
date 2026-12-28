@@ -133,7 +133,7 @@ public partial class Radio(IGameSession session) : Node
         var miss = SimVector.Distance(sender.Position, to);
         if (isOwn || miss > NearMiss * 2) return;
         Hear(RadioVoices.Crack, miss, ImpactVolume, reach: 5);
-        var isHard = session.Map.TerrainAt(to) is Terrain.Building or Terrain.Window or Terrain.Door or Terrain.LowWall or Terrain.Road;
+        var isHard = session.Map.TerrainAt(to) is Terrain.Building or Terrain.Window or Terrain.Door or Terrain.Breach or Terrain.Rubble or Terrain.Stump or Terrain.LowWall or Terrain.Road;
         Hear(isHard ? RadioVoices.HitStone : RadioVoices.HitGround, miss, ImpactVolume, reach: 5);
     }
 

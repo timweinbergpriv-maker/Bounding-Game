@@ -395,6 +395,13 @@ public sealed class Squad
         }
     }
 
+    /// <summary>The house it was in or bound for is gone: whoever is left lies down in the rubble.</summary>
+    internal void LosesHouse()
+    {
+        if (HasDestination) Assign([.. Fit], OrderCentre, OrderFacing, Formation);
+        foreach (var soldier in Fit) soldier.Reconsider();
+    }
+
     /// <summary>The places of a house in the order in which they are manned. The first ones look the ordered way.</summary>
     private List<(Vector2 Place, float Facing, bool IsFront)> HousePosts(Building house, Vector2 centre, float facing)
     {

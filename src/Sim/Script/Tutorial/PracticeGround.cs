@@ -14,6 +14,9 @@ internal static class PracticeGround
     /// <summary>The low wall in front of the start.</summary>
     public static readonly Vector2 Wall = new(45, 66);
 
+    /// <summary>The same wall on the other side of the road.</summary>
+    public static readonly Vector2 SouthWall = new(47.5f, 80.5f);
+
     /// <summary>Behind the hedge, half way to the farm.</summary>
     public static readonly Vector2 Hedge = new(73, 84);
 
