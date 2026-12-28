@@ -17,6 +17,8 @@ internal sealed class Perception(World world)
     private const float SecondsBetweenCalls = 5;
     private const float FaintestSight = 0.05f;
     private const float SecondsBetweenShouts = 6;
+    private const float SecondsBetweenReports = 45;
+    private const float SecondsBetweenDirections = 15;
 
     private static readonly PerceptionValues Rules = Balance.Default.Perception;
     private static readonly TrackingValues Tracking = Balance.Default.Tracking;
@@ -27,6 +29,7 @@ internal sealed class Perception(World world)
     private readonly Queue<(int Tick, Soldier Caller, Contact Contact)> _radio = new();
     private readonly HashSet<(int Squad, int Target)> _shouted = [];
     private readonly Dictionary<int, int> _lastShout = [];
+    private readonly Dictionary<int, (int Tick, string Text)> _lastReport = [];
 
     public void Update()
     {
@@ -186,7 +189,21 @@ internal sealed class Perception(World world)
         if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
         _lastShout[caller.Squad.Id] = world.Tick;
         world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
-        world.Report(caller.Squad, contact.Kind == ContactKind.MachineGun ? "Feindliches MG." : "Feindkontakt.");
+        ReportContact(caller, contact);
+    }
+
+    /// <summary>
+    /// Over the radio only what is new counts: the first contact in a while, one from another
+    /// direction or a machine gun, and not what a neighbour has just said.
+    /// </summary>
+    private void ReportContact(Soldier caller, Contact contact)
+    {
+        var text = (contact.Kind == ContactKind.MachineGun ? "Feindliches MG. " : "Feindkontakt. ")
+            + Compass.NameOf(contact.Position - caller.Position) + ".";
+        var squad = caller.Squad.Id;
+        if (_lastReport.TryGetValue(squad, out var last) && world.Tick - last.Tick < World.Ticks(SecondsBetweenReports)
+            && (last.Text == text || contact.Kind != ContactKind.MachineGun && world.Tick - last.Tick < World.Ticks(SecondsBetweenDirections))) return;
+        if (world.ReportOnce(caller.Squad, text)) _lastReport[squad] = (world.Tick, text);
     }
 
     /// <summary>Passes a contact on: by voice, by hand signal and, for leaders, by radio.</summary>

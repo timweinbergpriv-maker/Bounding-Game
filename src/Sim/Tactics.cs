@@ -36,6 +36,8 @@ internal sealed class Tactics(World world, Squad squad)
     private const float MissionRadius = 30;
     private const float PartnerRange = 80;
     private const float FallBackMetres = 40;
+    private const float SecondsOfSameHit = 15;
+    private const float SecondsBetweenDistress = 45;
     private const int ThreatsPlannedFor = 4;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
@@ -63,6 +65,11 @@ internal sealed class Tactics(World world, Squad squad)
     private bool _hasConfirmed;
     private bool _isUrgent;
     private bool _isWithoutLeader;
+    private bool _isUnderWay;
+    private bool _isLowOnAmmunition;
+    private bool _hasReportedSeveral;
+    private int _lastWounded = -100000;
+    private int _lastDistress = -100000;
 
     public Drill Drill { get; private set; }
 
@@ -109,6 +116,7 @@ internal sealed class Tactics(World world, Squad squad)
         Report = null;
         _hasGivenUp = false;
         _noFlankUntil = 0;
+        _isUnderWay = false;
         Enter(Drill.March);
         foreach (var member in squad.Members) member.Duty = null;
     }
@@ -140,7 +148,8 @@ internal sealed class Tactics(World world, Squad squad)
 
         var threats = Certain(leader);
         if (threats.Count > 0) _lastContact = world.Tick;
-        ConfirmSupport(leader);
+        ConfirmSupport();
+        ReportState(threats);
         Rally(leader);
         _casualties.Care(threats, Freedom);
         TakeOverMachineGun(threats);
@@ -221,30 +230,55 @@ internal sealed class Tactics(World world, Squad squad)
             man.Duty = new SuppressDuty(world, man, target);
             man.Reconsider();
         }
-        if (shooters.Count == 0) Refuse("Kein Schussfeld!", "Kein Schussfeld.");
+        if (shooters.Count == 0) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+        else world.Acknowledge(squad, "Verstanden.");
     }
 
     public void LaySmoke(Vector2 target)
     {
-        if (!_casualties.LaySmoke(target, target, isDirect: true))
-        {
-            if (squad.Fit.Any(m => m.SmokeGrenades > 0)) Refuse("Rauch: zu weit!", "Rauch nicht möglich, zu weit.");
-            else Refuse("Kein Rauch mehr!", "Kein Rauch mehr.");
-        }
+        if (_casualties.LaySmoke(target, target, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
+        else world.Report(squad, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.");
     }
 
     public void Recover()
     {
         if (squad.Leader is not { } leader) return;
         var threats = Certain(leader);
-        if (!_casualties.Care(threats, Freedom, isDirect: true)) Refuse("Niemand zu bergen!", "Niemand zu bergen.");
+        if (_casualties.Care(threats, Freedom, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
+        else world.Report(squad, "Niemand zu bergen.");
     }
 
-    /// <summary>Tells the men and the player why an order cannot be carried out.</summary>
-    private void Refuse(string shout, string report)
+    /// <summary>One man at a time is reported by himself, but after the second it is simply several.</summary>
+    public void ReportWounded()
     {
-        if (squad.Leader is { } leader) world.Say(leader, shout);
-        world.Report(squad, report);
+        var isAnother = world.Tick - _lastWounded < World.Ticks(SecondsOfSameHit);
+        if (!isAnother) world.Report(squad, "Ein Mann verwundet.");
+        else if (!_hasReportedSeveral) world.Report(squad, "Mehrere Verwundete.");
+        _hasReportedSeveral = isAnother;
+        _lastWounded = world.Tick;
+    }
+
+    /// <summary>What the leader tells about the state of his squad without being asked.</summary>
+    private void ReportState(List<Contact> threats)
+    {
+        var fit = squad.Fit.ToList();
+        var isPinned = fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count;
+        if ((isPinned || (threats.Count == 0 && squad.IsUnderFire(2)))
+            && world.Tick - _lastDistress > World.Ticks(SecondsBetweenDistress))
+        {
+            _lastDistress = world.Tick;
+            world.Report(squad, isPinned ? "Liegen fest." : "Stehen unter Feuer.");
+        }
+
+        var isLow = fit.Sum(m => m.Weapon.SpareMagazines) < fit.Count;
+        if (isLow && !_isLowOnAmmunition) world.Report(squad, "Munition knapp.");
+        _isLowOnAmmunition = isLow;
+
+        if (Drill != Drill.March || !squad.HasDestination || _hasGivenUp) return;
+        var isUnderWay = fit.Any(HasWayToGo);
+        if (_isUnderWay && !isUnderWay)
+            world.Report(squad, threats.Count > 0 || squad.IsInCombat ? "Stellung erreicht." : "Stellung erreicht. Kein Feind in Sicht.");
+        _isUnderWay = isUnderWay;
     }
 
     /// <summary>The enemies the leader knows well enough to plan against.</summary>
@@ -281,6 +315,8 @@ internal sealed class Tactics(World world, Squad squad)
                 ShareAmmunition(fit);
                 squad.ForgetFight();
                 Resume();
+                var next = fit.Any(HasWayToGo) ? "Rücken vor." : "Halten Stellung.";
+                world.Report(squad, hasContact ? next : "Kein Feind in Sicht. " + next);
                 return;
             case Drill.Support when _supported is { } supported:
                 if (supported.Leader is null || supported.Tactics.Drill is not (Drill.Flank or Drill.Assault)) Resume();
@@ -430,8 +466,8 @@ internal sealed class Tactics(World world, Squad squad)
         _goFrom = world.Tick + World.Ticks(helpers.Count > 0 ? Balance.Default.Perception.RadioSeconds : 1);
         squad.Assign(movers, route[^1], Formations.Facing(_objective - route[^1]), Formation.Line);
         squad.NoteWay([squad.Centre, .. route]);
-        world.Say(squad.Leader!, helpers.Count > 0 ? "Wir umgehen, gebt Feuerschutz!" : "Zweiter Halbtrupp umgeht!");
         if (helpers.Count > 0) world.Report(squad, "Umgehen jetzt, erbitten Feuerschutz.");
+        else world.Say(squad.Leader!, "Zweiter Halbtrupp umgeht!");
         return true;
     }
 
@@ -443,12 +479,11 @@ internal sealed class Tactics(World world, Squad squad)
         _supported = other;
     }
 
-    private void ConfirmSupport(Soldier leader)
+    private void ConfirmSupport()
     {
         if (_supported is null || _hasConfirmed || DrillSeconds < Balance.Default.Perception.RadioSeconds) return;
         _hasConfirmed = true;
-        world.Say(leader, "Feuerschutz steht!");
-        world.Report(squad, "Feuerschutz steht.");
+        world.ReportOnce(squad, "Feuerschutz steht.");
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
