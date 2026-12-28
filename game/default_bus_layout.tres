@@ -39,7 +39,7 @@ sidechain = &"CloseShots"
 
 [sub_resource type="AudioEffectCompressor" id="radio_gain"]
 resource_name = "Shots around the sender push his voice down"
-threshold = -14.0
+threshold = -9.0
 gain = 4.0
 attack_us = 1500.0
 release_ms = 180.0
