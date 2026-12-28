@@ -29,6 +29,7 @@ public enum SignContent
     Rifle,
     MachineGun,
     Bandage,
+    AntiTank,
 }
 
 /// <summary>
@@ -48,6 +49,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
     private static readonly Vector2[][] EngineerLines = [[new(-40, 18), new(-40, -17), new(40, -17), new(40, 18)], [new(0, -17), new(0, 10)]];
     private static readonly Vector2[][] RifleLines = [[new(0, -40), new(0, 40)], [new(-15, -25), new(0, -40), new(15, -25)]];
     private static readonly Vector2[][] MachineGunLines = [.. RifleLines, [new(-20, 40), new(20, 40)], [new(-15, 0), new(15, 0)]];
+    private static readonly Vector2[][] LauncherLines = [[new(-18, 34), new(0, -34), new(18, 34)]];
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
@@ -59,13 +61,14 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
 
     /// <summary>A single man of an own squad.</summary>
     public static TacticalSign OfMan(in SoldierState man, SquadType type) => new(true, SignFrame.Man,
-        man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
+        man.Gear == GearType.Launcher ? SignContent.AntiTank : man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
 
     private static SignContent ContentOf(SquadType type) => type switch
     {
         SquadType.MachineGun => SignContent.MachineGun,
         SquadType.Engineer => SignContent.Engineer,
         SquadType.Medic => SignContent.Medic,
+        SquadType.AntiTank => SignContent.AntiTank,
         _ => SignContent.Infantry,
     };
 
@@ -132,6 +135,14 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     break;
                 case SignContent.MachineGun:
                     Lines(MachineGunLines);
+                    break;
+                case SignContent.AntiTank when sign.Frame == SignFrame.Man:
+                    Lines(LauncherLines);
+                    break;
+                case SignContent.AntiTank:
+                    // From the lower corners to the middle of the upper edge. In a diamond the lines end on its lower sides.
+                    var (foot, low, top) = sign.IsOwn ? (75, 50, -50) : (36, 36, -72);
+                    Lines([[new(-foot, low), new(0, top), new(foot, low)]]);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);

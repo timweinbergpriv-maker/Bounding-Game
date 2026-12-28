@@ -74,12 +74,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 
 /// <summary>
 /// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that
-/// explosions have brought down from one that is still going up. What it is training, how far
-/// that is and how many more squads wait behind it is only told to its owner.
+/// explosions have brought down from one that is still going up. Which squads it has been asked
+/// for and how far the first of them is, is only told to its owner.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadType? Training, float Trained, int Waiting, bool IsDamaged = false);
+    SquadQueue Queue, float Trained, bool IsDamaged = false);
 
 /// <summary>
 /// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is

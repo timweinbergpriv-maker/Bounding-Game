@@ -16,7 +16,6 @@ public partial class OperationPanel : VBoxContainer
     private const int SmallText = 12;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
-    private static readonly SquadType[] Recruits = [SquadType.Rifle, SquadType.MachineGun, SquadType.Engineer, SquadType.Medic];
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation];
 
     private readonly IGameSession _session;
@@ -54,11 +53,10 @@ public partial class OperationPanel : VBoxContainer
         AddChild(_recruitList);
         AddChild(_buildList);
 
-        foreach (var type in Recruits)
+        foreach (var (type, values) in Rules.Squads.OrderBy(pair => pair.Key))
         {
-            var values = Rules.Squads[type];
             var row = new PanelRow(ArmyView.TypeName(type), () => Recruit(type)).Explain(
-                $"Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“.");
+                $"{OperationText.HelpOf(type)} Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“.");
             _recruits[type] = row;
             _recruitList.AddChild(row);
         }
@@ -113,15 +111,18 @@ public partial class OperationPanel : VBoxContainer
                 row.Show(values.Cost, $"{OperationText.NameOf(values.From)} fehlt", isEnabled: false);
                 continue;
             }
-            var ordered = from.Sum(Ordered);
-            var next = from.Where(structure => structure.Training == type).OrderByDescending(structure => structure.Trained).FirstOrDefault();
-            var isWaiting = ordered > 0 && (!operation.IsBaseLinked || next.Trained >= 1);
+            var ordered = from.Sum(structure => structure.Queue.CountOf(type));
+            var next = from.Where(structure => structure.Queue.First == type).OrderByDescending(structure => structure.Trained).FirstOrDefault();
+            // In a building that gets several kinds ready, others may be in front.
+            var isNext = next.Queue.Count > 0;
+            var isWaiting = ordered > 0 && (!operation.IsBaseLinked || isNext && next.Trained >= 1);
             var state = ordered == 0 ? ""
                 : !operation.IsBaseLinked ? "Straße gesperrt"
+                : !isNext ? "wartet"
                 : next.Trained >= 1 ? "Mannstärke voll"
                 : $"noch {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s";
             row.Show(values.Cost, ordered > 1 ? $"{ordered} bestellt, {state}" : state,
-                operation.Supply >= values.Cost && from.Any(structure => Ordered(structure) < Rules.QueueLength), isWaiting);
+                operation.Supply >= values.Cost && from.Any(structure => structure.Queue.Count < Rules.QueueLength), isWaiting);
             if (ordered > 0) onTheWay.Add($"{ArmyView.TypeName(type)}: {state}");
             isAnyWaiting |= isWaiting;
         }
@@ -143,8 +144,6 @@ public partial class OperationPanel : VBoxContainer
         // An open list says the same beside its lines.
         _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
     }
-
-    private static int Ordered(StructureState structure) => structure.Training is null ? 0 : 1 + structure.Waiting;
 
     private bool HasEngineers()
     {
@@ -176,7 +175,7 @@ public partial class OperationPanel : VBoxContainer
         if (_session.Current.Operation is not { } operation) return;
         var from = operation.Structures
             .Where(structure => structure.Player == _session.Player && structure.Kind == Rules.Squads[type].From && Serves(structure))
-            .OrderBy(Ordered).ThenBy(structure => structure.Id).ToList();
+            .OrderBy(structure => structure.Queue.Count).ThenBy(structure => structure.Id).ToList();
         if (from.Count > 0) Send(new RecruitCommand(from[0].Id, type));
         if (!Input.IsKeyPressed(Key.Shift)) Toggle(_recruitList);
     }

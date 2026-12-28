@@ -123,7 +123,7 @@ public partial class TutorialTests
                     break;
                 case "op_take" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
                 case "op_recruit" when turn % 5 == 0:
-                    if (Session.Current.Operation!.Structures.FirstOrDefault(house => house is { Kind: StructureKind.Barracks, Built: >= 1, Training: null }) is { Built: >= 1 } barracks)
+                    if (Session.Current.Operation!.Structures.FirstOrDefault(house => house is { Kind: StructureKind.Barracks, Built: >= 1, Queue.Count: 0 }) is { Built: >= 1 } barracks)
                         Session.Send(new RecruitCommand(barracks.Id, SquadType.Rifle));
                     break;
                 case "op_road" when turn % 30 == 10:

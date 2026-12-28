@@ -23,6 +23,7 @@ public partial class SoldierView : Node3D
     private const float ReadySeconds = 5;
 
     private static readonly Mesh MedicBag = CreateMedicBag();
+    private static readonly Mesh Launcher = CreateLauncher();
 
     private readonly SoldierRig _rig;
     private readonly int _number;
@@ -74,13 +75,17 @@ public partial class SoldierView : Node3D
     /// <summary>The weapon this figure was built with.</summary>
     public WeaponType Weapon { get; }
 
-    public SoldierView(int number, bool isMedic, WeaponType weapon, Material uniform, Material ring, Material selected)
+    /// <summary>What it carries on its back.</summary>
+    public GearType Gear { get; }
+
+    public SoldierView(int number, bool isMedic, WeaponType weapon, GearType gear, Material uniform, Material ring, Material selected)
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
-        Weapon = weapon;
+        (Weapon, Gear) = (weapon, gear);
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
         if (isMedic) _rig.Wear(MedicBag);
+        if (gear == GearType.Launcher) _rig.Wear(Launcher);
         AddChild(_rig);
         _ring = new MeshInstance3D
         {
@@ -306,6 +311,18 @@ public partial class SoldierView : Node3D
         { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
         _ => ("", Colors.White),
     };
+
+    /// <summary>A long tube slung across the back, with a rocket sticking out at the front.</summary>
+    private static ArrayMesh CreateLauncher()
+    {
+        var sketch = new MeshSketch { Paint = new Color("4b5236") };
+        Vector3 low = new(0.26f, -0.3f, -0.27f), high = new(-0.24f, 0.55f, -0.27f);
+        var way = (high - low).Normalized();
+        sketch.Tube([low - way * 0.06f, low, low + way * 0.02f, high], [0.065f, 0.065f, 0.045f, 0.045f], 10);
+        sketch.Paint = new Color("6d6a3f");
+        sketch.Tube([high, high + way * 0.06f, high + way * 0.17f, high + way * 0.27f], [0.03f, 0.062f, 0.058f, 0.012f], 10);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
 
     /// <summary>A white bag on the back tells the medic from the others.</summary>
     private static ArrayMesh CreateMedicBag()

@@ -103,7 +103,7 @@ internal abstract class DrawnMission(World world, int player, int key)
     /// <summary>How far a place is from what was marked.</summary>
     protected abstract float DistanceTo(Vector2 place);
 
-    protected static bool IsFighter(Assignment assignment) => assignment.Squad.Type != SquadType.Medic;
+    protected static bool IsFighter(Assignment assignment) => assignment.Squad.Type.IsFighting();
 
     public void Shape(Vector2[] points, float radius, float? facing)
     {
@@ -304,7 +304,7 @@ internal abstract class DrawnMission(World world, int player, int key)
         Vector2.Clamp(place, new Vector2(2, 2), new Vector2(world.Map.Width - 2, world.Map.Depth - 2));
 
     /// <summary>
-    /// The medics wait at a place behind the others. They go to the wounded from there on their
+    /// The medics, and whoever else does not fight, wait at a place behind the others. They go to the wounded from there on their
     /// own, so they are only sent on when the place has moved a good way.
     /// </summary>
     protected void PlaceAid(Vector2 place, float facing)
@@ -312,7 +312,7 @@ internal abstract class DrawnMission(World world, int player, int key)
         foreach (var assignment in _assignments)
         {
             if (IsFighter(assignment)) continue;
-            assignment.Role = MissionRole.Aid;
+            assignment.Role = assignment.Squad.Type.Part() == SquadPart.Aid ? MissionRole.Aid : MissionRole.Reserve;
             Send(assignment, place, facing, Formation.Wedge, tolerance: 15);
         }
     }
@@ -332,7 +332,7 @@ internal abstract class DrawnMission(World world, int player, int key)
 
         var have = _assignments.Count(assignment => IsFighter(assignment) && IsEffective(assignment.Squad));
         var missing = WantedFighters - have;
-        var fighters = free.Where(squad => squad.Type != SquadType.Medic).ToList();
+        var fighters = free.Where(squad => squad.Type.IsFighting()).ToList();
         var picked = fighters.TakeWhile((squad, index) => index < missing || DistanceTo(CentreOf(squad)) < NearRange).ToList();
         // A machine gun is worth more to any mission than one more squad of rifles.
         var hasGun = _assignments.Any(assignment => assignment.Squad.Type == SquadType.MachineGun) || picked.Any(squad => squad.Type == SquadType.MachineGun);
@@ -340,7 +340,7 @@ internal abstract class DrawnMission(World world, int player, int key)
 
         // Medics close by come along, and one squad of them is called for anything that takes more than one squad.
         var medics = free.Where(squad => squad.Type == SquadType.Medic).ToList();
-        var hasMedics = _assignments.Any(assignment => !IsFighter(assignment));
+        var hasMedics = _assignments.Any(assignment => assignment.Squad.Type == SquadType.Medic);
         picked.AddRange(medics.TakeWhile((squad, index) =>
             DistanceTo(CentreOf(squad)) < NearRange || (index == 0 && !hasMedics && have + picked.Count >= 2)));
         foreach (var squad in picked) Add(squad);
