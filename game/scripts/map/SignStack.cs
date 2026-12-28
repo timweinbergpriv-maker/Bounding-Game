@@ -16,6 +16,10 @@ public sealed class SignStack
     /// <summary>Where a squad's sign wants to be and where it is just now, seen from its usual place.</summary>
     private readonly Dictionary<int, (Vector2 Wanted, Vector2 Now)> _shifts = [];
     private readonly List<(int SquadId, Rect2 Area)> _own = [];
+    private readonly List<Rect2> _taken = [];
+
+    /// <summary>What the signs covered when they were last drawn, with the names beside them.</summary>
+    public IReadOnlyList<Rect2> Areas => _taken;
 
     /// <summary>The own squad whose sign is at that place on the screen.</summary>
     public int? SquadAt(Vector2 screen)
@@ -30,7 +34,7 @@ public sealed class SignStack
         bool isOnPaper, float seconds, bool hasAllNotes = true)
     {
         _own.Clear();
-        var taken = new List<Rect2>();
+        _taken.Clear();
         // Places beside the camera lie so far outside that they could not even be drawn.
         var picture = canvas.GetViewportRect().Grow(100);
         // Own signs come first and keep their place, enemies make room.
@@ -43,8 +47,8 @@ public sealed class SignStack
             var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: NoteSize).X : 0);
             var usual = isOnPaper ? foot : foot + Vector2.Up * bounds.End.Y;
             var known = placed.SquadId is { } squad && _shifts.TryGetValue(squad, out var last) ? last : ((Vector2 Wanted, Vector2 Now)?)null;
-            var wanted = FreePlace(new Rect2(usual + bounds.Position, room), taken, known?.Wanted);
-            taken.Add(new Rect2(usual + bounds.Position + wanted, room));
+            var wanted = FreePlace(new Rect2(usual + bounds.Position, room), _taken, known?.Wanted);
+            _taken.Add(new Rect2(usual + bounds.Position + wanted, room));
 
             var shift = known is { } before ? before.Now.Lerp(wanted, 1 - Mathf.Exp(-10 * seconds)) : wanted;
             if (placed.SquadId is { } moving) _shifts[moving] = (wanted, shift);
@@ -58,7 +62,7 @@ public sealed class SignStack
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
             placed.Sign.Draw(canvas, middle, size, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
             if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(3)));
-            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -size / 2), isOnPaper, hasAllNotes || isSelected);
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -size / 2), isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
         }
     }
 
