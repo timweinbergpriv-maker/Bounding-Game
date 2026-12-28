@@ -222,7 +222,7 @@ public class HouseTests
             if (attackers.Tactics.Report is { } report) reports.Add(report);
         });
         Assert.Equal(8, Fit(simulation, 0));
-        Assert.True(reports.Contains("Haus nicht genommen: kommen nicht hinein"), $"The squad reported: {string.Join(" / ", reports)}");
+        Assert.True(reports.Contains("Haus nicht genommen: niemand kam bis an die Tür"), $"The squad reported: {string.Join(" / ", reports)}");
         Assert.DoesNotContain(reports, report => report.Contains("Ausfälle"));
     }
 

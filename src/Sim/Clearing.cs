@@ -23,6 +23,10 @@ internal sealed class Clearing(World world, Squad squad)
     private const float LongestEntrySeconds = 40;
     private const float QuietSeconds = 2;
     private const int LossesToGiveUp = 2;
+    private const float BesideDoorMetres = 2.5f;
+
+    /// <summary>The stack reaches this far back from the door.</summary>
+    private const float StackMetres = 7;
 
     private enum Phase : byte
     {
@@ -79,7 +83,9 @@ internal sealed class Clearing(World world, Squad squad)
         // Two men down stop a team of four; a whole squad takes one more before it gives up.
         var losses = _team.Count - able.Count;
         if (losses >= Math.Min(LossesToGiveUp, _team.Count) && losses * 3 > _team.Count) return Fail("zu viele Ausfälle");
-        var atDoor = able.Where(m => m.OrderedPlace is null || Vector2.Distance(m.Position, Centre(_door)) < 2.5f)
+        // At the door is who stands beside it, and who has reached his place in the stack behind it.
+        // A man who found no way and stopped far off is not.
+        var atDoor = able.Where(m => Vector2.Distance(m.Position, Centre(_door)) < (m.OrderedPlace is null ? StackMetres : BesideDoorMetres))
             .OrderBy(m => Vector2.Distance(m.Position, Centre(_door))).ToList();
 
         switch (_phase)
