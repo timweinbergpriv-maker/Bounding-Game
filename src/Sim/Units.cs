@@ -316,7 +316,7 @@ public sealed class Squad
         var right = Formations.Right(facing);
         var slots = Formations.Slots(formation, men.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
         foreach (var (soldier, slot) in men.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).Zip(slots))
-            soldier.Receive(slot, facing);
+            soldier.Receive(_world.Places.KeepAshore(slot, centre), facing);
     }
 
     internal void NoteWay(List<Vector2> way) => Way ??= way;

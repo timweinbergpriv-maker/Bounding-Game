@@ -24,8 +24,8 @@ public class MapGeneratorTests
                 }
             }
         }
-        codes.Add("gen2-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
-        codes.Add("gen2-800-steep-3.4.4-3.5-30.large-medium-much-8");
+        codes.Add("gen3-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
+        codes.Add("gen3-800-steep-3.4.4-3.5-30.large-medium-much-8");
         return codes;
     }
 
@@ -81,15 +81,29 @@ public class MapGeneratorTests
         Assert.All(roads.Links.SelectMany(link => link.Course), place => Assert.Equal(Terrain.Road, map.TerrainAt(place)));
     }
 
+    [Theory]
+    [MemberData(nameof(Codes))]
+    public void Rivers_are_crossed_on_bridges_only_and_nothing_is_cut_off(string code)
+    {
+        var (map, settings) = (Make(code), MapSettings.FromCode(code)!);
+
+        // At least two each, since a single way over would decide the match.
+        Assert.True(map.Bridges.Count >= settings.Rivers * 2, $"{map.Bridges.Count} bridges over {settings.Rivers} rivers.");
+        if (settings.Streams == 0) Assert.Equal(0, Count(map, Terrain.Shallows));
+        var centre = map.CellOf(map.CapturePoints[0]);
+        var land = Enumerable.Range(0, map.Width * map.Depth).Where(cell => map.IsPassable(cell % map.Width, cell / map.Width)).ToList();
+        Assert.True(land.Count(cell => !map.AreConnected(centre, cell)) < land.Count / 100);
+    }
+
     [Fact]
     public void A_code_gives_exactly_the_same_map_everywhere()
     {
-        Assert.Equal(Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
-        Assert.NotEqual(Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
+        Assert.Equal(Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.NotEqual(Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
 
         // Players of different versions and computers rely on this number. When the generator is changed
         // on purpose, raise the version in MapSettings and put the new number here.
-        Assert.Equal(13201756319350112115UL, Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.Equal(14275802407213977455UL, Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
     }
 
     [Fact]
@@ -101,7 +115,6 @@ public class MapGeneratorTests
 
         Assert.Equal(0, Count(few, Terrain.Water) + Count(few, Terrain.Shallows));
         Assert.True(Count(many, Terrain.Water) > 1000);
-        Assert.True(Count(many, Terrain.Shallows) > 0);
         Assert.True(many.Bridges.Count > 1);
         Assert.True(many.Buildings.Count > 2 * few.Buildings.Count);
         Assert.Equal(0, Count(few, Terrain.Field));
@@ -117,10 +130,10 @@ public class MapGeneratorTests
         Assert.Equal(settings, MapSettings.FromCode(settings.ToCode()));
         Assert.True(settings.ToCode().Length <= 64, "The host announces the map in a field of 64 characters.");
 
-        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen2-500-flat-0.1.4-0.1-8.medium-much-much-1",
-            "gen2-400-1-0.1.4-0.1-8.medium-much-much-1", "gen2-400-flat-0.1-0.1-8.medium-much-much-1", "gen2-400-flat-0.1.4-0.1-8.medium-much-much--1",
-            "gen2-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen2-400-flat-0.0.0-0.1-8.medium-much-much-1",
-            "gen2-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen2-400-flat-0.1.4-0.1-999.medium-much-much-1"])
+        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen3-500-flat-0.1.4-0.1-8.medium-much-much-1",
+            "gen3-400-1-0.1.4-0.1-8.medium-much-much-1", "gen3-400-flat-0.1-0.1-8.medium-much-much-1", "gen3-400-flat-0.1.4-0.1-8.medium-much-much--1",
+            "gen3-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen3-400-flat-0.0.0-0.1-8.medium-much-much-1",
+            "gen3-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen3-400-flat-0.1.4-0.1-999.medium-much-much-1"])
             Assert.Null(MapSettings.FromCode(code));
     }
 
@@ -153,7 +166,7 @@ public class MapGeneratorTests
     [Fact]
     public void An_army_crosses_the_river()
     {
-        var map = Make("gen2-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var map = Make("gen3-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var simulation = new Simulation(map, 1);
         Armies.Deploy(simulation);
         var target = Armies.Start(map, 1) - new Vector2(20, 0);
@@ -168,6 +181,25 @@ public class MapGeneratorTests
         Assert.All(simulation.Soldiers, soldier => Assert.True(map.IsPassable(soldier.Position)));
         var arrived = simulation.Soldiers.Count(soldier => squads.Contains(soldier.Squad.Id) && Vector2.Distance(soldier.Position, soldier.Destination) < 1);
         Assert.Equal(simulation.Soldiers.Count / 2, arrived);
+    }
+
+    [Fact]
+    public void A_squad_sent_to_the_river_gathers_on_one_bank()
+    {
+        var map = Make("gen3-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var water = Enumerable.Range(0, map.Width * map.Depth).Select(map.Centre)
+            .Where(place => map.TerrainAt(place) == Terrain.Water && place is { X: > 20, Y: > 20 } && place.X < map.Width - 20 && place.Y < map.Depth - 20)
+            .Where(place => map.Bridges.All(bridge => Vector2.Distance(bridge.Centre, place) > 30)).ToList();
+        foreach (var goal in (Vector2[])[water[0], water[water.Count / 2], water[^1]])
+        {
+            var simulation = new Simulation(map, 1);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, Armies.Start(map, 0), 0);
+            simulation.Submit(0, new MoveCommand([squad.Id], new Order(goal, 0, Formation.Line, Approach.Fast)));
+            for (var tick = 0; tick < 150 * Simulation.TicksPerSecond; tick++) simulation.Step();
+
+            Assert.All(squad.Members, man => Assert.True(Vector2.Distance(man.Position, goal) < 25, $"{man.Position} instead of {goal}"));
+            Assert.All(squad.Members, man => Assert.True(map.AreOnOneSide(map.CellOf(squad.Members[0].Position), map.CellOf(man.Position)), $"{goal}"));
+        }
     }
 
     private static int Count(GameMap map, Terrain terrain) =>

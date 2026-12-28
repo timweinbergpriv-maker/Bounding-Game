@@ -12,10 +12,10 @@ public enum Terrain : byte
     Tree,
     Building,
 
-    /// <summary>Too deep to wade.</summary>
+    /// <summary>A river, too deep to wade: only a bridge leads across.</summary>
     Water,
 
-    /// <summary>A stream or a ford: slow going, and no cover at all.</summary>
+    /// <summary>A stream: slow going, and no cover at all.</summary>
     Shallows,
 }
 
@@ -51,6 +51,7 @@ public sealed class GameMap
     private readonly float[] _obstacleHeights;
     private readonly float[] _tops;
     [NotSaved] private int[]? _regions;
+    [NotSaved] private int[]? _sides;
 
     public GameMap(int width, int depth)
     {
@@ -107,7 +108,7 @@ public sealed class GameMap
         _terrain[Index(x, z)] = terrain;
         _obstacleHeights[Index(x, z)] = height;
         MeasureTop(x, z);
-        _regions = null;
+        _regions = _sides = null;
         Changed?.Invoke(x, z);
     }
 
@@ -158,14 +159,26 @@ public sealed class GameMap
         return regions[cellA] != 0 && regions[cellA] == regions[cellB];
     }
 
-    private int[] BuildRegions()
+    /// <summary>
+    /// True when a soldier can walk from one cell to the other without crossing a bridge. What lies
+    /// just across a river is near as the crow flies, but a long way off. A bridge belongs to both sides.
+    /// </summary>
+    public bool AreOnOneSide(int cellA, int cellB)
+    {
+        if (!AreConnected(cellA, cellB)) return false;
+        if (Bridges.Count == 0) return true;
+        var sides = _sides ??= BuildRegions(withBridges: false);
+        return sides[cellA] == sides[cellB] || sides[cellA] == 0 || sides[cellB] == 0;
+    }
+
+    private int[] BuildRegions(bool withBridges = true)
     {
         var regions = new int[_terrain.Length];
         var open = new Queue<int>();
         var next = 0;
         for (var start = 0; start < regions.Length; start++)
         {
-            if (regions[start] != 0 || !Values(_terrain[start]).Passable) continue;
+            if (regions[start] != 0 || !IsOpen(start % Width, start / Width)) continue;
             regions[start] = ++next;
             open.Enqueue(start);
             while (open.TryDequeue(out var cell))
@@ -179,9 +192,12 @@ public sealed class GameMap
         }
         return regions;
 
+        bool IsOpen(int x, int z) => IsPassable(x, z) && (withBridges || !Bridges.Exists(bridge =>
+            x >= bridge.X && z >= bridge.Z && x < bridge.X + bridge.Width && z < bridge.Z + bridge.Depth));
+
         void Visit(int x, int z)
         {
-            if (!IsPassable(x, z) || regions[Index(x, z)] != 0) return;
+            if (!IsOpen(x, z) || regions[Index(x, z)] != 0) return;
             regions[Index(x, z)] = next;
             open.Enqueue(Index(x, z));
         }
