@@ -53,7 +53,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
 
     private readonly WayPreview _preview = new(session.Map);
     private readonly Dictionary<(Command Command, int SquadId), SimVector[]?> _previews = [];
-    private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
+    private readonly SquadNames _callSigns = new(session);
 
     public List<PlanSketch> Sketch(bool all)
     {
@@ -65,6 +65,9 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         var centres = squads.ToDictionary(squad => squad.Id,
             squad => men[squad.Id].Aggregate(SimVector.Zero, (sum, man) => sum + man.Position) / men[squad.Id].Count());
 
+        var roles = session.Current.Missions
+            .SelectMany(mission => mission.Tasks.Select(task => (task.SquadId, Name: NameOf(mission.Kind, task.Role))))
+            .ToLookup(task => task.SquadId, task => task.Name);
         var waiting = WaitingOrders(squads, men, centres);
         var sketches = new List<PlanSketch>();
         foreach (var squad in squads)
@@ -74,7 +77,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             if (!all && !isSelected && orders.Count == 0) continue;
             var sketch = new PlanSketch(squad.Id, isSelected, orders.LastOrDefault(order => order.Target is not null)?.Facing ?? squad.Plan?.Facing ?? 0);
             // A waiting order ends the present plan, unless both can be done together.
-            if (orders.All(order => GoesAlong(order.Command))) AddPresent(sketch, squad, army.PlaceOf(squad.Id), sayWhenIdle: all);
+            if (orders.All(order => GoesAlong(order.Command))) AddPresent(sketch, squad, army.PlaceOf(squad.Id), roles[squad.Id].FirstOrDefault(), sayWhenIdle: all);
             foreach (var order in orders) AddWaiting(sketch, order, army.PlaceOf(squad.Id));
             sketches.Add(sketch);
         }
@@ -87,7 +90,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         return sketches;
     }
 
-    private void AddPresent(PlanSketch sketch, in SquadState squad, SimVector centre, bool sayWhenIdle)
+    private void AddPresent(PlanSketch sketch, in SquadState squad, SimVector centre, string? role, bool sayWhenIdle)
     {
         if (squad.Plan is not { } plan) return;
         var end = centre;
@@ -110,14 +113,30 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             var last = plan.Deed == Deed.Storm ? plan.Aim ?? end : end;
             if (SimVector.Distance(last, goal) > SamePlace) sketch.Lines.Add(new PlanLine([last, goal], PlanStroke.Later));
             if (sketch.Notes.All(note => SimVector.Distance(note.Place, goal) > SamePlace))
-                sketch.Notes.Add(new PlanNote(goal, Planning.NameOf(plan.Approach)));
+                sketch.Notes.Add(new PlanNote(goal, role ?? Planning.NameOf(plan.Approach)));
         }
         else if (sketch.Lines.Count > 0 && plan.Deed != Deed.BreakAway) sketch.Goal = end;
 
+        if (sketch.Notes.Count > 0) return;
+        if (role is not null) sketch.Notes.Add(new PlanNote(sketch.Goal ?? centre, role, IsBesideSquad: sketch.Goal is null));
         // What is wrong or special with a squad already stands on its sign.
-        if (sayWhenIdle && sketch.Lines.Count == 0 && sketch.Notes.Count == 0 && squad.Trouble is null && TacticsView.DrillName(squad.Drill) is null)
+        else if (sayWhenIdle && sketch.Lines.Count == 0 && squad.Trouble is null && TacticsView.DrillName(squad.Drill) is null)
             sketch.Notes.Add(new PlanNote(centre, "Hält die Stellung", IsBesideSquad: true));
     }
+
+    /// <summary>What a squad does for the mission it has taken on.</summary>
+    private static string NameOf(MissionKind mission, MissionRole role) => (mission, role) switch
+    {
+        (MissionKind.HoldLine, MissionRole.Hold) => "Hält die Linie",
+        (MissionKind.HoldLine, MissionRole.Reserve) => "Reserve hinter der Linie",
+        (MissionKind.SecureArea, MissionRole.Hold) => "Sichert den Bereich",
+        (MissionKind.SecureArea, MissionRole.Reserve) => "Reserve im Bereich",
+        (_, MissionRole.Support) => "Gibt Feuerschutz",
+        (_, MissionRole.Assault) => "Greift das Ziel an",
+        (_, MissionRole.Aid) => "Versorgt Verwundete",
+        (_, MissionRole.Hold) => "Hält die Stellung",
+        _ => "Reserve",
+    };
 
     private static void AddDeed(PlanSketch sketch, Deed deed, SimVector from, SimVector aim)
     {
@@ -185,7 +204,8 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
                 .Select(squad => (squad.Id, new WaitingOrder(command, squad.Centre, facing,
                     [.. Formations.Slots(order.Formation, squad.Size, squad.Centre, facing)])));
         }
-        SimVector? target = command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm } act ? act.Target : null;
+        SimVector? target = command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm } act ? act.Target
+            : command is BuildCommand build ? build.Position : null;
         return squads.Select(squad => (squad.Id, new WaitingOrder(command, target,
             target is { } place && place != squad.Centre ? Formations.Facing(place - squad.Centre) : presentFacing, [])));
     }

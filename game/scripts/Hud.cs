@@ -14,6 +14,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     private readonly VBoxContainer _squadList = new();
     private readonly Dictionary<int, SquadEntry> _squads = [];
+    private readonly SquadNames _names = new(session);
+    private OperationPanel? _operation;
+    private NewsLines? _news;
     private readonly Label _time = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Label _strength = MenuStyle.BattleText("", 16, MenuStyle.FaintLight);
     private readonly Label _framesPerSecond = MenuStyle.BattleText("", 13, new Color(MenuStyle.FaintLight, 0.7f));
@@ -25,11 +28,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
+    private Control? _listShade;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
+    private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
+    private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
     public OrderCard OrderCard { get; } = new();
+    public MissionCard MissionCard { get; } = new();
+
+    /// <summary>Raised when the player picks a kind of mission to draw on the map.</summary>
+    public event Action<MissionKind>? MissionPicked;
 
     /// <summary>True as long as the player holds the button or the key for the plans of all squads.</summary>
     public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
@@ -40,36 +51,39 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Raised with a squad that was clicked in the list; true adds it to the selection.</summary>
     public event Action<int, bool>? SquadPicked;
 
+    /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
+    public event Action<StructureKind>? BuildWanted;
+
+    /// <summary>Where the commands of the overlay go. During a pause they wait there.</summary>
+    public Action<Command> Send { get; set; } = session.Send;
+
     public override void _Ready()
     {
         AddShade();
 
-        var names = CallSigns.Of(session.Current, session.Player);
         _squadList.Position = new Vector2(Margin, Margin);
         _squadList.AddThemeConstantOverride("separation", 0);
         AddChild(_squadList);
-        foreach (var squad in session.Current.Squads.Where(squad => squad.Player == session.Player))
-        {
-            var entry = new SquadEntry(squad.Type, names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
-            _squads[squad.Id] = entry;
-            _squadList.AddChild(entry);
-        }
+        ListSquads();
 
         var numbers = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         numbers.AddThemeConstantOverride("separation", 26);
         numbers.AddChild(_time);
         numbers.AddChild(_strength);
         Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
-        Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+        // The corner belongs to the supply in an operation.
+        if (session.Current.Operation is not null) numbers.AddChild(_framesPerSecond);
+        else Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(_pausedTitle);
         (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
         _paused.AddChild(_pausedHint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
+        if (session.Current.Operation is not null) AddOperation();
 
-        Add(new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) },
-            Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) };
+        Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
         view.Pressed += () => views.Switch(!views.IsMap);
@@ -92,6 +106,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
 
+        _missions.AddThemeConstantOverride("separation", 28);
+        _missions.AddChild(MenuStyle.BattleText("Auftrag:", 16, MenuStyle.FaintLight));
+        foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
+        {
+            var button = new KeyButton(shortcut, [MissionPlans.NameOf(kind)]);
+            button.Pressed += () => MissionPicked?.Invoke(kind);
+            _missionButtons[kind] = button;
+            _missions.AddChild(button);
+        }
+        // One row above the buttons for the plans and the view.
+        Add(_missions, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        _missions.OffsetTop = _missions.OffsetBottom = -(Margin + 38);
+
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
@@ -104,6 +131,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         });
         AddChild(_box);
         AddChild(OrderCard);
+        AddChild(MissionCard);
+        foreach (var (part, control) in new (ScreenPart, Control)[]
+        {
+            (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.MissionButtons, _missions),
+        }) _parts[part] = control;
         Refresh();
     }
 
@@ -114,7 +147,21 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         if (_untilUpdate <= 0) Refresh();
     }
 
-    public void ShowPaused(bool paused) => _paused.Visible = paused;
+    /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
+    public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
+
+    public void ShowPaused(bool paused)
+    {
+        _paused.Visible = paused;
+        // Both stand below the clock.
+        if (_news is not null) _news.Visible = !paused;
+    }
+
+    /// <summary>Underlines the kind of mission that is being drawn.</summary>
+    public void ShowMission(MissionKind? drawn)
+    {
+        foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;
+    }
 
     public void ShowBox(Rect2? box)
     {
@@ -136,6 +183,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _strength.Text = $"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}";
         _framesPerSecond.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
 
+        ListSquads();
+        _operation?.Refresh();
         var men = own.ToLookup(man => man.SquadId);
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
@@ -143,6 +192,37 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id));
         }
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
+    }
+
+    /// <summary>Gives every own squad its line. In an operation squads join while it runs.</summary>
+    private void ListSquads()
+    {
+        foreach (var squad in session.Current.Squads)
+        {
+            if (squad.Player != session.Player || _squads.ContainsKey(squad.Id)) continue;
+            var entry = new SquadEntry(squad.Type, _names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
+            _squads[squad.Id] = entry;
+            _squadList.AddChild(entry);
+        }
+    }
+
+    /// <summary>Supply, new squads and buildings in the upper right corner, and news below the clock.</summary>
+    private void AddOperation()
+    {
+        var shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.86f, 0.72f, 0], Vector2.Right, Vector2.Zero, radial: true);
+        AddChild(shade);
+        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        shade.OffsetLeft = -560;
+        shade.OffsetBottom = 330;
+        _listShade = shade;
+
+        _operation = new OperationPanel(session) { Send = command => Send(command) };
+        _operation.BuildWanted += kind => BuildWanted?.Invoke(kind);
+        Add(_operation, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+
+        _news = new NewsLines(session);
+        Add(_news, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        _news.OffsetTop += 34;
     }
 
     private void ShowSelection(List<SoldierState> men)
@@ -206,6 +286,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
         _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
+        if (_listShade is not null) _listShade.Visible = _operation!.IsOpen;
         _pausedTitle.Modulate = Colors.White.Lerp(MenuStyle.Ink, views.Share);
     }
 

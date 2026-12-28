@@ -8,7 +8,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Sets up a match: which map, what the land is like, and a drawing of what comes out.</summary>
+/// <summary>Sets up an operation: which map, what the land is like, and a drawing of what comes out.</summary>
 public partial class MatchScreen(Action close) : Control
 {
     private const float RowsWidth = 660;
@@ -28,7 +28,7 @@ public partial class MatchScreen(Action close) : Control
         var haze = new ColorRect { Color = new Color(MenuStyle.Paper, 0.96f) };
         AddChild(haze);
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading("Gefecht", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
+        AddChild(new Heading("Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
         AddChild(_rows);
         _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
@@ -62,7 +62,8 @@ public partial class MatchScreen(Action close) : Control
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain("Startet das Gefecht auf der gezeigten Karte.");
+        var start = new MenuEntry("Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(
+            "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;
@@ -182,7 +183,7 @@ public partial class MatchScreen(Action close) : Control
     private void Start()
     {
         TakeNumber();
-        MatchLaunch.Next = MatchLaunch.Next with { Map = Code };
+        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Mode = GameMode.Operation, Scenario = null };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 }

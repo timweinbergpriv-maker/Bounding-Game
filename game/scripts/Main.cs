@@ -24,6 +24,7 @@ public partial class Main : Node3D
     private CameraRig? _camera;
     private CommandInput? _input;
     private Planning? _planning;
+    private Guide? _guide;
 
     /// <summary>True while a picture is taken of one moment of the match.</summary>
     private bool _stands;
@@ -38,13 +39,26 @@ public partial class Main : Node3D
                 if (_launch.Loaded is { } loaded)
                 {
                     // Beginning anew from the menu then starts a fresh match.
-                    MatchLaunch.Next = _launch with { Loaded = null };
+                    MatchLaunch.Next = _launch with
+                    {
+                        Loaded = null,
+                        Scenario = loaded.Session.Script?.Scenario,
+                        Platoon = loaded.Session.Script?.Platoon,
+                        Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
+                    };
                     Open(loaded.Session);
                     Restore(loaded.View);
                     break;
                 }
+                if (_launch.Scenario is { } scenario)
+                {
+                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next(), platoon: _launch.Platoon));
+                    break;
+                }
                 var simulation = NewSetup().CreateSimulation();
-                Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
+                // An operation needs an opponent who builds up and takes sites as well.
+                IBot opponent = simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map);
+                Open(new LocalSession(simulation, player: 0, opponent));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
@@ -103,7 +117,7 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next());
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode);
 
     private void Open(IGameSession session)
     {
@@ -118,23 +132,49 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
         var situation = new Situation(session, _army);
-        var views = new BattleViews(_camera, new SignLayer(session, _army, situation, _camera), new TacticalMap(session, _army, situation));
+        var signs = new SignLayer(session, _army, situation, _camera);
+        var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
         Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        var missions = new MissionTool(session, views, _army, _hud, _planning);
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
+        views.Marks.Taken = plans.Taken = () => missions.Labels;
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
         _stands = inspection is { HoldsMatch: true };
+        var script = (session as LocalSession)?.Script;
+        if (script is { Scenario.Mission: null })
+        {
+            // So that the first quarter turn is a whole one, as the tutorial says.
+            _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
+            _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
+        }
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        // In an operation squads, buildings and flags come and change while it runs.
+        var isOperation = session.Current.Operation is not null;
+        Node[] operation = [];
+        if (isOperation)
+        {
+            // It hears clicks before the selection and Escape before the menu, so it comes last.
+            var placement = new BuildPlacement(session, views, _army, _planning);
+            var marks = new OperationMarks(session, () => placement.Sketch);
+            (signs.Operation, views.Marks.Operation) = (marks, marks);
+            _hud.BuildWanted += placement.Start;
+            _hud.Send = _planning.Send;
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+        }
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
+            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            .. operation,
         ];
         foreach (var part in parts)
         {
@@ -146,6 +186,7 @@ public partial class Main : Node3D
 
     private void Save(string name, SavedGame? replaced)
     {
+        _guide?.NoteSave();
         var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
         SaveFiles.Write((LocalSession)_session!, name, view, replaced);
     }

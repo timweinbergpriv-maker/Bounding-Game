@@ -27,10 +27,10 @@ internal static class Landform
     }
 
     /// <summary>
-    /// Lays the waters into the land and returns the places where a bridge would fit. The first one
+    /// Lays the waters into the land and returns for every river the places where a bridge would fit. The first one
     /// crosses the whole map, the others come from the borders and flow into it. So all share one level.
     /// </summary>
-    public static List<Bridge> CutWaters(Draft draft)
+    public static List<List<Bridge>> CutWaters(Draft draft)
     {
         var (rivers, count) = (draft.Settings.Rivers, draft.Settings.Rivers + draft.Settings.Streams);
         if (count == 0) return [];
@@ -69,7 +69,7 @@ internal static class Landform
             var slope = edges[i] / width;
             height = bank + (height - bank) * slope * slope * (3 - 2 * slope);
         }
-        return [.. waters.Where(water => water.IsRiver).SelectMany(river => river.Crossings(draft))];
+        return [.. waters.Where(water => water.IsRiver).Select(river => river.Crossings(draft).ToList())];
     }
 
     /// <summary>
@@ -91,14 +91,11 @@ internal static class Landform
 /// <summary>One river or stream: its winding way across the map, or from a border to the water it flows into.</summary>
 internal sealed class Watercourse
 {
-    private const float FordLength = 11;
-
     /// <summary>Up to here the distance is measured closely, because it shapes the bed and the banks.</summary>
     private const int Near = 14;
 
     private readonly bool _runsSouth;
     private readonly float _halfWidth;
-    private readonly List<int> _fords = [];
     private readonly float[] _distance;
 
     /// <param name="runsSouth">Along the map from north to south, otherwise from west to east.</param>
@@ -122,7 +119,6 @@ internal sealed class Watercourse
             if (into is not null && into._distance[Corner(size, place)] < 1.5f) break;
         }
         _distance = Measure(size);
-        if (isRiver) PlaceFords(size, dice);
     }
 
     public bool IsRiver { get; }
@@ -143,15 +139,11 @@ internal sealed class Watercourse
                 if (distance < _halfWidth)
                 {
                     var share = distance / _halfWidth;
-                    depths[corner] = MathF.Max(depths[corner], (IsDeep(x, z) ? 1.7f : 0.4f) * (1 - share * share));
+                    depths[corner] = MathF.Max(depths[corner], (IsRiver ? 1.7f : 0.4f) * (1 - share * share));
                 }
                 if (x == size || z == size || (distance + _distance[corner + 1] + _distance[corner + size + 1] + _distance[corner + size + 2]) / 4 >= _halfWidth) continue;
-                if (IsDeep(x, z)) draft[x, z] = Terrain.Water;
-                else if (draft[x, z] != Terrain.Water)
-                {
-                    draft.IsStream(x, z) = !IsRiver && draft[x, z] != Terrain.Shallows;
-                    draft[x, z] = Terrain.Shallows;
-                }
+                if (IsRiver) draft[x, z] = Terrain.Water;
+                else if (draft[x, z] != Terrain.Water) draft[x, z] = Terrain.Shallows;
             }
         }
     }
@@ -169,21 +161,18 @@ internal sealed class Watercourse
             if (along < 10 || along + width > draft.Size - 10) continue;
             var middle = Course.Where(place => MathF.Abs((_runsSouth ? place.Y : place.X) - along - width / 2f) < 1).Select(place => (int)(_runsSouth ? place.X : place.Y)).First();
             int from = draft.Size, to = -1;
-            var isFord = false;
             for (var line = along; line < along + width; line++)
             {
                 for (var across = Math.Max(0, middle - reach); across <= Math.Min(draft.Size - 1, middle + reach); across++)
                 {
                     var ground = GroundAt(line, across);
-                    isFord |= ground == Terrain.Shallows;
                     if (ground is not (Terrain.Water or Terrain.Shallows)) continue;
                     from = Math.Min(from, across);
                     to = Math.Max(to, across);
                 }
             }
             var length = to - from + 1 + 2 * landing;
-            // Where one can wade nobody builds a bridge.
-            if (isFord || to < 0 || length > 2 * _halfWidth + 12 || from < 12 || to > draft.Size - 13) continue;
+            if (to < 0 || length > 2 * _halfWidth + 12 || from < 12 || to > draft.Size - 13) continue;
             // Where another river joins, the other end would stand in the water.
             var isDry = true;
             for (var line = along; line < along + width; line++)
@@ -200,8 +189,6 @@ internal sealed class Watercourse
 
     private static int Corner(int size, Vector2 place) =>
         Math.Clamp((int)(place.Y + 0.5f), 0, size) * (size + 1) + Math.Clamp((int)(place.X + 0.5f), 0, size);
-
-    private bool IsDeep(int x, int z) => IsRiver && !_fords.Exists(ford => Math.Abs((_runsSouth ? z : x) - ford) <= FordLength / 2);
 
     /// <summary>Metres from the corners of the cells to the course: exact nearby, good enough further off.</summary>
     private float[] Measure(int size)
@@ -224,14 +211,5 @@ internal sealed class Watercourse
             }
         }
         return distances;
-    }
-
-    private void PlaceFords(int size, Dice dice)
-    {
-        var ways = Course.Select(place => _runsSouth ? place.Y : place.X).ToList();
-        var (from, to) = (MathF.Max(0, ways.Min()), MathF.Min(size, ways.Max()));
-        for (var along = from + dice.Between(25, 70); along < to - 20; along += dice.Between(85, 140)) _fords.Add((int)along);
-        // Even a short one can be waded somewhere.
-        if (_fords.Count == 0) _fords.Add((int)((from + to) / 2));
     }
 }

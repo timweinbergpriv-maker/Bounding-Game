@@ -7,18 +7,34 @@ namespace Bounding.Game;
 /// <summary>The signs above the squads on the battlefield and, from nearby, those above single men.</summary>
 public partial class SignLayer(IGameSession session, ArmyView army, Situation situation, CameraRig camera) : Control
 {
-    private const float SquadHeight = 26;
-    private const float ManHeight = 19;
+    /// <summary>The height of a squad's sign from close by and from high above, and the metres at which it has them.</summary>
+    private const float LargeSign = 22;
+    private const float SmallSign = 11;
+    private const float LargeUpTo = 25;
+    private const float SmallFrom = 220;
+
+    /// <summary>The sign of a man in heights of a squad's sign.</summary>
+    private const float ManShare = 0.75f;
 
     /// <summary>Metres from the camera at which the signs of single men fade out.</summary>
     private const float ManFades = 55;
     private const float ManGone = 75;
 
-    /// <summary>Metres from the camera to the ground beyond which only selected squads tell what they do.</summary>
+    /// <summary>Metres from the camera to the ground beyond which only selected squads tell what they do. There is no room for more, and the list on the left tells it too.</summary>
     private const float NotesGone = 60;
 
     private readonly SignStack _stack = new();
     private float _seconds;
+
+    /// <summary>What an operation shows on top of the battlefield.</summary>
+    public OperationMarks? Operation { get; set; }
+
+    /// <summary>The height of a squad's sign at so many metres from the camera. Everything written on the battlefield follows it.</summary>
+    private static float SignHeight(float distance) => Mathf.Lerp(LargeSign, SmallSign,
+        Mathf.Clamp(Mathf.Log(distance / LargeUpTo) / Mathf.Log(SmallFrom / LargeUpTo), 0, 1));
+
+    /// <summary>One from close by, less from farther away.</summary>
+    public static float Share(float distance) => SignHeight(distance) / LargeSign;
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
@@ -32,19 +48,17 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public override void _Draw()
     {
-        DrawMen();
+        Operation?.DrawOnBattlefield(this, camera);
+        var height = SignHeight(camera.Distance);
+        DrawMen(height * ManShare);
         var signs = situation.Signs()
             .Select(sign => (Sign: sign, Head: sign.Place + Vector3.Up * 2.6f)).Where(item => !camera.IsBehind(item.Head))
-            .Select(item => (item.Sign, camera.ToScreen(item.Head) + Vector2.Up * 14));
-        _stack.Draw(this, signs, army.Selected, SquadHeight, isOnPaper: false, _seconds, hasAllNotes: IsNear());
+            .Select(item => (item.Sign, camera.ToScreen(item.Head) + Vector2.Up * height / 2));
+        _stack.Draw(this, signs, army.Selected, height, isOnPaper: false, _seconds, hasAllNotes: camera.Distance < NotesGone);
     }
 
-    /// <summary>From high above there is no room to write what every squad is doing. The list on the left tells it too.</summary>
-    private bool IsNear() => GetViewport().GetCamera3D() is { } eye && camera.GroundAt(GetViewportRect().Size / 2) is { } ground
-        && eye.GlobalPosition.DistanceTo(ground) < NotesGone;
-
     /// <summary>Only for the selected squads, so that the picture stays calm.</summary>
-    private void DrawMen()
+    private void DrawMen(float height)
     {
         if (GetViewport().GetCamera3D() is not { } eye) return;
         var types = session.Current.Squads.ToDictionary(squad => squad.Id, squad => squad.Type);
@@ -58,8 +72,8 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
             var place = camera.ToScreen(head);
             if (!picture.HasPoint(place)) continue;
             // Someone in distress already has a mark there.
-            var above = ManHeight * 0.6f + (SoldierView.AlertOf(man).Text.Length > 0 ? 26 : 4);
-            TacticalSign.OfMan(man, types[man.SquadId]).Draw(this, place + Vector2.Up * above, ManHeight, Mathf.Min(1, alpha));
+            var above = height * 0.6f + (SoldierView.AlertOf(man).Text.Length > 0 ? 26 : 4);
+            TacticalSign.OfMan(man, types[man.SquadId]).Draw(this, place + Vector2.Up * above, height, Mathf.Min(1, alpha));
         }
     }
 }

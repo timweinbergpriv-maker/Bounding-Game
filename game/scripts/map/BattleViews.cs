@@ -21,6 +21,9 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
 
     public MapMarks Marks => map.Marks;
 
+    /// <summary>The width at the right that the whole map leaves free for a text.</summary>
+    public float RoomForText { set => map.RoomForText = value; }
+
     private IGroundView Active => IsMap ? map : camera;
 
     public override void _Ready()

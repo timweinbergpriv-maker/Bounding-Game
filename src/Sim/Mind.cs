@@ -185,7 +185,7 @@ internal sealed partial class Mind(World world, Soldier self)
             var corner = new Vector2(world.Map.Width - 1, world.Map.Depth - 1);
             var place = FindRefuge(threat) ?? Vector2.Clamp(self.Position + away * FallBackDistance, Vector2.One, corner);
             away = Vector2.Normalize(place - threat.Position + new Vector2(0.01f, 0));
-            world.Places.Reserve(self, place);
+            world.Places.Reserve(self, place, staysAshore: true);
             return new MoveAction(world, ActionKind.FallBack, Approach.Fast, Formations.Facing(-away), "Weicht zurück");
         });
     }
@@ -208,7 +208,7 @@ internal sealed partial class Mind(World world, Soldier self)
                 var distance = Vector2.Distance(centre, self.Position);
                 if (distance >= least || distance > FallBackDistance || distance < 3) continue;
                 if (Vector2.Distance(centre, threat.Position) < gap + 2 || ProtectionAt(centre, threat) < 60) continue;
-                if (!world.Places.IsFreeFor(cell, self) || !world.Map.AreConnected(here, cell)) continue;
+                if (!world.Places.IsFreeFor(cell, self) || !world.Map.AreOnOneSide(here, cell)) continue;
                 (choice, least) = (centre, distance);
             }
         }
@@ -254,7 +254,7 @@ internal sealed partial class Mind(World world, Soldier self)
                 var centre = world.Map.Centre(cell);
                 var distance = Vector2.Distance(centre, self.Position);
                 if (distance > radius || ProtectionAt(centre, threat) < 50) continue;
-                if (world.Places.IsFreeFor(cell, self) && world.Map.AreConnected(here, cell)) candidates.Add((distance, cell));
+                if (world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell)) candidates.Add((distance, cell));
             }
         }
 

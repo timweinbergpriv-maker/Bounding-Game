@@ -18,6 +18,9 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private static readonly Vector2 RoomBefore = new(290, 80);
     private static readonly Vector2 RoomAfter = new(44, 104);
 
+    /// <summary>In an operation supply and news stand below the clock.</summary>
+    private static readonly Vector2 RoomBeforeInOperation = new(290, 108);
+
     private static readonly Color Table = new("2c3029");
 
     private readonly MapLand _land = new(session.Map, showsFields: true);
@@ -39,6 +42,9 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     /// <summary>Set once the player has looked for a place on the map himself.</summary>
     public bool WasMoved { get; private set; }
 
+    /// <summary>The width at the right that a text over the map needs in addition.</summary>
+    public float RoomForText { get; set; }
+
     public Vector2 Centre => _centre;
 
     public MapMarks Marks => _marks;
@@ -49,7 +55,14 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private float FitScale => Mathf.Max(0.1f, Mathf.Min(FreePart.Size.X / Land.X, FreePart.Size.Y / Land.Y));
 
     /// <summary>The part of the window that the overlay leaves free.</summary>
-    private Rect2 FreePart => new(RoomBefore, Size - RoomBefore - RoomAfter);
+    private Rect2 FreePart
+    {
+        get
+        {
+            var before = session.Current.Operation is null ? RoomBefore : RoomBeforeInOperation;
+            return new(before, Size - before - RoomAfter - new Vector2(RoomForText, 0));
+        }
+    }
 
     public override void _Ready()
     {

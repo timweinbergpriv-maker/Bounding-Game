@@ -16,6 +16,7 @@ public sealed class Simulation
     private readonly World _world;
     private readonly List<IssuedCommand> _history = [];
     private readonly Queue<(int Player, Command Command)> _pending = new();
+    private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
 
     public Simulation(GameMap map, uint seed)
@@ -27,23 +28,26 @@ public sealed class Simulation
     public GameMap Map => _world.Map;
     internal World World => _world;
     public int Tick => _world.Tick;
+    public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
     public IReadOnlyList<Squad> Squads => _world.Squads;
     public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
 
     /// <summary>What happened during the last step.</summary>
     public IReadOnlyList<SimEvent> Events => _world.Events;
 
-    public Squad AddSquad(int player, SquadType type, Vector2 centre, float facing)
+    /// <param name="men">Who is in it, the leader first. Without them it is a full squad of nobody in particular.</param>
+    public Squad AddSquad(int player, SquadType type, Vector2 centre, float facing, IReadOnlyList<Recruit>? men = null)
     {
         var values = Balance.Default.Squads[type];
+        var size = men?.Count ?? values.Size;
         var squad = new Squad(_world, player, type);
         _world.Squads.Add(squad);
-        foreach (var slot in Formations.Slots(squad.Formation, values.Size, centre, facing))
+        foreach (var slot in Formations.Slots(squad.Formation, size, centre, facing))
         {
             var number = squad.Members.Count;
             // The leader has his hands free, the second man of a gun team carries the gun.
-            var weapon = type == SquadType.MachineGun && number == 1 ? WeaponType.MachineGun : WeaponType.Rifle;
-            var soldier = new Soldier(_world, squad, number * values.Fireteams / values.Size, weapon, _seed)
+            var weapon = type == SquadType.MachineGun && number == Math.Min(1, size - 1) ? WeaponType.MachineGun : WeaponType.Rifle;
+            var soldier = new Soldier(_world, squad, number * values.Fireteams / size, weapon, _seed, men?[number])
             {
                 Facing = facing,
                 WantedFacing = facing,
@@ -57,8 +61,18 @@ public sealed class Simulation
         return squad;
     }
 
+    /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
+    public void BeginOperation() => Operation.Begin(this);
+
+    /// <summary>Whether the player may put the building there in an operation, leaving aside what it costs.</summary>
+    public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned = false) =>
+        _world.Operation?.CanBuild(player, kind, centre, isTurned) == true;
+
     /// <summary>Hands in a command. It takes effect at the next step, if it is valid.</summary>
     public void Submit(int player, Command command) => _pending.Enqueue((player, command));
+
+    /// <summary>Has the leader of a squad say something over the radio at the next step, when everyone hears it.</summary>
+    internal void Announce(Squad squad, string text) => _announced.Enqueue((squad, text));
 
     /// <summary>The commands of a player that take effect at the next step.</summary>
     public IReadOnlyList<Command> WaitingOf(int player) =>
@@ -68,15 +82,18 @@ public sealed class Simulation
     {
         _world.Events.Clear();
         while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
+        while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
         _world.Detours.Update();
+        _world.Missions.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
         foreach (var soldier in _world.Soldiers) soldier.Act();
         foreach (var soldier in _world.Soldiers) Live(soldier);
+        _world.Operation?.Update(this);
         _world.Tick++;
     }
 
@@ -99,6 +116,11 @@ public sealed class Simulation
             Mix((float)soldier.Condition.Wound);
             Mix(soldier.Weapon.Rounds);
         }
+        foreach (var side in _world.Operation?.Sides ?? [])
+        {
+            Mix(side.Supply);
+            Mix(side.Support);
+        }
         return hash;
 
         void Mix(float value) => hash = (hash ^ BitConverter.SingleToUInt32Bits(value)) * 1099511628211UL;
@@ -118,21 +140,36 @@ public sealed class Simulation
 
     private void Execute(int player, Command command)
     {
+        if (command is BuildCommand or RecruitCommand)
+        {
+            if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));
+            return;
+        }
+
         // Commands may come from another computer: use only squads that exist and belong to the sender.
         var squads = command.SquadIds.Distinct()
             .Where(id => id >= 0 && id < _world.Squads.Count && _world.Squads[id].Player == player)
             .Select(id => _world.Squads[id]).Where(squad => squad.Leader is not null).ToList();
-        if (squads.Count == 0) return;
-
         switch (command)
         {
-            case MoveCommand { Order.IsValid: true } move:
+            case SetMissionCommand { IsValid: true } set:
+                if (!_world.Missions.Set(player, set, squads)) return;
+                break;
+            case JoinMissionCommand join when squads.Count > 0:
+                if (!_world.Missions.Join(player, join.Key, squads)) return;
+                break;
+            case RemoveMissionCommand remove:
+                if (!_world.Missions.Remove(player, remove.Key)) return;
+                break;
+            case MoveCommand { Order.IsValid: true } move when squads.Count > 0:
+                foreach (var squad in squads) _world.Missions.Release(squad);
                 Move(squads, move.Order);
                 break;
-            case ActCommand act when act.IsValid:
+            case ActCommand act when act.IsValid && squads.Count > 0:
                 foreach (var squad in squads) Act(squad, act);
                 break;
-            case StopCommand:
+            case StopCommand when squads.Count > 0:
+                foreach (var squad in squads) _world.Missions.Release(squad);
                 Stop(squads);
                 break;
             default:
@@ -147,7 +184,10 @@ public sealed class Simulation
         var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count())).ToList();
         var facing = order.Facing ?? Formations.TravelFacing(places, target, squads[0].Leader!.Facing);
         foreach (var place in Formations.Spread(order.Formation, places, target, facing))
+        {
             _world.Squads[place.Id].Follow(order, place.Centre, facing);
+            _world.Operation?.Resume(_world.Squads[place.Id], target);
+        }
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
 
@@ -169,12 +209,14 @@ public sealed class Simulation
                 squad.Tactics.LaySmoke(target);
                 break;
             case Deed.Storm:
+                _world.Missions.Release(squad);
                 squad.Tactics.Storm(target);
                 break;
             case Deed.Recover:
                 squad.Tactics.Recover();
                 break;
             case Deed.BreakAway:
+                _world.Missions.Release(squad);
                 squad.Tactics.BreakAway();
                 break;
         }

@@ -11,7 +11,13 @@ namespace Bounding.Game;
 public sealed class SignStack
 {
     private const float Gap = 3;
-    private const int NoteSize = 14;
+
+    /// <summary>Letters grow with the sign, but stay readable.</summary>
+    private const float SmallestNote = 11;
+    private const float LargestNote = 14;
+
+    /// <summary>However small a sign is, the mouse finds it within so many pixels.</summary>
+    private const float ClickSize = 26;
 
     /// <summary>In heights of a sign.</summary>
     private const float LineFrom = 1.6f;
@@ -27,15 +33,16 @@ public sealed class SignStack
     /// <summary>The own squad whose sign is at that place on the screen.</summary>
     public int? SquadAt(Vector2 screen)
     {
-        foreach (var (squad, area) in _own)
-            if (area.HasPoint(screen)) return squad;
-        return null;
+        // The room to click is larger than the signs and may overlap, then the nearer one counts.
+        var hit = _own.Where(own => own.Area.HasPoint(screen)).OrderBy(own => own.Area.GetCenter().DistanceSquaredTo(screen)).ToList();
+        return hit.Count > 0 ? hit[0].SquadId : null;
     }
 
     /// <summary>On paper a sign lies on its place, on the battlefield it stands above it.</summary>
     public void Draw(CanvasItem canvas, IEnumerable<(PlacedSign Sign, Vector2 Foot)> signs, IReadOnlyCollection<int> selected, float height,
         bool isOnPaper, float seconds, bool hasAllNotes = true)
     {
+        var noteSize = Mathf.RoundToInt(Mathf.Clamp(height * 0.7f, SmallestNote, LargestNote));
         _own.Clear();
         _taken.Clear();
         // Places beside the camera lie so far outside that they could not even be drawn.
@@ -46,7 +53,7 @@ public sealed class SignStack
         {
             var bounds = placed.Sign.Bounds(height);
             // The name beside the sign shall stay readable too.
-            var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: NoteSize).X : 0);
+            var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: noteSize).X : 0);
             var usual = isOnPaper ? foot : foot + Vector2.Up * bounds.End.Y;
             if (!placed.Sign.IsOwn)
             {
@@ -70,8 +77,8 @@ public sealed class SignStack
             }
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
             placed.Sign.Draw(canvas, middle, height, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
-            if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(3)));
-            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
+            if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2))));
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
         }
     }
 
@@ -100,9 +107,9 @@ public sealed class SignStack
     }
 
     /// <summary>The name and, below, trouble and what the squad is doing.</summary>
-    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, bool isOnPaper, bool isWhole)
+    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, int size, bool isOnPaper, bool isWhole)
     {
-        var place = corner + new Vector2(0, 11);
+        var place = corner + new Vector2(0, size * 0.8f);
         Write(placed.Name, false);
         if (!isWhole || placed.Note.Length == 0) return;
         var isTrouble = placed.IsTrouble;
@@ -117,9 +124,9 @@ public sealed class SignStack
             if (text.Length == 0) return;
             var color = isOnPaper ? isAlarm ? MapTroops.Enemy : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
             var edge = isOnPaper ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
-            canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: NoteSize, size: 5, modulate: edge);
-            canvas.DrawString(MenuStyle.Bold, place, text, fontSize: NoteSize, modulate: color);
-            place += Vector2.Down * 16;
+            canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: edge);
+            canvas.DrawString(MenuStyle.Bold, place, text, fontSize: size, modulate: color);
+            place += Vector2.Down * (size + 2);
         }
     }
 }

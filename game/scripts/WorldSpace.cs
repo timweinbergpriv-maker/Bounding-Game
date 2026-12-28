@@ -16,13 +16,16 @@ public static class WorldSpace
     public static StandardMaterial3D Paint(Color color, float roughness = 0.95f) =>
         new() { AlbedoColor = color, Roughness = roughness };
 
+    /// <summary>The size of a letter's pixel for text at its full size.</summary>
+    public const float SignPixel = 0.00075f;
+
     /// <summary>Text that floats in the world and keeps its size on the screen.</summary>
     public static Label3D Sign(int fontSize) => new()
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
         FixedSize = true,
         NoDepthTest = true,
-        PixelSize = 0.00075f,
+        PixelSize = SignPixel,
         Font = MenuStyle.Bold,
         FontSize = fontSize,
         OutlineSize = 8,

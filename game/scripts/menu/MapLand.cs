@@ -9,7 +9,7 @@ namespace Bounding.Game;
 /// The land as a line drawing: contours, roads, houses, walls and trees. It is only drawn anew
 /// when its scale or the land changes. The map of a match also shows the fields, which hide men.
 /// </summary>
-public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
+public partial class MapLand(GameMap map, bool showsFields = false, bool showsHouses = true) : Node2D
 {
     private const int MostContours = 34;
 
@@ -23,10 +23,10 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
     /// <summary>How much the four metres around a corner count in each direction.</summary>
     private static readonly float[] Weights = [0.125f, 0.375f, 0.375f, 0.125f];
 
-    private readonly List<Vector2> _contours = [];
-    private readonly List<Vector2> _mainContours = [];
-    private readonly List<Vector2> _roadEdges = [];
-    private readonly List<Vector2> _banks = [];
+    private List<Vector2[]> _contours = [];
+    private List<Vector2[]> _mainContours = [];
+    private List<Vector2[]> _roadEdges = [];
+    private List<Vector2[]> _banks = [];
     private ImageTexture? _water;
     private ImageTexture? _plants;
     private float _pixel = 1;
@@ -45,10 +45,13 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
         // The steeper the land, the more height lies between two lines.
         var interval = Array.Find(Intervals, step => (highest - lowest) / step <= MostContours);
         if (interval == 0) interval = Intervals[^1];
+        List<Vector2> contours = [], mainContours = [];
         for (var level = Mathf.CeilToInt(lowest / interval); level * interval < highest; level++)
-            Trace(map.VertexHeight, 2, level * interval, level % MainContourEvery == 0 ? _mainContours : _contours);
-        TraceEdges(_roadEdges, terrain => terrain == Terrain.Road);
-        TraceEdges(_banks, terrain => terrain is Terrain.Water or Terrain.Shallows);
+            Trace(map.VertexHeight, 2, level * interval, level % MainContourEvery == 0 ? mainContours : contours);
+        _contours = LineTrace.Join(contours);
+        _mainContours = LineTrace.Join(mainContours);
+        _roadEdges = TraceEdges(terrain => terrain == Terrain.Road);
+        _banks = TraceEdges(terrain => terrain is Terrain.Water or Terrain.Shallows);
         map.Changed += Renew;
     }
 
@@ -74,17 +77,26 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
     {
         var ink = MenuStyle.Ink;
         if (showsFields && 1 / _pixel >= SmallScale) DrawFields(new Color(ink, 0.28f));
-        if (_contours.Count > 0) DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
-        if (_mainContours.Count > 0) DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
+        DrawLines(_contours, new Color(ink, 0.18f), 1);
+        DrawLines(_mainContours, new Color(ink, 0.4f), 1.4f);
         if (_banks.Count > 0)
         {
             DrawTexture(_water ??= PaintWater(), Vector2.Zero);
-            DrawMultiline([.. _banks], new Color(ink, 0.55f), 1.4f * _pixel, true);
+            DrawLines(_banks, new Color(ink, 0.55f), 1.4f);
         }
-        if (_roadEdges.Count > 0) DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel, true);
+        DrawLines(_roadEdges, new Color(ink, 0.5f), 1.4f);
         if (1 / _pixel < SmallScale) DrawTexture(_plants ??= DotPlants(), Vector2.Zero);
         else DrawPlants();
+        if (!showsHouses) return;
         foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+    }
+
+    /// <summary>Drawn in pixels, because Godot blurs the edges of lines on a scaled canvas.</summary>
+    private void DrawLines(List<Vector2[]> lines, Color color, float width)
+    {
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One * _pixel);
+        foreach (var line in lines) DrawPolyline(Array.ConvertAll(line, point => point / _pixel), color, width, true);
+        DrawSetTransform(Vector2.Zero);
     }
 
     private void DrawPlants()
@@ -174,7 +186,7 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
     }
 
     /// <summary>The border around all ground of a kind. Smoothed, or whatever runs aslant would look like a staircase.</summary>
-    private void TraceEdges(List<Vector2> edges, Predicate<Terrain> isInside)
+    private List<Vector2[]> TraceEdges(Predicate<Terrain> isInside)
     {
         var shares = new float[(map.Width + 1) * (map.Depth + 1)];
         for (var z = 0; z <= map.Depth; z++)
@@ -194,6 +206,8 @@ public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
                 shares[z * (map.Width + 1) + x] = share;
             }
         }
+        var edges = new List<Vector2>();
         Trace((x, z) => shares[z * (map.Width + 1) + x], 1, 0.5f, edges);
+        return LineTrace.Join(edges);
     }
 }

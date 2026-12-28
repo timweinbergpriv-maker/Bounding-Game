@@ -27,17 +27,22 @@ internal static class Reporter
         }
 
         var soldiers = world.Soldiers
+            .Where(s => !s.Condition.IsEvacuated)
             .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious))
             .Select(s => Describe(s, isOwn: s.Squad.Player == player)).ToArray();
         var shown = soldiers.Select(s => s.SquadId).ToHashSet();
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
             .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation,
-                s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(s) : null,
+                s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(world, s) : null,
                 s.Player == player ? s.Tactics.Plan : null)).ToArray();
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
-        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], events);
+        var missions = world.Missions.All.Where(mission => mission.Player == player).Select(mission => mission.Report()).ToArray();
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], missions, events)
+        {
+            Operation = world.Operation?.Report(player),
+        };
     }
 
     private static SoldierState Describe(Soldier soldier, bool isOwn)
@@ -51,7 +56,7 @@ internal static class Reporter
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details);
     }
 
-    private static string? Trouble(Squad squad)
+    private static string? Trouble(World world, Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
         if (fit.Count == 0) return "Alle ausgefallen";
@@ -59,7 +64,9 @@ internal static class Reporter
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
-        return squad.Tactics.Report ?? (squad.IsUnderFire(5) ? "Unter Beschuss" : null);
+        if (squad.Tactics.Report is { } report) return report;
+        if (squad.IsUnderFire(5)) return "Unter Beschuss";
+        return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
     }
 
     private static SimEvent? Filter(World world, SimEvent simEvent, int player, HashSet<int> seen)
@@ -71,6 +78,8 @@ internal static class Reporter
                 var from = Vector3.Lerp(shot.To, shot.From, MathF.Min(1, VisibleFlight / length));
                 return shot with { SoldierId = -1, From = from };
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
+                return null;
+            case NewsEvent news when news.Player != player:
                 return null;
             case RadioEvent report when world.Soldiers[report.SoldierId].Squad.Player != player:
                 return null;

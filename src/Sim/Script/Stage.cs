@@ -1,0 +1,170 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// What a script works with: the match, its squads by name, what the player has done since the step
+/// began, and notes of its own. All of it is saved with the match.
+/// </summary>
+public sealed class Stage
+{
+    /// <summary>How far from the wanted place a player may click, in metres.</summary>
+    private const float Beside = 14;
+
+    private readonly Dictionary<string, int> _names = [];
+    private readonly Dictionary<string, int> _notes = [];
+    private readonly List<Command> _heard = [];
+    private readonly List<SpokenLine> _lines = [];
+    private readonly Simulation _simulation;
+
+    internal Stage(Simulation simulation, int player, Platoon? platoon)
+    {
+        Platoon = platoon;
+        _simulation = simulation;
+        Player = player;
+    }
+
+    public int Player { get; }
+    public GameMap Map => _simulation.Map;
+
+    /// <summary>Who went into this mission of the campaign.</summary>
+    public Platoon? Platoon { get; }
+
+    /// <summary>Seconds of the match itself. They stand still while it is held.</summary>
+    public float Clock => _simulation.Tick * Simulation.TickSeconds;
+
+    public IReadOnlyList<SpokenLine> Lines => _lines;
+
+    /// <summary>What the player sees now, and what he saw when the step began.</summary>
+    public PlayerView View { get; internal set; } = new();
+    public PlayerView ViewBefore { get; private set; } = new();
+
+    /// <summary>Seconds since the step began. They go on while the match is held.</summary>
+    public float Seconds { get; internal set; }
+
+    /// <summary>The squads of the player.</summary>
+    public IEnumerable<Squad> Squads => _simulation.Squads.Where(squad => squad.Player == Player);
+
+    public IEnumerable<Squad> Enemies => _simulation.Squads.Where(squad => squad.Player != Player);
+
+    // What a script finds out.
+
+    public Squad this[string name] => _simulation.Squads[_names[name]];
+
+    /// <summary>The commands of the player since the step began.</summary>
+    public IEnumerable<T> Heard<T>() where T : Command => _heard.OfType<T>();
+
+    /// <summary>Whether the player has told this squad since the step began to do that.</summary>
+    public bool HasOrdered(string squad, Deed deed) =>
+        Heard<ActCommand>().Any(command => command.Deed == deed && command.SquadIds.Contains(_names[squad]));
+
+    /// <summary>Whether the player has sent the squad somewhere since the step began, in the wanted way.</summary>
+    public bool HasSent(string squad, Func<Order, bool>? isMeant = null) =>
+        Heard<MoveCommand>().Any(command => command.SquadIds.Contains(_names[squad]) && (isMeant is null || isMeant(command.Order)));
+
+    /// <summary>Whether a squad has been told to go to this place or right beside it.</summary>
+    public bool HasSentTo(string squad, Vector2 place, Func<Order, bool>? isMeant = null) =>
+        HasSent(squad, order => Vector2.Distance(order.Target, place) <= Beside && (isMeant is null || isMeant(order)));
+
+    /// <summary>Whether the player has drawn a mission of this kind since the step began, with a point beside each of these places.</summary>
+    public bool HasDrawn(MissionKind kind, Vector2 place, Vector2? other = null, float beside = Beside) =>
+        Heard<SetMissionCommand>().Any(command => command.Kind == kind
+            && command.Points.Any(point => Vector2.Distance(point, place) <= beside)
+            && (other is null || command.Points.Any(point => Vector2.Distance(point, other.Value) <= beside)));
+
+    /// <summary>Whether the player has a mission of this kind right now.</summary>
+    public bool HasMission(MissionKind kind) => Missions(kind).Any();
+
+    /// <summary>How many squads have got to where a mission of this kind sent them.</summary>
+    public int InPlace(MissionKind kind) => Missions(kind).Sum(mission => mission.Assignments.Count(DrawnMission.IsInPlace));
+
+    private IEnumerable<DrawnMission> Missions(MissionKind kind) =>
+        _simulation.World.Missions.All.Where(mission => mission.Player == Player && mission.Kind == kind);
+
+    public bool IsAt(string squad, Vector2 place, float radius) => Vector2.Distance(this[squad].Centre, place) <= radius;
+
+    /// <summary>Whether exactly these squads are selected.</summary>
+    public bool HasSelected(params string[] squads) => squads.Select(name => _names[name]).ToHashSet().SetEquals(View.Selected);
+
+    /// <summary>Whether nobody of these squads can or wants to fight any more.</summary>
+    public bool IsOut(IEnumerable<Squad> squads) => squads.All(squad => squad.Fit.All(man => man.Condition.Spirit == Spirit.Broken));
+
+    public bool IsOut(string squad) => IsOut([this[squad]]);
+
+    /// <summary>Whether someone in this squad has an enemy in view.</summary>
+    public bool SeesEnemy(string squad) => this[squad].Fit.Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
+
+    /// <summary>Men of the player who lie wounded and are still bleeding.</summary>
+    public IEnumerable<Soldier> Bleeding =>
+        Squads.SelectMany(squad => squad.Members).Where(man => man.Condition is { IsConscious: false, IsBleeding: true });
+
+    /// <summary>Whether a squad of this name has been put on the map.</summary>
+    public bool Has(string squad) => _names.ContainsKey(squad);
+
+    /// <summary>Whether someone of the player has a man of this enemy squad in view.</summary>
+    public bool IsInSight(string enemy)
+    {
+        if (!Has(enemy)) return false;
+        var men = this[enemy].Members.Select(man => man.Id).ToHashSet();
+        return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible && men.Contains(contact.EnemyId)));
+    }
+
+    /// <summary>True only the first time it is asked for this name.</summary>
+    public bool IsFirst(string name)
+    {
+        if (Note(name) != 0) return false;
+        Note(name, 1);
+        return true;
+    }
+
+    // What a script does.
+
+    /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
+    public Squad Add(string name, int player, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit>? men = null)
+    {
+        var squad = _simulation.AddSquad(player, type, place, facing, men);
+        _names.Add(name, squad.Id);
+        return squad;
+    }
+
+    /// <summary>Gives an order in the name of whoever the squad belongs to.</summary>
+    public void Order(string squad, Order order) => _simulation.Submit(this[squad].Player, new MoveCommand([_names[squad]], order));
+
+    /// <summary>Takes a man out of action, as if he had been hit.</summary>
+    public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
+
+    /// <summary>Has a wounded man carried off the map.</summary>
+    public void Evacuate(Soldier man) => man.Evacuate();
+
+    /// <summary>Moves a man to another place at once. For scenes that are set up instead of played.</summary>
+    public void Place(Soldier man, Vector2 place)
+    {
+        man.Position = place;
+        man.Receive(place, man.Facing);
+    }
+
+    /// <summary>Has the leader say something over the radio.</summary>
+    public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
+
+    /// <summary>Has someone say something over the radio who need not be on the map. Each line is said only once.</summary>
+    public void Say(string id, string speaker, string text, Squad? squad = null)
+    {
+        if (_lines.All(line => line.Id != id)) _lines.Add(new SpokenLine(id, _simulation.Tick, speaker, text, squad?.Id));
+    }
+
+    public bool HasSaid(string id) => _lines.Any(line => line.Id == id);
+
+    /// <summary>A note of the script, for later steps. Nothing noted reads as 0.</summary>
+    public int Note(string name) => _notes.GetValueOrDefault(name);
+
+    public void Note(string name, int value) => _notes[name] = value;
+
+    internal void Hear(Command command) => _heard.Add(command);
+
+    internal void BeginStep()
+    {
+        _heard.Clear();
+        ViewBefore = View;
+        Seconds = 0;
+    }
+}

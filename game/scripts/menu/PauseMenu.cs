@@ -35,22 +35,21 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
         _front.AddChild(new Heading(matchGoesOn ? "Menü" : "Pause", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
-        var menu = new VBoxContainer { Position = new Vector2(83, 350) };
-        menu.AddThemeConstantOverride("separation", 8);
+        var menu = new MenuList(new Vector2(83, 350), MenuStyle.Light);
         _front.AddChild(menu);
         _continue = Entry("Weiter", "Schließt das Menü.", Close);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
-        menu.AddChild(_continue);
+        menu.Add(_continue);
         if (save is not null)
         {
-            _save = Entry("Speichern", "Speichert dieses Gefecht unter einem Namen.", OpenSaving);
-            _load = Entry("Laden", "Öffnet ein gespeichertes Gefecht.", OpenLoading);
-            menu.AddChild(_save);
-            menu.AddChild(_load);
+            _save = Entry("Speichern", "Speichert das Spiel unter einem Namen.", OpenSaving);
+            _load = Entry("Laden", "Öffnet ein gespeichertes Spiel.", OpenLoading);
+            menu.Add(_save);
+            menu.Add(_load);
         }
-        menu.AddChild(_settings);
-        if (!matchGoesOn) menu.AddChild(EndsMatch("Neu beginnen", "Startet das Gefecht noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
-        menu.AddChild(EndsMatch("Zum Hauptmenü", "Beendet das Gefecht und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        menu.Add(_settings);
+        if (!matchGoesOn) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+        menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Spiel und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
 
     public override void _Notification(int what)
@@ -90,7 +89,7 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
     {
         MenuEntry entry = null!;
         var ask = new SecondClick(() => entry, () => _isSaved ? null : save is null
-            ? $"{text}? Das Gefecht geht verloren."
+            ? $"{text}? Der Stand geht verloren."
             : $"{text}? Was nicht gespeichert ist, geht verloren.");
         entry = Entry(text, help, () => ask.Press(() =>
         {

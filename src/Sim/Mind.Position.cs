@@ -122,7 +122,7 @@ internal sealed partial class Mind
 
     private bool IsOpenTo(int cell, int here) =>
         world.Places.CanStandAt(cell % world.Map.Width, cell / world.Map.Width)
-        && world.Places.IsFreeFor(cell, self) && world.Map.AreConnected(here, cell);
+        && world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell);
 
     private bool CanFireFrom(Vector2 place, Contact target)
     {

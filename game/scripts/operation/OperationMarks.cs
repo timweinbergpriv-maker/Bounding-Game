@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Bounding.Sim;
+using Godot;
+using SimVector = System.Numerics.Vector2;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// What an operation adds to the picture of the battle, over the 3D view and on the map: sites and
+/// whose they are, the buildings of the bases, the roads the supply takes, where they are closed,
+/// and the lorries on them.
+/// </summary>
+public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> building)
+{
+    /// <summary>Closed points of a road this close to each other are told as one place.</summary>
+    private const float SameBlock = 45;
+
+    private static readonly OperationValues Rules = Balance.Default.Operation;
+
+    private readonly SupplyRoads _roads = SupplyRoads.Of(session.Map);
+    private Vector3[]? _roadPoints;
+
+    private Vector3[] RoadPoints => _roadPoints ??= [.. _roads.Points.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.3f)];
+
+    public void DrawOnBattlefield(CanvasItem canvas, IGroundView view)
+    {
+        if (session.Current.Operation is not { } operation) return;
+        var picture = canvas.GetViewportRect().Grow(60);
+        DrawWays(operation, (from, to, isClosed) =>
+        {
+            if (view.IsBehind(RoadPoints[from]) || view.IsBehind(RoadPoints[to])) return;
+            Vector2 a = view.ToScreen(RoadPoints[from]), b = view.ToScreen(RoadPoints[to]);
+            if (!picture.HasPoint(a) && !picture.HasPoint(b)) return;
+            canvas.DrawLine(a, b, isClosed ? new Color(MenuStyle.Alarm, 0.9f) : new Color(MenuStyle.Light, 0.5f), isClosed ? 3 : 2, true);
+        });
+        foreach (var block in Blocks(operation))
+        {
+            var place = session.Map.ToWorld(block) + Vector3.Up * 2.2f;
+            if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), "Weg gesperrt", 14, MenuStyle.Alarm, MenuStyle.Night);
+        }
+
+        foreach (var truck in operation.Trucks)
+        {
+            if (!truck.IsHeld) continue;
+            var top = session.Map.ToWorld(truck.Position) + Vector3.Up * (TruckModel.Height + 0.8f);
+            if (view.IsBehind(top)) continue;
+            var isOwn = truck.Player == session.Player;
+            Write(canvas, view.ToScreen(top), isOwn ? "Lastwagen wird aufgehalten" : "Lastwagen gestoppt", 13,
+                isOwn ? MenuStyle.Alarm : Tint(truck.Player, isOnPaper: false), MenuStyle.Night);
+        }
+
+        foreach (var site in operation.Sites)
+        {
+            var top = session.Map.ToWorld(site.Position) + Vector3.Up * (FlagModel.Height + 1);
+            if (view.IsBehind(top)) continue;
+            var place = view.ToScreen(top);
+            if (!picture.HasPoint(place)) continue;
+            var isCut = site.Owner == session.Player && !site.IsLinked;
+            Write(canvas, place, SiteLabel(site) + (isCut ? ", abgeschnitten" : ""), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
+            if (site.Taker < 0 || site.Progress is <= 0.01f or >= 1) continue;
+            var bar = new Rect2(place + new Vector2(-36, 6), new Vector2(72, 4));
+            canvas.DrawRect(bar.Grow(1), new Color(MenuStyle.Night, 0.6f));
+            canvas.DrawRect(bar with { Size = new Vector2(bar.Size.X * site.Progress, bar.Size.Y) }, Tint(site.Taker, isOnPaper: false));
+        }
+
+        foreach (var structure in operation.Structures)
+        {
+            var top = StructureView.GroundOf(session.Map, structure.X, structure.Z, structure.Width, structure.Depth)
+                + Vector3.Up * (Rules.Structures[structure.Kind].Height + (structure.Kind == StructureKind.Base ? 5 : 1.2f));
+            if (view.IsBehind(top)) continue;
+            var place = view.ToScreen(top);
+            if (!picture.HasPoint(place)) continue;
+            var isOwn = structure.Player == session.Player;
+            var isAttacked = isOwn && structure.Kind == StructureKind.Base && operation.BaseFall > 0;
+            var color = isAttacked ? MenuStyle.Alarm : Tint(structure.Player, isOnPaper: false);
+            var note = StructureNote(structure, operation);
+            Write(canvas, place, OperationText.NameOf(structure.Kind) + (note.Length > 0 ? $", {note}" : ""), 13,
+                note.Length > 0 || !isOwn || isAttacked ? color : new Color(color, 0.7f), MenuStyle.Night);
+        }
+
+        if (building() is not { } sketch) return;
+        if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is not { Width: > 0 } home) return;
+        // The ring follows the ground, so that it shows on a slope where building ends.
+        const int steps = 72;
+        Vector2? last = null;
+        for (var i = 0; i <= steps; i++)
+        {
+            var point = session.Map.ToWorld(OperationText.Middle(home) + Rules.BuildRadius * new SimVector(MathF.Cos(MathF.Tau * i / steps), MathF.Sin(MathF.Tau * i / steps)))
+                + Vector3.Up * 0.3f;
+            Vector2? now = view.IsBehind(point) ? null : view.ToScreen(point);
+            if (last is { } from && now is { } to) canvas.DrawLine(from, to, new Color(MenuStyle.Light, sketch.IsAllowed ? 0.55f : 0.8f), 1.6f, true);
+            last = now;
+        }
+    }
+
+    public void DrawOnMap(CanvasItem canvas, Transform2D view)
+    {
+        if (session.Current.Operation is not { } operation) return;
+        var scale = view.Scale.X;
+        DrawWays(operation, (from, to, isClosed) =>
+            canvas.DrawLine(OnMap(view, _roads.Points[from]), OnMap(view, _roads.Points[to]),
+                isClosed ? MapTroops.Enemy : new Color(MenuStyle.Ink, 0.85f), isClosed ? 4 : 3.2f, true));
+        foreach (var block in Blocks(operation))
+        {
+            var middle = OnMap(view, block);
+            foreach (var turn in new[] { -1, 1 })
+                canvas.DrawLine(middle + new Vector2(-7, -7 * turn), middle + new Vector2(7, 7 * turn), MapTroops.Enemy, 3, true);
+            Write(canvas, middle + new Vector2(0, -12), "Weg gesperrt", 13, MapTroops.Enemy, MenuStyle.Paper);
+        }
+
+        foreach (var site in operation.Sites)
+        {
+            var (foot, color) = (OnMap(view, site.Position), Tint(site.Owner, isOnPaper: true));
+            canvas.DrawArc(foot, site.Radius * scale, 0, Mathf.Tau, 48, new Color(color, 0.35f), 1.2f, true);
+            var top = foot + Vector2.Up * 20;
+            canvas.DrawColoredPolygon([top, top + new Vector2(14, 5), top + new Vector2(0, 10)], color);
+            canvas.DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
+            canvas.DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
+            var isCut = site.Owner == session.Player && !site.IsLinked;
+            Write(canvas, foot + new Vector2(0, 18), SiteLabel(site) + (isCut ? ", abgeschnitten" : ""), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
+            if (site.Taker >= 0 && site.Progress is > 0.01f and < 1)
+                canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
+        }
+
+        foreach (var truck in operation.Trucks)
+        {
+            var isOwn = truck.Player == session.Player;
+            var color = truck.IsHeld && isOwn ? MapTroops.Enemy : Tint(truck.Player, isOnPaper: true);
+            DrawLorry(canvas, OnMap(view, truck.Position), truck.Facing, Mathf.Clamp(scale * TruckModel.Length, 14, 30), MenuStyle.Paper.Lerp(color, 0.2f), color);
+            if (truck.IsHeld && isOwn) Write(canvas, OnMap(view, truck.Position) + new Vector2(0, -9), "Lastwagen wird aufgehalten", 12, color, MenuStyle.Paper);
+        }
+
+        foreach (var structure in operation.Structures)
+        {
+            var color = Tint(structure.Player, isOnPaper: true);
+            Vector2[] corners =
+            [
+                view * new Vector2(structure.X, structure.Z), view * new Vector2(structure.X + structure.Width, structure.Z),
+                view * new Vector2(structure.X + structure.Width, structure.Z + structure.Depth), view * new Vector2(structure.X, structure.Z + structure.Depth),
+            ];
+            if (structure.Built >= 1) canvas.DrawColoredPolygon(corners, new Color(color, 0.8f));
+            canvas.DrawPolyline([.. corners, corners[0]], color, 1.6f, true);
+            if (scale < 2.2f && structure.Kind != StructureKind.Base) continue;
+            var note = StructureNote(structure, operation);
+            Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), OperationText.NameOf(structure.Kind) + (note.Length > 0 ? $", {note}" : ""), 12, color, MenuStyle.Paper);
+        }
+
+        if (building() is not { } sketch) return;
+        if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is { Width: > 0 } home)
+            canvas.DrawArc(OnMap(view, OperationText.Middle(home)), Rules.BuildRadius * scale, 0, Mathf.Tau, 64, new Color(MenuStyle.Ink, 0.6f), 1.4f, true);
+        var place = new Rect2(view * new Vector2(sketch.X, sketch.Z), new Vector2(sketch.Width, sketch.Depth) * scale);
+        var ink = sketch.IsAllowed ? MenuStyle.Ink : MapTroops.Enemy;
+        canvas.DrawRect(place, new Color(ink, 0.3f));
+        canvas.DrawRect(place, ink, false, 1.8f);
+    }
+
+    /// <summary>Own in the colour of the text, the enemy in red, nobody's faint.</summary>
+    public Color Tint(int owner, bool isOnPaper) =>
+        owner < 0 ? isOnPaper ? new Color(MenuStyle.Ink, 0.5f) : MenuStyle.FaintLight
+        : owner == session.Player ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light
+        : isOnPaper ? MapTroops.Enemy : TacticalSign.Enemy;
+
+    private static string SiteLabel(in SiteState site) => $"{OperationText.NameOf(site.Kind)} +{Rules.SiteInflow[site.Kind]:0}";
+
+    /// <summary>What is going on in a building of one's own. Of the enemy's nothing is known.</summary>
+    private string StructureNote(in StructureState structure, OperationState operation)
+    {
+        if (structure.Player != session.Player) return "";
+        if (structure.Built < 1) return $"{structure.Built * 100:0} %";
+        if (structure.Training is not { } type) return "";
+        var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
+        return !operation.IsBaseLinked ? $"{ArmyView.TypeName(type)} warten auf freien Weg"
+            : structure.Trained >= 1 ? $"{ArmyView.TypeName(type)} warten auf Mannstärke"
+            : $"{ArmyView.TypeName(type)} in {seconds} s";
+    }
+
+    /// <summary>Calls for every stretch of road that the supply takes or would have to take.</summary>
+    private void DrawWays(OperationState operation, Action<int, int, bool> draw)
+    {
+        if (operation.Roads.Length != _roads.Points.Count) return;
+        foreach (var (from, to) in _roads.Stretches)
+        {
+            byte a = operation.Roads[from], b = operation.Roads[to];
+            if (a != 0 && b != 0) draw(from, to, a == 2 || b == 2);
+        }
+    }
+
+    /// <summary>The middles of the closed parts of the supply roads.</summary>
+    private List<SimVector> Blocks(OperationState operation)
+    {
+        var blocks = new List<(SimVector Sum, int Count)>();
+        if (operation.Roads.Length != _roads.Points.Count) return [];
+        for (var point = 0; point < operation.Roads.Length; point++)
+        {
+            if (operation.Roads[point] != 2) continue;
+            var near = blocks.FindIndex(block => SimVector.Distance(block.Sum / block.Count, _roads.Points[point]) < SameBlock);
+            if (near < 0) blocks.Add((_roads.Points[point], 1));
+            else blocks[near] = (blocks[near].Sum + _roads.Points[point], blocks[near].Count + 1);
+        }
+        return [.. blocks.Select(block => block.Sum / block.Count)];
+    }
+
+    /// <summary>A lorry seen from above: a long box with the cab set off at the front.</summary>
+    public static void DrawLorry(CanvasItem canvas, Vector2 middle, float facing, float length, Color color, Color edge)
+    {
+        Vector2 along = Vector2.FromAngle(facing) * length / 2, across = along.Orthogonal() * 0.4f;
+        Vector2[] corners = [middle - along - across, middle + along - across, middle + along + across, middle - along + across];
+        var line = length > 12 ? 1.6f : 1;
+        canvas.DrawColoredPolygon(corners, color);
+        canvas.DrawPolyline([.. corners, corners[0]], edge, line, true);
+        canvas.DrawLine(middle + along * 0.45f - across, middle + along * 0.45f + across, edge, line, true);
+    }
+
+    private static Vector2 OnMap(Transform2D view, SimVector place) => view * new Vector2(place.X, place.Y);
+
+    /// <summary>Text centred above a place, with an edge that keeps it readable on any ground.</summary>
+    private static void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
+    {
+        const float width = 420;
+        var corner = place - new Vector2(width / 2, 0);
+        canvas.DrawStringOutline(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, 6, new Color(edge, 0.75f));
+        canvas.DrawString(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, color);
+    }
+}

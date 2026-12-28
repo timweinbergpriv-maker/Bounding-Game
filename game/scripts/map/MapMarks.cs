@@ -7,10 +7,14 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>Everything on the map that is not land: grid, smoke, shots, ways, orders and one sign for every squad. Single men are not shown.</summary>
+/// <summary>Everything on the map that is not land: grid, shots, ways, orders and one sign for every squad. Single men and smoke are not shown.</summary>
 public partial class MapMarks(IGameSession session, ArmyView army, Situation situation) : Control
 {
-    private const float SquadHeight = 24;
+    /// <summary>The height of a squad's sign from far and from close by, and the pixels for one metre at which it has them.</summary>
+    private const float SmallSign = 11;
+    private const float LargeSign = 21;
+    private const float SmallUpTo = 1;
+    private const float LargeFrom = 16;
 
     /// <summary>From so many pixels for one metre there is room to write what every squad is doing.</summary>
     private const float ScaleForNotes = 8;
@@ -30,11 +34,20 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>What is to be shown of the plans of the own squads.</summary>
     public Func<IReadOnlyList<PlanSketch>> Plans { get; set; } = () => [];
 
+    /// <summary>Places on the screen that the words of the plans keep clear of, besides the signs.</summary>
+    public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
+
     /// <summary>The target of the order that is being given.</summary>
     public SimVector? Target { get; set; }
 
     /// <summary>Where the men of the order that is being given will stand and look.</summary>
     public IReadOnlyList<(SimVector Place, float Facing)> Preview { get; set; } = [];
+
+    private float SignHeight => Mathf.Lerp(SmallSign, LargeSign,
+        Mathf.Clamp(Mathf.Log(_scale / SmallUpTo) / Mathf.Log(LargeFrom / SmallUpTo), 0, 1));
+
+    /// <summary>What an operation shows on the map. It then also draws the flags of the sites.</summary>
+    public OperationMarks? Operation { get; set; }
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
@@ -66,15 +79,11 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     public override void _Draw()
     {
         DrawGrid();
-        foreach (var cloud in session.Current.Smoke)
-        {
-            var middle = OnScreen(cloud.Centre.X, cloud.Centre.Z);
-            DrawCircle(middle, cloud.Radius * _scale, new Color("8d9089", 0.5f * cloud.Strength), true, -1, true);
-            DrawArc(middle, cloud.Radius * _scale, 0, Mathf.Tau, 40, new Color(MenuStyle.Ink, 0.4f * cloud.Strength), 1.2f, true);
-        }
-        foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        if (Operation is null)
+            foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        else Operation.DrawOnMap(this, _view);
         var plans = Plans();
-        _pen.Draw(plans, _stack.Areas);
+        _pen.Draw(plans, _stack.Areas.Concat(Taken()));
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 
@@ -89,12 +98,12 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         }
         // A squad that stays where it is has its plan at its sign.
         var staying = plans.Where(plan => plan.Notes.All(note => note.IsBesideSquad)).ToDictionary(plan => plan.SquadId, plan => plan.Notes.FirstOrDefault()?.Text);
-        _stack.Draw(this, signs.Select(sign => (WithPlan(sign), OnScreen(sign.Place))), army.Selected, SquadHeight, isOnPaper: true, _seconds,
+        _stack.Draw(this, signs.Select(sign => (WithPlan(sign), OnScreen(sign.Place))), army.Selected, SignHeight, isOnPaper: true, _seconds,
             hasAllNotes: _scale >= ScaleForNotes);
         DrawScale();
 
         PlacedSign WithPlan(PlacedSign sign) => sign.SquadId is { } id && staying.TryGetValue(id, out var plan)
-            ? sign with { Note = sign.Note.Length > 0 ? sign.Note : plan ?? "", IsNoteWanted = true } : sign;
+            ? sign with { Note = string.Join("\n", new[] { sign.Note, plan }.Where(text => !string.IsNullOrEmpty(text))), IsNoteWanted = true } : sign;
     }
 
     private void Collect(Snapshot snapshot)
@@ -166,7 +175,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     {
         var metres = new[] { 100, 50, 20, 10 }.FirstOrDefault(metres => metres * _scale < 220, 5);
         var length = metres * _scale;
-        var right = new Vector2(Size.X - 24, Size.Y - 74);
+        var right = new Vector2(Size.X - 24, Size.Y - 114);
         var left = right + Vector2.Left * length;
         var color = Written(left);
         DrawPolyline([left + Vector2.Up * 6, left, right, right + Vector2.Up * 6], color, 1.6f, true);

@@ -83,6 +83,15 @@ public static class MenuStyle
         button.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
     }
 
+    /// <summary>A scroll bar that is only a thin grip.</summary>
+    public static void MakePlain(ScrollBar bar, Color color)
+    {
+        bar.AddThemeStyleboxOverride("scroll", new StyleBoxEmpty { ContentMarginLeft = 2, ContentMarginRight = 2 });
+        bar.AddThemeStyleboxOverride("scroll_focus", new StyleBoxEmpty());
+        foreach (var (state, alpha) in new[] { ("grabber", 0.35f), ("grabber_highlight", 0.6f), ("grabber_pressed", 0.8f) })
+            bar.AddThemeStyleboxOverride(state, new StyleBoxFlat { BgColor = new Color(color, alpha) });
+    }
+
     private static FontVariation Weight(string path, int weight) => new()
     {
         BaseFont = GD.Load<FontFile>(path),

@@ -7,7 +7,7 @@ namespace Bounding.Game;
 /// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
 public partial class MiniMap(IGameSession session, ArmyView army, Situation situation, BattleViews views) : Control
 {
-    private const float SignHeight = 11;
+    private const float SignHeight = 8;
 
     private Texture2D _ground = null!;
 
@@ -29,6 +29,23 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
     {
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
+
+        if (session.Current.Operation is { } operation)
+        {
+            foreach (var structure in operation.Structures)
+                DrawRect(new Rect2(Place(OperationText.Middle(structure)) - Vector2.One * 2.5f, Vector2.One * 5),
+                    structure.Player == session.Player ? MenuStyle.Light : TacticalSign.Enemy);
+            foreach (var truck in operation.Trucks)
+                OperationMarks.DrawLorry(this, Place(truck.Position), truck.Facing, 7,
+                    truck.Player == session.Player ? truck.IsHeld ? MenuStyle.Alarm : MenuStyle.Light : TacticalSign.Enemy, new Color(MenuStyle.Night, 0.7f));
+            foreach (var site in operation.Sites)
+            {
+                var foot = Place(site.Position);
+                var cloth = site.Owner < 0 ? new Color(MenuStyle.FaintLight, 0.75f) : site.Owner == session.Player ? MenuStyle.Light : TacticalSign.Enemy;
+                DrawLine(foot, foot + Vector2.Up * 9, cloth, 1, true);
+                DrawColoredPolygon([foot + Vector2.Up * 9, foot + new Vector2(6, -6.5f), foot + Vector2.Up * 4], cloth);
+            }
+        }
 
         var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
