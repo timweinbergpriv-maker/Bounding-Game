@@ -134,6 +134,24 @@ public class FieldworksTests
         Assert.NotEqual(Drill.Build, squad.Tactics.Drill);
     }
 
+    [Fact]
+    public void Told_to_dig_right_after_a_fight_the_squad_does_it()
+    {
+        var simulation = new Simulation(new GameMap(160, 60), 4);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        // The last shots have just fallen, and a man has gone off to cover.
+        squad.NoteIncoming();
+        Run(simulation, 1);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(60, 30), new(60, 30)));
+        Run(simulation, 5);
+        Assert.Equal(Drill.Build, squad.Tactics.Drill);
+        var stray = squad.Members[^1];
+        stray.Receive(new(45, 45), 0);
+        Run(simulation, 120);
+        Assert.Equal(squad.Members.Count, Dug(simulation.Map).Count);
+        Assert.All(squad.Members, man => Assert.True(simulation.Map.DugAt((int)MathF.Floor(man.Position.X), (int)MathF.Floor(man.Position.Y)) > 0));
+    }
+
     /// <summary>
     /// A rifle squad that two squads attack across open ground. It has had two and a half minutes
     /// before, to dig what it is told, or nothing.

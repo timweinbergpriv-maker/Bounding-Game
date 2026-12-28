@@ -260,6 +260,41 @@
   "spoken": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit."
  },
  {
+  "name": "tutorial_positions/house",
+  "shown": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster.",
+  "spoken": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster."
+ },
+ {
+  "name": "tutorial_positions/inside",
+  "shown": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen.",
+  "spoken": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."
+ },
+ {
+  "name": "tutorial_positions/grenade",
+  "shown": "Jeder Soldat hat zwei Handgranaten. Sie fliegen etwa 25 Meter weit und treffen auch, wer hinter einer Mauer oder in einem Loch liegt. Halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte {key:grenade}.",
+  "spoken": "Jeder Soldat hat zwei Handgranaten. Sie fliegen etwa fünfundzwanzig Meter weit und treffen auch, wer hinter einer Mauer oder in einem Loch liegt. Halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_positions/clear",
+  "shown": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch.",
+  "spoken": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und die Taste drücken, die hier steht. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch."
+ },
+ {
+  "name": "tutorial_positions/dig",
+  "shown": "Wo kein Haus steht, hilft der Spaten. Wähl Bravo aus, öffne die Befehlskarte am Ring und drück {key:dig_holes}. Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute.",
+  "spoken": "Wo kein Haus steht, hilft der Spaten. Wähl Bravo aus, öffne die Befehlskarte am Ring und drück die Taste, die hier steht. Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute."
+ },
+ {
+  "name": "tutorial_positions/works",
+  "shown": "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat.",
+  "spoken": "Mit der ersten Taste, die hier steht, hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. Mit der zweiten stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."
+ },
+ {
+  "name": "tutorial_positions/won",
+  "shown": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
+  "spoken": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch."
+ },
+ {
   "name": "tutorial_operation/op_base",
   "shown": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.",
   "spoken": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst."
