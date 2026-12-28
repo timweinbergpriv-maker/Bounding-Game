@@ -1,0 +1,65 @@
+using static Bounding.Sim.Tutorial;
+
+namespace Bounding.Sim;
+
+/// <summary>Selecting squads and sending them somewhere with a click.</summary>
+internal static class MovementLesson
+{
+    private const int GroupKey = 4;
+
+    public static Scenario Create() => Lesson("movement", "Trupps auswählen und bewegen",
+        "Auswählen, losschicken, Blickrichtung und Formation.",
+        "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
+        DeployThree,
+
+        new Step("select", "Über jedem Trupp steht ein blaues Zeichen mit seinem Rufnamen. Klick mit der linken Maustaste auf das von Alfa oder auf einen seiner Männer. "
+            + "Ein Klick auf Alfa oben links in der Liste geht genauso.",
+            new Goal("Alfa auswählen", stage => stage.HasSelected(Alfa))) { PointsAt = ScreenPart.SquadList },
+
+        new Step("select_key", "Jeder Trupp hat auch eine Taste. Sie steht in der Liste vor seinem Namen.",
+            new Goal("Bravo mit {key:squad_2} auswählen", stage => stage.HasSelected(Bravo))),
+
+        new Step("select_all", "Für mehrere Trupps ziehst du mit gedrückter linker Maustaste einen Rahmen um sie. "
+            + "Oder du klickst sie nacheinander an und hältst dabei Umschalt.",
+            new Goal("Alle drei Trupps auswählen", stage => stage.HasSelected(Alfa, Bravo, Charlie)))
+        {
+            Hint = "Zoom so weit heraus, dass du alle drei Trupps im Bild hast, und zieh dann den Rahmen.",
+        },
+
+        new Step("group", "Was du oft zusammen brauchst, legst du auf eine Zahlentaste: Strg halten und die Zahl drücken. Danach holt die Zahl allein die Gruppe zurück.",
+            new Goal("Die drei Trupps mit Strg und {key:squad_4} speichern", HasGroup)),
+
+        new Step("move", "Ein Rechtsklick ins Gelände schickt die ausgewählten Trupps dorthin. Eine gestrichelte Linie zeigt den Weg.",
+            new Goal("Alfa zur Mauer schicken", stage => stage.HasSent(Alfa)),
+            new Goal("Warten, bis Alfa dort ist", stage => stage.IsAt(Alfa, PracticeGround.Wall, 9)))
+        {
+            Marks = _ => [new Mark(PracticeGround.Wall, 5, "Mauer")],
+            Hint = "Wähle zuerst nur Alfa aus und klick dann rechts in den markierten Ring an der Mauer.",
+        },
+
+        new Step("facing", "Du kannst auch bestimmen, wohin ein Trupp am Ziel schaut: rechts klicken, festhalten und in die Richtung ziehen. "
+            + "Kleine Pfeile zeigen, wo sich jeder Mann hinstellt.",
+            new Goal("Einen Trupp mit Blickrichtung losschicken", stage => stage.Heard<MoveCommand>().Any(command => command.Order.Facing is not null)))
+        {
+            Hint = "Zieh gleich nach dem Klick los. Wartest du kurz, geht stattdessen die Befehlskarte auf. Mit der linken Maustaste schließt du sie wieder.",
+        },
+
+        new Step("formation", "Mit {key:next_formation} wechselst du die Formation: Keil, Linie oder Reihe. Welche gerade gilt, steht unten in der Mitte. "
+            + "Sie gilt ab dem nächsten Befehl.",
+            new Goal("Formation wechseln", stage => stage.View.Formation != stage.ViewBefore.Formation),
+            new Goal("Einen Trupp in der neuen Formation losschicken", stage =>
+                stage.Heard<MoveCommand>().Any(command => command.Order.Formation != stage.ViewBefore.Formation))) { PointsAt = ScreenPart.Men },
+
+        new Step("fast", "Wenn es eilt, klick doppelt mit der rechten Maustaste. Dann rennt der Trupp. "
+            + "Das macht müde, und aus vollem Lauf trifft kaum jemand.",
+            new Goal("Bravo rennen lassen", stage => stage.HasSent(Bravo, order => order.Approach == Approach.Fast)))
+        {
+            Marks = _ => [new Mark(PracticeGround.Hedge, 5, "Hecke")],
+        },
+
+        new Step("stop", "Mit {key:stop} bleiben die ausgewählten Trupps sofort stehen.",
+            new Goal("Einen Trupp anhalten", stage => stage.Heard<StopCommand>().Any())));
+
+    private static bool HasGroup(Stage stage) => stage.View.Groups.TryGetValue(GroupKey, out var squads)
+        && new[] { Alfa, Bravo, Charlie }.All(name => squads.Contains(stage[name].Id));
+}

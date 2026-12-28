@@ -1,0 +1,108 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// What a script works with: the match, its squads by name, what the player has done since the step
+/// began, and notes of its own. All of it is saved with the match.
+/// </summary>
+public sealed class Stage
+{
+    private readonly Dictionary<string, int> _names = [];
+    private readonly Dictionary<string, int> _notes = [];
+    private readonly List<Command> _heard = [];
+    private readonly Simulation _simulation;
+
+    internal Stage(Simulation simulation, int player)
+    {
+        _simulation = simulation;
+        Player = player;
+    }
+
+    public int Player { get; }
+    public GameMap Map => _simulation.Map;
+
+    /// <summary>What the player sees now, and what he saw when the step began.</summary>
+    public PlayerView View { get; internal set; } = new();
+    public PlayerView ViewBefore { get; private set; } = new();
+
+    /// <summary>Seconds since the step began. They go on while the match is held.</summary>
+    public float Seconds { get; internal set; }
+
+    /// <summary>The squads of the player.</summary>
+    public IEnumerable<Squad> Squads => _simulation.Squads.Where(squad => squad.Player == Player);
+
+    public IEnumerable<Squad> Enemies => _simulation.Squads.Where(squad => squad.Player != Player);
+
+    // What a script finds out.
+
+    public Squad this[string name] => _simulation.Squads[_names[name]];
+
+    /// <summary>The commands of the player since the step began.</summary>
+    public IEnumerable<T> Heard<T>() where T : Command => _heard.OfType<T>();
+
+    /// <summary>Whether the player has told this squad since the step began to do that.</summary>
+    public bool HasOrdered(string squad, Deed deed) =>
+        Heard<ActCommand>().Any(command => command.Deed == deed && command.SquadIds.Contains(_names[squad]));
+
+    /// <summary>Whether the player has sent the squad somewhere since the step began, in the wanted way.</summary>
+    public bool HasSent(string squad, Func<Order, bool>? isMeant = null) =>
+        Heard<MoveCommand>().Any(command => command.SquadIds.Contains(_names[squad]) && (isMeant is null || isMeant(command.Order)));
+
+    public bool IsAt(string squad, Vector2 place, float radius) => Vector2.Distance(this[squad].Centre, place) <= radius;
+
+    /// <summary>Whether exactly these squads are selected.</summary>
+    public bool HasSelected(params string[] squads) => squads.Select(name => _names[name]).ToHashSet().SetEquals(View.Selected);
+
+    /// <summary>Whether nobody of these squads can or wants to fight any more.</summary>
+    public bool IsOut(IEnumerable<Squad> squads) => squads.All(squad => squad.Fit.All(man => man.Condition.Spirit == Spirit.Broken));
+
+    public bool IsOut(string squad) => IsOut([this[squad]]);
+
+    /// <summary>Whether someone in this squad has an enemy in view.</summary>
+    public bool SeesEnemy(string squad) => this[squad].Fit.Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
+
+    /// <summary>Men of the player who lie wounded and are still bleeding.</summary>
+    public IEnumerable<Soldier> Bleeding =>
+        Squads.SelectMany(squad => squad.Members).Where(man => man.Condition is { IsConscious: false, IsBleeding: true });
+
+    // What a script does.
+
+    /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
+    public Squad Add(string name, int player, SquadType type, Vector2 place, float facing)
+    {
+        var squad = _simulation.AddSquad(player, type, place, facing);
+        _names.Add(name, squad.Id);
+        return squad;
+    }
+
+    /// <summary>Gives an order in the name of whoever the squad belongs to.</summary>
+    public void Order(string squad, Order order) => _simulation.Submit(this[squad].Player, new MoveCommand([_names[squad]], order));
+
+    /// <summary>Takes a man out of action, as if he had been hit.</summary>
+    public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
+
+    /// <summary>Moves a man to another place at once. For scenes that are set up instead of played.</summary>
+    public void Place(Soldier man, Vector2 place)
+    {
+        man.Position = place;
+        man.Receive(place, man.Facing);
+    }
+
+    /// <summary>Has the leader say something over the radio.</summary>
+    public void Report(string squad, string text) => _simulation.World.Report(this[squad], text);
+
+    /// <summary>A note of the script, for later steps. Nothing noted reads as 0.</summary>
+    public int Note(string name) => _notes.GetValueOrDefault(name);
+
+    public void Note(string name, int value) => _notes[name] = value;
+
+    internal void Hear(Command command) => _heard.Add(command);
+
+    internal void BeginStep()
+    {
+        _heard.Clear();
+        ViewBefore = View;
+        Seconds = 0;
+    }
+}

@@ -26,6 +26,7 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
     private Control _topShade = null!;
     private Control _bottomShade = null!;
     private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
+    private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
@@ -68,10 +69,11 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        Add(new MiniMap(session, army, views) { CustomMinimumSize = new Vector2(184, 184) },
-            Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        var miniMap = new MiniMap(session, army, views) { CustomMinimumSize = new Vector2(184, 184) };
+        Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
-        Add(new ViewSlider(views), Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        var slider = new ViewSlider(views);
+        Add(slider, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -104,6 +106,11 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         });
         AddChild(_box);
         AddChild(OrderCard);
+        foreach (var (part, control) in new (ScreenPart, Control)[]
+        {
+            (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewSlider, slider),
+        }) _parts[part] = control;
         Refresh();
     }
 
@@ -113,6 +120,9 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
+
+    /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
+    public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
 
     public void ShowPaused(bool paused) => _paused.Visible = paused;
 
