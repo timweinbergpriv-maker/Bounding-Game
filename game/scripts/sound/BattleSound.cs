@@ -134,16 +134,14 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is MortarEvent bomb) HearLaunch(bomb.From);
         }
         HearHouses(snapshot);
+        HearArmour(snapshot);
     }
 
     /// <summary>A launcher or a mortar goes off with a bang like that of a small charge. Out of sight only the hit is heard.</summary>
     private void HearLaunch(System.Numerics.Vector3 from)
     {
         var place = new Vector3(from.X, from.Y, from.Z);
-        var sound = Sounds.Grenade;
-        var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
-        if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)) - 5);
-        if (far > 0) Send(_blasts, sound.Far, place, Mathf.LinearToDb(Mathf.Sqrt(far)) - 5);
+        SendBlast(Sounds.Grenade, place, -5);
     }
 
     private void HearBlast(BlastEvent blast)
@@ -152,9 +150,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         _strikes.Add((place.ToSim(), _time));
         var isHeavy = blast.Explosive == Explosive.Shell;
         var sound = isHeavy ? Sounds.Shell : Sounds.Grenade;
-        var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
-        if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)));
-        if (far > 0) Send(_blasts, sound.Far, place, Mathf.LinearToDb(Mathf.Sqrt(far)));
+        SendBlast(sound, place);
         // Earth and stones take their time to come down again, and not all in the same place.
         for (var i = 0; i < (isHeavy ? 4 : 1); i++)
         {
@@ -162,6 +158,23 @@ public partial class BattleSound(IGameSession session) : Node3D
             var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (isHeavy ? 3 + i * 3 : 1);
             Send(_rubble, sound.Debris, place + spread, -2 * i, wait: (isHeavy ? 0.7f : 0.35f) + i * 0.45f);
         }
+    }
+
+    /// <summary>The blend of what is heard of an explosion nearby and from afar.</summary>
+    private void SendBlast(BlastSound sound, Vector3 place, float volume = 0)
+    {
+        var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
+        if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)) + volume);
+        if (far > 0) Send(_blasts, sound.Far, place, Mathf.LinearToDb(Mathf.Sqrt(far)) + volume);
+    }
+
+    /// <summary>Steel rings when something has gone through it, which tells that hit from one beside the vehicle.</summary>
+    private void HearArmour(Snapshot snapshot)
+    {
+        foreach (var vehicle in snapshot.Vehicles)
+            foreach (var last in session.Previous.Vehicles)
+                if (last.Id == vehicle.Id && vehicle.Damage > last.Damage)
+                    Send(_blasts, Sounds.ArmourHit, session.Map.ToWorld(vehicle.Position) + Vector3.Up * 1.5f);
     }
 
     /// <summary>
@@ -252,13 +265,27 @@ public partial class BattleSound(IGameSession session) : Node3D
         Send(_bullets, Sounds.Crack, closest, wait: flown / FireEffects.BulletSpeed);
     }
 
-    private Sound ImpactAt(Vector3 place) => session.Map.TerrainAt(place.ToSim()) switch
+    private Sound ImpactAt(Vector3 place) => IsOnArmour(place) ? Sounds.ArmourPing : session.Map.TerrainAt(place.ToSim()) switch
     {
         Terrain.Building or Terrain.Window or Terrain.Door or Terrain.Breach or Terrain.Rubble or Terrain.Stump
             or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
         Terrain.Tree or Terrain.FallenTree or Terrain.Hedge => Sounds.HitWood,
         _ => Sounds.HitGround,
     };
+
+    private bool IsOnArmour(Vector3 place)
+    {
+        const float margin = 0.4f;
+        foreach (var vehicle in session.Current.Vehicles)
+        {
+            var values = Balance.Default.Vehicles[vehicle.Type];
+            var (ahead, offset) = (Formations.Direction(vehicle.Facing), place.ToSim() - vehicle.Position);
+            var (along, aside) = (SimVector.Dot(offset, ahead), SimVector.Dot(offset, new SimVector(-ahead.Y, ahead.X)));
+            if (Mathf.Abs(along) < values.Length / 2 + margin && Mathf.Abs(aside) < values.Width / 2 + margin
+                && place.Y - session.Map.ToWorld(vehicle.Position).Y is > 0.25f and var height && height < values.Height + margin) return true;
+        }
+        return false;
+    }
 
     private void HearFall(Snapshot snapshot, int soldierId)
     {

@@ -13,7 +13,8 @@ public partial class VehicleModel : Node3D
 
     /// <summary>From this damage on it smokes.</summary>
     private const float SmokesFrom = 0.35f;
-    private const float BurnSeconds = 45;
+    /// <summary>For so long a wreck stands in flames.</summary>
+    public const float BurnSeconds = 45;
     private const float PuffsPerSecond = 9;
 
     private readonly VehicleKind _kind;

@@ -505,6 +505,73 @@ def build_drones():
     save_loop("drone_strike", loop(hum("freesound/677833.ogg", 22, 38, 0.6), 2), -17)
 
 
+def steady(name, start, end, speed=1, frequency=35):
+    """A stretch of a running machine, equally loud from beginning to end, so that it can go round and round."""
+    sound = high(pitch(load(f"freesound/{name}.ogg")[samples(start):samples(end)], speed), frequency)
+    size = samples(0.5)
+    blocks = np.sqrt((sound[:len(sound) // size * size].reshape(-1, size, 2) ** 2).mean(axis=(1, 2)))
+    return sound / np.interp(np.arange(len(sound)), (np.arange(len(blocks)) + 0.5) * size, blocks)[:, None]
+
+
+def together(length, *layers):
+    """Lays loops of different length over each other; each of them is repeated until the time is filled."""
+    whole = np.zeros((samples(length), 2))
+    for sound, decibels in layers:
+        turn = loop(sound, min(1.5, 0.2 * len(sound) / RATE))
+        whole += np.tile(turn, (len(whole) // len(turn) + 1, 1))[:len(whole)] * gain(decibels)
+    return loop(whole, 2)
+
+
+def cannon(name, start, speed, number):
+    """A tank gun nearby: a crack that hurts, a blow in the chest, and the land that throws it back."""
+    length = 4.5
+    shot = pitch(cut(f"freesound/{name}.ogg", start, 2.6, search=0.2), speed)
+    crack = shorten(high(pitch(cut(*pick(BANGS, number), 1.5), 1.2), 250), 0.09)
+    push = shorten(low(pitch(cut(*pick(BANGS, number + 1), 3), 0.6), 600), 0.35)
+    roll = pitch(load("freesound/320788.ogg")[samples(pick([30.02, 42.02, 14.5], number)):][:samples(5)], 1.2)
+    blast = mix(length, (crack, 2, 0), (high(shot, 60), 0, 0), (push, 1, 0.001), (shorten(heave(1.35, 2.5), 0.4), 1, 0.002),
+                (high(roll, 45), -13, 0.05))
+    blast = bell(bell(high(blast, 40), 95, 3, 1.2), 3000, 4, 2)
+    return lift_tail(drive(blast, 15), 4, full=0.8)
+
+
+def armour(ring, start, speed, blow, number, weight):
+    """Steel struck by something heavy: the blow itself, the dull hull and the plate that rings on."""
+    length = 1.8
+    plate = pitch(mono(cut(f"freesound/{ring}.ogg", start, 1.6)), speed)
+    dull = shorten(low(pitch(mono(cut(f"freesound/{blow}.ogg", 0, 1.2, search=0.5)), 0.8), 900), 0.2)
+    hit = mix(length, (high(plate, 180), 0, 0), (dull, weight, 0), (heave(1.6 + 0.1 * number, 0.4), weight - 2, 0.001))
+    return drive(high(hit, 45), 8)
+
+
+def build_vehicles():
+    """Engines come in two loops, standing and working. The game blends them and raises them with the speed."""
+    diesel = steady("453415", 2, 23, 0.9)
+    save_loop("carrier_idle", together(24, (diesel, 0), (steady("435656", 20, 48, 0.95), -6)), -18)
+    save_loop("carrier_drive", together(26, (steady("453415", 2, 23, 1.25), -2), (steady("182793", 1, 29, 1), 0)), -16)
+    save_loop("carrier_wheels", together(16, (steady("251662", 4, 17, 0.75, 60), 0)), -20)
+
+    save_loop("tank_idle", together(20, (steady("572294", 0.5, 8, 1), 0), (steady("435656", 20, 48, 0.75), -3)), -17)
+    working = together(22, (bell(steady("572294", 60, 70, 0.9), 75, 9, 1.5), 0), (steady("187676", 0.2, 4.8, 0.85), -3), (steady("438121", 30, 42), -4))
+    save_loop("tank_drive", working, -14)
+    save_loop("tank_tracks", together(18, (steady("121531", 0.5, 8.5, 0.9, 120), 0), (steady("675211", 18, 38, 1, 120), -5)), -17)
+
+    save_loop("turret", together(12, (steady("683806", 2.5, 12.5, 0.9, 120), 0)), -22)
+    # The roar alone would be a mere rumble. What makes it a fire is the crackling.
+    save_loop("vehicle_fire", together(26, (steady("698209", 2, 30, 1, 70), 0), (steady("563765", 1, 17, 1, 500), -3),
+                                       (steady("698209", 40, 68, 1, 1500), -6)), -19)
+
+    shots = [("239135", 0.0, 0.95), ("239135", 3.46, 1.0), ("169743", 3.93, 0.95), ("239135", 8.56, 0.92)]
+    save("cannon_close", [cannon(name, at, s, i) for i, (name, at, s) in enumerate(shots)], -2, 1.6)
+    save("cannon_far", [far_blast(name, at, s, 5, 550, i, 1.5) for i, (name, at, s) in enumerate(
+        [("184275", 0.0, 1.0), ("184275", 6.02, 0.95), ("184275", 8.99, 1.0), ("184275", 11.98, 0.92)])], -9, 2)
+
+    save("armour_ping", [shorten(high(pitch(mono(cut(f"freesound/{name}.ogg", at, 0.7, search=0.1)), s), 350), 0.16) for name, at, s in [
+        ("351371", 0.0, 1.0), ("587443", 2.52, 1.35), ("587443", 4.76, 1.45), ("351312", 3.42, 1.5), ("351312", 6.76, 1.6), ("587443", 7.97, 1.4)]], -16, 0.3)
+    save("armour_hit", [armour(ring, at, s, "614062", i, w) for i, (ring, at, s, w) in enumerate(
+        [("841804", 0.0, 0.7, 0), ("351312", 1.66, 0.6, 1), ("614062", 0.0, 0.8, 0), ("351312", 8.68, 0.65, 1)])], -7, 0.8)
+
+
 def build_menu():
     save("menu_move", [high(mono(cut("opengameart/singlebullet1.wav", 0.13, 0.12)), 300)], -26)
     save("menu_press", [high(mono(cut("opengameart/clipload2.wav", 0.07, 0.12, search=0.02)), 150)], -22)
@@ -522,6 +589,7 @@ GROUPS = {
     "surroundings": build_surroundings,
     "trucks": build_trucks,
     "drones": build_drones,
+    "vehicles": build_vehicles,
     "menu": build_menu,
 }
 

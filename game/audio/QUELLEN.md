@@ -56,9 +56,30 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 481107 | R28-56-Sand Bags Dropped onto Wood Floor | craigsmith | Sandsäcke |
 | 332383 | idle_mitsubishi_canter_lorry_truck_in_traffic_jam | gladkiy | Motor der Lastwagen |
 | 187564 | Truck Engine Idle Loops | qubodup | Motor der Lastwagen |
-| 251662 | Tires on Gravel Road 2 | OBXJohn | Reifen der Lastwagen |
+| 251662 | Tires on Gravel Road 2 | OBXJohn | Reifen der Lastwagen und des Transportpanzers |
 | 332036 | Parrot AR drone 2.0 take off, flight and landing | timsc | Aufklärungsdrohne |
 | 677833 | Tiny Hawk 2 short flight | Sadiquecat | Angriffsdrohne |
+| 453415 | bus coach ext diesel idle throaty | kyles | Motor der Panzerfahrzeuge |
+| 435656 | FORD LTL 9000 engine start and idle | YellowJacketStudios | Motor der Panzerfahrzeuge |
+| 182793 | Military Vehicle Humming | qubodup | Motor des Transportpanzers |
+| 572294 | tank_engine | monosfera | Motor des Kampfpanzers |
+| 187676 | Driving Tank Engine | qubodup | Motor des Kampfpanzers |
+| 438121 | G15-25-M-4 Tank Slow Drive By | craigsmith | Motor des Kampfpanzers |
+| 121531 | tracked vehicle | cognito perceptu | Ketten |
+| 675211 | S23-32 Army tank starts drives | craigsmith | Ketten |
+| 683806 | Electric Actuator Under Load | mpuffenbarger | Drehender Turm |
+| 239135, 184275 | Tank Shots, Distant Tank Shots | qubodup | Kanone |
+| 169743 | M1 Abrams | qubodup | Kanone |
+| 351371 | HeavyBulletPing | wilhellboy | Kugeln auf Panzerung |
+| 587443 | Scrap metal dropping | SamsterBirdies | Kugeln auf Panzerung |
+| 351312 | Sledgehammer Hitting Spike | petebuchwald | Kugeln und Treffer auf Panzerung |
+| 841804 | Metallic Slam (Anvil) | OOF9 | Treffer auf Panzerung |
+| 614062 | Heavy Metal Impact | magnuswaker | Treffer auf Panzerung |
+| 698209 | Fire Large Roar And Hiss With Crackles | theoneandtruelybitch | Brennende Fahrzeuge |
+| 563765 | Fire Auto - car on fire | florianreichelt | Brennende Fahrzeuge |
+
+Die Fahrzeugaufnahmen von qubodup (169743, 182793, 184275, 187676, 239135) stammen laut ihren Seiten aus Videos von
+Behörden der USA. Deren Werke sind gemeinfrei, eingestellt sind sie unter CC0.
 
 ## `opengameart/`
 
