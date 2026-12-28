@@ -39,6 +39,9 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     /// <summary>Set once the player has looked for a place on the map himself.</summary>
     public bool WasMoved { get; private set; }
 
+    /// <summary>The width at the right that a text over the map needs in addition.</summary>
+    public float RoomForText { get; set; }
+
     public Vector2 Centre => _centre;
 
     public MapMarks Marks => _marks;
@@ -49,7 +52,7 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private float FitScale => Mathf.Max(0.1f, Mathf.Min(FreePart.Size.X / Land.X, FreePart.Size.Y / Land.Y));
 
     /// <summary>The part of the window that the overlay leaves free.</summary>
-    private Rect2 FreePart => new(RoomBefore, Size - RoomBefore - RoomAfter);
+    private Rect2 FreePart => new(RoomBefore, Size - RoomBefore - RoomAfter - new Vector2(RoomForText, 0));
 
     public override void _Ready()
     {

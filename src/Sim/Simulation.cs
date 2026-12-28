@@ -16,6 +16,7 @@ public sealed class Simulation
     private readonly World _world;
     private readonly List<IssuedCommand> _history = [];
     private readonly Queue<(int Player, Command Command)> _pending = new();
+    private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
 
     public Simulation(GameMap map, uint seed)
@@ -68,6 +69,9 @@ public sealed class Simulation
     /// <summary>Hands in a command. It takes effect at the next step, if it is valid.</summary>
     public void Submit(int player, Command command) => _pending.Enqueue((player, command));
 
+    /// <summary>Has the leader of a squad say something over the radio at the next step, when everyone hears it.</summary>
+    internal void Announce(Squad squad, string text) => _announced.Enqueue((squad, text));
+
     /// <summary>The commands of a player that take effect at the next step.</summary>
     public IReadOnlyList<Command> WaitingOf(int player) =>
         [.. _pending.Where(pending => pending.Player == player).Select(pending => pending.Command)];
@@ -76,6 +80,7 @@ public sealed class Simulation
     {
         _world.Events.Clear();
         while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
+        while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();

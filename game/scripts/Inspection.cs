@@ -22,6 +22,7 @@ namespace Bounding.Game;
 /// one step per frame before the picture, to try what the player would do by hand.
 /// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
 /// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
+/// "--lesson=tutorial_camera" shows a lesson of the tutorial, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -58,7 +59,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             SimVector[] points = [.. Enumerable.Range(0, isLine ? values.Length / 2 : 1).Select(i => new SimVector(values[2 * i], values[2 * i + 1]))];
             session.Send(new SetMissionCommand([], ++missionKey, kind, points, isLine || values.Length < 3 ? 0 : values[2]));
         }
-        for (var i = 0; i < own.Length && !wishes.ContainsKey("--mission"); i++)
+        var script = (session as LocalSession)?.Script;
+        while (script is not null && wishes.TryGetValue("--step", out var step) && script.Outcome == Outcome.Open && script.Step.Id != step) script.GoOn();
+        for (var i = 0; i < own.Length && script is null && !wishes.ContainsKey("--mission"); i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var until = double.Parse(wishes.GetValueOrDefault("--at", "0"), CultureInfo.InvariantCulture);
         var started = Time.GetTicksMsec();

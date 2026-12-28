@@ -24,6 +24,7 @@ public partial class Main : Node3D
     private CameraRig? _camera;
     private CommandInput? _input;
     private Planning? _planning;
+    private Guide? _guide;
 
     /// <summary>True while a picture is taken of one moment of the match.</summary>
     private bool _stands;
@@ -38,9 +39,14 @@ public partial class Main : Node3D
                 if (_launch.Loaded is { } loaded)
                 {
                     // Beginning anew from the menu then starts a fresh match.
-                    MatchLaunch.Next = _launch with { Loaded = null };
+                    MatchLaunch.Next = _launch with { Loaded = null, Scenario = loaded.Session.Script?.Scenario };
                     Open(loaded.Session);
                     Restore(loaded.View);
+                    break;
+                }
+                if (_launch.Scenario is { } scenario)
+                {
+                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next()));
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
@@ -132,9 +138,15 @@ public partial class Main : Node3D
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
         _stands = inspection is { HoldsMatch: true };
+        if (session is LocalSession { Script: { } script })
+        {
+            // So that the first quarter turn is a whole one, as the tutorial says.
+            _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
+            _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
+        }
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions, .. _guide is null ? Array.Empty<Node>() : [_guide],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
@@ -147,6 +159,7 @@ public partial class Main : Node3D
 
     private void Save(string name, SavedGame? replaced)
     {
+        _guide?.NoteSave();
         var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
         SaveFiles.Write((LocalSession)_session!, name, view, replaced);
     }
