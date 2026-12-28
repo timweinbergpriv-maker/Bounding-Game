@@ -50,6 +50,7 @@ public partial class SoldierView : Node3D
     private bool _wasUpright;
     // How far he is being pulled along, and which way he has lain since then.
     private float _drag;
+    private float _back;
     private bool _isSettled;
     private float? _lie;
     private Vector2 _way;
@@ -125,6 +126,9 @@ public partial class SoldierView : Node3D
     /// <summary>He waits outside right beside the door of a house.</summary>
     public bool IsAtDoor { get; set; }
 
+    /// <summary>So many metres he lies farther back than he stands, because of a wall in front of him.</summary>
+    public float Crowded { get; set; }
+
     /// <summary>His work are sandbags and not a hole.</summary>
     public bool StacksSandbags { get; set; }
 
@@ -198,8 +202,9 @@ public partial class SoldierView : Node3D
         _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? 0.95f : posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture != Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
+        _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
-        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag));
+        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back);
         // The ring of a man in a hole lies on the earth around it.
         _ring.Position = Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
