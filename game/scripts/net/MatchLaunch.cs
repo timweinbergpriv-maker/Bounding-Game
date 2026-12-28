@@ -26,10 +26,11 @@ public enum MatchKind
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
 /// <param name="Scenario">The scripted match to play instead of one on <paramref name="Map"/>, such as a lesson of the tutorial.</param>
+/// <param name="Platoon">Who goes into it, if that is a mission of the campaign.</param>
 /// <param name="Loaded">A saved match to go on with instead of a new one.</param>
 public sealed record MatchLaunch(
     MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
-    string Map = MatchSetup.Village, Scenario? Scenario = null,
+    string Map = MatchSetup.Village, Scenario? Scenario = null, Platoon? Platoon = null,
     LoadedMatch? Loaded = null,
     GameMode Mode = GameMode.Battle)
 {

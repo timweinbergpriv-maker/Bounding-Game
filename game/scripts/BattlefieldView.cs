@@ -18,7 +18,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldLight());
+        AddChild(new WorldLight(map.Sight));
         AddChild(GroundModel.Create(map));
         for (var i = 0; i < map.Buildings.Count; i++) AddBuilding(map.Buildings[i], i);
         AddWalls();

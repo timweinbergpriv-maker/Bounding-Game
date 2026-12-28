@@ -21,14 +21,19 @@ public partial class RadioLog : VBoxContainer
     private readonly SquadNames _names;
     private readonly Queue<(RadioLine Line, int Tick)> _lines = [];
     private readonly VBoxContainer _list = new();
+    private int _said;
     private readonly DashRow _volume;
     private readonly ChoiceEntry _mute;
+
+    /// <summary>What the people of a mission say. They need not be on the map.</summary>
+    private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
     /// <summary>A click on a message picks the squad that sent it.</summary>
     public RadioLog(IGameSession session, Action<int> pick)
     {
         (_session, _pick) = (session, pick);
         _names = new SquadNames(session);
+        _said = Said?.Count ?? 0;
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 4);
 
@@ -65,14 +70,24 @@ public partial class RadioLog : VBoxContainer
         {
             var sender = snapshot.Soldiers.FirstOrDefault(soldier => soldier.Id == message.SoldierId);
             if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name)) continue;
-            var seconds = (int)(snapshot.Tick * Simulation.TickSeconds);
-            var line = new RadioLine($"{seconds / 60}:{seconds % 60:00}", name, message.Text, () => _pick(sender.SquadId));
-            _list.AddChild(line);
-            _lines.Enqueue((line, snapshot.Tick));
-            if (_lines.Count > MostLines) _lines.Dequeue().Line.QueueFree();
+            Add(snapshot.Tick, name, message.Text, sender.SquadId);
         }
+        for (; Said is { } said && _said < said.Count; _said++)
+            Add(said[_said].Tick, said[_said].Speaker, said[_said].Text, said[_said].SquadId);
         foreach (var (line, tick) in _lines)
             line.Modulate = new Color(1, 1, 1, (snapshot.Tick - tick) * Simulation.TickSeconds > SecondsUntilFaint ? FaintShare : 1);
+    }
+
+    private void Add(int tick, string name, string text, int? squad)
+    {
+        var seconds = (int)(tick * Simulation.TickSeconds);
+        var line = new RadioLine($"{seconds / 60}:{seconds % 60:00}", name, text, () =>
+        {
+            if (squad is { } id) _pick(id);
+        });
+        _list.AddChild(line);
+        _lines.Enqueue((line, tick));
+        if (_lines.Count > MostLines) _lines.Dequeue().Line.QueueFree();
     }
 
     private void ChangeVolume(int volume)

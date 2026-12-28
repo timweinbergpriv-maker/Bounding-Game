@@ -14,16 +14,26 @@ public sealed class Stage
     private readonly Dictionary<string, int> _names = [];
     private readonly Dictionary<string, int> _notes = [];
     private readonly List<Command> _heard = [];
+    private readonly List<SpokenLine> _lines = [];
     private readonly Simulation _simulation;
 
-    internal Stage(Simulation simulation, int player)
+    internal Stage(Simulation simulation, int player, Platoon? platoon)
     {
+        Platoon = platoon;
         _simulation = simulation;
         Player = player;
     }
 
     public int Player { get; }
     public GameMap Map => _simulation.Map;
+
+    /// <summary>Who went into this mission of the campaign.</summary>
+    public Platoon? Platoon { get; }
+
+    /// <summary>Seconds of the match itself. They stand still while it is held.</summary>
+    public float Clock => _simulation.Tick * Simulation.TickSeconds;
+
+    public IReadOnlyList<SpokenLine> Lines => _lines;
 
     /// <summary>What the player sees now, and what he saw when the step began.</summary>
     public PlayerView View { get; internal set; } = new();
@@ -73,12 +83,31 @@ public sealed class Stage
     public IEnumerable<Soldier> Bleeding =>
         Squads.SelectMany(squad => squad.Members).Where(man => man.Condition is { IsConscious: false, IsBleeding: true });
 
+    /// <summary>Whether a squad of this name has been put on the map.</summary>
+    public bool Has(string squad) => _names.ContainsKey(squad);
+
+    /// <summary>Whether someone of the player has a man of this enemy squad in view.</summary>
+    public bool IsInSight(string enemy)
+    {
+        if (!Has(enemy)) return false;
+        var men = this[enemy].Members.Select(man => man.Id).ToHashSet();
+        return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible && men.Contains(contact.EnemyId)));
+    }
+
+    /// <summary>True only the first time it is asked for this name.</summary>
+    public bool IsFirst(string name)
+    {
+        if (Note(name) != 0) return false;
+        Note(name, 1);
+        return true;
+    }
+
     // What a script does.
 
     /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
-    public Squad Add(string name, int player, SquadType type, Vector2 place, float facing)
+    public Squad Add(string name, int player, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit>? men = null)
     {
-        var squad = _simulation.AddSquad(player, type, place, facing);
+        var squad = _simulation.AddSquad(player, type, place, facing, men);
         _names.Add(name, squad.Id);
         return squad;
     }
@@ -89,6 +118,9 @@ public sealed class Stage
     /// <summary>Takes a man out of action, as if he had been hit.</summary>
     public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
 
+    /// <summary>Has a wounded man carried off the map.</summary>
+    public void Evacuate(Soldier man) => man.Evacuate();
+
     /// <summary>Moves a man to another place at once. For scenes that are set up instead of played.</summary>
     public void Place(Soldier man, Vector2 place)
     {
@@ -98,6 +130,14 @@ public sealed class Stage
 
     /// <summary>Has the leader say something over the radio.</summary>
     public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
+
+    /// <summary>Has someone say something over the radio who need not be on the map. Each line is said only once.</summary>
+    public void Say(string id, string speaker, string text, Squad? squad = null)
+    {
+        if (_lines.All(line => line.Id != id)) _lines.Add(new SpokenLine(id, _simulation.Tick, speaker, text, squad?.Id));
+    }
+
+    public bool HasSaid(string id) => _lines.Any(line => line.Id == id);
 
     /// <summary>A note of the script, for later steps. Nothing noted reads as 0.</summary>
     public int Note(string name) => _notes.GetValueOrDefault(name);
