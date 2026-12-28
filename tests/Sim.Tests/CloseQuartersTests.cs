@@ -201,11 +201,10 @@ public class CloseQuartersTests
         var simulation = new Simulation(new GameMap(120, 60), 3);
         var front = simulation.AddSquad(0, SquadType.Medic, new(80, 30), 0);
         var behind = simulation.AddSquad(1, SquadType.Medic, new(50, 30), 0);
-        simulation.Submit(1, new MoveCommand([behind.Id], new Order(new(50, 30), 0, Formation.Line, FireRule: FireRule.Hold)));
 
-        Run(simulation, 20);
-
-        Assert.All(front.Members, man => Assert.Empty(man.Knowledge.Contacts));
+        // Asked of the eyes of each man: at a halt one of the squad turns round to watch the rear.
+        Assert.All(front.Members, man => Assert.All(behind.Members, enemy => Assert.Equal(0,
+            simulation.World.Perception.NoticeRate(man, enemy, Vector2.Distance(man.Position, enemy.Position)))));
     }
 
     [Fact]
