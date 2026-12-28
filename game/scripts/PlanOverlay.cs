@@ -11,13 +11,16 @@ namespace Bounding.Game;
 /// Draws the plans of the own squads over the battlefield. Everything lies on the ground, but the
 /// lines keep their width on the screen, so that they can be read from any height.
 /// </summary>
-public partial class PlanOverlay(IGameSession session, CameraRig camera, SquadPlans plans, Func<bool> showsAll) : CanvasLayer
+public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleViews views, SquadPlans plans, Func<bool> showsAll) : CanvasLayer
 {
     /// <summary>Plans follow the simulation, which takes 20 steps a second.</summary>
     private const double SecondsBetweenSketches = 0.05;
 
     private readonly Sheet _sheet = new(session.Map, camera) { MouseFilter = Control.MouseFilterEnum.Ignore };
     private double _untilSketch;
+
+    /// <summary>The plans as they were last worked out. The map shows them in its own way.</summary>
+    public IReadOnlyList<PlanSketch> Current => _sheet.Plans;
 
     public override void _Ready()
     {
@@ -35,7 +38,8 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, SquadPl
             _untilSketch = SecondsBetweenSketches;
             _sheet.Plans = plans.Sketch(showsAll());
         }
-        _sheet.QueueRedraw();
+        Visible = views.Share < 0.5f;
+        if (Visible) _sheet.QueueRedraw();
     }
 
     private sealed partial class Sheet(GameMap map, CameraRig camera) : Control

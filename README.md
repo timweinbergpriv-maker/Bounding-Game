@@ -43,6 +43,7 @@ Freiraum „Eng“ läuft er weiter.
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
+| M oder Schieberegler unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
@@ -99,17 +100,24 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
+| Blaues Rechteck | Eigener Trupp. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
+| Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
+| Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
+| Rote Raute | Gegner in Sicht, mit demselben Inhalt |
+| Gestrichelte rote Raute mit roter Fläche | Hier wird ein Gegner vermutet. Leer heißt: Art unbekannt |
+| Blaues Sechseck | Einzelner Mann eines ausgewählten Trupps, nur in der 3D-Ansicht |
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
-| `?` mit roter Fläche | Hier wird ein Gegner vermutet |
 | `!` | Liegt unter Feuer fest |
 | `!!` | In Panik, flieht |
 | `+` | Schwer verwundet oder bewusstlos |
-| Zeile unter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
+| Zeile unter dem Rufnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
 | Gestrichelte Linie mit Ring | Der Weg des ausgewählten Trupps und sein Ziel, die Spitze am Ring zeigt die Blickrichtung. Mit gedrückter Taste V erscheinen alle eigenen Trupps |
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
+
+Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
 
 Ist genau ein Trupp ausgewählt, zeigen die Figuren unten jeden Mann in seiner Haltung, der Balken ist
 seine Ausdauer. Die Zeile darunter beschreibt den Mann unter der Maus, sonst den, der am dringendsten
@@ -128,6 +136,8 @@ Hilfe braucht.
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
+- `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
+  `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanOverlay.cs` zeichnet sie.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.

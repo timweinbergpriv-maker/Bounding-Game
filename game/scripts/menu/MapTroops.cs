@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
@@ -9,13 +8,11 @@ namespace Bounding.Game;
 public partial class MapTroops(Skirmish skirmish) : Node2D
 {
     private const double LongestFrame = 0.1;
-    private const float ShotSeconds = 0.22f;
-    private const float FireLength = 5;
     private const float LineWidth = 1.8f;
 
-    private static readonly Color Enemy = new("a5342c");
+    public static readonly Color Enemy = new("a5342c");
 
-    private readonly List<(Vector2 From, Vector2 To, bool IsEnemy, float Age)> _shots = [];
+    private readonly MapShots _shots = new();
     private Vector2[] _before = [];
     private double _elapsed;
     private Transform2D _view = Transform2D.Identity;
@@ -33,11 +30,7 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
 
     public override void _Process(double delta)
     {
-        for (var i = _shots.Count - 1; i >= 0; i--)
-        {
-            _shots[i] = _shots[i] with { Age = _shots[i].Age + (float)delta };
-            if (_shots[i].Age > ShotSeconds) _shots.RemoveAt(i);
-        }
+        _shots.Advance((float)delta);
         _elapsed += Mathf.Min(delta, LongestFrame);
         while (_elapsed >= Simulation.TickSeconds)
         {
@@ -47,7 +40,7 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
             foreach (var shot in skirmish.Simulation.Events.OfType<ShotEvent>())
             {
                 var isEnemy = skirmish.Simulation.Soldiers[shot.SoldierId].Squad.Player != 0;
-                _shots.Add((new(shot.From.X, shot.From.Z), new(shot.To.X, shot.To.Z), isEnemy, 0));
+                _shots.Add(shot, ColorOf(isEnemy));
             }
         }
         QueueRedraw();
@@ -55,14 +48,7 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
 
     public override void _Draw()
     {
-        foreach (var (from, to, isEnemy, age) in _shots)
-        {
-            // A dash that flies from the rifle to where the bullet ends.
-            var length = from.DistanceTo(to);
-            var head = Mathf.Min(length, age / ShotSeconds * (length + FireLength));
-            var tail = Mathf.Max(0, age / ShotSeconds * (length + FireLength) - FireLength);
-            if (tail < head) DrawLine(_view * from.MoveToward(to, tail), _view * from.MoveToward(to, head), ColorOf(isEnemy), LineWidth, true);
-        }
+        _shots.Draw(this, _view, LineWidth);
         var soldiers = skirmish.Simulation.Soldiers;
         var share = (float)(_elapsed / Simulation.TickSeconds);
         foreach (var soldier in soldiers.OrderBy(soldier => soldier.Condition.IsConscious))
