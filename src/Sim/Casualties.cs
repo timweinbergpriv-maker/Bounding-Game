@@ -153,7 +153,7 @@ internal sealed class Casualties(World world, Squad squad)
                 var place = from + Formations.Direction(step * MathF.Tau / 16) * radius;
                 if (!map.Contains((int)place.X, (int)place.Y) || !world.Places.CanStandAt((int)place.X, (int)place.Y)) continue;
                 var cell = map.CellOf(place);
-                if (!map.AreConnected(here, cell)) continue;
+                if (!map.AreOnOneSide(here, cell)) continue;
                 if (world.Exposure.At(place, spots) < 0.2f) return place;
                 if (spots.All(spot => world.Cover.Protection(cell, spot - place, Stance.Prone) >= 60)) return map.Centre(cell);
             }
@@ -161,6 +161,6 @@ internal sealed class Casualties(World world, Squad squad)
         var nearest = spots.MinBy(spot => Vector2.Distance(spot, from));
         var away = Vector2.Normalize(from - nearest + new Vector2(0.01f, 0));
         var goal = Vector2.Clamp(from + away * 15, Vector2.One, new Vector2(map.Width - 1, map.Depth - 1));
-        return world.Places.CanStandAt((int)goal.X, (int)goal.Y) && map.AreConnected(here, map.CellOf(goal)) ? goal : from;
+        return world.Places.CanStandAt((int)goal.X, (int)goal.Y) && map.AreOnOneSide(here, map.CellOf(goal)) ? goal : from;
     }
 }
