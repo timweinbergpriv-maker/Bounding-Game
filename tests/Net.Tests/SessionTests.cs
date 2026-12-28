@@ -104,11 +104,13 @@ public class SessionTests(ITestOutputHelper output)
         Assert.Equal(table.SquadsOf(1), move.SquadIds);
         Assert.Equal(new Order(new Vector2(188, 30), 3, Formation.Column, Approach.Fast, Freedom.Tight, FireRule.Hold), move.Order);
 
-        // The host's men were not sent to where the client wanted them.
-        Assert.All(table.Host.Current.Soldiers.Where(soldier => soldier.Player == 0),
-            soldier => Assert.True(Vector2.Distance(soldier.Details!.Destination, new Vector2(50, 50)) > 20));
+        // The host's squads were not sent to where the client wanted them. Where a man of theirs
+        // goes on his own while they fight is his affair.
+        Assert.All(table.Host.Simulation.Squads.Where(squad => squad.Player == 0),
+            squad => Assert.True(squad.Order is not { } order || Vector2.Distance(order.Target, new Vector2(50, 50)) > 20));
         Assert.True(client.Current.Soldiers.Average(soldier => soldier.Position.Y) < startY - 10, "The client's men did not set off.");
-        Assert.All(client.Current.Squads, squad => Assert.Equal(Formation.Column, squad.Formation));
+        // His own squads: one of the host's that his men have come to see keeps its own formation.
+        Assert.All(client.Current.Squads.Where(squad => squad.Player == 1), squad => Assert.Equal(Formation.Column, squad.Formation));
     }
 
     [Fact]

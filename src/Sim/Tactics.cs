@@ -945,7 +945,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (friends.Any(friend => friend.Tactics.Drill is Drill.Flank or Drill.Assault)) return false;
 
         // The order comes first: an enemy off the way to where the squad was sent, or beyond it, is fought from here and not gone after.
-        if (Mind.MostUrgent(threats.Where(c => IsInTheWay(c.Position)), squad.Centre) is not { } target) return false;
+        // How far it is to where the squad was sent is the same for every enemy: measured once, and only when needed.
+        float? toGoal = null;
+        if (Mind.MostUrgent(threats.Where(c => IsInTheWay(c.Position, () => toGoal ??= Walk(squad.Centre, squad.OrderCentre))), squad.Centre) is not { } target) return false;
         var helpers = world.Net.Able(squad, Need.CoveringFire, Occasion.Flank, target.Position);
         var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
         // With help the whole squad goes, alone one fireteam stays behind to fire.
@@ -981,13 +983,15 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// stands in its way or close beside it, and not behind where it was sent. What counts is how
     /// far it is to walk, so that an enemy across a river is not taken for one next door.
     /// </summary>
-    private bool IsInTheWay(Vector2 enemy)
+    private bool IsInTheWay(Vector2 enemy, Func<float> walkToGoal)
     {
         if (!squad.HasDestination) return true;
         Vector2 from = squad.Centre, way = squad.OrderCentre - from;
         var share = Math.Clamp(Vector2.Dot(enemy - from, way) / MathF.Max(way.LengthSquared(), 0.01f), 0, 1);
         if (Vector2.Distance(enemy, from + way * share) > Leeway * StrayMetres) return false;
-        return Walk(from, enemy) <= Walk(from, squad.OrderCentre) + BeyondMetres;
+        // No way is shorter than the straight line: an enemy that far off needs no way looked for.
+        var furthest = walkToGoal() + BeyondMetres;
+        return Vector2.Distance(from, enemy) <= furthest && Walk(from, enemy) <= furthest;
     }
 
     /// <summary>True when going round and on to where the squad was sent is not much further than going there straight.</summary>
@@ -1004,8 +1008,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Metres to walk from one place to the other. Where no way is found, somewhat more than the straight line.</summary>
     private float Walk(Vector2 from, Vector2 to)
     {
-        if (world.Navigation.FindNow(from, to) is not { Count: > 0 } path) return Vector2.Distance(from, to) * 1.5f;
-        return Vector2.Distance(from, path[0]) + path.Zip(path.Skip(1), Vector2.Distance).Sum();
+        return world.Navigation.WayLength(from, to) ?? Vector2.Distance(from, to) * 1.5f;
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>

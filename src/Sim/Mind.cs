@@ -283,16 +283,14 @@ internal sealed partial class Mind(World world, Soldier self)
 
         var threats = self.Knowledge.Contacts.Where(c => c.Uncertainty <= UncertainContactLimit).ToList();
         var best = Rate(self.Position, 0, radius, threat, threats) + Rules.CoverAdvantage;
-        Vector2? choice = null;
+        var rated = new List<(float Points, Vector2 Place)>();
         foreach (var (distance, cell) in candidates.Order().Take(CoverCandidates))
         {
             var place = world.Map.Centre(cell);
             var points = Rate(place, distance, radius, threat, threats);
-            if (points <= best) continue;
-            best = points;
-            choice = place;
+            if (points > best) rated.Add((points, place));
         }
-        return choice;
+        return NearestOfTheBest(rated);
     }
 
     private float Rate(Vector2 place, float distance, float radius, Contact mainThreat, List<Contact> threats)

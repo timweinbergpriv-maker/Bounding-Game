@@ -110,16 +110,32 @@ internal sealed partial class Mind
         }
 
         var threats = self.Knowledge.Contacts.Where(c => c.Uncertainty <= UncertainContactLimit).ToList();
-        Vector2? choice = null;
-        var best = float.MinValue;
+        var rated = new List<(float Points, Vector2 Place)>();
         foreach (var (distance, cell) in candidates)
         {
             var place = world.Map.Centre(cell);
-            var points = Rate(place, distance, radius, target, threats);
-            if (points <= best) continue;
-            (choice, best) = (place, points);
+            rated.Add((Rate(place, distance, radius, target, threats), place));
         }
-        return choice;
+        return NearestOfTheBest(rated);
+    }
+
+    private const int MostWaysMeasured = 3;
+    private const float LongestWayRound = 1.5f;
+    private const float WayRoundMetres = 4;
+
+    /// <summary>
+    /// The best of the places that is not a long way round. A place a few steps off behind a wall
+    /// can mean a run round the whole house: then the next best one is taken, or none.
+    /// </summary>
+    private Vector2? NearestOfTheBest(List<(float Points, Vector2 Place)> rated)
+    {
+        // Of places worth the same the one found first stays first.
+        foreach (var (_, place) in rated.OrderByDescending(r => r.Points).Take(MostWaysMeasured))
+        {
+            var straight = Vector2.Distance(self.Position, place);
+            if (world.Navigation.WayLength(self.Position, place) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
+        }
+        return null;
     }
 
     private bool IsOpenTo(int cell, int here) =>

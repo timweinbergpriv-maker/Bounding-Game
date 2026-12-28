@@ -9,6 +9,7 @@ internal sealed class MoveAction(
 {
     private const float ArrivalDistance = 0.12f;
     private const float WaypointDistance = 0.45f;
+    private const float DeadEndMetres = 2;
 
     private static readonly MovementValues Values = Balance.Default.Movement;
 
@@ -20,6 +21,7 @@ internal sealed class MoveAction(
     private float _walked;
     private Vector2 _ahead;
     private bool _isRunning;
+    private bool _hasRejoined;
 
     public override string Reason => _fire.IsFiring ? "Schießt im Vorgehen" : base.Reason;
 
@@ -66,9 +68,59 @@ internal sealed class MoveAction(
             (least, next) = (distance, i);
         }
         List<Vector2> rest = [.. route.Skip(next), destination];
+        // Nobody walks back to a point of the way he is past already, only to turn round there.
+        while (rest.Count >= 2 && Vector2.Dot(rest[0] - position, rest[1] - rest[0]) < 0)
+        {
+            var round = Vector2.Distance(position, rest[0]) + Vector2.Distance(rest[0], rest[1]);
+            if (world.Navigation.FindNow(position, rest[1]) is not { } direct || Length(position, direct) >= round) break;
+            rest.RemoveRange(0, 2);
+            rest.InsertRange(0, direct);
+            if (direct.Count > 1) return rest;
+        }
+        // Nor past his own place to the end of the way and back.
+        while (rest.Count >= 3 && Vector2.Dot(rest[^2] - rest[^3], rest[^1] - rest[^2]) < 0)
+        {
+            var round = Vector2.Distance(rest[^3], rest[^2]) + Vector2.Distance(rest[^2], rest[^1]);
+            if (world.Navigation.FindNow(rest[^3], rest[^1]) is not { } direct || Length(rest[^3], direct) >= round) break;
+            rest.RemoveRange(rest.Count - 2, 2);
+            rest.AddRange(direct);
+            if (direct.Count > 1) break;
+        }
         // Whoever has strayed finds his own way back, around whatever lies in between.
-        if (least > 3 && world.Navigation.FindNow(position, route[next]) is { } back) return [.. back, .. rest.Skip(1)];
-        return rest;
+        if (least > 3 && world.Navigation.FindNow(position, rest[0]) is { } back) rest = [.. back, .. rest.Skip(1)];
+
+        // The common way is drawn in long strides. Where a wall or a hedge stands between two of
+        // its points, he walks round it instead of running into it.
+        var navigation = world.Navigation;
+        var walkable = new List<Vector2>(rest.Count);
+        var from = position;
+        for (var i = 0; i < rest.Count; i++)
+        {
+            var point = rest[i];
+            if (navigation.IsLineClear(from, point))
+            {
+                walkable.Add(point);
+                from = point;
+                continue;
+            }
+            if (i < rest.Count - 1)
+            {
+                // A point in a corner, which he would have to walk into and out of again, is left out.
+                var into = navigation.WayLength(from, point);
+                var outOf = navigation.WayLength(point, rest[i + 1]);
+                if (into is null || outOf is null || navigation.WayLength(from, rest[i + 1]) < into + outOf - DeadEndMetres) continue;
+            }
+            walkable.AddRange(navigation.FindNow(from, point) ?? [point]);
+            from = point;
+        }
+        return walkable;
+
+        static float Length(Vector2 from, List<Vector2> way)
+        {
+            var length = 0f;
+            foreach (var point in way) (length, from) = (length + Vector2.Distance(from, point), point);
+            return length;
+        }
     }
 
     /// <summary>An enemy in sight whom he could shoot at on his way.</summary>
@@ -144,6 +196,13 @@ internal sealed class MoveAction(
         _lastPosition = soldier.Position;
         if (_stuckTicks != Simulation.TicksPerSecond) return;
         _stuckTicks = 0;
+        // Held up on the common way he first takes it up again from where he stands.
+        if (route is not null && !_hasRejoined)
+        {
+            _hasRejoined = true;
+            SetPath(JoinRoute(soldier.Position, soldier.Destination));
+            return;
+        }
         world.Navigation.Request(soldier, this);
     }
 
