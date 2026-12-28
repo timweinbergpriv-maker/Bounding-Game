@@ -36,7 +36,7 @@ public partial class MapLand(GameMap map) : Node2D
         var ink = MenuStyle.Ink;
         DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
         DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
-        DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel, true);
+        DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel);
         for (var z = 0; z < map.Depth; z++)
         {
             for (var x = 0; x < map.Width; x++)

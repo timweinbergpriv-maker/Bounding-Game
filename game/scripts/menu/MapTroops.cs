@@ -11,21 +11,24 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
     private const double LongestFrame = 0.1;
     private const float ShotSeconds = 0.22f;
     private const float FireLength = 5;
+    private const float LineWidth = 1.8f;
 
     private static readonly Color Enemy = new("a5342c");
 
     private readonly List<(Vector2 From, Vector2 To, bool IsEnemy, float Age)> _shots = [];
     private Vector2[] _before = [];
     private double _elapsed;
-    private float _pixel = 1;
+    private Transform2D _view = Transform2D.Identity;
+    private float _scale = 1;
 
     public override void _Ready() => _before = Positions();
 
     /// <summary>Takes the way from metres to the screen.</summary>
     public void Show(Transform2D view)
     {
-        Transform = view;
-        _pixel = 1 / view.Scale.X;
+        // Drawn in pixels, because Godot blurs the edges of thick lines on a scaled canvas.
+        _view = view;
+        _scale = view.Scale.X;
     }
 
     public override void _Process(double delta)
@@ -58,14 +61,14 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
             var length = from.DistanceTo(to);
             var head = Mathf.Min(length, age / ShotSeconds * (length + FireLength));
             var tail = Mathf.Max(0, age / ShotSeconds * (length + FireLength) - FireLength);
-            if (tail < head) DrawLine(from.MoveToward(to, tail), from.MoveToward(to, head), ColorOf(isEnemy), 1.8f * _pixel, true);
+            if (tail < head) DrawLine(_view * from.MoveToward(to, tail), _view * from.MoveToward(to, head), ColorOf(isEnemy), LineWidth, true);
         }
         var soldiers = skirmish.Simulation.Soldiers;
         var share = (float)(_elapsed / Simulation.TickSeconds);
         foreach (var soldier in soldiers.OrderBy(soldier => soldier.Condition.IsConscious))
         {
             var now = new Vector2(soldier.Position.X, soldier.Position.Y);
-            DrawMan(soldier, _before[soldier.Id].Lerp(now, share), ColorOf(soldier.Squad.Player != 0));
+            DrawMan(soldier, _view * _before[soldier.Id].Lerp(now, share), ColorOf(soldier.Squad.Player != 0));
         }
     }
 
@@ -73,18 +76,16 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
     {
         if (!man.Condition.IsConscious)
         {
-            const float arm = 0.45f;
+            var arm = 0.45f * _scale;
             var faint = new Color(color, 0.55f);
-            DrawLine(place + new Vector2(-arm, -arm), place + new Vector2(arm, arm), faint, 1.8f * _pixel, true);
-            DrawLine(place + new Vector2(-arm, arm), place + new Vector2(arm, -arm), faint, 1.8f * _pixel, true);
+            DrawLine(place + new Vector2(-arm, -arm), place + new Vector2(arm, arm), faint, LineWidth, true);
+            DrawLine(place + new Vector2(-arm, arm), place + new Vector2(arm, -arm), faint, LineWidth, true);
             return;
         }
-        var forward = Vector2.FromAngle(man.Facing);
-        // Paper around the sign keeps it apart from the lines of the map.
-        DrawCircle(place, 0.75f, MenuStyle.Paper, true, -1, true);
-        if (man.Stance == Stance.Prone) DrawLine(place, place - forward * 1.5f, color, 0.5f, true);
-        DrawLine(place, place + forward * 1.25f, color, 1.8f * _pixel, true);
-        DrawCircle(place, man.Stance == Stance.Prone ? 0.36f : 0.5f, color, true, -1, true);
+        var forward = _view.BasisXform(Vector2.FromAngle(man.Facing));
+        if (man.Stance == Stance.Prone) DrawLine(place, place - forward * 1.5f, color, 0.5f * _scale, true);
+        DrawLine(place, place + forward * 1.25f, color, LineWidth, true);
+        DrawCircle(place, (man.Stance == Stance.Prone ? 0.36f : 0.5f) * _scale, color, true, -1, true);
     }
 
     private static Color ColorOf(bool isEnemy) => isEnemy ? Enemy : MenuStyle.Ink;
