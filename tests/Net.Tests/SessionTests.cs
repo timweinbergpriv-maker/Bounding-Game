@@ -433,4 +433,24 @@ public class SessionTests(ITestOutputHelper output)
         Assert.True(average < 12_000, $"{average:0} bytes per second on average.");
         Assert.True(peak < 30_000, $"{peak:0} bytes per second at the peak.");
     }
+
+    [Fact]
+    public void A_guest_sees_a_house_fall_in_and_can_walk_over_its_rubble()
+    {
+        using var table = new Table();
+        var guest = table.Join();
+        table.Run(2);
+        var simulation = table.Host.Simulation;
+        var man = simulation.Squads.First(squad => squad.Player == 1).Centre;
+        var house = simulation.Map.Buildings.MinBy(b => Vector2.Distance(man, new(b.X, b.Z)))!;
+        simulation.AllowsTrials = true;
+        for (var i = 0; i < 3; i++) simulation.Submit(0, new TrialShellCommand(new(house.X + house.Width / 2f, house.Z + house.Depth / 2f)));
+        table.Clients[0].Send(new MoveCommand(table.SquadsOf(1), new Order(new(house.X - 6, house.Z + 2), null, Formation.Line, Approach.Fast)));
+        table.Run(60);
+
+        Assert.Contains(guest.Current.Wrecks, wreck => wreck is { Kind: WreckKind.House, Damage: 1 });
+        var there = guest.Map.Buildings.Single(b => (b.X, b.Z) == (house.X, house.Z));
+        Assert.Equal(HouseCondition.Ruin, there.Condition);
+        Assert.True(guest.Map.IsPassable(house.X, house.Z));
+    }
 }

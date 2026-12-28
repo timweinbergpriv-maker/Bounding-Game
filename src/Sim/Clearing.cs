@@ -55,7 +55,7 @@ internal sealed class Clearing(World world, Squad squad)
 
         var middle = team.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / team.Count;
         var door = house.Openings
-            .Where(o => o is { Kind: OpeningKind.Door, Storey: 0 } && house.Outward(o.X, o.Z) != (0, 0))
+            .Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && house.Outward(o.X, o.Z) != (0, 0))
             .MinBy(o => Vector2.DistanceSquared(new Vector2(o.X + 0.5f, o.Z + 0.5f), middle));
         var (outX, outZ) = house.Outward(door.X, door.Z);
         Approach((door.X, door.Z), (-outX, -outZ));
@@ -182,7 +182,7 @@ internal sealed class Clearing(World world, Squad squad)
     private ClearingState TakeNextRoom(Soldier speaker)
     {
         _cleared.Add(_room);
-        foreach (var opening in _house.Openings.Where(o => o is { Kind: OpeningKind.Door, Storey: 0 } && _house.Outward(o.X, o.Z) == (0, 0)))
+        foreach (var opening in _house.Openings.Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && _house.Outward(o.X, o.Z) == (0, 0)))
         {
             foreach (var into in ((int X, int Z)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
             {

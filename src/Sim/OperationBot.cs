@@ -113,7 +113,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             var values = Rules.Squads[wanted];
             var waiting = Enum.GetValues<SquadType>().Sum(queued => Queued(own, queued) * Balance.Default.Squads[queued].Size);
             if (state.Men + waiting + Balance.Default.Squads[wanted].Size > state.MenLimit) continue;
-            var from = own.Where(structure => structure.Kind == values.From && structure.Built >= 1 && Line(structure) < Rules.QueueLength)
+            var from = own.Where(structure => structure.Kind == values.From && (structure.Built >= 1 || structure.Kind == StructureKind.Base) && Line(structure) < Rules.QueueLength)
                 .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
             if (from.Count == 0) continue;
             if (state.Supply < values.Cost) return;

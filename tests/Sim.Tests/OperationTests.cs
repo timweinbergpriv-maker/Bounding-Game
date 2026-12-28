@@ -277,6 +277,129 @@ public class OperationTests
         Assert.InRange(lost, 0, 9);
     }
 
+    /// <summary>An explosion that takes this share of a building, spread over its cells as a burst would.</summary>
+    private static void Strike(Simulation simulation, StructureState target, float share)
+    {
+        var force = share * Rules.Structures[target.Kind].Strength * 2 * (target.Width + target.Depth) / (target.Width * target.Depth);
+        for (var z = target.Z; z < target.Z + target.Depth; z++)
+            for (var x = target.X; x < target.X + target.Width; x++)
+                simulation.World.Operation!.Hit(x, z, force);
+    }
+
+    private static Vector2 Middle(StructureState structure) => new(structure.X + structure.Width / 2f, structure.Z + structure.Depth / 2f);
+
+    private static StructureState Barracks(Simulation simulation) =>
+        StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks);
+
+    /// <summary>A quiet operation in which the first player's barracks stands.</summary>
+    private static Simulation WithBarracks()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+        for (var second = 0; second < 120 && !StateOf(simulation, 0).Structures.Any(structure => structure is { Kind: StructureKind.Barracks, Built: >= 1 }); second++) Run(simulation, 1);
+        Assert.Equal(1, Barracks(simulation).Built);
+        return simulation;
+    }
+
+    [Fact]
+    public void A_building_that_is_hit_serves_again_once_engineers_have_mended_it()
+    {
+        var simulation = WithBarracks();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(Middle(Barracks(simulation)) + new Vector2(0, -30))));
+        Run(simulation, 25);
+
+        Strike(simulation, Barracks(simulation), 0.4f);
+        var news = simulation.Events.OfType<NewsEvent>().ToList();
+        Run(simulation, 1);
+        var hit = Barracks(simulation);
+        Assert.Equal(0.6f, hit.Built, 0.02f);
+        Assert.True(hit.IsDamaged);
+        // One message for the whole burst, and only to its owner.
+        Assert.Equal((0, News.StructureHit), Assert.Single(news) is var told ? (told.Player, told.News) : default);
+
+        // It sends for nobody now, and without engineers it stays as it is.
+        var supply = StateOf(simulation, 0).Supply;
+        simulation.Submit(0, new RecruitCommand(hit.Id, SquadType.Rifle));
+        Run(simulation, 10);
+        Assert.Null(Barracks(simulation).Training);
+        Assert.Equal(supply, StateOf(simulation, 0).Supply, 0.5f);
+        Assert.Equal(0.6f, Barracks(simulation).Built, 0.02f);
+
+        // A right click on it sends the engineers back to work, as on a building site.
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(Middle(hit))));
+        var mended = false;
+        for (var tick = 0; tick < 90 * Simulation.TicksPerSecond && !mended; tick++)
+        {
+            simulation.Step();
+            mended = simulation.Events.OfType<NewsEvent>().Any(told => told is { Player: 0, News: News.Repaired });
+        }
+        Assert.True(mended);
+        Assert.Equal((1f, false), (Barracks(simulation).Built, Barracks(simulation).IsDamaged));
+        simulation.Submit(0, new RecruitCommand(hit.Id, SquadType.Rifle));
+        Run(simulation, 1);
+        Assert.Equal(SquadType.Rifle, Barracks(simulation).Training);
+    }
+
+    [Fact]
+    public void A_building_that_is_hit_hard_enough_is_gone_and_what_was_ordered_there_is_paid_back()
+    {
+        var simulation = WithBarracks();
+        var barracks = Barracks(simulation);
+        simulation.Submit(0, new RecruitCommand(barracks.Id, SquadType.Rifle));
+        Run(simulation, 1);
+        Assert.Equal(SquadType.Rifle, Barracks(simulation).Training);
+        var supply = StateOf(simulation, 0).Supply;
+
+        Strike(simulation, barracks, 0.7f);
+        Strike(simulation, barracks, 0.7f);
+        Assert.Contains(simulation.Events.OfType<NewsEvent>(), told => told is { Player: 0, News: News.StructureLost });
+        Run(simulation, 1);
+
+        Assert.DoesNotContain(StateOf(simulation, 0).Structures, structure => structure.Kind == StructureKind.Barracks);
+        Assert.DoesNotContain(StateOf(simulation, 1).Structures, structure => structure.Kind == StructureKind.Barracks);
+        Assert.Equal(supply + Rules.Squads[SquadType.Rifle].Cost, StateOf(simulation, 0).Supply, 1f);
+        Assert.True(simulation.Map.IsPassable(Middle(barracks)));
+        Assert.Equal(0, simulation.Map.ObstacleHeight(barracks.X + 1, barracks.Z + 1));
+
+        // The place is free again, and the new one is not mistaken for the old one.
+        Assert.True(simulation.CanBuild(0, StructureKind.Barracks, Middle(barracks)));
+        simulation.Submit(0, new BuildCommand([], StructureKind.Barracks, Middle(barracks)));
+        Run(simulation, 1);
+        Assert.NotEqual(barracks.Id, Barracks(simulation).Id);
+        Assert.False(Barracks(simulation).IsDamaged);
+    }
+
+    [Fact]
+    public void A_base_cannot_be_shelled_away_but_loses_supply_and_has_to_be_mended()
+    {
+        var simulation = Quiet();
+        var home = StateOf(simulation, 0).Structures.Single(structure => structure is { Player: 0, Kind: StructureKind.Base });
+        var supply = StateOf(simulation, 0).Supply;
+
+        for (var i = 0; i < 3; i++) Strike(simulation, home, 0.4f);
+        Run(simulation, 1);
+
+        var state = StateOf(simulation, 0);
+        var left = state.Structures.Single(structure => structure.Id == home.Id);
+        // The engineers who stand beside it have already begun to mend it.
+        Assert.InRange(left.Built, Rules.BaseLeft, Rules.BaseLeft + 0.05f);
+        Assert.True(left.IsDamaged);
+        Assert.InRange(state.Supply, Rules.Squads[SquadType.Engineer].Cost, supply * 0.7f);
+        Assert.Equal(-1, state.Winner);
+        Assert.False(simulation.Map.IsPassable(Middle(home)));
+
+        // Engineers can still be sent for, or nobody could ever mend it.
+        simulation.Submit(0, new RecruitCommand(home.Id, SquadType.Engineer));
+        Run(simulation, 1);
+        Assert.Equal(SquadType.Engineer, StateOf(simulation, 0).Structures.Single(structure => structure.Id == home.Id).Training);
+
+        // The enemy's base is not touched by any of it.
+        Assert.Equal(1, StateOf(simulation, 1).Structures.Single(structure => structure is { Player: 1, Kind: StructureKind.Base }).Built);
+        Assert.InRange(StateOf(simulation, 1).Supply, Rules.StartSupply, Rules.StartSupply + 60);
+    }
+
     [Fact]
     public void Nothing_is_built_without_engineers_or_under_fire()
     {
