@@ -80,10 +80,11 @@ public sealed class EnemyGroups(IGameSession session)
     private IEnumerable<Known> EnemiesIn(Snapshot snapshot)
     {
         var medics = snapshot.Squads.Where(squad => squad.Type == SquadType.Medic).Select(squad => squad.Id).ToHashSet();
+        var armour = snapshot.Vehicles.Where(vehicle => !vehicle.IsWreck).Select(vehicle => vehicle.SquadId).ToHashSet();
         // Of seen enemies only what can be seen of them: their weapons, a launcher and the bag of a medic.
         foreach (var man in snapshot.Soldiers)
             if (man.Player != session.Player && man.Wound < Wound.Critical)
-                yield return new Known(man.Position, man.Weapon == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry, medics.Contains(man.SquadId), true, 0, man.Gear);
+                yield return new Known(man.Position, man.IsAboard && armour.Contains(man.SquadId) ? ContactKind.Vehicle : man.Weapon == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry, medics.Contains(man.SquadId), true, 0, man.Gear);
         foreach (var suspicion in snapshot.Suspicions)
             yield return new Known(suspicion.Position, suspicion.Kind, false, false, suspicion.Uncertainty, GearType.None);
     }
@@ -115,7 +116,8 @@ public sealed class EnemyGroups(IGameSession session)
         group.IsSeen = enemies.Exists(enemy => enemy.IsSeen);
         group.IsTypeKnown = enemies.Exists(enemy => enemy.Kind != ContactKind.Unknown);
         // The most dangerous one gives the group its sign.
-        group.Type = enemies.Exists(enemy => enemy.Kind == ContactKind.MachineGun) ? SquadType.MachineGun
+        group.Type = enemies.Exists(enemy => enemy.Kind == ContactKind.Vehicle) ? SquadType.Carrier
+            : enemies.Exists(enemy => enemy.Kind == ContactKind.MachineGun) ? SquadType.MachineGun
             : enemies.Exists(enemy => enemy.Gear == GearType.Launcher) ? SquadType.AntiTank
             : enemies.Exists(enemy => enemy.Gear == GearType.Mortar) ? SquadType.Mortar
             : enemies.TrueForAll(enemy => enemy.IsMedic) ? SquadType.Medic : SquadType.Rifle;

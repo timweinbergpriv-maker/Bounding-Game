@@ -219,7 +219,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id));
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id));
         }
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }
@@ -284,7 +284,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             figure.Visible = true;
             figure.Show(men[i], i == chosen);
         }
-        _line.Text = ManText.Describe(men[chosen]);
+        _line.Text = VehicleView.Describe(session.Current, men) ?? ManText.Describe(men[chosen]);
     }
 
     /// <summary>Darkens the edges of the picture, so that white text can stand there without boxes.</summary>

@@ -18,7 +18,7 @@ public class OperationTests
     }
 
     /// <summary>An operation in which nobody shoots or acts on his own, to try the rules without a fight getting in the way.</summary>
-    private static Simulation Quiet(uint seed = 1)
+    internal static Simulation Quiet(uint seed = 1)
     {
         var simulation = Village(seed);
         foreach (var squad in simulation.Squads)

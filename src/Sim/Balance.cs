@@ -39,10 +39,12 @@ public sealed record ArmourValues(float Front, float Side, float Rear, float Wit
 /// <summary>
 /// Lengths in metres, speeds in metres per second, turning in degrees per second. Off the road it does OffRoad
 /// of its speed. An explosion that is not listed does nothing to it. The escape chance is that of each man when it burns out.
+/// The repair of a hull that is nearly gone takes the whole repair cost and time, a smaller damage its share.
 /// </summary>
 public sealed record VehicleValues(
     float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
-    float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance, Dictionary<Explosive, ArmourValues> Hits);
+    float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance,
+    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits);
 
 /// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
 public sealed record GearValues(int Supply, float Cost, float RefillSeconds);

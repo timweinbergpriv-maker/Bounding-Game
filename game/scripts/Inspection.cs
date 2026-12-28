@@ -35,6 +35,7 @@ namespace Bounding.Game;
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
 /// "--again=3" gives the order again after so many seconds, over and over.
 /// "--follow" keeps the camera on the man that the view has found.
+/// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
@@ -51,6 +52,18 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
+
+    /// <summary>Squads that are only there to be looked at.</summary>
+    public static void AddSquads(Simulation simulation)
+    {
+        const string wish = "--add=";
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith(wish, StringComparison.Ordinal)) is not { } wished) return;
+        foreach (var parts in wished[wish.Length..].Split(';').Select(squad => squad.Split(',')))
+        {
+            float Number(int part) => float.Parse(parts[part], CultureInfo.InvariantCulture);
+            simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
+        }
+    }
 
     public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, BattleViews views, ArmyView army)
     {

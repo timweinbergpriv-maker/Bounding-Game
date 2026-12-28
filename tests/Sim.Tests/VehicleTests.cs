@@ -127,4 +127,61 @@ public class VehicleTests
         Assert.All(snapshot.Soldiers.Where(man => man.Player == 1), man => Assert.True(man.IsAboard));
         Assert.Empty(new Simulation(new GameMap(50, 50), 1).TakeSnapshot(0).Vehicles);
     }
+
+    [Fact]
+    public void Right_click_sends_a_carrier_to_fire_at_an_enemy_but_not_into_a_house()
+    {
+        var simulation = new Simulation(new GameMap(300, 60), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(30, 30), 0);
+        simulation.AddSquad(1, SquadType.Rifle, new(270, 30), MathF.PI);
+        var commands = TargetOrders.For(simulation.Map, simulation.TakeSnapshot(0), 0, [carrier.Id], new OrderTarget(TargetKind.Enemy, new(270, 30)), new Order(default));
+        Assert.Equal([carrier.Id], Assert.IsType<AttackCommand>(Assert.Single(commands)).SquadIds);
+        simulation.Submit(0, commands[0]);
+        Run(simulation, 40);
+        // Near enough to fire, but not in the middle of them.
+        Assert.InRange(Vector2.Distance(carrier.Vehicle!.Position, new(270, 30)), 30, 200);
+
+        Assert.Empty(TargetOrders.For(simulation.Map, simulation.TakeSnapshot(0), 0, [carrier.Id], new OrderTarget(TargetKind.Wounded, new(30, 40)), new Order(default)));
+    }
+
+    [Fact]
+    public void Drones_damage_a_carrier_and_several_destroy_it()
+    {
+        int damaged = 0, wrecks = 0;
+        for (var run = 1u; run <= 12; run++)
+        {
+            var map = new GameMap(200, 80);
+            for (var z = 0; z < map.Depth; z++) map.Set(90, z, Terrain.Building);
+            var simulation = new Simulation(map, run);
+            var pilots = simulation.AddSquad(0, SquadType.Drone, new(40, 40), 0);
+            var vehicle = simulation.AddSquad(1, SquadType.Carrier, new(150, 40), MathF.PI).Vehicle!;
+            simulation.Submit(0, new ActCommand([pilots.Id], Deed.DroneStrike, vehicle.Position));
+            Run(simulation, 25);
+            if (vehicle.Damage > 0.2f) damaged++;
+            for (var i = 0; i < 5; i++)
+            {
+                simulation.Submit(0, new ActCommand([pilots.Id], Deed.DroneStrike, vehicle.Position));
+                Run(simulation, 25);
+            }
+            if (vehicle.IsWreck) wrecks++;
+        }
+        Assert.InRange(damaged, 4, 12);
+        Assert.InRange(wrecks, 6, 12);
+    }
+
+    [Fact]
+    public void At_the_base_a_carrier_gets_magazines_and_is_mended()
+    {
+        var simulation = OperationTests.Quiet();
+        var side = simulation.World.Operation!.Sides[0];
+        var vehicle = simulation.AddSquad(0, SquadType.Carrier, side.Base.Centre + new Vector2(0, 14), 0).Vehicle!;
+        var far = simulation.AddSquad(0, SquadType.Carrier, side.Base.Centre + new Vector2(0, 80), 0).Vehicle!;
+        (vehicle.Damage, far.Damage, vehicle.Commander.Weapon.SpareMagazines) = (0.5f, 0.5f, 18);
+        side.Supply = 200;
+        Run(simulation, 60);
+        Assert.Equal(vehicle.Values.SpareMagazines, vehicle.Commander.Weapon.SpareMagazines);
+        Assert.Equal(0, vehicle.Damage, 0.01f);
+        Assert.Equal(0.5f, far.Damage);
+        Assert.True(side.Supply < 200);
+    }
 }

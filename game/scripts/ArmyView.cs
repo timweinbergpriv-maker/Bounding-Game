@@ -73,6 +73,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.Jammer => "Störtrupp",
         SquadType.Mortar => "Mörsertrupp",
         SquadType.Marksman => "Scharfschützen",
+        SquadType.Carrier => "Transportpanzer",
         _ => type.ToString(),
     };
 
@@ -106,8 +107,14 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var position = SimVector.Lerp(last.Position, now.Position, session.Blend);
             var facing = Mathf.LerpAngle(last.Facing, now.Facing, session.Blend);
             var view = ViewOf(now, squads[now.SquadId].Type);
-            view.Visible = true;
             var place = session.Map.ToWorld(position);
+            // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
+            view.Visible = !now.IsAboard;
+            if (now.IsAboard)
+            {
+                view.Position = place;
+                continue;
+            }
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
@@ -177,8 +184,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         return bearings;
     }
 
+    /// <summary>Knows where the guns of the vehicles are.</summary>
+    public VehicleView? Vehicles { get; set; }
+
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
-    public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+    public Vector3? MuzzleOf(int soldier) => Vehicles?.MuzzleOf(soldier) ?? (_soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : (Vector3?)null);
 
     /// <summary>How far a man lying here has to move back so that his weapon does not stick in a wall.</summary>
     private float CrowdedBy(SimVector position, float facing)

@@ -25,6 +25,7 @@
     "Carrier": {
       "length": 7.2, "width": 2.8, "height": 2.4, "speed": 12, "reverseSpeed": 4, "offRoad": 0.65, "acceleration": 2.5, "turnDegrees": 40, "turretDegrees": 60,
       "heardFrom": 120, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
+      "magazineCost": 2, "magazineSeconds": 3, "repairCost": 120, "repairSeconds": 90,
       "hits": {
         "HandGrenade": { "front": 0, "side": 0.03, "rear": 0.03, "within": 0.5 },
         "Shell": { "front": 0.9, "side": 1, "rear": 1, "within": 4 },

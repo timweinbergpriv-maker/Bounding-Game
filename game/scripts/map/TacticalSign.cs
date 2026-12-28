@@ -34,6 +34,7 @@ public enum SignContent
     Jammer,
     Mortar,
     Marksman,
+    Carrier,
 }
 
 /// <summary>
@@ -62,6 +63,12 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         [[new(-10, -24), new(-42, -24), new(-42, 24), new(-10, 24)], [new(-42, 0), new(-16, 0)], [new(4, -24), new(14, 24), new(24, -12), new(34, 24), new(44, -24)]];
     private static readonly Vector2[][] MarksmanLines = [[new(-34, -16), new(-7, -16)], [new(7, -16), new(34, -16)], [new(0, -8), new(0, 26)]];
     private static readonly Vector2[][] MortarLines = [[new(0, 12), new(0, -36)], [new(-13, -22), new(0, -36), new(13, -22)]];
+    /// <summary>The rounded box that stands for armour: a track seen from the side.</summary>
+    private static readonly Vector2[] TrackLine = [.. Enumerable.Range(0, 25).Select(i =>
+    {
+        var turn = i * Mathf.Tau / 24;
+        return new Vector2(Mathf.Cos(turn) * 20 + (Mathf.Cos(turn) >= 0 ? 22 : -22), Mathf.Sin(turn) * 20);
+    }), new(42, 0)];
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
@@ -85,6 +92,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.Jammer => SignContent.Jammer,
         SquadType.Mortar => SignContent.Mortar,
         SquadType.Marksman => SignContent.Marksman,
+        SquadType.Carrier => SignContent.Carrier,
         _ => SignContent.Infantry,
     };
 
@@ -173,6 +181,11 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     // An arrow that goes up from a circle.
                     Lines(MortarLines);
                     canvas.DrawArc(place + new Vector2(0, 24) * scale, 12 * scale, 0, Mathf.Tau, 20, ink, line, true);
+                    break;
+                case SignContent.Carrier:
+                    // Infantry in armour.
+                    Lines(TrackLine);
+                    Lines(sign.IsOwn ? [[new(-75, -50), new(75, 50)], [new(-75, 50), new(75, -50)]] : [[new(-36, -36), new(36, 36)], [new(-36, 36), new(36, -36)]]);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);

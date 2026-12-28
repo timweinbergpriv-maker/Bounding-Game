@@ -60,6 +60,9 @@ public sealed class Vehicle
     internal int FirePlaceUntil { get; set; }
 
     internal Contact? Target { get; set; }
+
+    /// <summary>The tick from which it can get the next magazine.</summary>
+    internal int RefillFrom { get; set; }
     internal int RoundsInBurst { get; set; }
     internal int NextRound { get; set; }
 
