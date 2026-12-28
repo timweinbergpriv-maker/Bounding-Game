@@ -57,6 +57,7 @@ public partial class TutorialTests
                 case "turn": View = View with { Yaw = View.Yaw + MathF.PI / 2 }; break;
                 case "zoom": View = View with { Distance = turn % 2 == 0 ? 20 : 100 }; break;
                 case "farm": View = View with { Focus = mark!.Value, Distance = 50 }; break;
+                case "chart": View = View with { IsMap = !View.IsMap }; break;
                 case "select": Select(Tutorial.Alfa); break;
                 case "select_key": Select(Tutorial.Bravo); break;
                 case "select_all": Select(Tutorial.Alfa, Tutorial.Bravo, Tutorial.Charlie); break;

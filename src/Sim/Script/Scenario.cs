@@ -81,6 +81,7 @@ public enum ScreenPart : byte
     Radio,
     Men,
     PlansButton,
+    ViewSlider,
 }
 
 /// <summary>All scripted matches of the game, to find the one a saved match belongs to.</summary>

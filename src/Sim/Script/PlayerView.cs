@@ -26,6 +26,9 @@ public sealed record PlayerView
     public Dictionary<int, int[]> Groups { get; init; } = [];
 
     public bool IsCardOpen { get; init; }
+    /// <summary>True while the flat map takes the place of the 3D view.</summary>
+    public bool IsMap { get; init; }
+
     public bool ShowsPlans { get; init; }
 
     /// <summary>True while the match is held for planning.</summary>

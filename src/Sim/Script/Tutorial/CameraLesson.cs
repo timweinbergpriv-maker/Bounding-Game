@@ -5,6 +5,7 @@ namespace Bounding.Sim;
 /// <summary>Moving, turning and zooming the camera, and what stands where on the screen.</summary>
 internal static class CameraLesson
 {
+    private const string SawMap = "Karte gesehen";
     private const float Moved = 12;
     private const float Turned = 1.2f;
     private const float Zoomed = 1.4f;
@@ -31,7 +32,7 @@ internal static class CameraLesson
             new Goal("Nah heranzoomen", stage => stage.View.Distance < 30),
             new Goal("Weit herauszoomen", stage => stage.View.Distance > 30 * Zoomed * 2)),
 
-        new Step("minimap", "Unten links liegt die Karte. Du siehst darauf deine Leute und jeden Gegner, den sie entdeckt haben. "
+        new Step("minimap", "Unten links liegt eine kleine Karte. Sie zeigt deine Trupps in Blau und jeden Gegner, den sie entdeckt haben, in Rot. "
             + "Der helle Rahmen zeigt, wohin du gerade schaust.") { PointsAt = ScreenPart.MiniMap },
 
         new Step("farm", "Im Osten steht ein Bauernhof. Er ist hier das Ziel für alles Weitere. Schau ihn dir an.",
@@ -41,6 +42,15 @@ internal static class CameraLesson
             Marks = _ => [new Mark(PracticeGround.Farm, 8, "Bauernhof")],
             Hint = "Der Hof ist im Gelände mit einem Ring markiert. Liegt er außerhalb des Bildes, zeigt ein Pfeil am Rand die Richtung.",
         },
+
+        new Step("chart", "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. "
+            + "Der Regler unten rechts macht dasselbe.",
+            new Goal("Lagekarte öffnen", stage =>
+            {
+                if (stage.View.IsMap) stage.Note(SawMap, 1);
+                return stage.View.IsMap;
+            }),
+            new Goal("Zurück zur 3D-Ansicht wechseln", stage => !stage.View.IsMap && stage.Note(SawMap) == 1)) { PointsAt = ScreenPart.ViewSlider },
 
         new Step("squads", "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. "
             + "Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.") { PointsAt = ScreenPart.SquadList });

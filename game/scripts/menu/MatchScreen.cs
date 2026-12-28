@@ -151,7 +151,7 @@ public partial class MatchScreen(Action close) : Control
     private void Start()
     {
         TakeNumber();
-        MatchLaunch.Next = MatchLaunch.Next with { Map = Code };
+        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Scenario = null };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 }

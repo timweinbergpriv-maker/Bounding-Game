@@ -59,8 +59,8 @@ public sealed class Stage
 
     public bool IsOut(string squad) => IsOut([this[squad]]);
 
-    /// <summary>Whether one of the player's men sees an enemy.</summary>
-    public bool HasContact => Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
+    /// <summary>Whether someone in this squad has an enemy in view.</summary>
+    public bool SeesEnemy(string squad) => this[squad].Fit.Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
 
     /// <summary>Men of the player who lie wounded and are still bleeding.</summary>
     public IEnumerable<Soldier> Bleeding =>

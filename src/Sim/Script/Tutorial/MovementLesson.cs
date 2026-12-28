@@ -12,7 +12,7 @@ internal static class MovementLesson
         "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
         DeployThree,
 
-        new Step("select", "Klick mit der linken Maustaste auf einen Mann von Alfa, dann ist der ganze Trupp ausgewählt. "
+        new Step("select", "Über jedem Trupp steht ein blaues Zeichen mit seinem Rufnamen. Klick mit der linken Maustaste auf das von Alfa oder auf einen seiner Männer. "
             + "Ein Klick auf Alfa oben links in der Liste geht genauso.",
             new Goal("Alfa auswählen", stage => stage.HasSelected(Alfa))) { PointsAt = ScreenPart.SquadList },
 

@@ -22,12 +22,12 @@ internal static class ContactLesson
         },
 
         new Step("signs", "Vor dem Hof hat sich ein kleiner Trupp des Gegners eingerichtet. Du siehst nur, was deine Leute sehen: "
-            + "Ein roter Ring ist ein Gegner in Sicht, ein Fragezeichen heißt, dass dort nur einer vermutet wird. "
+            + "Eine rote Raute ist ein Gegner in Sicht. Ist sie gestrichelt, wird dort nur einer vermutet. "
             + "Steht ein Ausrufezeichen über einem von deinen Männern, liegt er unter Feuer fest."),
 
         new Step("find", "Charlie hat ein Maschinengewehr. Bring den Trupp nach vorn, von dort hat er freie Sicht auf den Hof.",
             new Goal("Charlie in den Ring schicken", stage => stage.HasSent(Charlie)),
-            new Goal("Den Gegner entdecken", stage => stage.HasContact))
+            new Goal("Warten, bis Charlie den Gegner sieht", stage => stage.SeesEnemy(Charlie)))
         {
             Begin = stage => AddDefender(stage, Defenders, SquadType.Engineer, PracticeGround.FarmWall),
             Marks = _ => [new Mark(GunPlace, 5, "Stellung für Charlie")],
