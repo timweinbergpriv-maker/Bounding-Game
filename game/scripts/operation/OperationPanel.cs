@@ -7,68 +7,74 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// The right edge of the overlay in an operation: supply, strength and support, the squads that can
-/// be sent for and the buildings that engineers can put up.
+/// The upper right corner of the overlay in an operation: a line with supply, strength and support, and
+/// what is on its way. The squads to send for and the buildings to put up fold out below when they are needed.
 /// </summary>
 public partial class OperationPanel : VBoxContainer
 {
+    private const int TextSize = 13;
+    private const int SmallText = 12;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
     private static readonly SquadType[] Recruits = [SquadType.Rifle, SquadType.MachineGun, SquadType.Engineer, SquadType.Medic];
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation];
 
     private readonly IGameSession _session;
-    private readonly Label _supply = MenuStyle.BattleText("", 20, MenuStyle.Light, bold: true);
-    private readonly Label _inflow = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
-    private readonly Label _men = MenuStyle.BattleText("", 16, MenuStyle.Light);
-    private readonly Label _support = MenuStyle.BattleText("", 16, MenuStyle.Light);
-    private readonly Label _warning = MenuStyle.BattleText("", 14, MenuStyle.Alarm, bold: true);
-    private readonly Label _builders = MenuStyle.BattleText("", 13, MenuStyle.FaintLight);
+    private readonly Label _supply = MenuStyle.BattleText("", TextSize, MenuStyle.Light, bold: true);
+    private readonly Label _men = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
+    private readonly Label _support = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
+    private readonly Label _warning = MenuStyle.BattleText("", TextSize, MenuStyle.Alarm, bold: true);
+    private readonly Label _onTheWay = MenuStyle.BattleText("", SmallText, MenuStyle.FaintLight);
+    private readonly Label _builders = MenuStyle.BattleText("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
+    private readonly VBoxContainer _recruitList = List();
+    private readonly VBoxContainer _buildList = List();
     private readonly Dictionary<SquadType, PanelRow> _recruits = [];
     private readonly Dictionary<StructureKind, PanelRow> _buildings = [];
 
     public OperationPanel(IGameSession session)
     {
         _session = session;
+        MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 0);
-        _supply.Explain("Nachschub bezahlt Gebäude und neue Trupps. Er kommt über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
+        _supply.Explain("Nachschub bezahlt Gebäude und neue Trupps. In Klammern steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
         _men.Explain("So viele Soldaten kannst du im Feld haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
         _support.Explain("Wer weniger Orte hält, verliert Rückhalt. Fällt er auf null, bricht die Führung die Operation ab.");
-        foreach (var label in new[] { _supply, _inflow, _men, _support, _warning }) label.MouseFilter = MouseFilterEnum.Stop;
-        var first = new HBoxContainer();
-        first.AddThemeConstantOverride("separation", 12);
-        first.AddChild(_supply);
-        first.AddChild(_inflow);
-        _inflow.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        AddChild(first);
-        AddChild(_men);
-        AddChild(_support);
-        _warning.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _warning.CustomMinimumSize = new Vector2(330, 0);
-        AddChild(_warning);
+        foreach (var label in new[] { _supply, _men, _support }) label.MouseFilter = MouseFilterEnum.Stop;
+        AddChild(Line(20, _supply, _men, _support));
 
-        AddChild(Title("Trupps anfordern"));
+        var recruit = new KeyButton(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 3 };
+        var build = new KeyButton(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 3 };
+        recruit.Pressed += () => Toggle(_recruitList);
+        build.Pressed += () => Toggle(_buildList);
+        AddChild(Line(22, recruit, build));
+
+        foreach (var label in new[] { _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
+        AddChild(_warning);
+        AddChild(_onTheWay);
+        AddChild(_recruitList);
+        AddChild(_buildList);
+
         foreach (var type in Recruits)
         {
             var values = Rules.Squads[type];
             var row = new PanelRow(ArmyView.TypeName(type), () => Recruit(type)).Explain(
                 $"Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“.");
             _recruits[type] = row;
-            AddChild(row);
+            _recruitList.AddChild(row);
         }
-
-        AddChild(Title("Bauen"));
         foreach (var kind in Buildings)
         {
             var values = Rules.Structures[kind];
-            var row = new PanelRow(OperationText.NameOf(kind), () => BuildWanted?.Invoke(kind)).Explain(
+            var row = new PanelRow(OperationText.NameOf(kind), () => Build(kind)).Explain(
                 $"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Gebaut wird nur in der Nähe des Stützpunkts.");
             _buildings[kind] = row;
-            AddChild(row);
+            _buildList.AddChild(row);
         }
-        _builders.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _builders.CustomMinimumSize = new Vector2(330, 0);
-        AddChild(_builders);
+        _buildList.AddChild(_builders);
     }
+
+    /// <summary>True while one of the two lists is folded out.</summary>
+    public bool IsOpen => _recruitList.Visible || _buildList.Visible;
 
     /// <summary>Raised when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
@@ -76,11 +82,18 @@ public partial class OperationPanel : VBoxContainer
     /// <summary>Where commands go. During a pause they wait there.</summary>
     public Action<Command> Send { get; set; } = _ => { };
 
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (Controls.Recruit.IsPressed(input)) Toggle(_recruitList);
+        else if (Controls.Build.IsPressed(input)) Toggle(_buildList);
+        else return;
+        GetViewport().SetInputAsHandled();
+    }
+
     public void Refresh()
     {
         if (_session.Current.Operation is not { } operation) return;
-        _supply.Text = $"Nachschub {Mathf.FloorToInt(operation.Supply)}";
-        _inflow.Text = $"+{operation.Inflow:0} je Minute";
+        _supply.Text = $"Nachschub {Mathf.FloorToInt(operation.Supply)} (+{operation.Inflow:0})";
         _men.Text = $"Mannstärke {operation.Men} von {operation.MenLimit}";
         _support.Text = $"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}";
         _warning.Text = operation.BaseFall > 0 ? $"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden."
@@ -88,6 +101,8 @@ public partial class OperationPanel : VBoxContainer
             : "";
         _warning.Visible = _warning.Text.Length > 0;
 
+        var onTheWay = new List<string>();
+        var isAnyWaiting = false;
         var own = operation.Structures.Where(structure => structure.Player == _session.Player).ToList();
         foreach (var (type, row) in _recruits)
         {
@@ -101,11 +116,14 @@ public partial class OperationPanel : VBoxContainer
             var ordered = from.Sum(Ordered);
             var next = from.Where(structure => structure.Training == type).OrderByDescending(structure => structure.Trained).FirstOrDefault();
             var isWaiting = ordered > 0 && (!operation.IsBaseLinked || next.Trained >= 1);
-            var note = ordered == 0 ? ""
-                : !operation.IsBaseLinked ? "wartet auf freien Weg"
-                : next.Trained >= 1 ? "wartet auf Mannstärke"
-                : $"{(ordered > 1 ? $"{ordered} bestellt, " : "")}kommt in {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s";
-            row.Show(values.Cost, note, operation.Supply >= values.Cost && from.Any(structure => Ordered(structure) < Rules.QueueLength), isWaiting);
+            var state = ordered == 0 ? ""
+                : !operation.IsBaseLinked ? "Straße gesperrt"
+                : next.Trained >= 1 ? "Mannstärke voll"
+                : $"noch {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s";
+            row.Show(values.Cost, ordered > 1 ? $"{ordered} bestellt, {state}" : state,
+                operation.Supply >= values.Cost && from.Any(structure => Ordered(structure) < Rules.QueueLength), isWaiting);
+            if (ordered > 0) onTheWay.Add($"{ArmyView.TypeName(type)}: {state}");
+            isAnyWaiting |= isWaiting;
         }
 
         var hasEngineers = HasEngineers();
@@ -114,11 +132,15 @@ public partial class OperationPanel : VBoxContainer
             var values = Rules.Structures[kind];
             var same = own.Where(structure => structure.Kind == kind).ToList();
             var growing = same.Where(structure => structure.Built < 1).ToList();
-            var note = growing.Count > 0 ? $"im Bau, {growing.Max(structure => structure.Built) * 100:0} %" : same.Count > 0 ? "steht" : "";
-            row.Show(values.Cost, note, hasEngineers && operation.Supply >= values.Cost);
+            var state = growing.Count > 0 ? $"im Bau, {growing.Max(structure => structure.Built) * 100:0} %" : same.Count > 0 ? "steht" : "";
+            row.Show(values.Cost, state, hasEngineers && operation.Supply >= values.Cost);
+            if (growing.Count > 0) onTheWay.Add($"{OperationText.NameOf(kind)}: {state}");
         }
-        _builders.Text = hasEngineers ? "" : "Zum Bauen brauchst du Pioniere. Fordere welche an.";
         _builders.Visible = !hasEngineers;
+        _onTheWay.Text = string.Join("\n", onTheWay);
+        _onTheWay.LabelSettings.FontColor = isAnyWaiting ? MenuStyle.Alarm : MenuStyle.FaintLight;
+        // An open list says the same beside its lines.
+        _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
     }
 
     private static int Ordered(StructureState structure) => structure.Training is null ? 0 : 1 + structure.Waiting;
@@ -130,6 +152,20 @@ public partial class OperationPanel : VBoxContainer
         return _session.Current.Soldiers.Any(man => man.Wound < Wound.Critical && engineers.Contains(man.SquadId));
     }
 
+    private void Toggle(VBoxContainer list)
+    {
+        var opens = !list.Visible;
+        _recruitList.Visible = _buildList.Visible = false;
+        list.Visible = opens;
+        Refresh();
+    }
+
+    private void Build(StructureKind kind)
+    {
+        Toggle(_buildList);
+        BuildWanted?.Invoke(kind);
+    }
+
     private void Recruit(SquadType type)
     {
         if (_session.Current.Operation is not { } operation) return;
@@ -137,17 +173,21 @@ public partial class OperationPanel : VBoxContainer
             .Where(structure => structure.Player == _session.Player && structure.Kind == Rules.Squads[type].From && structure.Built >= 1)
             .OrderBy(Ordered).ThenBy(structure => structure.Id).ToList();
         if (from.Count > 0) Send(new RecruitCommand(from[0].Id, type));
-        // The answer comes with the next snapshot; until then the line would look as if nothing had happened.
-        Refresh();
+        if (!Input.IsKeyPressed(Key.Shift)) Toggle(_recruitList);
     }
 
-    private static Control Title(string text)
+    private static HBoxContainer Line(int gap, params Control[] parts)
     {
-        var title = MenuStyle.BattleText(text, 14, MenuStyle.Light, bold: true);
-        var room = new MarginContainer();
-        room.AddThemeConstantOverride("margin_top", 18);
-        room.AddThemeConstantOverride("margin_bottom", 2);
-        room.AddChild(title);
-        return room;
+        var line = new HBoxContainer { Alignment = AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", gap);
+        foreach (var part in parts) line.AddChild(part);
+        return line;
+    }
+
+    private static VBoxContainer List()
+    {
+        var list = new VBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkEnd, MouseFilter = MouseFilterEnum.Ignore };
+        list.AddThemeConstantOverride("separation", 0);
+        return list;
     }
 }

@@ -18,9 +18,8 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private static readonly Vector2 RoomBefore = new(290, 80);
     private static readonly Vector2 RoomAfter = new(44, 104);
 
-    /// <summary>In an operation the right edge belongs to supply, squads and buildings, and news stand below the clock.</summary>
+    /// <summary>In an operation supply and news stand below the clock.</summary>
     private static readonly Vector2 RoomBeforeInOperation = new(290, 108);
-    private static readonly Vector2 RoomAfterInOperation = new(390, 104);
 
     private static readonly Color Table = new("2c3029");
 
@@ -60,8 +59,8 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     {
         get
         {
-            var (before, after) = session.Current.Operation is null ? (RoomBefore, RoomAfter) : (RoomBeforeInOperation, RoomAfterInOperation);
-            return new(before, Size - before - after - new Vector2(RoomForText, 0));
+            var before = session.Current.Operation is null ? RoomBefore : RoomBeforeInOperation;
+            return new(before, Size - before - RoomAfter - new Vector2(RoomForText, 0));
         }
     }
 

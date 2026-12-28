@@ -28,6 +28,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
+    private Control? _listShade;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
@@ -64,7 +65,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         numbers.AddChild(_time);
         numbers.AddChild(_strength);
         Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
-        Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+        // The corner belongs to the supply in an operation.
+        if (session.Current.Operation is not null) numbers.AddChild(_framesPerSecond);
+        else Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(_pausedTitle);
         (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
@@ -177,20 +180,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         }
     }
 
-    /// <summary>Supply, new squads and buildings on the right edge, and news below the clock.</summary>
+    /// <summary>Supply, new squads and buildings in the upper right corner, and news below the clock.</summary>
     private void AddOperation()
     {
         var shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.86f, 0.72f, 0], Vector2.Right, Vector2.Zero, radial: true);
         AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        shade.OffsetLeft = -600;
-        shade.OffsetBottom = 640;
+        shade.OffsetLeft = -560;
+        shade.OffsetBottom = 330;
+        _listShade = shade;
 
         _operation = new OperationPanel(session) { Send = command => Send(command) };
         _operation.BuildWanted += kind => BuildWanted?.Invoke(kind);
         Add(_operation, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
-        _operation.OffsetTop += 30;
-        _operation.OffsetBottom += 30;
 
         _news = new NewsLines(session);
         Add(_news, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
@@ -258,6 +260,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
         _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
+        if (_listShade is not null) _listShade.Visible = _operation!.IsOpen;
         _pausedTitle.Modulate = Colors.White.Lerp(MenuStyle.Ink, views.Share);
     }
 
