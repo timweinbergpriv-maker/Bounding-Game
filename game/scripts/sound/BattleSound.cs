@@ -92,6 +92,9 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)
                 Send(_men, soldier.Weapon == WeaponType.MachineGun ? Sounds.MachineGunReload : Sounds.Reload, session.Map.ToWorld(soldier.Position) + Vector3.Up);
         }
+        foreach (var cloud in snapshot.Smoke)
+            if (session.Previous.Smoke.All(known => known.Centre != cloud.Centre))
+                Send(_bullets, Sounds.Smoke, new Vector3(cloud.Centre.X, cloud.Centre.Y, cloud.Centre.Z));
         foreach (var simEvent in snapshot.Events)
         {
             if (simEvent is ShotEvent shot) HearShot(shot);

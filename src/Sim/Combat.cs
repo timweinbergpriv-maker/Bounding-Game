@@ -41,7 +41,7 @@ internal sealed class Combat(World world)
 
         if (isFirstOfBurst) world.Perception.HearShot(shooter);
         SuppressAlong(shooter, from, impact);
-        if (victim is not null) Wound(victim, impact.Y);
+        if (victim is not null) Injure(victim, impact.Y);
     }
 
     /// <summary>True when no own man stands in or close to the line of fire.</summary>
@@ -56,6 +56,19 @@ internal sealed class Combat(World world)
             if (Vector2.Distance(shooter.Position + way * along, other.Position) < 0.8f) return false;
         }
         return true;
+    }
+
+    /// <summary>The lowest eye height from which a bullet reaches the place, or null.</summary>
+    public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight)
+    {
+        if (!IsLineFree(shooter, place)) return null;
+        var target = new Vector3(place.X, world.Map.HeightAt(place) + targetHeight, place.Y);
+        foreach (var height in Postures.EyeHeights)
+        {
+            if (shooter.Condition.Wound == Wound.Severe && height > Postures.StanceEyeHeights[Stance.Prone]) return null;
+            if (Trace.Reach(world.Map, shooter.Above(height), target, () => true) > 0.97f) return height;
+        }
+        return null;
     }
 
     /// <summary>A man is out of action or hurt: comrades who are near take it badly.</summary>
@@ -82,6 +95,7 @@ internal sealed class Combat(World world)
         if (victim.Condition.IsConscious) return;
         victim.FallDown();
         world.Places.Release(victim);
+        victim.Squad.Tactics.Reconsider();
         if (!victim.Squad.LosesLeader(victim)) return;
         foreach (var member in victim.Squad.Members)
             if (member.Condition.IsConscious) member.Condition.ChangeMorale(Balance.Default.Morale.LeaderLost);
@@ -131,12 +145,19 @@ internal sealed class Combat(World world)
             var wasCalm = other.Condition.SecondsSinceFire > 5;
             var angle = MathF.IEEERemainder(Formations.Facing(towardsShooter) - other.Facing, MathF.Tau);
             other.Condition.Suppress(amount, fromFlank: MathF.Abs(angle) > float.DegreesToRadians(100));
-            other.Squad.LastUnderFireTick = world.Tick;
+            other.Squad.NoteIncoming();
             if (wasCalm && other.Stance == Stance.Standing) other.Startle();
         }
     }
 
-    private void Wound(Soldier victim, float impactHeight)
+    /// <summary>Takes a man out as a bullet would. For battles that are set up instead of fought.</summary>
+    internal void Strike(Soldier victim, Wound wound)
+    {
+        victim.Condition.Suffer(wound, victim.Random);
+        Shock(victim);
+    }
+
+    private void Injure(Soldier victim, float impactHeight)
     {
         var share = (impactHeight - world.Map.HeightAt(victim.Position)) / victim.TopHeight;
         // Whoever only looks over a wall shows his head. Lying, a hit from the front is head or shoulders.

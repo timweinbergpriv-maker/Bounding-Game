@@ -113,7 +113,7 @@ public static class GameSettings
     }
 
     private static Setting Volume(string key, string label) =>
-        new(key, label, [.. Enumerable.Range(0, 11).Select(step => $"{step * 10} %")], 8);
+        new(key, label, [.. Enumerable.Range(0, 11).Select(step => $"{step * 10} %")], 10);
 
     private static void ApplyVolume(string busName, Setting setting)
     {

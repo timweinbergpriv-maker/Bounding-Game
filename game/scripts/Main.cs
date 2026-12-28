@@ -26,6 +26,7 @@ public partial class Main : Node3D
         AddChild(new FireEffects(_session));
         AddChild(new BattleSound(_session));
         AddChild(new Ambience(_session));
+        AddChild(new TacticsView(_session));
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
         AddChild(new PauseMenu());

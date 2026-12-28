@@ -71,11 +71,15 @@ public class SimulationTests
     [Fact]
     public void Targets_inside_houses_or_outside_the_map_become_reachable_places()
     {
-        var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand([0], new Order(new(88, 86), null, Formation.Line, Approach.Fast)));
-        simulation.Submit(0, new MoveCommand([2], new Order(new(-500, 900), null, Formation.Line, Approach.Fast)));
+        var simulation = new Simulation(VillageMatch.CreateMap(), 1);
+        var first = simulation.AddSquad(0, SquadType.Rifle, new(30, 100), 0);
+        var second = simulation.AddSquad(0, SquadType.Rifle, new(30, 120), 0);
+        simulation.Submit(0, new MoveCommand([first.Id], new Order(new(88, 86), null, Formation.Line, Approach.Fast)));
+        simulation.Submit(0, new MoveCommand([second.Id], new Order(new(-500, 900), null, Formation.Line, Approach.Fast)));
         Run(simulation, 90);
         Assert.All(simulation.Soldiers, s => Assert.Null(s.OrderedPlace));
+        Assert.All(first.Members, m => Assert.True(Vector2.Distance(m.Position, new(88, 86)) < 20));
+        Assert.All(second.Members, m => Assert.True(m.Position is { X: < 20, Y: > 180 }));
     }
 
     [Fact]

@@ -13,12 +13,17 @@ internal sealed class Perception(World world)
     private const float AttentionSeconds = 5;
 
     private const float SecondsBetweenCalls = 5;
+    private const float FaintestSight = 0.05f;
+    private const float SecondsBetweenShouts = 6;
 
     private static readonly PerceptionValues Rules = Balance.Default.Perception;
 
     private readonly Dictionary<(int Observer, int Target), float> _attention = [];
     private readonly Dictionary<(int Caller, int Target), int> _lastCall = [];
     private readonly Queue<(int Tick, Soldier Caller, Contact Contact)> _calls = new();
+    private readonly Queue<(int Tick, Soldier Caller, Contact Contact)> _radio = new();
+    private readonly HashSet<(int Squad, int Target)> _shouted = [];
+    private readonly Dictionary<int, int> _lastShout = [];
 
     public void Update()
     {
@@ -128,8 +133,9 @@ internal sealed class Perception(World world)
         var offset = target.Position - observer.Position;
         var angle = MathF.Abs(MathF.IEEERemainder(Formations.Facing(offset) - observer.Facing, MathF.Tau));
         if (angle > MathF.PI / 2) return 0;
-        var visibility = Trace.Visibility(world.Map, observer.Eyes, target.Top);
-        if (visibility <= 0) return 0;
+        var visibility = world.Visibility(observer.Eyes, target.Top);
+        // A shadow behind leaves or in thick smoke is not something to aim at.
+        if (visibility < FaintestSight) return 0;
 
         var factor = visibility
             * (angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
@@ -146,12 +152,25 @@ internal sealed class Perception(World world)
         return factor / seconds;
     }
 
+    /// <summary>The first to see something new says so aloud, but a squad does not shout all at once.</summary>
+    private void Shout(Soldier caller, Contact contact)
+    {
+        if (!contact.IsVisible || !_shouted.Add((caller.Squad.Id, contact.EnemyId))) return;
+        var last = _lastShout.GetValueOrDefault(caller.Squad.Id, -100000);
+        if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
+        _lastShout[caller.Squad.Id] = world.Tick;
+        world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
+    }
+
+    /// <summary>Passes a contact on: by voice, by hand signal and, for leaders, by radio.</summary>
     private void Call(Soldier caller, Contact contact)
     {
         var key = (caller.Id, contact.EnemyId);
         if (_lastCall.TryGetValue(key, out var last) && world.Tick - last < World.Ticks(SecondsBetweenCalls)) return;
         _lastCall[key] = world.Tick;
+        Shout(caller, contact);
         _calls.Enqueue((world.Tick + World.Ticks(Rules.CallSeconds), caller, contact));
+        if (caller == caller.Squad.Leader) _radio.Enqueue((world.Tick + World.Ticks(Rules.RadioSeconds), caller, contact));
     }
 
     private void DeliverCalls()
@@ -160,15 +179,30 @@ internal sealed class Perception(World world)
         {
             _calls.Dequeue();
             if (!call.Caller.Condition.IsConscious) continue;
-            var range = call.Caller.Squad.IsInCombat ? Rules.CallRangeInCombat : Rules.CallRange;
             foreach (var member in call.Caller.Squad.Members)
-            {
-                if (member == call.Caller || !member.Condition.IsConscious) continue;
-                if (Vector2.Distance(member.Position, call.Caller.Position) > range) continue;
-                // A spoken place is less exact than a seen one.
-                member.Knowledge.Learn(call.Contact.EnemyId, call.Contact.Kind, call.Contact.Position,
-                    call.Contact.Uncertainty + 3, world.Tick);
-            }
+                if (member != call.Caller && member.Condition.IsConscious && Reaches(call.Caller, member)) Tell(member, call.Contact, 3);
         }
+        while (_radio.TryPeek(out var call) && call.Tick <= world.Tick)
+        {
+            _radio.Dequeue();
+            if (call.Caller.Condition is not { IsConscious: true, Pressure: < Pressure.Paralysed }) continue;
+            foreach (var squad in world.Squads)
+                if (squad != call.Caller.Squad && squad.Player == call.Caller.Squad.Player && squad.Leader is { } leader) Tell(leader, call.Contact, 5);
+        }
+    }
+
+    private bool Reaches(Soldier caller, Soldier listener)
+    {
+        var distance = Vector2.Distance(listener.Position, caller.Position);
+        if (distance <= (caller.Squad.IsInCombat ? Rules.CallRangeInCombat : Rules.CallRange)) return true;
+        return distance <= Rules.SignalRange && listener.Condition.Pressure < Pressure.Pinned
+            && world.Visibility(caller.Top, listener.Eyes) > 0.3f;
+    }
+
+    /// <summary>A told place is less exact than a seen one. Whoever learns something new passes it on.</summary>
+    private void Tell(Soldier listener, Contact contact, float error)
+    {
+        if (!listener.Knowledge.Learn(contact.EnemyId, contact.Kind, contact.Position, contact.Uncertainty + error, contact.Tick)) return;
+        Call(listener, listener.Knowledge.About(contact.EnemyId)!);
     }
 }

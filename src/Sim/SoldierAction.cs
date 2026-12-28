@@ -12,6 +12,9 @@ public enum ActionKind : byte
     SuppressiveFire,
     Reload,
     FollowOrder,
+    Rescue,
+    ThrowSmoke,
+    TakeWeapon,
     Rest,
     Guard,
 }

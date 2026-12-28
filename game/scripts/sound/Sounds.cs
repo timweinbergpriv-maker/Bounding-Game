@@ -68,6 +68,8 @@ public static class Sounds
     public static readonly Sound HitBody = new("hit_body", 0, reach: 8);
     public static readonly Sound Ricochet = new("ricochet", -5, reach: 14, pitchSpread: 0.15f);
 
+    public static readonly Sound Smoke = new("smoke", -2, reach: 14);
+
     public static readonly Sound StepGrass = new("step_grass", -6, reach: 6, pitchSpread: 0.1f);
     public static readonly Sound StepDirt = new("step_dirt", -7, reach: 6, pitchSpread: 0.1f);
     public static readonly Sound StepRoad = new("step_road", -5, reach: 6, pitchSpread: 0.1f);

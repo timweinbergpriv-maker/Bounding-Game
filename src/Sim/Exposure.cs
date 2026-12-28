@@ -1,0 +1,60 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// Tells which places an enemy at a certain spot overlooks. Measured in blocks of 2 m and only
+/// when somebody asks, because most of the map never matters.
+/// </summary>
+internal sealed class Exposure
+{
+    private const int Block = 2;
+    private const int MostViews = 64;
+    private const float Range = 200;
+    /// <summary>An enemy behind a wall is expected to look over it.</summary>
+    private const float EnemyEyes = 1.5f;
+    private const float OwnHeight = 1.3f;
+
+    private readonly GameMap _map;
+    private readonly int _columns;
+    private readonly int _rows;
+    private readonly Dictionary<int, float[]> _views = [];
+
+    public Exposure(GameMap map)
+    {
+        _map = map;
+        _columns = (map.Width + Block - 1) / Block;
+        _rows = (map.Depth + Block - 1) / Block;
+        map.Changed += (_, _) => _views.Clear();
+    }
+
+    /// <summary>0 for hidden from all of the given spots up to 1 for in plain view.</summary>
+    public float At(Vector2 place, IEnumerable<Vector2> enemies)
+    {
+        var worst = 0f;
+        foreach (var enemy in enemies) worst = MathF.Max(worst, FromBlock(place, enemy));
+        return worst;
+    }
+
+    private float FromBlock(Vector2 place, Vector2 enemy)
+    {
+        var from = BlockOf(enemy);
+        if (!_views.TryGetValue(from, out var view))
+        {
+            if (_views.Count >= MostViews) _views.Clear();
+            view = _views[from] = new float[_columns * _rows];
+            Array.Fill(view, -1);
+        }
+        var block = BlockOf(place);
+        if (view[block] >= 0) return view[block];
+        Vector2 target = Centre(block), origin = Centre(from);
+        return view[block] = Vector2.Distance(target, origin) > Range ? 0 : Trace.Visibility(_map,
+            new Vector3(origin.X, _map.HeightAt(origin) + EnemyEyes, origin.Y),
+            new Vector3(target.X, _map.HeightAt(target) + OwnHeight, target.Y));
+    }
+
+    private int BlockOf(Vector2 p) =>
+        Math.Clamp((int)p.Y / Block, 0, _rows - 1) * _columns + Math.Clamp((int)p.X / Block, 0, _columns - 1);
+
+    private Vector2 Centre(int block) => new((block % _columns + 0.5f) * Block, (block / _columns + 0.5f) * Block);
+}

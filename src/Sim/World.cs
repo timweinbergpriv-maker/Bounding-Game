@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Bounding.Sim;
 
 /// <summary>The parts of a running match that soldiers and their actions work with.</summary>
@@ -10,7 +12,10 @@ internal sealed class World
         Places = new Places(map);
         Navigation = new Navigation(map);
         Perception = new Perception(this);
+        Detours = new Detours(this);
         Combat = new Combat(this);
+        Smoke = new Smoke(this);
+        Exposure = new Exposure(map);
     }
 
     public GameMap Map { get; }
@@ -18,7 +23,10 @@ internal sealed class World
     public Places Places { get; }
     public Navigation Navigation { get; }
     public Perception Perception { get; }
+    public Detours Detours { get; }
     public Combat Combat { get; }
+    public Smoke Smoke { get; }
+    public Exposure Exposure { get; }
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
 
@@ -26,6 +34,30 @@ internal sealed class World
     public List<SimEvent> Events { get; } = [];
 
     public int Tick { get; set; }
+
+    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between.</summary>
+    public float Visibility(Vector3 from, Vector3 to)
+    {
+        var visibility = Trace.Visibility(Map, from, to);
+        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to);
+    }
+
+    /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
+    public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)
+    {
+        var target = new Vector3(place.X, Map.HeightAt(place) + 0.8f, place.Y);
+        foreach (var enemy in enemies)
+        {
+            var eyes = new Vector3(enemy.Position.X, Map.HeightAt(enemy.Position) + 1.5f, enemy.Position.Y);
+            if ((throughSmoke ? Trace.Visibility(Map, eyes, target) : Visibility(eyes, target)) > 0.15f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The tick in which a leader last worked out a way round the enemy.</summary>
+    public int LastPlanTick { get; set; } = -1;
+
+    public void Say(Soldier speaker, string text) => Events.Add(new CallEvent(speaker.Id, text));
 
     public static int Ticks(float seconds) => (int)MathF.Round(seconds * Simulation.TicksPerSecond);
 }

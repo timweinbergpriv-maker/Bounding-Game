@@ -45,4 +45,5 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | --- | --- | --- | --- |
 | `park_ambience_wind.wav` | [Park Ambiences](https://opengameart.org/content/park-ambiences) | thimras | Wind |
 | `clipload2.wav`, `singlebullet1.wav` | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | bmaczero | Menütöne |
+| `compressed_gas_leak.ogg` | [Compressed gas leak SFX](https://opengameart.org/content/compressed-gas-leak-sfx) | 0new4y | Nebelwurf |
 | `holz/` | [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions), Ordner `wood_impact` | Independent.nu, eingestellt von qubodup | Einschläge in Holz |

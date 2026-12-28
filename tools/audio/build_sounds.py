@@ -311,6 +311,14 @@ def build_bullets():
          + [high(pitch(mono(cut("freesound/30932.ogg", at, 0.48)), 0.86), 450) for at in (0.02, 0.99)], -18, 0.35)
 
 
+def build_smoke():
+    leak = mono(load("opengameart/compressed_gas_leak.ogg"))
+    hiss = high(pitch(np.resize(leak, samples(7)), 0.8)[:samples(7)], 300)
+    hiss *= np.interp(np.arange(len(hiss)) / RATE, [0, 0.15, 1.5, 7], [0, 1, 0.6, 0])
+    pop = mono(cut("freesound/319229.ogg", 0.33, 0.2))
+    save("smoke", [mix(7, (pop, 2, 0), (thump(0, 1.8), 2, 0), (hiss, 0, 0.1))], -20, 2)
+
+
 # --- Men and surroundings --------------------------------------------------------------------
 
 
@@ -376,6 +384,7 @@ if __name__ == "__main__":
     build_weapons()
     build_handling()
     build_bullets()
+    build_smoke()
     build_men()
     build_surroundings()
     build_menu()
