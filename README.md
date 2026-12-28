@@ -37,7 +37,7 @@ MG-Schütze, nimmt ein anderer das MG. Mit der Eigenständigkeit „Gering“ tu
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| M | Funk stumm schalten. Mitlesen geht unten links trotzdem, ein Klick auf eine Meldung wählt den Trupp aus |
+| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
