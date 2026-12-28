@@ -115,7 +115,13 @@ unter „Einstellungen, Befehle“.
 Ein Ziel, das du einem Trupp gibst, bleibt sein Ziel. Wird er unterwegs zurückgeworfen, sammelt er sich und geht von selbst
 wieder los, sobald es ruhig ist und die Männer sich gefangen haben. Ist der Gegner, der ihn zurückgeworfen hat, zu stark für ihn,
 wartet er auf Unterstützung, statt noch einmal hineinzulaufen. Das steht dann unter seinem Rufnamen. Das Ziel nimmt ihm nur ein
-neuer Befehl von dir, auch „Zurückziehen“.
+neuer Befehl von dir, auch „Zurückziehen“. Ein Sturm, den du befiehlst, ist dagegen eine einzelne Tat: Scheitert er, bleibt der
+Trupp zurück, bis du neu entscheidest.
+
+Solange ein Trupp ein Ziel hat, bleibt er bei seinem Auftrag. Von sich aus umgeht oder stürmt er nur Gegner, die an seinem Weg
+stehen. Ein Gegner hinter dem Ziel oder jenseits eines Flusses wird beschossen, aber der Trupp läuft ihm nicht nach. Maßgeblich
+ist die Laufstrecke, nicht die Luftlinie. Muss er zurückweichen, geht er nur ein Stück zurück und nicht bis dorthin, wo er den
+Befehl bekam.
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
 bleibt, bekommt ihn erklärt.
