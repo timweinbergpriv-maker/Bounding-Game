@@ -21,6 +21,9 @@ public readonly record struct Building(int X, int Z, int Width, int Depth, float
 /// </summary>
 public sealed class GameMap
 {
+    private static readonly TerrainValues[] TerrainTable =
+        [.. Enum.GetValues<Terrain>().Select(terrain => Balance.Default.Terrain[terrain])];
+
     private readonly Terrain[] _terrain;
     private readonly float[] _heights;
     private int[]? _regions;
@@ -33,6 +36,9 @@ public sealed class GameMap
         _heights = new float[(width + 1) * (depth + 1)];
     }
 
+    /// <summary>Raised with the cell when something is built or destroyed there.</summary>
+    public event Action<int, int>? Changed;
+
     public int Width { get; }
     public int Depth { get; }
     public List<Building> Buildings { get; } = [];
@@ -42,8 +48,8 @@ public sealed class GameMap
     public bool Contains(int x, int z) => x >= 0 && z >= 0 && x < Width && z < Depth;
     public Terrain this[int x, int z] => _terrain[Index(x, z)];
     public Terrain TerrainAt(Vector2 p) => this[Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1)];
-    public static bool Blocks(Terrain terrain) => terrain is Terrain.Tree or Terrain.Building;
-    public bool IsPassable(int x, int z) => Contains(x, z) && !Blocks(this[x, z]);
+    public static TerrainValues Values(Terrain terrain) => TerrainTable[(int)terrain];
+    public bool IsPassable(int x, int z) => Contains(x, z) && Values(this[x, z]).Passable;
     public bool IsPassable(Vector2 p) => IsPassable((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
     public Vector2 Centre(int index) => new(index % Width + 0.5f, index / Width + 0.5f);
 
@@ -55,6 +61,7 @@ public sealed class GameMap
         if (!Contains(x, z)) return;
         _terrain[Index(x, z)] = terrain;
         _regions = null;
+        Changed?.Invoke(x, z);
     }
 
     public void Fill(int x, int z, int width, int depth, Terrain terrain)
@@ -99,7 +106,7 @@ public sealed class GameMap
         var next = 0;
         for (var start = 0; start < regions.Length; start++)
         {
-            if (regions[start] != 0 || Blocks(_terrain[start])) continue;
+            if (regions[start] != 0 || !Values(_terrain[start]).Passable) continue;
             regions[start] = ++next;
             open.Enqueue(start);
             while (open.TryDequeue(out var cell))

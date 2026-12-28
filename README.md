@@ -17,6 +17,7 @@ Stand: Etappe 1, Trupps auswählen und bewegen.
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick | Gehen |
 | Rechts-Doppelklick | Laufen |
+| Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
 | F | Formation wechseln: Keil, Linie, Reihe |
 | X | Halt |
@@ -29,6 +30,7 @@ Stand: Etappe 1, Trupps auswählen und bewegen.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests`.
 

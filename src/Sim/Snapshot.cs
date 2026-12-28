@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 public readonly record struct SoldierState(
-    int Id, int SquadId, int Player, Vector2 Position, float Facing, Activity Activity, Vector2 Destination);
+    int Id, int SquadId, int Player, Vector2 Position, float Facing, Stance Stance, Activity Activity, Vector2 Destination);
 
 public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation);
 

@@ -1,0 +1,24 @@
+{
+  "movement": {
+    "speeds": { "Fast": 4.0, "Careful": 1.6, "Stealthy": 0.9 },
+    "paceSpread": 0.05,
+    "acceleration": 8.0,
+    "turnRate": 8.0,
+    "personalSpace": 0.9
+  },
+  "formations": { "lineSpacing": 3.0, "columnSpacing": 2.5, "squadGap": 6.0 },
+  "squads": {
+    "Rifle": { "size": 8, "fireteams": 2 },
+    "MachineGun": { "size": 3, "fireteams": 1 },
+    "Engineer": { "size": 4, "fireteams": 1 },
+    "Medic": { "size": 2, "fireteams": 1 }
+  },
+  "terrain": {
+    "Grass": { "passable": true, "pathCost": 10, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },
+    "Field": { "passable": true, "pathCost": 12, "speed": 0.85, "height": 0.3, "material": "Foliage", "concealment": 0.2 },
+    "Road": { "passable": true, "pathCost": 9, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },
+    "LowWall": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Stone", "concealment": 1 },
+    "Tree": { "passable": false, "pathCost": 0, "speed": 0, "height": 5, "material": "Wood", "concealment": 0.7 },
+    "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 }
+  }
+}

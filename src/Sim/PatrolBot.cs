@@ -22,6 +22,6 @@ public sealed class PatrolBot(int player, GameMap map) : IBot
         var x = map.Width * side + _orders * 37 % 41 - 20;
         var z = 20 + _orders * 53 % (map.Depth - 40);
         _orders++;
-        yield return new MoveCommand([squad.Id], new Vector2(x, z), null, Formation.Column, Gait.Walk);
+        yield return new MoveCommand([squad.Id], new Order(new Vector2(x, z), Formation: Formation.Column));
     }
 }

@@ -54,7 +54,7 @@ public partial class SoldierView : Node3D
         set => _ring.Visible = value;
     }
 
-    public void Show(Vector3 position, float facing, Activity activity, float metresMoved)
+    public void Show(Vector3 position, float facing, Stance stance, Activity activity, float metresMoved)
     {
         Position = position;
         _body.Rotation = new Vector3(0, WorldSpace.ToYaw(facing), 0);
@@ -72,6 +72,8 @@ public partial class SoldierView : Node3D
         _leftLeg.Rotation = new Vector3(swing, 0, 0);
         _rightLeg.Rotation = new Vector3(-swing, 0, 0);
         _body.Rotation += new Vector3(activity == Activity.Running ? -0.16f : 0, 0, 0);
+        // Until there are real animations, a kneeling soldier is simply lower.
+        _body.Scale = new Vector3(1, stance == Stance.Kneeling ? 0.72f : 1, 1);
         _body.Position = Vector3.Up * (activity == Activity.Climbing ? 0.8f : Mathf.Abs(swing) * 0.05f);
     }
 

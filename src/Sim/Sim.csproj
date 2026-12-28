@@ -7,4 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data/balance.json" LogicalName="balance.json" />
+  </ItemGroup>
 </Project>

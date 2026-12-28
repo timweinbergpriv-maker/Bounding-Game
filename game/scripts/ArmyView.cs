@@ -94,7 +94,7 @@ public partial class ArmyView(IGameSession session) : Node3D
             var world = session.Map.ToWorld(position);
             var view = _soldiers[now[i].Id];
             var moved = SimVector.Distance(view.Position.ToSim(), position);
-            view.Show(world, facing, now[i].Activity, Mathf.Min(moved, 0.5f));
+            view.Show(world, facing, now[i].Stance, now[i].Activity, Mathf.Min(moved, 0.5f));
 
             var (sum, count) = centres.GetValueOrDefault(now[i].SquadId);
             centres[now[i].SquadId] = (sum + world, count + 1);

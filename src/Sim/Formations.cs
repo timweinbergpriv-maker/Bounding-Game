@@ -12,9 +12,7 @@ public enum Formation : byte
 /// <summary>Pure geometry of formations, shared by the simulation and the order preview.</summary>
 public static class Formations
 {
-    private const float LineSpacing = 3f;
-    private const float ColumnSpacing = 2.5f;
-    private const float SquadGap = 6f;
+    private static readonly FormationValues Values = Balance.Default.Formations;
 
     public static Vector2 Direction(float facing) => new(MathF.Cos(facing), MathF.Sin(facing));
     public static float Facing(Vector2 direction) => MathF.Atan2(direction.Y, direction.X);
@@ -32,12 +30,12 @@ public static class Formations
             if (formation == Formation.Column)
             {
                 lateral = i % 2 == 0 ? -1f : 1f;
-                ahead = ((count - 1) / 2f - i) * ColumnSpacing;
+                ahead = ((count - 1) / 2f - i) * Values.ColumnSpacing;
             }
             else
             {
-                lateral = (i - (count - 1) / 2f) * LineSpacing;
-                ahead = formation == Formation.Wedge ? count * LineSpacing / 8f - MathF.Abs(lateral) * 0.7f : 0f;
+                lateral = (i - (count - 1) / 2f) * Values.LineSpacing;
+                ahead = formation == Formation.Wedge ? count * Values.LineSpacing / 8f - MathF.Abs(lateral) * 0.7f : 0f;
             }
             slots.Add(centre + right * lateral + forward * ahead);
         }
@@ -48,8 +46,8 @@ public static class Formations
     public static List<Vector2> SquadCentres(
         Formation formation, IReadOnlyList<int> squadSizes, Vector2 centre, float facing)
     {
-        var total = -SquadGap;
-        foreach (var size in squadSizes) total += Width(formation, size) + SquadGap;
+        var total = -Values.SquadGap;
+        foreach (var size in squadSizes) total += Width(formation, size) + Values.SquadGap;
 
         var centres = new List<Vector2>(squadSizes.Count);
         var edge = -total / 2;
@@ -57,11 +55,11 @@ public static class Formations
         {
             var width = Width(formation, size);
             centres.Add(centre + Right(facing) * (edge + width / 2));
-            edge += width + SquadGap;
+            edge += width + Values.SquadGap;
         }
         return centres;
     }
 
     private static float Width(Formation formation, int size) =>
-        formation == Formation.Column ? 2f : (size - 1) * LineSpacing;
+        formation == Formation.Column ? 2f : (size - 1) * Values.LineSpacing;
 }

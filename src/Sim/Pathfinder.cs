@@ -5,7 +5,9 @@ namespace Bounding.Sim;
 /// <summary>A* on the map grid, followed by straightening the route where the way is clear.</summary>
 public sealed class Pathfinder
 {
-    private const int CheapestStep = 9;
+    private static readonly int CheapestStep =
+        Balance.Default.Terrain.Values.Where(terrain => terrain.Passable).Min(terrain => terrain.PathCost);
+
     private const float BodyRadius = 0.35f;
 
     private readonly GameMap _map;
@@ -29,10 +31,15 @@ public sealed class Pathfinder
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
                 _cost[map.Index(x, z)] = StepCost(x, z);
+        map.Changed += UpdateAround;
     }
 
-    /// <summary>Waypoints from start (exclusive) to goal (inclusive), or null when unreachable.</summary>
-    public List<Vector2>? FindPath(Vector2 start, Vector2 goal)
+    /// <summary>
+    /// Waypoints from start (exclusive) to goal (inclusive), or null when unreachable.
+    /// <paramref name="extraCost"/> makes cells more expensive, for example because an enemy
+    /// covers them. Plain grass costs 10. The route is then not straightened across cells.
+    /// </summary>
+    public List<Vector2>? FindPath(Vector2 start, Vector2 goal, Func<int, int>? extraCost = null)
     {
         int from = _map.CellOf(start), to = _map.CellOf(goal);
         if (from == to) return [goal];
@@ -44,22 +51,23 @@ public sealed class Pathfinder
         while (_open.TryDequeue(out var cell, out _))
         {
             if (_closed[cell]) continue;
-            if (cell == to) return Straighten(start, goal, from, to);
+            if (cell == to) return Route(start, goal, from, to, straighten: extraCost is null);
             _closed[cell] = true;
-            Expand(cell, to);
+            Expand(cell, to, extraCost);
         }
         return null;
     }
 
+    private void UpdateAround(int x, int z)
+    {
+        for (var cz = z - 1; cz <= z + 1; cz++)
+            for (var cx = x - 1; cx <= x + 1; cx++)
+                if (_map.Contains(cx, cz)) _cost[_map.Index(cx, cz)] = StepCost(cx, cz);
+    }
+
     private int StepCost(int x, int z)
     {
-        var cost = _map[x, z] switch
-        {
-            Terrain.Road => CheapestStep,
-            Terrain.Field => 12,
-            Terrain.LowWall => 45,
-            _ => 10,
-        };
+        var cost = GameMap.Values(_map[x, z]).PathCost;
         // Leave a little room to walls and trunks when there is space.
         for (var dz = -1; dz <= 1; dz++)
             for (var dx = -1; dx <= 1; dx++)
@@ -68,7 +76,7 @@ public sealed class Pathfinder
         return cost;
     }
 
-    private void Expand(int cell, int goal)
+    private void Expand(int cell, int goal, Func<int, int>? extraCost)
     {
         int x = cell % _map.Width, z = cell / _map.Width;
         for (var dz = -1; dz <= 1; dz++)
@@ -80,7 +88,7 @@ public sealed class Pathfinder
                 if (diagonal && (!_map.IsPassable(x + dx, z) || !_map.IsPassable(x, z + dz))) continue;
 
                 var next = _map.Index(x + dx, z + dz);
-                var distance = _distance[cell] + _cost[next] * (diagonal ? 14 : 10);
+                var distance = _distance[cell] + (_cost[next] + (extraCost?.Invoke(next) ?? 0)) * (diagonal ? 14 : 10);
                 if (_seenIn[next] == _search && distance >= _distance[next]) continue;
                 Reach(next, distance, cell, Estimate(next, goal));
             }
@@ -103,12 +111,13 @@ public sealed class Pathfinder
         return CheapestStep * (10 * Math.Max(dx, dz) + 4 * Math.Min(dx, dz));
     }
 
-    private List<Vector2> Straighten(Vector2 start, Vector2 goal, int from, int to)
+    private List<Vector2> Route(Vector2 start, Vector2 goal, int from, int to, bool straighten)
     {
         var raw = new List<Vector2> { goal };
         for (var cell = _cameFrom[to]; cell != from; cell = _cameFrom[cell]) raw.Add(_map.Centre(cell));
         raw.Add(start);
         raw.Reverse();
+        if (!straighten) return raw[1..];
 
         var path = new List<Vector2>();
         var anchor = 0;

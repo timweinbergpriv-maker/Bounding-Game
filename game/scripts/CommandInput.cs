@@ -24,7 +24,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private Vector2? _selectFrom;
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
-    private bool _orderRuns;
+    private Approach _orderApproach;
 
     public override void _Ready()
     {
@@ -88,7 +88,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         if (army.Selected.Count == 0) return;
         _orderFrom = button.Position;
         _orderTarget = camera.GroundAt(button.Position);
-        _orderRuns = button.DoubleClick;
+        _orderApproach = button.DoubleClick ? Approach.Fast : button.AltPressed ? Approach.Stealthy : Approach.Careful;
     }
 
     private void FinishOrder(Vector2 position)
@@ -96,8 +96,8 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         if (_orderTarget is not { } target) return;
         _orderTarget = null;
         _preview.VisibleInstanceCount = 0;
-        session.Send(new MoveCommand([.. army.Selected], target.ToSim(), DraggedFacing(target, position),
-            _formation, _orderRuns ? Gait.Run : Gait.Walk));
+        session.Send(new MoveCommand([.. army.Selected],
+            new Order(target.ToSim(), DraggedFacing(target, position), _formation, _orderApproach)));
     }
 
     private float? DraggedFacing(Vector3 target, Vector2 position)

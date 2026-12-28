@@ -52,4 +52,26 @@ public class PathfinderTests
 
         bool IsOnWall(Vector2 p) => map.TerrainAt(p) == Terrain.LowWall;
     }
+
+    [Fact]
+    public void Avoids_cells_that_are_made_expensive()
+    {
+        var map = new GameMap(40, 40);
+        bool IsDangerous(int cell) => cell % 40 is >= 15 and < 25 && cell / 40 < 30;
+        var pathfinder = new Pathfinder(map);
+
+        var path = pathfinder.FindPath(new(5.5f, 10.5f), new(35.5f, 10.5f), cell => IsDangerous(cell) ? 100 : 0)!;
+        Assert.DoesNotContain(path, p => IsDangerous(map.CellOf(p)));
+        Assert.Single(pathfinder.FindPath(new(5.5f, 10.5f), new(35.5f, 10.5f))!);
+    }
+
+    [Fact]
+    public void Notices_when_the_map_changes()
+    {
+        var map = new GameMap(20, 20);
+        var pathfinder = new Pathfinder(map);
+        Assert.Single(pathfinder.FindPath(new(2.5f, 5.5f), new(17.5f, 5.5f))!);
+        map.Fill(10, 0, 1, 15, Terrain.Building);
+        Assert.Contains(pathfinder.FindPath(new(2.5f, 5.5f), new(17.5f, 5.5f))!, p => p.Y > 15);
+    }
 }

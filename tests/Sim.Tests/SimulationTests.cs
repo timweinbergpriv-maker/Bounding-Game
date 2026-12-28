@@ -22,15 +22,15 @@ public class SimulationTests
     public void Both_armies_cross_the_village_and_everyone_arrives(Formation formation)
     {
         var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new(170, 100), null, formation, Gait.Run));
-        simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), new(30, 100), null, formation, Gait.Run));
+        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new Order(new(170, 100), null, formation, Approach.Fast)));
+        simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), new Order(new(30, 100), null, formation, Approach.Fast)));
         for (var tick = 0; tick < 150 * Simulation.TicksPerSecond; tick++)
         {
             simulation.Step();
             Assert.All(simulation.Soldiers, s => Assert.True(simulation.Map.IsPassable(s.Position)));
         }
 
-        Assert.All(simulation.Soldiers, s => Assert.False(s.IsUnderway, $"{s.Id} at {s.Position} to {s.Destination}"));
+        Assert.All(simulation.Soldiers, s => Assert.True(s.Action is null, $"{s.Id} at {s.Position} to {s.Destination}"));
         Assert.All(simulation.Soldiers, s => Assert.True(Vector2.Distance(s.Position, s.Destination) < 0.5f));
         Assert.Equal(simulation.Soldiers.Count, simulation.Soldiers.Select(s => s.Destination).Distinct().Count());
     }
@@ -39,9 +39,9 @@ public class SimulationTests
     public void Replaying_the_commands_gives_the_same_match()
     {
         var original = VillageMatch.Create(7);
-        original.Submit(0, new MoveCommand(SquadsOf(original, 0), new(120, 60), 1.2f, Formation.Wedge, Gait.Run));
+        original.Submit(0, new MoveCommand(SquadsOf(original, 0), new Order(new(120, 60), 1.2f, Formation.Wedge, Approach.Fast)));
         Run(original, 9);
-        original.Submit(1, new MoveCommand(SquadsOf(original, 1), new(100, 100), null, Formation.Column, Gait.Walk));
+        original.Submit(1, new MoveCommand(SquadsOf(original, 1), new Order(new(100, 100), null, Formation.Column, Approach.Careful)));
         Run(original, 6);
         original.Submit(0, new StopCommand([0, 2]));
         Run(original, 20);
@@ -58,8 +58,8 @@ public class SimulationTests
     {
         var simulation = VillageMatch.Create(1);
         var before = simulation.StateHash();
-        simulation.Submit(0, new MoveCommand([.. SquadsOf(simulation, 1), 999, -1], new(50, 50), null, Formation.Line, Gait.Run));
-        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new(float.NaN, 0), null, Formation.Line, Gait.Run));
+        simulation.Submit(0, new MoveCommand([.. SquadsOf(simulation, 1), 999, -1], new Order(new(50, 50), null, Formation.Line, Approach.Fast)));
+        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new Order(new(float.NaN, 0), null, Formation.Line, Approach.Fast)));
         Run(simulation, 2);
         Assert.Equal(before, simulation.StateHash());
         Assert.Empty(simulation.TakeReplay().Commands);
@@ -69,17 +69,17 @@ public class SimulationTests
     public void Targets_inside_houses_or_outside_the_map_become_reachable_places()
     {
         var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand([0], new(88, 86), null, Formation.Line, Gait.Run));
-        simulation.Submit(0, new MoveCommand([2], new(-500, 900), null, Formation.Line, Gait.Run));
+        simulation.Submit(0, new MoveCommand([0], new Order(new(88, 86), null, Formation.Line, Approach.Fast)));
+        simulation.Submit(0, new MoveCommand([2], new Order(new(-500, 900), null, Formation.Line, Approach.Fast)));
         Run(simulation, 90);
-        Assert.All(simulation.Soldiers, s => Assert.False(s.IsUnderway));
+        Assert.All(simulation.Soldiers, s => Assert.Null(s.Action));
     }
 
     [Fact]
     public void Stop_halts_a_squad_where_it_is()
     {
         var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand([0], new(150, 100), null, Formation.Column, Gait.Run));
+        simulation.Submit(0, new MoveCommand([0], new Order(new(150, 100), null, Formation.Column, Approach.Fast)));
         Run(simulation, 5);
         var centre = simulation.Squads[0].Centre;
         simulation.Submit(0, new StopCommand([0]));
@@ -92,8 +92,8 @@ public class SimulationTests
     public void A_full_army_fits_easily_into_real_time()
     {
         var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new(170, 100), null, Formation.Line, Gait.Run));
-        simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), new(30, 100), null, Formation.Line, Gait.Run));
+        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new Order(new(170, 100), null, Formation.Line, Approach.Fast)));
+        simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), new Order(new(30, 100), null, Formation.Line, Approach.Fast)));
         var watch = Stopwatch.StartNew();
         Run(simulation, 60);
         Assert.True(watch.Elapsed.TotalSeconds < 15, $"60 s of match took {watch.Elapsed.TotalSeconds:F1} s");
@@ -104,11 +104,28 @@ public class SimulationTests
     {
         var simulation = VillageMatch.Create(1);
         var session = new LocalSession(simulation, 0, new PatrolBot(1, simulation.Map));
-        session.Send(new MoveCommand([0], new(60, 60), null, Formation.Line, Gait.Walk));
+        session.Send(new MoveCommand([0], new Order(new(60, 60), null, Formation.Line, Approach.Careful)));
         for (var i = 0; i < 100; i++) session.Advance(0.016);
 
         Assert.Equal(session.Previous.Tick + 1, session.Current.Tick);
         Assert.InRange(session.Blend, 0f, 1f);
         Assert.Equal([0, 1], simulation.TakeReplay().Commands.Select(c => c.Player).Order());
+    }
+
+    [Fact]
+    public void An_order_is_kept_with_everything_it_carries()
+    {
+        var simulation = VillageMatch.Create(1);
+        var order = new Order(new(60, 60), 1, Formation.Line, Approach.Stealthy, Freedom.Free, FireRule.ReturnFire);
+        simulation.Submit(0, new MoveCommand([0], order));
+        Run(simulation, 3);
+
+        var squad = simulation.Squads[0];
+        Assert.Equal(order, squad.Order);
+        Assert.All(squad.Members, m => Assert.Equal(Stance.Kneeling, m.Stance));
+        Assert.All(squad.Members, m => Assert.Equal("Befehl: Bewegen", m.Action?.Reason));
+        Assert.Equal([0, 0, 0, 0, 1, 1, 1, 1], squad.Members.Select(m => m.Fireteam));
+        var replayed = Replay.FromJson(simulation.TakeReplay().ToJson());
+        Assert.Equal(order, Assert.IsType<MoveCommand>(replayed.Commands[0].Command).Order);
     }
 }

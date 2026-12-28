@@ -18,7 +18,7 @@ public partial class Hud : CanvasLayer
         AddPanel(_selection, Control.LayoutPreset.BottomLeft);
         AddPanel(new Label
         {
-            Text = "Linksklick oder Rahmen: auswählen\nRechtsklick: gehen, doppelt: laufen\nRechts ziehen: Blickrichtung\n"
+            Text = "Linksklick oder Rahmen: auswählen\nRechtsklick: gehen, doppelt: laufen\nAlt+Rechtsklick: schleichen\nRechts ziehen: Blickrichtung\n"
                 + "F: Formation   X: Halt   P: Pause\nStrg+1–9: Gruppe speichern\nWASD, Q/E, Mausrad: Kamera",
             LabelSettings = new LabelSettings { FontSize = 14, FontColor = new Color("c9cdc6") },
         }, Control.LayoutPreset.BottomRight);
