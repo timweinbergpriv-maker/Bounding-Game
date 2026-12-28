@@ -43,6 +43,9 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
+
+    /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
+    private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
 
     public int Player => player;
@@ -131,10 +134,17 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             return;
         }
 
-        // So many squads of riflemen for every one of the others, see RiflesPer in balance.json. The kind it has fewest of comes first.
-        SquadType Fighter() => Rules.Squads
-            .Where(squad => squad.Value.RiflesPer > 0 && Stands(squad.Value.From) && Count(SquadType.Rifle) >= squad.Value.RiflesPer * (Count(squad.Key) + 1))
-            .OrderBy(squad => Count(squad.Key)).Select(squad => squad.Key).FirstOrDefault(SquadType.Rifle);
+        // A machine gun comes first. What follows differs from match to match, and there are never more of these squads than of riflemen.
+        SquadType Fighter()
+        {
+            if (Stands(StructureKind.Armoury) && _taste < 0) _taste = snapshot.Tick / TicksBetweenThoughts;
+            var kinds = Rules.Squads.Where(squad => squad.Value.RiflesPer > 0).Select(squad => squad.Key).ToList();
+            var rifles = Count(SquadType.Rifle);
+            if (kinds.Sum(Count) >= rifles) return SquadType.Rifle;
+            return kinds.Where(kind => Stands(Rules.Squads[kind].From) && rifles >= Rules.Squads[kind].RiflesPer * (Count(kind) + 1))
+                .OrderBy(Count).ThenBy(kind => kind == SquadType.MachineGun ? -1 : (kinds.IndexOf(kind) + _taste) % kinds.Count)
+                .FirstOrDefault(SquadType.Rifle);
+        }
     }
 
     /// <summary>Sends the squads that fight: home when the base is in danger, to a closed road, to the sites and at last against the enemy base.</summary>
