@@ -26,7 +26,8 @@ Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben a
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
 niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen. Der Gegner kennt
-eine Stellung erst, wenn einer seiner Männer sie gesehen hat.
+eine Stellung erst, wenn einer seiner Männer sie gesehen hat. Auf der Lagekarte ist ein Loch ein
+kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenkette, blass solange daran gebaut wird.
 
 ## Starten
 
