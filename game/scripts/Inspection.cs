@@ -14,7 +14,7 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
-/// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics.
+/// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station.
 /// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
 /// "--poses=reload" shows six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
@@ -371,6 +371,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
     private SimVector? WaitFor(string kind)
     {
+        if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
         Func<SoldierState, bool>? isMeant = kind switch
         {
             "enemy" => soldier => soldier.Player != session.Player && soldier.Wound < Wound.Critical,
@@ -378,8 +379,6 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "crawling" => soldier => soldier.Activity != Activity.Idle && soldier.Stance == Stance.Prone,
             "fallen" => soldier => soldier.Wound >= Wound.Critical,
             "carrying" => soldier => session.Current.Operation is { } field && field.Stretchers.Any(one => one.IsCarried && one.PatientId == soldier.Id),
-            "tent" => soldier => session.Current.Operation?.Structures.Any(tent => tent is { Kind: StructureKind.AidStation, Built: >= 1 } && tent.Player == session.Player
-                && SimVector.Distance(OperationText.Middle(tent), soldier.Position) < 9) == true,
             "loading" => soldier => soldier is { Gesture: Gesture.Treating, Details.Action: ActionKind.CarryStretcher },
             "medics" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Medic),
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
@@ -398,7 +397,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         Func<DroneState, bool>? isMeantDrone = kind switch
         {
             "scout" => drone => drone is { Kind: DroneKind.Scout, Phase: DronePhase.OnStation },
-            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling, Battery: < 0.96f },
+            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling, Battery: < 0.99f },
             _ => null,
         };
         if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors")) return null;
