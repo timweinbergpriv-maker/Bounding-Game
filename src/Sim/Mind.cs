@@ -180,7 +180,7 @@ internal sealed class Mind(World world, Soldier self)
             var corner = new Vector2(world.Map.Width - 1, world.Map.Depth - 1);
             var place = Vector2.Clamp(self.Position + away * FallBackDistance, Vector2.One, corner);
             world.Places.Reserve(self, place);
-            return new MoveAction(world, ActionKind.FallBack, Approach.Fast, Formations.Facing(-away), "Weicht aus");
+            return new MoveAction(world, ActionKind.FallBack, Approach.Fast, Formations.Facing(-away), "Weicht zurück");
         });
     }
 
@@ -307,7 +307,7 @@ internal sealed class Mind(World world, Soldier self)
             if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, 1) is not { } height) continue;
             if (IsNearOwnMen(contact.Position)) continue;
             Offer(ActionKind.SuppressiveFire, (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält nieder"), FireBonus);
+                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält den Gegner nieder"), FireBonus);
             break;
         }
     }
@@ -374,7 +374,7 @@ internal sealed class Mind(World world, Soldier self)
     {
         Offer(ActionKind.Guard, 1, () => self.Action is GuardAction { Kind: ActionKind.Guard } running
             ? running
-            : new GuardAction(world, ActionKind.Guard, threat is null ? "Sichert" : "Beobachtet den Gegner"));
+            : new GuardAction(world, ActionKind.Guard, threat is null ? "Beobachtet die Umgebung" : "Beobachtet den Gegner"));
         if (Condition.Stamina < 50 && threat is not { IsVisible: true } && self.OrderedPlace is null)
             Offer(ActionKind.Rest, 1, () => self.Action is GuardAction { Kind: ActionKind.Rest } running
                 ? running

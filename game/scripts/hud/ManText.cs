@@ -12,10 +12,10 @@ public static class ManText
         if (man.Wound == Wound.Critical || man.Details is not { } details) return $"{name}. Bewusstlos.";
         var spirit = (details.Spirit, details.Pressure) switch
         {
-            (Spirit.Broken, _) => "Gebrochen",
-            (_, Pressure.Paralysed) => "Gelähmt",
-            (_, Pressure.Pinned) => "Niedergehalten",
-            (Spirit.Wavering, _) => "Wankt",
+            (Spirit.Broken, _) => "In Panik",
+            (_, Pressure.Paralysed) => "Starr vor Angst",
+            (_, Pressure.Pinned) => "Liegt unter Feuer fest",
+            (Spirit.Wavering, _) => "Verunsichert",
             (_, Pressure.Pressed) => "Unter Druck",
             _ => "Ruhig",
         };
@@ -26,7 +26,7 @@ public static class ManText
             _ => "",
         };
         var doing = details.Doing is null ? "" : $"{details.Doing}. ";
-        return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss, {details.SpareMagazines} Magazine.";
+        return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}.";
     }
 
     /// <summary>How much a man needs attention, to pick whom to show first.</summary>

@@ -20,6 +20,7 @@ public partial class ManFigure : Control
     public ManFigure()
     {
         CustomMinimumSize = new Vector2(62, 64);
+        this.Explain("So steht, kniet oder liegt der Soldat gerade. Der Balken zeigt seine Ausdauer. Rot heißt: verwundet, in Panik oder unter Feuer festgelegt. Sein Zustand steht darunter.");
     }
 
     public void Show(in SoldierState man, bool chosen)

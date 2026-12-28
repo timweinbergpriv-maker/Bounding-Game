@@ -32,16 +32,16 @@ public partial class TitleScreen : Control
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
-        _battle = Entry("Gefecht", OpenMatch);
-        _load = Entry("Spiel laden", OpenSaves);
-        _settings = Entry("Einstellungen", OpenSettings);
+        _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen.", OpenMatch);
+        _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
+        _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.AddChild(_battle);
         menu.AddChild(_load);
-        menu.AddChild(Entry("Mehrspieler", null));
-        menu.AddChild(Entry("Übungsplatz", null));
-        menu.AddChild(Entry("Aufzeichnungen", null));
+        menu.AddChild(Entry("Mehrspieler", "Gegen andere spielen. Das kommt später.", null));
+        menu.AddChild(Entry("Übungsplatz", "Befehle in Ruhe ausprobieren. Das kommt später.", null));
+        menu.AddChild(Entry("Aufzeichnungen", "Vergangene Gefechte noch einmal ansehen. Das kommt später.", null));
         menu.AddChild(_settings);
-        menu.AddChild(Entry("Beenden", () => GetTree().Quit()));
+        menu.AddChild(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
         _battle.GrabFocus();
     }
 
@@ -54,8 +54,8 @@ public partial class TitleScreen : Control
         if (size.Y > 0) haze.OffsetBottom = size.Y;
     }
 
-    private static MenuEntry Entry(string text, System.Action? pressed) =>
-        new(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed);
+    private static MenuEntry Entry(string text, string help, System.Action? pressed) =>
+        new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
 
     private void OpenMatch()
     {
