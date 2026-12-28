@@ -179,7 +179,7 @@ internal sealed class Mind(World world, Soldier self)
             var away = Vector2.Normalize(self.Position - threat.Position + new Vector2(0.01f, 0));
             var corner = new Vector2(world.Map.Width - 1, world.Map.Depth - 1);
             var place = Vector2.Clamp(self.Position + away * FallBackDistance, Vector2.One, corner);
-            world.Places.Reserve(self, place);
+            world.Places.Reserve(self, place, staysAshore: true);
             return new MoveAction(world, ActionKind.FallBack, Approach.Fast, Formations.Facing(-away), "Weicht zurück");
         });
     }
@@ -223,7 +223,7 @@ internal sealed class Mind(World world, Soldier self)
                 var centre = world.Map.Centre(cell);
                 var distance = Vector2.Distance(centre, self.Position);
                 if (distance > radius || ProtectionAt(centre, threat) < 50) continue;
-                if (world.Places.IsFreeFor(cell, self) && world.Map.AreConnected(here, cell)) candidates.Add((distance, cell));
+                if (world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell)) candidates.Add((distance, cell));
             }
         }
 
