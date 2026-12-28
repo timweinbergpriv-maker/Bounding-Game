@@ -41,7 +41,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), "Weg gesperrt", 14, MenuStyle.Alarm, MenuStyle.Night);
         }
 
-        foreach (var truck in operation.Trucks)
+        foreach (var truck in operation.Trucks.Where(truck => !truck.IsWreck))
         {
             if (!truck.IsHeld) continue;
             var top = session.Map.ToWorld(truck.Position) + Vector3.Up * (TruckModel.Height + 0.8f);
@@ -124,7 +124,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
 
-        foreach (var truck in operation.Trucks)
+        foreach (var truck in operation.Trucks.Where(truck => !truck.IsWreck))
         {
             var isOwn = truck.Player == session.Player;
             var color = truck.IsHeld && isOwn ? MapTroops.Enemy : Tint(truck.Player, isOnPaper: true);

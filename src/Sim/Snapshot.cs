@@ -21,6 +21,9 @@ public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 /// <summary>A hand grenade leaves the hand and lands after the given seconds. It goes off later.</summary>
 public sealed record GrenadeEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
+/// <summary>A rocket leaves its launcher and flies straight to where it hits something, for the given seconds.</summary>
+public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 
