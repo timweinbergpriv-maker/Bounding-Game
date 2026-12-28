@@ -9,6 +9,9 @@ public enum Tool : byte
     Spade,
     Sandbag,
     Hammer,
+    Drone,
+    Controller,
+    Antenna,
 }
 
 /// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
@@ -341,6 +344,100 @@ public readonly record struct BodyPose
             RightElbow = new(-0.9f, -0.4f, -0.3f),
         };
     }
+
+    /// <summary>
+    /// One moment of starting a drone on one knee: he looks it over in his hands, lifts it above his head and lets go at the end.
+    /// </summary>
+    public static BodyPose Launching(float share)
+    {
+        var raised = Mathf.SmoothStep(0.6f, 0.88f, share);
+        var tilt = Mathf.Sin(share * 11) * (1 - Mathf.SmoothStep(0.45f, 0.6f, share));
+        var chest = Turned(16 - 14 * raised, -6 - 8 * raised);
+        var drone = Turned(-14 * (1 - raised) + 7 * tilt, 0, 9 * tilt);
+        var inChest = chest.Inverse() * drone;
+        var at = new Vector3(-0.02f, -0.1f, 0.44f).Lerp(new Vector3(-0.17f, 0.6f, 0.26f), raised);
+        return Unarmed(chest) with
+        {
+            Head = Turned(30 - 52 * raised, -4),
+            Tool = Tool.Drone,
+            ToolAt = at,
+            ToolTurn = drone,
+            RightHandFree = new(at + new Vector3(-0.13f, -0.07f, -0.1f).Lerp(new Vector3(-0.01f, -0.17f, -0.05f), raised),
+                (inChest * new Vector3(0.4f, 0.1f, 1)).Lerp(new Vector3(0.05f, 1, 0.35f), raised), new(-0.4f, 0.8f, 0)),
+            LeftHandFree = new((at + new Vector3(0.13f, -0.07f, -0.1f)).Lerp(new Vector3(0.14f, -0.26f, 0.34f), raised),
+                new Vector3(-0.4f, 0.1f, 1).Lerp(new Vector3(-0.2f, -0.35f, 1), raised), new(0.4f, 0.8f, 0)),
+        };
+    }
+
+    /// <summary>One moment of flying a drone: on one knee, bent over the screen in his hands.</summary>
+    public static BodyPose Steering(float phase)
+    {
+        var sway = Mathf.Sin(phase * Mathf.Tau);
+        var chest = Turned(20, -6 + 2 * sway);
+        var board = Turned(-34 + 2 * sway, 0, 5 * Mathf.Sin(phase * Mathf.Tau * 1.7f));
+        var inChest = chest.Inverse() * board;
+        Vector3 at = new(0, -0.1f, 0.34f);
+        return Unarmed(chest) with
+        {
+            Head = Turned(36, 3 * sway),
+            Tool = Tool.Controller,
+            ToolAt = at,
+            ToolTurn = board,
+            RightHandFree = new(at + inChest * new Vector3(-0.135f, -0.03f, -0.12f), inChest * new Vector3(0.15f, 0.05f, 1), inChest * new Vector3(0.5f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.135f, -0.03f, -0.12f), inChest * new Vector3(-0.15f, 0.05f, 1), inChest * new Vector3(-0.5f, 1, 0.2f)),
+        };
+    }
+
+    /// <summary>The same flat on the ground: the antenna lies where otherwise the weapon would.</summary>
+    public static BodyPose JammingProne(float phase)
+    {
+        var sweep = 6 * Mathf.Sin(phase * Mathf.Tau);
+        var chest = ProneAim.Chest;
+        var antenna = Turned(-20, sweep);
+        var inChest = chest.Inverse() * antenna;
+        var at = ProneAim.WeaponAt + chest.Inverse() * new Vector3(0, 0.03f, 0);
+        return ProneAim with
+        {
+            Head = Turned(-6, sweep),
+            WeaponAt = Treating.WeaponAt,
+            Weapon = chest * Treating.Chest.Inverse() * Treating.Weapon,
+            Tool = Tool.Antenna,
+            ToolAt = at,
+            ToolTurn = antenna,
+            RightHandFree = new(at + inChest * new Vector3(-0.03f, -0.045f, -0.1f), inChest * new Vector3(0.22f, -0.3f, 0.9f), inChest * new Vector3(0.2f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.055f, -0.01f, 0.04f), inChest * new Vector3(-0.5f, 0.1f, 0.85f), inChest * new Vector3(0.35f, 0.9f, 0.1f)),
+        };
+    }
+
+    /// <summary>One moment of jamming on one knee: he points an antenna at the sky and slowly sweeps it.</summary>
+    public static BodyPose Jamming(float phase)
+    {
+        var sweep = 9 * Mathf.Sin(phase * Mathf.Tau);
+        var chest = Turned(4, -26 + sweep);
+        var antenna = Turned(-36, sweep);
+        var inChest = chest.Inverse() * antenna;
+        Vector3 at = new(-0.1f, 0.05f, 0.3f);
+        return Unarmed(chest) with
+        {
+            Head = Turned(-14, sweep),
+            Tool = Tool.Antenna,
+            ToolAt = at,
+            ToolTurn = antenna,
+            RightHandFree = new(at + inChest * new Vector3(-0.03f, -0.045f, -0.1f), inChest * new Vector3(0.22f, -0.3f, 0.9f), inChest * new Vector3(0.2f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.055f, -0.01f, 0.04f), inChest * new Vector3(-0.5f, 0.1f, 0.85f), inChest * new Vector3(0.35f, 0.9f, 0.1f)),
+        };
+    }
+
+    /// <summary>On one knee with both hands free, the weapon on his back.</summary>
+    private static BodyPose Unarmed(Quaternion chest) => KneelingAim with
+    {
+        Hips = Turned(4, -10),
+        Chest = chest,
+        WeaponAt = Treating.WeaponAt,
+        Weapon = chest * Treating.Chest.Inverse() * Treating.Weapon,
+        LeftElbow = new(0.8f, -0.8f, -0.1f),
+        RightElbow = new(-0.8f, -0.8f, -0.1f),
+    };
 
     /// <summary>Waiting beside a door, close to the wall, the muzzle up so that it is out of the way of the others.</summary>
     public static BodyPose AtDoor(bool isKneeling)

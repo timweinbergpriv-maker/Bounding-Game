@@ -14,7 +14,7 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
-/// Gesture looks for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
+/// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
 /// "--poses=reload" shows six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
@@ -98,7 +98,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         var isPlace = char.IsAsciiDigit(view[0][0]);
         var numbers = view.Skip(isPlace ? 0 : 1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var focus = isPlace ? new Vector3(numbers[0], 0, numbers[1])
-            : WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
+            : view[0] != "piloting" && WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
@@ -152,6 +152,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 : new MoveCommand([.. army.Selected], new Order(there)));
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "piloting" && WaitFor(view[0]) is { } pilot) camera.Show(session.Map.ToWorld(pilot), numbers[^2], numbers[^1]);
             if (view[0] == "works" && session.Current.Works is [_, ..] works)
                 camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
         }
@@ -191,6 +192,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 rig.RotationDegrees = new Vector3(0, 240, 0);
             }
             if (name == "all") _actors.Add(rig);
+            if (name == "drones")
+            {
+                // One lies on its side to show its belly.
+                var drone = new DroneModel(isStrike: i % 2 == 1) { Position = rig.Position + new Vector3(0, 1.2f, 0), RotationDegrees = new Vector3(i < 2 ? 0 : i < 4 ? 70 : -35, 50, 0) };
+                GetParent().AddChild(drone);
+                rig.Hide();
+            }
             if (name == "fire" && GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault() is { } fire)
             {
                 Callable.From(() => fire.ShowShot(rig.Muzzle, rig.Muzzle + new Vector3(Mathf.Sin(Mathf.Pi / 3), 0, Mathf.Cos(Mathf.Pi / 3)) * 60)).CallDeferred();
@@ -201,6 +209,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
                 "drag" => i % 2 == 0 ? BodyPose.Dragging(share) : BodyPose.Dragged(share),
                 "build" => BodyPose.Hammering(share * 0.75f, isKneeling: i > 3),
+                "launch" => BodyPose.Launching(share),
+                "steer" => i < 2 ? BodyPose.Steering(share) : i < 4 ? BodyPose.Jamming(share) : BodyPose.JammingProne(share),
                 "door" => BodyPose.AtDoor(isKneeling: i % 2 == 1),
                 "clear" => BodyPose.Clearing(share, share * 2 - 1),
                 "stack" => BodyPose.Stacking(0.05f + share * 0.8f),
@@ -335,6 +345,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
             "gesture" => soldier => soldier.Player != session.Player && soldier.Gesture is not (Gesture.None or Gesture.Resting),
+            "piloting" => soldier => soldier.Details?.Action == ActionKind.FlyDrone,
+            "jamming" => soldier => session.Current.Air.Jammers.Any(jammer => SimVector.Distance(jammer.Position, soldier.Position) < 0.1f),
             "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
             "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
                 && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)

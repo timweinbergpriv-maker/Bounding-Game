@@ -48,6 +48,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
+    /// <summary>A drone this near and on its way out has just been started.</summary>
+    private const float LaunchMetres = 8;
+
     /// <summary>So close to a door a man waits to go in and not for something else.</summary>
     private const float DoorRange = 2;
 
@@ -107,6 +110,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + (bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0);
             view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
             view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(position, facing) : 0;
+            view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
+                && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
+            view.Jams = session.Current.Air.Jammers.Any(jammer => jammer.SquadId == now.SquadId && SimVector.Distance(jammer.Position, now.Position) < 0.1f);
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
             if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
@@ -239,7 +245,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
-        view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, soldier.Gear, _uniforms[side],
+        view = new SoldierView(soldier.Id, type, soldier.Weapon, soldier.Gear, _uniforms[side],
             isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);

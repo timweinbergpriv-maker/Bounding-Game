@@ -26,11 +26,14 @@ public partial class SoldierView : Node3D
     private const float ReadySeconds = 5;
 
     private static readonly Mesh MedicBag = CreateMedicBag();
+    private static readonly Mesh DroneCase = CreateDroneCase();
+    private static readonly Mesh JammerPack = CreateJammerPack();
     private static readonly Mesh Launcher = CreateLauncher(new Vector3(0.26f, -0.3f, -0.27f), new Vector3(-0.24f, 0.55f, -0.27f));
     private static readonly Mesh ShoulderedLauncher = CreateLauncher(new Vector3(-0.2f, 0.22f, -0.55f), new Vector3(-0.2f, 0.22f, 0.45f));
 
     private readonly SoldierRig _rig;
     private readonly int _number;
+    private readonly bool _hasPack;
     private readonly MeshInstance3D _ring;
     private readonly Material _ringMaterial;
     private readonly Material _selectedMaterial;
@@ -88,6 +91,9 @@ public partial class SoldierView : Node3D
         PickingUp,
         Building,
         AtDoor,
+        Launching,
+        Steering,
+        Jamming,
         Prone,
         Hugging,
         SelfAid,
@@ -101,13 +107,16 @@ public partial class SoldierView : Node3D
     /// <summary>What it carries on its back.</summary>
     public GearType Gear { get; }
 
-    public SoldierView(int number, bool isMedic, WeaponType weapon, GearType gear, Material uniform, Material ring, Material selected)
+    public SoldierView(int number, SquadType type, WeaponType weapon, GearType gear, Material uniform, Material ring, Material selected)
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
         (Weapon, Gear) = (weapon, gear);
+        _hasPack = type is SquadType.Drone or SquadType.Jammer;
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
-        if (isMedic) _rig.Wear(MedicBag);
+        if (type == SquadType.Medic) _rig.Wear(MedicBag);
+        if (type == SquadType.Drone) _rig.Wear(DroneCase);
+        if (type == SquadType.Jammer) _rig.Wear(JammerPack);
         if (gear == GearType.Launcher) 
         {
             _slung = _rig.Wear(Launcher);
@@ -152,6 +161,12 @@ public partial class SoldierView : Node3D
 
     /// <summary>So many metres he lies farther back than he stands, because of a wall in front of him.</summary>
     public float Crowded { get; set; }
+
+    /// <summary>A drone of his side has just taken off beside him.</summary>
+    public bool HasLaunched { get; set; }
+
+    /// <summary>He carries the jammer of his squad, and it is switched on.</summary>
+    public bool Jams { get; set; }
 
     /// <summary>His work are sandbags and not a hole.</summary>
     public bool StacksSandbags { get; set; }
@@ -216,6 +231,8 @@ public partial class SoldierView : Node3D
             {
                 // Whoever is hit while running falls the way he ran.
                 _from = Still(_posture!.Value);
+                // It is in the air already.
+                if (posture == Posture.Steering && HasLaunched) _from = _from with { Tool = Tool.None };
                 if (_moving > 0.5f && !_isProne) _from = BodyPose.Blend(_from, Moving(state with { Stance = Stance.Standing, Activity = Activity.Running }), _moving);
             }
             _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
@@ -243,6 +260,12 @@ public partial class SoldierView : Node3D
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
+        // The weapon hangs outside of what he carries on his back.
+        if (_hasPack && posture is Posture.Launching or Posture.Steering or Posture.Jamming) pose = pose with
+        {
+            WeaponAt = new Vector3(-0.05f, 0.16f, -0.53f),
+            Weapon = pose.Chest * BodyPose.Turned(0, 0, 24) * BodyPose.Turned(90, 0, 90),
+        };
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
     }
@@ -286,6 +309,7 @@ public partial class SoldierView : Node3D
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
         var isIdle = state.Activity == Activity.Idle;
         if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
+        if (Jams && isIdle && state.Stance != Stance.Standing && _sinceShot > ReadySeconds) return Posture.Jamming;
         if (state.Stance == Stance.Prone)
         {
             if (state.Gesture == Gesture.Bandaging) return Posture.SelfAid;
@@ -299,6 +323,11 @@ public partial class SoldierView : Node3D
             case Gesture.Resting when isIdle && state.Stance == Stance.Kneeling: return Posture.Resting;
             case Gesture.Treating or Gesture.Dragging: return Posture.Treating;
             case Gesture.PickingUp: return Posture.PickingUp;
+        }
+        if (isIdle && state.Details?.Action == ActionKind.FlyDrone)
+        {
+            var hasStarted = _posture == Posture.Steering || _posture == Posture.Launching && (HasLaunched || _since >= Balance.Default.Drones.LaunchSeconds + 1);
+            return hasStarted ? Posture.Steering : Posture.Launching;
         }
         if (isIdle && _sinceShot > ReadySeconds)
         {
@@ -324,6 +353,9 @@ public partial class SoldierView : Node3D
             // Some work high on the wall and some low, each in his own time.
             Posture.Building => BodyPose.Hammering(_clock * 0.9f + _number * 0.37f, isKneeling: _number % 3 == 0),
             Posture.AtDoor => BodyPose.AtDoor(_height < (KneelingHeight + StandingHeight) / 2),
+            Posture.Launching => BodyPose.Launching(Mathf.Min(1, _since / Balance.Default.Drones.LaunchSeconds)),
+            Posture.Steering => BodyPose.Steering(_clock * 0.16f),
+            Posture.Jamming => _isProne ? BodyPose.JammingProne(_clock * 0.07f) : BodyPose.Jamming(_clock * 0.07f),
             Posture.SelfAid => BodyPose.SelfAid(_clock * 0.6f),
             Posture.Digging => BodyPose.Digging(_clock * 0.55f),
             Posture.Prone => BodyPose.ProneAim,
@@ -392,6 +424,34 @@ public partial class SoldierView : Node3D
         sketch.Paint = new Color("6d6a3f");
         sketch.Tube([high, high + way * 0.06f, high + way * 0.17f, high + way * 0.27f], [0.03f, 0.062f, 0.058f, 0.012f], 10);
         return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
+
+    /// <summary>A flat hard case for the drones.</summary>
+    private static ArrayMesh CreateDroneCase()
+    {
+        var sketch = new MeshSketch { Paint = new Color("3b3e39") };
+        sketch.Box(new Vector3(0, 0.02f, -0.41f), new Vector3(0.44f, 0.4f, 0.13f), 0.96f);
+        sketch.Paint = new Color("26282a");
+        sketch.Box(new Vector3(0, 0.02f, -0.41f), new Vector3(0.45f, 0.012f, 0.14f));
+        sketch.Rod(new Vector3(-0.07f, 0.245f, -0.41f), new Vector3(0.07f, 0.245f, -0.41f), 0.012f);
+        foreach (var side in new[] { -1, 1 }) sketch.Rod(new Vector3(side * 0.07f, 0.2f, -0.41f), new Vector3(side * 0.07f, 0.245f, -0.41f), 0.01f);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.7f));
+    }
+
+    /// <summary>A radio pack with cooling fins and three antennas of different length.</summary>
+    private static ArrayMesh CreateJammerPack()
+    {
+        var sketch = new MeshSketch { Paint = new Color("444837") };
+        sketch.Box(new Vector3(0, 0.04f, -0.41f), new Vector3(0.32f, 0.4f, 0.15f), 0.95f);
+        sketch.Paint = new Color("2b2d2e");
+        for (var i = 0; i < 6; i++) sketch.Box(new Vector3(0, -0.09f + i * 0.045f, -0.492f), new Vector3(0.26f, 0.012f, 0.02f));
+        for (var i = 0; i < 3; i++)
+        {
+            var foot = new Vector3(-0.11f + i * 0.11f, 0.23f, -0.41f);
+            sketch.Rod(foot, foot + Vector3.Up * 0.06f, 0.016f);
+            sketch.Rod(foot + Vector3.Up * 0.05f, foot + new Vector3((i - 1) * 0.05f, 0.36f + 0.14f * i, -0.02f), 0.007f, 6);
+        }
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.7f));
     }
 
     /// <summary>A white bag on the back tells the medic from the others.</summary>

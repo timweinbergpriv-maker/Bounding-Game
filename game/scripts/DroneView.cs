@@ -59,6 +59,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         {
             flier = new Flier(new DroneModel(now.Kind == DroneKind.Strike), WorldSpace.Sign(15), new DroneSound(now.Kind));
             _fliers[now.Id] = flier;
+            if (now.Phase == DronePhase.Outbound && now.Position.Y - session.Map.SurfaceAt(new(now.Position.X, now.Position.Z)) < 4) flier.Model.StartFromHand();
             AddChild(flier.Model);
             AddChild(flier.Sign);
             flier.Model.AddChild(flier.Sound);
