@@ -1,0 +1,81 @@
+using System;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// One kind of sound with all its recordings. Reach is the distance in metres at which it is
+/// as loud as its volume says; twice as far away it is half as loud.
+/// </summary>
+public sealed class Sound(string name, float volume, float reach = 10, float pitchSpread = 0.05f)
+{
+    private readonly Lazy<AudioStream> _stream = new(() => LoadAll(name, pitchSpread));
+
+    public AudioStream Stream => _stream.Value;
+    public float Volume => volume;
+    public float Reach => reach;
+
+    /// <summary>Beyond this distance nobody would notice the sound any more.</summary>
+    public float Range => reach * 14;
+
+    /// <summary>The recordings are numbered from 1. One is picked at random, never the same twice in a row.</summary>
+    private static AudioStreamRandomizer LoadAll(string name, float pitchSpread)
+    {
+        var all = new AudioStreamRandomizer
+        {
+            PlaybackMode = AudioStreamRandomizer.PlaybackModeEnum.RandomNoRepeats,
+            RandomPitch = 1 + pitchSpread,
+            RandomVolumeOffsetDb = 1.5f,
+        };
+        for (var number = 1; ResourceLoader.Exists(PathOf(name, number)); number++)
+            all.AddStream(-1, GD.Load<AudioStream>(PathOf(name, number)));
+        if (all.StreamsCount == 0) GD.PushWarning($"Keine Aufnahme für „{name}“ in res://audio");
+        return all;
+    }
+
+    private static string PathOf(string name, int number) => $"res://audio/{name}_{number}.wav";
+}
+
+/// <summary>
+/// The shot of a weapon in layers. Which of them are heard depends on the distance: a shot nearby
+/// is not simply a louder version of one far away.
+/// </summary>
+public sealed record ShotSound(Sound Close, Sound Mid, Sound Far, Sound Tail);
+
+/// <summary>All sounds of the game and how loud they are to each other, in decibels.</summary>
+public static class Sounds
+{
+    public static readonly ShotSound Rifle = new(
+        new("rifle_close", 2, reach: 18, pitchSpread: 0.03f),
+        new("rifle_mid", -7, reach: 40, pitchSpread: 0.03f),
+        new("rifle_far", -6, reach: 100, pitchSpread: 0.04f),
+        new("rifle_tail", -7, reach: 45, pitchSpread: 0.04f));
+
+    public static readonly ShotSound MachineGun = new(
+        new("mg_close", 3, reach: 20, pitchSpread: 0.015f),
+        new("mg_mid", -6, reach: 45, pitchSpread: 0.015f),
+        new("mg_far", -5, reach: 115, pitchSpread: 0.02f),
+        new("mg_tail", -9, reach: 50, pitchSpread: 0.04f));
+
+    public static readonly Sound Casing = new("casing", -8, reach: 4);
+    public static readonly Sound Reload = new("reload", -2, reach: 6);
+    public static readonly Sound MachineGunReload = new("mg_reload", -2, reach: 7);
+
+    public static readonly Sound Crack = new("crack", 2, reach: 11, pitchSpread: 0.1f);
+    public static readonly Sound HitGround = new("hit_ground", 1, reach: 14, pitchSpread: 0.12f);
+    public static readonly Sound HitStone = new("hit_stone", 2, reach: 15, pitchSpread: 0.12f);
+    public static readonly Sound HitWood = new("hit_wood", 0, reach: 13, pitchSpread: 0.12f);
+    public static readonly Sound HitBody = new("hit_body", 0, reach: 8);
+    public static readonly Sound Ricochet = new("ricochet", -5, reach: 14, pitchSpread: 0.15f);
+
+    public static readonly Sound Smoke = new("smoke", -2, reach: 14);
+
+    public static readonly Sound StepGrass = new("step_grass", -6, reach: 6, pitchSpread: 0.1f);
+    public static readonly Sound StepDirt = new("step_dirt", -7, reach: 6, pitchSpread: 0.1f);
+    public static readonly Sound StepRoad = new("step_road", -5, reach: 6, pitchSpread: 0.1f);
+    public static readonly Sound Rustle = new("rustle", -8, reach: 5, pitchSpread: 0.1f);
+    public static readonly Sound Fall = new("fall", -1, reach: 7);
+
+    public static readonly Sound MenuMove = new("menu_move", 0, pitchSpread: 0.03f);
+    public static readonly Sound MenuPress = new("menu_press", 0, pitchSpread: 0.02f);
+}
