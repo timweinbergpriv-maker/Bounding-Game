@@ -63,22 +63,29 @@ public partial class MapBackdrop : Control
     /// <summary>One battle with the land it takes place on.</summary>
     private partial class Stage(Skirmish skirmish) : Control
     {
-        private const float MetresAcross = 118;
-        private const float MetresDown = 66;
+        private const float MetresAcross = 165;
+        private const float MetresDown = 93;
 
         private readonly int _quarterTurns = Random.Shared.Next(4);
         private MapLand _land = null!;
         private MapTroops _troops = null!;
+        private Houses _houses = null!;
 
         public bool IsOver => skirmish.IsOver;
 
         public override void _Ready()
         {
             MouseFilter = MouseFilterEnum.Ignore;
-            _land = new MapLand(skirmish.Simulation.Map);
+            _land = new MapLand(skirmish.Simulation.Map, showsHouses: false);
             _troops = new MapTroops(skirmish);
             AddChild(_land);
             AddChild(_troops);
+            // Haze behind the name and the menu keeps them readable without a box.
+            AddHaze(new Vector2(1020, 470), MenuStyle.Fade(MenuStyle.Paper, [0, 0.86f, 1], [0.95f, 0.92f, 0], Vector2.Zero, Vector2.Right, radial: true));
+            AddHaze(new Vector2(660, 0), MenuStyle.Fade(MenuStyle.Paper, [0, 0.5f, 1], [0.95f, 0.88f, 0], Vector2.Zero, Vector2.Right));
+            _houses = new Houses(skirmish.Simulation.Map);
+            AddChild(_houses);
+            _houses.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             Resized += Place;
             Place();
         }
@@ -91,6 +98,45 @@ public partial class MapBackdrop : Control
             view.Origin = Size * Focus - view * new Vector2(skirmish.Centre.X, skirmish.Centre.Y);
             _land.Show(view);
             _troops.Show(view);
+            _houses.Show(view);
+        }
+
+        /// <summary>Lays haze over the upper left corner; without a height it reaches the lower edge.</summary>
+        private void AddHaze(Vector2 size, TextureRect haze)
+        {
+            AddChild(haze);
+            haze.SetAnchorsAndOffsetsPreset(size.Y > 0 ? LayoutPreset.TopLeft : LayoutPreset.LeftWide);
+            haze.OffsetRight = size.X;
+            if (size.Y > 0) haze.OffsetBottom = size.Y;
+        }
+    }
+
+    /// <summary>The houses lie above the haze, because a black block that fades away within itself looks like a mistake.</summary>
+    private partial class Houses(GameMap map) : Control
+    {
+        private const float FaintInk = 0.07f;
+
+        /// <summary>Where the name and the menu stand. A house that reaches in there is faint as a whole.</summary>
+        private static readonly Rect2[] Quiet = [new(0, 0, 940, 320), new(0, 320, 470, 4000)];
+
+        private Transform2D _view;
+
+        public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
+
+        public void Show(Transform2D view)
+        {
+            _view = view;
+            QueueRedraw();
+        }
+
+        public override void _Draw()
+        {
+            foreach (var house in map.Buildings)
+            {
+                var place = _view * new Rect2(house.X, house.Z, house.Width, house.Depth);
+                var isInTheWay = System.Array.Exists(Quiet, area => area.Intersects(place));
+                DrawRect(place, isInTheWay ? new Color(MenuStyle.Ink, FaintInk) : MenuStyle.Ink);
+            }
         }
     }
 }
