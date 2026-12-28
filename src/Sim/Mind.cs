@@ -15,6 +15,7 @@ internal sealed class Mind(World world, Soldier self)
     private const float UncertainContactLimit = 12;
     private const float SuppressSeconds = 20;
     private const float SecondsBetweenSearches = 1.5f;
+    private const float SecondsWithoutSpade = 20;
     private const float FallBackDistance = 35;
 
     /// <summary>Nobody fires blindly at a place this close to his own side.</summary>
@@ -307,6 +308,8 @@ internal sealed class Mind(World world, Soldier self)
         var isMoving = self.OrderedPlace is not null || self.Velocity.Length() > 0.2f;
         if (isMoving || self.Squad.IsInCombat) _restingSince = world.Tick;
         if (Condition.Pressure > Pressure.Calm || threat is { IsVisible: true } || Condition.Wound >= Wound.Severe) return;
+        // Nobody kneels over a spade while the squad is shot at.
+        if (self.Squad.IsUnderFire(SecondsWithoutSpade)) return;
 
         if (self.Squad.Tactics.WorkOf(self) is { } work)
         {

@@ -27,6 +27,7 @@ internal sealed record Advance(string Reason, float Limit = float.MaxValue, IRea
 internal sealed class Tactics(World world, Squad squad)
 {
     private const float ContactSeconds = 15;
+    private const float StopWorkSeconds = 5;
     private const float BoundMetres = 18;
     private const float ShortestTurnSeconds = 1;
     private const float LongestTurnSeconds = 7;
@@ -457,6 +458,15 @@ internal sealed class Tactics(World world, Squad squad)
                 ContinueClearing();
                 return;
             case Drill.Build:
+                // Under fire the spades are dropped. What is dug so far stays, and the squad fights from where it is.
+                if (squad.IsUnderFire(StopWorkSeconds))
+                {
+                    _work.Clear();
+                    if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
+                    Report = "Stellungsbau abgebrochen: unter Beschuss";
+                    Enter(Drill.March);
+                    return;
+                }
                 // Whoever lost his piece of work to a wound or a fight leaves it to the others.
                 foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
                 foreach (var man in fit.Where(m => IsAble(m) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null)) GiveWork(man);
