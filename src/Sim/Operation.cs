@@ -211,7 +211,13 @@ internal sealed class Operation
     [NotSaved] private SupplyRoads? _roads;
     private bool _roadsAreDue = true;
 
-    private Operation(World world) => _world = world;
+    private Operation(World world)
+    {
+        _world = world;
+        Medical = new Medical(world, Structures);
+    }
+
+    public Medical Medical { get; }
 
     public Side[] Sides { get; } = [new(0), new(1)];
     public List<Locality> Sites { get; } = [];
@@ -256,6 +262,7 @@ internal sealed class Operation
         Train(simulation);
         foreach (var side in Sides) Provide(side);
         Haul();
+        Medical.Update();
         Refill();
         if (!IsLesson) Judge();
     }
@@ -293,11 +300,18 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks };
+            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)] };
     }
 
-    private bool IsSeen(Truck truck, int player) => _world.Soldiers.Any(soldier =>
-        soldier.Squad.Player == player && soldier.Condition.IsConscious && Vector2.Distance(soldier.Position, truck.Position) <= Rules.KnowRange);
+    private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers
+        .Where(stretcher => stretcher.Home is null && (stretcher.Keeper is null || stretcher.Patient is not null))
+        .Where(stretcher => stretcher.Player == player || IsSeen(stretcher.Position, player))
+        .Select(stretcher => new StretcherState(stretcher.Id, stretcher.Player, stretcher.Position, stretcher.Facing, stretcher.Patient?.Id ?? -1, stretcher.IsCarried));
+
+    private bool IsSeen(Truck truck, int player) => IsSeen(truck.Position, player);
+
+    private bool IsSeen(Vector2 place, int player) => _world.Soldiers.Any(soldier =>
+        soldier.Squad.Player == player && soldier.Condition.IsConscious && Vector2.Distance(soldier.Position, place) <= Rules.KnowRange);
 
     private static StructureState Describe(Structure structure, bool isOwn)
     {
@@ -987,7 +1001,7 @@ internal sealed class Operation
     {
         StructureKind.Barracks => "Baracke",
         StructureKind.Armoury => "Waffenkammer",
-        StructureKind.AidStation => "Sanitätsstelle",
+        StructureKind.AidStation => "Sanitätszelt",
         _ => "Stützpunkt",
     };
 }

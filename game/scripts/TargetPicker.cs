@@ -34,8 +34,16 @@ public sealed class TargetPicker(IGameSession session, BattleViews views, ArmyVi
     }
 
     private SimVector? WoundedAt(Vector2 screen) => Nearest(session.Current.Soldiers
-        .Where(man => man.Player == session.Player && TargetOrders.NeedsHelp(man))
+        .Where(man => man.Player == session.Player && HelpFor(man) != Help.None)
         .Select(man => (man.Position, army.PlaceOf(man) + Vector3.Up * 0.3f)), screen);
+
+    /// <summary>What the selected squads could do for this man. Medics among them do it.</summary>
+    private Help HelpFor(in SoldierState man) => TargetOrders.HelpFor(man, session.Current,
+        session.Current.Squads.Any(squad => squad.Type == SquadType.Medic && army.Selected.Contains(squad.Id)));
+
+    /// <summary>What a right click on the wounded man at this place would do for him.</summary>
+    public Help HelpAt(SimVector place) => session.Current.Soldiers.Where(man => man.Player == session.Player && man.Wound is Wound.Severe or Wound.Critical)
+        .OrderBy(man => SimVector.Distance(man.Position, place)).Select(man => HelpFor(man)).FirstOrDefault();
 
     private SimVector? EnemyAt(Vector2 screen)
     {

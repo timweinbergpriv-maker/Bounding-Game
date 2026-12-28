@@ -99,10 +99,45 @@ public class SaveTests
         });
         // A grenade is thrown and dodged within seconds, and a gun changes hands only now and then: no save above is sure to catch either.
         foreach (var kind in GrenadeAmongTheOwnMen().Union(DronesOverASquad())) kinds[kind] = true;
+        // These battles have no base, so nobody is carried to an aid station in them.
+        foreach (var kind in ManOnAStretcher()) kinds[kind] = true;
 
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
         Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    /// <summary>
+    /// Medics carry a man to the aid station. Saved on the way to him, while they carry him and while he is treated,
+    /// and each loaded match then has to go on like the original. Returns what was caught.
+    /// </summary>
+    private static HashSet<string> ManOnAStretcher()
+    {
+        var (simulation, station) = MedicalTests.WithStation();
+        simulation.AddSquad(0, SquadType.Medic, station.Outside(new(150, 60), 4), 0);
+        var original = new LocalSession(simulation, 0);
+        Run(original, 40);
+        var squad = simulation.Squads.First(s => s is { Player: 0, Type: SquadType.Rifle });
+        var man = MedicalTests.Down(simulation, squad, Wound.Critical, station.Centre + new Vector2(50, 0));
+
+        var kinds = new HashSet<string>();
+        var wasCarried = false;
+        for (var part = 0; part < 40 && !man.Condition.IsConscious; part++)
+        {
+            Run(original, 5 * Simulation.TicksPerSecond);
+            wasCarried |= man.IsCarried;
+            foreach (var soldier in simulation.Soldiers.Where(s => s.Duty is StretcherDuty))
+            {
+                kinds.Add(nameof(StretcherDuty));
+                if (soldier.Action is { } action) kinds.Add(action.GetType().Name);
+            }
+            var loaded = Load(Save(original));
+            Run(original, 60);
+            Run(loaded, 60);
+            Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Stretcher: different at tick {original.Current.Tick}.");
+        }
+        Assert.True(wasCarried && man.Condition.IsConscious);
+        return kinds;
     }
 
     /// <summary>
