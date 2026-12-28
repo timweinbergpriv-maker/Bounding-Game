@@ -10,6 +10,9 @@ internal sealed class Places(GameMap map)
     public bool IsFreeFor(int cell, Soldier soldier) =>
         !_owners.TryGetValue(cell, out var owner) || owner == soldier.Id;
 
+    /// <summary>True when someone stands there or is on his way there.</summary>
+    public bool IsTaken(int cell) => _owners.ContainsKey(cell);
+
     public void Release(Soldier soldier)
     {
         var cell = map.CellOf(soldier.Destination);
