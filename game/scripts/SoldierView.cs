@@ -19,6 +19,9 @@ public partial class SoldierView : Node3D
     /// <summary>His helper walks this close in front of him, so his body is shown a little behind.</summary>
     private const float DragGap = 0.35f;
 
+    /// <summary>A man at rest looks one way for so long before he may look another.</summary>
+    private const float GlanceSeconds = 9;
+
     /// <summary>So long he keeps the weapon in the shoulder after a shot.</summary>
     private const float ReadySeconds = 5;
 
@@ -32,6 +35,8 @@ public partial class SoldierView : Node3D
     private readonly Material _selectedMaterial;
     private readonly Label3D _alert = WorldSpace.Sign(30);
 
+    private BodyTurn _turn = new();
+    private float _glance;
     private Posture? _posture;
     private BodyPose _from;
     private float _change = 1;
@@ -142,6 +147,8 @@ public partial class SoldierView : Node3D
         var moved = way.Length();
         // Nobody jumps farther than this within a picture.
         if (_posture is not null && moved < 1) _way += way;
+        // He was out of sight for a while.
+        else _turn = new BodyTurn();
         _travelled += Mathf.Min(moved, 0.5f);
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
@@ -151,8 +158,11 @@ public partial class SoldierView : Node3D
         if (_posture is not null && _waiting < pause) return;
         var step = _waiting;
         _waiting = 0;
-        BeDragged(state, WorldSpace.ToYaw(facing) + Mathf.Pi, step);
-        _rig.Rotation = new Vector3(0, _lie ?? WorldSpace.ToYaw(facing) + Mathf.Pi, 0);
+        var isHasty = state.Activity != Activity.Idle || _sinceShot < 1 || state.Gesture is Gesture.ThrowingGrenade or Gesture.ThrowingSmoke
+            || state.Details?.Action is ActionKind.AimedFire or ActionKind.SuppressiveFire or ActionKind.ShootDrone;
+        _turn.Follow(WorldSpace.ToYaw(facing) + Mathf.Pi, isHasty, step);
+        BeDragged(state, _turn.Yaw, step);
+        _rig.Rotation = new Vector3(0, _lie ?? _turn.Yaw, 0);
         Pose(state, lift, step);
     }
 
@@ -211,8 +221,24 @@ public partial class SoldierView : Node3D
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
-        if (posture != Posture.Fallen) pose = Shaken(pose);
+        if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
+    }
+
+    /// <summary>His head turns before his body does, and while nothing happens he now and then looks to the side.</summary>
+    private BodyPose LookingAround(in BodyPose pose, Posture posture, float seconds)
+    {
+        var watches = posture is Posture.Relaxed or Posture.Aiming or Posture.Prone or Posture.Resting;
+        var aside = 0f;
+        if (watches && _moving == 0 && _sinceShot > ReadySeconds)
+        {
+            // Every second time or so he just looks ahead.
+            var chance = Mathf.PosMod(Mathf.Sin(Mathf.Floor(_clock / GlanceSeconds) * 12.9898f + _number * 78.233f) * 43758.547f, 1);
+            aside = chance < 0.5f ? 0 : (chance - 0.75f) * (posture == Posture.Prone ? 60 : 110);
+        }
+        _glance = Mathf.Lerp(_glance, aside, 1 - Mathf.Exp(-2.2f * seconds));
+        var turned = _glance + (watches ? Mathf.RadToDeg(_turn.Head) : 0);
+        return Mathf.Abs(turned) < 0.1f ? pose : pose with { Head = BodyPose.Turned(0, turned) * pose.Head };
     }
 
     /// <summary>The kick of his own weapon, and how he winces when he is hit.</summary>
@@ -281,12 +307,6 @@ public partial class SoldierView : Node3D
             Posture.Hugging => BodyPose.Hugging,
             _ => FallsBackwards ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
         };
-        // While nothing happens he looks around.
-        if (posture is Posture.Relaxed or Posture.Aiming or Posture.Prone or Posture.Resting && _sinceShot > ReadySeconds)
-        {
-            var glance = Mathf.Sin(_clock * 0.45f) * Mathf.Sin(_clock * 0.19f + _number);
-            pose = pose with { Head = BodyPose.Turned(0, glance * (posture == Posture.Prone ? 20 : 42)) * pose.Head };
-        }
         if (posture < Posture.Prone)
         {
             var breath = Mathf.Sin(_clock * 1.7f);
@@ -314,7 +334,7 @@ public partial class SoldierView : Node3D
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
         if (state.Gesture == Gesture.Dragging) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
         if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
-        if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 1.7f + _number));
+        if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 0.8f + _number));
         var isRunning = state.Activity == Activity.Running;
         var crouch = Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
         return BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);
