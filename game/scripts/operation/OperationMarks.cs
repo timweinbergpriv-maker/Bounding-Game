@@ -168,7 +168,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private string StructureNote(in StructureState structure, OperationState operation)
     {
         if (structure.Player != session.Player) return "";
-        if (structure.Built < 1) return $"{structure.Built * 100:0} %";
+        if (structure.Built < 1) return structure.IsDamaged ? $"beschädigt, {structure.Built * 100:0} %" : $"{structure.Built * 100:0} %";
         if (structure.Training is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? $"{ArmyView.TypeName(type)} warten auf freien Weg"

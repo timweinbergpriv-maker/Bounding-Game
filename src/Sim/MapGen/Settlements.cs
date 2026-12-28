@@ -258,7 +258,8 @@ internal sealed class Settlements(Draft draft)
             // Closer to the street than to a neighbour is fine, but never on it.
             if (!draft.IsFree(left - Gap, top - Gap, width + 2 * Gap, across + 2 * Gap) && !(setback < Gap && FitsAtStreet(left, top, width, across))) continue;
             if (draft.WaterDistanceAt(new Vector2(left + width / 2f, top + across / 2f)) < 10 + MathF.Max(width, across) / 2f) continue;
-            Put(new Building(left, top, width, across, height));
+            // The front door looks at the street.
+            Put(Houses.Plan(left, top, width, across, height, -stepX, -stepZ));
             count--;
         }
     }
@@ -273,6 +274,7 @@ internal sealed class Settlements(Draft draft)
         return true;
     }
 
+    /// <summary>In the draft the whole house counts as built up; its rooms are laid out with the finished map.</summary>
     private void Put(Building building)
     {
         draft.Buildings.Add(building);

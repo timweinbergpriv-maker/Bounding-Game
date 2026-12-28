@@ -21,6 +21,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
 
     private readonly SignStack _stack = new();
     private readonly MapShots _shots = new();
+    private readonly WorkMarks _works = new();
     private PlanPen _pen = null!;
     private Transform2D _view = Transform2D.Identity;
     private float _scale = 1;
@@ -51,6 +52,8 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
+    public Vector3? EnemyAt(Vector2 screen) => _stack.EnemyAt(screen);
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -79,6 +82,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     public override void _Draw()
     {
         DrawGrid();
+        _works.Draw(this, _view, session.Current.Works);
         if (Operation is null)
             foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
         else Operation.DrawOnMap(this, _view);

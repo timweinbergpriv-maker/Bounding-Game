@@ -4,6 +4,8 @@ shader_type spatial;
 // there is; outside of the map its border goes on.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap_anisotropic;
+// White where holes and trenches have been dug: they are drawn on their own.
+global uniform sampler2D pits : repeat_disable, filter_linear;
 uniform vec2 map_size = vec2(200.0);
 uniform vec3 grass : source_color = vec3(0.53, 0.55, 0.345);
 uniform vec3 dry_grass : source_color = vec3(0.65, 0.61, 0.41);
@@ -23,6 +25,7 @@ float height_at(vec2 p) {
 
 void fragment() {
 	vec2 p = place.xz;
+	if (textureLod(pits, p / map_size, 0.0).r > 0.12) discard;
 	vec4 kind = texture(cover, p / map_size);
 	float broad = texture(noise, p / 31.0).r;
 	float middle = texture(noise, p.yx / 7.0).r;

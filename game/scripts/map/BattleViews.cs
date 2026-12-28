@@ -66,6 +66,12 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
     /// <summary>The own squad whose sign is at that place on the screen.</summary>
     public int? SquadAt(Vector2 screen) => IsMap ? map.Marks.SquadAt(screen) : signs.SquadAt(screen);
 
+    /// <summary>Where the enemies are whose sign is at that place on the screen.</summary>
+    public System.Numerics.Vector2? EnemyAt(Vector2 screen) => (IsMap ? map.Marks.EnemyAt(screen) : signs.EnemyAt(screen))?.ToSim();
+
+    /// <summary>The look through a place on the screen into the 3D view, or null on the map.</summary>
+    public (Vector3 From, Vector3 Direction)? RayAt(Vector2 screen) => IsMap ? null : camera.RayAt(screen);
+
     /// <summary>The corners of what the map shows, in metres; empty in the 3D view.</summary>
     public IEnumerable<Vector2> MapCorners() => IsMap ? map.Corners() : [];
 

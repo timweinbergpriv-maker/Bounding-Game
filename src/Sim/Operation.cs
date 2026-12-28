@@ -60,22 +60,36 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     /// <summary>For each player whether he knows that it is there.</summary>
     public bool[] IsKnownTo { get; } = [false, false];
 
+    /// <summary>What the ground was before it was built on, row by row.</summary>
+    public Terrain[] Ground { get; set; } = [];
+
+    /// <summary>Whether it has stood complete at some time, so that work on it now is mending.</summary>
+    public bool HasStood { get; set; }
+
+    /// <summary>When its owner was last told of a hit.</summary>
+    public int ToldOfHit { get; set; } = int.MinValue / 2;
+
     public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
     public bool IsDone => Built >= 1;
+
+    /// <summary>A damaged base still sends for engineers, or nobody could ever mend it.</summary>
+    public bool Serves => IsDone || Kind == StructureKind.Base;
 
     public float DistanceTo(Vector2 place) => Vector2.Distance(place,
         Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
 
     /// <summary>A place outside the walls on the side of the given point.</summary>
-    public Vector2 Outside(Vector2 towards, float metres)
+    public Vector2 Outside(Vector2 towards, float metres) => Outside(Centre, Width, Depth, towards, metres);
+
+    public static Vector2 Outside(Vector2 centre, int width, int depth, Vector2 towards, float metres)
     {
-        var direction = towards - Centre;
+        var direction = towards - centre;
         if (direction.LengthSquared() < 0.01f) direction = Vector2.UnitX;
         direction = Vector2.Normalize(direction);
         var toWall = MathF.Min(
-            MathF.Abs(direction.X) < 0.001f ? float.MaxValue : Width / 2f / MathF.Abs(direction.X),
-            MathF.Abs(direction.Y) < 0.001f ? float.MaxValue : Depth / 2f / MathF.Abs(direction.Y));
-        return Centre + direction * (toWall + metres);
+            MathF.Abs(direction.X) < 0.001f ? float.MaxValue : width / 2f / MathF.Abs(direction.X),
+            MathF.Abs(direction.Y) < 0.001f ? float.MaxValue : depth / 2f / MathF.Abs(direction.Y));
+        return centre + direction * (toWall + metres);
     }
 }
 
@@ -151,6 +165,19 @@ internal sealed class Operation
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
 
+    /// <summary>How far from its road a base may stand to be out of sight of the other one, tried in this order.</summary>
+    private static readonly float[] HideSteps = [0, 14, 26];
+    private const int HideTurns = 8;
+    private const float HideSlack = 6;
+
+    /// <summary>From how far away a base should not be seen: beyond its own surroundings, as far as rifles matter.</summary>
+    private const float HideFrom = 50;
+    private const float HideUpTo = 260;
+    private const float HideSpacing = 8;
+    private const float EachOtherCounts = 1000;
+
+    private static readonly float StandingEyes = Balance.Default.Postures.StanceEyeHeights[Stance.Standing];
+
     /// <summary>A move order that ends this close to an unfinished building means: go on building it.</summary>
     private const float ResumeRange = 4;
 
@@ -165,6 +192,9 @@ internal sealed class Operation
     public Side[] Sides { get; } = [new(0), new(1)];
     public List<Locality> Sites { get; } = [];
     public List<Structure> Structures { get; } = [];
+
+    /// <summary>How many buildings there have been, so that each has a number of its own.</summary>
+    private int _raised;
 
     public List<Truck> Trucks { get; } = [];
 
@@ -244,7 +274,8 @@ internal sealed class Operation
     {
         SquadType? training = isOwn && structure.Orders.TryPeek(out var first) ? first : null;
         return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
-            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0);
+            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0,
+            structure.HasStood && !structure.IsDone);
     }
 
     private void Found(Simulation simulation)
@@ -257,12 +288,18 @@ internal sealed class Operation
             var kind = near >= Rules.TownHouses ? SiteKind.Town : near >= Rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
             Sites.Add(new Locality(point, kind, Roads.NearestTo(point)));
         }
-        foreach (var side in Sides) Settle(simulation, side);
+        var (west, east) = Hidden(HomesOf(Sides[0]), HomesOf(Sides[1]));
+        Settle(simulation, Sides[0], west);
+        Settle(simulation, Sides[1], east);
         Supply();
         foreach (var side in Sides) Provide(side);
     }
 
-    private void Settle(Simulation simulation, Side side)
+    /// <summary>A place for a base: where it stands, where its first squads wait, and how far off the road that is.</summary>
+    private readonly record struct Home(int X, int Z, Vector2 Rally, float Aside);
+
+    /// <summary>Where the base of a side could stand, the place at its road first. The others lie a little to the side of it.</summary>
+    private List<Home> HomesOf(Side side)
     {
         var map = _world.Map;
         var start = Armies.Start(map, side.Player);
@@ -282,18 +319,100 @@ internal sealed class Operation
         }
 
         var values = Rules.Structures[StructureKind.Base];
-        var place = FindFree(anchor, values.Width, values.Depth)
-            ?? throw new InvalidOperationException("No room for a base on this map.");
-        side.Base = Raise(side.Player, StructureKind.Base, place.X, place.Z, values.Width, values.Depth);
+        var homes = new List<Home>();
+        foreach (var aside in HideSteps)
+        {
+            for (var turn = 0; turn < (aside == 0 ? 1 : HideTurns); turn++)
+            {
+                var wish = anchor + aside * Formations.Direction(MathF.Tau * turn / HideTurns);
+                // Sideways or back, but not towards the other one: a small map is short enough as it is.
+                if (Vector2.Distance(wish, middle) < Vector2.Distance(anchor, middle) - HideSlack) continue;
+                if (FindFree(wish, values.Width, values.Depth) is not { } place) continue;
+                var centre = new Vector2(place.X + values.Width / 2f, place.Z + values.Depth / 2f);
+                var rally = Structure.Outside(centre, values.Width, values.Depth, middle, RallyDistance);
+                // A place that the search has pushed far away, or one whose squads would stand in a wall, is none.
+                if (aside > 0 && (Vector2.Distance(centre, wish) > HideSlack || !map.IsPassable(rally))) continue;
+                homes.Add(new Home(place.X, place.Z, rally, aside));
+            }
+        }
+        return homes.Count > 0 ? homes : throw new InvalidOperationException("No room for a base on this map.");
+    }
+
+    /// <summary>
+    /// A base that can be seen from the other one, or from the roads and sites further off, is shot
+    /// at before its owner has done anything, above all on a small map. So of all pairs of places
+    /// it takes the one closest to the roads that is seen from nowhere, and where the land hides
+    /// nothing, the pair that is seen least.
+    /// </summary>
+    private (Home West, Home East) Hidden(List<Home> west, List<Home> east)
+    {
+        var map = _world.Map;
+        float[] Exposure(List<Home> homes)
+        {
+            var near = homes[0].Rally;
+            var watchers = new List<Vector3>();
+            foreach (var place in Sites.Select(site => site.Position).Concat(Roads.Points))
+            {
+                if (Vector2.Distance(place, near) is < HideFrom or > HideUpTo) continue;
+                if (watchers.Any(watcher => Vector2.Distance(new Vector2(watcher.X, watcher.Z), place) < HideSpacing)) continue;
+                watchers.Add(new Vector3(place.X, map.HeightAt(place) + StandingEyes, place.Y));
+            }
+            return [.. homes.Select(home => Eyes(home).Sum(eyes => watchers.Sum(watcher => Sim.Trace.Visibility(map, watcher, eyes))))];
+        }
+
+        float[] seenWest = Exposure(west), seenEast = Exposure(east);
+        var pairs = Enumerable.Range(0, west.Count).SelectMany(a => Enumerable.Range(0, east.Count).Select(b => (a, b)))
+            .OrderBy(pair => west[pair.a].Aside + east[pair.b].Aside);
+        var best = (west[0], east[0]);
+        var least = float.MaxValue;
+        foreach (var (a, b) in pairs)
+        {
+            // Each other they must not see at all, whatever that costs along the roads.
+            var seen = seenWest[a] + seenEast[b];
+            if (seen >= least - 0.01f) continue;
+            if (Vector2.Distance(west[a].Rally, east[b].Rally) <= HideUpTo)
+                foreach (var from in Eyes(west[a]))
+                    foreach (var to in Eyes(east[b]))
+                        seen += EachOtherCounts * Sim.Trace.Visibility(map, from, to);
+            if (seen >= least - 0.01f) continue;
+            (best, least) = ((west[a], east[b]), seen);
+            if (seen <= 0.01f) break;
+        }
+        return best;
+    }
+
+    /// <summary>The eyes of men who stand where the first squads of a base wait.</summary>
+    private IEnumerable<Vector3> Eyes(Home home)
+    {
+        var map = _world.Map;
+        var forward = Vector2.Normalize(new Vector2(map.Width, map.Depth) / 2 - home.Rally);
+        // The riflemen stand in a wedge some twenty metres wide, the engineers behind them, and
+        // whoever looks for cover moves a few steps. So it is the ground around the place that counts.
+        var places = new List<Vector2> { home.Rally };
+        foreach (var ring in new[] { 7f, 14f })
+            for (var turn = 0; turn < 6; turn++)
+                places.Add(home.Rally - forward * 3 + ring * Formations.Direction(MathF.Tau * (turn + ring / 28) / 6));
+        foreach (var place in places)
+        {
+            var spot = Vector2.Clamp(place, Vector2.One, new Vector2(map.Width - 1, map.Depth - 1));
+            yield return new Vector3(spot.X, map.HeightAt(spot) + StandingEyes, spot.Y);
+        }
+    }
+
+    private void Settle(Simulation simulation, Side side, Home home)
+    {
+        var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
+        var values = Rules.Structures[StructureKind.Base];
+        side.Base = Raise(side.Player, StructureKind.Base, home.X, home.Z, values.Width, values.Depth);
         side.Base.Built = 1;
+        side.Base.HasStood = true;
         // Everyone knows where the other one has to be: where his road comes onto the map.
         side.Base.IsKnownTo[0] = side.Base.IsKnownTo[1] = true;
         Shape(side.Base);
 
-        var rally = side.Base.Outside(middle, RallyDistance);
-        var facing = Formations.Facing(middle - rally);
-        simulation.AddSquad(side.Player, SquadType.Rifle, rally, facing);
-        simulation.AddSquad(side.Player, SquadType.Engineer, rally - Formations.Direction(facing) * 5, facing);
+        var facing = Formations.Facing(middle - home.Rally);
+        simulation.AddSquad(side.Player, SquadType.Rifle, home.Rally, facing);
+        simulation.AddSquad(side.Player, SquadType.Engineer, home.Rally - Formations.Direction(facing) * 5, facing);
     }
 
     private bool Order(int player, BuildCommand command)
@@ -321,7 +440,7 @@ internal sealed class Operation
         var side = Sides[player];
         if (!Enum.IsDefined(command.Type) || !Rules.Squads.TryGetValue(command.Type, out var values)) return false;
         var structure = Structures.FirstOrDefault(structure => structure.Id == command.StructureId);
-        if (structure is not { IsDone: true } || structure.Player != player || structure.Kind != values.From) return false;
+        if (structure is not { Serves: true } || structure.Player != player || structure.Kind != values.From) return false;
         if (structure.Orders.Count >= Rules.QueueLength || side.Supply < values.Cost) return false;
         side.Supply -= values.Cost;
         structure.Orders.Enqueue(command.Type);
@@ -350,10 +469,56 @@ internal sealed class Operation
 
     private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)
     {
-        var structure = new Structure(Structures.Count, player, kind, x, z, width, depth);
+        var structure = new Structure(_raised++, player, kind, x, z, width, depth);
+        structure.Ground = new Terrain[width * depth];
+        for (var cz = 0; cz < depth; cz++)
+            for (var cx = 0; cx < width; cx++)
+                structure.Ground[cz * width + cx] = _world.Map[x + cx, z + cz];
         structure.IsKnownTo[player] = true;
         Structures.Add(structure);
         return structure;
+    }
+
+    /// <summary>
+    /// An explosion reaches a cell with this force. If a building of a base stands there, it wears
+    /// down, as the houses do: what was built is lost and has to be mended by engineers before it
+    /// serves again, and at nothing the building is gone. A base cannot be destroyed, or the
+    /// match would be decided by shells instead of by taking it. It loses supply instead.
+    /// </summary>
+    public void Hit(int x, int z, float force)
+    {
+        var structure = Structures.FirstOrDefault(structure => x >= structure.X && x < structure.X + structure.Width && z >= structure.Z && z < structure.Z + structure.Depth);
+        if (structure is null || force <= 0) return;
+        var side = Sides[structure.Player];
+        var damage = force / (Rules.Structures[structure.Kind].Strength * 2 * (structure.Width + structure.Depth));
+        if (structure.Kind == StructureKind.Base)
+        {
+            side.Supply -= side.Supply * Rules.BaseBurns * MathF.Min(1, damage);
+            structure.Built = MathF.Max(Rules.BaseLeft, structure.Built - damage);
+        }
+        else structure.Built -= damage;
+
+        if (structure.Built <= 0)
+        {
+            Remove(structure);
+            Tell(structure.Player, News.StructureLost, structure.Centre);
+            return;
+        }
+        Shape(structure);
+        if (_world.Tick - structure.ToldOfHit < Rules.HitNewsSeconds * Simulation.TicksPerSecond) return;
+        structure.ToldOfHit = _world.Tick;
+        Tell(structure.Player, News.StructureHit, structure.Centre);
+    }
+
+    /// <summary>The building is gone, the ground is as it was, and what was ordered there is paid back.</summary>
+    private void Remove(Structure structure)
+    {
+        Sides[structure.Player].Supply += structure.Orders.Sum(type => Rules.Squads[type].Cost);
+        structure.Orders.Clear();
+        for (var cz = 0; cz < structure.Depth; cz++)
+            for (var cx = 0; cx < structure.Width; cx++)
+                _world.Map.Set(structure.X + cx, structure.Z + cz, structure.Ground[cz * structure.Width + cx]);
+        Structures.Remove(structure);
     }
 
     /// <summary>Lets the building stand as high on the map as it has grown.</summary>
@@ -553,8 +718,9 @@ internal sealed class Operation
             structure.Built = MathF.Min(1, structure.Built + Step / seconds * Math.Min(crew, Rules.FullCrew) / Rules.FullCrew);
             Shape(structure);
             if (!structure.IsDone) continue;
-            Tell(structure.Player, News.Built, structure.Centre);
-            _world.Report(builders, $"{NameOf(structure.Kind)} steht.");
+            Tell(structure.Player, structure.HasStood ? News.Repaired : News.Built, structure.Centre);
+            _world.Report(builders, structure.HasStood ? $"{NameOf(structure.Kind)} ist repariert." : $"{NameOf(structure.Kind)} steht.");
+            structure.HasStood = true;
         }
     }
 
@@ -567,7 +733,7 @@ internal sealed class Operation
         var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
         foreach (var structure in Structures.ToArray())
         {
-            if (!structure.IsDone || !structure.Orders.TryPeek(out var type)) continue;
+            if (!structure.Serves || !structure.Orders.TryPeek(out var type)) continue;
             var side = Sides[structure.Player];
             if (side.IsBaseLinked) structure.Trained = MathF.Min(1, structure.Trained + Step / Rules.Squads[type].Seconds);
             var size = Balance.Default.Squads[type].Size;

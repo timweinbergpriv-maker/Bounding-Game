@@ -67,6 +67,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
+[JsonDerivedType(typeof(AttackCommand), "attack")]
 [JsonDerivedType(typeof(ConductCommand), "conduct")]
 [JsonDerivedType(typeof(ActCommand), "act")]
 [JsonDerivedType(typeof(SetMissionCommand), "mission")]
@@ -75,12 +76,19 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
+[JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
 public sealed record MoveCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 public sealed record StopCommand(int[] SquadIds) : Command(SquadIds);
+
+/// <summary>
+/// Go for the enemy at the target and follow him when he moves. Machine guns go where they can
+/// fire at him, medics stay behind the others.
+/// </summary>
+public sealed record AttackCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 /// <summary>
 /// Sets how squads go about this and every later order. What is left out stays as it is. All but the
@@ -106,7 +114,7 @@ public enum Deed : byte
     Grenade,
 }
 
-/// <summary>Orders a deed. The target matters for suppressing, smoke, storming and grenades.</summary>
+/// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>
 public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
@@ -122,6 +130,16 @@ public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From,
         && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
 }
 
+/// <summary>
+/// Lets a heavy shell come down at a place, to try out what it does to houses. Only a match that
+/// allows trials takes it; it goes once the game has artillery of its own.
+/// </summary>
+public sealed record TrialShellCommand(Vector2 Target) : Command([])
+{
+    internal bool IsValid => float.IsFinite(Target.X) && float.IsFinite(Target.Y);
+}
+
+/// <summary>
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
 /// so that he can change or remove a mission before the simulation has even seen it. The named
 /// squads take part in any case. Beyond them the mission takes on the free squads around by itself.

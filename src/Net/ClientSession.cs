@@ -44,6 +44,7 @@ public sealed class ClientSession : IGameSession, IDisposable
     private readonly ByteWriter _writer = new();
     private Welcome? _welcome;
     private GameMap? _map;
+    private WreckState[] _wrecks = [];
     private Playback? _playback;
     private int _host = -1;
     private int _newestTick = -1;
@@ -106,10 +107,19 @@ public sealed class ClientSession : IGameSession, IDisposable
         Sent.Pass(seconds);
         Received.Pass(seconds);
         _playback?.Advance(seconds, Ticked);
+        ShowWrecks();
         _transport.Flush();
     }
 
     public void Dispose() => _transport.Dispose();
+
+    /// <summary>Ruins and holes in walls have to be in the map here as well, for lines of sight, ways and heights.</summary>
+    private void ShowWrecks()
+    {
+        if (_map is null || _playback?.Current is not { } current || current.Wrecks == _wrecks) return;
+        foreach (var wreck in current.Wrecks.Except(_wrecks)) _map.Show(wreck);
+        _wrecks = current.Wrecks;
+    }
 
     private static InvalidOperationException NotReady() => new("The match has not arrived yet.");
 
