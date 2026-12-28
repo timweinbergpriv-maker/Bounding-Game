@@ -28,7 +28,7 @@ public partial class Voices(int count, string bus, float direction = 1) : Node3D
         }
     }
 
-    public void Play(Sound sound, Vector3 place, float volume)
+    public void Play(Sound sound, Vector3 place, float volume, float pitch = 1)
     {
         var player = _players[_next];
         _next = (_next + 1) % count;
@@ -37,6 +37,7 @@ public partial class Voices(int count, string bus, float direction = 1) : Node3D
         player.UnitSize = sound.Reach;
         player.MaxDistance = sound.Range;
         player.VolumeDb = sound.Volume + volume;
+        player.PitchScale = pitch;
         player.Play();
     }
 }

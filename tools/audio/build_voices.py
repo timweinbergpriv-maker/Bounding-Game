@@ -1,0 +1,68 @@
+"""Cuts the shouts in game/audio/stimmen from the originals next to this script.
+
+    pip install numpy scipy soundfile
+    python tools/audio/build_voices.py tools/audio/stimmen
+
+Every speaker has a folder: <language>/<number>/. An original holds several shouts with a pause
+between them, in the order given in SHOUTS. More takes of the same shouts are numbered on.
+The game itself adds what the distance does to a voice.
+"""
+
+from build_sounds import SOURCES, TARGET, RATE, bell, drive, fade, gain, high, level, mono, resample_poly, samples
+
+import numpy as np
+import soundfile
+
+SHOUTS = {
+    "kontakt": ["kontakt", "kontakt_mg", "sprung", "lade_nach"],
+    "sturm": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg"],
+    "bergen": ["ich_hole_ihn", "uebernehme_das_mg", "kein_rauch_mehr", "feuerschutz_steht"],
+    "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", "rauch_zu_weit", "niemand_zu_bergen"],
+    "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", "wir_umgehen", "zweiter_halbtrupp_umgeht"],
+}
+
+# Speech has little above this half, so the files can be smaller than those of the shots.
+VOICE_RATE = 32000
+LOUDNESS = -12
+PAUSE = 0.3
+
+
+def split(sound):
+    """The pieces between the pauses. Whatever is 32 dB below the loudest moment counts as silence."""
+    width = samples(0.02)
+    frames = sound[:len(sound) // width * width].reshape(-1, width)
+    power = np.sqrt((frames ** 2).mean(axis=1))
+    loud = np.flatnonzero(power > power.max() * gain(-32))
+    ends = np.flatnonzero(np.diff(loud) * 0.02 > PAUSE)
+    firsts, lasts = loud[np.r_[0, ends + 1]], loud[np.r_[ends, len(loud) - 1]]
+    return [sound[max(0, first * width - samples(0.02)):(last + 4) * width] for first, last in zip(firsts, lasts)]
+
+
+def shout(sound):
+    """A studio voice becomes one in the open: no closeness in the bass, strained, and hard in the middle."""
+    sound = bell(high(sound, 190), 2600, 3, 1.6)
+    return fade(drive(sound, 5), 0.004, 0.05)
+
+
+def build(speaker):
+    target = TARGET / "stimmen" / speaker.relative_to(SOURCES)
+    target.mkdir(parents=True, exist_ok=True)
+    for old in target.glob("*.wav"):
+        old.unlink()
+    for group, names in SHOUTS.items():
+        for number, original in enumerate(sorted(speaker.glob(f"{group}_*.mp3")), 1):
+            sound, rate = soundfile.read(original, always_2d=True)
+            step = np.gcd(rate, RATE)
+            pieces = split(resample_poly(mono(sound), RATE // step, rate // step))
+            if len(pieces) != len(names):
+                raise SystemExit(f"{original}: {len(pieces)} Rufe gefunden, {len(names)} erwartet")
+            for name, piece in zip(names, pieces):
+                piece = shout(piece)
+                piece = resample_poly(piece, 2, 3) * min(gain(LOUDNESS) / level(piece, 0.2), 0.9 / np.abs(piece).max())
+                soundfile.write(target / f"{name}_{number}.wav", piece, VOICE_RATE, subtype="PCM_16")
+    print(f"{target}: {len(list(target.glob('*.wav')))} Rufe")
+
+
+if __name__ == "__main__":
+    for folder in sorted(SOURCES.glob("*/*/")):
+        build(folder)

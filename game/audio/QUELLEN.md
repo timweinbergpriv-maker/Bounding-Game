@@ -1,6 +1,6 @@
 # Quellen der Klänge
 
-Alle Klänge in diesem Ordner sind aus echten Aufnahmen geschnitten und gemischt. Jede verwendete Aufnahme ist
+Alle Klänge außer den [Stimmen](#stimmen) sind aus echten Aufnahmen geschnitten und gemischt. Jede verwendete Aufnahme ist
 unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) freigegeben: Sie darf auch in einem
 verkauften Spiel verwendet und verändert werden, eine Nennung ist nicht nötig. Lizenz geprüft am 28.12.2026.
 
@@ -47,3 +47,21 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | `clipload2.wav`, `singlebullet1.wav` | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | bmaczero | Menütöne |
 | `compressed_gas_leak.ogg` | [Compressed gas leak SFX](https://opengameart.org/content/compressed-gas-leak-sfx) | 0new4y | Nebelwurf |
 | `holz/` | [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions), Ordner `wood_impact` | Independent.nu, eingestellt von qubodup | Einschläge in Holz |
+
+## Stimmen
+
+Die Zurufe in `stimmen/` sind **nicht** CC0 und nicht von Menschen eingesprochen, sondern mit KI erzeugt. Aufbau:
+`stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.wav`.
+
+| Sprecher | Erzeugt mit | Stimme | Am |
+| --- | --- | --- | --- |
+| `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28.12.2026 |
+
+- Verwendung im verkauften Spiel ist erlaubt: [Higgsfield-Bedingungen](https://higgsfield.ai/terms-of-use-agreement),
+  Punkt 4.4, Stand 16.12.2026.
+- Die Stimmen dürfen nicht als menschlich ausgegeben und nicht zum Trainieren von KI verwendet werden (Punkt 5.2).
+- Vor einer Veröffentlichung auf Steam im
+  [Fragebogen zum Inhalt](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) angeben.
+
+`tools/audio/build_voices.py` schneidet die Zurufe aus den Originalen in `tools/audio/stimmen/`. Der Text für die Stimme
+enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
