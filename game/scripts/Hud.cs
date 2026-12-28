@@ -33,9 +33,10 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
+    private readonly HBoxContainer _cardRow = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _conduct = MenuStyle.BattleText("", 13, MenuStyle.FaintLight);
     private double _untilUpdate;
 
-    public Formation Formation { get; set; } = Formation.Wedge;
     public OrderCard OrderCard { get; } = new();
     public MissionCard MissionCard { get; } = new();
 
@@ -50,6 +51,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     /// <summary>Raised with a squad that was clicked in the list; true adds it to the selection.</summary>
     public event Action<int, bool>? SquadPicked;
+
+    /// <summary>Raised when the player wants the order card without a target.</summary>
+    public event Action? CardWanted;
 
     /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
@@ -103,6 +107,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         selection.AddThemeConstantOverride("separation", 6);
         selection.AddChild(_men);
         selection.AddChild(_line);
+        var card = new KeyButton(Controls.OpenCard, [Controls.OpenCard.Label]) { TextSize = 15, Air = 3 };
+        card.Pressed += () => CardWanted?.Invoke();
+        _cardRow.AddThemeConstantOverride("separation", 24);
+        _cardRow.AddChild(card);
+        _cardRow.AddChild(_conduct);
+        selection.AddChild(_cardRow);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
 
@@ -135,7 +145,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.MissionButtons, _missions),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.CardButton, card),
+            (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         if (_operation is not null) _parts[ScreenPart.Operation] = _operation;
         Refresh();
@@ -153,6 +164,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
     public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
+
+    /// <summary>Lower left corner of the order card without a target: beside the radio and above the men, so it hides neither.</summary>
+    public Vector2 CardCorner => new(420, _time.GetViewportRect().Size.Y - 150);
 
     public void ShowPaused(bool paused)
     {
@@ -231,12 +245,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     private void ShowSelection(List<SoldierState> men)
     {
-        var formation = Formation switch
-        {
-            Formation.Wedge => "Keil",
-            Formation.Line => "Linie",
-            _ => "Reihe",
-        };
+        _cardRow.Visible = men.Count > 0;
+        if (men.Count > 0) _conduct.Text = Conducts.Describe([.. army.Selected.Select(session.ConductOf)]);
         var isOneSquad = army.Selected.Count == 1;
         var count = isOneSquad ? men.Count : 0;
         while (_men.GetChildCount() < count) _men.AddChild(new ManFigure());
@@ -244,7 +254,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
         if (!isOneSquad || men.Count == 0)
         {
-            _line.Text = men.Count == 0 ? "" : $"{army.Selected.Count} Trupps ausgewählt. Formation: {formation}.";
+            _line.Text = men.Count == 0 ? "" : $"{army.Selected.Count} Trupps ausgewählt.";
             return;
         }
         // The man under the mouse, otherwise the one who needs attention most.
@@ -262,7 +272,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             figure.Visible = true;
             figure.Show(men[i], i == chosen);
         }
-        _line.Text = $"{ManText.Describe(men[chosen])} Formation: {formation}.";
+        _line.Text = ManText.Describe(men[chosen]);
     }
 
     /// <summary>Darkens the edges of the picture, so that white text can stand there without boxes.</summary>

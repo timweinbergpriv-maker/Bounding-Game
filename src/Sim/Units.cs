@@ -235,7 +235,10 @@ public sealed class Squad
 
     public Formation Formation { get; internal set; }
 
-    /// <summary>The last order, or null before the first one.</summary>
+    /// <summary>What counts for every order that does not say otherwise.</summary>
+    public Conduct Conduct { get; private set; } = Conduct.Standard;
+
+    /// <summary>The last order, or null before the first one. It leaves nothing open.</summary>
     public Order? Order { get; internal set; }
 
     /// <summary>The mission the squad takes part in, which then gives it its orders.</summary>
@@ -304,10 +307,18 @@ public sealed class Squad
         _leader ??= soldier;
     }
 
+    internal void Take(ConductCommand command)
+    {
+        Conduct = command.Change(Conduct);
+        // The order of the moment changes with it. The men stand in its formation already, so that stays.
+        if (Order is { } order)
+            Order = order with { Approach = command.Approach ?? order.Approach, Freedom = command.Freedom ?? order.Freedom, FireRule = command.FireRule ?? order.FireRule };
+    }
+
     internal void Follow(Order order, Vector2 centre, float facing)
     {
         Order = order;
-        Formation = order.Formation;
+        Formation = order.Formation ?? Conduct.Formation;
         Start = Centre;
         Tactics.Reset();
         Head(centre, facing);

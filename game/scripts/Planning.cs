@@ -15,7 +15,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public bool IsHolding { get; private set; }
 
-    public static string NameOf(Approach approach) => approach switch
+    public static string NameOf(Approach? approach) => approach switch
     {
         Approach.Fast => "Schnell vorrücken",
         Approach.Stealthy => "Schleichen",

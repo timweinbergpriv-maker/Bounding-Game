@@ -98,6 +98,7 @@ public enum ScreenPart : byte
     PlansButton,
     ViewButton,
     MissionButtons,
+    CardButton,
 
     /// <summary>Supply, strength and support, and the lists to build and to send for squads.</summary>
     Operation,
