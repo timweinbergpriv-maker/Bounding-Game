@@ -38,6 +38,8 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
+    public Vector3? EnemyAt(Vector2 screen) => _stack.EnemyAt(screen);
+
     public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
 
     public override void _Process(double delta)

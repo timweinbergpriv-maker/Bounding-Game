@@ -82,7 +82,7 @@ public partial class SoldierView : Node3D
     public void Fired() => _sinceShot = 0;
 
     /// <summary>
-    /// Lift is how high he stands above the ground, on a wall that he climbs. The body only follows
+    /// Lift is how high he stands above the ground, on a wall that he climbs, or below it in a trench. The body only follows
     /// after the given pause, which saves time for men far away.
     /// </summary>
     public void Show(Vector3 position, float facing, in SoldierState state, float lift, float seconds, float pause)
@@ -123,6 +123,8 @@ public partial class SoldierView : Node3D
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
         _rig.Position = Vector3.Up * _lift;
+        // The ring of a man in a hole lies on the earth around it.
+        _ring.Position = Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));

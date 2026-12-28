@@ -130,7 +130,8 @@ public partial class Main : Node3D
         // The camera looks from the own men towards the middle of the map, where the enemy comes from.
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
-        _army = new ArmyView(session);
+        var earthworks = new Earthworks(session);
+        _army = new ArmyView(session, earthworks);
         var situation = new Situation(session, _army);
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
@@ -141,6 +142,8 @@ public partial class Main : Node3D
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
         var missions = new MissionTool(session, views, _army, _hud, _planning);
+        _input.IsClickTaken = () => missions.IsBusy;
+        _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
         views.Marks.Taken = plans.Taken = () => missions.Labels;
@@ -166,13 +169,14 @@ public partial class Main : Node3D
             var marks = new OperationMarks(session, () => placement.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
+            _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            field, new OpenHouses(session, field), earthworks, _camera, _army, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,
