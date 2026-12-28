@@ -2,6 +2,14 @@ using Godot;
 
 namespace Bounding.Game;
 
+/// <summary>What a man holds in his hands to work with. A spade points along Z, a sandbag lies along X.</summary>
+public enum Tool : byte
+{
+    None,
+    Spade,
+    Sandbag,
+}
+
 /// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
 public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 Thumb, float Share = 1);
 
@@ -33,10 +41,10 @@ public readonly record struct BodyPose
     /// <summary>The magazine is in the left hand and not in the weapon.</summary>
     public bool HasMagazineInHand { get; init; }
 
-    /// <summary>A spade in his hands, placed like the weapon. It points along Z.</summary>
-    public bool HasSpade { get; init; }
-    public Vector3 SpadeAt { get; init; }
-    public Quaternion Spade { get; init; }
+    /// <summary>What he works with, placed like the weapon.</summary>
+    public Tool Tool { get; init; }
+    public Vector3 ToolAt { get; init; }
+    public Quaternion ToolTurn { get; init; }
 
     private const float Ankle = 0.1f;
 
@@ -141,6 +149,28 @@ public readonly record struct BodyPose
         LeftElbow = new(1, 0, 0.3f),
         RightElbow = new(-1, 0, 0.2f),
     };
+
+    /// <summary>One moment of being pulled along on his back by the shoulder, the weapon on his chest and the legs trailing.</summary>
+    public static BodyPose Dragged(float phase)
+    {
+        var sway = Mathf.Sin(phase * Mathf.Tau);
+        return FallenOnBack with
+        {
+            HipsAt = new(0.02f * sway, 0.13f, 0.02f),
+            Hips = Turned(-84, 0, 5 * sway),
+            Chest = Turned(-66, 4, 6 * sway),
+            Head = Turned(-46, 0, 14 + 12 * sway),
+            LeftFoot = new(0.14f + 0.03f * sway, 0.09f, 0.95f),
+            RightFoot = new(-0.12f + 0.04f * sway, 0.09f, 0.93f),
+            LeftFootTurn = Turned(-66, 34),
+            RightFootTurn = Turned(-66, -38),
+            RightKnee = new(-0.4f, 1, 0),
+            WeaponAt = new(0.06f, -0.3f, 0.2f),
+            Weapon = Turned(10, 22, 88),
+            LeftHandFree = new(new(0.42f, -0.22f, -0.08f), new(0.5f, -0.9f, 0), new(0, 0.3f, 1)),
+            RightHandFree = new(new(-0.16f, 0.52f, 0.02f), new(0.1f, 1, 0.1f), new(0.8f, 0, 0.6f)),
+        };
+    }
 
     /// <summary>Lying as he fell forward.</summary>
     public static BodyPose FallenOnFace => Hugging with
@@ -277,11 +307,34 @@ public readonly record struct BodyPose
             HipsAt = new(0, 0.5f - 0.04f * push + 0.05f * lift, -0.05f),
             Chest = chest,
             Head = Turned(40 - 14 * lift, 30 * toss),
-            HasSpade = true,
-            SpadeAt = spadeAt,
-            Spade = spade,
+            Tool = Tool.Spade,
+            ToolAt = spadeAt,
+            ToolTurn = spade,
             RightHandFree = new(spadeAt + inChest * new Vector3(-0.05f, 0.04f, -0.02f), inChest * new Vector3(0.8f, -0.3f, 0.5f), inChest * new Vector3(0, 0.4f, 1)),
             LeftHandFree = new(spadeAt + inChest * new Vector3(0.06f, -0.03f, 0.34f), inChest * new Vector3(-0.8f, 0.4f, 0.4f), inChest * new Vector3(0, 0.3f, 1)),
+        };
+    }
+
+    /// <summary>One moment of building with sandbags: he takes one from beside him, sets it on the wall and beats it firm.</summary>
+    public static BodyPose Stacking(float phase)
+    {
+        phase = Mathf.PosMod(phase, 1);
+        var aside = 1 - Mathf.SmoothStep(0.22f, 0.46f, phase) + Mathf.SmoothStep(0.9f, 1, phase);
+        var raised = Mathf.SmoothStep(0.14f, 0.32f, phase) * (1 - Mathf.SmoothStep(0.46f, 0.6f, phase));
+        var beat = phase is > 0.68f and < 0.9f ? Mathf.Abs(Mathf.Sin((phase - 0.68f) / 0.22f * Mathf.Tau)) : 0;
+        var sackAt = new Vector3(-0.2f * aside, -0.36f + 0.2f * raised, 0.44f - 0.1f * aside);
+        var apart = Mathf.Lerp(0.24f, 0.13f, Mathf.SmoothStep(0.6f, 0.68f, phase) * (1 - Mathf.SmoothStep(0.9f, 1, phase)));
+        var chest = Turned(46 - 22 * raised, -44 * aside);
+        return Treating with
+        {
+            HipsAt = new(0, 0.5f + 0.05f * raised, -0.05f),
+            Chest = chest,
+            Head = Turned(40 - 12 * raised, -40 * aside),
+            Tool = phase is > 0.1f and < 0.64f ? Tool.Sandbag : Tool.None,
+            ToolAt = sackAt,
+            ToolTurn = Turned(0, -44 * aside),
+            LeftHandFree = new(sackAt + new Vector3(apart, 0.03f + 0.13f * beat, -0.06f), new(-0.5f, -0.45f, 0.75f), new(0, 0.8f, 0.6f)),
+            RightHandFree = new(sackAt + new Vector3(-apart, 0.03f + 0.13f * beat, -0.06f), new(0.5f, -0.45f, 0.75f), new(0, 0.8f, 0.6f)),
         };
     }
 
@@ -407,6 +460,22 @@ public readonly record struct BodyPose
         RightElbow = new(-1, 0, -0.6f),
     };
 
+    /// <summary>One moment of going through a house: short steps, the weapon in the shoulder, looking into the corners.</summary>
+    public static BodyPose Clearing(float phase, float glance)
+    {
+        var walk = Moving(phase, isRunning: false, crouch: 0.1f);
+        var swing = Mathf.Sin(phase * Mathf.Tau);
+        var turn = Turned(0, 14 * glance);
+        return walk with
+        {
+            Hips = Aim.Hips.Slerp(walk.Hips, 0.5f),
+            Chest = turn * Aim.Chest * Turned(6, 0, 1.5f * swing),
+            Head = turn * Aim.Head,
+            WeaponAt = Aim.WeaponAt + new Vector3(0, -0.01f + 0.006f * swing, 0),
+            Weapon = turn * Aim.Weapon * Turned(3),
+        };
+    }
+
     /// <summary>
     /// One moment of walking or running. The phase runs from 0 to 1 over two steps and must grow with
     /// the ground covered, one <see cref="Stride"/> per cycle, then the feet do not slide.
@@ -487,9 +556,9 @@ public readonly record struct BodyPose
         LeftHandFree = Blend(a.LeftHandFree, b.LeftHandFree, share),
         RightHandFree = Blend(a.RightHandFree, b.RightHandFree, share),
         HasMagazineInHand = share < 0.5f ? a.HasMagazineInHand : b.HasMagazineInHand,
-        HasSpade = share < 0.5f ? a.HasSpade : b.HasSpade,
-        SpadeAt = !a.HasSpade ? b.SpadeAt : !b.HasSpade ? a.SpadeAt : a.SpadeAt.Lerp(b.SpadeAt, share),
-        Spade = !a.HasSpade ? b.Spade : !b.HasSpade ? a.Spade : a.Spade.Slerp(b.Spade, share),
+        Tool = share < 0.5f ? a.Tool : b.Tool,
+        ToolAt = a.Tool == Tool.None ? b.ToolAt : b.Tool == Tool.None ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
+        ToolTurn = a.Tool == Tool.None ? b.ToolTurn : b.Tool == Tool.None ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
     };
 
     private static HandHold? Blend(HandHold? a, HandHold? b, float share) => (a, b) switch
