@@ -20,6 +20,9 @@ public enum ActionKind : byte
     ThrowGrenade,
     Dodge,
     Dig,
+    FlyDrone,
+    ShootDrone,
+    EvadeDrone,
 }
 
 public enum ActionStatus : byte

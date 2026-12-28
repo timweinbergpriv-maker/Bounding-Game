@@ -8,6 +8,8 @@ public enum SquadType : byte
     MachineGun,
     Engineer,
     Medic,
+    Drone,
+    Jammer,
 }
 
 public enum Stance : byte
