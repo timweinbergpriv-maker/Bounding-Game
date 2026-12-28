@@ -6,6 +6,7 @@ namespace Bounding.Game;
 /// <summary>
 /// A building of a base: tents, containers and sandbags instead of factories. It stands on its
 /// cells with the long side along the longer one, and grows out of the ground while it is built.
+/// Explosions leave it charred and leaning, and in the end only its remains lie there.
 /// </summary>
 public partial class StructureModel : Node3D
 {
@@ -20,7 +21,12 @@ public partial class StructureModel : Node3D
 
     private readonly MeshInstance3D _body = new();
     private readonly MeshInstance3D _stakes = new();
+    private readonly MeshInstance3D _debris = new() { Visible = false };
+    private readonly MeshInstance3D _site;
+    private readonly ShaderMaterial _scorch = WorldMaterials.Scorch();
+    private readonly float _length;
     private float _built = -1;
+    private bool _isDamaged;
 
     public StructureModel(StructureKind kind, float width, float depth, float height, bool isOwn)
     {
@@ -33,7 +39,9 @@ public partial class StructureModel : Node3D
         var site = new MeshSketch { Place = turn, Paint = Earth };
         site.Box(new Vector3(0, -0.8f, 0), new Vector3(length, 1.6f, span));
         AddBags(site, length, span);
-        AddChild(new MeshInstance3D { Mesh = site.Build(WorldMaterials.Surface(0.3f, 0.7f)) });
+        _length = length;
+        _site = new MeshInstance3D { Mesh = site.Build(WorldMaterials.Surface(0.3f, 0.7f)) };
+        AddChild(_site);
 
         var stakes = new MeshSketch { Place = turn, Paint = Timber };
         foreach (var x in new[] { -1, 1 })
@@ -65,21 +73,62 @@ public partial class StructureModel : Node3D
         }
         _body.Mesh = body.Build(WorldMaterials.Surface(0.22f, 1.1f));
         AddChild(_body);
-        Built = 0;
+
+        var debris = new MeshSketch { Place = turn };
+        AddDebris(debris, canvas, length, span);
+        _debris.Mesh = debris.Build(WorldMaterials.Surface(0.5f, 0.6f));
+        AddChild(_debris);
+        Show(0, isDamaged: false);
     }
 
-    /// <summary>From 0, only the marked out ground, to 1, when it stands.</summary>
-    public float Built
+    /// <summary>
+    /// Built runs from 0, only the marked out ground, to 1, when it stands. A building that is
+    /// going up grows; a damaged one keeps most of its height, but leans and is black with soot.
+    /// </summary>
+    public void Show(float built, bool isDamaged)
     {
-        get => _built;
-        set
+        if (Mathf.IsEqualApprox(built, _built) && isDamaged == _isDamaged) return;
+        (_built, _isDamaged) = (built, isDamaged);
+        _stakes.Visible = built < 1 && !isDamaged;
+        _debris.Visible = isDamaged;
+        _body.Visible = built > 0.02f;
+        var loss = isDamaged ? 1 - built : 0;
+        var height = isDamaged ? Mathf.Lerp(0.4f, 1, built) : Mathf.Clamp(built, 0.05f, 1);
+        // One end sinks, along whichever side is the longer one.
+        var lean = new Basis(Vector3.Back, loss * 2.2f / _length) * new Basis(Vector3.Right, loss * 0.16f);
+        _body.Transform = new Transform3D(lean * Basis.FromScale(new Vector3(1, height, 1)), Vector3.Zero);
+        _scorch.SetShaderParameter("damage", loss);
+        _body.MaterialOverlay = isDamaged ? _scorch : null;
+    }
+
+    /// <summary>Leaves only what lies on the ground, which is so much lower than the level place of the building.</summary>
+    public void Destroy(float drop)
+    {
+        _debris.Position = Vector3.Down * drop;
+        _body.Visible = _stakes.Visible = _site.Visible = false;
+        _debris.Visible = true;
+    }
+
+    /// <summary>Burnt boards, scraps of canvas and burst sandbags, in and around the building.</summary>
+    private static void AddDebris(MeshSketch sketch, Color canvas, float length, float span)
+    {
+        var random = new System.Random((int)(length * 100 + span));
+        var before = sketch.Place;
+        for (var i = 0; i < 90; i++)
         {
-            if (Mathf.IsEqualApprox(value, _built)) return;
-            _built = value;
-            _stakes.Visible = value < 1;
-            _body.Visible = value > 0.02f;
-            _body.Scale = new Vector3(1, Mathf.Clamp(value, 0.05f, 1), 1);
+            var at = new Vector3((random.NextSingle() - 0.5f) * (length + 1.6f), 0.03f + random.NextSingle() * 0.12f, (random.NextSingle() - 0.5f) * (span + 1.6f));
+            var turn = Basis.FromEuler(new Vector3((random.NextSingle() - 0.5f) * 0.5f, random.NextSingle() * Mathf.Tau, (random.NextSingle() - 0.5f) * 0.5f));
+            sketch.Place = before * new Transform3D(turn, at);
+            var (paint, size) = (i % 3) switch
+            {
+                0 => (Timber.Darkened(0.35f), new Vector3(0.5f + random.NextSingle() * 1.3f, 0.06f, 0.14f)),
+                1 => (canvas.Darkened(0.3f), new Vector3(0.4f + random.NextSingle() * 0.8f, 0.03f, 0.3f + random.NextSingle() * 0.5f)),
+                _ => (Bags.Darkened(random.NextSingle() * 0.3f), new Vector3(0.45f, 0.16f, 0.28f)),
+            };
+            sketch.Paint = paint;
+            sketch.Box(Vector3.Zero, size);
         }
+        sketch.Place = before;
     }
 
     /// <summary>A low wall of sandbags around the building, open at the front.</summary>

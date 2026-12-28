@@ -90,6 +90,11 @@
   "spoken": "Mit einem Tastendruck bleiben die ausgewählten Trupps sofort stehen."
  },
  {
+  "name": "tutorial_movement/target",
+  "shown": "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe.",
+  "spoken": "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe."
+ },
+ {
   "name": "tutorial_movement/won",
   "shown": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
   "spoken": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle."
@@ -121,8 +126,8 @@
  },
  {
   "name": "tutorial_order_card/deeds",
-  "shown": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
-  "spoken": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
+  "shown": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
+  "spoken": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
  },
  {
   "name": "tutorial_order_card/smoke",
@@ -226,8 +231,8 @@
  },
  {
   "name": "tutorial_wounded/won",
-  "shown": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht.",
-  "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht."
+  "shown": "Du kannst deine Leute retten und weißt, wann es genug ist.",
+  "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist."
  },
  {
   "name": "tutorial_missions/mission_line",
@@ -253,6 +258,81 @@
   "name": "tutorial_missions/won",
   "shown": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit.",
   "spoken": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit."
+ },
+ {
+  "name": "tutorial_positions/house",
+  "shown": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster.",
+  "spoken": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster."
+ },
+ {
+  "name": "tutorial_positions/inside",
+  "shown": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen.",
+  "spoken": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."
+ },
+ {
+  "name": "tutorial_positions/grenade",
+  "shown": "Jeder Soldat hat zwei Handgranaten. Sie fliegen etwa 25 Meter weit und treffen auch, wer hinter einer Mauer oder in einem Loch liegt. Halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte {key:grenade}.",
+  "spoken": "Jeder Soldat hat zwei Handgranaten. Sie fliegen etwa fünfundzwanzig Meter weit und treffen auch, wer hinter einer Mauer oder in einem Loch liegt. Halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_positions/clear",
+  "shown": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch.",
+  "spoken": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und die Taste drücken, die hier steht. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch."
+ },
+ {
+  "name": "tutorial_positions/dig",
+  "shown": "Wo kein Haus steht, hilft der Spaten. Wähl Bravo aus, öffne die Befehlskarte am Ring und drück {key:dig_holes}. Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute.",
+  "spoken": "Wo kein Haus steht, hilft der Spaten. Wähl Bravo aus, öffne die Befehlskarte am Ring und drück die Taste, die hier steht. Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute."
+ },
+ {
+  "name": "tutorial_positions/works",
+  "shown": "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat.",
+  "spoken": "Mit der ersten Taste, die hier steht, hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. Mit der zweiten stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."
+ },
+ {
+  "name": "tutorial_positions/won",
+  "shown": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
+  "spoken": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch."
+ },
+ {
+  "name": "tutorial_operation/op_base",
+  "shown": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.",
+  "spoken": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst."
+ },
+ {
+  "name": "tutorial_operation/op_build",
+  "shown": "Neue Schützen kommen aus einer Baracke, und die bauen deine Pioniere. Drück {key:build}, nimm „Baracke“ und klick auf einen freien Platz neben dem Stützpunkt. Die Pioniere gehen dann von selbst hin.",
+  "spoken": "Neue Schützen kommen aus einer Baracke, und die bauen deine Pioniere. Drück die Taste, die hier steht, nimm Baracke und klick auf einen freien Platz neben dem Stützpunkt. Die Pioniere gehen dann von selbst hin."
+ },
+ {
+  "name": "tutorial_operation/op_take",
+  "shown": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke.",
+  "spoken": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke."
+ },
+ {
+  "name": "tutorial_operation/op_recruit",
+  "shown": "Gebaut wird nur, solange Pioniere an der Baustelle stehen und niemand auf sie schießt. Sobald die Baracke fertig ist, drück {key:recruit} und fordere Schützen an.",
+  "spoken": "Gebaut wird nur, solange Pioniere an der Baustelle stehen und niemand auf sie schießt. Sobald die Baracke fertig ist, drück die Taste, die hier steht, und fordere Schützen an."
+ },
+ {
+  "name": "tutorial_operation/op_trucks",
+  "shown": "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. Er zählt erst, wenn sie am Stützpunkt ankommen. Steht der Gegner an der Straße, kommen sie nicht durch, und er kann ihre Ladung erbeuten. Umgekehrt kannst du das auch.",
+  "spoken": "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. Er zählt erst, wenn sie am Stützpunkt ankommen. Steht der Gegner an der Straße, kommen sie nicht durch, und er kann ihre Ladung erbeuten. Umgekehrt kannst du das auch."
+ },
+ {
+  "name": "tutorial_operation/op_road",
+  "shown": "Genau das passiert jetzt: Ein gegnerischer Trupp will die Straße zwischen Hof und Stützpunkt sperren. Schalte ihn aus, damit die Lastwagen weiter fahren können.",
+  "spoken": "Genau das passiert jetzt: Ein gegnerischer Trupp will die Straße zwischen Hof und Stützpunkt sperren. Schalte ihn aus, damit die Lastwagen weiter fahren können."
+ },
+ {
+  "name": "tutorial_operation/op_win",
+  "shown": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.",
+  "spoken": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe."
+ },
+ {
+  "name": "tutorial_operation/won",
+  "shown": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
+  "spoken": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen."
  },
  {
   "name": "tutorial_battle/briefing",
