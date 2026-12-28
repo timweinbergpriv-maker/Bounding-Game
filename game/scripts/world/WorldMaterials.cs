@@ -39,6 +39,9 @@ public static class WorldMaterials
 
     public static ShaderMaterial Smoke() => Load("smoke");
 
+    /// <summary>One point per cell of the map. Where it is white, the ground and its grass are not drawn.</summary>
+    public static void LeaveOut(Texture2D pits) => RenderingServer.GlobalShaderParameterSet("pits", pits);
+
     public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
     {
         var material = Load("ground");

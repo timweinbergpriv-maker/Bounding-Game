@@ -27,6 +27,8 @@ public static class GroundModel
                 sketch.Triangle(corner - columns.Count, corner, corner - 1);
             }
         }
+        // Nothing has been dug yet.
+        WorldMaterials.LeaveOut(ImageTexture.CreateFromImage(Image.CreateEmpty(4, 4, false, Image.Format.R8)));
         return new MeshInstance3D
         {
             Mesh = sketch.Build(WorldMaterials.Ground(PaintCover(map), new Vector2(map.Width, map.Depth))),
