@@ -10,6 +10,13 @@ zieht sich mit Rauch zurück, wenn es nicht mehr geht, und sagt, wenn er nicht w
 geborgen, wenn nötig hinter einer Rauchwand. Fällt der Führer, übernimmt der Nächste; fällt der
 MG-Schütze, nimmt ein anderer das MG. Mit der Eigenständigkeit „Gering“ tut der Trupp nur, was befohlen ist.
 
+Gekämpft wird auch unterwegs: Wer geht, hält für einen gezielten Schuss kurz an; wer läuft, tut das
+seltener, und im Sprung zur nächsten Deckung gar nicht. Auf kurze Entfernung wird aus der Bewegung
+geschossen. Steht ein Gegner wenige Schritte entfernt, hat der Kampf mit ihm Vorrang vor allem
+anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt sofort. Ein Trupp, der
+„Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
+Freiraum „Eng“ läuft er weiter.
+
 ## Starten
 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installieren.
