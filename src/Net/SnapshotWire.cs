@@ -16,7 +16,12 @@ internal readonly record struct WireSoldier(
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action);
 
-internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WireRoute Route);
+internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan);
+
+/// <summary>Exists is false for enemies. Deed is one more than its number, 0 stands for none.</summary>
+internal readonly record struct WirePlan(
+    bool Exists, byte Deed, bool HasAim, ushort AimX, ushort AimY, bool HasGoal, ushort GoalX, ushort GoalY,
+    ushort Facing, byte Approach, WireRoute Way);
 
 /// <summary>The way a squad means to take, as X and Y by turns. Two routes are equal when their points are.</summary>
 internal readonly struct WireRoute(ushort[]? points) : IEquatable<WireRoute>
@@ -67,11 +72,12 @@ internal enum WireEventKind : byte
     Shot,
     Casualty,
     Call,
+    Radio,
 }
 
 /// <summary>
 /// Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a
-/// casualty, Text the number of what was called.
+/// casualty, Text the number of what was called or reported.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
@@ -130,7 +136,7 @@ internal static class WireForm
     private const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
-    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent)];
+    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent)];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
     {
@@ -141,7 +147,7 @@ internal static class WireForm
         {
             var squad = snapshot.Squads[i];
             squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, (byte)squad.Drill,
-                texts.NumberOf(squad.Trouble), ToWire(squad.Route));
+                texts.NumberOf(squad.Trouble), ToWire(squad.Plan));
         }
         var suspicions = new WireSuspicion[snapshot.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -192,6 +198,9 @@ internal static class WireForm
                 case CallEvent call:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Call, call.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(call.Text)));
                     break;
+                case RadioEvent report:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text)));
+                    break;
             }
         }
     }
@@ -206,7 +215,7 @@ internal static class WireForm
         {
             var squad = wire.Squads[i];
             squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation),
-                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToRoute(squad.Route));
+                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan));
         }
         var suspicions = new Suspicion[wire.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -286,6 +295,18 @@ internal static class WireForm
             Known<Wound>(soldier.Wound), details);
     }
 
+    private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
+        true, plan.Deed is { } deed ? (byte)(deed + 1) : (byte)0,
+        plan.Aim is not null, Place(plan.Aim?.X ?? 0), Place(plan.Aim?.Y ?? 0),
+        plan.Goal is not null, Place(plan.Goal?.X ?? 0), Place(plan.Goal?.Y ?? 0),
+        Angle(plan.Facing), (byte)plan.Approach, ToWire(plan.Way));
+
+    private static SquadPlan? ToPlan(in WirePlan wire) => !wire.Exists ? null : new SquadPlan(
+        ToRoute(wire.Way), wire.Deed == 0 ? null : Known<Deed>((byte)(wire.Deed - 1)),
+        wire.HasAim ? new Vector2(wire.AimX, wire.AimY) / PlaceSteps : null,
+        wire.HasGoal ? new Vector2(wire.GoalX, wire.GoalY) / PlaceSteps : null,
+        (short)wire.Facing / AngleSteps, Known<Approach>(wire.Approach));
+
     private static WireRoute ToWire(Vector2[] route)
     {
         var points = new ushort[2 * Math.Min(route.Length, WireRoute.MostPoints)];
@@ -306,6 +327,7 @@ internal static class WireForm
             new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Hit),
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
+        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
 

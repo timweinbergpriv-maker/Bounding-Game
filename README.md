@@ -6,9 +6,16 @@ niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn
 
 Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
 vorgehen, sucht einen gedeckten Weg um den Gegner herum, bittet Nachbartrupps um Feuerschutz, stürmt,
-löst sich mit Rauch, wenn es nicht mehr geht, und sagt, wenn er nicht weiterkommt. Verwundete werden
+zieht sich mit Rauch zurück, wenn es nicht mehr geht, und sagt, wenn er nicht weiterkommt. Verwundete werden
 geborgen, wenn nötig hinter einer Rauchwand. Fällt der Führer, übernimmt der Nächste; fällt der
-MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp nur, was befohlen ist.
+MG-Schütze, nimmt ein anderer das MG. Mit der Eigenständigkeit „Gering“ tut der Trupp nur, was befohlen ist.
+
+Gekämpft wird auch unterwegs: Wer geht, hält für einen gezielten Schuss kurz an; wer läuft, tut das
+seltener, und im Sprung zur nächsten Deckung gar nicht. Auf kurze Entfernung wird aus der Bewegung
+geschossen. Steht ein Gegner wenige Schritte entfernt, hat der Kampf mit ihm Vorrang vor allem
+anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt sofort. Ein Trupp, der
+„Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
+Freiraum „Eng“ läuft er weiter.
 
 ## Starten
 
@@ -23,21 +30,28 @@ MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp 
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
-| Rechte Maustaste halten | Karte am Ziel: einen direkten Befehl geben oder das Vorrücken genau einstellen |
-| 1 bis 5 auf der Karte am Ziel | Niederhalten, Rauch, Sturm, Bergen, Lösen |
-| Rechts-Doppelklick | Laufen |
+| Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
+| 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
+| Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
 | F | Formation wechseln: Keil, Linie, Reihe |
-| X | Halt |
+| X | Anhalten |
 | 1 bis 9 | Trupp oder gespeicherte Gruppe auswählen |
 | Strg+1 bis 9 | Auswahl als Gruppe speichern |
 | WASD oder Pfeiltasten, Mausrad drücken und ziehen | Kamera verschieben |
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| Leertaste oder P | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Titelbildschirm |
+| Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
+| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
+| Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
+
+Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
+bleibt, bekommt ihn erklärt.
+
+Für neue Tasten und Knöpfe im Code: Tasten stehen nur in `game/scripts/Controls.cs`, dann erscheinen sie von selbst in den
+Einstellungen. Knöpfe und Regler bekommen ihre Erklärung mit `.Explain(…)` aus `game/scripts/menu/Hints.cs`.
 
 ## Spielstände
 
@@ -46,6 +60,16 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
 Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
+
+## Karten erzeugen
+
+„Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
+wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
+Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
+Karte; nur der Host gibt ihn an.
+
+Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
 
 ## Mehrspieler ausprobieren
 
@@ -67,7 +91,7 @@ Instances“), „Mehrere Instanzen aktivieren“ ankreuzen, Anzahl 2, und als S
 Instanz `--host`, der zweiten `--join=127.0.0.1` eintragen. F5 startet dann beide Fenster. Für das
 Einzelspiel das Kreuz wieder entfernen.
 
-Im Netzgefecht hält weder P noch das Menü die Partie an. Oben rechts stehen Laufzeit zum anderen Rechner und
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben rechts stehen Laufzeit zum anderen Rechner und
 Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
 
 ## Anzeige
@@ -76,10 +100,10 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | --- | --- |
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
 | `?` mit roter Fläche | Hier wird ein Gegner vermutet |
-| `!` | Niedergehalten oder gelähmt |
-| `!!` | Gebrochen, weicht aus |
+| `!` | Liegt unter Feuer fest |
+| `!!` | In Panik, flieht |
 | `+` | Schwer verwundet oder bewusstlos |
-| Wort hinter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Sprungweise, Feuerschutz, Umgeht, Sturm, Löst sich, Sammelt |
+| Zeile unter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
 | Gestrichelte Linie | Der Weg, auf dem ein Trupp den Gegner umgeht |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
@@ -97,8 +121,11 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
+  nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
-- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Karte am Ziel.
+- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
@@ -113,5 +140,5 @@ Hilfe braucht.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
-Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Sturm, Bergen, Lösen.
-Sie stehen oben auf der Karte am Ziel (`OrderCard.cs`).
+Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
+Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).

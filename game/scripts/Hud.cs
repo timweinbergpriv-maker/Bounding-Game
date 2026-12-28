@@ -20,6 +20,7 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     private readonly HBoxContainer _men = new();
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _pausedHint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private double _untilUpdate;
 
@@ -36,12 +37,13 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     {
         AddShade();
 
+        var names = CallSigns.Of(session.Current, session.Player);
         _squadList.Position = new Vector2(Margin, Margin);
         _squadList.AddThemeConstantOverride("separation", 0);
         AddChild(_squadList);
         foreach (var squad in session.Current.Squads.Where(squad => squad.Player == session.Player))
         {
-            var entry = new SquadEntry(squad.Type, add => SquadPicked?.Invoke(squad.Id, add));
+            var entry = new SquadEntry(squad.Type, names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
             _squads[squad.Id] = entry;
             _squadList.AddChild(entry);
         }
@@ -54,14 +56,17 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(new Heading("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
-        var hint = MenuStyle.BattleText("Leertaste: weiter. Neue Befehle warten bis dahin.", 16, MenuStyle.Light, bold: true);
-        (hint.LabelSettings.OutlineSize, hint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
-        _paused.AddChild(hint);
+        (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
+        _paused.AddChild(_pausedHint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
         Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
+        Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        radio.OffsetTop = radio.OffsetBottom = -(Margin + 184 + 14);
 
         var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _men.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -106,6 +111,9 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     public void Refresh()
     {
         _untilUpdate = SecondsBetweenUpdates;
+        _pausedHint.Text = Controls.Pause.Key == Key.None
+            ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
+            : $"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.";
         var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
@@ -115,8 +123,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         var men = own.ToLookup(man => man.SquadId);
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
-            var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => $"{group.Key}").FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, TacticsView.DrillName(squad.Drill), army.Selected.Contains(squad.Id));
+            var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id));
         }
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }
@@ -163,7 +171,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         var top = MenuStyle.Fade(MenuStyle.Night, [0, 0.4f, 1], [0.75f, 0.5f, 0], Vector2.Zero, Vector2.Down);
         var bottom = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0, 0.45f, 0.75f], Vector2.Zero, Vector2.Down);
         var left = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.8f, 0.6f, 0], Vector2.Zero, Vector2.Right, radial: true);
-        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft) })
+        var corner = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.7f, 0.55f, 0], Vector2.Down, Vector2.One, radial: true);
+        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft), (corner, Control.LayoutPreset.BottomLeft) })
         {
             AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(place);
@@ -172,6 +181,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         bottom.OffsetTop = -230;
         left.OffsetRight = 420;
         left.OffsetBottom = 560;
+        corner.OffsetRight = 560;
+        corner.OffsetTop = -480;
     }
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)

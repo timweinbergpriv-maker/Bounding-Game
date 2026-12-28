@@ -37,6 +37,13 @@ attack_us = 1500.0
 release_ms = 160.0
 sidechain = &"CloseShots"
 
+[sub_resource type="AudioEffectCompressor" id="radio_gain"]
+resource_name = "Shots around the sender push his voice down"
+threshold = -14.0
+gain = 4.0
+attack_us = 1500.0
+release_ms = 180.0
+
 [resource]
 bus/0/name = &"Master"
 bus/0/solo = false
@@ -112,3 +119,11 @@ bus/9/effect/0/effect = SubResource("air")
 bus/9/effect/0/enabled = true
 bus/9/effect/1/effect = SubResource("calls_under_close")
 bus/9/effect/1/enabled = true
+bus/10/name = &"Radio"
+bus/10/solo = false
+bus/10/mute = false
+bus/10/bypass_fx = false
+bus/10/volume_db = 0.0
+bus/10/send = &"Master"
+bus/10/effect/0/effect = SubResource("radio_gain")
+bus/10/effect/0/enabled = true

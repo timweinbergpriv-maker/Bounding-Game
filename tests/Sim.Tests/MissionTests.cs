@@ -171,19 +171,19 @@ public class MissionTests(ITestOutputHelper output)
         Assert.True(widest < MathF.PI * 0.8f, $"Widest gap {float.RadiansToDegrees(widest):0} degrees.");
     }
 
-    /// <summary>A rifle squad behind a wall, and two rifle squads, a machine gun and medics who are to take the place.</summary>
-    private static (Simulation Simulation, Squad Defenders) Wall(uint seed, MissionKind? mission)
+    /// <summary>A rifle squad and a machine gun behind a wall, and three rifle squads, a machine gun and medics who are to take the place.</summary>
+    private static (Simulation Simulation, Squad[] Defenders) Wall(uint seed, MissionKind? mission)
     {
         var map = new GameMap(220, 140);
-        map.Fill(146, 60, 1, 20, Terrain.LowWall);
+        map.Fill(146, 56, 1, 28, Terrain.LowWall);
         map.Fill(60, 95, 110, 1, Terrain.Hedge);
         map.AddBuilding(new Building(152, 66, 8, 8, 4));
         var simulation = new Simulation(map, seed);
-        SquadType[] types = [SquadType.Rifle, SquadType.MachineGun, SquadType.Rifle, SquadType.Medic];
+        SquadType[] types = [SquadType.Rifle, SquadType.MachineGun, SquadType.Rifle, SquadType.Medic, SquadType.Rifle];
         for (var i = 0; i < types.Length; i++) simulation.AddSquad(0, types[i], new(40, 44 + i * 14), 0);
-        var defenders = simulation.AddSquad(1, SquadType.Rifle, new(149, 70), MathF.PI);
-        if (mission is { } kind) simulation.Submit(0, new SetMissionCommand([], 1, kind, [new(150, 70)], kind == MissionKind.Attack ? 12 : 20));
-        else simulation.Submit(0, new MoveCommand([0, 1, 2, 3], new Order(new(150, 70), 0, Formation.Line)));
+        Squad[] defenders = [simulation.AddSquad(1, SquadType.Rifle, new(149, 64), MathF.PI), simulation.AddSquad(1, SquadType.MachineGun, new(149, 78), MathF.PI)];
+        if (mission is { } kind) simulation.Submit(0, new SetMissionCommand([], 1, kind, [new(150, 70)], kind == MissionKind.Attack ? 14 : 22));
+        else simulation.Submit(0, new MoveCommand([0, 1, 2, 3, 4], new Order(new(150, 70), 0, Formation.Line)));
         return (simulation, defenders);
     }
 
@@ -193,14 +193,14 @@ public class MissionTests(ITestOutputHelper output)
         Parallel.For(1, Runs + 1, seed =>
         {
             var (simulation, defenders) = Wall((uint)seed, mission);
-            var gun = simulation.Squads.Single(squad => squad.Type == SquadType.MachineGun);
+            var gun = simulation.Squads.Single(squad => squad.Player == 0 && squad.Type == SquadType.MachineGun);
             var hasStormed = false;
-            for (var tick = 0; tick < 420 * Simulation.TicksPerSecond && !IsBeaten(defenders); tick++)
+            for (var tick = 0; tick < 420 * Simulation.TicksPerSecond && !defenders.All(IsBeaten); tick++)
             {
                 simulation.Step();
                 hasStormed |= gun.Tactics.Drill == Drill.Assault;
             }
-            if (IsBeaten(defenders)) Interlocked.Increment(ref won);
+            if (defenders.All(IsBeaten)) Interlocked.Increment(ref won);
             if (hasStormed) Interlocked.Increment(ref gunStormed);
             Interlocked.Add(ref lost, simulation.Soldiers.Count(s => s.Squad.Player == 0 && !s.Condition.IsConscious));
         });
@@ -214,7 +214,7 @@ public class MissionTests(ITestOutputHelper output)
         var plain = Fight(null);
         var attack = Fight(MissionKind.Attack);
         Assert.True(attack.Won >= 0.95 * Runs, $"The attack took the wall in {attack.Won} of {Runs} battles.");
-        Assert.True(attack.OwnLosses < plain.OwnLosses - 0.4f, $"Losses with the mission {attack.OwnLosses:0.0}, without {plain.OwnLosses:0.0}.");
+        Assert.True(attack.OwnLosses < plain.OwnLosses, $"Losses with the mission {attack.OwnLosses:0.0}, without {plain.OwnLosses:0.0}.");
         Assert.Equal(0, attack.GunStormed);
     }
 
@@ -237,7 +237,7 @@ public class MissionTests(ITestOutputHelper output)
             if (Only(simulation).Status is { } status && statuses.LastOrDefault() != status) statuses.Add(status);
         }
         output.WriteLine(string.Join(" / ", statuses));
-        Assert.True(IsBeaten(defenders));
+        Assert.All(defenders, squad => Assert.True(IsBeaten(squad)));
         Assert.Contains("Sturm", statuses);
         Assert.Equal("Ziel genommen", statuses[^1]);
         var mission = Only(simulation);

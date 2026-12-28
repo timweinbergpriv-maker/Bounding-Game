@@ -8,7 +8,6 @@ namespace Bounding.Game;
 /// <summary>The ground of a map, with empty land around it so that the world does not end at its border.</summary>
 public static class GroundModel
 {
-    private const int PixelsPerMetre = 4;
     private const float LandAround = 320;
 
     public static MeshInstance3D Create(GameMap map)
@@ -35,17 +34,31 @@ public static class GroundModel
         };
     }
 
-    /// <summary>Height of the ground, also outside of the map.</summary>
+    /// <summary>Height of the ground, also outside of the map. Below a bridge it is the bed of the river.</summary>
     public static float Height(GameMap map, float x, float z)
     {
-        var inside = map.HeightAt(new(x, z));
+        foreach (var bridge in map.Bridges)
+        {
+            float alongX = x - bridge.X, alongZ = z - bridge.Z;
+            if (alongX < 0 || alongZ < 0 || alongX > bridge.Width || alongZ > bridge.Depth) continue;
+            // The ends of the bridge rest on the bank.
+            var (along, length, across, width) = bridge.RunsAlongX ? (alongX, bridge.Width, alongZ, bridge.Depth) : (alongZ, bridge.Depth, alongX, bridge.Width);
+            if (along < 1 || along > length - 1) break;
+            System.Numerics.Vector2 side = bridge.RunsAlongX ? new(0, 1) : new(1, 0), place = new(x, z);
+            return Mathf.Lerp(map.HeightAt(place - side * (across + 1)), map.HeightAt(place + side * (width - across + 1)), across / width);
+        }
+        return map.HeightAt(new(x, z)) + Rise(map, x, z);
+    }
+
+    /// <summary>How much the land outside of the map lies higher than its border.</summary>
+    public static float Rise(GameMap map, float x, float z)
+    {
         var beyond = new Vector2(Mathf.Max(Mathf.Max(-x, x - map.Width), 0), Mathf.Max(Mathf.Max(-z, z - map.Depth), 0)).Length();
-        return beyond == 0 ? inside
-            : inside + Mathf.SmoothStep(0, 90, beyond) * 4 * Mathf.Sin(x * 0.019f + 1) * Mathf.Cos(z * 0.023f);
+        return beyond == 0 ? 0 : Mathf.SmoothStep(0, 90, beyond) * 4 * Mathf.Sin(x * 0.019f + 1) * Mathf.Cos(z * 0.023f);
     }
 
     /// <summary>One line per metre on the map, ever fewer towards the horizon.</summary>
-    private static List<float> Lines(int size)
+    public static List<float> Lines(int size)
     {
         var lines = new List<float>();
         for (var at = 0; at <= size; at++) lines.Add(at);
@@ -61,44 +74,57 @@ public static class GroundModel
     /// <summary>What the ground is made of, for its shader: earth, track, ruts and field.</summary>
     private static ImageTexture PaintCover(GameMap map)
     {
-        int width = map.Width * PixelsPerMetre, depth = map.Depth * PixelsPerMetre;
+        // Large maps make do with less detail, or the picture would take up too much memory.
+        var perMetre = Math.Max(map.Width, map.Depth) <= 400 ? 4 : 2;
+        int width = map.Width * perMetre, depth = map.Depth * perMetre;
         var track = new float[width * depth];
         var field = new float[width * depth];
         var ruts = new float[width * depth];
+        var yard = new float[width * depth];
         for (var py = 0; py < depth; py++)
         {
             for (var px = 0; px < width; px++)
             {
                 var i = py * width + px;
-                int x = px / PixelsPerMetre, z = py / PixelsPerMetre;
+                int x = px / perMetre, z = py / perMetre;
                 field[i] = map[x, z] == Terrain.Field ? 1 : 0;
+                // The bed and the bank of a river are bare.
+                if (map[x, z] is Terrain.Water or Terrain.Shallows) yard[i] = 1;
                 if (map[x, z] != Terrain.Road) continue;
                 track[i] = 1;
-                var edge = FromRoadside(map, (px + 0.5f) / PixelsPerMetre, (py + 0.5f) / PixelsPerMetre);
+                var edge = FromRoadside(map, (px + 0.5f) / perMetre, (py + 0.5f) / perMetre);
                 ruts[i] = Mathf.Exp(-(edge - 1.65f) * (edge - 1.65f) / 0.05f);
             }
         }
-        Soften(track, width, 4);
-        Soften(field, width, 3);
+        Soften(track, width, perMetre);
+        Soften(field, width, perMetre * 3 / 4);
+        Soften(yard, width, perMetre * 3 / 2);
+        foreach (var building in map.Buildings) TreadYard(building);
 
         var pixels = new byte[width * depth * 4];
-        for (var py = 0; py < depth; py++)
+        for (var i = 0; i < track.Length; i++)
         {
-            for (var px = 0; px < width; px++)
-            {
-                var i = py * width + px;
-                var yard = 0f;
-                foreach (var building in map.Buildings)
-                    yard = Mathf.Max(yard, 1 - Mathf.SmoothStep(0.4f, 5, Outside(building, (px + 0.5f) / PixelsPerMetre, (py + 0.5f) / PixelsPerMetre)));
-                pixels[i * 4] = Byte(Mathf.Max(track[i], yard * 0.8f));
-                pixels[i * 4 + 1] = Byte(track[i]);
-                pixels[i * 4 + 2] = Byte(ruts[i]);
-                pixels[i * 4 + 3] = Byte(field[i]);
-            }
+            pixels[i * 4] = Byte(Mathf.Max(track[i], yard[i] * 0.8f));
+            pixels[i * 4 + 1] = Byte(track[i]);
+            pixels[i * 4 + 2] = Byte(ruts[i]);
+            pixels[i * 4 + 3] = Byte(field[i]);
         }
         var image = Image.CreateFromData(width, depth, false, Image.Format.Rgba8, pixels);
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
+
+        void TreadYard(Building building)
+        {
+            const int reach = 5;
+            for (var py = Math.Max(0, (building.Z - reach) * perMetre); py < Math.Min(depth, (building.Z + building.Depth + reach) * perMetre); py++)
+            {
+                for (var px = Math.Max(0, (building.X - reach) * perMetre); px < Math.Min(width, (building.X + building.Width + reach) * perMetre); px++)
+                {
+                    ref var trodden = ref yard[py * width + px];
+                    trodden = Mathf.Max(trodden, 1 - Mathf.SmoothStep(0.4f, reach, Outside(building, (px + 0.5f) / perMetre, (py + 0.5f) / perMetre)));
+                }
+            }
+        }
 
         static byte Byte(float share) => (byte)(Mathf.Clamp(share, 0, 1) * 255);
     }

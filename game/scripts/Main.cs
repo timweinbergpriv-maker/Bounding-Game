@@ -43,15 +43,14 @@ public partial class Main : Node3D
                     Restore(loaded.View);
                     break;
                 }
-                var simulation = VillageMatch.Create(seed: 1);
+                var simulation = NewSetup().CreateSimulation();
                 Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
                 try
                 {
-                    var setup = new MatchSetup(MatchSetup.Village, (uint)Random.Shared.Next());
-                    Open(new HostSession(setup, Line(UdpTransport.Host(_launch.Port))));
+                    Open(new HostSession(NewSetup(), Line(UdpTransport.Host(_launch.Port))));
                 }
                 catch (InvalidOperationException)
                 {
@@ -104,6 +103,8 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next());
+
     private void Open(IGameSession session)
     {
         _session = session;
@@ -117,7 +118,7 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
         _hud = new Hud(session, _army, _camera);
-        Node[] action = [new FireEffects(session), new BattleSound(session), new TacticsView(session)];
+        Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, _camera, _army, _hud, _planning);

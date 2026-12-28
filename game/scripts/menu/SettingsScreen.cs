@@ -7,28 +7,14 @@ namespace Bounding.Game;
 /// <summary>All settings, opened from the title screen or from the pause menu. Changes apply at once.</summary>
 public partial class SettingsScreen(Action close) : Control
 {
-    private static readonly (string Action, string Keys)[] Controls =
-    [
-        ("Trupps auswählen", "Linksklick oder Rahmen"),
-        ("Dazunehmen", "Umschalt + Linksklick"),
-        ("Befehl mit Voreinstellungen", "Rechtsklick"),
-        ("Karte am Ziel öffnen", "Rechte Maustaste halten"),
-        ("Direkter Befehl auf der Karte", "1 bis 5"),
-        ("Laufen", "Rechts-Doppelklick"),
-        ("Geduckt schleichen", "Alt + Rechtsklick"),
-        ("Blickrichtung am Ziel", "Rechts klicken und ziehen"),
-        ("Formation wechseln", "F"),
-        ("Halt", "X"),
-        ("Trupp abrufen, Gruppe speichern", "1 bis 9, Strg + 1 bis 9"),
-        ("Kamera verschieben", "WASD oder Mausrad gedrückt halten"),
-        ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
-        ("Anhalten und Befehle planen", "Leertaste"),
-        ("Menü, Speichern und Laden", "Esc"),
-    ];
+    private const int ScrollMargin = 24;
 
     private readonly VBoxContainer _tabs = new();
-    private readonly VBoxContainer _rows = new();
+    private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private readonly ScrollContainer _page = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+    private readonly Label _message = MenuStyle.Text("", 18, MenuStyle.Ink);
     private readonly List<Action> _refresh = [];
+    private Action _reset = () => { };
 
     public override void _Ready()
     {
@@ -42,21 +28,33 @@ public partial class SettingsScreen(Action close) : Control
         _tabs.Position = new Vector2(83, 256);
         _tabs.AddThemeConstantOverride("separation", 8);
         AddChild(_tabs);
-        AddTab("Spiel", () => ShowSettings(GameSettings.Play));
-        AddTab("Befehle", () => ShowSettings(GameSettings.Orders));
-        AddTab("Grafik", () => ShowSettings(GameSettings.Graphics));
-        AddTab("Ton", ShowVolumes);
-        AddTab("Steuerung", ShowControls);
+        AddTab("Spiel", "Kamera, Pause und Schriftgröße.", () => ShowSettings(GameSettings.Play), GameSettings.Play);
+        AddTab("Befehle", "Was gilt, wenn du mit einem einfachen Rechtsklick vorrücken lässt.", () => ShowSettings(GameSettings.Orders), GameSettings.Orders);
+        AddTab("Grafik", "Anzeige und Bildqualität.", () => ShowSettings(GameSettings.Graphics), GameSettings.Graphics);
+        AddTab("Ton", "Lautstärken und Funk.", ShowVolumes, [.. GameSettings.Sound, .. GameSettings.Radio]);
+        AddTab("Steuerung", "Alle Tasten ansehen und ändern.", ShowControls, null);
 
         _rows.AddThemeConstantOverride("separation", 0);
-        AddChild(_rows);
-        _rows.SetAnchorsPreset(LayoutPreset.TopWide);
-        _rows.OffsetLeft = 480;
-        _rows.OffsetRight = -80;
-        _rows.OffsetTop = 252;
+        AddChild(_page);
+        // The bar for scrolling stands beside the rows, not on them.
+        var margin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        margin.AddThemeConstantOverride("margin_right", ScrollMargin);
+        margin.AddChild(_rows);
+        _page.AddChild(margin);
+        _page.SetAnchorsPreset(LayoutPreset.FullRect);
+        _page.OffsetLeft = 480;
+        _page.OffsetRight = ScrollMargin - 80;
+        _page.OffsetTop = 252;
+        _page.OffsetBottom = -130;
 
-        AddFooter(new ChoiceEntry("Zurück", 20, close), LayoutPreset.BottomLeft);
-        AddFooter(new ChoiceEntry("Zurücksetzen", 18, ResetAll), LayoutPreset.BottomRight);
+        AddChild(_message);
+        _message.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
+        _message.OffsetLeft = _message.OffsetRight = 240;
+        _message.GrowVertical = GrowDirection.Begin;
+        _message.OffsetBottom -= 6;
+
+        AddFooter(new ChoiceEntry("Zurück", 20, close).Explain("Schließt die Einstellungen. Alles ist schon gespeichert."), LayoutPreset.BottomLeft);
+        AddFooter(new ChoiceEntry("Seite zurücksetzen", 18, () => _reset()).Explain("Stellt alles auf dieser Seite wieder so ein wie am Anfang."), LayoutPreset.BottomRight);
 
         var first = _tabs.GetChild<ChoiceEntry>(0);
         first.EmitSignal(BaseButton.SignalName.Pressed);
@@ -70,7 +68,8 @@ public partial class SettingsScreen(Action close) : Control
         close();
     }
 
-    private void AddTab(string name, Action show)
+    /// <param name="settings">What the page can reset. Null stands for the keys.</param>
+    private void AddTab(string name, string help, Action show, IReadOnlyList<Setting>? settings)
     {
         ChoiceEntry tab = null!;
         tab = new ChoiceEntry(name, 25, () =>
@@ -78,8 +77,11 @@ public partial class SettingsScreen(Action close) : Control
             foreach (var other in _tabs.GetChildren()) ((ChoiceEntry)other).Chosen = other == tab;
             foreach (var row in _rows.GetChildren()) row.QueueFree();
             _refresh.Clear();
+            _message.Text = "";
+            _page.ScrollVertical = 0;
+            _reset = () => Reset(settings);
             show();
-        });
+        }).Explain(help);
         _tabs.AddChild(tab);
     }
 
@@ -98,7 +100,7 @@ public partial class SettingsScreen(Action close) : Control
         {
             var options = new ChoiceRow(setting, 18, choice => GameSettings.Change(GetWindow(), setting, choice));
             _refresh.Add(options.MarkChoice);
-            AddRow(setting.Label, options, height: 68);
+            AddRow(setting, options);
         }
     }
 
@@ -108,19 +110,22 @@ public partial class SettingsScreen(Action close) : Control
         {
             var volume = new VolumeRow(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
             _refresh.Add(volume.QueueRedraw);
-            AddRow(setting.Label, volume, height: 68);
+            AddRow(setting, volume);
         }
+        ShowSettings(GameSettings.Radio);
     }
 
     private void ShowControls()
     {
-        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 29);
+        var keys = new KeyList(text => _message.Text = text);
+        _refresh.Add(keys.ShowKeys);
+        _rows.AddChild(keys);
     }
 
-    private void AddRow(string label, Control content, int height)
+    private void AddRow(Setting setting, Control content)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, height) };
-        var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 68) }.Explain(setting.Help);
+        var name = MenuStyle.Text(setting.Label, 18, MenuStyle.Ink);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(name);
         row.AddChild(content);
@@ -128,9 +133,18 @@ public partial class SettingsScreen(Action close) : Control
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }
 
-    private void ResetAll()
+    private void Reset(IReadOnlyList<Setting>? settings)
     {
-        GameSettings.Reset(GetWindow());
+        _message.Text = "";
+        if (settings is not null)
+        {
+            GameSettings.Reset(GetWindow(), settings);
+        }
+        else
+        {
+            Controls.Reset();
+            GameSettings.KeysChanged();
+        }
         foreach (var refresh in _refresh) refresh();
     }
 }

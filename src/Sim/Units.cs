@@ -219,6 +219,12 @@ public sealed class Squad
     internal Vector2 OrderCentre { get; private set; }
     internal float OrderFacing { get; private set; }
 
+    /// <summary>The way the squad takes to the places given out last, once the first man has found one. Only for the player to see.</summary>
+    internal List<Vector2>? Way { get; private set; }
+
+    /// <summary>The middle of the places given out last.</summary>
+    internal Vector2 WayEnd { get; private set; }
+
     /// <summary>False after a halt: then the squad stays where a fight leaves it.</summary>
     internal bool HasDestination { get; private set; }
 
@@ -292,6 +298,7 @@ public sealed class Squad
     internal void Halt()
     {
         HasDestination = false;
+        Way = null;
         Tactics.Reset();
         foreach (var soldier in Fit.Where(s => s.OrderedPlace is not null)) soldier.Receive(soldier.Position, soldier.Facing);
     }
@@ -308,11 +315,14 @@ public sealed class Squad
     /// <summary>Gives everyone a place. Left men take left ones, so that nobody crosses another.</summary>
     internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)
     {
+        (Way, WayEnd) = (null, centre);
         var right = Formations.Right(facing);
         var slots = Formations.Slots(formation, men.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
         foreach (var (soldier, slot) in men.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).Zip(slots))
             soldier.Receive(slot, facing);
     }
+
+    internal void NoteWay(List<Vector2> way) => Way ??= way;
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>
     internal bool LosesLeader(Soldier fallen)

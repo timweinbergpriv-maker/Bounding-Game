@@ -14,6 +14,9 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
     /// <summary>True for an order of the player, which counts for more than one of the leader.</summary>
     public bool IsDirect { get; } = isDirect;
 
+    /// <summary>What it is for, to show the player, and where. Null for what is not worth showing.</summary>
+    public virtual (Deed Deed, Vector2 Place)? Purpose => null;
+
     /// <summary>The action that fulfils the duty, while it runs.</summary>
     public SoldierAction? Action { get; set; }
 
@@ -24,11 +27,15 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
 
 internal sealed class RescueDuty(World world, Soldier victim, Vector2 safePlace, bool isDirect) : Duty(ActionKind.Rescue, isDirect)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Recover, victim.Position);
+
     protected override SoldierAction Create() => new RescueAction(world, victim, safePlace);
 }
 
 internal sealed class ThrowSmokeDuty(World world, Vector2 target, bool isDirect) : Duty(ActionKind.ThrowSmoke, isDirect)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Smoke, target);
+
     protected override SoldierAction Create() => new ThrowSmokeAction(world, target);
 }
 
@@ -40,6 +47,8 @@ internal sealed class TakeWeaponDuty(World world, Soldier owner) : Duty(ActionKi
 /// <summary>Only the player orders this, so it is always direct.</summary>
 internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target) : Duty(ActionKind.SuppressiveFire, isDirect: true)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Suppress, target);
+
     protected override SoldierAction Create() => new SuppressPlaceAction(world, shooter, target);
 }
 
@@ -65,7 +74,7 @@ internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
     }
 }
 
-internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowSmoke, "Wirft Rauch")
+internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowSmoke, "Wirft eine Rauchgranate")
 {
     private const float ThrowSeconds = 1.5f;
 
@@ -148,6 +157,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         var seconds = soldier.Squad.Type == SquadType.Medic ? Rules.MedicAidSeconds : Rules.ComradeAidSeconds;
         if (++_treatedTicks < World.Ticks(seconds)) return ActionStatus.Running;
         victim.Condition.StopBleeding();
+        world.Report(soldier.Squad, "Verwundeter geborgen.");
         return ActionStatus.Done;
     }
 }
@@ -179,7 +189,7 @@ internal sealed class TakeWeaponAction(World world, Soldier owner) : SoldierActi
 
 /// <summary>Fires at a place named by the player for a while.</summary>
 internal sealed class SuppressPlaceAction(World world, Soldier shooter, Vector2 target)
-    : SoldierAction(ActionKind.SuppressiveFire, "Hält auf Befehl nieder")
+    : SoldierAction(ActionKind.SuppressiveFire, "Schießt auf die befohlene Stelle")
 {
     private const float Seconds = 20;
     private const float Spread = 3;

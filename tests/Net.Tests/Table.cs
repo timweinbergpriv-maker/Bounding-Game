@@ -12,11 +12,11 @@ internal sealed class Table : IDisposable
     private readonly LineQuality _line;
     private int _ends;
 
-    public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3)
+    public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3, string map = MatchSetup.Village)
     {
         _line = line ?? new LineQuality();
         _network = new MemoryNetwork(packetSize);
-        Host = new HostSession(new MatchSetup(MatchSetup.Village, seed), Line(_network.Host), options: options);
+        Host = new HostSession(new MatchSetup(map, seed), Line(_network.Host), options: options);
     }
 
     public double Now { get; private set; }
@@ -98,14 +98,17 @@ internal sealed class Table : IDisposable
         }
     }
 
-    /// <summary>Records compare their arrays by identity, so the routes are compared apart.</summary>
+    /// <summary>Records compare their arrays by identity, so the ways are compared apart.</summary>
     public static void AssertSameSquads(SquadState[] expected, SquadState[] actual)
     {
         Assert.Equal(expected.Length, actual.Length);
         foreach (var (wanted, found) in expected.Zip(actual))
         {
-            Assert.Equal(wanted with { Route = found.Route }, found);
-            Assert.Equal(wanted.Route, found.Route);
+            Assert.Equal(wanted with { Plan = null }, found with { Plan = null });
+            Assert.Equal(wanted.Plan is null, found.Plan is null);
+            if (wanted.Plan is null || found.Plan is null) continue;
+            Assert.Equal(wanted.Plan.Way, found.Plan.Way);
+            Assert.Equal(wanted.Plan with { Way = found.Plan.Way }, found.Plan);
         }
     }
 

@@ -218,7 +218,7 @@ internal abstract class Mission(World world, int player, int key)
     {
         if (squad.Leader is null) return false;
         var able = squad.Fit.Count(man => man.Condition.Wound < Wound.Severe);
-        if (able < Math.Max(1, (squad.Members.Count * 2 + 2) / 5)) return false;
+        if (able < (squad.Members.Count + 1) / 2) return false;
         return !squad.Tactics.HasGivenUp
             || (!squad.IsUnderFire(QuietSeconds) && squad.Tactics.Drill == Drill.March
                 && squad.Fit.Average(man => man.Condition.Morale) >= RecoveredMorale);

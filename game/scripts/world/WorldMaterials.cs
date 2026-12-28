@@ -35,6 +35,8 @@ public static class WorldMaterials
 
     public static ShaderMaterial Grass() => Load("grass");
 
+    public static ShaderMaterial Water() => Load("water");
+
     public static ShaderMaterial Smoke() => Load("smoke");
 
     public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)

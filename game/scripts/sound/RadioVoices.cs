@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using Bounding.Sim;
+using Godot;
+
+namespace Bounding.Game;
+
+public enum Mood
+{
+    Calm,
+    Tense,
+    Shouting,
+}
+
+/// <summary>The recordings of the radio traffic. They already sound like a radio; see tools/audio/build_radio.py.</summary>
+public static class RadioVoices
+{
+    private const string Folder = "res://audio/funk/";
+
+    private static readonly Dictionary<string, string> Names = new()
+    {
+        ["Feindkontakt"] = "feindkontakt",
+        ["Feindliches MG"] = "feindliches_mg",
+        ["Stehen unter Feuer"] = "stehen_unter_feuer",
+        ["Liegen fest"] = "liegen_fest",
+        ["Munition knapp"] = "munition_knapp",
+        ["Verstanden"] = "verstanden",
+        ["Stellung erreicht"] = "stellung_erreicht",
+        ["Kein Schussfeld"] = "kein_schussfeld",
+        ["Brauchen neue Stellung"] = "brauchen_neue_stellung",
+        ["Feuerschutz steht"] = "feuerschutz_steht",
+        ["Umgehen jetzt, erbitten Feuerschutz"] = "umgehen_jetzt",
+        ["Stürmen jetzt"] = "stuermen_jetzt",
+        ["Angriff abgebrochen"] = "angriff_abgebrochen",
+        ["Weichen aus"] = "weichen_aus",
+        ["Ein Mann verwundet"] = "ein_mann_verwundet",
+        ["Mehrere Verwundete"] = "mehrere_verwundete",
+        ["Verwundeter geborgen"] = "verwundeter_geborgen",
+        ["Niemand zu bergen"] = "niemand_zu_bergen",
+        ["Ein Mann gefallen"] = "ein_mann_gefallen",
+        ["Truppführer ausgefallen, übernehme"] = "truppfuehrer_ausgefallen",
+        ["Kein Rauch mehr"] = "kein_rauch_mehr",
+        ["Rauch nicht möglich, zu weit"] = "rauch_nicht_moeglich",
+        ["Rücken vor"] = "ruecken_vor",
+        ["Halten Stellung"] = "halten_stellung",
+        ["Kein Feind in Sicht"] = "kein_feind_in_sicht",
+        ["Nord"] = "nord",
+        ["Nordost"] = "nordost",
+        ["Ost"] = "ost",
+        ["Südost"] = "suedost",
+        ["Süd"] = "sued",
+        ["Südwest"] = "suedwest",
+        ["West"] = "west",
+        ["Nordwest"] = "nordwest",
+    };
+
+    private static readonly HashSet<string> Routine = ["Verstanden", "Rücken vor", "Halten Stellung", "Stellung erreicht", "Kein Feind in Sicht"];
+
+    static RadioVoices()
+    {
+        foreach (var name in CallSigns.Names) Names[name] = name.ToLowerInvariant();
+    }
+
+    public static AudioStream KeyDown { get; } = GD.Load<AudioStream>(Folder + "taste.wav");
+    public static AudioStream KeyUp { get; } = GD.Load<AudioStream>(Folder + "ende.wav");
+    public static AudioStream Hiss { get; } = Endless("rauschen.wav");
+
+    public static Sound Rifle { get; } = new("funk/schuss", 0);
+    public static Sound MachineGun { get; } = new("funk/mg", 0, pitchSpread: 0.015f);
+    public static Sound Crack { get; } = new("funk/knall", 0, pitchSpread: 0.1f);
+    public static Sound HitGround { get; } = new("funk/einschlag", 0, pitchSpread: 0.12f);
+    public static Sound HitStone { get; } = new("funk/einschlag_stein", 0, pitchSpread: 0.12f);
+
+    /// <summary>True for a sentence that nobody misses when there is more important traffic.</summary>
+    public static bool IsRoutine(string sentence) => Routine.Contains(sentence);
+
+    /// <summary>One sentence in the voice of a soldier, or null when nobody has recorded it.</summary>
+    public static AudioStream? Of(string sentence, int soldierId, Mood mood)
+    {
+        if (Names.TryGetValue(sentence, out var name))
+        {
+            // Not every sentence can be said calmly.
+            Mood[] moods = [mood, Mood.Tense];
+            foreach (var each in moods)
+            {
+                var path = $"{Folder}de/{Shouts.SpeakerOf(soldierId)}/{FolderOf(each)}/{name}.wav";
+                if (ResourceLoader.Exists(path)) return GD.Load<AudioStream>(path);
+            }
+        }
+        GD.PushWarning($"Der Funkspruch „{sentence}“ ist nicht vertont");
+        return null;
+    }
+
+    private static string FolderOf(Mood mood) => mood switch
+    {
+        Mood.Calm => "ruhig",
+        Mood.Tense => "angespannt",
+        Mood.Shouting => "geschrien",
+        _ => throw new ArgumentOutOfRangeException(nameof(mood)),
+    };
+
+    private static AudioStream Endless(string file)
+    {
+        var stream = GD.Load<AudioStream>(Folder + file);
+        if (stream is AudioStreamWav wave)
+        {
+            wave.LoopMode = AudioStreamWav.LoopModeEnum.Forward;
+            wave.LoopEnd = (int)(wave.GetLength() * wave.MixRate);
+        }
+        return stream;
+    }
+}

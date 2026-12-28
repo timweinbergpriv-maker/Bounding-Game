@@ -12,6 +12,7 @@ namespace Bounding.Game;
 /// </summary>
 public partial class ArmyView(IGameSession session) : Node3D
 {
+    private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
 
@@ -154,8 +155,7 @@ public partial class ArmyView(IGameSession session) : Node3D
             var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
             sign.Position = centre + Vector3.Up * 3;
             var drill = TacticsView.DrillName(squad.Drill);
-            sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (drill is null ? "" : $" · {drill}")
-                + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
+            sign.Text = $"{_callSigns[squad.Id]}, {TypeName(squad.Type)} {men.Count}" + ((squad.Trouble ?? drill) is { } state ? $"\n{state}" : "");
             sign.Modulate = WorldSpace.Bright(squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm);
             sign.OutlineModulate = new Color(MenuStyle.Night, _selected.Contains(squad.Id) ? 1 : 0.85f);
         }
