@@ -1,7 +1,10 @@
 """Builds the sounds in game/audio from the original recordings.
 
     pip install numpy scipy soundfile
-    python tools/audio/build_sounds.py <folder with the originals>
+    python tools/audio/build_sounds.py <folder with the originals> [group ...]
+
+Without a group everything is built. With groups, such as "blasts trucks", only their originals
+are needed and all other files stay as they are.
 
 The originals are too large for the repository. game/audio/QUELLEN.md says where each one comes
 from and what the folder has to look like.
@@ -133,7 +136,8 @@ def drive(sound, decibels):
 
 def shorten(sound, seconds):
     """Lets a sound die away quickly: after the given time it is down to a third."""
-    return sound * np.exp(-np.arange(len(sound)) / RATE / seconds)
+    curve = np.exp(-np.arange(len(sound)) / RATE / seconds)
+    return sound * (curve if sound.ndim == 1 else curve[:, None])
 
 
 def lift_tail(sound, decibels, start=0.03, full=0.25):
@@ -311,6 +315,90 @@ def build_bullets():
          + [high(pitch(mono(cut("freesound/30932.ogg", at, 0.48)), 0.86), 450) for at in (0.02, 0.99)], -18, 0.35)
 
 
+# --- Explosions and falling houses -------------------------------------------------------------
+
+
+def stones(name, start, length, speed, frequency=120):
+    """What comes down after a blast or out of a wall."""
+    first = samples(start)
+    piece = load(f"freesound/{name}.ogg")[first:first + samples(length * speed)]
+    return fade(high(pitch(piece, speed), frequency), 0.02, 0.35 * length)
+
+
+def heave(speed, length, start=0.0):
+    """The deep end of a real explosion, pressed so that small loudspeakers reproduce it as well."""
+    deep = high(low(pitch(load("freesound/879283.ogg")[samples(start):], speed)[:samples(length)], 170, 3), 28)
+    return fade(drive(deep, 9), 0.002, 0.6 * length)
+
+
+def grenade(main, body, speed):
+    """Short and dry: most of it is over after a quarter of a second."""
+    length = 1.5
+    bang = shorten(pitch(cut(*main, length), speed), 0.22)
+    push = shorten(pitch(cut(*body, length), speed * 0.8), 0.16)
+    blast = mix(length, (high(bang, 90), 0, 0), (low(push, 900), 0, 0.001), (heave(1.5, 0.5), -1, 0.002))
+    return drive(high(bell(blast, 2600, 4, 2), 36), 11)
+
+
+def shell(main, body, speed, number):
+    """Heavy and long: the crack, the push in the chest and the ground that goes on rolling."""
+    length = 5.5
+    front = shorten(pitch(cut(*main, 2), speed * 1.15), 0.3)
+    bang = high(pitch(cut(*main, length), speed), 70)
+    push = shorten(pitch(cut(*body, 4), speed * 0.6), 0.5)
+    roll = pitch(load("freesound/320788.ogg")[samples(pick([30.02, 42.02, 14.5], number)):][:samples(6)], 1.15)
+    blast = mix(length, (high(front, 200), 1, 0), (bang, -3, 0), (low(push, 700), 0, 0.002),
+                (shorten(heave(1.2, 3), 0.6), 0, 0.002), (high(roll, 45), -13, 0.05))
+    blast = bell(bell(high(blast, 42), 110, 3, 1.2), 2600, 5, 2.2)
+    return lift_tail(drive(blast, 12), 4, full=0.9)
+
+
+def far_blast(name, start, speed, length, top, number, weight):
+    """From a long way off only the deep part arrives, and the land answers for a while."""
+    answer = pitch(mono(load(f"freesound/{name}.ogg"))[samples(start):][:samples(length * speed)], speed)
+    front = shorten(pitch(mono(cut(*pick(BANGS, number), 2)), speed / weight), 0.1 * weight)
+    blast = mix(length, (low(front, top), 3, 0), (fade(low(answer, top, 1), 0.05, 0.6 * length), -5, 0.02))
+    return lift_tail(drive(high(blast, 40), 9), 3, full=0.6)
+
+
+BANGS = [("freesound/840508.ogg", 0.01), ("freesound/737321.ogg", 0.03), ("freesound/784163.ogg", 0.01), ("freesound/529239.ogg", 0.0)]
+
+
+def build_blasts():
+    save("grenade_close", [grenade(pick(BANGS, i), pick(BANGS, i + 1), s) for i, s in enumerate([1.12, 1.25, 1.3, 1.35, 1.0])], -4, 0.4)
+    save("grenade_far", [far_blast(name, at, s, 2.6, 900, i, 1) for i, (name, at, s) in enumerate(
+        [("784660", 2.355, 1.0), ("438538", 2.86, 1.35), ("438538", 25.7, 1.45), ("438538", 47.83, 1.3)])], -11, 0.8)
+    save("shell_close", [shell(pick(BANGS, take), pick(BANGS, take + 1), s, i) for i, (take, s) in enumerate([(3, 0.85), (0, 0.78), (1, 0.85)])], -2, 2)
+    save("shell_far", [far_blast(name, at, s, 6, 420, i, 2) for i, (name, at, s) in enumerate(
+        [("320788", 30.0, 1.0), ("320788", 42.0, 0.95), ("438538", 47.83, 0.8), ("320788", 14.45, 1.05)])], -8, 2.5)
+
+    save("debris", [mix(2.4, (mono(stones("179341", dirt, 2.2, 0.9)), 0, 0), (mono(stones("554148", stone, 2.0, 0.85)), -3, 0.25))
+                    for dirt, stone in [(0.3, 0.0), (2.2, 4.0), (7.2, 8.0), (11.2, 5.7)]], -18, 0.8)
+
+
+def collapse(speed, order, number):
+    """First timber and mortar give way, then floor upon floor comes down, then it trickles on."""
+    length = 8.5
+    timber = pitch(load("freesound/487142.ogg")[samples(0.1 + 0.8 * number):][:samples(4)], 0.85 * speed)
+    wall = stones("693397", 0.05, 3.4, speed * 0.8, 60)
+    first, second = ("567251", "567249") if order else ("567249", "567251")
+    slab = pitch(cut("freesound/691986.ogg", 1.42, 0.9), 0.5 * speed)
+    layers = [
+        (fade(high(timber, 90), 0.15, 1.5), -4, 0),
+        (wall, -1, 0.45),
+        (stones(first, 0, 4.1, speed * 0.62, 45), 0, 0.7),
+        (stones(second, 0, 4.1, speed * 0.75, 60), -2, 1.9),
+        (heave(0.8 * speed, 4, 0.05), 1, 0.75),
+        (stones("500638", 2.5 + 3 * number, 6, 0.9, 250), -13, 2.4),
+    ]
+    layers += [(slab, fall, when * (1 + 0.12 * number)) for fall, when in ((-1, 0.72), (1, 1.25), (-1, 1.9), (-5, 2.7))]
+    return drive(high(mix(length, *layers), 32), 6)
+
+
+def build_houses():
+    save("collapse", [collapse(s, i % 2, i) for i, s in enumerate([1.0, 0.92, 1.06])], -6, 3)
+
+
 def build_smoke():
     leak = mono(load("opengameart/compressed_gas_leak.ogg"))
     hiss = high(pitch(np.resize(leak, samples(7)), 0.8)[:samples(7)], 300)
@@ -333,6 +421,25 @@ def build_men():
     save("fall", [mix(1.2, (mono(cut(f"freesound/{name}.ogg", t, length)), 0, 0),
                       (fade(high(mono(gear[samples(5 + i):samples(5.5 + i)]), 200), 0.03, 0.2), -8, 0.05))
                   for i, (name, t, length) in enumerate(falls)], -17, 0.3)
+
+
+def build_digging():
+    """One stroke each: the blade goes in, then the earth lands beside the hole."""
+    hole = "freesound/384362.ogg"
+    blades = [("384362", 1.65), ("503672", 2.87), ("384362", 5.27), ("503672", 5.23), ("384362", 13.42), ("503672", 9.46)]
+    lands = [3.95, 8.0, 12.15, 16.85, 20.15, 23.85]
+    save("dig", [
+        mix(1.7, (high(mono(cut(f"freesound/{name}.ogg", at, 0.55)), 110), 0, 0),
+            (high(fade(mono(load(hole)[samples(land - 0.35):samples(land + 0.4)]), 0.1, 0.25), 60), -2, 0.8))
+        for (name, at), land in zip(blades, lands)], -19, 0.3)
+
+    # The bags of the recording fall on boards, which the ground here does not have.
+    drops = [6.42, 7.73, 8.78, 9.30, 10.62, 12.48]
+    save("sandbag", [
+        mix(1.9, (high(mono(cut(f"freesound/{name}.ogg", at, 0.5)), 250), -4, 0),
+            (low(mono(cut("freesound/481107.ogg", drop, 0.42)), 900), 0, 1.15),
+            (fade(high(mono(cut("freesound/179341.ogg", 0.45, 0.4)), 700), 0.01, 0.2), -13, 1.15))
+        for (name, at), drop in zip(blades, drops)], -18, 0.2)
 
 
 def loop(sound, overlap):
@@ -372,19 +479,41 @@ def build_surroundings():
     save_loop("birds", loop(high(join(birds, 3), 900, 3), 3), -26)
 
 
+def build_trucks():
+    """The game raises the engine with the speed, so one recording at idle speed is enough."""
+    idle = load("freesound/332383.ogg")[samples(20):samples(45)]
+    clatter = load("freesound/187564.ogg")[samples(0.3):samples(8.4)]
+    clatter = np.concatenate([loop(clatter, 0.6)] * 4)[:len(idle)]
+    engine = high(idle, 40) / level(idle, 1) + high(clatter, 400) / level(clatter, 1) * gain(-9)
+    save_loop("truck_engine", loop(engine, 2), -17)
+    tyres = load("freesound/251662.ogg")[samples(4):samples(17)]
+    save_loop("truck_tyres", loop(high(tyres, 70), 2), -20)
+
+
 def build_menu():
     save("menu_move", [high(mono(cut("opengameart/singlebullet1.wav", 0.13, 0.12)), 300)], -26)
     save("menu_press", [high(mono(cut("opengameart/clipload2.wav", 0.07, 0.12, search=0.02)), 150)], -22)
 
 
+GROUPS = {
+    "weapons": build_weapons,
+    "handling": build_handling,
+    "bullets": build_bullets,
+    "blasts": build_blasts,
+    "houses": build_houses,
+    "smoke": build_smoke,
+    "men": build_men,
+    "digging": build_digging,
+    "surroundings": build_surroundings,
+    "trucks": build_trucks,
+    "menu": build_menu,
+}
+
 if __name__ == "__main__":
     TARGET.mkdir(parents=True, exist_ok=True)
-    for old in [*TARGET.glob("*.wav"), *TARGET.glob("*.ogg")]:
-        old.unlink()
-    build_weapons()
-    build_handling()
-    build_bullets()
-    build_smoke()
-    build_men()
-    build_surroundings()
-    build_menu()
+    wanted = sys.argv[2:] or list(GROUPS)
+    if not sys.argv[2:]:
+        for old in [*TARGET.glob("*.wav"), *TARGET.glob("*.ogg")]:
+            old.unlink()
+    for group in wanted:
+        GROUPS[group]()
