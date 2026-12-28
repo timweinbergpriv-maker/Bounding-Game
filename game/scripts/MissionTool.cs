@@ -46,6 +46,11 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     private bool IsBusy => _drawing is not null || _moved is not null;
     private BattleViews Views => views;
     private Hud Overlay => hud;
+    private ArmyView Army => army;
+    private IReadOnlyList<MissionState> Running => session.Current.Missions;
+
+    /// <summary>Where words about the missions stand on the screen, so that others keep clear of them.</summary>
+    public IReadOnlyList<Rect2> Labels => _sheet.Labels;
 
     public override void _Ready()
     {
@@ -234,13 +239,18 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
         private static readonly Color Amber = new("ffcf70");
 
+        public List<Rect2> Labels { get; } = [];
+
         private bool IsMap => tool.Views.Share >= 0.5f;
         private Color Main => IsMap ? MenuStyle.Ink : MenuStyle.Light;
         private Color Edge => IsMap ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
-        private Color Alert => IsMap ? MenuStyle.Missing : Amber;
+
+        /// <summary>Own measures are all drawn in ink on the map: red belongs to the enemy there.</summary>
+        private Color ColorOf(MissionKind kind) => kind == MissionKind.Attack && !IsMap ? Amber : Main;
 
         public override void _Draw()
         {
+            Labels.Clear();
             var mouse = GetViewport().GetMousePosition();
             var hovered = tool.IsBusy ? null : tool.MissionAt(mouse);
             foreach (var mission in tool._missions)
@@ -255,8 +265,9 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
         private void DrawMission(MissionSketch mission, float strength, bool isMarked)
         {
-            var color = new Color(mission.Kind == MissionKind.Attack ? Alert : Main, strength);
+            var color = new Color(ColorOf(mission.Kind), strength);
             var width = isMarked ? 4 : 2.6f;
+            if (IsMap && mission.Kind == MissionKind.Attack) DrawAttack(mission, color, width);
             DrawShape(mission.Kind, mission.Points, mission.Radius, mission.Facing, color, width);
             if (Project(mission.Handle) is not { } handle) return;
 
@@ -264,12 +275,55 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
             Vector2[] diamond = [handle + Vector2.Up * size, handle + Vector2.Right * size, handle + Vector2.Down * size, handle + Vector2.Left * size];
             DrawColoredPolygon(diamond, new Color(Edge, Edge.A * strength));
             DrawColoredPolygon([.. diamond.Select(corner => handle + (corner - handle) * 0.68f)], color);
+            // On the map the sign itself says what kind of mission it is. The text shows
+            // under the mouse, unless the card already tells it.
+            if (IsMap && (!isMarked || tool.Overlay.MissionCard.IsOpen)) return;
             Write(mission.Name, handle + new Vector2(0, 14), MenuStyle.Bold, strength);
             Write(mission.Summary, handle + new Vector2(0, 14 + FontSize + 3), MenuStyle.Regular, strength * 0.9f);
         }
 
+        /// <summary>The arrow of the attack, from the squad in the middle of those that are to storm.</summary>
+        private void DrawAttack(MissionSketch mission, Color color, float width)
+        {
+            var tasks = tool.Running.FirstOrDefault(state => state.Id == mission.Key).Tasks ?? [];
+            SimVector[] places = [.. tasks.Where(task => task.Role == MissionRole.Assault).Select(task => tool.Army.PlaceOf(task.SquadId))];
+            if (places.Length == 0) return;
+            var middle = places.Aggregate((sum, place) => sum + place) / places.Length;
+            var from = places.MinBy(place => SimVector.DistanceSquared(place, middle));
+            if (Project(from) is not { } squad || Project(mission.Points[0]) is not { } centre) return;
+            MissionSigns.DrawAttack(this, squad, centre, PixelsAt(mission.Points[0], mission.Radius), color, Edge, width);
+        }
+
+        /// <summary>The same mission as a control measure of the map.</summary>
+        private void DrawSign(MissionKind kind, IReadOnlyList<SimVector> points, float radius, float? facing, Color color, float width)
+        {
+            if (Project(points[0]) is not { } first) return;
+            switch (kind)
+            {
+                case MissionKind.HoldLine:
+                    Vector2? ahead = facing is { } front ? Project(points[0] + Formations.Direction(front)) - first : null;
+                    MissionSigns.DrawFront(this, [.. points.Select(Project).OfType<Vector2>()], ahead, color, Edge, width);
+                    break;
+                case MissionKind.SecureArea:
+                    MissionSigns.DrawSecure(this, first, PixelsAt(points[0], radius), color, Edge, width);
+                    break;
+                default:
+                    MissionSigns.DrawObjective(this, first, PixelsAt(points[0], radius), color, Edge, width);
+                    break;
+            }
+        }
+
+        /// <summary>How long that many metres are on the map.</summary>
+        private float PixelsAt(SimVector place, float metres) =>
+            Project(place) is { } a && Project(place + SimVector.UnitX * metres) is { } b ? a.DistanceTo(b) : 0;
+
         private void DrawShape(MissionKind kind, IReadOnlyList<SimVector> points, float radius, float? facing, Color color, float width)
         {
+            if (IsMap)
+            {
+                DrawSign(kind, points, radius, facing, color, width);
+                return;
+            }
             if (kind != MissionKind.HoldLine)
             {
                 DrawRing(points[0], radius, color, width);
@@ -331,7 +385,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
                 {
                     var isPulled = pressed is not null && here is not null && tool._pressedAt!.Value.DistanceTo(mouse) > DragPixels;
                     var radius = MissionPlans.RadiusOf(kind, isPulled ? SimVector.Distance(middle, here!.Value) : 0);
-                    DrawShape(kind, [middle], radius, null, new Color(kind == MissionKind.Attack ? Alert : Main, 0.9f), 2.6f);
+                    DrawShape(kind, [middle], radius, null, new Color(ColorOf(kind), 0.9f), 2.6f);
                 }
             }
             var window = GetViewportRect().Size;
@@ -381,6 +435,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
         {
             if (text.Length == 0) return;
             var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
+            Labels.Add(new Rect2(top.X - size.X / 2, top.Y, size));
             var baseline = new Vector2(top.X - size.X / 2, top.Y + font.GetAscent(FontSize));
             DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, FontSize, 6, new Color(Edge, strength * (IsMap ? 1 : 0.85f)));
             DrawString(font, baseline, text, HorizontalAlignment.Left, -1, FontSize, new Color(Main, strength));
