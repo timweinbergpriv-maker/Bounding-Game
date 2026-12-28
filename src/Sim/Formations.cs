@@ -10,7 +10,7 @@ public enum Formation : byte
 }
 
 /// <summary>A squad as a whole: its middle and how many men can still act.</summary>
-public readonly record struct SquadPlace(int Id, Vector2 Centre, int Size);
+public readonly record struct SquadPlace(int Id, Vector2 Centre, int Size, Formation Formation = Formation.Wedge);
 
 /// <summary>Pure geometry of formations, shared by the simulation and the order preview.</summary>
 public static class Formations
@@ -45,24 +45,6 @@ public static class Formations
         return slots;
     }
 
-    /// <summary>Places several squads side by side, keeping their order from left to right.</summary>
-    public static List<Vector2> SquadCentres(
-        Formation formation, IReadOnlyList<int> squadSizes, Vector2 centre, float facing)
-    {
-        var total = -Values.SquadGap;
-        foreach (var size in squadSizes) total += Width(formation, size) + Values.SquadGap;
-
-        var centres = new List<Vector2>(squadSizes.Count);
-        var edge = -total / 2;
-        foreach (var size in squadSizes)
-        {
-            var width = Width(formation, size);
-            centres.Add(centre + Right(facing) * (edge + width / 2));
-            edge += width + Values.SquadGap;
-        }
-        return centres;
-    }
-
     /// <summary>Squads look the way they came. The fallback counts when they are already there.</summary>
     public static float TravelFacing(IReadOnlyCollection<SquadPlace> squads, Vector2 target, float fallback)
     {
@@ -70,13 +52,25 @@ public static class Formations
         return travel.LengthSquared() > 1 ? Facing(travel) : fallback;
     }
 
-    /// <summary>Where each of several squads ends up when they share one order.</summary>
-    public static List<SquadPlace> Spread(Formation formation, IEnumerable<SquadPlace> squads, Vector2 target, float facing)
+    /// <summary>
+    /// Where each of several squads ends up when they share one order: side by side in the order from left to
+    /// right that they have now. Without a formation each squad takes its own.
+    /// </summary>
+    public static List<SquadPlace> Spread(Formation? formation, IEnumerable<SquadPlace> squads, Vector2 target, float facing)
     {
         var right = Right(facing);
-        var ordered = squads.OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id).ToList();
-        var centres = SquadCentres(formation, [.. ordered.Select(squad => squad.Size)], target, facing);
-        return [.. ordered.Zip(centres, (squad, centre) => squad with { Centre = centre })];
+        var ordered = squads.Select(squad => squad with { Formation = formation ?? squad.Formation })
+            .OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id).ToList();
+        var edge = -(ordered.Sum(WidthOf) + (ordered.Count - 1) * Values.SquadGap) / 2;
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var width = WidthOf(ordered[i]);
+            ordered[i] = ordered[i] with { Centre = target + right * (edge + width / 2) };
+            edge += width + Values.SquadGap;
+        }
+        return ordered;
+
+        static float WidthOf(SquadPlace squad) => Width(squad.Formation, squad.Size);
     }
 
     private static float Width(Formation formation, int size) =>

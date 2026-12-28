@@ -69,7 +69,6 @@ public partial class Guide(
             Yaw = looks.Yaw,
             IsDragging = Input.IsMouseButtonPressed(MouseButton.Middle),
             Selected = [.. army.Selected],
-            Formation = hud.Formation,
             Groups = input.Groups.ToDictionary(),
             IsCardOpen = hud.OrderCard.IsOpen,
             IsMap = views.IsMap,

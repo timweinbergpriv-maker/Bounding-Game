@@ -46,8 +46,8 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private Condition Condition => self.Condition;
     private Order? Order => self.Squad.Order;
-    private Freedom Freedom => Order?.Freedom ?? Freedom.Normal;
-    private FireRule FireRule => Order?.FireRule ?? FireRule.Free;
+    private Freedom Freedom => Order?.Freedom ?? self.Squad.Conduct.Freedom;
+    private FireRule FireRule => Order?.FireRule ?? self.Squad.Conduct.FireRule;
 
     /// <summary>The machine gun is there to fire. Everything else comes second for its gunner.</summary>
     private bool IsGunner => self.Weapon.Type == WeaponType.MachineGun;
@@ -145,7 +145,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway) return;
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
         if (self.Squad.Tactics.AdvanceOf(self) is not { } advance) return;
-        var approach = Order?.Approach ?? Approach.Careful;
+        var approach = Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself.
         if (!advance.IsExact && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)

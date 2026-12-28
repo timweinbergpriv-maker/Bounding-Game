@@ -159,6 +159,19 @@ public class TargetOrderTests
     }
 
     [Fact]
+    public void What_an_attack_leaves_open_goes_the_squads_own_way()
+    {
+        var simulation = new Simulation(new GameMap(200, 100), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
+        simulation.Submit(0, new ConductCommand([squad.Id], Formation.Column, Approach.Stealthy, Freedom.Tight, FireRule.Hold));
+        simulation.Submit(0, new AttackCommand([squad.Id], new Order(new(150, 50), null, null, Approach.Fast, null, null)));
+        Run(simulation, 1);
+        Assert.Equal((Formation.Column, Approach.Fast, Freedom.Tight, FireRule.Hold),
+            (squad.Order!.Formation, squad.Order.Approach, squad.Order.Freedom, squad.Order.FireRule));
+        Assert.Equal(Formation.Column, squad.Formation);
+    }
+
+    [Fact]
     public void An_attack_survives_the_way_over_the_network_and_into_a_replay()
     {
         var command = new AttackCommand([3], new Order(new(12, 34)));

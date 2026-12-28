@@ -60,7 +60,7 @@ public sealed class Stage
 
     /// <summary>Whether the player has sent the squad somewhere since the step began, in the wanted way.</summary>
     public bool HasSent(string squad, Func<Order, bool>? isMeant = null) =>
-        Heard<MoveCommand>().Any(command => command.SquadIds.Contains(_names[squad]) && (isMeant is null || isMeant(command.Order)));
+        Heard<MoveCommand>().Any(command => command.SquadIds.Contains(_names[squad]) && (isMeant is null || isMeant(command.Order.FilledWith(this[squad].Conduct))));
 
     /// <summary>Whether a squad has been told to go to this place or right beside it.</summary>
     public bool HasSentTo(string squad, Vector2 place, Func<Order, bool>? isMeant = null) =>
