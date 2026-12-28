@@ -8,6 +8,7 @@ public enum Tool : byte
     None,
     Spade,
     Sandbag,
+    Hammer,
 }
 
 /// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
@@ -312,6 +313,46 @@ public readonly record struct BodyPose
             ToolTurn = spade,
             RightHandFree = new(spadeAt + inChest * new Vector3(-0.05f, 0.04f, -0.02f), inChest * new Vector3(0.8f, -0.3f, 0.5f), inChest * new Vector3(0, 0.4f, 1)),
             LeftHandFree = new(spadeAt + inChest * new Vector3(0.06f, -0.03f, 0.34f), inChest * new Vector3(-0.8f, 0.4f, 0.4f), inChest * new Vector3(0, 0.3f, 1)),
+        };
+    }
+
+    /// <summary>One moment of hammering at a wall in front of him, the weapon on his back.</summary>
+    public static BodyPose Hammering(float phase, bool isKneeling)
+    {
+        phase = Mathf.PosMod(phase, 1);
+        // Slowly up, quickly down, and a short rest on the nail.
+        var raised = phase < 0.55f ? Mathf.SmoothStep(0, 0.55f, phase) : 1 - Mathf.Pow(Mathf.Clamp((phase - 0.55f) / 0.17f, 0, 1), 2);
+        var chest = Turned(isKneeling ? 16 : 10, 14 - 20 * raised);
+        var wrist = new Vector3(-0.15f, 0.02f + 0.27f * raised, 0.42f - 0.24f * raised);
+        var hammer = Turned(-12 - 96 * raised, 6);
+        var inChest = chest.Inverse() * hammer;
+        var stance = isKneeling ? KneelingAim : Ready;
+        return stance with
+        {
+            Chest = chest,
+            Head = Turned(isKneeling ? 10 : 4),
+            WeaponAt = Treating.WeaponAt,
+            Weapon = chest * Treating.Chest.Inverse() * Treating.Weapon,
+            Tool = Tool.Hammer,
+            ToolAt = wrist + inChest * new Vector3(0.045f, -0.06f, 0.04f),
+            ToolTurn = hammer,
+            RightHandFree = new(wrist, inChest * new Vector3(0.5f, -0.75f, 0.45f), inChest * new Vector3(0, 0.3f, 1)),
+            LeftHandFree = new(new(0.13f, 0.02f, 0.44f), new(-0.35f, 0.5f, 0.8f), new(-0.8f, 0.5f, 0)),
+            RightElbow = new(-0.9f, -0.4f, -0.3f),
+        };
+    }
+
+    /// <summary>Waiting beside a door, close to the wall, the muzzle up so that it is out of the way of the others.</summary>
+    public static BodyPose AtDoor(bool isKneeling)
+    {
+        var stance = isKneeling ? KneelingAim : Ready;
+        return stance with
+        {
+            HipsAt = stance.HipsAt - new Vector3(0, isKneeling ? 0 : 0.05f, 0),
+            Chest = Turned(8, -14),
+            Head = Turned(6, 12),
+            WeaponAt = new(-0.08f, -0.1f, 0.24f),
+            Weapon = Turned(-58, 16, -8),
         };
     }
 
