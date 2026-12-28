@@ -73,11 +73,13 @@ internal enum WireEventKind : byte
     Casualty,
     Call,
     Radio,
+    News,
 }
 
 /// <summary>
 /// Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a
-/// casualty, Text the number of what was called or reported.
+/// casualty, Text the number of what was called or reported. News carries the player as Soldier,
+/// what happened as Detail and where as FromX and FromY.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
@@ -85,7 +87,8 @@ internal readonly record struct WireEvent(
 
 /// <summary>Soldiers, squads and missions are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
-    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireMission[] Missions);
+    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireMission[] Missions,
+    WireOperation? Operation = null);
 
 /// <summary>
 /// Texts such as "Geht in Deckung" travel once, after that only their number does. The host
@@ -136,7 +139,8 @@ internal static class WireForm
     private const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
-    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent)];
+    public static readonly Type[] KnownEvents =
+        [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent)];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
     {
@@ -178,7 +182,7 @@ internal static class WireForm
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(missions, mission => mission.Id)) Array.Sort(missions, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, missions);
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, missions, WireOperation.ToWire(snapshot.Operation));
     }
 
     /// <summary>Adds the events of the snapshot to the list. Texts that are new get their number here.</summary>
@@ -200,6 +204,10 @@ internal static class WireForm
                     break;
                 case RadioEvent report:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text)));
+                    break;
+                case NewsEvent news:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.News, news.Player, (byte)news.News, false,
+                        Shot(news.Place.X), Shot(news.Place.Y), 0, 0, 0, 0));
                     break;
             }
         }
@@ -245,7 +253,10 @@ internal static class WireForm
             missions[i] = new MissionState(mission.Id, Known<MissionKind>(mission.Kind), ToRoute(mission.Points), mission.Radius / PlaceSteps,
                 (short)mission.Facing / AngleSteps, texts.TextOf(mission.Status), tasks);
         }
-        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))]);
+        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
+        {
+            Operation = wire.Operation?.ToState(),
+        };
     }
 
     /// <summary>True when every text of the snapshot and of its events has arrived.</summary>
@@ -328,6 +339,7 @@ internal static class WireForm
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
+        WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
 
@@ -349,7 +361,7 @@ internal static class WireForm
         return true;
     }
 
-    private static T Known<T>(byte value) where T : struct, Enum =>
+    public static T Known<T>(byte value) where T : struct, Enum =>
         value < EnumSize<T>.Count ? EnumSize<T>.Values[value] : throw new WireException($"{typeof(T).Name} has no value {value}.");
 
     /// <summary>The enums of the simulation count up from 0 without gaps.</summary>

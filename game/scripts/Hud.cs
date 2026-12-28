@@ -7,7 +7,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Flat overlay in white on darkened edges: squads, situation, map and the men of the selection.</summary>
-public partial class Hud(IGameSession session, ArmyView army, BattleViews views) : CanvasLayer
+public partial class Hud(IGameSession session, ArmyView army, Situation situation, BattleViews views) : CanvasLayer
 {
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
@@ -25,9 +25,9 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
-    private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
-    private readonly HBoxContainer _missions = new();
-    private readonly Dictionary<MissionKind, ChoiceEntry> _missionEntries = [];
+    private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
+    private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
@@ -61,11 +61,11 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
             _squadList.AddChild(entry);
         }
 
-        var situation = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        situation.AddThemeConstantOverride("separation", 26);
-        situation.AddChild(_time);
-        situation.AddChild(_strength);
-        Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        var numbers = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        numbers.AddThemeConstantOverride("separation", 26);
+        numbers.AddChild(_time);
+        numbers.AddChild(_strength);
+        Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(_pausedTitle);
@@ -74,10 +74,16 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        Add(new MiniMap(session, army, views) { CustomMinimumSize = new Vector2(184, 184) },
+        Add(new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
-        Add(new ViewSlider(views), Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
+        view.Pressed += () => views.Switch(!views.IsMap);
+        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("separation", 28);
+        buttons.AddChild(_plans);
+        buttons.AddChild(view);
+        Add(buttons, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -92,25 +98,17 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
 
-        MenuStyle.MakePlain(_plans, 16, MenuStyle.Light, MenuStyle.FaintLight, marginBelow: 6, marginAbove: 6);
-        _plans.AddThemeConstantOverride("outline_size", 5);
-        _plans.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
-        Add(_plans, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
-        _plans.OffsetLeft = _plans.OffsetRight = -(Margin + ViewSlider.Width + 24);
-
-        _missions.AddThemeConstantOverride("separation", 22);
+        _missions.AddThemeConstantOverride("separation", 28);
         _missions.AddChild(MenuStyle.BattleText("Auftrag:", 16, MenuStyle.FaintLight));
         foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
         {
-            var entry = new ChoiceEntry(MissionPlans.NameOf(kind), 16, () => MissionPicked?.Invoke(kind), isLight: true).Explain(shortcut);
-            entry.FocusMode = Control.FocusModeEnum.None;
-            entry.AddThemeConstantOverride("outline_size", 5);
-            entry.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
-            _missionEntries[kind] = entry;
-            _missions.AddChild(entry);
+            var button = new KeyButton(shortcut, [MissionPlans.NameOf(kind)]);
+            button.Pressed += () => MissionPicked?.Invoke(kind);
+            _missionButtons[kind] = button;
+            _missions.AddChild(button);
         }
+        // One row above the buttons for the plans and the view.
         Add(_missions, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
-        _missions.OffsetLeft = _missions.OffsetRight = -(Margin + ViewSlider.Width + 24);
         _missions.OffsetTop = _missions.OffsetBottom = -(Margin + 38);
 
         var line = new Color(MenuStyle.Light, 0.9f);
@@ -141,8 +139,7 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
     /// <summary>Underlines the kind of mission that is being drawn.</summary>
     public void ShowMission(MissionKind? drawn)
     {
-        foreach (var (kind, entry) in _missionEntries)
-            if (entry.Chosen != (kind == drawn)) entry.Chosen = kind == drawn;
+        foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;
     }
 
     public void ShowBox(Rect2? box)

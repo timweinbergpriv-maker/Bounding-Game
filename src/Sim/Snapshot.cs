@@ -60,4 +60,8 @@ public readonly record struct SmokeState(Vector3 Centre, float Radius, float Str
 /// </summary>
 public sealed record Snapshot(
     int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, MissionState[] Missions,
-    SimEvent[] Events);
+    SimEvent[] Events)
+{
+    /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
+    public OperationState? Operation { get; init; }
+}

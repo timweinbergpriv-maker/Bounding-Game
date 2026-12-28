@@ -26,21 +26,24 @@ SHOUTS = {
     "bergen": ["ich_hole_ihn", "uebernehme_das_mg", None, None],
     "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", None, None],
     "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", None, "zweiter_halbtrupp_umgeht"],
+    "front": ["front_nach_rechts", "front_nach_links", "kehrt"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.
 VOICE_RATE = 32000
 LOUDNESS = -12
 PAUSE = 0.3
+# After "Kehrt" the speakers wait longer than that, although the shout goes on.
+LONGER_PAUSES = {"front": 0.5}
 
 
-def split(sound):
+def split(sound, pause=PAUSE):
     """The pieces between the pauses. Whatever is 32 dB below the loudest moment counts as silence."""
     width = samples(0.02)
     frames = sound[:len(sound) // width * width].reshape(-1, width)
     power = np.sqrt((frames ** 2).mean(axis=1))
     loud = np.flatnonzero(power > power.max() * gain(-32))
-    ends = np.flatnonzero(np.diff(loud) * 0.02 > PAUSE)
+    ends = np.flatnonzero(np.diff(loud) * 0.02 > pause)
     firsts, lasts = loud[np.r_[0, ends + 1]], loud[np.r_[ends, len(loud) - 1]]
     return [sound[max(0, first * width - samples(0.02)):(last + 4) * width] for first, last in zip(firsts, lasts)]
 
@@ -61,7 +64,7 @@ def build(speaker):
         for original in sorted(speaker.glob(f"{group}_*.mp3")):
             sound, rate = soundfile.read(original, always_2d=True)
             step = np.gcd(rate, RATE)
-            pieces = split(resample_poly(mono(sound), RATE // step, rate // step))
+            pieces = split(resample_poly(mono(sound), RATE // step, rate // step), LONGER_PAUSES.get(group, PAUSE))
             if len(pieces) != len(names):
                 raise SystemExit(f"{original}: {len(pieces)} Rufe gefunden, {len(names)} erwartet")
             for name, piece in zip(names, pieces):

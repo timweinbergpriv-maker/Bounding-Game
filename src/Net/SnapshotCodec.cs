@@ -81,6 +81,7 @@ internal static class SnapshotCodec
 
         // Missions change when the player marks something or their state turns, which is rare.
         WriteChanges(writer, snapshot.Missions, baseline?.Missions ?? [], mission => mission.Id, WriteMission);
+        WireOperation.Write(writer, snapshot.Operation, baseline?.Operation);
 
         writer.UInt(events.Count);
         foreach (var simEvent in events)
@@ -94,6 +95,11 @@ internal static class SnapshotCodec
                 continue;
             }
             writer.Byte(simEvent.Detail);
+            if (simEvent.Kind == WireEventKind.News)
+            {
+                writer.Fixed16((ushort)simEvent.FromX);
+                writer.Fixed16((ushort)simEvent.FromY);
+            }
             if (simEvent.Kind != WireEventKind.Shot) continue;
             writer.Flag(simEvent.Hit);
             writer.Fixed16((ushort)simEvent.FromX);
@@ -139,6 +145,7 @@ internal static class SnapshotCodec
         }
 
         var missions = ReadChanges(ref reader, baseline?.Missions ?? [], MostMissions, mission => mission.Id, ReadMission);
+        var operation = WireOperation.Read(ref reader, baseline?.Operation);
 
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)
@@ -158,11 +165,13 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
+                WireEventKind.News => new WireEvent(tick - age, kind, soldier, detail, false,
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0, 0),
                 _ => throw new WireException($"Unknown event {(byte)kind}."),
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, missions);
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, missions, operation);
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

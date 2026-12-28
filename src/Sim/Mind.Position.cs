@@ -1,0 +1,127 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>Changing position: a man who knows where the enemy is but cannot fire there looks for a place from which he can.</summary>
+internal sealed partial class Mind
+{
+    private const float SecondsOfPatience = 3;
+    private const float SecondsBetweenPositionSearches = 3;
+    private const float OpenPositionRadius = 8;
+    private const int OpenDirections = 8;
+
+    private int _blindSince = -1;
+    private int _nextPositionSearch;
+
+    /// <summary>Runs after <see cref="ConsiderFire"/>, which has found out whether he has a target.</summary>
+    private void ConsiderFieldOfFire()
+    {
+        // Whoever waits for his bound while others move is there to cover them, and needs a field of fire for it.
+        var isWaiting = self.OrderedPlace is null || self.Squad.Tactics.AdvanceOf(self) is null;
+        var isFree = isWaiting && self.Duty is null && Freedom != Freedom.Tight && FireRule != FireRule.Hold;
+        var isAble = Condition is { Pressure: < Pressure.Pinned, Wound: < Wound.Severe, Spirit: not Spirit.Broken }
+            && self.Weapon.Rounds + self.Weapon.SpareMagazines > 0;
+        if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || BlockedTarget() is not { } target)
+        {
+            _blindSince = -1;
+            return;
+        }
+        // A moment of patience: the enemy may show himself again, or a comrade may step out of the line.
+        if (_blindSince < 0) _blindSince = world.Tick;
+        if (world.Tick - _blindSince < World.Ticks(SecondsOfPatience) || world.Tick < _nextPositionSearch) return;
+        _nextPositionSearch = world.Tick + World.Ticks(SecondsBetweenPositionSearches);
+        if (FindFiringPosition(target) is not { } place) return;
+
+        Offer(ActionKind.TakeCover, 0.5f, () =>
+        {
+            _blindSince = -1;
+            world.Places.Reserve(self, place);
+            return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
+                Formations.Facing(target.Position - place), "Wechselt die Stellung");
+        });
+    }
+
+    /// <summary>The most urgent enemy whose place he knows well, if he can fire at none of them from here.</summary>
+    private Contact? BlockedTarget()
+    {
+        Contact? target = null;
+        var most = 0f;
+        foreach (var contact in self.Knowledge.Contacts)
+        {
+            if (contact.Uncertainty > UncertainContactLimit) continue;
+            if (!contact.IsVisible && (world.Tick - contact.Tick) * Simulation.TickSeconds > SuppressSeconds) continue;
+            if (Vector2.Distance(contact.Position, self.Position) >= self.Weapon.Values.Range) continue;
+            if (world.Combat.FiringHeight(self, contact.Position, 1) is not null) return null;
+            var urgency = Urgency(contact, self.Position);
+            if (urgency <= most) continue;
+            (target, most) = (contact, urgency);
+        }
+        return target;
+    }
+
+    /// <summary>
+    /// The best place nearby from which a bullet reaches the enemy: behind cover, or, for a man
+    /// who is not under fire, a few steps into the open.
+    /// </summary>
+    private Vector2? FindFiringPosition(Contact target)
+    {
+        var radius = Rules.CoverRadius[Freedom];
+        if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
+
+        var here = world.Map.CellOf(self.Position);
+        var covered = new List<(float Distance, int Cell)>();
+        int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
+        for (var z = cz - reach; z <= cz + reach; z++)
+        {
+            for (var x = cx - reach; x <= cx + reach; x++)
+            {
+                if (!world.Map.Contains(x, z)) continue;
+                var cell = world.Map.Index(x, z);
+                var distance = Vector2.Distance(world.Map.Centre(cell), self.Position);
+                if (distance > radius || distance < 1.5f || ProtectionAt(world.Map.Centre(cell), target) < 50) continue;
+                if (IsOpenTo(cell, here)) covered.Add((distance, cell));
+            }
+        }
+        var candidates = covered.Order().Take(CoverCandidates).ToList();
+
+        // Without fire on him he may also step into the open: a few places around him stand for all of them.
+        if (Condition.Pressure == Pressure.Calm)
+        {
+            for (var step = 0; step < OpenDirections; step++)
+            {
+                foreach (var distance in (ReadOnlySpan<float>)[OpenPositionRadius / 2, OpenPositionRadius])
+                {
+                    var place = self.Position + Formations.Direction(step * MathF.Tau / OpenDirections) * distance;
+                    if (!world.Map.Contains((int)place.X, (int)place.Y)) continue;
+                    var cell = world.Map.CellOf(place);
+                    if (IsOpenTo(cell, here)) candidates.Add((distance, cell));
+                }
+            }
+        }
+
+        var threats = self.Knowledge.Contacts.Where(c => c.Uncertainty <= UncertainContactLimit).ToList();
+        Vector2? choice = null;
+        var best = float.MinValue;
+        foreach (var (distance, cell) in candidates)
+        {
+            var place = world.Map.Centre(cell);
+            var points = Rate(place, distance, radius, target, threats);
+            if (points <= best || !CanFireFrom(place, target)) continue;
+            (choice, best) = (place, points);
+        }
+        return choice;
+    }
+
+    private bool IsOpenTo(int cell, int here) =>
+        world.Places.CanStandAt(cell % world.Map.Width, cell / world.Map.Width)
+        && world.Places.IsFreeFor(cell, self) && world.Map.AreConnected(here, cell);
+
+    private bool CanFireFrom(Vector2 place, Contact target)
+    {
+        var aim = new Vector3(target.Position.X, world.Map.HeightAt(target.Position) + 1, target.Position.Y);
+        var ground = world.Map.HeightAt(place);
+        foreach (var height in Balance.Default.Postures.EyeHeights)
+            if (Trace.Reach(world.Map, new Vector3(place.X, ground + height, place.Y), aim, () => true) > 0.97f) return true;
+        return false;
+    }
+}

@@ -6,7 +6,7 @@ namespace Bounding.Sim;
 /// Decides what a soldier does next: every possible action gets points, the best one wins.
 /// It reads only what the soldier knows, never the true state of the enemy.
 /// </summary>
-internal sealed class Mind(World world, Soldier self)
+internal sealed partial class Mind(World world, Soldier self)
 {
     /// <summary>Everyone decides four times a second, a fifth of all soldiers per tick.</summary>
     private const int ThinkInterval = 5;
@@ -17,8 +17,10 @@ internal sealed class Mind(World world, Soldier self)
     private const float SecondsBetweenSearches = 1.5f;
     private const float FallBackDistance = 35;
 
-    /// <summary>Nobody fires blindly at a place this close to his own side.</summary>
+    /// <summary>Nobody fires blindly at a place this close to his own side. Less at short range, where the shots lie closer together.</summary>
     private const float OwnMenClearance = 12;
+    private const float LeastOwnMenClearance = 4;
+    private const float ClearancePerMetre = 0.15f;
 
     /// <summary>Whoever is up is easy to hit and coming closer, so he is the first target.</summary>
     private const float UprightHeight = 1.3f;
@@ -78,6 +80,7 @@ internal sealed class Mind(World world, Soldier self)
         ConsiderCover(threat);
         ConsiderSelfAid();
         ConsiderFire();
+        ConsiderFieldOfFire();
         ConsiderReload(threat);
         ConsiderWatching(threat);
         Choose(onlyToFight: isBusy);
@@ -328,10 +331,11 @@ internal sealed class Mind(World world, Soldier self)
 
     private bool IsNearOwnMen(Vector2 place)
     {
+        var clearance = MathF.Min(OwnMenClearance, LeastOwnMenClearance + ClearancePerMetre * Vector2.Distance(place, self.Position));
         foreach (var other in world.Soldiers)
         {
             if (other == self || other.Squad.Player != self.Squad.Player || !other.Condition.IsAlive) continue;
-            if (Vector2.Distance(other.Position, place) < OwnMenClearance) return true;
+            if (Vector2.Distance(other.Position, place) < clearance) return true;
         }
         return false;
     }

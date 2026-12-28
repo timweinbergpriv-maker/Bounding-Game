@@ -39,10 +39,12 @@ internal sealed class Tactics(World world, Squad squad)
     private const float SecondsOfSameHit = 15;
     private const float SecondsBetweenDistress = 45;
     private const int ThreatsPlannedFor = 4;
+    private const float NearlyThereMetres = 12;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
 
     private readonly Casualties _casualties = new(world, squad);
+    private readonly Front _front = new(world, squad);
     private readonly HashSet<int> _doneThisTurn = [];
     private List<Soldier> _movers = [];
     private List<List<Soldier>> _groups = [];
@@ -165,7 +167,7 @@ internal sealed class Tactics(World world, Squad squad)
         switch (Drill)
         {
             case Drill.March:
-                return new Advance("Rückt vor");
+                return new Advance(_front.IsTurning ? "Wendet die Front zum Gegner" : "Rückt vor");
             case Drill.Flank when HasLeader && world.Tick >= _goFrom && _movers.Contains(soldier):
                 return new Advance("Umgeht den Gegner", Route: _route);
             case Drill.Bounding or Drill.Assault or Drill.BreakAway when HasLeader && _groups.Count > 0:
@@ -358,7 +360,10 @@ internal sealed class Tactics(World world, Squad squad)
             if (Drill != Drill.March) Enter(Drill.Regroup);
             return;
         }
-        var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
+        // Holding a place, the squad turns to an enemy at its side. That is no attack to plan.
+        var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && fit.TrueForAll(IsNearlyThere);
+        if (isHolding && _front.Turn(threats, Freedom)) Enter(Drill.March);
+        var isOnTheWay = squad.HasDestination && !_hasGivenUp && !_front.IsTurning && fit.Any(HasWayToGo);
         // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights
         // its way forward like any other, unless it was told to do exactly as ordered.
         var runsOn = squad.Order?.Approach == Approach.Fast && (Freedom == Freedom.Tight || !squad.IsUnderFire(ContactSeconds));
@@ -683,6 +688,10 @@ internal sealed class Tactics(World world, Squad squad)
 
     /// <summary>Whoever is badly wounded stays where he is and is not waited for.</summary>
     private static bool IsAble(Soldier man) => man.Condition.Wound < Wound.Severe;
+
+    /// <summary>At his place or a few steps from it: the squad no longer advances, it holds.</summary>
+    private static bool IsNearlyThere(Soldier man) =>
+        !IsAble(man) || man.OrderedPlace is not { } place || Vector2.Distance(man.Position, place) < NearlyThereMetres;
 
     private static bool HasWayToGo(Soldier man) => IsAble(man) && man.OrderedPlace is not null;
     private static bool CanBound(Soldier man) => HasWayToGo(man) && man.Condition.Pressure < Pressure.Pinned;

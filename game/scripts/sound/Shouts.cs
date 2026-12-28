@@ -26,6 +26,9 @@ public static class Shouts
         ["Abbrechen, zurück!"] = "abbrechen_zurueck",
         ["Reißt euch zusammen!"] = "reisst_euch_zusammen",
         ["Ich übernehme den Trupp!"] = "ich_uebernehme_den_trupp",
+        ["Front nach rechts!"] = "front_nach_rechts",
+        ["Front nach links!"] = "front_nach_links",
+        ["Kehrt, Front zum Feind!"] = "kehrt",
         ["Zweiter Halbtrupp umgeht!"] = "zweiter_halbtrupp_umgeht",
     };
 

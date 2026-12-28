@@ -67,7 +67,8 @@ public class SecurityTests
 
         Assert.All(logs, log => Assert.True(log.FirstKnown[0] >= 0));
         var metres = logs.Average(log => log.KnownAtMetres[0]);
-        var unaware = logs.Sum(l => l.Unaware[0]) / logs.Sum(l => l.NearEnemy[0]);
+        // Where the enemy never got close in plain view, there was nothing to miss.
+        var unaware = logs.Sum(l => l.Unaware[0]) / MathF.Max(1, logs.Sum(l => l.NearEnemy[0]));
         Assert.True(metres > 20, $"They were noticed at {metres:0} m on average.");
         Assert.True(unaware < 0.1f, $"With an enemy close by in plain view, the men knew nothing of him for {unaware:P0} of the time.");
     }
