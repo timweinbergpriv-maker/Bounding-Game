@@ -65,8 +65,8 @@ public partial class TutorialTests
                 case "move" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
                 case "facing": Send(Tutorial.Alfa, new Order(new(60, 60), 1)); break;
                 case "formation":
-                    View = View with { Formation = Formation.Line };
-                    Send(Tutorial.Alfa, new Order(new(60, 60), Formation: Formation.Line));
+                    Session.Send(new ConductCommand([Stage[Tutorial.Alfa].Id], Formation: Formation.Line));
+                    Send(Tutorial.Alfa, new Order(new(60, 60), Formation: null));
                     break;
                 case "fast": Send(Tutorial.Bravo, new Order(mark!.Value, Approach: Approach.Fast)); break;
                 case "stop": Session.Send(new StopCommand([Stage[Tutorial.Bravo].Id])); break;
@@ -78,7 +78,11 @@ public partial class TutorialTests
                     View = View with { IsCardOpen = false };
                     Send(Tutorial.Alfa, new Order(mark!.Value, Approach: Approach.Stealthy));
                     break;
-                case "fire": Send(Tutorial.Bravo, new Order(new(50, 90), FireRule: FireRule.Hold)); break;
+                case "fire":
+                    Session.Send(new ConductCommand([Stage[Tutorial.Bravo].Id], FireRule: FireRule.Hold));
+                    Send(Tutorial.Bravo, new Order(new(50, 90), FireRule: null));
+                    break;
+                case "keep": Session.Send(new ConductCommand([Stage[Tutorial.Bravo].Id], FireRule: FireRule.Free)); break;
                 case "deeds" when turn == 1: Send(Tutorial.Alfa, new Order(PracticeGround.Wall, Approach: Approach.Fast)); break;
                 case "deeds" when Run.Goals[0] == GoalState.Met: Do(Tutorial.Alfa, Deed.Smoke, mark!.Value); break;
                 case "hold": View = View with { IsHeld = true }; break;

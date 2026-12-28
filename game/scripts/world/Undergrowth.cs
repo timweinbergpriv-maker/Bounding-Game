@@ -115,6 +115,6 @@ public partial class Undergrowth(GameMap map) : Node3D
             return new Transform3D(basis, new Vector3(px, map.HeightAt(new(px, pz)) - 0.02f, pz));
         }
 
-        bool IsBarrier(int x, int z) => map.Contains(x, z) && map[x, z] is Terrain.LowWall or Terrain.Hedge or Terrain.Building;
+        bool IsBarrier(int x, int z) => map.Contains(x, z) && map[x, z] is Terrain.LowWall or Terrain.Hedge or Terrain.Building or Terrain.Window or Terrain.Door;
     }
 }

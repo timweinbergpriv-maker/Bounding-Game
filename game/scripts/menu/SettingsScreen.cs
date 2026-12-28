@@ -29,7 +29,7 @@ public partial class SettingsScreen(Action close) : Control
         _tabs.AddThemeConstantOverride("separation", 8);
         AddChild(_tabs);
         AddTab("Spiel", "Kamera, Pause und Schriftgröße.", () => ShowSettings(GameSettings.Play), GameSettings.Play);
-        AddTab("Befehle", "Was gilt, wenn du mit einem einfachen Rechtsklick vorrücken lässt.", () => ShowSettings(GameSettings.Orders), GameSettings.Orders);
+        AddTab("Befehle", "Damit gehen deine Trupps ins Gefecht. Dort kannst du es für jeden Trupp auf der Befehlskarte ändern.", () => ShowSettings(GameSettings.Orders), GameSettings.Orders);
         AddTab("Grafik", "Anzeige und Bildqualität.", () => ShowSettings(GameSettings.Graphics), GameSettings.Graphics);
         AddTab("Ton", "Lautstärken und Funk.", ShowVolumes, [.. GameSettings.Sound, .. GameSettings.Radio]);
         AddTab("Steuerung", "Alle Tasten ansehen und ändern.", ShowControls, null);

@@ -15,6 +15,10 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     private static readonly Color[] PlasterColors = [new("d8cfba"), new("d3c8ae"), new("cbbfa6")];
 
     private readonly Random _random = new(21);
+    private readonly List<(Building Building, HouseModel Model)> _houses = [];
+
+    /// <summary>The houses that can be entered, with what is drawn for them.</summary>
+    public IReadOnlyList<(Building Building, HouseModel Model)> Houses => _houses;
 
     public override void _Ready()
     {
@@ -48,11 +52,30 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             ? middle.Z < map.Depth / 2f ? 0 : Mathf.Pi
             : middle.X < map.Width / 2f ? Mathf.Pi / 2 : -Mathf.Pi / 2;
         var turn = new Basis(Vector3.Up, yaw);
-        middle.Y = Ground(middle + turn * new Vector3(0, 0, span / 2 + 0.5f)) + 0.05f;
+        // A house that can be entered stands on level ground, and its floor lies where the men stand.
+        middle.Y = building.IsEnterable ? Ground(middle) - 0.03f : Ground(middle + turn * new Vector3(0, 0, span / 2 + 0.5f)) + 0.05f;
         var place = new Transform3D(turn, middle);
-        AddChild(new HouseModel(length - 0.1f, span - 0.1f, walls, number + 1, PlasterColors[number % PlasterColors.Length],
-            beside => Ground(place * beside) - middle.Y)
-        { Transform = place });
+        var house = new HouseModel(length - 0.1f, span - 0.1f, walls, number + 1, PlasterColors[number % PlasterColors.Length],
+            beside => Ground(place * beside) - middle.Y, building.IsEnterable ? LayoutOf(building, place) : null)
+        { Transform = place };
+        AddChild(house);
+        if (building.IsEnterable) _houses.Add((building, house));
+    }
+
+    /// <summary>Doors, windows and inner walls of the simulation, as the model of the house sees them.</summary>
+    private static HouseModel.Layout LayoutOf(Building building, Transform3D place)
+    {
+        var inwards = place.AffineInverse();
+        Vector3 Local(int x, int z) => inwards * new Vector3(x + 0.5f, place.Origin.Y, z + 0.5f);
+        var holes = new List<HouseModel.Hole>();
+        foreach (var opening in building.Openings)
+        {
+            var isInside = Array.IndexOf(building.InnerWalls, (opening.X, opening.Z)) >= 0;
+            holes.Add(new HouseModel.Hole(Local(opening.X, opening.Z), opening.Kind == OpeningKind.Door, opening.Storey > 0, isInside));
+        }
+        var innerWalls = new List<Vector3>();
+        foreach (var (x, z) in building.InnerWalls) innerWalls.Add(Local(x, z));
+        return new HouseModel.Layout(holes, innerWalls);
     }
 
     private void AddWalls()

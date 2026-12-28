@@ -28,19 +28,37 @@ public enum FireRule : byte
 }
 
 /// <summary>
-/// What a squad is to do. Only the target is mandatory.
+/// What a squad is to do. Only the target is mandatory. What is null goes the way the player has
+/// set it for the squad, see <see cref="Conduct"/>.
 /// </summary>
 public sealed record Order(
     Vector2 Target,
     float? Facing = null,
-    Formation Formation = Formation.Wedge,
-    Approach Approach = Approach.Careful,
-    Freedom Freedom = Freedom.Normal,
-    FireRule FireRule = FireRule.Free)
+    Formation? Formation = Formation.Wedge,
+    Approach? Approach = Approach.Careful,
+    Freedom? Freedom = Freedom.Normal,
+    FireRule? FireRule = FireRule.Free)
 {
+    /// <summary>The order with the squad's own ways wherever it leaves them open.</summary>
+    public Order FilledWith(Conduct conduct) => this with
+    {
+        Formation = Formation ?? conduct.Formation,
+        Approach = Approach ?? conduct.Approach,
+        Freedom = Freedom ?? conduct.Freedom,
+        FireRule = FireRule ?? conduct.FireRule,
+    };
+
     internal bool IsValid =>
         float.IsFinite(Target.X) && float.IsFinite(Target.Y) && float.IsFinite(Facing ?? 0)
-        && Enum.IsDefined(Formation) && Enum.IsDefined(Approach) && Enum.IsDefined(Freedom) && Enum.IsDefined(FireRule);
+        && IsKnown(Formation) && IsKnown(Approach) && IsKnown(Freedom) && IsKnown(FireRule);
+
+    internal static bool IsKnown<T>(T? value) where T : struct, Enum => value is not { } given || Enum.IsDefined(given);
+}
+
+/// <summary>How a squad goes about its orders unless an order says otherwise. The player sets it for each squad.</summary>
+public readonly record struct Conduct(Formation Formation, Approach Approach, Freedom Freedom, FireRule FireRule)
+{
+    public static readonly Conduct Standard = new(Formation.Wedge, Approach.Careful, Freedom.Normal, FireRule.Free);
 }
 
 /// <summary>
@@ -49,11 +67,13 @@ public sealed record Order(
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
+[JsonDerivedType(typeof(ConductCommand), "conduct")]
 [JsonDerivedType(typeof(ActCommand), "act")]
 [JsonDerivedType(typeof(SetMissionCommand), "mission")]
 [JsonDerivedType(typeof(JoinMissionCommand), "join")]
 [JsonDerivedType(typeof(RemoveMissionCommand), "dismiss")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
+[JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
 public abstract record Command(int[] SquadIds);
 
@@ -61,6 +81,19 @@ public abstract record Command(int[] SquadIds);
 public sealed record MoveCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 public sealed record StopCommand(int[] SquadIds) : Command(SquadIds);
+
+/// <summary>
+/// Sets how squads go about this and every later order. What is left out stays as it is. All but the
+/// formation counts at once; a squad takes up another formation with its next order.
+/// </summary>
+public sealed record ConductCommand(
+    int[] SquadIds, Formation? Formation = null, Approach? Approach = null, Freedom? Freedom = null, FireRule? FireRule = null) : Command(SquadIds)
+{
+    public Conduct Change(Conduct conduct) => new(
+        Formation ?? conduct.Formation, Approach ?? conduct.Approach, Freedom ?? conduct.Freedom, FireRule ?? conduct.FireRule);
+
+    internal bool IsValid => Order.IsKnown(Formation) && Order.IsKnown(Approach) && Order.IsKnown(Freedom) && Order.IsKnown(FireRule);
+}
 
 /// <summary>Something a squad does at once, whatever its freedom allows.</summary>
 public enum Deed : byte
@@ -70,15 +103,25 @@ public enum Deed : byte
     Storm,
     Recover,
     BreakAway,
+    Grenade,
 }
 
-/// <summary>Orders a deed. The target matters for suppressing, smoke and storming.</summary>
+/// <summary>Orders a deed. The target matters for suppressing, smoke, storming and grenades.</summary>
 public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
 }
 
 /// <summary>
+/// Has squads dig or build along a line. Holes are spread along it, one for every man; a
+/// trench or a row of sandbags fills it.
+/// </summary>
+public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
+{
+    internal bool IsValid => Enum.IsDefined(Kind)
+        && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
+}
+
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
 /// so that he can change or remove a mission before the simulation has even seen it. The named
 /// squads take part in any case. Beyond them the mission takes on the free squads around by itself.
