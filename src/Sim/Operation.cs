@@ -300,10 +300,9 @@ internal sealed class Operation
 
     private static StructureState Describe(Structure structure, bool isOwn)
     {
-        SquadType? training = isOwn && structure.Orders.TryPeek(out var first) ? first : null;
+        var queue = isOwn ? new SquadQueue([.. structure.Orders]) : default;
         return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
-            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0,
-            structure.HasStood && !structure.IsDone);
+            structure.Raised, structure.Built, queue, isOwn ? structure.Trained : 0, structure.HasStood && !structure.IsDone);
     }
 
     private void Found(Simulation simulation)

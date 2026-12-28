@@ -7,7 +7,11 @@ public static class ManText
 {
     public static string Describe(in SoldierState man)
     {
-        var name = man.Weapon == WeaponType.MachineGun ? "MG-Schütze" : "Schütze";
+        var name = man.Gear switch
+        {
+            GearType.Launcher => "Panzerabwehrschütze",
+            _ => man.Weapon == WeaponType.MachineGun ? "MG-Schütze" : "Schütze",
+        };
         if (man.Wound == Wound.Dead) return $"{name}. Gefallen.";
         if (man.Details is not { } details) return $"{name}. {(man.Wound == Wound.Critical ? "Bewusstlos." : "")}".TrimEnd();
         if (man.Wound == Wound.Critical) return $"{name}. Bewusstlos" + (details.IsBleeding ? " und blutet." : ". Die Blutung ist gestillt, behandeln kann man ihn nur im Sanitätszelt.");
@@ -27,7 +31,13 @@ public static class ManText
             _ => "",
         };
         var doing = details.Doing is null ? "" : $"{details.Doing}. ";
-        return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}.";
+        var gear = man.Gear == GearType.Launcher ? details.GearLeft switch
+        {
+            0 => ", keine Raketen mehr",
+            1 => ", 1 Rakete",
+            _ => $", {details.GearLeft} Raketen",
+        } : "";
+        return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.";
     }
 
     /// <summary>How much a man needs attention, to pick whom to show first.</summary>

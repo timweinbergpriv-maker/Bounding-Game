@@ -54,6 +54,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.MachineGun => "MG-Trupp",
         SquadType.Engineer => "Pioniere",
         SquadType.Medic => "Sanitäter",
+        SquadType.AntiTank => "Panzerabwehr",
         _ => type.ToString(),
     };
 
@@ -184,13 +185,13 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     {
         if (_soldiers.TryGetValue(soldier.Id, out var view))
         {
-            if (view.Weapon == soldier.Weapon) return view;
+            if (view.Weapon == soldier.Weapon && view.Gear == soldier.Gear) return view;
             // He has picked up another weapon, such as the machine gun of a man who is down.
             view.QueueFree();
         }
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
-        view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, _uniforms[side],
+        view = new SoldierView(soldier.Id, type == SquadType.Medic, soldier.Weapon, soldier.Gear, _uniforms[side],
             isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);

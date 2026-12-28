@@ -18,8 +18,19 @@ public static class OperationText
     {
         StructureKind.Base => "Hier kommt dein Nachschub an. Verlierst du ihn, ist die Operation verloren.",
         StructureKind.Barracks => "Aus der Baracke kommen neue Schützentrupps.",
-        StructureKind.Armoury => "Aus der Waffenkammer kommen MG-Trupps.",
+        StructureKind.Armoury => "Aus der Waffenkammer kommen Trupps mit schweren Waffen.",
         _ => "Aus dem Sanitätszelt kommen Sanitäter. Hier werden Bewusstlose behandelt, und hier stehen Tragen, mit denen zwei Mann einen Verwundeten schnell herbringen.",
+    };
+
+    /// <summary>What a squad is good for, said where the player sends for it.</summary>
+    public static string HelpOf(SquadType type) => type switch
+    {
+        SquadType.Rifle => "Greifen an, halten Orte und räumen Häuser.",
+        SquadType.MachineGun => "Hält den Gegner nieder, während andere vorrücken.",
+        SquadType.Engineer => "Bauen Gebäude und Stellungen und reparieren sie.",
+        SquadType.Medic => "Holen Verwundete und versorgen sie.",
+        SquadType.AntiTank => "Schießt mit Raketen auf Häuser und Stellungen, in denen sich der Gegner festgesetzt hat.",
+        _ => "",
     };
 
     public static string NameOf(SiteKind kind) => kind switch
