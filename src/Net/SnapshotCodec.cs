@@ -11,6 +11,7 @@ internal static class SnapshotCodec
     public const int MostSquads = 1024;
     public const int MostSuspicions = 4096;
     public const int MostSmoke = 1024;
+    public const int MostMissions = 256;
     public const int MostEvents = 8192;
     private const int HighestNumber = 1 << 20;
 
@@ -77,6 +78,9 @@ internal static class SnapshotCodec
             }
         }
 
+        // Missions change when the player marks something or their state turns, which is rare.
+        WriteChanges(writer, snapshot.Missions, baseline?.Missions ?? [], mission => mission.Id, WriteMission);
+
         writer.UInt(events.Count);
         foreach (var simEvent in events)
         {
@@ -133,6 +137,8 @@ internal static class SnapshotCodec
             throw new WireException("Smoke as before, but there is no before.");
         }
 
+        var missions = ReadChanges(ref reader, baseline?.Missions ?? [], MostMissions, mission => mission.Id, ReadMission);
+
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)
         {
@@ -155,7 +161,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke);
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, missions);
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)
@@ -369,6 +375,45 @@ internal static class SnapshotCodec
             squad = squad with { Route = new WireRoute(points) };
         }
         return squad;
+    }
+
+    /// <summary>A mission that has changed is written as a whole: it is small and seldom does.</summary>
+    private static void WriteMission(ByteWriter writer, in WireMission now, in WireMission before, bool isNew)
+    {
+        writer.Byte(now.Kind);
+        writer.UInt(now.Points.Points.Length / 2);
+        foreach (var point in now.Points.Points) writer.Fixed16(point);
+        writer.Fixed16(now.Radius);
+        writer.Fixed16(now.Facing);
+        writer.UInt(now.Status);
+        var tasks = now.Tasks.Values;
+        writer.UInt(tasks.Length / WireTasks.ValuesPerTask);
+        for (var i = 0; i < tasks.Length; i += WireTasks.ValuesPerTask)
+        {
+            writer.UInt(tasks[i]);
+            writer.Byte((byte)tasks[i + 1]);
+            writer.Fixed16((ushort)tasks[i + 2]);
+            writer.Fixed16((ushort)tasks[i + 3]);
+        }
+    }
+
+    private static WireMission ReadMission(ref ByteReader reader, int id, in WireMission before)
+    {
+        var kind = reader.Byte();
+        var points = new ushort[2 * reader.UInt(WireRoute.MostPoints)];
+        for (var i = 0; i < points.Length; i++) points[i] = reader.Fixed16();
+        var radius = reader.Fixed16();
+        var facing = reader.Fixed16();
+        var status = reader.UInt(TextTable.Limit);
+        var tasks = new int[WireTasks.ValuesPerTask * reader.UInt(WireTasks.MostTasks)];
+        for (var i = 0; i < tasks.Length; i += WireTasks.ValuesPerTask)
+        {
+            tasks[i] = reader.UInt(HighestNumber);
+            tasks[i + 1] = reader.Byte();
+            tasks[i + 2] = reader.Fixed16();
+            tasks[i + 3] = reader.Fixed16();
+        }
+        return new WireMission(id, kind, new WireRoute(points), radius, facing, status, new WireTasks(tasks));
     }
 
     private static ushort Step(ref ByteReader reader, ushort before)

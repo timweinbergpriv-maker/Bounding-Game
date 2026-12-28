@@ -16,6 +16,7 @@ internal sealed class World
         Combat = new Combat(this);
         Smoke = new Smoke(this);
         Exposure = new Exposure(map);
+        Missions = new Missions(this);
     }
 
     public GameMap Map { get; }
@@ -29,6 +30,7 @@ internal sealed class World
     public Smoke Smoke { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
+    public Missions Missions { get; }
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
 
