@@ -104,7 +104,10 @@ internal sealed class MoveAction(
         if (Vector2.Distance(soldier.Position, _path[_step]) < (isLast ? ArrivalDistance : WaypointDistance)) _step++;
         if (_step == _path.Count)
         {
-            soldier.WantedFacing = finalFacing;
+            // With an enemy known he looks there at once, not first where the order pointed.
+            soldier.WantedFacing = Mind.MostUrgent(soldier.Knowledge.Contacts, soldier.Position) is { } contact
+                ? Formations.Facing(contact.Position - soldier.Position)
+                : finalFacing;
             if (Kind == ActionKind.FollowOrder) soldier.OrderedPlace = null;
             return ActionStatus.Done;
         }

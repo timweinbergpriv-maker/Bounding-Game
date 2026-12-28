@@ -14,7 +14,7 @@ public enum ObstacleMaterial : byte
 }
 
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float PaceSpread, float Acceleration, float TurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
@@ -38,7 +38,7 @@ public sealed record TerrainValues(
 
 /// <summary>Heights in metres. Eye heights are the steps in which a soldier can raise himself to look or shoot.</summary>
 public sealed record PostureValues(
-    float[] EyeHeights, Dictionary<Stance, float> StanceEyeHeights, float Headroom, float BodyRadius,
+    float[] EyeHeights, Dictionary<Stance, float> StanceEyeHeights, float CrouchEyeHeight, float Headroom, float BodyRadius,
     Dictionary<Stance, float> Dispersion);
 
 /// <summary>Dispersion is the standard deviation in thousandths of the distance.</summary>

@@ -134,6 +134,8 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
 {
     private const float ViewDistance = 60;
     private const float SecondsUntilKneeling = 3;
+    private const float SteadyGaze = 2;
+    private const float SteadyAngle = 0.4f;
 
     private int _ticks;
 
@@ -151,7 +153,7 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
 
         // Every second is enough to look for the lowest stance that still sees something.
         if (_ticks++ % Simulation.TicksPerSecond != 0) return ActionStatus.Running;
-        var contact = Mind.MostUrgent(soldier.Knowledge.Contacts, soldier.Position);
+        var contact = Watched(soldier);
         if (contact is not null) soldier.WantedFacing = Formations.Facing(contact.Position - soldier.Position);
         else if (_ticks < SecondsUntilKneeling * Simulation.TicksPerSecond) return ActionStatus.Running;
         // With nothing known of the enemy, a squad at a halt watches all round.
@@ -160,6 +162,8 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         var isThreatened = contact is not null;
         soldier.Stance = isThreatened || soldier.Weapon.Type == WeaponType.MachineGun ? Stance.Prone : Stance.Kneeling;
         soldier.RaisedTo = null;
+        // Between walls nobody lies down to keep watch: squatting below the sill is as safe.
+        if (world.Map.HouseAt(soldier.Position) is not null) soldier.Crouch();
         var direction = Formations.Direction(soldier.WantedFacing);
         var away = contact is null ? ViewDistance : MathF.Min(ViewDistance, Vector2.Distance(contact.Position, soldier.Position));
         var spot = soldier.Position + direction * away;
@@ -172,5 +176,23 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
             break;
         }
         return ActionStatus.Running;
+    }
+
+    /// <summary>
+    /// The contact to keep an eye on. Whoever he looks at already counts double, so that his
+    /// gaze does not jump between enemies who matter about the same.
+    /// </summary>
+    private static Contact? Watched(Soldier soldier)
+    {
+        Contact? best = null;
+        var most = 0f;
+        foreach (var contact in soldier.Knowledge.Contacts)
+        {
+            var turn = MathF.IEEERemainder(Formations.Facing(contact.Position - soldier.Position) - soldier.WantedFacing, MathF.Tau);
+            var urgency = Mind.Urgency(contact, soldier.Position) * (MathF.Abs(turn) <= SteadyAngle ? SteadyGaze : 1);
+            if (best is not null && urgency <= most) continue;
+            (best, most) = (contact, urgency);
+        }
+        return best;
     }
 }

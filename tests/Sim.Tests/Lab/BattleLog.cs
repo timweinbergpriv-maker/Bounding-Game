@@ -56,6 +56,33 @@ internal sealed class BattleLog(Simulation simulation, Action? step = null)
     /// <summary>In a fight with a known enemy, upright and without cover towards him.</summary>
     public float[] Exposed { get; } = new float[2];
 
+    /// <summary>How it looks. Glances: jumps of more than 45 degrees in where a man at rest wants to look.</summary>
+    public float[] Glances { get; } = new float[2];
+
+    /// <summary>Seconds of men at rest, to hold the glances against.</summary>
+    public float[] AtRest { get; } = new float[2];
+
+    /// <summary>Seconds in a house, and of those lying flat without being pinned or badly wounded.</summary>
+    public float[] Indoors { get; } = new float[2];
+
+    public float[] ProneIndoors { get; } = new float[2];
+
+    /// <summary>Seconds on the move, and how often a man turned on his heel within a second.</summary>
+    public float[] Moving { get; } = new float[2];
+
+    public float[] Reversals { get; } = new float[2];
+
+    /// <summary>Squad seconds with a destination, and of those more than 60 m off the way from where the order came to where it leads.</summary>
+    public float[] Ordered { get; } = new float[2];
+
+    public float[] Astray { get; } = new float[2];
+
+    /// <summary>What the squads that had strayed were doing, in seconds.</summary>
+    public Dictionary<string, float> AstrayDrills { get; } = [];
+
+    private readonly Dictionary<int, float> _lastFacing = [];
+    private readonly Dictionary<int, Vector2> _lastVelocity = [];
+
     public int Tick => simulation.Tick;
 
     public float Seconds(int ticks) => ticks * Simulation.TickSeconds;
@@ -84,7 +111,63 @@ internal sealed class BattleLog(Simulation simulation, Action? step = null)
             if (_firstNear[player] >= 0 && float.IsNaN(NearReaction[player]))
                 NearReaction[player] = Seconds(simulation.Tick - _firstNear[player]);
         }
+        WatchLooks();
         if (simulation.Tick % WatchInterval == 0) Watch();
+        if (simulation.Tick % Simulation.TicksPerSecond == 0) WatchWays();
+    }
+
+    private void WatchLooks()
+    {
+        foreach (var soldier in simulation.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious || soldier.Activity != Activity.Idle)
+            {
+                _lastFacing.Remove(soldier.Id);
+                continue;
+            }
+            var player = soldier.Squad.Player;
+            AtRest[player] += Simulation.TickSeconds;
+            if (_lastFacing.TryGetValue(soldier.Id, out var before)
+                && MathF.Abs(MathF.IEEERemainder(soldier.WantedFacing - before, MathF.Tau)) > MathF.PI / 4) Glances[player]++;
+            _lastFacing[soldier.Id] = soldier.WantedFacing;
+        }
+    }
+
+    private void WatchWays()
+    {
+        var world = simulation.World;
+        foreach (var soldier in simulation.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious) continue;
+            var player = soldier.Squad.Player;
+            if (world.Map.HouseAt(soldier.Position) is not null && soldier.Activity == Activity.Idle)
+            {
+                Indoors[player]++;
+                var mustLie = soldier.Condition.Wound >= Wound.Severe || soldier.Condition.Pressure >= Pressure.Pinned;
+                if (soldier.Stance == Stance.Prone && !mustLie) ProneIndoors[player]++;
+            }
+            if (soldier.Velocity.Length() < 0.5f)
+            {
+                _lastVelocity.Remove(soldier.Id);
+                continue;
+            }
+            Moving[player]++;
+            if (_lastVelocity.TryGetValue(soldier.Id, out var before)
+                && Vector2.Dot(Vector2.Normalize(before), Vector2.Normalize(soldier.Velocity)) < -0.5f) Reversals[player]++;
+            _lastVelocity[soldier.Id] = soldier.Velocity;
+        }
+        foreach (var squad in simulation.Squads)
+        {
+            if (!squad.HasDestination || !squad.Fit.Any()) continue;
+            Ordered[squad.Player]++;
+            Vector2 start = squad.Start, way = squad.OrderCentre - start;
+            var along = way.LengthSquared() < 1 ? 0 : Math.Clamp(Vector2.Dot(squad.Centre - start, way) / way.LengthSquared(), 0, 1);
+            if (Vector2.Distance(squad.Centre, start + way * along) <= 60) continue;
+            Astray[squad.Player]++;
+            if (squad.Player != 0) continue;
+            var doing = squad.Tactics.Drill + (squad.Tactics.Report is { } report ? ", " + report : "");
+            AstrayDrills[doing] = AstrayDrills.GetValueOrDefault(doing) + 1;
+        }
     }
 
     private void Watch()

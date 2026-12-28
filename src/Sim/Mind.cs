@@ -103,7 +103,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private bool IsAtHand(Contact contact) => Vector2.Distance(contact.Position, self.Position) <= Rules.CloseFightRange;
 
-    private static float Urgency(Contact contact, Vector2 position)
+    internal static float Urgency(Contact contact, Vector2 position)
     {
         var distance = Vector2.Distance(contact.Position, position);
         return contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + distance + 3 * contact.Uncertainty);
@@ -377,6 +377,14 @@ internal sealed partial class Mind(World world, Soldier self)
         var mayDefend = FireRule != FireRule.Hold || isUnderFire;
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
+        // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot would ever fall.
+        if (self.Action is FireAction aiming && aiming.IsTakingAim && (mayFire || aiming.Kind == ActionKind.AimedFire)
+            && self.Knowledge.About(aiming.TargetId) is { } aimedAt
+            && !self.Knowledge.Contacts.Any(c => c != aimedAt && c.IsVisible && IsAtHand(c)))
+        {
+            Offer(aiming.Kind, calm * OwnProtection(aimedAt), () => aiming, FireBonus);
+            return;
+        }
         var contacts = self.Knowledge.Contacts
             .Where(c => Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
             .OrderByDescending(Worth).Take(4).ToList();
@@ -385,7 +393,7 @@ internal sealed partial class Mind(World world, Soldier self)
         {
             var isAtHand = IsAtHand(contact);
             if (!mayFire && !(isAtHand && mayDefend)) continue;
-            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f) is not { } height) continue;
+            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f, mustSee: true) is not { } height) continue;
             _inSight = contact;
             Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact),
                 () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt"),
@@ -398,6 +406,8 @@ internal sealed partial class Mind(World world, Soldier self)
         var weapon = self.Weapon;
         var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
         if (FireRule == FireRule.OnSight || isLow) return;
+        // An enemy in plain view comes before one who is only suspected somewhere.
+        if (_inSight is not null) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;
@@ -434,10 +444,15 @@ internal sealed partial class Mind(World world, Soldier self)
         return false;
     }
 
-    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason) =>
-        self.Action is FireAction running && running.Kind == kind && running.Matches(contact, height)
-            ? running
-            : new FireAction(world, contact, height, kind, reason);
+    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason)
+    {
+        // The same enemy in the same way: he goes on and only rises as far as it takes now.
+        // Starting afresh would mean aiming afresh.
+        if (self.Action is not FireAction running || running.Kind != kind || running.Reason != reason || !running.IsAt(contact))
+            return new FireAction(world, contact, height, kind, reason);
+        running.FireFrom(height);
+        return running;
+    }
 
     private float HitChance(Contact contact)
     {
