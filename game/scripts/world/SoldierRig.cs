@@ -61,7 +61,12 @@ public partial class SoldierRig : Node3D
     }
 
     /// <summary>Adds something to his gear, placed relative to the chest.</summary>
-    public void Wear(Mesh gear) => _back.AddChild(new MeshInstance3D { Mesh = gear });
+    public MeshInstance3D Wear(Mesh gear)
+    {
+        var worn = new MeshInstance3D { Mesh = gear };
+        _back.AddChild(worn);
+        return worn;
+    }
 
     /// <summary>Where the bullets leave the weapon, in the world.</summary>
     public Vector3 Muzzle => _weapon.GlobalTransform * _model3D.Muzzle;
@@ -98,7 +103,7 @@ public partial class SoldierRig : Node3D
         if (_tool is null) return;
         _tool.Visible = pose.Tool != Tool.None;
         if (!_tool.Visible) return;
-        _tool.Mesh = pose.Tool == Tool.Spade ? WeaponModel.Spade : Sandbags.Full;
+        _tool.Mesh = pose.Tool switch { Tool.Spade => WeaponModel.Spade, Tool.Hammer => WeaponModel.Hammer, _ => Sandbags.Full };
         _tool.Transform = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
     }
 

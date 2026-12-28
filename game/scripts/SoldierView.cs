@@ -23,7 +23,8 @@ public partial class SoldierView : Node3D
     private const float ReadySeconds = 5;
 
     private static readonly Mesh MedicBag = CreateMedicBag();
-    private static readonly Mesh Launcher = CreateLauncher();
+    private static readonly Mesh Launcher = CreateLauncher(new Vector3(0.26f, -0.3f, -0.27f), new Vector3(-0.24f, 0.55f, -0.27f));
+    private static readonly Mesh ShoulderedLauncher = CreateLauncher(new Vector3(-0.2f, 0.22f, -0.55f), new Vector3(-0.2f, 0.22f, 0.45f));
 
     private readonly SoldierRig _rig;
     private readonly int _number;
@@ -31,6 +32,9 @@ public partial class SoldierView : Node3D
     private readonly Material _ringMaterial;
     private readonly Material _selectedMaterial;
     private readonly Label3D _alert = WorldSpace.Sign(30);
+
+    private readonly MeshInstance3D? _slung;
+    private readonly MeshInstance3D? _shouldered;
 
     private Posture? _posture;
     private BodyPose _from;
@@ -50,11 +54,12 @@ public partial class SoldierView : Node3D
     private bool _wasUpright;
     // How far he is being pulled along, and which way he has lain since then.
     private float _drag;
+    private float _back;
     private bool _isSettled;
     private float? _lie;
     private Vector2 _way;
     private Wound _wound;
-    private ActionKind? _action;
+    private Gesture _gesture;
 
     private enum Posture
     {
@@ -66,6 +71,9 @@ public partial class SoldierView : Node3D
         Stacking,
         Reloading,
         Resting,
+        PickingUp,
+        Building,
+        AtDoor,
         Prone,
         Hugging,
         SelfAid,
@@ -85,7 +93,12 @@ public partial class SoldierView : Node3D
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
         if (isMedic) _rig.Wear(MedicBag);
-        if (gear == GearType.Launcher) _rig.Wear(Launcher);
+        if (gear == GearType.Launcher) 
+        {
+            _slung = _rig.Wear(Launcher);
+            _shouldered = _rig.Wear(ShoulderedLauncher);
+            _shouldered.Visible = false;
+        }
         AddChild(_rig);
         _ring = new MeshInstance3D
         {
@@ -116,6 +129,15 @@ public partial class SoldierView : Node3D
     /// <summary>He is inside a house, where the enemy may stand behind the next door.</summary>
     public bool IsIndoors { get; set; }
 
+    /// <summary>He is at work on a building of the base.</summary>
+    public bool Builds { get; set; }
+
+    /// <summary>He waits outside right beside the door of a house.</summary>
+    public bool IsAtDoor { get; set; }
+
+    /// <summary>So many metres he lies farther back than he stands, because of a wall in front of him.</summary>
+    public float Crowded { get; set; }
+
     /// <summary>His work are sandbags and not a hole.</summary>
     public bool StacksSandbags { get; set; }
 
@@ -133,6 +155,7 @@ public partial class SoldierView : Node3D
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
         ShowAlert(state);
+        if (_slung is not null) (_slung.Visible, _shouldered!.Visible) = (state.Gesture != Gesture.Launching, state.Gesture == Gesture.Launching);
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;
@@ -181,7 +204,7 @@ public partial class SoldierView : Node3D
         }
         else _since += seconds;
         _isProne = state.Stance == Stance.Prone || posture == Posture.Fallen;
-        _action = ActionOf(state);
+        _gesture = state.Gesture;
         if (!isFirst && state.Wound > _wound) _sinceHit = 0;
         else _sinceHit += seconds;
         _wound = state.Wound;
@@ -189,8 +212,9 @@ public partial class SoldierView : Node3D
         _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? 0.95f : posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture != Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
+        _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
-        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag));
+        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back);
         // The ring of a man in a hole lies on the earth around it.
         _ring.Position = Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
@@ -218,23 +242,29 @@ public partial class SoldierView : Node3D
         };
     }
 
-    /// <summary>What he is seen to be doing. Of an enemy the simulation only tells how he stands and moves.</summary>
-    private static ActionKind? ActionOf(in SoldierState state) => state.Details?.Action;
-
     private Posture PostureOf(in SoldierState state)
     {
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
-        var action = ActionOf(state);
-        if (action == ActionKind.Reload && state.Activity == Activity.Idle) return Posture.Reloading;
-        if (state.Stance == Stance.Prone && action == ActionKind.SelfAid) return Posture.SelfAid;
+        var isIdle = state.Activity == Activity.Idle;
+        if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
         if (state.Stance == Stance.Prone)
-            return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
-        switch (action)
         {
-            case ActionKind.ThrowSmoke or ActionKind.ThrowGrenade: return Posture.Throwing;
-            case ActionKind.Dig when state.Activity == Activity.Idle: return StacksSandbags ? Posture.Stacking : Posture.Digging;
-            case ActionKind.Rest when state is { Stance: Stance.Kneeling, Activity: Activity.Idle }: return Posture.Resting;
-            case ActionKind.Rescue or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
+            if (state.Gesture == Gesture.Bandaging) return Posture.SelfAid;
+            var hidesHead = state.Details is { Pressure: Pressure.Paralysed } or { Action: ActionKind.Dodge };
+            return hidesHead && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
+        }
+        switch (state.Gesture)
+        {
+            case Gesture.ThrowingSmoke or Gesture.ThrowingGrenade: return Posture.Throwing;
+            case Gesture.Digging when isIdle: return StacksSandbags ? Posture.Stacking : Posture.Digging;
+            case Gesture.Resting when isIdle && state.Stance == Stance.Kneeling: return Posture.Resting;
+            case Gesture.Treating or Gesture.Dragging: return Posture.Treating;
+            case Gesture.PickingUp: return Posture.PickingUp;
+        }
+        if (isIdle && _sinceShot > ReadySeconds)
+        {
+            if (Builds) return Posture.Building;
+            if (IsAtDoor) return Posture.AtDoor;
         }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
     }
@@ -247,10 +277,14 @@ public partial class SoldierView : Node3D
             Posture.Relaxed => BodyPose.Ready,
             Posture.Aiming => Upright(),
             Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
-            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_action == ActionKind.ThrowSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
+            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_gesture == Gesture.ThrowingSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
             Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Stacking => BodyPose.Stacking(_clock * 0.3f),
             Posture.Resting => BodyPose.Resting,
+            Posture.PickingUp => BodyPose.Treating,
+            // Some work high on the wall and some low, each in his own time.
+            Posture.Building => BodyPose.Hammering(_clock * 0.9f + _number * 0.37f, isKneeling: _number % 3 == 0),
+            Posture.AtDoor => BodyPose.AtDoor(_height < (KneelingHeight + StandingHeight) / 2),
             Posture.SelfAid => BodyPose.SelfAid(_clock * 0.6f),
             Posture.Digging => BodyPose.Digging(_clock * 0.55f),
             Posture.Prone => BodyPose.ProneAim,
@@ -288,7 +322,7 @@ public partial class SoldierView : Node3D
     private BodyPose Moving(in SoldierState state)
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
-        if (state is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue }) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
+        if (state.Gesture == Gesture.Dragging) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
         if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
         if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 1.7f + _number));
         var isRunning = state.Activity == Activity.Running;
@@ -312,11 +346,10 @@ public partial class SoldierView : Node3D
         _ => ("", Colors.White),
     };
 
-    /// <summary>A long tube slung across the back, with a rocket sticking out at the front.</summary>
-    private static ArrayMesh CreateLauncher()
+    /// <summary>A long tube with a rocket sticking out at the front, slung across the back or on the shoulder.</summary>
+    private static ArrayMesh CreateLauncher(Vector3 low, Vector3 high)
     {
         var sketch = new MeshSketch { Paint = new Color("4b5236") };
-        Vector3 low = new(0.26f, -0.3f, -0.27f), high = new(-0.24f, 0.55f, -0.27f);
         var way = (high - low).Normalized();
         sketch.Tube([low - way * 0.06f, low, low + way * 0.02f, high], [0.065f, 0.065f, 0.045f, 0.045f], 10);
         sketch.Paint = new Color("6d6a3f");

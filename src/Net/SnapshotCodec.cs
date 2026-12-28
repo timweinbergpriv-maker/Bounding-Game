@@ -131,6 +131,7 @@ internal static class SnapshotCodec
             if (simEvent.Kind is WireEventKind.Call or WireEventKind.Radio)
             {
                 writer.UInt(simEvent.Text);
+                if (simEvent.Kind == WireEventKind.Radio) writer.UInt(simEvent.ToSquad);
                 continue;
             }
             writer.Byte(simEvent.Detail);
@@ -210,7 +211,9 @@ internal static class SnapshotCodec
             var soldier = reader.UInt(HighestNumber) - 1;
             if (kind is WireEventKind.Call or WireEventKind.Radio)
             {
-                events.Add(new WireEvent(tick - age, kind, soldier, 0, false, 0, 0, 0, 0, 0, 0, reader.UInt(TextTable.Limit)));
+                var text = reader.UInt(TextTable.Limit);
+                var toSquad = kind == WireEventKind.Radio ? reader.UInt(HighestNumber) : 0;
+                events.Add(new WireEvent(tick - age, kind, soldier, 0, false, 0, 0, 0, 0, 0, 0, text, toSquad));
                 continue;
             }
             var detail = reader.Byte();
@@ -220,7 +223,7 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
-                WireEventKind.Grenade => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Grenade or WireEventKind.Rocket => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast => new WireEvent(tick - age, kind, soldier, detail, false,

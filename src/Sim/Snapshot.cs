@@ -11,15 +11,18 @@ public sealed record ShotEvent(int SoldierId, WeaponType Weapon, Vector3 From, V
 public sealed record CallEvent(int SoldierId, string Text) : SimEvent;
 
 /// <summary>
-/// What a squad reports to the player over the radio, without its name. The words are spoken
-/// exactly as they are written here, one or more sentences.
+/// What a squad says over the radio, without its name. The words are spoken exactly as they are
+/// written here, one or more sentences. ToSquad is the squad it answers, or null when it speaks to all.
 /// </summary>
-public sealed record RadioEvent(int SoldierId, string Text) : SimEvent;
+public sealed record RadioEvent(int SoldierId, string Text, int? ToSquad = null) : SimEvent;
 
 public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 
 /// <summary>A hand grenade leaves the hand and lands after the given seconds. It goes off later.</summary>
 public sealed record GrenadeEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+
+/// <summary>A rocket leaves its launcher and flies straight to where it hits something, for the given seconds.</summary>
+public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;

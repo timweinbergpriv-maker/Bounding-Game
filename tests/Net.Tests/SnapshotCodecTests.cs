@@ -42,8 +42,10 @@ public class SnapshotCodecTests
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
             new RadioEvent(3, "Feindkontakt."),
+            new RadioEvent(3, "Feuerschutz steht.", 2),
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
+            new RocketEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
@@ -64,7 +66,7 @@ public class SnapshotCodecTests
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
         {
-            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
+            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
         },
         Air = new AirState(
             [
@@ -381,7 +383,7 @@ public class SnapshotCodecTests
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
-        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
+        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
@@ -395,9 +397,10 @@ public class SnapshotCodecTests
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
-        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
+        AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
         AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 

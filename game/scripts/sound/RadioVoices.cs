@@ -44,6 +44,21 @@ public static class RadioVoices
         ["Rücken vor"] = "ruecken_vor",
         ["Halten Stellung"] = "halten_stellung",
         ["Kein Feind in Sicht"] = "kein_feind_in_sicht",
+        ["Erbitten Feuerschutz"] = "erbitten_feuerschutz",
+        ["Kommen nicht weiter"] = "kommen_nicht_weiter",
+        ["Negativ"] = "negativ",
+        ["Liegen selbst fest"] = "liegen_selbst_fest",
+        ["Haben Feuerverbot"] = "haben_feuerverbot",
+        ["Greifen selbst an"] = "greifen_selbst_an",
+        ["Geben schon Feuerschutz"] = "geben_schon_feuerschutz",
+        ["Eigener Auftrag geht vor"] = "eigener_auftrag_geht_vor",
+        ["Verlegen Feuer"] = "verlegen_feuer",
+        ["Stellen Feuerschutz ein"] = "stellen_feuerschutz_ein",
+        ["Erbitten Sanitäter"] = "erbitten_sanitaeter",
+        ["Sanitäter kommt"] = "sanitaeter_kommt",
+        ["Sanitäter bricht ab"] = "sanitaeter_bricht_ab",
+        ["Versorgen noch Verwundete"] = "versorgen_noch_verwundete",
+        [From] = "von",
         ["Hof gesichert"] = "hof_gesichert",
         ["Dorf gesichert"] = "dorf_gesichert",
         ["Stadt gesichert"] = "stadt_gesichert",
@@ -72,6 +87,9 @@ public static class RadioVoices
         ["Nordwest"] = "nordwest",
     };
 
+    /// <summary>The word between the name of the squad that is called and the name of the caller.</summary>
+    public const string From = "von";
+
     private static readonly HashSet<string> Routine = ["Verstanden", "Rücken vor", "Halten Stellung", "Stellung erreicht", "Kein Feind in Sicht"];
 
     static RadioVoices()
@@ -93,7 +111,8 @@ public static class RadioVoices
     public static bool IsRoutine(string sentence) => Routine.Contains(sentence);
 
     /// <summary>One sentence in the voice of a soldier, or null when nobody has recorded it.</summary>
-    public static AudioStream? Of(string sentence, int soldierId, Mood mood)
+    /// <param name="isOptional">True for what the message also works without.</param>
+    public static AudioStream? Of(string sentence, int soldierId, Mood mood, bool isOptional = false)
     {
         if (Names.TryGetValue(sentence, out var name))
         {
@@ -105,7 +124,7 @@ public static class RadioVoices
                 if (ResourceLoader.Exists(path)) return GD.Load<AudioStream>(path);
             }
         }
-        GD.PushWarning($"Der Funkspruch „{sentence}“ ist nicht vertont");
+        if (!isOptional) GD.PushWarning($"Der Funkspruch „{sentence}“ ist nicht vertont");
         return null;
     }
 

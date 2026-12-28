@@ -24,7 +24,7 @@ internal sealed record Advance(string Reason, float Limit = float.MaxValue, IRea
 /// The head of the squad leader. He looks at what he knows, picks a drill and hands out roles;
 /// how a man fulfils his role is decided by that man. He never reads the true enemy.
 /// </summary>
-internal sealed class Tactics(World world, Squad squad)
+internal sealed partial class Tactics(World world, Squad squad)
 {
     private const float ContactSeconds = 15;
     private const float StopWorkSeconds = 5;
@@ -147,6 +147,7 @@ internal sealed class Tactics(World world, Squad squad)
         _taken = null;
         _noFlankUntil = 0;
         _isUnderWay = false;
+        _helping = null;
         Enter(Drill.March);
         foreach (var member in squad.Members) member.Duty = null;
     }
@@ -178,12 +179,13 @@ internal sealed class Tactics(World world, Squad squad)
 
         var threats = Certain(leader);
         if (threats.Count > 0) _lastContact = world.Tick;
-        ConfirmSupport();
+        Liaise();
         ReportState(threats);
         Rally(leader);
         _casualties.Care(threats, Freedom);
         FetchAwaited(threats);
         TakeOverMachineGun(threats);
+        TakeOverGear(threats);
         Decide(threats);
         _pursuit.Update(isFree: Drill is Drill.March or Drill.Bounding || Drill == Drill.Support && _supported is null);
     }
@@ -243,9 +245,10 @@ internal sealed class Tactics(World world, Squad squad)
         var goal = FallBackPlace(threats);
         var facing = enemy is null ? squad.OrderFacing : Formations.Facing(enemy.Position - goal);
         squad.Assign(fit, goal, facing, Formation.Line);
-        if (enemy is not null && Freedom != Freedom.Tight) _casualties.LaySmoke(squad.Centre, enemy.Position);
+        if (enemy is not null && Freedom != Freedom.Tight && !_casualties.LaySmoke(squad.Centre, enemy.Position))
+            world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, squad.Centre, "Erbitten Rauch.", towards: enemy.Position);
         if (squad.Leader is { } leader) world.Say(leader, "Zurück, sprungweise!");
-        world.Report(squad, "Weichen aus.");
+        if (!AskForCover(Occasion.BreakAway, "Weichen aus. Erbitten Feuerschutz.")) world.Report(squad, "Weichen aus.");
     }
 
     /// <summary>Storms a place by order of the player and stays there.</summary>
@@ -285,6 +288,27 @@ internal sealed class Tactics(World world, Squad squad)
         }
         thrower.Duty = new ThrowGrenadeDuty(world, target, isDirect: true);
         thrower.Reconsider();
+    }
+
+    /// <summary>A rocket at a place named by the player. Squads without a launcher do nothing.</summary>
+    public void Bombard(Vector2 target)
+    {
+        var gunners = squad.Fit.Where(m => m.Gear?.Type == GearType.Launcher).ToList();
+        if (gunners.Count == 0) return;
+        if (gunners.All(m => m.Gear!.Left == 0))
+        {
+            world.Say(gunners[0], "Keine Raketen mehr!");
+            return;
+        }
+        var gunner = gunners.FirstOrDefault(m => m.Gear!.Left > 0 && world.Rockets.FiringHeight(m, target) is not null);
+        if (gunner is null)
+        {
+            world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+            return;
+        }
+        gunner.Duty = new LaunchDuty(world, target);
+        gunner.Reconsider();
+        world.Acknowledge(squad, "Verstanden.");
     }
 
     /// <summary>
@@ -387,7 +411,12 @@ internal sealed class Tactics(World world, Squad squad)
     public void LaySmoke(Vector2 target)
     {
         if (_casualties.LaySmoke(target, target, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
-        else world.Report(squad, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.");
+        else
+        {
+            // What the squad cannot do itself, a neighbour may.
+            var words = _casualties.HasSmoke ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.";
+            if (world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, target, words + " Erbitten Rauch.") is null) world.Report(squad, words);
+        }
     }
 
     /// <summary>The enemy the order just given is meant for. The squad follows him when he moves.</summary>
@@ -433,8 +462,8 @@ internal sealed class Tactics(World world, Squad squad)
     public void ReportWounded()
     {
         var isAnother = world.Tick - _lastWounded < World.Ticks(SecondsOfSameHit);
-        if (!isAnother) world.Report(squad, "Ein Mann verwundet.");
-        else if (!_hasReportedSeveral) world.Report(squad, "Mehrere Verwundete.");
+        var words = !isAnother ? "Ein Mann verwundet." : !_hasReportedSeveral ? "Mehrere Verwundete." : null;
+        if (words is not null && !AskForMedic(words + " Erbitten Sanitäter.")) world.Report(squad, words);
         _hasReportedSeveral = isAnother;
         _lastWounded = world.Tick;
     }
@@ -448,7 +477,8 @@ internal sealed class Tactics(World world, Squad squad)
             && world.Tick - _lastDistress > World.Ticks(SecondsBetweenDistress))
         {
             _lastDistress = world.Tick;
-            world.Report(squad, isPinned ? "Liegen fest." : "Stehen unter Feuer.");
+            if (!isPinned || !AskForCover(Occasion.Pinned, "Liegen fest. Erbitten Feuerschutz."))
+                world.Report(squad, isPinned ? "Liegen fest." : "Stehen unter Feuer.");
         }
 
         var isLow = fit.Sum(m => m.Weapon.SpareMagazines) < fit.Count;
@@ -499,8 +529,10 @@ internal sealed class Tactics(World world, Squad squad)
                 var next = fit.Any(HasWayToGo) ? "Rücken vor." : "Halten Stellung.";
                 world.Report(squad, hasContact ? next : "Kein Feind in Sicht. " + next);
                 return;
-            case Drill.Support when _supported is { } supported:
-                if (supported.Leader is null || supported.Tactics.Drill is not (Drill.Flank or Drill.Assault)) Resume();
+            case Drill.Support when _supported is not null:
+                // The radio net ends the help when the other squad no longer needs it.
+                if (_helping is null) Resume();
+                else KeepCovering();
                 return;
         }
 
@@ -596,7 +628,7 @@ internal sealed class Tactics(World world, Squad squad)
         }
 
         var mayChoose = Freedom != Freedom.Tight;
-        var friends = Partners().ToList();
+        var friends = Partners().Union(world.Net.StandingFor(squad)).ToList();
         var enemy = threats.Sum(c => (c.Kind == ContactKind.MachineGun ? 4 : 1) * (IsInCover(c) ? 2 : 1));
         var own = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
 
@@ -633,6 +665,7 @@ internal sealed class Tactics(World world, Squad squad)
         Hold(threats.Any(c => c.Kind == ContactKind.MachineGun)
             ? "Kommt nicht weiter, ein MG sperrt den Weg"
             : "Kommt nicht weiter, Gegner zu stark");
+        AskForCover(Occasion.Stalled, "Kommen nicht weiter. Erbitten Feuerschutz.");
         var down = squad.Members.Count(m => !m.Condition.IsConscious);
         var isHopeless = Freedom == Freedom.Free ? DrillSeconds > Rules.StalledSeconds / 2
             : DrillSeconds > Rules.StalledSeconds && down * 4 >= squad.Members.Count;
@@ -682,8 +715,6 @@ internal sealed class Tactics(World world, Squad squad)
             || (squad.Order is { } own && Vector2.Distance(other.Order.Target, own.Target) < MissionRadius))
         && Vector2.Distance(other.Centre, squad.Centre) < PartnerRange);
 
-    private bool CanSupport => HasLeader && !_hasGivenUp && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;
-
     private bool TryFlank(List<Soldier> fit, List<Squad> friends, List<Contact> threats)
     {
         if (world.Tick < _noFlankUntil || squad.Type.Part() != SquadPart.Assault) return false;
@@ -691,17 +722,16 @@ internal sealed class Tactics(World world, Squad squad)
         if (fit.Any(m => m.Weapon.Type == WeaponType.MachineGun)) return false;
         if (friends.Any(friend => friend.Tactics.Drill is Drill.Flank or Drill.Assault)) return false;
 
-        var helpers = friends.Where(friend => friend.Tactics.CanSupport).ToList();
+        var target = Mind.MostUrgent(threats, squad.Centre)!;
+        var helpers = world.Net.Able(squad, Need.CoveringFire, Occasion.Flank, target.Position);
         var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
         // With help the whole squad goes, alone one fireteam stays behind to fire.
         var movers = helpers.Count > 0 ? able : able.Where(m => m.Fireteam > 0).ToList();
         if (movers.Count < 2 || (helpers.Count == 0 && fit.Count - movers.Count < 2)) return false;
 
-        var target = Mind.MostUrgent(threats, squad.Centre)!;
         // Round the flank and in among more enemies than men who go: that is no plan.
         if (FindFlank(movers, target.Position, threats) is not { } route) return false;
 
-        foreach (var helper in helpers) helper.Tactics.SupportFor(squad);
         Enter(Drill.Flank);
         Report = null;
         _route = route;
@@ -712,24 +742,9 @@ internal sealed class Tactics(World world, Squad squad)
         _goFrom = world.Tick + World.Ticks(helpers.Count > 0 ? Balance.Default.Perception.RadioSeconds : 1);
         squad.Assign(movers, route[^1], Formations.Facing(_objective - route[^1]), Formation.Line);
         squad.NoteWay([squad.Centre, .. route]);
-        if (helpers.Count > 0) world.Report(squad, "Umgehen jetzt, erbitten Feuerschutz.");
-        else world.Say(squad.Leader!, "Zweiter Halbtrupp umgeht!");
+        if (helpers.Count == 0) world.Say(squad.Leader!, "Zweiter Halbtrupp umgeht!");
+        world.Net.Ask(squad, Need.CoveringFire, Occasion.Flank, _objective, "Umgehen jetzt, erbitten Feuerschutz.", helpers);
         return true;
-    }
-
-    /// <summary>Asked by another squad over the radio to keep the enemy down.</summary>
-    private void SupportFor(Squad other)
-    {
-        Enter(Drill.Support);
-        Report = null;
-        _supported = other;
-    }
-
-    private void ConfirmSupport()
-    {
-        if (_supported is null || _hasConfirmed || DrillSeconds < Balance.Default.Perception.RadioSeconds) return;
-        _hasConfirmed = true;
-        world.ReportOnce(squad, "Feuerschutz steht.");
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
@@ -889,6 +904,7 @@ internal sealed class Tactics(World world, Squad squad)
         squad.Assign(movers, objective, Formations.Facing(objective - middle + new Vector2(0.01f, 0)), Formation.Line);
         if (squad.Leader is { } leader) world.Say(leader, "Sturm!");
         world.Report(squad, "Stürmen jetzt.");
+        world.Net.GoingIn(squad);
     }
 
     private bool LostTooMany() => _movers.Count(m => !IsAble(m)) * 3 > _moversAtStart;
@@ -1009,6 +1025,24 @@ internal sealed class Tactics(World world, Squad squad)
         foreach (var man in shaken) man.Condition.ChangeMorale(Balance.Default.Morale.Rallied);
     }
 
+    /// <summary>What a man carried who is down is picked up by the next one, as long as there is something left to use.</summary>
+    private void TakeOverGear(List<Contact> threats)
+    {
+        if (squad.Members.Any(m => m.Duty?.Kind == ActionKind.TakeWeapon)) return;
+        var fallen = squad.Members.FirstOrDefault(m => !m.Condition.IsConscious && m.Gear is { Left: > 0 });
+        if (fallen is null) return;
+        var heir = squad.Fit
+            .Where(m => m.Duty is null && m.Gear is null && m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
+            .MinBy(m => Vector2.Distance(m.Position, fallen.Position));
+        if (heir is null || !IsWorthFetching(heir, fallen, threats)) return;
+        heir.Duty = new TakeGearDuty(world, fallen);
+    }
+
+    /// <summary>Across open ground under the eyes of the enemy a weapon stays where it is.</summary>
+    private bool IsWorthFetching(Soldier heir, Soldier fallen, List<Contact> threats) =>
+        Vector2.Distance(heir.Position, fallen.Position) is var distance
+        && distance <= 40 && (distance <= 6 || !world.IsSeenByAny(fallen.Position, threats));
+
     private void TakeOverMachineGun(List<Contact> threats)
     {
         if (squad.Members.Any(m => m.Duty?.Kind == ActionKind.TakeWeapon)) return;
@@ -1017,10 +1051,7 @@ internal sealed class Tactics(World world, Squad squad)
         var heir = squad.Fit
             .Where(m => m.Duty is null && m.Weapon.Type != WeaponType.MachineGun && m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
             .MinBy(m => Vector2.Distance(m.Position, fallen.Position));
-        if (heir is null) return;
-        // Across open ground under the eyes of the enemy the gun stays where it is.
-        var distance = Vector2.Distance(heir.Position, fallen.Position);
-        if (distance > 40 || (distance > 6 && world.IsSeenByAny(fallen.Position, threats))) return;
+        if (heir is null || !IsWorthFetching(heir, fallen, threats)) return;
         heir.Duty = new TakeWeaponDuty(world, fallen);
         world.Say(heir, "Übernehme das MG!");
     }

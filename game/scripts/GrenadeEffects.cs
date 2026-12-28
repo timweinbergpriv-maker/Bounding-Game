@@ -17,6 +17,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const float FlashSeconds = 0.09f;
     private const float CloudSeconds = 6;
     private const float ShellSize = 3;
+    private const float RocketSize = 1.5f;
 
     // Every blast keeps its own places in the lists of what is drawn. If they moved, each puff
     // would change its shape whenever another blast is over.
@@ -125,8 +126,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             if (blast.Flashes && age < FlashSeconds)
             {
                 var share = 1 - age / FlashSeconds;
-                _flashes.SetInstanceTransform(flashes, new Transform3D(Basis.FromScale(Vector3.One * (0.9f + 0.7f * share) * size), blast.Place + Vector3.Up * 0.75f * size));
-                _flashes.SetInstanceColor(flashes++, new Color(6, 3.2f, 1.2f) * share);
+                _flashes.SetInstanceTransform(flashes, new Transform3D(Basis.FromScale(Vector3.One * (0.5f + 0.5f * share) * size), blast.Place + Vector3.Up * 0.75f * size));
+                _flashes.SetInstanceColor(flashes++, new Color(3.4f, 1.6f, 0.5f) * share);
             }
             var glow = blast.Flashes ? Mathf.Exp(-age * 16) : 0;
             if (glow > Mathf.Max(0.02f, brightest))
@@ -200,7 +201,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             }
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            Start(place, blast.Explosive == Explosive.Shell ? ShellSize : 1, flashes: true);
+            Start(place, blast.Explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket => RocketSize, _ => 1 }, flashes: true);
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);
