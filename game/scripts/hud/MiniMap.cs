@@ -30,6 +30,11 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
 
+        // Not from the land itself: that would give away what the enemy has built unseen.
+        var cell = Vector2.One * Mathf.Max(1.5f, Size.X / session.Map.Width);
+        foreach (var work in session.Current.Works)
+            DrawRect(new Rect2(Place(new(work.X + 0.5f, work.Z + 0.5f)) - cell / 2, cell), new Color(1, 1, 1, work.Progress < 1 ? 0.3f : 0.6f));
+
         if (session.Current.Operation is { } operation)
         {
             foreach (var structure in operation.Structures)
@@ -82,7 +87,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
     private static float Brightness(Terrain terrain) => terrain switch
     {
         Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window => 0.75f,
-        Terrain.Road or Terrain.LowWall or Terrain.Sandbags => 0.4f,
+        Terrain.Road or Terrain.LowWall => 0.4f,
         Terrain.Hedge or Terrain.Tree => 0.3f,
         Terrain.Water => 0.22f,
         Terrain.Shallows => 0.14f,
