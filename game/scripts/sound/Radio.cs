@@ -50,7 +50,7 @@ public partial class Radio(IGameSession session) : Node
     private float _wait;
     private double _time;
 
-    private sealed record Message(int SoldierId, int SquadId, double Time, List<string> Sentences)
+    private sealed record Message(int SoldierId, int SquadId, int? To, double Time, List<string> Sentences)
     {
         public bool IsRoutine => Sentences.All(RadioVoices.IsRoutine);
     }
@@ -98,10 +98,10 @@ public partial class Radio(IGameSession session) : Node
             if (Find(snapshot, report.SoldierId) is not { } soldier) continue;
             var sentences = report.Text.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             // Whoever has more to say does not let go of the key in between.
-            if (_waiting.Find(message => message.SoldierId == soldier.Id && _time - message.Time < 1) is { } same)
+            if (_waiting.Find(message => message.SoldierId == soldier.Id && message.To == report.ToSquad && _time - message.Time < 1) is { } same)
                 same.Sentences.AddRange(sentences.Except(same.Sentences));
             else
-                _waiting.Add(new Message(soldier.Id, soldier.SquadId, _time, [.. sentences]));
+                _waiting.Add(new Message(soldier.Id, soldier.SquadId, report.ToSquad, _time, [.. sentences]));
         }
     }
 
@@ -162,6 +162,13 @@ public partial class Radio(IGameSession session) : Node
         if (Find(session.Current, next.SoldierId) is not { Wound: < Wound.Critical } sender) return;
 
         var mood = MoodOf(sender);
+        // To one squad it is "Alfa von Bravo", to all only the own name.
+        if (next.To is { } to && _callSigns.TryGetValue(to, out var other) && RadioVoices.Of(RadioVoices.From, sender.Id, mood, isOptional: true) is { } from
+            && RadioVoices.Of(other, sender.Id, mood) is { } called)
+        {
+            _sentences.Enqueue(called);
+            _sentences.Enqueue(from);
+        }
         if (_callSigns.TryGetValue(next.SquadId, out var name) && RadioVoices.Of(name, sender.Id, mood) is { } callSign)
             _sentences.Enqueue(callSign);
         foreach (var sentence in next.Sentences)

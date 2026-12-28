@@ -62,7 +62,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
-| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
+| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
@@ -168,6 +168,12 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/Net.cs`: was Trupps untereinander über Funk absprechen. Ein Trupp bittet (`Net.Ask`), die anderen wägen ab
+  (`Tactics.Consider` in `Tactics.Net.cs`), der am besten gestellte sagt zu und hilft (`Tactics.Help`), sonst nennt der nächste
+  den Grund. Bisher: Feuerschutz (beim Umgehen, wenn ein Trupp festliegt, nicht weiterkommt oder ausweicht) und Sanitäter.
+  Eine neue Art von Hilfe braucht einen Eintrag in `Need`, eine Antwort in `Consider` und das Handeln in `Help`. Ein Befehl
+  des Spielers beendet jede Hilfe sofort. Neue Funksätze brauchen einen Eintrag in `game/scripts/sound/RadioVoices.cs` und
+  Aufnahmen. Messen: `RadioNetLab` in `tests/Sim.Tests/Lab`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.

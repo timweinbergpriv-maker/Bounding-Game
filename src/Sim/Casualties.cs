@@ -24,6 +24,9 @@ internal sealed class Casualties(World world, Squad squad)
     private readonly Dictionary<int, (Soldier Rescuer, Wound Wound)> _rescues = [];
     private int _lastSmoke = -100000;
 
+    /// <summary>True while one of the squad is out fetching a man.</summary>
+    public bool IsBusy => _rescues.Count > 0;
+
     /// <summary>Sends a rescuer to a man who is down. Returns false when none could be sent.</summary>
     public bool Care(List<Contact> threats, Freedom freedom, bool isDirect = false)
     {

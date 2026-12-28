@@ -20,7 +20,8 @@ internal static class WoundedLesson
         },
 
         new Step("radio", "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. "
-            + "Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber.")
+            + "Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber. "
+            + "Die Trupps sprechen auch miteinander: Einer bittet um Feuerschutz oder Sanitäter, ein anderer sagt zu oder nennt den Grund, warum es nicht geht.")
         {
             PointsAt = ScreenPart.Radio,
             Begin = stage => stage.Report(Alfa, "Stellung erreicht. Kein Feind in Sicht."),

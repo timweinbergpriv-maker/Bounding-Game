@@ -57,11 +57,12 @@ internal enum WireEventKind : byte
 /// <summary>
 /// Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a
 /// casualty, Text the number of what was called or reported. News carries the player as Soldier,
-/// what happened as Detail and where as FromX and FromY.
+/// what happened as Detail and where as FromX and FromY. ToSquad is one more than the number of
+/// the squad a radio message is meant for, or 0 when it goes to all.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
-    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0);
+    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0, int ToSquad = 0);
 
 /// <summary>Soldiers and squads are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
@@ -166,7 +167,7 @@ internal static class WireForm
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Call, call.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(call.Text)));
                     break;
                 case RadioEvent report:
-                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text)));
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text), (report.ToSquad ?? -1) + 1));
                     break;
                 case NewsEvent news:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.News, news.Player, (byte)news.News, false,
@@ -284,7 +285,7 @@ internal static class WireForm
             new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Hit),
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
-        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
+        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? "", wire.ToSquad == 0 ? null : wire.ToSquad - 1),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };

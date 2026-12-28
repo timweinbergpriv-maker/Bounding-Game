@@ -33,6 +33,7 @@ public class SnapshotCodecTests
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
             new RadioEvent(3, "Feindkontakt."),
+            new RadioEvent(3, "Feuerschutz steht.", 2),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
     {
@@ -344,7 +345,7 @@ public class SnapshotCodecTests
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
-        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
