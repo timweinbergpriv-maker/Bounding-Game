@@ -48,6 +48,8 @@ internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radi
 /// <summary>A hole, a piece of trench or of sandbags, by its cell. Progress runs from 0 to 255.</summary>
 internal readonly record struct WireWork(ushort X, ushort Z, byte Kind, byte Progress);
 
+internal readonly record struct WireWreck(ushort X, ushort Z, byte Kind, byte Damage);
+
 internal enum WireEventKind : byte
 {
     Shot,
@@ -69,7 +71,7 @@ internal readonly record struct WireEvent(
 
 /// <summary>Soldiers and squads are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
-    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works);
+    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireWreck[] Wrecks);
 
 /// <summary>
 /// Texts such as "Geht in Deckung" travel once, after that only their number does. The host
@@ -154,10 +156,18 @@ internal static class WireForm
             var work = snapshot.Works[i];
             works[i] = new WireWork((ushort)work.X, (ushort)work.Z, (byte)work.Kind, Small(work.Progress * StrengthSteps));
         }
+        var wrecks = new WireWreck[snapshot.Wrecks.Length];
+        for (var i = 0; i < wrecks.Length; i++)
+        {
+            var wreck = snapshot.Wrecks[i];
+            // Rounding must not bring down a house that still stands.
+            var damage = wreck.Damage < 1 ? Math.Min((byte)(StrengthSteps - 1), Small(wreck.Damage * StrengthSteps)) : (byte)StrengthSteps;
+            wrecks[i] = new WireWreck((ushort)wreck.X, (ushort)wreck.Z, (byte)wreck.Kind, damage);
+        }
         // The codec counts on rising numbers. The simulation reports them that way already.
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works);
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks);
     }
 
     /// <summary>Adds the events of the snapshot to the list. Texts that are new get their number here.</summary>
@@ -185,7 +195,7 @@ internal static class WireForm
                         Shot(grenade.From.X), Shot(grenade.From.Y), Shot(grenade.From.Z), Shot(grenade.To.X), Shot(grenade.To.Y), Shot(grenade.To.Z)));
                     break;
                 case BlastEvent blast:
-                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, 0, false,
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
                         Shot(blast.Position.X), Shot(blast.Position.Y), Shot(blast.Position.Z), 0, 0, 0));
                     break;
             }
@@ -223,7 +233,13 @@ internal static class WireForm
             var work = wire.Works[i];
             works[i] = new WorkState(work.X, work.Z, Known<WorkKind>(work.Kind), work.Progress / StrengthSteps);
         }
-        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, [.. events.Select(simEvent => ToEvent(simEvent, texts))]);
+        var wrecks = new WreckState[wire.Wrecks.Length];
+        for (var i = 0; i < wrecks.Length; i++)
+        {
+            var wreck = wire.Wrecks[i];
+            wrecks[i] = new WreckState(wreck.X, wreck.Z, Known<WreckKind>(wreck.Kind), wreck.Damage / StrengthSteps);
+        }
+        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, wrecks, [.. events.Select(simEvent => ToEvent(simEvent, texts))]);
     }
 
     /// <summary>True when every text of the snapshot and of its events has arrived.</summary>
@@ -308,7 +324,7 @@ internal static class WireForm
         WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         WireEventKind.Grenade => new GrenadeEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
-        WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps),
+        WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
 

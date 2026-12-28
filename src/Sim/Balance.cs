@@ -89,6 +89,20 @@ public sealed record WorkValues(
     float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
     float RestSeconds, int LongestLine);
 
+/// <summary>
+/// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
+/// which a hand grenade hits, stuns and suppresses men.
+/// </summary>
+public sealed record ChargeValues(float Power, float Radius, float Reach);
+
+/// <summary>
+/// Toughness is the power that breaks one cell, summed up over all hits. What is not listed
+/// cannot be destroyed. A house stands until it has taken its strength for every metre of its
+/// outer walls. Buried is what happens to men inside when it falls in.
+/// </summary>
+public sealed record DestructionValues(
+    Dictionary<Terrain, float> Toughness, float HouseStrength, Dictionary<Explosive, ChargeValues> Charges, Dictionary<Wound, float> Buried);
+
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
 public sealed record TacticsValues(
     float CertainContact, float ContactRange, float BreakAwayMorale, float SeenMetres, Dictionary<Freedom, float> DetourShare,
@@ -118,6 +132,7 @@ public sealed record Balance(
     MovingFireValues MovingFire,
     GrenadeValues Grenades,
     WorkValues Works,
+    DestructionValues Destruction,
     TacticsValues Tactics,
     Dictionary<Terrain, TerrainValues> Terrain)
 {

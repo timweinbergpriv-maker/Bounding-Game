@@ -30,15 +30,29 @@ public enum Terrain : byte
     Window,
 
     Sandbags,
+
+    /// <summary>A hole blown into the wall of a house that still stands.</summary>
+    Breach,
+
+    /// <summary>What is left of a house or a wall: slow going, and cover for a man who lies down.</summary>
+    Rubble,
+
+    /// <summary>A piece of house wall that still stands in the rubble, about as high as a garden wall.</summary>
+    Stump,
+
+    FallenTree,
 }
 
 public enum OpeningKind : byte
 {
     Door,
     Window,
+
+    /// <summary>A hole blown into the wall, from the floor up.</summary>
+    Breach,
 }
 
-/// <summary>A door or window: the wall cell it is in and the storey, counted from 0.</summary>
+/// <summary>A door, window or hole: the wall cell it is in and the storey, counted from 0.</summary>
 public readonly record struct Opening(int X, int Z, OpeningKind Kind, int Storey = 0);
 
 /// <summary>
@@ -53,11 +67,15 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     public const float DoorTop = 2;
     public const float WindowSill = 0.9f;
     public const float WindowTop = 2.1f;
+    public const float BreachTop = 2.4f;
+
+    private const float DamagedFrom = 0.08f;
+    private const float ShatteredFrom = 0.5f;
 
     /// <summary>1 or 2.</summary>
     public int Storeys { get; init; } = 1;
 
-    public Opening[] Openings { get; init; } = [];
+    public Opening[] Openings { get; internal set; } = [];
 
     /// <summary>Cells of walls between rooms, the same on every storey. Their doors are openings.</summary>
     public (int X, int Z)[] InnerWalls { get; init; } = [];
@@ -68,11 +86,22 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     /// <summary>The cells of every room on the ground floor.</summary>
     public (int X, int Z)[][] Rooms { get; internal set; } = [];
 
-    public bool IsEnterable => Openings.Length > 0;
+    /// <summary>From 0 for a sound house to 1 for one that has fallen in.</summary>
+    public float Damage { get; internal set; }
+
+    public HouseCondition Condition => ConditionAt(Damage);
+
+    public static HouseCondition ConditionAt(float damage) =>
+        damage >= 1 ? HouseCondition.Ruin
+        : damage >= ShatteredFrom ? HouseCondition.Shattered
+        : damage >= DamagedFrom ? HouseCondition.Damaged
+        : HouseCondition.Intact;
+
+    public bool IsEnterable => Openings.Length > 0 && Condition != HouseCondition.Ruin;
 
     /// <summary>Two houses are the same when they are built the same, not when they are the same object.</summary>
     public bool Equals(Building? other) =>
-        other is not null && (X, Z, Width, Depth, Height, Storeys) == (other.X, other.Z, other.Width, other.Depth, other.Height, other.Storeys)
+        other is not null && (X, Z, Width, Depth, Height, Storeys, Damage) == (other.X, other.Z, other.Width, other.Depth, other.Height, other.Storeys, other.Damage)
         && Openings.SequenceEqual(other.Openings) && InnerWalls.SequenceEqual(other.InnerWalls);
 
     public override int GetHashCode() => HashCode.Combine(X, Z, Width, Depth, Height, Storeys, Openings.Length);
@@ -87,11 +116,27 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     public (int X, int Z) Outward(int x, int z) =>
         x == X ? (-1, 0) : x == X + Width - 1 ? (1, 0) : z == Z ? (0, -1) : z == Z + Depth - 1 ? (0, 1) : (0, 0);
 
+    /// <summary>
+    /// What a cell turns into when the house falls in. Corners stand longest, and here and there a
+    /// piece of the outer wall. It follows from the place alone, so that everyone sees the same ruin.
+    /// </summary>
+    public Terrain RemainsAt(int x, int z)
+    {
+        if (Outward(x, z) == (0, 0)) return Terrain.Rubble;
+        var isCorner = (x == X || x == X + Width - 1) && (z == Z || z == Z + Depth - 1);
+        return isCorner || (uint)(x / 2 * 73856093 ^ z / 2 * 19349663) % 100 < 45 ? Terrain.Stump : Terrain.Rubble;
+    }
+
     /// <summary>Lower and upper edge of an opening above the ground floor.</summary>
     public static (float Bottom, float Top) Gap(Opening opening)
     {
         var floor = opening.Storey * StoreyHeight;
-        return opening.Kind == OpeningKind.Door ? (floor, floor + DoorTop) : (floor + WindowSill, floor + WindowTop);
+        return opening.Kind switch
+        {
+            OpeningKind.Door => (floor, floor + DoorTop),
+            OpeningKind.Breach => (floor, floor + BreachTop),
+            _ => (floor + WindowSill, floor + WindowTop),
+        };
     }
 }
 
@@ -293,6 +338,59 @@ public sealed class GameMap
             if (below is { } kind) Set(x, z, kind == OpeningKind.Door ? Terrain.Door : Terrain.Window, building.Height);
         }
         building.Rooms = FindRooms(building);
+    }
+
+    /// <summary>Turns what stands on the cell into what is left of it after an explosion.</summary>
+    public void Wreck(int x, int z)
+    {
+        if (!Contains(x, z)) return;
+        if (_houses[Index(x, z)] is { } house)
+        {
+            if (house.IsWall(x, z)) Breach(house, x, z);
+            return;
+        }
+        switch (this[x, z])
+        {
+            case Terrain.LowWall: Set(x, z, Terrain.Rubble); break;
+            case Terrain.Hedge: Set(x, z, Terrain.Grass); break;
+            case Terrain.Tree: Set(x, z, Terrain.FallenTree); break;
+        }
+    }
+
+    /// <summary>
+    /// Brings a map up to what a player has just seen of the damage. For the map of a guest in a
+    /// network match; the one the simulation works with changes by itself.
+    /// </summary>
+    public void Show(WreckState wreck)
+    {
+        if (wreck.Kind == WreckKind.Cell)
+        {
+            if (Contains(wreck.X, wreck.Z) && this[wreck.X, wreck.Z] != Terrain.Breach) Wreck(wreck.X, wreck.Z);
+        }
+        else if (Buildings.Find(house => house.X == wreck.X && house.Z == wreck.Z) is { } house && house.Damage < wreck.Damage)
+        {
+            if (wreck.Damage >= 1) Collapse(house);
+            else house.Damage = wreck.Damage;
+        }
+    }
+
+    private void Breach(Building house, int x, int z)
+    {
+        house.Openings = [.. house.Openings.Where(o => (o.X, o.Z) != (x, z) || o.Storey > 0), new Opening(x, z, OpeningKind.Breach)];
+        _gaps[Index(x, z)] = [.. house.Openings.Where(o => (o.X, o.Z) == (x, z)).Select(Building.Gap)];
+        Set(x, z, Terrain.Breach, house.Height);
+    }
+
+    /// <summary>The house falls in: from now on its place is open ground full of rubble.</summary>
+    public void Collapse(Building house)
+    {
+        house.Damage = 1;
+        for (var z = house.Z; z < house.Z + house.Depth; z++)
+            for (var x = house.X; x < house.X + house.Width; x++)
+                if (Contains(x, z)) (_houses[Index(x, z)], _gaps[Index(x, z)]) = (null, null);
+        for (var z = house.Z; z < house.Z + house.Depth; z++)
+            for (var x = house.X; x < house.X + house.Width; x++)
+                Set(x, z, house.RemainsAt(x, z));
     }
 
     private (int X, int Z)[][] FindRooms(Building building)

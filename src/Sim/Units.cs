@@ -375,6 +375,13 @@ public sealed class Squad
         }
     }
 
+    /// <summary>The house it was in or bound for is gone: whoever is left lies down in the rubble.</summary>
+    internal void LosesHouse()
+    {
+        if (HasDestination) Assign([.. Fit], OrderCentre, OrderFacing, Formation);
+        foreach (var soldier in Fit) soldier.Reconsider();
+    }
+
     internal void NoteWay(List<Vector2> way) => Way ??= way;
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>

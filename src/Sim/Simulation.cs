@@ -27,6 +27,9 @@ public sealed class Simulation
     public GameMap Map => _world.Map;
     internal World World => _world;
     public int Tick => _world.Tick;
+
+    /// <summary>True when the player may let shells come down to try things out. Never in a match against people.</summary>
+    public bool AllowsTrials { get; set; }
     public IReadOnlyList<Squad> Squads => _world.Squads;
     public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
 
@@ -73,6 +76,7 @@ public sealed class Simulation
         _world.Smoke.Update();
         _world.Grenades.Update();
         _world.Works.Update();
+        _world.Destruction.Update();
         _world.Detours.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
@@ -120,6 +124,13 @@ public sealed class Simulation
 
     private void Execute(int player, Command command)
     {
+        if (command is TrialShellCommand shell)
+        {
+            if (!AllowsTrials || !shell.IsValid) return;
+            _world.Grenades.Burst(Clamp(shell.Target), Explosive.Shell, player);
+            _history.Add(new IssuedCommand(Tick, player, command));
+            return;
+        }
         // Commands may come from another computer: use only squads that exist and belong to the sender.
         var squads = command.SquadIds.Distinct()
             .Where(id => id >= 0 && id < _world.Squads.Count && _world.Squads[id].Player == player)

@@ -51,6 +51,7 @@ public sealed record Order(
 [JsonDerivedType(typeof(StopCommand), "stop")]
 [JsonDerivedType(typeof(ActCommand), "act")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
+[JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -83,6 +84,15 @@ public sealed record BuildCommand(int[] SquadIds, WorkKind Kind, Vector2 From, V
 {
     internal bool IsValid => Enum.IsDefined(Kind)
         && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
+}
+
+/// <summary>
+/// Lets a heavy shell come down at a place, to try out what it does to houses. Only a match that
+/// allows trials takes it; it goes once the game has artillery of its own.
+/// </summary>
+public sealed record TrialShellCommand(Vector2 Target) : Command([])
+{
+    internal bool IsValid => float.IsFinite(Target.X) && float.IsFinite(Target.Y);
 }
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
