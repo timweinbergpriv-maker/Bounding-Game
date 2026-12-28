@@ -9,7 +9,8 @@ namespace Bounding.Game;
 
 /// <summary>
 /// What an operation adds to the picture of the battle, over the 3D view and on the map: sites and
-/// whose they are, the buildings of the bases, the roads the supply takes and where they are closed.
+/// whose they are, the buildings of the bases, the roads the supply takes, where they are closed,
+/// and the lorries on them.
 /// </summary>
 public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> building)
 {
@@ -38,6 +39,16 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         {
             var place = session.Map.ToWorld(block) + Vector3.Up * 2.2f;
             if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), "Weg gesperrt", 14, MenuStyle.Alarm, MenuStyle.Night);
+        }
+
+        foreach (var truck in operation.Trucks)
+        {
+            if (!truck.IsHeld) continue;
+            var top = session.Map.ToWorld(truck.Position) + Vector3.Up * (TruckModel.Height + 0.8f);
+            if (view.IsBehind(top)) continue;
+            var isOwn = truck.Player == session.Player;
+            Write(canvas, view.ToScreen(top), isOwn ? "Lastwagen wird aufgehalten" : "Lastwagen gestoppt", 13,
+                isOwn ? MenuStyle.Alarm : Tint(truck.Player, isOnPaper: false), MenuStyle.Night);
         }
 
         foreach (var site in operation.Sites)
@@ -113,6 +124,14 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
 
+        foreach (var truck in operation.Trucks)
+        {
+            var isOwn = truck.Player == session.Player;
+            var color = truck.IsHeld && isOwn ? MapTroops.Enemy : Tint(truck.Player, isOnPaper: true);
+            DrawLorry(canvas, OnMap(view, truck.Position), truck.Facing, Mathf.Clamp(scale * TruckModel.Length, 14, 30), MenuStyle.Paper.Lerp(color, 0.2f), color);
+            if (truck.IsHeld && isOwn) Write(canvas, OnMap(view, truck.Position) + new Vector2(0, -9), "Lastwagen wird aufgehalten", 12, color, MenuStyle.Paper);
+        }
+
         foreach (var structure in operation.Structures)
         {
             var color = Tint(structure.Player, isOnPaper: true);
@@ -181,6 +200,17 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             else blocks[near] = (blocks[near].Sum + _roads.Points[point], blocks[near].Count + 1);
         }
         return [.. blocks.Select(block => block.Sum / block.Count)];
+    }
+
+    /// <summary>A lorry seen from above: a long box with the cab set off at the front.</summary>
+    public static void DrawLorry(CanvasItem canvas, Vector2 middle, float facing, float length, Color color, Color edge)
+    {
+        Vector2 along = Vector2.FromAngle(facing) * length / 2, across = along.Orthogonal() * 0.4f;
+        Vector2[] corners = [middle - along - across, middle + along - across, middle + along + across, middle - along + across];
+        var line = length > 12 ? 1.6f : 1;
+        canvas.DrawColoredPolygon(corners, color);
+        canvas.DrawPolyline([.. corners, corners[0]], edge, line, true);
+        canvas.DrawLine(middle + along * 0.45f - across, middle + along * 0.45f + across, edge, line, true);
     }
 
     private static Vector2 OnMap(Transform2D view, SimVector place) => view * new Vector2(place.X, place.Y);

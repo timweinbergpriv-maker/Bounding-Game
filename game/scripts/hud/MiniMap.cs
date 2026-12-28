@@ -35,6 +35,9 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
             foreach (var structure in operation.Structures)
                 DrawRect(new Rect2(Place(OperationText.Middle(structure)) - Vector2.One * 2.5f, Vector2.One * 5),
                     structure.Player == session.Player ? MenuStyle.Light : TacticalSign.Enemy);
+            foreach (var truck in operation.Trucks)
+                OperationMarks.DrawLorry(this, Place(truck.Position), truck.Facing, 7,
+                    truck.Player == session.Player ? truck.IsHeld ? MenuStyle.Alarm : MenuStyle.Light : TacticalSign.Enemy, new Color(MenuStyle.Night, 0.7f));
             foreach (var site in operation.Sites)
             {
                 var foot = Place(site.Position);
