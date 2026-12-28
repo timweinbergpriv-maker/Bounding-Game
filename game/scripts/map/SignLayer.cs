@@ -26,8 +26,15 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
     private readonly SignStack _stack = new();
     private float _seconds;
 
-    private float SignHeight => Mathf.Lerp(LargeSign, SmallSign,
-        Mathf.Clamp(Mathf.Log(camera.Distance / LargeUpTo) / Mathf.Log(SmallFrom / LargeUpTo), 0, 1));
+    /// <summary>What an operation shows on top of the battlefield.</summary>
+    public OperationMarks? Operation { get; set; }
+
+    /// <summary>The height of a squad's sign at so many metres from the camera. Everything written on the battlefield follows it.</summary>
+    private static float SignHeight(float distance) => Mathf.Lerp(LargeSign, SmallSign,
+        Mathf.Clamp(Mathf.Log(distance / LargeUpTo) / Mathf.Log(SmallFrom / LargeUpTo), 0, 1));
+
+    /// <summary>One from close by, less from farther away.</summary>
+    public static float Share(float distance) => SignHeight(distance) / LargeSign;
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
@@ -41,7 +48,8 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public override void _Draw()
     {
-        var height = SignHeight;
+        Operation?.DrawOnBattlefield(this, camera);
+        var height = SignHeight(camera.Distance);
         DrawMen(height * ManShare);
         var signs = situation.Signs()
             .Select(sign => (Sign: sign, Head: sign.Place + Vector3.Up * 2.6f)).Where(item => !camera.IsBehind(item.Head))

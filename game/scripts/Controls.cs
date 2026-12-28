@@ -54,6 +54,8 @@ public static class Controls
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
+
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -78,12 +80,16 @@ public static class Controls
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
         ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Operation", [TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
 
     private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
+
+    /// <summary>The shortcut with that name in the settings file, for texts that mention its key.</summary>
+    public static Shortcut? Find(string id) => All.FirstOrDefault(shortcut => shortcut.Id == id);
 
     /// <summary>Whether a key is free to be chosen. The others have a fixed meaning in menus, for the camera or together with other keys.</summary>
     public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter

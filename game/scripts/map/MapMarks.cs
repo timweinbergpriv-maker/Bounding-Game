@@ -43,6 +43,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     private float SignHeight => Mathf.Lerp(SmallSign, LargeSign,
         Mathf.Clamp(Mathf.Log(_scale / SmallUpTo) / Mathf.Log(LargeFrom / SmallUpTo), 0, 1));
 
+    /// <summary>What an operation shows on the map. It then also draws the flags of the sites.</summary>
+    public OperationMarks? Operation { get; set; }
+
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
     public override void _Ready()
@@ -73,7 +76,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     public override void _Draw()
     {
         DrawGrid();
-        foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        if (Operation is null)
+            foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        else Operation.DrawOnMap(this, _view);
         var plans = Plans();
         _pen.Draw(plans, _stack.Areas);
         DrawOrder();

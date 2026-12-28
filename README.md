@@ -24,6 +24,21 @@ Freiraum „Eng“ läuft er weiter.
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+## Tutorial
+
+„Tutorial“ im Hauptmenü erklärt das Spiel in sieben kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
+
+Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
+mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht über `Stage.cs`. Dabei gilt:
+
+- Die Kennungen von Abschnitten und Schritten bleiben für immer gleich, Spielstände und Sprachaufnahmen hängen daran.
+- Tasten stehen nie fest im Text, sondern als `{key:pause}` mit der Kennung aus `Controls.cs`.
+- `TutorialTests.cs` spielt jeden Abschnitt durch. Neue Schritte brauchen dort eine Zeile, die tut, was der Text verlangt.
+- Liegt eine Aufnahme unter `game/audio/guide/de/<Abschnitt>/<Schritt>.ogg`, wird sie zum Text abgespielt. Bisher gibt es keine.
+
+Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
+
 ## Steuerung
 
 | Eingabe | Wirkung |
@@ -46,6 +61,7 @@ Freiraum „Eng“ läuft er weiter.
 | M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
+| R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
@@ -75,6 +91,23 @@ Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
 Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
 (200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
+
+## Operation
+
+„Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
+oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern und bauen lässt.
+
+- Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
+  hin und bauen, solange sie dort stehen und nicht beschossen werden.
+- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
+  Pioniere aus dem Hauptstützpunkt.
+- Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
+  Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
+- Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
+  Rückhalt sinkt bei dem, der weniger Orte hält.
+
+Der Gegner spielt die Operation noch nicht richtig mit: Er rückt vor und kämpft, baut aber nichts. Die Regeln stehen in
+`src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 ## Mehrspieler ausprobieren
 
@@ -137,12 +170,16 @@ Hilfe braucht.
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
+  Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
+- `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
+- `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude und Nachschubwege im Gelände und auf der Lagekarte. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
