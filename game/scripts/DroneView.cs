@@ -20,8 +20,8 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
 
     private readonly Dictionary<int, Flier> _fliers = [];
     private readonly List<MeshInstance3D> _rings = [];
-    private readonly StandardMaterial3D _watched = WorldSpace.Marker(new Color(MenuStyle.Light, 0.55f));
-    private readonly StandardMaterial3D _jammed = WorldSpace.Marker(new Color(MenuStyle.Alarm, 0.6f));
+    private readonly StandardMaterial3D _watched = WorldSpace.Marker(new Color(MenuStyle.Light, 0.8f));
+    private readonly StandardMaterial3D _jammed = WorldSpace.Marker(new Color(MenuStyle.Alarm, 0.85f));
 
     private sealed record Flier(DroneModel Model, Label3D Sign, DroneSound Sound);
 
@@ -110,7 +110,8 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
     private ArrayMesh GroundRing(System.Numerics.Vector2 middle, float radius)
     {
         const int parts = 72;
-        const float width = 0.35f;
+        // A wide ring is looked at from far above.
+        var width = 0.4f + radius * 0.01f;
         var points = new Vector3[2 * (parts + 1)];
         for (var i = 0; i <= parts; i++)
         {

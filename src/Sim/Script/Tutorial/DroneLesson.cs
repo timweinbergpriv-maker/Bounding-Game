@@ -6,17 +6,17 @@ namespace Bounding.Sim;
 /// <summary>Drones and what helps against them: looking from above, striking, and a jammer over the own men.</summary>
 internal static class DroneLesson
 {
-    private const string Watched = "Hof";
+    private const string Watched = "Versteckt";
     private const string Pilots = "Drohnen";
 
-    /// <summary>In the yard of the farm, out of sight from the start.</summary>
-    private static readonly Vector2 Yard = new(142, 66);
+    /// <summary>Behind the northern house of the farm, out of sight from the start.</summary>
+    private static readonly Vector2 Hidden = new(150, 52);
 
     /// <summary>Behind Bravo, close enough for the field to reach over it.</summary>
     private static readonly Vector2 JammerPlace = new(40, 84);
 
-    /// <summary>Far behind the farm, from where the enemy flies.</summary>
-    private static readonly Vector2 EnemyPilots = new(172, 24);
+    /// <summary>Behind the eastern house of the farm, from where the enemy flies.</summary>
+    private static readonly Vector2 EnemyPilots = new(170, 64);
 
     public static Scenario Create() => Lesson("drones", "Drohnen und Störsender",
         "Mit Drohnen aufklären und angreifen und die eigenen Leute davor schützen.",
@@ -28,15 +28,15 @@ internal static class DroneLesson
             stage.Add(Charlie, Player, SquadType.Jammer, PracticeGround.Start + new Vector2(-14, 44), East);
             // What they would do by themselves the player is to order here.
             stage.Order(Alfa, new Order(stage[Alfa].Centre, East, Freedom: Freedom.Tight));
-            stage.Add(Watched, Enemy, SquadType.Rifle, Yard, West);
-            stage.Order(Watched, new Order(Yard, West, Formation.Line, Freedom: Freedom.Tight, FireRule: FireRule.Hold));
+            stage.Add(Watched, Enemy, SquadType.Engineer, Hidden, West);
+            stage.Order(Watched, new Order(Hidden, West, Formation.Line, Freedom: Freedom.Tight, FireRule: FireRule.Hold));
         },
-        new Step("scout", "Alfa ist ein Drohnentrupp. Lass ihn nachsehen, wer im Hof sitzt: Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt "
+        new Step("scout", "Alfa ist ein Drohnentrupp. Lass ihn nachsehen, wer hinter dem Haus sitzt: Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt "
             + "und drück auf der Befehlskarte {key:scout}. Der Trupp bleibt dabei, wo er ist.",
-            new Goal("Alfa den Hof aufklären lassen", stage => stage.HasOrdered(Alfa, Deed.Scout)),
+            new Goal("Alfa hinter dem Haus aufklären lassen", stage => stage.HasOrdered(Alfa, Deed.Scout)),
             new Goal("Warten, bis die Drohne Gegner findet", stage => HasFound(stage)))
         {
-            Marks = _ => [new Mark(Yard, 7, "Hof")],
+            Marks = _ => [new Mark(Hidden, 7, "Hinter dem Haus")],
             Hint = "Die Zeile „Drohnen“ steht nur auf der Befehlskarte, wenn ein Drohnentrupp ausgewählt ist und du sie an einem Ziel öffnest.",
             HintAfter = 40,
         },
@@ -44,12 +44,12 @@ internal static class DroneLesson
         new Step("above", "Was die Drohne sieht, wissen über Funk alle deine Trupps. Der Kreis zeigt, wie weit sie schaut. Unter Bäumen und Dächern sieht sie niemanden. "
             + "Ist der Akku leer, kommt sie zurück und fliegt danach wieder los. Mit etwas Glück schießt der Gegner sie vorher ab."),
 
-        new Step("strike", "Alfa hat auch Drohnen mit Sprengladung. Wähl Alfa aus und klick mit rechts auf die Gegner im Hof. "
+        new Step("strike", "Alfa hat auch Drohnen mit Sprengladung. Wähl Alfa aus und klick mit rechts auf die Gegner hinter dem Haus. "
             + "Oder nimm {key:drone_strike} auf der Befehlskarte.",
             new Goal("Alfa eine Angriffsdrohne schicken lassen", stage => stage.HasOrdered(Alfa, Deed.DroneStrike)),
             new Goal("Abwarten, ob sie trifft", stage => IsStrikeOver(stage, Alfa)))
         {
-            Marks = _ => [new Mark(Yard, 7, "Gegner")],
+            Marks = _ => [new Mark(Hidden, 7, "Gegner")],
             Hint = "Viele Angriffsdrohnen gehen daneben oder zünden nicht. Schick ruhig noch eine hinterher.",
             HintAfter = 40,
         },
@@ -68,7 +68,7 @@ internal static class DroneLesson
             Begin = stage =>
             {
                 stage.Add(Pilots, Enemy, SquadType.Drone, EnemyPilots, West);
-                stage.Order(Pilots, new Order(EnemyPilots, West, Freedom: Freedom.Tight));
+                stage.Order(Pilots, new Order(EnemyPilots, West, Freedom: Freedom.Tight, FireRule: FireRule.Hold));
                 stage.Do(Pilots, Deed.DroneStrike, stage[Bravo].Centre);
             },
         },
@@ -77,7 +77,7 @@ internal static class DroneLesson
             + "Ohne Störsender laufen deine Leute unter Bäume oder in ein Haus und schießen auf die Drohne. In einer Operation kommen beide Trupps aus der Waffenkammer. "
             + "Neue Drohnen bekommt der Trupp gegen Nachschub am Stützpunkt und in deinen Orten."));
 
-    /// <summary>Whether someone of the player knows closely where one of the men in the yard is.</summary>
+    /// <summary>Whether someone of the player knows closely where one of the hidden men is.</summary>
     private static bool HasFound(Stage stage)
     {
         var men = stage[Watched].Members.Select(man => man.Id).ToHashSet();
