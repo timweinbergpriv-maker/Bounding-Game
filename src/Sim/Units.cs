@@ -484,6 +484,23 @@ public sealed class Squad
             man.OrderedPlace is { } ordered ? ordered == place : Vector2.Distance(man.Position, place) < PostReach;
     }
 
+    /// <summary>
+    /// Ordered into a house, nobody stays outside for good: whoever has no place any more and
+    /// can walk gets one inside again.
+    /// </summary>
+    internal void CallIn()
+    {
+        if (!HasDestination || _world.Map.HouseAt(OrderCentre) is not { } house) return;
+        var inside = new Vector2(house.X + 1.5f, house.Z + 1.5f);
+        var room = Vector2.Clamp(OrderCentre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3));
+        foreach (var man in Fit)
+        {
+            if (man.OrderedPlace is not null || _world.Map.HouseAt(man.Position) == house) continue;
+            if (man.Condition.Spirit == Spirit.Broken || man.Condition.Pressure >= Pressure.Pinned || man.Duty is not null) continue;
+            man.Receive(room, OrderFacing);
+        }
+    }
+
     internal void NoteWay(List<Vector2> way) => Way ??= way;
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>

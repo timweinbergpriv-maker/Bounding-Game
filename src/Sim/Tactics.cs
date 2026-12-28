@@ -511,6 +511,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         _hasConfirmed = false;
     }
 
+    private const float IntoTheHouseMetres = 40;
+
     private void Decide(List<Contact> threats)
     {
         var fit = squad.Fit.ToList();
@@ -575,6 +577,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         if (Drill == Drill.March) squad.Reman();
+        // Whoever lost his place in the ordered house, to a wound or to his nerves, is sent in again.
+        if (Drill is Drill.March or Drill.Bounding) squad.CallIn();
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
         if (squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
@@ -599,6 +603,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights
         // its way forward like any other, unless it was told to do exactly as ordered.
         var runsOn = squad.Order?.Approach == Approach.Fast && (Freedom == Freedom.Tight || !squad.IsUnderFire(ContactSeconds));
+        // The last steps to its house the squad does not fight for in the open: inside is the better place for that.
+        runsOn |= world.Map.HouseAt(squad.OrderCentre) is { } own && !threats.Any(c => world.Map.HouseAt(c.Position) == own)
+            && Vector2.Distance(squad.Centre, squad.OrderCentre) < IntoTheHouseMetres;
         if (isOnTheWay && !runsOn) PlanAttack(fit, threats);
         else if (Drill != Drill.March) Enter(Drill.March);
         if (!isOnTheWay && !_hasGivenUp) Report = null;

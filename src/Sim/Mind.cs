@@ -151,8 +151,9 @@ internal sealed partial class Mind(World world, Soldier self)
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
         if (self.Squad.Tactics.AdvanceOf(self) is not { } advance) return;
         var approach = Order?.Approach ?? self.Squad.Conduct.Approach;
-        // Good cover close to the ordered place is as good as the place itself.
-        if (!advance.IsExact && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
+        // Good cover close to the ordered place is as good as the place itself. No wall outside
+        // is as good as a place in a house or in a trench, though: there he goes all the way.
+        if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
         {
             self.OrderedPlace = null;

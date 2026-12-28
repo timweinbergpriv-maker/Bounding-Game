@@ -19,7 +19,9 @@ internal sealed partial class Mind
     {
         // Whoever waits for his bound while others move is there to cover them, and needs a field of fire for it.
         var isWaiting = self.OrderedPlace is null || self.Squad.Tactics.AdvanceOf(self) is null;
-        var isFree = isWaiting && self.Duty is null && Freedom != Freedom.Tight && FireRule != FireRule.Hold;
+        // Ordered into a house, the squad fights from its windows. Nobody leaves it for a better view.
+        var isHoused = self.Squad.HasDestination && world.Map.HouseAt(self.Squad.OrderCentre) is not null;
+        var isFree = isWaiting && !isHoused && self.Duty is null && Freedom != Freedom.Tight && FireRule != FireRule.Hold;
         var isAble = Condition is { Pressure: < Pressure.Pinned, Wound: < Wound.Severe, Spirit: not Spirit.Broken }
             && self.Weapon.Rounds + self.Weapon.SpareMagazines > 0;
         if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || BlockedTarget() is not { } target)
