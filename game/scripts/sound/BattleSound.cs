@@ -18,11 +18,11 @@ public partial class BattleSound(IGameSession session) : Node3D
     private static readonly (float From, float To) CloseToMid = (12, 45);
     private static readonly (float From, float To) MidToFar = (70, 150);
 
-    /// <summary>Between these distances a shout loses its clear part and only the echo of the open field is left.</summary>
+    /// <summary>Between these distances a shout loses its clear part to the air.</summary>
     private static readonly (float From, float To) NearToFarCall = (20, 80);
 
-    /// <summary>In decibels. From above, a shout has to get through the fire of the whole field.</summary>
-    private const float FarCallLift = 7;
+    /// <summary>In decibels. From above, a shout would otherwise be lost altogether.</summary>
+    private const float FarCallLift = 2;
 
     /// <summary>Two men with the same voice who shout the same at once would sound like one machine.</summary>
     private const float SecondsBetweenSameCalls = 0.8f;
