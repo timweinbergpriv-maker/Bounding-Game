@@ -110,8 +110,8 @@ public partial class Main : Node3D
         _hud = new Hud(session, army, camera);
         Node[] parts =
         [
-            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new TacticsView(session), _hud,
-            new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
+            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new BattleSound(session), new Ambience(session),
+            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
         ];
         foreach (var part in parts)
         {
