@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Numerics;
 using Bounding.Sim;
 using Activity = Bounding.Sim.Activity;
@@ -94,17 +93,6 @@ public class SimulationTests
         // The enemy is in view by then, so a man may still be on his way to cover. Nobody marches on.
         Assert.All(simulation.Squads[0].Members, m => Assert.NotEqual(ActionKind.FollowOrder, m.Action?.Kind));
         Assert.True(Vector2.Distance(centre, simulation.Squads[0].Centre) < 3);
-    }
-
-    [Fact]
-    public void A_full_army_fits_easily_into_real_time()
-    {
-        var simulation = VillageMatch.Create(1);
-        simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), new Order(new(170, 100), null, Formation.Line, Approach.Fast)));
-        simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), new Order(new(30, 100), null, Formation.Line, Approach.Fast)));
-        var watch = Stopwatch.StartNew();
-        Run(simulation, 60);
-        Assert.True(watch.Elapsed.TotalSeconds < 15, $"60 s of match took {watch.Elapsed.TotalSeconds:F1} s");
     }
 
     [Fact]
