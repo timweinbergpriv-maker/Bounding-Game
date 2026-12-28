@@ -175,16 +175,44 @@ internal sealed partial class Mind(World world, Soldier self)
         // He runs from fire, and from an enemy he sees coming close.
         var isChased = threat.IsVisible && Vector2.Distance(threat.Position, self.Position) <= Rules.FleeRange;
         if ((Condition.SecondsSinceFire > 10 && !isChased) || world.Tick < _nextSearch) return;
+        // Behind something solid he keeps his head down instead of running across the open.
+        if (!isChased && ProtectionAt(self.Position, threat) >= 50) return;
         Offer(ActionKind.FallBack, 1, () =>
         {
             _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
             self.OrderedPlace = null;
             var away = Vector2.Normalize(self.Position - threat.Position + new Vector2(0.01f, 0));
             var corner = new Vector2(world.Map.Width - 1, world.Map.Depth - 1);
-            var place = Vector2.Clamp(self.Position + away * FallBackDistance, Vector2.One, corner);
+            var place = FindRefuge(threat) ?? Vector2.Clamp(self.Position + away * FallBackDistance, Vector2.One, corner);
+            away = Vector2.Normalize(place - threat.Position + new Vector2(0.01f, 0));
             world.Places.Reserve(self, place);
             return new MoveAction(world, ActionKind.FallBack, Approach.Fast, Formations.Facing(-away), "Weicht zurück");
         });
+    }
+
+    /// <summary>The nearest place behind cover that lies further from the enemy than he does now, or null.</summary>
+    private Vector2? FindRefuge(Contact threat)
+    {
+        var here = world.Map.CellOf(self.Position);
+        var gap = Vector2.Distance(self.Position, threat.Position);
+        Vector2? choice = null;
+        var least = float.MaxValue;
+        int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)FallBackDistance;
+        for (var z = cz - reach; z <= cz + reach; z++)
+        {
+            for (var x = cx - reach; x <= cx + reach; x++)
+            {
+                if (!world.Map.Contains(x, z) || !world.Places.CanStandAt(x, z)) continue;
+                var cell = world.Map.Index(x, z);
+                var centre = world.Map.Centre(cell);
+                var distance = Vector2.Distance(centre, self.Position);
+                if (distance >= least || distance > FallBackDistance || distance < 3) continue;
+                if (Vector2.Distance(centre, threat.Position) < gap + 2 || ProtectionAt(centre, threat) < 60) continue;
+                if (!world.Places.IsFreeFor(cell, self) || !world.Map.AreConnected(here, cell)) continue;
+                (choice, least) = (centre, distance);
+            }
+        }
+        return choice;
     }
 
     private void ConsiderCover(Contact? threat)

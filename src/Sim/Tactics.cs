@@ -40,6 +40,9 @@ internal sealed class Tactics(World world, Squad squad)
     private const float SecondsBetweenDistress = 45;
     private const int ThreatsPlannedFor = 4;
     private const float NearlyThereMetres = 12;
+    private const int ThreatsToAimAt = 4;
+    private const float AssaultFrontMetres = 40;
+    private const int CoverBehindMetres = 30;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
 
@@ -381,10 +384,10 @@ internal sealed class Tactics(World world, Squad squad)
             return;
         }
 
+        var mayChoose = Freedom != Freedom.Tight;
         var friends = Partners().ToList();
         var enemy = threats.Sum(c => (c.Kind == ContactKind.MachineGun ? 4 : 1) * (IsInCover(c) ? 2 : 1));
         var own = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
-        var mayChoose = Freedom != Freedom.Tight;
 
         // A covered way round is worth taking unless the enemy is hardly worth the detour.
         if (mayChoose && enemy * 4 > own && (world.Tick >= _nextPlan || _awaitsRoute))
@@ -404,6 +407,18 @@ internal sealed class Tactics(World world, Squad squad)
             return;
         }
 
+        // Out of sight of the enemy there is nothing to hold for: the squad closes up until it can fire.
+        if (!squad.IsUnderFire(5) && !CanEngage(fit, threats))
+        {
+            if (Drill != Drill.Bounding)
+            {
+                Enter(Drill.Bounding);
+                _groups = Pairs(fit);
+            }
+            Report = null;
+            return;
+        }
+
         Hold(threats.Any(c => c.Kind == ContactKind.MachineGun)
             ? "Kommt nicht weiter, ein MG sperrt den Weg"
             : "Kommt nicht weiter, Gegner zu stark");
@@ -411,6 +426,17 @@ internal sealed class Tactics(World world, Squad squad)
         var isHopeless = Freedom == Freedom.Free ? DrillSeconds > Rules.StalledSeconds / 2
             : DrillSeconds > Rules.StalledSeconds && down * 4 >= squad.Members.Count;
         if (isHopeless) BreakAway("Zieht sich zurück, kein Weg mit Deckung");
+    }
+
+
+    /// <summary>True when at least half of the men could fire at an enemy from where they are.</summary>
+    private bool CanEngage(List<Soldier> fit, List<Contact> threats)
+    {
+        var nearest = threats.OrderBy(c => Vector2.DistanceSquared(c.Position, squad.Centre)).Take(ThreatsToAimAt).ToList();
+        var able = fit.Count(man => nearest.Exists(c =>
+            Vector2.Distance(c.Position, man.Position) < man.Weapon.Values.Range
+            && world.Combat.FiringHeight(man, c.Position, 1) is not null));
+        return able * 2 >= fit.Count;
     }
 
     private void Hold(string report)
@@ -460,6 +486,9 @@ internal sealed class Tactics(World world, Squad squad)
         if (movers.Count < 2 || (helpers.Count == 0 && fit.Count - movers.Count < 2)) return false;
 
         var target = Mind.MostUrgent(threats, squad.Centre)!;
+        // Round the flank and in among more enemies than men who go: that is no plan.
+        var defenders = threats.Count(c => Vector2.Distance(c.Position, target.Position) < AssaultFrontMetres);
+        if (defenders > movers.Count) return false;
         if (FindFlank(movers, target.Position, threats) is not { } route) return false;
 
         foreach (var helper in helpers) helper.Tactics.SupportFor(squad);
@@ -624,11 +653,15 @@ internal sealed class Tactics(World world, Squad squad)
         if (Nearest(threats) is not { } enemy) return isFarFromStart ? squad.Start : centre;
 
         var map = world.Map;
-        var spots = threats.Take(ThreatsPlannedFor).Select(c => c.Position).ToList();
+        var spots = threats.OrderBy(c => Vector2.DistanceSquared(c.Position, centre))
+            .Take(ThreatsPlannedFor).Select(c => c.Position).ToList();
         var here = map.CellOf((squad.Leader ?? squad.Fit.First()).Position);
         var gap = Vector2.Distance(centre, enemy.Position);
+        var cover = CoverBehind(centre, enemy.Position, here);
         for (var radius = 10; radius <= 50; radius += 8)
         {
+            // A wall close behind beats a hollow far across the open.
+            if (cover is { } wall && Vector2.Distance(wall, centre) <= radius) return wall;
             Vector2? best = null;
             for (var step = 0; step < 16; step++)
             {
@@ -641,9 +674,32 @@ internal sealed class Tactics(World world, Squad squad)
             if (best is not null) return best.Value;
         }
 
+        if (cover is not null) return cover.Value;
         if (isFarFromStart && Vector2.Distance(squad.Start, enemy.Position) > gap + 10) return squad.Start;
         var away = Vector2.Normalize(centre - enemy.Position + new Vector2(0.01f, 0));
         return Vector2.Clamp(centre + away * FallBackMetres, Vector2.One, new Vector2(map.Width - 1, map.Depth - 1));
+    }
+
+    /// <summary>The nearest place further from the enemy than the squad that has something solid in front of it, or null.</summary>
+    private Vector2? CoverBehind(Vector2 centre, Vector2 enemy, int here)
+    {
+        var map = world.Map;
+        var gap = Vector2.Distance(centre, enemy);
+        Vector2? choice = null;
+        var least = float.MaxValue;
+        for (var z = (int)centre.Y - CoverBehindMetres; z <= (int)centre.Y + CoverBehindMetres; z++)
+        {
+            for (var x = (int)centre.X - CoverBehindMetres; x <= (int)centre.X + CoverBehindMetres; x++)
+            {
+                if (!map.Contains(x, z) || !world.Places.CanStandAt(x, z)) continue;
+                var place = map.Centre(map.Index(x, z));
+                var distance = Vector2.Distance(place, centre);
+                if (distance >= least || distance < 3 || Vector2.Distance(place, enemy) < gap + 3) continue;
+                if (!IsCovered(place, enemy) || !map.AreConnected(here, map.CellOf(place))) continue;
+                (choice, least) = (place, distance);
+            }
+        }
+        return choice;
     }
 
     /// <summary>Never more than two men are up at the same time.</summary>
