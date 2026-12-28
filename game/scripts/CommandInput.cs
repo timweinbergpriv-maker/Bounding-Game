@@ -25,7 +25,6 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     private Approach _orderApproach;
     private double _orderHeld;
     private readonly TargetPicker _picker = new(session, views, army);
-    private readonly TargetHint _hint = new(session, views);
     private readonly MeshInstance3D _target = new()
     {
         Mesh = new TorusMesh { InnerRadius = 0.9f, OuterRadius = 1.05f, Rings = 40, RingSegments = 4 },
@@ -34,11 +33,16 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         Visible = false,
     };
 
+    /// <summary>
+    /// Goes into the tree beside the views, after them: layers with the same number are ordered by
+    /// their place under their parent, so as a child of this node it would lie behind the map.
+    /// </summary>
+    public TargetHint Hint { get; } = new(session, views);
+
     public override void _Ready()
     {
         AddChild(_preview);
         AddChild(_target);
-        AddChild(_hint);
 
         // Until the player saves groups of his own, the keys select the squads in order.
         var own = session.Current.Squads.Where(squad => squad.Player == session.Player);
@@ -67,7 +71,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     public override void _Process(double delta)
     {
         GiveKeys();
-        _hint.Target = Announced();
+        Hint.Target = Announced();
         _target.Visible = hud.OrderCard.IsOpen;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;

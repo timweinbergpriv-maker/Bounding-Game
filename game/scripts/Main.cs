@@ -175,7 +175,7 @@ public partial class Main : Node3D
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,
