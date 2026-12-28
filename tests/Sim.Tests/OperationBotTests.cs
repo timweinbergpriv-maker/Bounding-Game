@@ -51,7 +51,8 @@ public class OperationBotTests
 
         var state = StateOf(simulation, 1);
         Assert.Contains(state.Structures, structure => structure is { Player: 1, Kind: StructureKind.Barracks, Built: 1 });
-        Assert.True(Squads(simulation, 1, SquadType.Rifle) >= 2, "No second squad of riflemen.");
+        // The squad it sent for counts, whatever became of the first one in the fight for the site.
+        Assert.True(simulation.Squads.Count(squad => squad is { Player: 1, Type: SquadType.Rifle }) >= 2, "No second squad of riflemen.");
         Assert.Contains(state.Sites, site => site.Owner == 1);
         Assert.True(state.Inflow > Balance.Default.Operation.BaseInflow, "The site brings no supply.");
     }

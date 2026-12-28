@@ -195,7 +195,9 @@ public sealed class Condition
         Stamina = Math.Clamp(Stamina + effort * seconds, 0, 100);
 
         _secondsPinned = Pressure >= Pressure.Pinned && !squadFiresBack ? _secondsPinned + seconds : 0;
-        if (isAlone) ChangeMorale(MoraleRules.AlonePerSecond * seconds);
+        // Being alone wears a man down while the bullets fly. Once it is quiet he gathers himself
+        // like anybody else: otherwise the last man of a squad would never get up again.
+        if (isAlone && _secondsSinceFire <= MoraleRules.RecoveryAfterSeconds) ChangeMorale(MoraleRules.AlonePerSecond * seconds);
         if (_secondsPinned > MoraleRules.HelplessAfterSeconds) ChangeMorale(MoraleRules.HelplessPerSecond * seconds);
         if (_secondsSinceFire > MoraleRules.RecoveryAfterSeconds) ChangeMorale(MoraleRules.RecoveryPerSecond * seconds);
         return false;

@@ -68,8 +68,12 @@ internal sealed class Combat(World world)
         return true;
     }
 
-    /// <summary>The lowest eye height, from the given one up, from which a bullet reaches the place, or null.</summary>
-    public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight, float lowest = 0)
+    /// <summary>
+    /// The lowest eye height, from the given one up, from which a bullet reaches the place, or null.
+    /// For an aimed shot he must see the place from there as well: leaves and tall grass let a
+    /// bullet through but no glance.
+    /// </summary>
+    public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight, float lowest = 0, bool mustSee = false)
     {
         if (!IsLineFree(shooter, place)) return null;
         var target = new Vector3(place.X, world.Map.HeightAt(place) + targetHeight, place.Y);
@@ -77,7 +81,10 @@ internal sealed class Combat(World world)
         {
             if (height < lowest) continue;
             if (shooter.Condition.Wound == Wound.Severe && height > Postures.StanceEyeHeights[Stance.Prone]) return null;
-            if (Trace.Reach(world.Map, shooter.Above(height), target, () => true) > 0.97f) return height;
+            if (Trace.Reach(world.Map, shooter.Above(height), target, () => true) <= 0.97f) continue;
+            // Smoke is not asked about here: what he sees through it, his eyes have decided already.
+            if (mustSee && Trace.Visibility(world.Map, shooter.Above(height), target) < Perception.FaintestSight) continue;
+            return height;
         }
         return null;
     }

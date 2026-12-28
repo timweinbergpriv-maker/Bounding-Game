@@ -159,7 +159,8 @@ internal sealed class Navigation(GameMap map)
         soldier.Position = Slide(soldier.Position, soldier.Velocity * Simulation.TickSeconds);
 
         var turn = MathF.IEEERemainder(soldier.WantedFacing - soldier.Facing, MathF.Tau);
-        var turnLimit = values.TurnRate * Simulation.TickSeconds;
+        // Whoever only keeps watch turns his head and body at leisure. A rifle comes round fast.
+        var turnLimit = (soldier.Action is GuardAction ? values.WatchTurnRate : values.TurnRate) * Simulation.TickSeconds;
         soldier.Facing = MathF.IEEERemainder(soldier.Facing + Math.Clamp(turn, -turnLimit, turnLimit), MathF.Tau);
 
         var speed = soldier.Velocity.Length();

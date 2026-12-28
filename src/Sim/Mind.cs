@@ -112,7 +112,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private bool IsAtHand(Contact contact) => Vector2.Distance(contact.Position, self.Position) <= Rules.CloseFightRange;
 
-    private static float Urgency(Contact contact, Vector2 position)
+    internal static float Urgency(Contact contact, Vector2 position)
     {
         var distance = Vector2.Distance(contact.Position, position);
         return contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + distance + 3 * contact.Uncertainty);
@@ -159,8 +159,9 @@ internal sealed partial class Mind(World world, Soldier self)
         var isReturning = self.IsAway;
         if ((isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self)) is not { } advance) return;
         var approach = isReturning ? Approach.Careful : Order?.Approach ?? self.Squad.Conduct.Approach;
-        // Good cover close to the ordered place is as good as the place itself.
-        if (!advance.IsExact && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
+        // Good cover close to the ordered place is as good as the place itself. No wall outside
+        // is as good as a place in a house or in a trench, though: there he goes all the way.
+        if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
         {
             self.OrderedPlace = null;
@@ -400,16 +401,30 @@ internal sealed partial class Mind(World world, Soldier self)
         var contacts = self.Knowledge.Contacts
             .Where(c => !c.IsArmoured && Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
             .OrderByDescending(Worth).Take(4).ToList();
+        // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot
+        // would ever fall. Only an enemy a few steps away is reason enough to swing round.
+        if (self.Action is FireAction { IsTakingAim: true } aiming && self.Knowledge.About(aiming.TargetId) is { } aimedAt
+            && (mayFire || aiming.Kind == ActionKind.AimedFire) && !isCowed
+            && !contacts.Exists(c => c != aimedAt && c.IsVisible && IsAtHand(c)))
+        {
+            var worth = aiming.Kind == ActionKind.AimedFire ? HitChance(aimedAt)
+                : 1 - (world.Tick - aimedAt.Tick) * Simulation.TickSeconds / SuppressSeconds * 0.5f;
+            // An enemy a few steps away counts as much while aiming as it did when he took aim.
+            var isClose = aiming.Kind == ActionKind.AimedFire && IsAtHand(aimedAt);
+            Offer(aiming.Kind, worth * calm * OwnProtection(aimedAt), () => aiming, FireBonus + (isClose ? Rules.CloseFightBonus : 0));
+            return;
+        }
 
+        Func<SoldierAction>? aimed = null;
         foreach (var contact in contacts.Where(c => c.IsVisible))
         {
             var isAtHand = IsAtHand(contact);
             if (isCowed && Vector2.Distance(contact.Position, self.Position) > CorneredRange) continue;
             if (!mayFire && !(isAtHand && mayDefend)) continue;
-            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f) is not { } height) continue;
+            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f, mustSee: true) is not { } height) continue;
             _inSight = contact;
-            Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt"),
+            aimed = () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt");
+            Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact), aimed,
                 FireBonus + (isAtHand ? Rules.CloseFightBonus : 0));
             break;
         }
@@ -425,8 +440,11 @@ internal sealed partial class Mind(World world, Soldier self)
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;
             if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, 1) is not { } height) continue;
             if (IsNearOwnMen(contact.Position)) continue;
-            Offer(ActionKind.SuppressiveFire, (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält den Gegner nieder"), FireBonus);
+            var worth = (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact);
+            // An enemy in plain view comes before one who is only suspected somewhere: the fire
+            // that would have gone over there goes at the man he sees.
+            if (aimed is not null) Offer(ActionKind.AimedFire, worth * Rules.Scores[ActionKind.SuppressiveFire] / Rules.Scores[ActionKind.AimedFire], aimed, FireBonus);
+            else Offer(ActionKind.SuppressiveFire, worth, () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält den Gegner nieder"), FireBonus);
             break;
         }
     }
@@ -456,10 +474,15 @@ internal sealed partial class Mind(World world, Soldier self)
         return false;
     }
 
-    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason) =>
-        self.Action is FireAction running && running.Kind == kind && running.Matches(contact, height)
-            ? running
-            : new FireAction(world, contact, height, kind, reason);
+    private SoldierAction Fire(Contact contact, float height, ActionKind kind, string reason)
+    {
+        // The same enemy in the same way: he goes on and only rises as far as it takes now.
+        // Starting afresh would mean aiming afresh.
+        if (self.Action is not FireAction running || running.Kind != kind || running.Reason != reason || !running.IsAt(contact))
+            return new FireAction(world, contact, height, kind, reason);
+        running.FireFrom(height);
+        return running;
+    }
 
     private float HitChance(Contact contact)
     {
