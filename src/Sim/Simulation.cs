@@ -149,7 +149,7 @@ public sealed class Simulation
         if (!soldier.Condition.IsAlive) return;
         if (soldier.Condition.IsConscious) _world.Navigation.MoveBody(soldier);
         var squad = soldier.Squad;
-        var isAlone = squad.Members.Count > 1 && !squad.Fit.Any(other =>
+        var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !squad.Fit.Any(other =>
             other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance);
         var hasDied = soldier.Condition.Pass(TickSeconds, soldier.Velocity.Length(),
             soldier.Stance == Stance.Prone, isAlone, squad.HasFired(5));

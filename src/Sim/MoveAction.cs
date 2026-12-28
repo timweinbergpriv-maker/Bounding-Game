@@ -161,7 +161,7 @@ internal sealed class MoveAction(
         _isRunning = pace == Approach.Fast;
         soldier.Stance = pace == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
         var speed = pace == Approach.Fast && condition.IsTired ? Values.TiredSpeed : Values.Speeds[pace];
-        if (condition.Wound == Wound.Light) speed *= Balance.Default.Wounds.LightSpeed;
+        if (condition is { Wound: Wound.Light, IsTended: false }) speed *= Balance.Default.Wounds.LightSpeed;
         if (Kind != ActionKind.FollowOrder || soldier.Squad.IsInCombat) return speed * ground;
 
         // The point man slows down and stragglers hurry, so the squad stays together.
