@@ -119,6 +119,17 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
 
     /// <summary>For how many seconds an enemy has stood at it with nobody to defend it.</summary>
     public float HeldSeconds { get; set; }
+
+    /// <summary>Blown up. It lies beside the road for the rest of the match.</summary>
+    public bool IsWreck { get; private set; }
+
+    /// <summary>The explosion throws it off the road, so that others get past.</summary>
+    public void Wreck(float metres)
+    {
+        Position += Formations.Direction(Facing + MathF.PI / 2) * metres;
+        Facing += 0.5f;
+        (Load, IsHeld, IsWreck) = (0, false, true);
+    }
 }
 
 /// <summary>One of the two players of an operation.</summary>
@@ -174,6 +185,9 @@ internal sealed class Operation
     private const int RoadInterval = Simulation.TicksPerSecond / 2;
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
+
+    /// <summary>How far beside its way a lorry comes to lie that was blown up.</summary>
+    private const float WreckMetres = 3.5f;
 
     /// <summary>How far from its road a base may stand to be out of sight of the other one, tried in this order.</summary>
     private static readonly float[] HideSteps = [0, 14, 26];
@@ -275,7 +289,7 @@ internal sealed class Operation
         var structures = Structures.Where(structure => structure.Player == player || structure.IsKnownTo[player])
             .Select(structure => Describe(structure, isOwn: structure.Player == player)).ToArray();
         var trucks = Trucks.Where(truck => truck.Player == player || IsSeen(truck, player))
-            .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld)).ToArray();
+            .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
             sites, structures, side.Roads, Winner, Ending) { Trucks = trucks };
@@ -803,7 +817,7 @@ internal sealed class Operation
                 Send(side, site.Point, Rules.SiteInflow[site.Kind]);
             }
         }
-        foreach (var truck in Trucks.ToArray()) Drive(truck, roads);
+        foreach (var truck in Trucks.Where(truck => !truck.IsWreck).ToArray()) Drive(truck, roads);
     }
 
     /// <summary>A lorry with what came in at the given rate per minute since the last one.</summary>
@@ -881,13 +895,13 @@ internal sealed class Operation
         }
     }
 
-    /// <summary>A lorry this close to an explosion is gone with its load.</summary>
+    /// <summary>A lorry this close to an explosion burns out with its load.</summary>
     public void HitLorries(Vector2 place, Explosive explosive)
     {
         var within = Balance.Default.Destruction.Charges[explosive].WrecksLorry;
-        foreach (var truck in Trucks.Where(truck => Vector2.Distance(truck.Position, place) < within).ToArray())
+        foreach (var truck in Trucks.Where(truck => !truck.IsWreck && Vector2.Distance(truck.Position, place) < within))
         {
-            Trucks.Remove(truck);
+            truck.Wreck(WreckMetres);
             Tell(truck.Player, News.TruckWrecked, truck.Position);
         }
     }
@@ -897,7 +911,7 @@ internal sealed class Operation
     /// them from the place arrives. The nearest comes first.
     /// </summary>
     public IEnumerable<Vector2> LorriesSeenBy(int player, float secondsPerMetre, Vector2 from, float delay) =>
-        Trucks.Where(truck => truck.Player != player && IsSeen(truck, player))
+        Trucks.Where(truck => !truck.IsWreck && truck.Player != player && IsSeen(truck, player))
             .OrderBy(truck => Vector2.Distance(truck.Position, from))
             .Select(truck => truck.IsHeld || truck.Next < 0 ? truck.Position : truck.Position
                 + Formations.Direction(truck.Facing) * Rules.TruckSpeed * (delay + secondsPerMetre * Vector2.Distance(truck.Position, from)));

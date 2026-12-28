@@ -86,9 +86,9 @@ public readonly record struct StructureState(
 
 /// <summary>
 /// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is
-/// at it. A player sees those of the enemy only near his own men.
+/// at it. A player sees those of the enemy only near his own men. A wreck stays where it burnt out.
 /// </summary>
-public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld);
+public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld, bool IsWreck = false);
 
 /// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every

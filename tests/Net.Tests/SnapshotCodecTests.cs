@@ -65,7 +65,7 @@ public class SnapshotCodecTests
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
         {
-            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
+            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
         },
     };
 
@@ -366,7 +366,7 @@ public class SnapshotCodecTests
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
             "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
-        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
+        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");

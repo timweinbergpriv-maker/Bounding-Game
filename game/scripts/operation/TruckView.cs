@@ -33,6 +33,11 @@ public partial class TruckView(IGameSession session) : Node3D
                 model.Position = session.Map.ToWorld(position);
             }
             seen.Add(now.Id);
+            if (now.IsWreck && _engines.Remove(now.Id, out var engine))
+            {
+                engine.FadeOut(this);
+                model.BurnOut();
+            }
 
             // It lies on the road as the ground rises and falls under its axles.
             var ahead = new SimVector(Mathf.Cos(facing), Mathf.Sin(facing)) * (TruckModel.Length / 2 - 0.8f);
@@ -40,13 +45,12 @@ public partial class TruckView(IGameSession session) : Node3D
             var along = (front - back).Normalized();
             var side = Vector3.Up.Cross(along).Normalized();
             // Taken from the picture, so that the engine idles as well while the battle is held.
-            if (delta > 0) _engines[now.Id].Speed = model.Position.DistanceTo((front + back) / 2) / (float)delta;
+            if (delta > 0 && _engines.TryGetValue(now.Id, out var running)) running.Speed = model.Position.DistanceTo((front + back) / 2) / (float)delta;
             model.Transform = new Transform3D(new Basis(along, side.Cross(along) * -1, side * -1).Orthonormalized(), (front + back) / 2);
         }
         foreach (var id in _models.Keys.Where(id => !seen.Contains(id)).ToList())
         {
-            _engines[id].FadeOut(this);
-            _engines.Remove(id);
+            if (_engines.Remove(id, out var engine)) engine.FadeOut(this);
             _models[id].QueueFree();
             _models.Remove(id);
         }

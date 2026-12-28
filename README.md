@@ -166,7 +166,8 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
   die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen. Am Stützpunkt steht
   der Lastwagen 4 Sekunden zum Abladen, dann fährt er leer zurück zum Kartenrand und verlässt dort die Karte. Kein
-  Lastwagen verschwindet mitten auf der Karte.
+  Lastwagen verschwindet mitten auf der Karte. Trifft ihn eine Rakete, brennt er aus, die Ladung ist verloren und das
+  Wrack bleibt neben der Straße liegen.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
