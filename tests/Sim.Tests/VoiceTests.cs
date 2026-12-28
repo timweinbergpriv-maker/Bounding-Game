@@ -17,6 +17,9 @@ public partial class VoiceTests
         // The aid station got a new name; its old recordings still say "Sanitätsstelle".
         "Sanitätszelt steht.",
         "Sanitätszelt ist repariert.",
+        "Erbitten Feuerschutz.", "Kommen nicht weiter.", "Erbitten Sanitäter.", "Sanitäter kommt.", "Sanitäter bricht ab.",
+        "Negativ.", "Liegen selbst fest.", "Haben Feuerverbot.", "Greifen selbst an.", "Geben schon Feuerschutz.",
+        "Eigener Auftrag geht vor.", "Versorgen noch Verwundete.", "Verlegen Feuer.", "Stellen Feuerschutz ein.",
         "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
         "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
         "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",

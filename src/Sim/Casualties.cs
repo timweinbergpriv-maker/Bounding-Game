@@ -29,6 +29,14 @@ internal sealed class Casualties(World world, Squad squad)
     private int _lastSmoke = -100000;
     private StretcherRun? _run;
 
+    public bool HasSmoke => squad.Fit.Any(m => m.SmokeGrenades > 0);
+
+    /// <summary>Whether somebody of the squad could throw smoke between the place and the enemy right now.</summary>
+    public bool CanLay(Vector2 place, Vector2 enemy) => Thrower(Target(place, enemy)) is not null;
+
+    /// <summary>True while one of the squad is out fetching a man, or two are carrying one.</summary>
+    public bool IsBusy => _rescues.Count > 0 || _run is { IsOver: false };
+
     /// <summary>Sends a rescuer to a man who is down, to a certain one if the player asked for him. Returns false when none could be sent.</summary>
     public bool Care(List<Contact> threats, Freedom freedom, bool isDirect = false, Soldier? wanted = null)
     {
@@ -53,7 +61,12 @@ internal sealed class Casualties(World world, Squad squad)
             if (care == Sim.Care.None) continue;
             var isSafe = IsSafeToReach(victim, threats);
             if (!isSafe && (isDirect || freedom != Freedom.Tight))
-                LaySmoke(victim.Position, Nearest(victim.Position, threats)?.Position ?? victim.Position);
+            {
+                var enemy = Nearest(victim.Position, threats)?.Position ?? victim.Position;
+                // Without smoke of its own the squad asks whoever is close enough to throw some.
+                if (!LaySmoke(victim.Position, enemy))
+                    world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, victim.Position, "Erbitten Rauch.", towards: enemy);
+            }
             if (!isSafe && !isDirect) continue;
             if (Rescuer(fit, victim) is not { } rescuer) return false;
 
@@ -156,7 +169,7 @@ internal sealed class Casualties(World world, Squad squad)
         var way = enemy - place;
         if (way.Length() < 1) return Throw(place, isDirect);
         var ahead = Vector2.Normalize(way);
-        var target = place + ahead * MathF.Min(SmokeAhead, way.Length() / 2);
+        var target = Target(place, enemy);
         if (!Throw(target, isDirect)) return false;
         // One cloud hides one man. The others beside him would keep the firefight going right there.
         var aside = new Vector2(-ahead.Y, ahead.X) * ScreenSpacing;
@@ -165,12 +178,21 @@ internal sealed class Casualties(World world, Squad squad)
         return true;
     }
 
+    /// <summary>Where the first cloud goes: a little towards the enemy, or right at the place when he is there.</summary>
+    private static Vector2 Target(Vector2 place, Vector2 enemy)
+    {
+        var way = enemy - place;
+        return way.Length() < 1 ? place : place + Vector2.Normalize(way) * MathF.Min(SmokeAhead, way.Length() / 2);
+    }
+
+    private Soldier? Thrower(Vector2 target) => squad.Fit
+        .Where(m => m.SmokeGrenades > 0 && m.Duty is null && m.Condition.Pressure < Pressure.Paralysed)
+        .Where(m => Vector2.Distance(m.Position, target) < Balance.Default.Smoke.ThrowRange)
+        .MinBy(m => m.Condition.Suppression);
+
     private bool Throw(Vector2 target, bool isDirect)
     {
-        var thrower = squad.Fit
-            .Where(m => m.SmokeGrenades > 0 && m.Duty is null && m.Condition.Pressure < Pressure.Paralysed)
-            .Where(m => Vector2.Distance(m.Position, target) < Balance.Default.Smoke.ThrowRange)
-            .MinBy(m => m.Condition.Suppression);
+        var thrower = Thrower(target);
         if (thrower is null) return false;
         thrower.Duty = new ThrowSmokeDuty(world, target, isDirect);
         thrower.Reconsider();

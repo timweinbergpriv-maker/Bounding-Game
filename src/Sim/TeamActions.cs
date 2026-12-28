@@ -60,8 +60,8 @@ internal sealed class TakeWeaponDuty(World world, Soldier owner) : Duty(ActionKi
     protected override SoldierAction Create() => new TakeWeaponAction(world, owner);
 }
 
-/// <summary>Only the player orders this, so it is always direct.</summary>
-internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target) : Duty(ActionKind.SuppressiveFire, isDirect: true)
+/// <summary>Direct when the player orders it. A leader has it done to cover another squad.</summary>
+internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target, bool isDirect = true) : Duty(ActionKind.SuppressiveFire, isDirect)
 {
     public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Suppress, target);
 

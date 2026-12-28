@@ -104,6 +104,16 @@ public class MedicalTests
     }
 
     [Fact]
+    public void Medics_who_are_called_come_for_a_severely_wounded_man_who_no_longer_bleeds()
+    {
+        var simulation = Field(out var squad);
+        simulation.AddSquad(0, SquadType.Medic, new(105, 30), 0);
+        var man = Down(simulation, squad, Wound.Severe, squad.Members[^1].Position);
+        man.Condition.StopBleeding();
+        Until(simulation, 150, () => !man.Condition.NeedsCare, "medics from 75 m away treat him");
+    }
+
+    [Fact]
     public void Without_an_aid_station_even_medics_can_only_keep_a_critically_wounded_man_alive()
     {
         var simulation = Field(out var squad);

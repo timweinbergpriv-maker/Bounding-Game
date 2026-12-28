@@ -42,6 +42,7 @@ public class SnapshotCodecTests
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
             new RadioEvent(3, "Feindkontakt."),
+            new RadioEvent(3, "Feuerschutz steht.", 2),
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
@@ -403,7 +404,7 @@ public class SnapshotCodecTests
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
-        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
