@@ -30,6 +30,7 @@ public static class Tutorial
         PlanningLesson.Create(),
         ContactLesson.Create(),
         WoundedLesson.Create(),
+        MissionLesson.Create(),
         PracticeBattle.Create(),
     ];
 

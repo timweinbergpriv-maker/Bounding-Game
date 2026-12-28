@@ -105,6 +105,9 @@ internal sealed class Tactics(World world, Squad squad)
     /// <summary>What the player should know, such as why the squad does not get on.</summary>
     public string? Report { get; private set; }
 
+    /// <summary>True after the squad broke off what it was ordered to do, until it gets a new order.</summary>
+    public bool HasGivenUp => _hasGivenUp;
+
     /// <summary>From this tick on the squad has a leader again.</summary>
     public int LeadsFrom { get; set; }
 
@@ -234,6 +237,17 @@ internal sealed class Tactics(World world, Squad squad)
         }
         if (shooters.Count == 0) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
         else world.Acknowledge(squad, "Verstanden.");
+    }
+
+    /// <summary>Ends fire that was ordered on a place, for example because own men are about to get there.</summary>
+    public void CeaseFire()
+    {
+        foreach (var man in squad.Members)
+        {
+            if (man.Duty is not SuppressDuty) continue;
+            man.Duty = null;
+            man.Reconsider();
+        }
     }
 
     public void LaySmoke(Vector2 target)
@@ -437,11 +451,12 @@ internal sealed class Tactics(World world, Squad squad)
         return shooters >= 2 && squad.IncomingLately <= squad.IncomingPeak * share;
     }
 
-    /// <summary>Squads close by with the same destination. They talk over the radio. A squad that was only ever told to storm has none.</summary>
-    private IEnumerable<Squad> Partners() => squad.Order is not { } order ? [] : world.Squads.Where(other =>
+    /// <summary>Squads close by with the same destination or the same mission. They talk over the radio.</summary>
+    private IEnumerable<Squad> Partners() => world.Squads.Where(other =>
         other != squad && other.Player == squad.Player && other.Type != SquadType.Medic
         && other.Leader is not null && other.Order is not null
-        && Vector2.Distance(other.Order.Target, order.Target) < MissionRadius
+        && ((squad.Mission is not null && other.Mission == squad.Mission)
+            || (squad.Order is { } own && Vector2.Distance(other.Order.Target, own.Target) < MissionRadius))
         && Vector2.Distance(other.Centre, squad.Centre) < PartnerRange);
 
     private bool CanSupport => HasLeader && !_hasGivenUp && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;
