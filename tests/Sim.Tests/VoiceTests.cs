@@ -12,18 +12,7 @@ namespace Bounding.Sim.Tests;
 public partial class VoiceTests
 {
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
-    private static readonly string[] Missing =
-    [
-        "Das Haus ist eingestürzt.", "Das Haus hält nicht mehr lange.",
-        "Hof gesichert.", "Dorf gesichert.", "Stadt gesichert.",
-        "Baracke steht.", "Waffenkammer steht.", "Sanitätsstelle steht.",
-        "Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätsstelle ist repariert.", "Stützpunkt ist repariert.",
-        "Lima.", "Mike.", "November.", "Oscar.", "Papa.", "Quebec.", "Romeo.", "Sierra.", "Tango.", "Uniform.", "Victor.",
-        "Whiskey.", "X-Ray.", "Yankee.", "Zulu.",
-        "Handgranate!", "Handgranate: kein Wurf möglich!", "Keine Handgranaten mehr!", "Wir nehmen das Haus!", "Rein!",
-        "Raum sauber!", "Haus sauber!", "Eingraben!", "Sandsäcke stapeln!", "Stellung fertig!", "Feuer! Schanzen einstellen!",
-        "Hier lässt sich nichts bauen!", "Feuerschutz steht!", "Feuer einstellen!",
-    ];
+    private static readonly string[] Missing = [];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()
