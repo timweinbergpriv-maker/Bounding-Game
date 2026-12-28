@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
@@ -23,8 +24,10 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
     /// <summary>The larger the land, the larger the squares.</summary>
     private int GridMetres => session.Map.Width > 300 ? 100 : 50;
 
-    /// <summary>The orders that wait while the match is held.</summary>
     public Planning? Planning { get; set; }
+
+    /// <summary>What is to be shown of the plans of the own squads.</summary>
+    public Func<IReadOnlyList<PlanSketch>> Plans { get; set; } = () => [];
 
     /// <summary>The target of the order that is being given.</summary>
     public SimVector? Target { get; set; }
@@ -68,8 +71,8 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
             DrawArc(middle, cloud.Radius * _scale, 0, Mathf.Tau, 40, new Color(MenuStyle.Ink, 0.4f * cloud.Strength), 1.2f, true);
         }
         foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
-        DrawWays();
-        DrawOrders();
+        DrawPlans();
+        DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 
         var signs = Situation.Of(session, army, joinsSuspicions: true);
@@ -123,35 +126,39 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
     }
 
-    /// <summary>Where the selected squads are going, and the ways round the enemy.</summary>
-    private void DrawWays()
+    /// <summary>The ways, goals and orders that are shown at the moment. The places of single men stay out of it.</summary>
+    private void DrawPlans()
     {
-        foreach (var squad in session.Current.Squads)
-            if (squad.Drill == Drill.Flank) Dashes([.. (squad.Plan?.Way ?? []).Select(OnScreen)], new Color(MenuStyle.Ink, 0.75f));
-        var moving = session.Current.Soldiers.Where(man => man.Details is not null && man.Wound < Wound.Critical && army.Selected.Contains(man.SquadId)).ToLookup(man => man.SquadId);
-        foreach (var men in moving)
+        var written = new List<Vector2>();
+        foreach (var plan in Plans())
         {
-            var from = men.Aggregate(Vector2.Zero, (sum, man) => sum + OnScreen(army.PlaceOf(man))) / men.Count();
-            var to = men.Aggregate(Vector2.Zero, (sum, man) => sum + OnScreen(man.Details!.Destination)) / men.Count();
-            if (from.DistanceTo(to) > 4 * _scale) Arrow(from, to, new Color(MenuStyle.Ink, 0.85f));
+            foreach (var line in plan.Lines)
+            {
+                Vector2[] way = [.. line.Points.Select(OnScreen)];
+                if (line.Stroke == PlanStroke.Storm) Arrow(way[0], way[^1], MenuStyle.Ink);
+                else Dashes(way, new Color(MenuStyle.Ink, line.Stroke == PlanStroke.Way ? 0.9f : 0.55f));
+            }
+            if (plan.Goal is { } goal)
+            {
+                DrawArc(OnScreen(goal), 6, 0, Mathf.Tau, 20, MenuStyle.Ink, 1.8f, true);
+                var ahead = _view.BasisXform(Vector2.FromAngle(plan.Facing)).Normalized();
+                DrawLine(OnScreen(goal) + ahead * 6, OnScreen(goal) + ahead * 13, MenuStyle.Ink, 1.8f, true);
+            }
+            // What a squad does where it stands is written at its sign.
+            foreach (var note in plan.Notes.Where(note => !note.IsBesideSquad))
+            {
+                var place = OnScreen(note.Place) + new Vector2(12, -6);
+                while (written.Any(other => Mathf.Abs(other.Y - place.Y) < 17 && Mathf.Abs(other.X - place.X) < 140)) place += Vector2.Up * 18;
+                written.Add(place);
+                DrawStringOutline(MenuStyle.Bold, place, note.Text, fontSize: 15, size: 6, modulate: MenuStyle.Paper);
+                DrawString(MenuStyle.Bold, place, note.Text, fontSize: 15, modulate: MenuStyle.Ink);
+            }
         }
     }
 
-    private void DrawOrders()
+    /// <summary>The order that is being given.</summary>
+    private void DrawOrder()
     {
-        if (Planning is { } planning)
-        {
-            foreach (var line in planning.Lines) Dashes([.. line.Select(OnScreen)], MenuStyle.Ink);
-            var written = new List<Vector2>();
-            foreach (var (text, target) in planning.Signs)
-            {
-                var place = OnScreen(target) + new Vector2(10, -6);
-                while (written.Any(other => other.DistanceTo(place) < 17)) place += Vector2.Up * 18;
-                written.Add(place);
-                DrawStringOutline(MenuStyle.Bold, place, text, fontSize: 15, size: 6, modulate: MenuStyle.Paper);
-                DrawString(MenuStyle.Bold, place, text, fontSize: 15, modulate: MenuStyle.Ink);
-            }
-        }
         foreach (var (place, facing) in Preview) Post(place, facing);
         if (Target is { } aim)
         {

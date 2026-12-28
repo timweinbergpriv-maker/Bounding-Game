@@ -45,6 +45,7 @@ Freiraum „Eng“ läuft er weiter.
 | Mausrad | Zoomen |
 | M oder Schieberegler unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
+| V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
@@ -110,7 +111,9 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | `!!` | In Panik, flieht |
 | `+` | Schwer verwundet oder bewusstlos |
 | Zeile unter dem Rufnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
-| Gestrichelte Linie | Der Weg, auf dem ein Trupp den Gegner umgeht |
+| Gestrichelte Linie mit Ring | Der Weg des ausgewählten Trupps und sein Ziel, die Spitze am Ring zeigt die Blickrichtung. Mit gedrückter Taste V erscheinen alle eigenen Trupps |
+| Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
+| Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
 
@@ -135,6 +138,7 @@ Hilfe braucht.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
+- `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanOverlay.cs` zeichnet sie.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund

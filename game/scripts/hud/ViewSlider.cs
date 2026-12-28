@@ -5,6 +5,8 @@ namespace Bounding.Game;
 /// <summary>A slider between the 3D view and the map. It can be dragged; a click switches over.</summary>
 public partial class ViewSlider(BattleViews views) : Control
 {
+    public const float Width = 196;
+
     private const float TrackLeft = 38;
     private const float TrackLength = 78;
     private const float Knob = 8;
@@ -16,7 +18,7 @@ public partial class ViewSlider(BattleViews views) : Control
 
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2(196, 34);
+        CustomMinimumSize = new Vector2(Width, 34);
         MouseDefaultCursorShape = CursorShape.PointingHand;
         this.Explain(Controls.ToggleMap);
         MouseEntered += QueueRedraw;

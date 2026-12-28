@@ -25,10 +25,14 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
+    private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
     public OrderCard OrderCard { get; } = new();
+
+    /// <summary>True as long as the player holds the button or the key for the plans of all squads.</summary>
+    public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
 
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups { get; set; } = new Dictionary<int, int[]>();
@@ -81,6 +85,12 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         selection.AddChild(_line);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
+
+        MenuStyle.MakePlain(_plans, 16, MenuStyle.Light, MenuStyle.FaintLight, marginBelow: 6, marginAbove: 6);
+        _plans.AddThemeConstantOverride("outline_size", 5);
+        _plans.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
+        Add(_plans, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        _plans.OffsetLeft = _plans.OffsetRight = -(Margin + ViewSlider.Width + 24);
 
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat

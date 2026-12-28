@@ -16,6 +16,9 @@ public partial class Undergrowth(GameMap map) : Node3D
     private const float DropBeyond = 175;
     private const int TilesPerFrame = 3;
 
+    /// <summary>From higher up no blade is drawn any more, so none needs to grow.</summary>
+    private const float HighestUse = 150;
+
     /// <summary>A tile whose place is at most this near is needed at once, wherever the camera has jumped to.</summary>
     private const float Close = 45;
 
@@ -48,6 +51,7 @@ public partial class Undergrowth(GameMap map) : Node3D
         }
         foreach (var tile in _dropped) _tiles.Remove(tile);
         _dropped.Clear();
+        if (eyes.Y - map.HeightAt(eyes.ToSim()) > HighestUse) return;
 
         var reach = (int)(GrowWithin / TileSize) + 1;
         var here = new Vector2I(Mathf.FloorToInt(eyes.X / TileSize), Mathf.FloorToInt(eyes.Z / TileSize));

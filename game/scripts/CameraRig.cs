@@ -7,10 +7,16 @@ namespace Bounding.Game;
 public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi / 2) : Node3D, IGroundView
 {
     private const float MinDistance = 8;
-    private const float MaxDistance = 130;
+    private const float SteepFrom = 130;
+    private const float SightFactor = 3;
     private const float QuarterTurn = Mathf.Pi / 2;
 
     private readonly Camera3D _camera = new() { Fov = 45, Far = 600 };
+
+    /// <summary>From this far one sees nearly the whole map, however large it is.</summary>
+    private readonly float _maxDistance = Mathf.Max(SteepFrom, Mathf.Max(map.Width, map.Depth));
+
+    private readonly float _highestGround = HighestGround(map);
     private Vector3 _focus = focus;
     private float _yaw = yaw;
     private float _wantedYaw = yaw;
@@ -26,7 +32,7 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
         {
             _focus = new Vector3(value.X, 0, value.Z).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
             _yaw = _wantedYaw = value.Yaw;
-            _distance = _wantedDistance = Mathf.Clamp(value.Distance, MinDistance, MaxDistance);
+            _distance = _wantedDistance = Mathf.Clamp(value.Distance, MinDistance, _maxDistance);
         }
     }
 
@@ -97,7 +103,11 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     {
         var origin = _camera.ProjectRayOrigin(screen);
         var direction = _camera.ProjectRayNormal(screen);
-        for (var travelled = 0f; travelled < 400; travelled += 0.5f)
+        // High above the land there is nothing to hit, so the search begins where the hills do.
+        var above = origin.Y - _highestGround;
+        if (above > 0 && direction.Y >= -0.001f) return null;
+        var start = above > 0 ? above / -direction.Y : 0;
+        for (var travelled = start; travelled < start + 400; travelled += 0.5f)
         {
             var point = origin + direction * travelled;
             var ground = map.HeightAt(point.ToSim());
@@ -137,13 +147,24 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     }
 
     private void Zoom(float factor) =>
-        _wantedDistance = Mathf.Clamp(_wantedDistance * factor, MinDistance, MaxDistance);
+        _wantedDistance = Mathf.Clamp(_wantedDistance * factor, MinDistance, _maxDistance);
+
+    private static float HighestGround(GameMap map)
+    {
+        var highest = float.MinValue;
+        for (var z = 0; z <= map.Depth; z++)
+            for (var x = 0; x <= map.Width; x++)
+                highest = Mathf.Max(highest, map.HeightAt(new(x, z)));
+        return highest;
+    }
 
     private void Place()
     {
         // Close up the camera looks flatter, from afar almost like a map.
-        var closeness = Mathf.InverseLerp(MinDistance, MaxDistance, _distance);
-        var pitch = Mathf.DegToRad(Mathf.Lerp(28, 68, Mathf.Sqrt(closeness)));
+        var closeness = Mathf.Clamp(Mathf.InverseLerp(MinDistance, SteepFrom, _distance), 0, 1);
+        var overview = Mathf.Clamp((_distance - SteepFrom) / 400, 0, 1);
+        var pitch = Mathf.DegToRad(Mathf.Lerp(28, 68, Mathf.Sqrt(closeness)) + 10 * overview);
+        _camera.Far = Mathf.Max(600, _distance * SightFactor);
         var target = map.ToWorld(_focus.ToSim()) + Vector3.Up;
         var back = new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)).Rotated(Vector3.Up, _yaw);
         var position = target + back * _distance;
