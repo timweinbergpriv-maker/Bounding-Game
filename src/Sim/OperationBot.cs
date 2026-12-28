@@ -134,15 +134,21 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             return;
         }
 
-        // A machine gun comes first. What follows differs from match to match, and there are never more of these squads than of riflemen.
+        // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.
         SquadType Fighter()
         {
             if (Stands(StructureKind.Armoury) && _taste < 0) _taste = snapshot.Tick / TicksBetweenThoughts;
             var kinds = Rules.Squads.Where(squad => squad.Value.RiflesPer > 0).Select(squad => squad.Key).ToList();
+            var others = kinds.Where(kind => kind is not (SquadType.MachineGun or SquadType.Drone)).ToList();
             var rifles = Count(SquadType.Rifle);
-            if (kinds.Sum(Count) >= rifles) return SquadType.Rifle;
+            if (kinds.Sum(Count) > rifles) return SquadType.Rifle;
             return kinds.Where(kind => Stands(Rules.Squads[kind].From) && rifles >= Rules.Squads[kind].RiflesPer * (Count(kind) + 1))
-                .OrderBy(Count).ThenBy(kind => kind == SquadType.MachineGun ? -1 : (kinds.IndexOf(kind) + _taste) % kinds.Count)
+                .OrderBy(Count).ThenBy(kind => kind switch
+                {
+                    SquadType.MachineGun => -2,
+                    SquadType.Drone => -1,
+                    _ => (others.IndexOf(kind) + _taste) % others.Count,
+                })
                 .FirstOrDefault(SquadType.Rifle);
         }
     }
