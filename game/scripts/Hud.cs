@@ -128,7 +128,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         Refresh();
     }

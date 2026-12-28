@@ -56,6 +56,21 @@ public sealed class Stage
     public bool HasSentTo(string squad, Vector2 place, Func<Order, bool>? isMeant = null) =>
         HasSent(squad, order => Vector2.Distance(order.Target, place) <= Beside && (isMeant is null || isMeant(order)));
 
+    /// <summary>Whether the player has drawn a mission of this kind since the step began, with a point beside each of these places.</summary>
+    public bool HasDrawn(MissionKind kind, Vector2 place, Vector2? other = null, float beside = Beside) =>
+        Heard<SetMissionCommand>().Any(command => command.Kind == kind
+            && command.Points.Any(point => Vector2.Distance(point, place) <= beside)
+            && (other is null || command.Points.Any(point => Vector2.Distance(point, other.Value) <= beside)));
+
+    /// <summary>Whether the player has a mission of this kind right now.</summary>
+    public bool HasMission(MissionKind kind) => Missions(kind).Any();
+
+    /// <summary>How many squads have got to where a mission of this kind sent them.</summary>
+    public int InPlace(MissionKind kind) => Missions(kind).Sum(mission => mission.Assignments.Count(Mission.IsInPlace));
+
+    private IEnumerable<Mission> Missions(MissionKind kind) =>
+        _simulation.World.Missions.All.Where(mission => mission.Player == Player && mission.Kind == kind);
+
     public bool IsAt(string squad, Vector2 place, float radius) => Vector2.Distance(this[squad].Centre, place) <= radius;
 
     /// <summary>Whether exactly these squads are selected.</summary>
