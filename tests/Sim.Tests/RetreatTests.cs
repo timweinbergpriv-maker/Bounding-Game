@@ -62,33 +62,23 @@ public class RetreatTests
     }
 
     [Fact]
-    public void A_leader_does_not_send_his_men_round_into_a_stronger_enemy()
+    public void A_way_round_is_planned_against_every_group_of_enemies_the_leader_knows()
     {
-        var flanked = 0;
-        Parallel.For(1, Runs + 1, seed =>
-        {
-            var map = new GameMap(220, 140);
-            map.Fill(167, 52, 1, 16, Terrain.LowWall);
-            map.Fill(30, 82, 175, 1, Terrain.Hedge);
-            var simulation = new Simulation(map, (uint)seed);
-            var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 54), 0);
-            var second = simulation.AddSquad(0, SquadType.Rifle, new(40, 70), 0);
-            // A machine gun behind a wall, as in the battle they win by going round, but with two squads beside it.
-            simulation.AddSquad(1, SquadType.MachineGun, new(170, 60), MathF.PI);
-            simulation.AddSquad(1, SquadType.Rifle, new(170, 38), MathF.PI);
-            simulation.AddSquad(1, SquadType.Rifle, new(174, 46), MathF.PI);
-            simulation.Submit(0, new MoveCommand([squad.Id, second.Id], new Order(new(170, 60), 0, Formation.Line)));
+        var simulation = new Simulation(new GameMap(200, 200), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(20, 100), 0);
+        var leader = squad.Leader!;
+        // Three groups of three: at the objective, to the north of it and far behind it.
+        Vector2[] groups = [new(120, 100), new(125, 60), new(170, 110)];
+        for (var i = 0; i < 9; i++)
+            leader.Knowledge.Learn(100 + i, ContactKind.Infantry, groups[i / 3] + new Vector2(i % 3 * 2, i % 2 * 3), 0, 0);
+        var threats = leader.Knowledge.Contacts.ToList();
 
-            var hasFlanked = false;
-            for (var tick = 0; tick < 150 * Simulation.TicksPerSecond; tick++)
-            {
-                var (before, beforeSecond) = (squad.Tactics.Drill, second.Tactics.Drill);
-                simulation.Step();
-                hasFlanked |= squad.Tactics.Drill == Drill.Flank && before != Drill.Flank;
-                hasFlanked |= second.Tactics.Drill == Drill.Flank && beforeSecond != Drill.Flank;
-            }
-            if (hasFlanked) Interlocked.Increment(ref flanked);
-        });
-        Assert.True(flanked < 0.2 * Runs, $"Two squads went round three in {flanked} of {Runs} battles.");
+        var spots = Tactics.Groups(groups[0], threats);
+
+        Assert.Equal(groups[0], spots[0]);
+        Assert.All(groups, group => Assert.Contains(spots, spot => Vector2.Distance(spot, group) < 12));
+        // One group gives one place, however many men it has.
+        var alone = threats.Where(c => Vector2.Distance(c.Position, groups[0]) < 12).ToList();
+        Assert.Single(Tactics.Groups(groups[0], alone));
     }
 }

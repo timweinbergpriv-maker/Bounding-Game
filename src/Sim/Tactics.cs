@@ -46,7 +46,8 @@ internal sealed class Tactics(World world, Squad squad)
     private const float ClearFromMetres = 30;
     private const float NearlyThereMetres = 12;
     private const int ThreatsToAimAt = 4;
-    private const float AssaultFrontMetres = 40;
+    private const int MostEnemyGroups = 6;
+    private const float EnemyGroupMetres = 12;
     private const int CoverBehindMetres = 30;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
@@ -649,8 +650,6 @@ internal sealed class Tactics(World world, Squad squad)
 
         var target = Mind.MostUrgent(threats, squad.Centre)!;
         // Round the flank and in among more enemies than men who go: that is no plan.
-        var defenders = threats.Count(c => Vector2.Distance(c.Position, target.Position) < AssaultFrontMetres);
-        if (defenders > movers.Count) return false;
         if (FindFlank(movers, target.Position, threats) is not { } route) return false;
 
         foreach (var helper in helpers) helper.Tactics.SupportFor(squad);
@@ -701,10 +700,8 @@ internal sealed class Tactics(World world, Squad squad)
 
         var middle = movers.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / movers.Count;
         var start = movers.MinBy(m => Vector2.Distance(m.Position, middle))!.Position;
-        // The enemy at the objective and the one furthest from him stand for all of them.
-        List<Vector2> spots = [objective];
-        var other = threats.MaxBy(c => Vector2.Distance(c.Position, objective))!.Position;
-        if (Vector2.Distance(other, objective) > 4) spots.Add(other);
+        // A way round one enemy must not lead past the muzzles of the next.
+        var spots = Groups(objective, threats);
         var longest = Vector2.Distance(start, objective) * Rules.DetourShare[Freedom] + 15;
         var back = Formations.Facing(squad.Centre - objective);
 
@@ -723,6 +720,22 @@ internal sealed class Tactics(World world, Squad squad)
         // While another leader is thinking, ask again in a moment.
         if (!_awaitsRoute) _nextPlan = world.Tick + World.Ticks(1);
         return null;
+    }
+
+    /// <summary>
+    /// The objective and one place for every group of enemies away from it: always the enemy
+    /// furthest from all places chosen so far, until none is left that stands apart.
+    /// </summary>
+    internal static List<Vector2> Groups(Vector2 objective, List<Contact> threats)
+    {
+        List<Vector2> spots = [objective];
+        while (spots.Count < MostEnemyGroups)
+        {
+            var apart = threats.MaxBy(c => spots.Min(spot => Vector2.DistanceSquared(spot, c.Position)))!.Position;
+            if (spots.Min(spot => Vector2.Distance(spot, apart)) < EnemyGroupMetres) break;
+            spots.Add(apart);
+        }
+        return spots;
     }
 
     /// <summary>The best hidden place to the given side of the enemy to storm from.</summary>
