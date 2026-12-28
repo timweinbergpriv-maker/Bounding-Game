@@ -26,6 +26,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private Control _topShade = null!;
     private Control _bottomShade = null!;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
+    private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
@@ -68,8 +69,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        Add(new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) },
-            Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) };
+        Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
         view.Pressed += () => views.Switch(!views.IsMap);
@@ -104,6 +105,11 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         });
         AddChild(_box);
         AddChild(OrderCard);
+        foreach (var (part, control) in new (ScreenPart, Control)[]
+        {
+            (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view),
+        }) _parts[part] = control;
         Refresh();
     }
 
@@ -113,6 +119,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
+
+    /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
+    public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
 
     public void ShowPaused(bool paused) => _paused.Visible = paused;
 
