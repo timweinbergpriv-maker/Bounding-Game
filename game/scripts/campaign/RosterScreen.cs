@@ -66,6 +66,7 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         SquadType.Drone => "Drohnen",
         SquadType.Jammer => "Störtrupp",
         SquadType.Mortar => "Mörser",
+        SquadType.Marksman => "Scharfschützen",
         _ => "Sanitäter",
     };
 

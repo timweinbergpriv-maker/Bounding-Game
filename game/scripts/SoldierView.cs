@@ -104,7 +104,7 @@ public partial class SoldierView : Node3D
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
         (Weapon, Gear) = (weapon, gear);
         _clock = number * 1.7f;
-        _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
+        _rig = new SoldierRig(weapon switch { WeaponType.MachineGun => WeaponModel.MachineGun, WeaponType.Marksman => WeaponModel.Marksman, _ => WeaponModel.Rifle }, uniform);
         if (isMedic) _rig.Wear(MedicBag);
         if (gear == GearType.Launcher) 
         {

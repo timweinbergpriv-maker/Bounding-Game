@@ -65,6 +65,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.Drone => "Drohnen",
         SquadType.Jammer => "Störtrupp",
         SquadType.Mortar => "Mörsertrupp",
+        SquadType.Marksman => "Scharfschützen",
         _ => type.ToString(),
     };
 

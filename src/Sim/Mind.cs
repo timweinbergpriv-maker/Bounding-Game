@@ -418,7 +418,8 @@ internal sealed partial class Mind(World world, Soldier self)
         // The last quarter of the ammunition is kept for enemies in plain view.
         var weapon = self.Weapon;
         var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
-        if (FireRule == FireRule.OnSight || isLow) return;
+        // A marksman waits until he sees his man.
+        if (FireRule == FireRule.OnSight || isLow || weapon.Type == WeaponType.Marksman) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;

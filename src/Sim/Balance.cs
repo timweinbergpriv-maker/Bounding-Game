@@ -20,10 +20,11 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 
 /// <summary>
 /// The leader has his hands free. The men after him, as many as Carriers, have the given weapon
-/// and gear, all others a rifle.
+/// and gear, all others a rifle. Sight is how many times as far they make out an enemy while they
+/// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;

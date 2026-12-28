@@ -10,6 +10,7 @@ public enum SquadType : byte
     Drone,
     Jammer,
     Mortar,
+    Marksman,
 }
 
 /// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>

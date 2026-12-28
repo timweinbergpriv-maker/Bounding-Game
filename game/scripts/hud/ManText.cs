@@ -11,7 +11,7 @@ public static class ManText
         {
             GearType.Launcher => "Panzerabwehrschütze",
             GearType.Mortar => "Mörserschütze",
-            _ => man.Weapon == WeaponType.MachineGun ? "MG-Schütze" : "Schütze",
+            _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
         if (man.Wound == Wound.Dead) return $"{name}. Gefallen.";
         if (man.Details is not { } details) return $"{name}. {(man.Wound == Wound.Critical ? "Bewusstlos." : "")}".TrimEnd();
