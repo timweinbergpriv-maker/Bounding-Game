@@ -280,7 +280,7 @@ Hilfe braucht.
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
 - `src/Sim/Net.cs`: was Trupps untereinander über Funk absprechen. Ein Trupp bittet (`Net.Ask`), die anderen wägen ab
   (`Tactics.Consider` in `Tactics.Net.cs`), der am besten gestellte sagt zu und hilft (`Tactics.Help`), sonst nennt der nächste
-  den Grund. Bisher: Feuerschutz (beim Umgehen, wenn ein Trupp festliegt, nicht weiterkommt oder ausweicht), Sanitäter, Rauch und Verstärkung.
+  den Grund. Bisher: Feuerschutz (beim Umgehen, wenn ein Trupp festliegt, nicht weiterkommt oder ausweicht), Sanitäter, Rauch, Verstärkung und Munition.
   Eine neue Art von Hilfe braucht einen Eintrag in `Need`, eine Antwort in `Consider` und das Handeln in `Help`. Ein Befehl
   des Spielers beendet jede Hilfe sofort. Neue Funksätze brauchen einen Eintrag in `game/scripts/sound/RadioVoices.cs` und
   Aufnahmen. Messen: `RadioNetLab` in `tests/Sim.Tests/Lab`.
