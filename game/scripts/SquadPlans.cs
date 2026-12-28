@@ -23,8 +23,8 @@ public enum PlanStroke
 
 public sealed record PlanLine(SimVector[] Points, PlanStroke Stroke);
 
-/// <summary>A few words at a place, such as what the squad does there.</summary>
-public sealed record PlanNote(SimVector Place, string Text);
+/// <summary>A few words at a place, such as what the squad does there. Beside the squad itself they need no name.</summary>
+public sealed record PlanNote(SimVector Place, string Text, bool IsBesideSquad = false);
 
 /// <summary>
 /// The plan of one squad, ready to be drawn on the ground or on the map. Goal is where it is to
@@ -82,7 +82,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         if (sketches.Count(sketch => sketch.Notes.Count > 0) > 1)
             foreach (var sketch in sketches)
                 for (var i = 0; i < sketch.Notes.Count; i++)
-                    sketch.Notes[i] = sketch.Notes[i] with { Text = $"{_callSigns[sketch.SquadId]}: {sketch.Notes[i].Text}" };
+                    if (sketch.Notes[i] is { IsBesideSquad: false } note) sketch.Notes[i] = note with { Text = $"{_callSigns[sketch.SquadId]}: {note.Text}" };
         return sketches;
     }
 
@@ -115,7 +115,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
 
         // What is wrong or special with a squad already stands on its sign.
         if (sayWhenIdle && sketch.Lines.Count == 0 && sketch.Notes.Count == 0 && squad.Trouble is null && TacticsView.DrillName(squad.Drill) is null)
-            sketch.Notes.Add(new PlanNote(centre, "Hält Stellung"));
+            sketch.Notes.Add(new PlanNote(centre, "Hält die Stellung", IsBesideSquad: true));
     }
 
     private static void AddDeed(PlanSketch sketch, Deed deed, SimVector from, SimVector aim)

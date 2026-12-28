@@ -13,7 +13,7 @@ namespace Bounding.Game;
 /// "-- --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village, and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
-/// climbing, crawling, fallen, throwing, dragging, treating or smoke instead of fight the match goes on until there is one.
+/// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, and
 /// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
@@ -106,6 +106,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, ArmyView
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
+            "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
         if (isMeant is null && kind != "smoke") return null;
