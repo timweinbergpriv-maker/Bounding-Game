@@ -19,7 +19,9 @@ internal sealed class World
         Works = new Works(this);
         Destruction = new Destruction(this);
         Exposure = new Exposure(map);
+        Net = new Net(this);
         Missions = new Missions(this);
+        Drones = new Drones(this);
     }
 
     public GameMap Map { get; }
@@ -36,7 +38,9 @@ internal sealed class World
     public Destruction Destruction { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
+    public Net Net { get; }
     public Missions Missions { get; }
+    public Drones Drones { get; }
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }
@@ -110,19 +114,19 @@ internal sealed class World
 
     public void Say(Soldier speaker, string text) => Events.Add(new CallEvent(speaker.Id, text));
 
-    /// <summary>The leader reports to the player over the radio. A squad without one is silent.</summary>
-    public void Report(Squad squad, string text)
+    /// <summary>The leader reports over the radio, to everyone or to another squad. A squad without one is silent.</summary>
+    public void Report(Squad squad, string text, Squad? to = null)
     {
-        if (squad.Leader is { Condition.IsConscious: true } leader) Events.Add(new RadioEvent(leader.Id, text));
+        if (squad.Leader is { Condition.IsConscious: true } leader) Events.Add(new RadioEvent(leader.Id, text, to?.Id));
     }
 
     /// <summary>For what several squads would say at the same moment: the first of them speaks for all.</summary>
-    public bool ReportOnce(Squad squad, string text)
+    public bool ReportOnce(Squad squad, string text, Squad? to = null)
     {
         var key = (squad.Player, text);
         if (Tick - _lastReports.GetValueOrDefault(key, -100000) < Ticks(SecondsOfSameReport)) return false;
         _lastReports[key] = Tick;
-        Report(squad, text);
+        Report(squad, text, to);
         return true;
     }
 

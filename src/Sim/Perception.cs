@@ -226,6 +226,36 @@ internal sealed class Perception(World world)
         if (caller == caller.Squad.Leader) _radio.Enqueue((world.Tick + World.Ticks(Rules.RadioSeconds), caller, contact));
     }
 
+    /// <summary>
+    /// A pilot tells what he has in his picture: to the men around him by voice, and to the
+    /// leaders of all own squads over the radio.
+    /// </summary>
+    internal void Relay(Soldier pilot, Soldier enemy, float error)
+    {
+        var kind = enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
+        pilot.Knowledge.Learn(enemy.Id, kind, enemy.Position, error, world.Tick);
+        if (pilot.Knowledge.About(enemy.Id) is not { IsVisible: false } contact) return;
+        contact.Drift = IsSettled(enemy) ? Tracking.SettledGrowth : Rules.UncertaintyGrowth;
+        PassOn(pilot, contact);
+    }
+
+    /// <summary>A sender gives its place away, though only roughly.</summary>
+    internal void TakeBearing(Soldier listener, Soldier sender, float error)
+    {
+        var place = sender.Position + Formations.Direction(listener.Random.Next() * MathF.Tau) * error * listener.Random.Next();
+        if (listener.Knowledge.Learn(sender.Id, ContactKind.Unknown, place, error, world.Tick))
+            PassOn(listener, listener.Knowledge.About(sender.Id)!);
+    }
+
+    private void PassOn(Soldier caller, Contact contact)
+    {
+        var key = (caller.Id, contact.EnemyId);
+        if (_lastCall.TryGetValue(key, out var last) && world.Tick - last < World.Ticks(SecondsBetweenCalls)) return;
+        _lastCall[key] = world.Tick;
+        _calls.Enqueue((world.Tick + World.Ticks(Rules.CallSeconds), caller, contact));
+        _radio.Enqueue((world.Tick + World.Ticks(Rules.RadioSeconds), caller, contact));
+    }
+
     private void DeliverCalls()
     {
         while (_calls.TryPeek(out var call) && call.Tick <= world.Tick)

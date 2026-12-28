@@ -77,6 +77,8 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
             }
         }
 
+        DroneView.DrawOn(this, session, army, Place, Size.X / session.Map.Width, 4);
+
         var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
             DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);

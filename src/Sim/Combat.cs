@@ -44,6 +44,7 @@ internal sealed class Combat(World world)
 
         if (isFirstOfBurst) world.Perception.HearShot(shooter);
         SuppressAlong(shooter, from, impact);
+        world.Drones.Struck(shooter, from, impact);
         if (victim is not null) Injure(victim, impact.Y);
     }
 

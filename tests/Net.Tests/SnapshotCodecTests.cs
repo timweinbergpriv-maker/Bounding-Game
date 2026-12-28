@@ -42,6 +42,7 @@ public class SnapshotCodecTests
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
             new RadioEvent(3, "Feindkontakt."),
+            new RadioEvent(3, "Feuerschutz steht.", 2),
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
@@ -66,6 +67,13 @@ public class SnapshotCodecTests
         {
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
         },
+        Air = new AirState(
+            [
+                new DroneState(5, 1, DroneKind.Strike, DronePhase.Diving, new Vector3(88.5f, 14.25f, 40.75f), 0, 0.6f),
+                new DroneState(900, 0, DroneKind.Scout, DronePhase.Returning, new Vector3(12, -1.5f, 199.5f), MathF.PI / 2, 1),
+            ],
+            [new JammerState(7, new Vector2(60, 199.5f), 60)],
+            [new DroneTeamState(1, 2, 6)]),
     };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -96,6 +104,7 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Smoke, actual.Smoke);
         Assert.Equal(expected.Missions, actual.Missions);
         Assert.Equal(expected.Operation, actual.Operation);
+        Assert.Equal(expected.Air, actual.Air);
     }
 
     [Fact]
@@ -118,6 +127,10 @@ public class SnapshotCodecTests
         Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
+        Assert.Equal(original.Air.Jammers, arrived.Air.Jammers);
+        Assert.Equal(original.Air.Teams, arrived.Air.Teams);
+        Assert.Equal(original.Air.Drones.Select(drone => drone with { Facing = 0 }), arrived.Air.Drones.Select(drone => drone with { Facing = 0 }));
+        Assert.Equal(original.Air.Drones[1].Facing, arrived.Air.Drones[1].Facing, 0.0002f);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
         {
             Assert.Equal(expected with { Facing = 0 }, actual with { Facing = 0 });
@@ -360,7 +373,11 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air");
+        AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
+        AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");
+        AssertFields<JammerState>(hint, "SquadId", "Position", "Radius");
+        AssertFields<DroneTeamState>(hint, "SquadId", "Scouts", "Strikes");
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
@@ -379,7 +396,7 @@ public class SnapshotCodecTests
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
-        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
@@ -417,6 +434,8 @@ public class SnapshotCodecTests
     [InlineData(typeof(Spirit))]
     [InlineData(typeof(SquadType))]
     [InlineData(typeof(GearType))]
+    [InlineData(typeof(DroneKind))]
+    [InlineData(typeof(DronePhase))]
     [InlineData(typeof(Formation))]
     [InlineData(typeof(Drill))]
     [InlineData(typeof(ActionKind))]

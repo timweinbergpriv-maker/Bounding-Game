@@ -118,6 +118,20 @@ public sealed record ChargeValues(float Power, float Radius, float Reach);
 public sealed record DestructionValues(
     Dictionary<Terrain, float> Toughness, float HouseStrength, Dictionary<Explosive, ChargeValues> Charges, Dictionary<Wound, float> Buried);
 
+/// <summary>One kind of drone. Speeds in metres per second, the altitude above the ground, the size as the radius a bullet has to pass within.</summary>
+public sealed record DroneValues(
+    float Speed, float Altitude, float FlightSeconds, float Range, float HeardFrom, float Size, int Stock, float Cost);
+
+/// <summary>
+/// Drones and what helps against them. Distances and flight times are squeezed to the size of
+/// the maps. The hit chance is that against a man in the open who does not run.
+/// </summary>
+public sealed record DroneRules(
+    Dictionary<DroneKind, DroneValues> Kinds, float LaunchSeconds, float BatterySeconds, float SecondsBetweenStrikes,
+    float ViewRadius, float NoticeSeconds, float ReportError, float HitChance, float DudChance, float CrashBurstChance,
+    float AlarmRange, float FireRange, float FireDispersion, int FireRounds, float FirePause, float RefillRange, float RefillSeconds,
+    float JammerRadius, float JammerSeconds, float BearingError);
+
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
 public sealed record TacticsValues(
     float CertainContact, float ContactRange, float BreakAwayMorale, float SeenMetres, Dictionary<Freedom, float> DetourShare,
@@ -177,6 +191,7 @@ public sealed record Balance(
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,
+    DroneRules Drones,
     OperationValues Operation,
     Dictionary<Terrain, TerrainValues> Terrain)
 {

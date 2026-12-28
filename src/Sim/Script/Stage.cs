@@ -117,6 +117,15 @@ public sealed class Stage
         return true;
     }
 
+    /// <summary>How many strike drones a team has sent off so far, and how many of them are in the air.</summary>
+    public (int Sent, int Flying) DronesOf(string team)
+    {
+        var squad = this[team];
+        var left = _simulation.World.Drones.TeamOf(squad)?.Strikes ?? 0;
+        return (Balance.Default.Drones.Kinds[DroneKind.Strike].Stock - left,
+            _simulation.World.Drones.Flying.Count(drone => drone.Kind == DroneKind.Strike && drone.Pilot.Squad == squad));
+    }
+
     /// <summary>The middle of the player's base in an operation.</summary>
     public Vector2 Base => Own(StructureKind.Base).First().Centre;
 
@@ -151,6 +160,9 @@ public sealed class Stage
 
     /// <summary>Gives an order in the name of whoever the squad belongs to.</summary>
     public void Order(string squad, Order order) => _simulation.Submit(this[squad].Player, new MoveCommand([_names[squad]], order));
+
+    /// <summary>Has a squad do something at a place, in the name of whoever it belongs to.</summary>
+    public void Do(string squad, Deed deed, Vector2 place) => _simulation.Submit(this[squad].Player, new ActCommand([_names[squad]], deed, place));
 
     /// <summary>Takes a man out of action, as if he had been hit.</summary>
     public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
