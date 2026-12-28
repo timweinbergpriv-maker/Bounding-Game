@@ -30,6 +30,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float AtTheEnd = 0.9f;
     private const float AtTheStretcher = 4;
 
+    private readonly Dictionary<int, bool> _aboard = [];
+    private readonly Dictionary<int, RampWalk> _walks = [];
+
     // Medics who have been at an aid station and took a stretcher along.
     private readonly HashSet<int> _withStretcher = [];
 
@@ -111,6 +114,20 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var place = session.Map.ToWorld(position);
             // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
             view.Visible = !now.IsAboard;
+            if (WalkOf(now, place) is { } walk)
+            {
+                if (walk.Step((float)delta, place))
+                {
+                    view.Visible = !walk.IsHidden;
+                    var ducked = now with { IsAboard = false, Stance = Stance.Standing, Height = CrouchedHeight, Activity = walk.IsMoving ? Activity.Running : Activity.Idle, Gesture = Gesture.None };
+                    view.IsOnRamp = walk.IsOnRamp;
+                    view.Show(walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X), ducked, 0, (float)delta, 0);
+                    continue;
+                }
+                _walks.Remove(now.Id);
+                view.IsOnRamp = false;
+                view.Visible = !now.IsAboard;
+            }
             if (now.IsAboard)
             {
                 view.Position = place;
@@ -183,6 +200,19 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             }
         }
         return bearings;
+    }
+
+    /// <summary>His way over the ramp, when he has just got into a vehicle or out of it.</summary>
+    private RampWalk? WalkOf(in SoldierState man, Vector3 place)
+    {
+        var hasChanged = _aboard.TryGetValue(man.Id, out var was) && was != man.IsAboard;
+        _aboard[man.Id] = man.IsAboard;
+        if (hasChanged)
+        {
+            _walks.Remove(man.Id);
+            if (man.Wound < Wound.Critical && Vehicles?.CarrierNear(place) is { } vehicle) _walks[man.Id] = new RampWalk(vehicle, man.IsAboard, _soldiers[man.Id].Position);
+        }
+        return _walks.GetValueOrDefault(man.Id);
     }
 
     /// <summary>Knows where the guns of the vehicles are.</summary>

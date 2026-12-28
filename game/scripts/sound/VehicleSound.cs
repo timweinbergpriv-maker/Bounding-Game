@@ -96,8 +96,9 @@ public partial class VehicleSound(VehicleKind kind) : Node3D
     private static void Set(AudioStreamPlayer3D player, float share, float volume, (float From, float To) pitch, float raise)
     {
         player.StreamPaused = share < 0.001f;
-        if (player.StreamPaused) return;
-        player.VolumeDb = Mathf.LinearToDb(share) + volume;
+        // Never endlessly quiet: a fade cannot start from there, and one that has only just begun to play does not count as paused.
+        player.VolumeDb = Mathf.LinearToDb(Mathf.Max(share, 0.001f)) + volume;
+        if (share < 0.001f) return;
         player.PitchScale = Mathf.Lerp(pitch.From, pitch.To, raise);
     }
 
