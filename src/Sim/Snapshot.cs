@@ -15,7 +15,7 @@ public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 /// <summary>What the owner knows about one of his men beyond what everyone can see.</summary>
 public sealed record SoldierDetails(
     Vector2 Destination, Pressure Pressure, Spirit Spirit, float Stamina, bool IsBleeding,
-    int Rounds, int SpareMagazines, string? Doing);
+    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action);
 
 /// <summary>Height is the visible height of the body in metres. Details are null for enemies.</summary>
 public readonly record struct SoldierState(

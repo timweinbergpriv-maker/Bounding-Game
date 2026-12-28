@@ -108,10 +108,15 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         var army = new ArmyView(session);
         _hud = new Hud(session, army, camera);
+        // Pictures and measurements are taken of the single player match. There the pause menu
+        // would stop the match as soon as the window is in the background.
+        var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, camera);
+        _paused = inspection is { HoldsMatch: true };
         Node[] parts =
         [
             new BattlefieldView(session.Map), camera, army, new FireEffects(session), new BattleSound(session), new Ambience(session),
-            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
+            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud),
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork),
         ];
         foreach (var part in parts)
         {

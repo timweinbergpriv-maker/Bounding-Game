@@ -30,7 +30,7 @@ public static class WorldSpace
     };
 
     /// <summary>The tone mapping of the battlefield dims plain colours; signs shall keep theirs.</summary>
-    public static Color Bright(Color color) => new(color.R * 1.8f, color.G * 1.8f, color.B * 1.8f, color.A);
+    public static Color Bright(Color color) => new(color.R * 3, color.G * 3, color.B * 3, color.A);
 
     /// <summary>A marker with a dark edge, to be seen on bright and on dark ground.</summary>
     public static StandardMaterial3D OutlinedMarker(Color color) => new()
