@@ -14,6 +14,12 @@ internal sealed class Navigation(GameMap map)
     /// <summary>A way found for one man serves his comrades who start and end this close to him.</summary>
     private const float SharedWithin = 16;
 
+    /// <summary>
+    /// And no further from him than this share of the way's length. A march of the whole squad is
+    /// shared; a few steps to the next wall are not, or a man would first walk where his comrade went.
+    /// </summary>
+    private const float SharedShare = 0.25f;
+
     [NotSaved] private readonly Pathfinder _pathfinder = new(map);
     /// <summary>Only made once there is a vehicle.</summary>
     [NotSaved] private Pathfinder? _vehicleWays;
@@ -66,6 +72,14 @@ internal sealed class Navigation(GameMap map)
         {
             if (request.Action.IsEnded) continue;
             var soldier = request.Soldier;
+            // Nothing in between: straight there, which is what a search would come to as well.
+            if (_pathfinder.IsLineClear(soldier.Position, soldier.Destination))
+            {
+                List<Vector2> straight = [soldier.Destination];
+                request.Action.SetPath(straight);
+                Note(request.Action, soldier, straight);
+                continue;
+            }
             if (Shared(soldier) is { } shared)
             {
                 request.Action.SetPath(shared);
@@ -105,7 +119,8 @@ internal sealed class Navigation(GameMap map)
     {
         if (!_trunks.TryGetValue(soldier.Squad.Id, out var trunk)) return null;
         Vector2 atStart = soldier.Position - trunk.Start, atGoal = soldier.Destination - trunk.Goal;
-        if (atStart.Length() > SharedWithin || atGoal.Length() > SharedWithin) return null;
+        var within = MathF.Min(SharedWithin, SharedShare * Vector2.Distance(trunk.Start, trunk.Goal));
+        if (atStart.Length() > within || atGoal.Length() > within) return null;
 
         var path = new List<Vector2>(trunk.Path.Count);
         var last = soldier.Position;
@@ -117,6 +132,19 @@ internal sealed class Navigation(GameMap map)
             last = point;
         }
         return path;
+    }
+
+    /// <summary>True when a man can walk straight from one place to the other.</summary>
+    public bool IsLineClear(Vector2 from, Vector2 to) => _pathfinder.IsLineClear(from, to);
+
+    /// <summary>How far a man has to walk from one place to the other, or null when he cannot get there.</summary>
+    public float? WayLength(Vector2 from, Vector2 to)
+    {
+        if (_pathfinder.IsLineClear(from, to)) return Vector2.Distance(from, to);
+        if (_pathfinder.FindPath(from, to) is not { } way) return null;
+        var length = 0f;
+        foreach (var point in way) (length, from) = (length + Vector2.Distance(from, point), point);
+        return length;
     }
 
     public float SpeedAt(Vector2 position) => GameMap.Values(map.TerrainAt(position)).Speed;
