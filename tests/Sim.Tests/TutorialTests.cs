@@ -63,6 +63,7 @@ public partial class TutorialTests
                 case "select_all": Select(Tutorial.Alfa, Tutorial.Bravo, Tutorial.Charlie); break;
                 case "group": View = View with { Groups = new() { [4] = View.Selected } }; break;
                 case "move" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
+                case "target": Point(Tutorial.Bravo, mark!.Value); break;
                 case "facing": Send(Tutorial.Alfa, new Order(new(60, 60), 1)); break;
                 case "formation":
                     Session.Send(new ConductCommand([Stage[Tutorial.Alfa].Id], Formation: Formation.Line));
@@ -134,6 +135,12 @@ public partial class TutorialTests
 
         private void Select(params string[] squads) => View = View with { Selected = [.. squads.Select(name => Stage[name].Id)] };
         private void Send(string squad, Order order) => Session.Send(new MoveCommand([Stage[squad].Id], order));
+        private void Point(string squad, Vector2 place)
+        {
+            var (map, now) = (Session.Map, Session.Current);
+            foreach (var command in TargetOrders.For(map, now, 0, [Stage[squad].Id], TargetOrders.At(map, now, place)!.Value, new Order(place))) Session.Send(command);
+        }
+
         private void Do(string squad, Deed deed, Vector2 target) => Session.Send(new ActCommand([Stage[squad].Id], deed, target));
     }
 

@@ -29,6 +29,10 @@ niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen
 eine Stellung erst, wenn einer seiner Männer sie gesehen hat. Auf der Lagekarte ist ein Loch ein
 kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenkette, blass solange daran gebaut wird.
 
+Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
+und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
+trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
+
 ## Starten
 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installieren.
@@ -58,7 +62,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen, so wie es für den Trupp eingestellt ist |
+| Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
@@ -81,6 +86,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
+| K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
@@ -152,6 +158,11 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Vor einer gesperrten Straße wartet er.
   Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
   die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen.
+- Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
+  Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
+  bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
+  Pioniere lassen sich weiter anfordern, aber jeder Treffer verbrennt Vorräte. Neue Waffen melden Treffer über
+  `Operation.Hit(x, z, Wucht)`, die Festigkeit steht in `balance.json` unter `operation.structures`.
 - Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
@@ -221,11 +232,15 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/Destruction.cs`: was Explosionen an Häusern und Hindernissen anrichten und welche Seite davon weiß. Neue Waffen rufen `Grenades.Burst`
+  auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
   Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
+- `src/Sim/TargetOrders.cs`: was ein Rechtsklick auf etwas bedeutet und welche Befehle daraus werden. `Pursuit.cs` lässt einen Trupp
+  dem angegriffenen Gegner folgen. Was unter der Maus liegt, findet `game/scripts/TargetPicker.cs`, den Text daneben zeigt `TargetHint.cs`.
 - `src/Sim/Missions.cs`: Aufträge auf der Karte, eine Ebene über dem Trupp. `LineMission.cs` hält eine Linie, `AreaMission.cs` sichert einen
   Bereich oder nimmt ein Ziel, `AttackPlan.cs` führt den Angriff in Schritten. Ein Auftrag führt Trupps nur mit Befehlen, die auch der
   Spieler geben kann, und weiß nur, was ihre Führer wissen. Er kommt über `SetMissionCommand` mit einer Nummer, die der Absender wählt.

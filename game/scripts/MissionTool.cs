@@ -43,7 +43,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     private bool _isDoubleClick;
     private int _lastKey;
 
-    private bool IsBusy => _drawing is not null || _moved is not null;
+    public bool IsBusy => _drawing is not null || _moved is not null;
     private BattleViews Views => views;
     private Hud Overlay => hud;
     private ArmyView Army => army;
@@ -217,7 +217,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     }
 
     /// <summary>The mission whose handle is under that point of the screen.</summary>
-    private MissionSketch? MissionAt(Vector2 screen) => _missions
+    public MissionSketch? MissionAt(Vector2 screen) => _missions
         .Select(mission => (Mission: mission, Place: Project(mission.Handle)))
         .Where(entry => entry.Place is { } place && place.DistanceTo(screen) <= HandlePixels)
         .OrderBy(entry => entry.Place!.Value.DistanceTo(screen))

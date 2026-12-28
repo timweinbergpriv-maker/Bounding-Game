@@ -25,6 +25,12 @@ public partial class StructureView(IGameSession session) : Node3D
             }
             model.Built = structure.Built;
         }
+        // What an explosion has destroyed is gone.
+        foreach (var id in _models.Keys.Where(id => !operation.Structures.Any(structure => structure.Id == id)).ToList())
+        {
+            _models[id].QueueFree();
+            _models.Remove(id);
+        }
 
         // What waits for the end of a pause is shown as an outline, so that the click is not lost on the player.
         var waiting = session.Waiting.OfType<BuildCommand>().ToList();

@@ -56,6 +56,7 @@ public partial class Main : Node3D
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
+                simulation.AllowsTrials = true;
                 // An operation needs an opponent who builds up and takes sites as well.
                 IBot opponent = simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map);
                 Open(new LocalSession(simulation, player: 0, opponent));
@@ -136,12 +137,15 @@ public partial class Main : Node3D
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
-        Node[] action = [new FireEffects(session), new GrenadeEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
+        var blasts = new GrenadeEffects(session);
+        Node[] action = [new FireEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
         var missions = new MissionTool(session, views, _army, _hud, _planning);
+        _input.IsClickTaken = () => missions.IsBusy;
+        _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
         views.Marks.Taken = plans.Taken = () => missions.Labels;
@@ -167,13 +171,14 @@ public partial class Main : Node3D
             var marks = new OperationMarks(session, () => placement.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
+            _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), earthworks, _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,

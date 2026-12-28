@@ -116,13 +116,21 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is ShotEvent shot) HearShot(shot);
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
-            if (simEvent is BlastEvent blast) HearBlast(new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z));
+            if (simEvent is BlastEvent blast) HearBlast(new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z), blast.Explosive == Explosive.Shell);
         }
     }
 
     /// <summary>Until it has a recording of its own, a hand grenade is the deep end of the loudest shot.</summary>
-    private void HearBlast(Vector3 place)
+    private void HearBlast(Vector3 place, bool isHeavy)
     {
+        if (isHeavy)
+        {
+            Send(_closeShots, Sounds.MachineGun.Close, place, volume: 12, pitch: 0.22f);
+            Send(_tails, Sounds.MachineGun.Tail, place, volume: 11, pitch: 0.3f);
+            Send(_shots, Sounds.MachineGun.Far, place, volume: 10, pitch: 0.35f);
+            for (var i = 0; i < 5; i++) Send(_bullets, Sounds.HitStone, place, volume: 2, wait: 0.3f + i * 0.22f, pitch: 0.55f);
+            return;
+        }
         Send(_closeShots, Sounds.MachineGun.Close, place, volume: 6, pitch: 0.4f);
         Send(_tails, Sounds.MachineGun.Tail, place, volume: 5, pitch: 0.5f);
         Send(_bullets, Sounds.HitGround, place, volume: 4, pitch: 0.6f);
@@ -184,8 +192,9 @@ public partial class BattleSound(IGameSession session) : Node3D
 
     private Sound ImpactAt(Vector3 place) => session.Map.TerrainAt(place.ToSim()) switch
     {
-        Terrain.Building or Terrain.Window or Terrain.Door or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
-        Terrain.Tree or Terrain.Hedge => Sounds.HitWood,
+        Terrain.Building or Terrain.Window or Terrain.Door or Terrain.Breach or Terrain.Rubble or Terrain.Stump
+            or Terrain.LowWall or Terrain.Road => Sounds.HitStone,
+        Terrain.Tree or Terrain.FallenTree or Terrain.Hedge => Sounds.HitWood,
         _ => Sounds.HitGround,
     };
 

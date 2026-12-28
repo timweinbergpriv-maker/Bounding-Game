@@ -207,9 +207,10 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         }
         SimVector? target = command switch
         {
-            ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm or Deed.Grenade } act => act.Target,
+            ActCommand { Deed: not Deed.BreakAway } act when act.Target != default => act.Target,
             FortifyCommand fortify => (fortify.From + fortify.To) / 2,
             BuildCommand build => build.Position,
+            AttackCommand attack => attack.Order.Target,
             _ => null,
         };
         return squads.Select(squad => (squad.Id, new WaitingOrder(command, target,

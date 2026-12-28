@@ -21,8 +21,8 @@ public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 /// <summary>A hand grenade leaves the hand and lands after the given seconds. It goes off later.</summary>
 public sealed record GrenadeEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
-/// <summary>A hand grenade goes off.</summary>
-public sealed record BlastEvent(Vector3 Position) : SimEvent;
+/// <summary>Something goes off.</summary>
+public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 
 /// <summary>What the owner knows about one of his men beyond what everyone can see.</summary>
 public sealed record SoldierDetails(
@@ -69,7 +69,7 @@ public readonly record struct SmokeState(Vector3 Centre, float Radius, float Str
 /// </summary>
 public sealed record Snapshot(
     int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, WorkState[] Works,
-    MissionState[] Missions, SimEvent[] Events)
+    WreckState[] Wrecks, MissionState[] Missions, SimEvent[] Events)
 {
     /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
     public OperationState? Operation { get; init; }

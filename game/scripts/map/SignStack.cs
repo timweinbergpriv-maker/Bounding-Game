@@ -25,6 +25,7 @@ public sealed class SignStack
     /// <summary>Where a squad's sign wants to be and where it is just now, seen from its usual place.</summary>
     private readonly Dictionary<int, (Vector2 Wanted, Vector2 Now)> _shifts = [];
     private readonly List<(int SquadId, Rect2 Area)> _own = [];
+    private readonly List<(Vector3 Place, Rect2 Area)> _enemies = [];
     private readonly List<Rect2> _taken = [];
 
     /// <summary>What the signs covered when they were last drawn, with the names beside them.</summary>
@@ -38,12 +39,17 @@ public sealed class SignStack
         return hit.Count > 0 ? hit[0].SquadId : null;
     }
 
+    /// <summary>Where the enemies are whose sign is at that place on the screen.</summary>
+    public Vector3? EnemyAt(Vector2 screen) => _enemies.Where(enemy => enemy.Area.HasPoint(screen))
+        .OrderBy(enemy => enemy.Area.GetCenter().DistanceSquaredTo(screen)).Select(enemy => (Vector3?)enemy.Place).FirstOrDefault();
+
     /// <summary>On paper a sign lies on its place, on the battlefield it stands above it.</summary>
     public void Draw(CanvasItem canvas, IEnumerable<(PlacedSign Sign, Vector2 Foot)> signs, IReadOnlyCollection<int> selected, float height,
         bool isOnPaper, float seconds, bool hasAllNotes = true)
     {
         var noteSize = Mathf.RoundToInt(Mathf.Clamp(height * 0.7f, SmallestNote, LargestNote));
         _own.Clear();
+        _enemies.Clear();
         _taken.Clear();
         // Places beside the camera lie so far outside that they could not even be drawn.
         var picture = canvas.GetViewportRect().Grow(100);
@@ -77,7 +83,9 @@ public sealed class SignStack
             }
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
             placed.Sign.Draw(canvas, middle, height, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
-            if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2))));
+            var clicked = new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2));
+            if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, clicked));
+            else _enemies.Add((placed.Place, clicked));
             DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
         }
     }

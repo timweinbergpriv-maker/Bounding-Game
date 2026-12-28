@@ -47,11 +47,16 @@ internal sealed class Tactics(World world, Squad squad)
     private const int ThreatsPlannedFor = 4;
     private const float ClearFromMetres = 30;
     private const float NearlyThereMetres = 12;
+    private const float RescueFromMetres = 12;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
 
     private readonly Casualties _casualties = new(world, squad);
     private readonly Clearing _clearing = new(world, squad);
+    private readonly Pursuit _pursuit = new(world, squad);
+
+    /// <summary>The man the player wants fetched while the squad is still on its way to him.</summary>
+    private Soldier? _awaited;
     private Building? _taken;
     private readonly Dictionary<int, int> _work = [];
     private List<int> _sites = [];
@@ -133,6 +138,8 @@ internal sealed class Tactics(World world, Squad squad)
     {
         Report = null;
         _hasGivenUp = false;
+        _pursuit.End();
+        _awaited = null;
         _taken = null;
         _noFlankUntil = 0;
         _isUnderWay = false;
@@ -171,8 +178,10 @@ internal sealed class Tactics(World world, Squad squad)
         ReportState(threats);
         Rally(leader);
         _casualties.Care(threats, Freedom);
+        FetchAwaited(threats);
         TakeOverMachineGun(threats);
         Decide(threats);
+        _pursuit.Update(isFree: Drill is Drill.March or Drill.Bounding || Drill == Drill.Support && _supported is null);
     }
 
     /// <summary>May this man move towards his ordered place now, and how?</summary>
@@ -221,6 +230,8 @@ internal sealed class Tactics(World world, Squad squad)
         Enter(Drill.BreakAway);
         Report = reason;
         _hasGivenUp = true;
+        _pursuit.End();
+        _awaited = null;
         _groups = [.. fit.Select((man, index) => (man, index)).GroupBy(p => p.index % 2, p => p.man).Select(g => g.ToList())];
 
         var threats = Certain(squad.Leader);
@@ -375,12 +386,43 @@ internal sealed class Tactics(World world, Squad squad)
         else world.Report(squad, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.");
     }
 
-    public void Recover()
+    /// <summary>The enemy the order just given is meant for. The squad follows him when he moves.</summary>
+    public void Pursue(Vector2 enemy) => _pursuit.Begin(enemy);
+
+    /// <summary>Fetches the man of the own side who lies at that place, of whatever squad he is, or else the nearest of the own men.</summary>
+    public void Recover(Vector2 target)
     {
         if (squad.Leader is not { } leader) return;
         var threats = Certain(leader);
+        if (_casualties.LyingAt(target) is { } wanted)
+        {
+            if (_casualties.IsInReach(wanted))
+            {
+                if (_casualties.Care(threats, Freedom, isDirect: true, wanted)) world.Acknowledge(squad, "Verstanden.");
+                else world.Report(squad, "Niemand zu bergen.");
+                return;
+            }
+            // Too far for one man on his own: the squad goes there first, but not right up to him.
+            world.Missions.Release(squad);
+            Reset();
+            _awaited = wanted;
+            var way = wanted.Position - squad.Centre;
+            var place = wanted.Position - Vector2.Normalize(way) * RescueFromMetres;
+            squad.Start = squad.Centre;
+            squad.Head(place, Formations.Facing(way));
+            squad.Assign([.. squad.Fit], place, Formations.Facing(way), squad.Formation);
+            world.Acknowledge(squad, "Verstanden. Rücken vor.");
+            return;
+        }
         if (_casualties.Care(threats, Freedom, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
         else world.Report(squad, "Niemand zu bergen.");
+    }
+
+    private void FetchAwaited(List<Contact> threats)
+    {
+        if (_awaited is not { } wanted) return;
+        if (!Casualties.NeedsHelp(wanted)) _awaited = null;
+        else if (_casualties.IsInReach(wanted) && _casualties.Care(threats, Freedom, isDirect: true, wanted)) _awaited = null;
     }
 
     /// <summary>One man at a time is reported by himself, but after the second it is simply several.</summary>
@@ -761,6 +803,11 @@ internal sealed class Tactics(World world, Squad squad)
 
     private void ContinueClearing()
     {
+        if (!_clearing.House.IsEnterable)
+        {
+            Resume();
+            return;
+        }
         switch (_clearing.Continue())
         {
             case ClearingState.Done:

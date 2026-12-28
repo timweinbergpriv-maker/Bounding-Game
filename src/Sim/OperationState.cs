@@ -55,6 +55,11 @@ public enum News : byte
     /// <summary>The enemy took a lorry and its load.</summary>
     TruckLost,
     TruckTaken,
+
+    /// <summary>An explosion has damaged a building of the player. It serves again once engineers have mended it.</summary>
+    StructureHit,
+    StructureLost,
+    Repaired,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -68,12 +73,13 @@ public sealed record NewsEvent(int Player, News News, Vector2 Place) : SimEvent;
 public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind Kind, int Owner, int Taker, float Progress, bool IsLinked);
 
 /// <summary>
-/// A building of a base, in cells. Built runs from 0 to 1. What it is training, how far that is
-/// and how many more squads wait behind it is only told to its owner.
+/// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that
+/// explosions have brought down from one that is still going up. What it is training, how far
+/// that is and how many more squads wait behind it is only told to its owner.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadType? Training, float Trained, int Waiting);
+    SquadType? Training, float Trained, int Waiting, bool IsDamaged = false);
 
 /// <summary>
 /// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is
