@@ -96,6 +96,7 @@ public sealed class Simulation
         _world.Works.Update();
         _world.Destruction.Update();
         _world.Detours.Update();
+        _world.Net.Update();
         _world.Missions.Update();
         _world.Drones.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();

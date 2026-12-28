@@ -91,7 +91,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
-| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
+| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
@@ -241,6 +241,12 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/Net.cs`: was Trupps untereinander über Funk absprechen. Ein Trupp bittet (`Net.Ask`), die anderen wägen ab
+  (`Tactics.Consider` in `Tactics.Net.cs`), der am besten gestellte sagt zu und hilft (`Tactics.Help`), sonst nennt der nächste
+  den Grund. Bisher: Feuerschutz (beim Umgehen, wenn ein Trupp festliegt, nicht weiterkommt oder ausweicht), Sanitäter, Rauch und Verstärkung.
+  Eine neue Art von Hilfe braucht einen Eintrag in `Need`, eine Antwort in `Consider` und das Handeln in `Help`. Ein Befehl
+  des Spielers beendet jede Hilfe sofort. Neue Funksätze brauchen einen Eintrag in `game/scripts/sound/RadioVoices.cs` und
+  Aufnahmen. Messen: `RadioNetLab` in `tests/Sim.Tests/Lab`.
 - `src/Sim/Destruction.cs`: was Explosionen an Häusern und Hindernissen anrichten und welche Seite davon weiß. Neue Waffen rufen `Grenades.Burst`
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
