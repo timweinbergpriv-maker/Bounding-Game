@@ -24,8 +24,8 @@ public class MapGeneratorTests
                 }
             }
         }
-        codes.Add("gen3-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
-        codes.Add("gen3-800-steep-3.4.4-3.5-30.large-medium-much-8");
+        codes.Add("gen4-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
+        codes.Add("gen4-800-steep-3.4.4-3.5-30.large-medium-much-8");
         return codes;
     }
 
@@ -58,10 +58,43 @@ public class MapGeneratorTests
                 for (var x = house.X - 2; x < house.X + house.Width + 2; x++)
                 {
                     var isInside = x >= house.X && x < house.X + house.Width && z >= house.Z && z < house.Z + house.Depth;
-                    Assert.True(isInside ? map[x, z] == Terrain.Building : map[x, z] is not (Terrain.Building or Terrain.Water or Terrain.Tree), $"{house} at {x}, {z}");
+                    Assert.True(isInside == map[x, z] is Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window, $"{house} at {x}, {z}");
+                    if (!isInside) Assert.True(map[x, z] is not (Terrain.Water or Terrain.Tree), $"{house} at {x}, {z}");
                     if (isInside) Assert.Equal(level, map.VertexHeight(x, z), 3);
                 }
             }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Codes))]
+    public void Every_house_can_be_entered_and_faces_a_street(string code)
+    {
+        var map = Make(code);
+        var centre = map.CellOf(map.CapturePoints[0]);
+        foreach (var house in map.Buildings)
+        {
+            var doors = house.Openings.Where(opening => opening.Kind == OpeningKind.Door && house.Outward(opening.X, opening.Z) != (0, 0)).ToList();
+            Assert.True(doors.Count == 2 && house.Rooms.Length > 0, $"{house}");
+            Assert.All(doors, door => Assert.True(map.AreConnected(centre, map.Index(door.X, door.Z)), $"{door} of {house}"));
+            // The front door comes first in the plan.
+            Assert.True(MetresToRoad(house, doors[0]) <= 12, $"{house} turns its back on the street.");
+        }
+
+        // Ahead of the door, as whoever built the house saw it.
+        int MetresToRoad(Building house, Opening door)
+        {
+            var (stepX, stepZ) = house.Outward(door.X, door.Z);
+            // A lane may end in front of the house or pass at an angle.
+            for (var metres = 1; metres < 20; metres++)
+            {
+                for (var aside = -2; aside <= 2; aside++)
+                {
+                    int x = door.X + stepX * metres + stepZ * aside, z = door.Z + stepZ * metres + stepX * aside;
+                    if (map.Contains(x, z) && map[x, z] == Terrain.Road) return metres;
+                }
+            }
+            return 20;
         }
     }
 
@@ -98,12 +131,12 @@ public class MapGeneratorTests
     [Fact]
     public void A_code_gives_exactly_the_same_map_everywhere()
     {
-        Assert.Equal(Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
-        Assert.NotEqual(Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
+        Assert.Equal(Fingerprint(Make("gen4-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen4-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.NotEqual(Fingerprint(Make("gen4-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen4-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
 
         // Players of different versions and computers rely on this number. When the generator is changed
         // on purpose, raise the version in MapSettings and put the new number here.
-        Assert.Equal(14275802407213977455UL, Fingerprint(Make("gen3-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.Equal(9572391449541605792UL, Fingerprint(Make("gen4-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
     }
 
     [Fact]
@@ -130,10 +163,10 @@ public class MapGeneratorTests
         Assert.Equal(settings, MapSettings.FromCode(settings.ToCode()));
         Assert.True(settings.ToCode().Length <= 64, "The host announces the map in a field of 64 characters.");
 
-        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen3-500-flat-0.1.4-0.1-8.medium-much-much-1",
-            "gen3-400-1-0.1.4-0.1-8.medium-much-much-1", "gen3-400-flat-0.1-0.1-8.medium-much-much-1", "gen3-400-flat-0.1.4-0.1-8.medium-much-much--1",
-            "gen3-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen3-400-flat-0.0.0-0.1-8.medium-much-much-1",
-            "gen3-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen3-400-flat-0.1.4-0.1-999.medium-much-much-1"])
+        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen4-500-flat-0.1.4-0.1-8.medium-much-much-1",
+            "gen4-400-1-0.1.4-0.1-8.medium-much-much-1", "gen4-400-flat-0.1-0.1-8.medium-much-much-1", "gen4-400-flat-0.1.4-0.1-8.medium-much-much--1",
+            "gen4-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen4-400-flat-0.0.0-0.1-8.medium-much-much-1",
+            "gen4-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen4-400-flat-0.1.4-0.1-999.medium-much-much-1"])
             Assert.Null(MapSettings.FromCode(code));
     }
 
@@ -166,7 +199,7 @@ public class MapGeneratorTests
     [Fact]
     public void An_army_crosses_the_river()
     {
-        var map = Make("gen3-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var map = Make("gen4-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var simulation = new Simulation(map, 1);
         Armies.Deploy(simulation);
         var target = Armies.Start(map, 1) - new Vector2(20, 0);
@@ -186,7 +219,7 @@ public class MapGeneratorTests
     [Fact]
     public void A_squad_sent_to_the_river_gathers_on_one_bank()
     {
-        var map = Make("gen3-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var map = Make("gen4-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var water = Enumerable.Range(0, map.Width * map.Depth).Select(map.Centre)
             .Where(place => map.TerrainAt(place) == Terrain.Water && place is { X: > 20, Y: > 20 } && place.X < map.Width - 20 && place.Y < map.Depth - 20)
             .Where(place => map.Bridges.All(bridge => Vector2.Distance(bridge.Centre, place) > 30)).ToList();
