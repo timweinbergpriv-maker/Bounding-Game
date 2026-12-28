@@ -39,7 +39,7 @@
     "sectorDegrees": 60, "outsideSector": 0.3,
     "pressure": { "Calm": 1.0, "Pressed": 0.6, "Pinned": 0.2, "Paralysed": 0.1 },
     "muzzleFlash": 10, "muzzleFlashSeconds": 1,
-    "hearRunning": 25, "hearWalking": 10,
+    "hearRunning": 30, "hearWalking": 15,
     "shotBearingDegrees": 20, "shotDistanceError": 0.4,
     "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
     "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3,

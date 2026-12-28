@@ -93,7 +93,7 @@ internal sealed class ReloadAction(float seconds) : TimedAction(ActionKind.Reloa
     protected override void Finish(Soldier soldier) => soldier.Weapon.Reload();
 }
 
-/// <summary>Watches: the most dangerous known contact, or else the ordered direction.</summary>
+/// <summary>Watches: the most dangerous known contact, or else his sector of the squad's all-round security.</summary>
 internal sealed class GuardAction(World world, ActionKind kind, string reason) : SoldierAction(kind, reason)
 {
     private const float ViewDistance = 60;
@@ -115,6 +115,8 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         var contact = Mind.MostUrgent(soldier.Knowledge.Contacts, soldier.Position);
         if (contact is not null) soldier.WantedFacing = Formations.Facing(contact.Position - soldier.Position);
         else if (_ticks < SecondsUntilKneeling * Simulation.TicksPerSecond) return ActionStatus.Running;
+        // With nothing known of the enemy, a squad at a halt watches all round.
+        else if (soldier.OrderedPlace is null && !soldier.Squad.IsInCombat) soldier.WantedFacing = Security.FacingOf(soldier);
 
         var isThreatened = contact is not null;
         soldier.Stance = isThreatened || soldier.Weapon.Type == WeaponType.MachineGun ? Stance.Prone : Stance.Kneeling;
