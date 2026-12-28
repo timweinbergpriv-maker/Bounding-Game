@@ -21,7 +21,7 @@ public partial class RadioLog : VBoxContainer
     private readonly IReadOnlyDictionary<int, string> _names;
     private readonly Queue<(RadioLine Line, int Tick)> _lines = [];
     private readonly VBoxContainer _list = new();
-    private readonly VolumeRow _volume;
+    private readonly DashRow _volume;
     private readonly ChoiceEntry _mute;
 
     /// <summary>A click on a message picks the squad that sent it.</summary>
@@ -35,7 +35,7 @@ public partial class RadioLog : VBoxContainer
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         head.AddThemeConstantOverride("separation", 16);
         head.AddChild(MenuStyle.BattleText("Funk", 14, MenuStyle.Light, bold: true));
-        _volume = new VolumeRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
+        _volume = new DashRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
         head.AddChild(_volume);
         _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
         head.AddChild(_mute);

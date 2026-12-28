@@ -23,8 +23,9 @@ internal static class PracticeBattle
         },
 
         new Step("briefing", "Jetzt zählt es. Auf dem Hof sitzen ein Schützentrupp und ein Maschinengewehr. Du hast drei Schützentrupps, ein MG und Sanitäter. "
-            + "Der Wald im Norden und die Hecke im Süden geben dir Sichtschutz. Halt das Gefecht mit {key:pause} an, wenn du planen willst.")
+            + "Der Wald im Norden und die Hecke im Süden geben dir Sichtschutz. Halt das Gefecht mit {key:pause} an, wenn du planen willst. Solange du das hier liest, steht alles still.")
         {
+            HoldsMatch = true,
             Marks = _ => [new Mark(PracticeGround.Farm, 8, "Bauernhof"), new Mark(PracticeGround.Wood, 5, "Waldrand"), new Mark(PracticeGround.Hedge, 5, "Hecke")],
         },
 

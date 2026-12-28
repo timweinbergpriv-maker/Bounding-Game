@@ -30,7 +30,7 @@ internal static class MovementLesson
             new Goal("Die drei Trupps mit Strg und {key:squad_4} speichern", HasGroup)),
 
         new Step("move", "Ein Rechtsklick ins Gelände schickt die ausgewählten Trupps dorthin. Eine gestrichelte Linie zeigt den Weg.",
-            new Goal("Alfa zur Mauer schicken", stage => stage.HasSent(Alfa)),
+            new Goal("Alfa zur Mauer schicken", stage => stage.HasSentTo(Alfa, PracticeGround.Wall)),
             new Goal("Warten, bis Alfa dort ist", stage => stage.IsAt(Alfa, PracticeGround.Wall, 9)))
         {
             Marks = _ => [new Mark(PracticeGround.Wall, 5, "Mauer")],

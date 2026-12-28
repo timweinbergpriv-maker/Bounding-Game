@@ -53,6 +53,9 @@ public sealed record Step(string Id, string Text, params Goal[] Goals)
 
     public float HintAfter { get; init; } = 25;
 
+    /// <summary>The match stands still during this step, for a text to be read in face of the enemy.</summary>
+    public bool HoldsMatch { get; init; }
+
     /// <summary>The squad that speaks, by its name on the stage. Without one it is the voice of the game.</summary>
     public string? Speaker { get; init; }
 
@@ -81,7 +84,7 @@ public enum ScreenPart : byte
     Radio,
     Men,
     PlansButton,
-    ViewSlider,
+    ViewButton,
 }
 
 /// <summary>All scripted matches of the game, to find the one a saved match belongs to.</summary>

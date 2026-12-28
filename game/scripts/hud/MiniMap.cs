@@ -5,7 +5,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
-public partial class MiniMap(IGameSession session, ArmyView army, BattleViews views) : Control
+public partial class MiniMap(IGameSession session, ArmyView army, Situation situation, BattleViews views) : Control
 {
     private const float SignHeight = 11;
 
@@ -14,6 +14,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, BattleViews vi
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        ClipContents = true;
         var map = session.Map;
         var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
@@ -29,7 +30,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, BattleViews vi
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
 
-        var signs = Situation.Of(session, army, joinsSuspicions: true);
+        var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
             DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
         // Selected squads come last, so that they lie on top.

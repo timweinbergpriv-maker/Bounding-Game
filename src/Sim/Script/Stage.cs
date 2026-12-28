@@ -8,6 +8,9 @@ namespace Bounding.Sim;
 /// </summary>
 public sealed class Stage
 {
+    /// <summary>How far from the wanted place a player may click, in metres.</summary>
+    private const float Beside = 14;
+
     private readonly Dictionary<string, int> _names = [];
     private readonly Dictionary<string, int> _notes = [];
     private readonly List<Command> _heard = [];
@@ -48,6 +51,10 @@ public sealed class Stage
     /// <summary>Whether the player has sent the squad somewhere since the step began, in the wanted way.</summary>
     public bool HasSent(string squad, Func<Order, bool>? isMeant = null) =>
         Heard<MoveCommand>().Any(command => command.SquadIds.Contains(_names[squad]) && (isMeant is null || isMeant(command.Order)));
+
+    /// <summary>Whether a squad has been told to go to this place or right beside it.</summary>
+    public bool HasSentTo(string squad, Vector2 place, Func<Order, bool>? isMeant = null) =>
+        HasSent(squad, order => Vector2.Distance(order.Target, place) <= Beside && (isMeant is null || isMeant(order)));
 
     public bool IsAt(string squad, Vector2 place, float radius) => Vector2.Distance(this[squad].Centre, place) <= radius;
 
@@ -90,7 +97,7 @@ public sealed class Stage
     }
 
     /// <summary>Has the leader say something over the radio.</summary>
-    public void Report(string squad, string text) => _simulation.World.Report(this[squad], text);
+    public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
 
     /// <summary>A note of the script, for later steps. Nothing noted reads as 0.</summary>
     public int Note(string name) => _notes.GetValueOrDefault(name);

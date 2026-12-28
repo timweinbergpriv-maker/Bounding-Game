@@ -78,17 +78,20 @@ internal sealed class Roads
         var ends = _crossings
             .Where(crossing => _draft.Bridges.TrueForAll(built => Vector2.Distance(built.Centre, crossing.Value.Bridge.Centre) > apart))
             .OrderBy(crossing => Vector2.Distance(crossing.Value.Bridge.Centre, wish)).ThenBy(crossing => crossing.Key)
-            .Take(1).ToList();
-        if (ends.Count == 0) return;
-        var (near, (far, bridge)) = ends[0];
+            .Take(12).ToList();
+        // Both ends need a place on their own side, or the road would turn round and go back over the bridge.
+        var chosen = ends.FindIndex(crossing => HasPlaceAshore(crossing.Key) && HasPlaceAshore(crossing.Value.Far));
+        if (chosen < 0) return;
+        var (near, (far, bridge)) = ends[chosen];
         Build(bridge);
         foreach (var end in (ReadOnlySpan<int>)[near, far])
         {
-            // To a place on its own side, or the road would turn round and go back over the bridge.
             foreach (var place in places.OrderBy(place => Vector2.Distance(place, Centre(end))))
                 if (Connect(Centre(end), place, width, staysAshore: true)) break;
         }
         Pave(Centre(near), Centre(far), width);
+
+        bool HasPlaceAshore(int end) => places.Any(place => FindWay(end, NodeOf(place), staysAshore: true) is not null);
     }
 
     /// <summary>Paves a straight stretch and makes it attractive for the roads to come.</summary>
@@ -108,7 +111,7 @@ internal sealed class Roads
                     ref var known = ref _draft.RoadDistance(x, z);
                     known = MathF.Min(known, distance);
                     if (distance > 0) continue;
-                    if (_draft[x, z] == Terrain.Shallows && _draft.Settings.Waters == Waters.Stream) Culvert(x, z);
+                    if (_draft[x, z] == Terrain.Shallows && _draft.IsStream(x, z)) Culvert(x, z);
                     if (_draft[x, z] == Terrain.Grass) _draft[x, z] = Terrain.Road;
                 }
             }
@@ -152,7 +155,7 @@ internal sealed class Roads
     {
         var p = Centre(node);
         int x = (int)p.X, z = (int)p.Y;
-        if (_draft[x, z] is Terrain.Water || (_draft[x, z] is Terrain.Shallows && _draft.Settings.Waters == Waters.River)) return -1;
+        if (_draft[x, z] is Terrain.Water || (_draft[x, z] is Terrain.Shallows && !_draft.IsStream(x, z))) return -1;
         var slopeX = _draft.HeightAt(p + Vector2.UnitX * 3) - _draft.HeightAt(p - Vector2.UnitX * 3);
         var slopeZ = _draft.HeightAt(p + Vector2.UnitY * 3) - _draft.HeightAt(p - Vector2.UnitY * 3);
         var cost = 1.2f + MathF.Sqrt(slopeX * slopeX + slopeZ * slopeZ) * 0.7f + 0.5f * whims.At(p.X / 25, p.Y / 25);

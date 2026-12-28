@@ -8,7 +8,7 @@ using SimVector = System.Numerics.Vector2;
 namespace Bounding.Game;
 
 /// <summary>Everything on the map that is not land: grid, smoke, shots, ways, orders and one sign for every squad. Single men are not shown.</summary>
-public partial class MapMarks(IGameSession session, ArmyView army) : Control
+public partial class MapMarks(IGameSession session, ArmyView army, Situation situation) : Control
 {
     private const float SquadHeight = 24;
 
@@ -17,6 +17,7 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
 
     private readonly SignStack _stack = new();
     private readonly MapShots _shots = new();
+    private PlanPen _pen = null!;
     private Transform2D _view = Transform2D.Identity;
     private float _scale = 1;
     private float _seconds;
@@ -40,6 +41,7 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        _pen = new PlanPen(this, session.Map, point => OnScreen(point), PlanLook.Map);
         session.Ticked += Collect;
     }
 
@@ -71,11 +73,12 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
             DrawArc(middle, cloud.Radius * _scale, 0, Mathf.Tau, 40, new Color(MenuStyle.Ink, 0.4f * cloud.Strength), 1.2f, true);
         }
         foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
-        DrawPlans();
+        var plans = Plans();
+        _pen.Draw(plans, _stack.Areas);
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 
-        var signs = Situation.Of(session, army, joinsSuspicions: true);
+        var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
         {
             var (middle, radius) = (OnScreen(sign.Place), Mathf.Max(4, sign.Uncertainty * _scale));
@@ -84,9 +87,14 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
             for (var i = 0; i < dashes; i++)
                 DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(MapTroops.Enemy, 0.8f), 1.3f, true);
         }
-        _stack.Draw(this, signs.Select(sign => (sign, OnScreen(sign.Place))), army.Selected, SquadHeight, isOnPaper: true, _seconds,
+        // A squad that stays where it is has its plan at its sign.
+        var staying = plans.Where(plan => plan.Notes.All(note => note.IsBesideSquad)).ToDictionary(plan => plan.SquadId, plan => plan.Notes.FirstOrDefault()?.Text);
+        _stack.Draw(this, signs.Select(sign => (WithPlan(sign), OnScreen(sign.Place))), army.Selected, SquadHeight, isOnPaper: true, _seconds,
             hasAllNotes: _scale >= ScaleForNotes);
         DrawScale();
+
+        PlacedSign WithPlan(PlacedSign sign) => sign.SquadId is { } id && staying.TryGetValue(id, out var plan)
+            ? sign with { Note = sign.Note.Length > 0 ? sign.Note : plan ?? "", IsNoteWanted = true } : sign;
     }
 
     private void Collect(Snapshot snapshot)
@@ -124,36 +132,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         DrawColoredPolygon([top, top + new Vector2(14, 5), top + new Vector2(0, 10)], MenuStyle.Ink);
         DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
         DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
-    }
-
-    /// <summary>The ways, goals and orders that are shown at the moment. The places of single men stay out of it.</summary>
-    private void DrawPlans()
-    {
-        var written = new List<Vector2>();
-        foreach (var plan in Plans())
-        {
-            foreach (var line in plan.Lines)
-            {
-                Vector2[] way = [.. line.Points.Select(OnScreen)];
-                if (line.Stroke == PlanStroke.Storm) Arrow(way[0], way[^1], MenuStyle.Ink);
-                else Dashes(way, new Color(MenuStyle.Ink, line.Stroke == PlanStroke.Way ? 0.9f : 0.55f));
-            }
-            if (plan.Goal is { } goal)
-            {
-                DrawArc(OnScreen(goal), 6, 0, Mathf.Tau, 20, MenuStyle.Ink, 1.8f, true);
-                var ahead = _view.BasisXform(Vector2.FromAngle(plan.Facing)).Normalized();
-                DrawLine(OnScreen(goal) + ahead * 6, OnScreen(goal) + ahead * 13, MenuStyle.Ink, 1.8f, true);
-            }
-            // What a squad does where it stands is written at its sign.
-            foreach (var note in plan.Notes.Where(note => !note.IsBesideSquad))
-            {
-                var place = OnScreen(note.Place) + new Vector2(12, -6);
-                while (written.Any(other => Mathf.Abs(other.Y - place.Y) < 17 && Mathf.Abs(other.X - place.X) < 140)) place += Vector2.Up * 18;
-                written.Add(place);
-                DrawStringOutline(MenuStyle.Bold, place, note.Text, fontSize: 15, size: 6, modulate: MenuStyle.Paper);
-                DrawString(MenuStyle.Bold, place, note.Text, fontSize: 15, modulate: MenuStyle.Ink);
-            }
-        }
     }
 
     /// <summary>The order that is being given.</summary>
@@ -198,19 +176,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         DrawLine(foot, foot + Vector2.Up * 26, color, 1.6f, true);
         DrawColoredPolygon([foot + new Vector2(0, -34), foot + new Vector2(5, -22), foot + new Vector2(-5, -22)], color);
         DrawString(MenuStyle.Bold, foot + new Vector2(-10, -38), "N", HorizontalAlignment.Center, 20, 14, color);
-    }
-
-    private void Dashes(Vector2[] way, Color color)
-    {
-        for (var i = 1; i < way.Length; i++) DrawDashedLine(way[i - 1], way[i], color, 1.8f, 8, true, true);
-    }
-
-    private void Arrow(Vector2 from, Vector2 to, Color color)
-    {
-        var forward = from.DirectionTo(to) * 11;
-        var side = forward.Orthogonal() * 0.5f;
-        DrawLine(from, to - forward * 0.8f, color, 1.8f, true);
-        DrawColoredPolygon([to, to - forward + side, to - forward - side], color);
     }
 
     private Vector2 OnScreen(float x, float z) => _view * new Vector2(x, z);

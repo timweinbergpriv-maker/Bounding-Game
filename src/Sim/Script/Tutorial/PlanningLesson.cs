@@ -14,9 +14,9 @@ internal static class PlanningLesson
             new Goal("Gefecht anhalten", stage => stage.View.IsHeld)),
 
         new Step("orders", "In der Pause kannst du alles in Ruhe befehlen. Deine Trupps merken es sich und legen alle gleichzeitig los, sobald es weitergeht.",
-            new Goal("Alfa zum Waldrand schicken", stage => stage.HasSent(Alfa)),
-            new Goal("Bravo zur Hecke schicken", stage => stage.HasSent(Bravo)),
-            new Goal("Charlie zur Mauer schicken", stage => stage.HasSent(Charlie)))
+            new Goal("Alfa zum Waldrand schicken", stage => stage.HasSentTo(Alfa, PracticeGround.Wood)),
+            new Goal("Bravo zur Hecke schicken", stage => stage.HasSentTo(Bravo, PracticeGround.Hedge)),
+            new Goal("Charlie zur Mauer schicken", stage => stage.HasSentTo(Charlie, PracticeGround.Wall)))
         {
             Marks = _ =>
             [
