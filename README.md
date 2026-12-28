@@ -123,6 +123,10 @@ stehen. Ein Gegner hinter dem Ziel oder jenseits eines Flusses wird beschossen, 
 ist die Laufstrecke, nicht die Luftlinie. Muss er zurückweichen, geht er nur ein Stück zurück und nicht bis dorthin, wo er den
 Befehl bekam.
 
+Ist der direkte Weg versperrt, sucht der Truppführer einen anderen Weg zum Ziel, den der Gegner nicht einsieht. Das tut er nur in
+Ruhe: bevor geschossen wird oder nachdem sich der Trupp nach einem Rückschlag gesammelt hat. Den Umweg siehst du in der Plananzeige.
+Wird der Trupp darauf beschossen, kämpft er wie sonst auch. Mit der Eigenständigkeit „Gering“ bleibt er auf dem befohlenen Weg.
+
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
 bleibt, bekommt ihn erklärt.
 
