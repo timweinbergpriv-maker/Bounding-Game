@@ -26,10 +26,11 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
         var step = (float)delta;
         var pan = new Vector2(
             Axis(Key.A, Key.Left, Key.D, Key.Right),
-            Axis(Key.W, Key.Up, Key.S, Key.Down)).LimitLength();
+            Axis(Key.W, Key.Up, Key.S, Key.Down));
+        pan = (pan + EdgePush()).LimitLength() * GameSettings.CameraSpeed.Pick(0.6f, 1f, 1.6f);
         var move = new Vector3(pan.X, 0, pan.Y).Rotated(Vector3.Up, _yaw) * _distance * 0.9f * step;
         _focus = (_focus + move).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
-        _yaw += Axis(Key.Q, Key.None, Key.E, Key.None) * 1.8f * step;
+        _yaw += Axis(Key.Q, Key.None, Key.E, Key.None) * GameSettings.TurnSpeed.Pick(1.1f, 1.8f, 2.8f) * step;
         _distance = Mathf.Lerp(_distance, _wantedDistance, 1 - Mathf.Exp(-12 * step));
         Place();
     }
@@ -39,10 +40,10 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
         switch (input)
         {
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }:
-                Zoom(0.87f);
+                Zoom(1 / ZoomStep);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
-                Zoom(1.15f);
+                Zoom(ZoomStep);
                 break;
             case InputEventMouseMotion motion when motion.ButtonMask.HasFlag(MouseButtonMask.Middle):
                 _yaw -= motion.Relative.X * 0.006f;
@@ -67,6 +68,8 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
         return null;
     }
 
+    private static float ZoomStep => GameSettings.ZoomSpeed.Pick(1.08f, 1.15f, 1.28f);
+
     private void Zoom(float factor) =>
         _wantedDistance = Mathf.Clamp(_wantedDistance * factor, MinDistance, MaxDistance);
 
@@ -80,6 +83,18 @@ public partial class CameraRig(GameMap map, Vector3 focus) : Node3D
         var position = target + back * _distance;
         position.Y = Mathf.Max(position.Y, map.HeightAt(position.ToSim()) + 2);
         _camera.LookAtFromPosition(position, target);
+    }
+
+    /// <summary>Direction in which a mouse at the edge of the picture pushes the camera.</summary>
+    private Vector2 EdgePush()
+    {
+        const float border = 6;
+        if (GameSettings.EdgeScroll.Pick(false, true) || !GetWindow().HasFocus()) return Vector2.Zero;
+        var mouse = GetViewport().GetMousePosition();
+        var size = GetViewport().GetVisibleRect().Size;
+        return new Vector2(
+            mouse.X < border ? -1 : mouse.X > size.X - border ? 1 : 0,
+            mouse.Y < border ? -1 : mouse.Y > size.Y - border ? 1 : 0);
     }
 
     private static float Axis(Key negative, Key negativeAlternative, Key positive, Key positiveAlternative)

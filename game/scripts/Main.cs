@@ -6,6 +6,8 @@ namespace Bounding.Game;
 /// <summary>Starts a match and connects its session to the view and the input.</summary>
 public partial class Main : Node3D
 {
+    public const string Scene = "res://scenes/Main.tscn";
+
     private IGameSession _session = null!;
     private Hud _hud = null!;
     private bool _paused;
@@ -23,6 +25,7 @@ public partial class Main : Node3D
         AddChild(army);
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
+        AddChild(new PauseMenu());
     }
 
     public override void _Process(double delta)

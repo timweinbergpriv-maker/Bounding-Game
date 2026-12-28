@@ -1,0 +1,95 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>A setting with a few named alternatives.</summary>
+public sealed class Setting(string key, string label, string[] options, int standard)
+{
+    public string Key => key;
+    public string Label => label;
+    public IReadOnlyList<string> Options => options;
+    public int Standard { get; } = standard;
+    public int Choice { get; set; } = standard;
+
+    /// <summary>The value that belongs to the chosen alternative.</summary>
+    public T Pick<T>(params T[] values) => values[Choice];
+}
+
+/// <summary>The player's settings: stored in the user folder and applied to the window.</summary>
+public static class GameSettings
+{
+    private const string Path = "user://settings.cfg";
+    private const string Section = "settings";
+
+    public static readonly Setting CameraSpeed = new("camera_speed", "Kamera verschieben", ["Langsam", "Normal", "Schnell"], 1);
+    public static readonly Setting TurnSpeed = new("turn_speed", "Kamera drehen", ["Langsam", "Normal", "Schnell"], 1);
+    public static readonly Setting ZoomSpeed = new("zoom_speed", "Zoomen", ["Langsam", "Normal", "Schnell"], 1);
+    public static readonly Setting EdgeScroll = new("edge_scroll", "Am Bildrand verschieben", ["An", "Aus"], 1);
+    public static readonly Setting PauseInBackground = new("pause_in_background", "Pause beim Verlassen des Fensters", ["An", "Aus"], 0);
+    public static readonly Setting TextSize = new("text_size", "Schriftgröße", ["Klein", "Normal", "Groß"], 1);
+
+    public static readonly Setting Display = new("display", "Anzeige", ["Fenster", "Vollbild"], 0);
+    public static readonly Setting VSync = new("vsync", "Bild synchronisieren", ["An", "Aus"], 0);
+    public static readonly Setting FrameLimit = new("frame_limit", "Bilder pro Sekunde", ["60", "120", "Unbegrenzt"], 2);
+    public static readonly Setting Resolution = new("resolution", "Auflösung der Landschaft", ["67 %", "80 %", "100 %"], 2);
+    public static readonly Setting Smoothing = new("smoothing", "Kantenglättung", ["Aus", "Niedrig", "Hoch"], 2);
+    public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2);
+
+    public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
+    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
+
+    private static IEnumerable<Setting> All => Play.Concat(Graphics);
+
+    public static void Load(Window window)
+    {
+        var file = new ConfigFile();
+        if (file.Load(Path) == Error.Ok)
+        {
+            foreach (var setting in All)
+            {
+                var choice = file.GetValue(Section, setting.Key, setting.Standard).AsInt32();
+                setting.Choice = choice >= 0 && choice < setting.Options.Count ? choice : setting.Standard;
+            }
+        }
+        Apply(window);
+    }
+
+    public static void Change(Window window, Setting setting, int choice)
+    {
+        setting.Choice = choice;
+        Apply(window);
+        Save();
+    }
+
+    public static void Reset(Window window)
+    {
+        foreach (var setting in All) setting.Choice = setting.Standard;
+        Apply(window);
+        Save();
+    }
+
+    private static void Save()
+    {
+        var file = new ConfigFile();
+        foreach (var setting in All) file.SetValue(Section, setting.Key, setting.Choice);
+        var error = file.Save(Path);
+        if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");
+    }
+
+    private static void Apply(Window window)
+    {
+        // Setting the mode again would undo a window that the player has maximised.
+        var fullscreen = Display.Pick(false, true);
+        if (fullscreen != (window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen))
+            window.Mode = fullscreen ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
+
+        window.ContentScaleFactor = TextSize.Pick(0.9f, 1f, 1.15f);
+        window.Scaling3DScale = Resolution.Pick(0.67f, 0.8f, 1f);
+        window.Msaa3D = Smoothing.Pick(Viewport.Msaa.Disabled, Viewport.Msaa.Msaa2X, Viewport.Msaa.Msaa4X);
+        DisplayServer.WindowSetVsyncMode(VSync.Pick(DisplayServer.VSyncMode.Enabled, DisplayServer.VSyncMode.Disabled));
+        Engine.MaxFps = FrameLimit.Pick(60, 120, 0);
+        RenderingServer.DirectionalShadowAtlasSetSize(Shadows.Pick(1024, 2048, 4096), is16Bits: true);
+    }
+}
