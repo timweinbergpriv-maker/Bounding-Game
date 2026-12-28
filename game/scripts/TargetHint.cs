@@ -21,10 +21,18 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
     /// <summary>What is under the mouse, as long as an order to it would mean something special.</summary>
     public OrderTarget? Target { get; set; }
 
-    public static string NameOf(in OrderTarget target, int player) => target.Kind switch
+    /// <summary>What would be done for the wounded man under the mouse.</summary>
+    public Help Help { get; set; }
+
+    public static string NameOf(in OrderTarget target, int player, Help help = Help.Rescue) => target.Kind switch
     {
         TargetKind.Enemy => "Angreifen",
-        TargetKind.Wounded => "Verwundeten bergen",
+        TargetKind.Wounded => help switch
+        {
+            Help.Treat => "Verwundeten behandeln",
+            Help.Bring => "Zum Sanitätszelt bringen",
+            _ => "Verwundeten bergen",
+        },
         TargetKind.Construction => "Weiterbauen",
         TargetKind.Base => target.Owner == player ? "Stützpunkt halten" : "Stützpunkt einnehmen",
         TargetKind.Site => target.Owner == player ? "Halten" : "Einnehmen",
@@ -63,7 +71,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
                 Line([.. Enumerable.Range(0, 41).Select(i => middle + Vector2.FromAngle(Mathf.Tau * i / 40) * radius)], color, edge);
             }
 
-            var text = NameOf(target, hint.Player);
+            var text = NameOf(target, hint.Player, hint.Help);
             var size = MenuStyle.Bold.GetStringSize(text, fontSize: FontSize);
             var window = GetViewportRect().Size;
             // Beside the pointer, on the other side of it at the right edge of the window.
