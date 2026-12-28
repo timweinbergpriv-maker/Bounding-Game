@@ -55,18 +55,22 @@ public sealed class CoverMap
             foreach (var stance in Stances)
             {
                 var best = 0f;
+                // At a window the sill of the own cell is the cover against everything outside.
+                var (outX, outZ) = _map.OutwardOf(x, z);
+                if (Steps[direction].X * outX + Steps[direction].Z * outZ > 0)
+                    best = Math.Clamp(_map.CoverHeight(x, z) / BodyHeights[(int)stance], 0, 1);
                 for (var step = 1; step <= Reach; step++)
                 {
                     int cx = x + Steps[direction].X * step, cz = z + Steps[direction].Z * step;
                     if (!_map.Contains(cx, cz)) break;
                     var strength = GameMap.Values(_map[cx, cz]).Material switch
                     {
-                        ObstacleMaterial.Stone or ObstacleMaterial.Brick => 1f,
+                        ObstacleMaterial.Stone or ObstacleMaterial.Brick or ObstacleMaterial.Earth => 1f,
                         ObstacleMaterial.Wood => 0.5f,
                         _ => 0f,
                     };
                     var height = _map.HeightAt(_map.Centre(_map.Index(cx, cz))) - ground;
-                    var share = MathF.Max(height, (height + _map.ObstacleHeight(cx, cz)) * strength) / BodyHeights[(int)stance];
+                    var share = MathF.Max(height, (height + _map.CoverHeight(cx, cz)) * strength) / BodyHeights[(int)stance];
                     best = MathF.Max(best, Math.Clamp(share, 0, 1) * (step == 1 ? 1 : 0.7f));
                 }
                 _values[Slot(cell, direction, stance)] = (byte)(best * 100);

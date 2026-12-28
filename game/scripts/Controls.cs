@@ -49,7 +49,9 @@ public static class Controls
 
     public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
     public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
-    public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die nächsten Befehle zwischen Keil, Linie und Reihe.", Key.F);
+    public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die ausgewählten Trupps zwischen Keil, Linie und Reihe. Gilt ab dem nächsten Befehl.", Key.F);
+    public static readonly Shortcut OpenCard = new("order_card", "Befehlskarte",
+        "Öffnet die Befehlskarte für die ausgewählten Trupps, ohne dass du ein Ziel brauchst. Was du dort einstellst, behalten sie für alle weiteren Befehle.", Key.Tab);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
@@ -73,6 +75,11 @@ public static class Controls
     public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp bringt seine Verwundeten in Deckung.", Key.Key4);
     public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
 
+    public static readonly Shortcut Grenade = Deed("grenade", "Handgranate", "Ein Soldat des Trupps wirft eine Handgranate auf diese Stelle. Das geht nur aus der Nähe, etwa 25 Meter weit.", Key.Key6);
+    public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
+    public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
+    public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
+
     public static readonly Shortcut PanForward = Camera("pan_forward", "Nach vorn", Key.W);
     public static readonly Shortcut PanBack = Camera("pan_back", "Zurück", Key.S);
     public static readonly Shortcut PanLeft = Camera("pan_left", "Nach links", Key.A);
@@ -90,10 +97,10 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
