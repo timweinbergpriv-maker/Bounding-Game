@@ -76,6 +76,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
+[JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -129,6 +130,16 @@ public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From,
         && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
 }
 
+/// <summary>
+/// Lets a heavy shell come down at a place, to try out what it does to houses. Only a match that
+/// allows trials takes it; it goes once the game has artillery of its own.
+/// </summary>
+public sealed record TrialShellCommand(Vector2 Target) : Command([])
+{
+    internal bool IsValid => float.IsFinite(Target.X) && float.IsFinite(Target.Y);
+}
+
+/// <summary>
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
 /// so that he can change or remove a mission before the simulation has even seen it. The named
 /// squads take part in any case. Beyond them the mission takes on the free squads around by itself.

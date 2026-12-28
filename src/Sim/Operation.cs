@@ -60,8 +60,20 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     /// <summary>For each player whether he knows that it is there.</summary>
     public bool[] IsKnownTo { get; } = [false, false];
 
+    /// <summary>What the ground was before it was built on, row by row.</summary>
+    public Terrain[] Ground { get; set; } = [];
+
+    /// <summary>Whether it has stood complete at some time, so that work on it now is mending.</summary>
+    public bool HasStood { get; set; }
+
+    /// <summary>When its owner was last told of a hit.</summary>
+    public int ToldOfHit { get; set; } = int.MinValue / 2;
+
     public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
     public bool IsDone => Built >= 1;
+
+    /// <summary>A damaged base still sends for engineers, or nobody could ever mend it.</summary>
+    public bool Serves => IsDone || Kind == StructureKind.Base;
 
     public float DistanceTo(Vector2 place) => Vector2.Distance(place,
         Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
@@ -181,6 +193,9 @@ internal sealed class Operation
     public List<Locality> Sites { get; } = [];
     public List<Structure> Structures { get; } = [];
 
+    /// <summary>How many buildings there have been, so that each has a number of its own.</summary>
+    private int _raised;
+
     public List<Truck> Trucks { get; } = [];
 
     private int _trucksSent;
@@ -263,7 +278,8 @@ internal sealed class Operation
     {
         SquadType? training = isOwn && structure.Orders.TryPeek(out var first) ? first : null;
         return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
-            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0);
+            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0,
+            structure.HasStood && !structure.IsDone);
     }
 
     private void Found(Simulation simulation)
@@ -393,6 +409,7 @@ internal sealed class Operation
         var values = Rules.Structures[StructureKind.Base];
         side.Base = Raise(side.Player, StructureKind.Base, home.X, home.Z, values.Width, values.Depth);
         side.Base.Built = 1;
+        side.Base.HasStood = true;
         // Everyone knows where the other one has to be: where his road comes onto the map.
         side.Base.IsKnownTo[0] = side.Base.IsKnownTo[1] = true;
         Shape(side.Base);
@@ -428,7 +445,7 @@ internal sealed class Operation
         var side = Sides[player];
         if (!Enum.IsDefined(command.Type) || !Rules.Squads.TryGetValue(command.Type, out var values)) return false;
         var structure = Structures.FirstOrDefault(structure => structure.Id == command.StructureId);
-        if (structure is not { IsDone: true } || structure.Player != player || structure.Kind != values.From) return false;
+        if (structure is not { Serves: true } || structure.Player != player || structure.Kind != values.From) return false;
         if (structure.Orders.Count >= Rules.QueueLength || side.Supply < values.Cost) return false;
         side.Supply -= values.Cost;
         structure.Orders.Enqueue(command.Type);
@@ -457,10 +474,56 @@ internal sealed class Operation
 
     private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)
     {
-        var structure = new Structure(Structures.Count, player, kind, x, z, width, depth);
+        var structure = new Structure(_raised++, player, kind, x, z, width, depth);
+        structure.Ground = new Terrain[width * depth];
+        for (var cz = 0; cz < depth; cz++)
+            for (var cx = 0; cx < width; cx++)
+                structure.Ground[cz * width + cx] = _world.Map[x + cx, z + cz];
         structure.IsKnownTo[player] = true;
         Structures.Add(structure);
         return structure;
+    }
+
+    /// <summary>
+    /// An explosion reaches a cell with this force. If a building of a base stands there, it wears
+    /// down, as the houses do: what was built is lost and has to be mended by engineers before it
+    /// serves again, and at nothing the building is gone. A base cannot be destroyed, or the
+    /// match would be decided by shells instead of by taking it. It loses supply instead.
+    /// </summary>
+    public void Hit(int x, int z, float force)
+    {
+        var structure = Structures.FirstOrDefault(structure => x >= structure.X && x < structure.X + structure.Width && z >= structure.Z && z < structure.Z + structure.Depth);
+        if (structure is null || force <= 0) return;
+        var side = Sides[structure.Player];
+        var damage = force / (Rules.Structures[structure.Kind].Strength * 2 * (structure.Width + structure.Depth));
+        if (structure.Kind == StructureKind.Base)
+        {
+            side.Supply -= side.Supply * Rules.BaseBurns * MathF.Min(1, damage);
+            structure.Built = MathF.Max(Rules.BaseLeft, structure.Built - damage);
+        }
+        else structure.Built -= damage;
+
+        if (structure.Built <= 0)
+        {
+            Remove(structure);
+            Tell(structure.Player, News.StructureLost, structure.Centre);
+            return;
+        }
+        Shape(structure);
+        if (_world.Tick - structure.ToldOfHit < Rules.HitNewsSeconds * Simulation.TicksPerSecond) return;
+        structure.ToldOfHit = _world.Tick;
+        Tell(structure.Player, News.StructureHit, structure.Centre);
+    }
+
+    /// <summary>The building is gone, the ground is as it was, and what was ordered there is paid back.</summary>
+    private void Remove(Structure structure)
+    {
+        Sides[structure.Player].Supply += structure.Orders.Sum(type => Rules.Squads[type].Cost);
+        structure.Orders.Clear();
+        for (var cz = 0; cz < structure.Depth; cz++)
+            for (var cx = 0; cx < structure.Width; cx++)
+                _world.Map.Set(structure.X + cx, structure.Z + cz, structure.Ground[cz * structure.Width + cx]);
+        Structures.Remove(structure);
     }
 
     /// <summary>Lets the building stand as high on the map as it has grown.</summary>
@@ -660,8 +723,9 @@ internal sealed class Operation
             structure.Built = MathF.Min(1, structure.Built + Step / seconds * Math.Min(crew, Rules.FullCrew) / Rules.FullCrew);
             Shape(structure);
             if (!structure.IsDone) continue;
-            Tell(structure.Player, News.Built, structure.Centre);
-            _world.Report(builders, $"{NameOf(structure.Kind)} steht.");
+            Tell(structure.Player, structure.HasStood ? News.Repaired : News.Built, structure.Centre);
+            _world.Report(builders, structure.HasStood ? $"{NameOf(structure.Kind)} ist repariert." : $"{NameOf(structure.Kind)} steht.");
+            structure.HasStood = true;
         }
     }
 
@@ -674,7 +738,7 @@ internal sealed class Operation
         var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
         foreach (var structure in Structures.ToArray())
         {
-            if (!structure.IsDone || !structure.Orders.TryPeek(out var type)) continue;
+            if (!structure.Serves || !structure.Orders.TryPeek(out var type)) continue;
             var side = Sides[structure.Player];
             if (side.IsBaseLinked) structure.Trained = MathF.Min(1, structure.Trained + Step / Rules.Squads[type].Seconds);
             var size = Balance.Default.Squads[type].Size;

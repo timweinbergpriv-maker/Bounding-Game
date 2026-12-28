@@ -95,6 +95,9 @@ internal sealed class Works(World world)
         }
     }
 
+    /// <summary>The piece has been blown to bits.</summary>
+    public void Remove(int cell) => _sites.Remove(cell);
+
     public WorkState[] KnownTo(int player) => [.. _sites.Where(pair => pair.Value.KnownTo.Contains(player))
         .Select(pair => new WorkState(pair.Key % world.Map.Width, pair.Key / world.Map.Width, pair.Value.Kind,
             pair.Value.IsDone ? 1 : pair.Value.Seconds / SecondsFor(pair.Value.Kind)))];

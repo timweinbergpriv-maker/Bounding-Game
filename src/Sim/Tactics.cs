@@ -796,6 +796,11 @@ internal sealed class Tactics(World world, Squad squad)
 
     private void ContinueClearing()
     {
+        if (!_clearing.House.IsEnterable)
+        {
+            Resume();
+            return;
+        }
         switch (_clearing.Continue())
         {
             case ClearingState.Done:

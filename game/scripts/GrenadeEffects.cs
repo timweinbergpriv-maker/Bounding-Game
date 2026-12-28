@@ -4,7 +4,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Hand grenades in the air and on the ground, and what is seen when they go off.</summary>
+/// <summary>Hand grenades in the air and on the ground, what is seen when something goes off, and the dust of a falling house.</summary>
 public partial class GrenadeEffects(IGameSession session) : Node3D
 {
     private const float Gravity = 9.81f;
@@ -12,6 +12,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const float LongestWait = 8;
     private const float FlashSeconds = 0.12f;
     private const float DustSeconds = 2.4f;
+    private const float ShellSize = 3;
 
     private static readonly Color DustColor = new("9c8a6a");
     private static readonly Color SmokeColor = new("4a4640");
@@ -27,10 +28,15 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         public float Age { get; set; }
     }
 
-    private sealed record Blast(Vector3 Place)
+    /// <summary>Size is that of a hand grenade times so much.</summary>
+    private sealed record Blast(Vector3 Place, float Size = 1, bool Flashes = true)
     {
         public float Age { get; set; }
+        public float Seconds => DustSeconds * Mathf.Sqrt(Size);
     }
+
+    /// <summary>A cloud of dust that rises where a house falls in.</summary>
+    public void RaiseDust(Vector3 place, float size) => _blasts.Add(new Blast(place, size, Flashes: false));
 
     public override void _Ready()
     {
@@ -55,26 +61,27 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         }
         foreach (var blast in _blasts)
         {
-            if (blast.Age < FlashSeconds)
-                Put(_flashes, ref flashes, new Transform3D(Basis.FromScale(Vector3.One * 5), blast.Place + Vector3.Up * 0.5f), new Color(4, 3, 1.6f));
-            var age = blast.Age / DustSeconds;
+            if (blast.Flashes && blast.Age < FlashSeconds)
+                Put(_flashes, ref flashes, new Transform3D(Basis.FromScale(Vector3.One * 5 * blast.Size), blast.Place + Vector3.Up * 0.5f), new Color(4, 3, 1.6f));
+            var age = blast.Age / blast.Seconds;
             // Earth is thrown up fast, then a darker cloud rises and thins out.
-            for (var i = 0; i < 5; i++)
+            var puffs = blast.Size > 1 ? 11 : 5;
+            for (var i = 0; i < puffs; i++)
             {
-                var angle = i * Mathf.Tau / 5 + blast.Place.X;
-                var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (0.4f + 2.2f * Mathf.Sqrt(age));
-                var height = Vector3.Up * (0.3f + 1.6f * Mathf.Sqrt(age) - 0.8f * age * age);
-                Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (0.9f + 2.2f * Mathf.Sqrt(age))), blast.Place + spread + height),
+                var angle = i * Mathf.Tau / puffs + blast.Place.X;
+                var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (0.4f + 2.2f * Mathf.Sqrt(age)) * blast.Size * (0.6f + 0.4f * (i * 7 % 5) / 4);
+                var height = Vector3.Up * (0.3f + 1.6f * Mathf.Sqrt(age) - 0.8f * age * age) * blast.Size * (0.5f + 0.5f * (i * 3 % 4) / 3);
+                Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (0.9f + 2.2f * Mathf.Sqrt(age)) * blast.Size), blast.Place + spread + height),
                     new Color(DustColor, 0.7f * (1 - age) * (1 - age)));
             }
-            Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (1.4f + 3.5f * Mathf.Sqrt(age))), blast.Place + Vector3.Up * (0.6f + 3 * age)),
-                new Color(SmokeColor, 0.6f * (1 - age)));
+            Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (1.4f + 3.5f * Mathf.Sqrt(age)) * blast.Size), blast.Place + Vector3.Up * (0.6f + 3 * age) * blast.Size),
+                new Color(blast.Flashes ? SmokeColor : DustColor, 0.6f * (1 - age)));
         }
 
         foreach (var grenade in _grenades) grenade.Age += (float)delta;
         foreach (var blast in _blasts) blast.Age += (float)delta;
         _grenades.RemoveAll(grenade => grenade.Age > grenade.Seconds + LongestWait);
-        _blasts.RemoveAll(blast => blast.Age > DustSeconds);
+        _blasts.RemoveAll(blast => blast.Age > blast.Seconds);
         _bodies.VisibleInstanceCount = bodies;
         _flashes.VisibleInstanceCount = flashes;
         _dust.VisibleInstanceCount = dust;
@@ -88,7 +95,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
                 _grenades.Add(new Grenade(new(thrown.From.X, thrown.From.Y, thrown.From.Z), new(thrown.To.X, thrown.To.Y, thrown.To.Z), Mathf.Max(0.1f, thrown.Seconds)));
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            _blasts.Add(new Blast(place));
+            _blasts.Add(new Blast(place, blast.Explosive == Explosive.Shell ? ShellSize : 1));
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);
