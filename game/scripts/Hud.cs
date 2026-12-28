@@ -30,11 +30,17 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private Control _bottomShade = null!;
     private Control? _listShade;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
+    private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
     public OrderCard OrderCard { get; } = new();
+    public MissionCard MissionCard { get; } = new();
+
+    /// <summary>Raised when the player picks a kind of mission to draw on the map.</summary>
+    public event Action<MissionKind>? MissionPicked;
 
     /// <summary>True as long as the player holds the button or the key for the plans of all squads.</summary>
     public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
@@ -100,6 +106,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
 
+        _missions.AddThemeConstantOverride("separation", 28);
+        _missions.AddChild(MenuStyle.BattleText("Auftrag:", 16, MenuStyle.FaintLight));
+        foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
+        {
+            var button = new KeyButton(shortcut, [MissionPlans.NameOf(kind)]);
+            button.Pressed += () => MissionPicked?.Invoke(kind);
+            _missionButtons[kind] = button;
+            _missions.AddChild(button);
+        }
+        // One row above the buttons for the plans and the view.
+        Add(_missions, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        _missions.OffsetTop = _missions.OffsetBottom = -(Margin + 38);
+
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
         {
@@ -112,10 +131,11 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         });
         AddChild(_box);
         AddChild(OrderCard);
+        AddChild(MissionCard);
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         Refresh();
     }
@@ -135,6 +155,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _paused.Visible = paused;
         // Both stand below the clock.
         if (_news is not null) _news.Visible = !paused;
+    }
+
+    /// <summary>Underlines the kind of mission that is being drawn.</summary>
+    public void ShowMission(MissionKind? drawn)
+    {
+        foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;
     }
 
     public void ShowBox(Rect2? box)

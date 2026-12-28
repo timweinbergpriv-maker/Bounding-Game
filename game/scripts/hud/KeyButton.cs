@@ -13,10 +13,24 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
     private const int KeySize = 13;
     private const float KeyGap = 8;
 
+    private bool _isMarked;
+
     public int TextSize { get; init; } = 16;
 
     /// <summary>Free height above and below the text.</summary>
     public int Air { get; init; } = 6;
+
+    /// <summary>Underlined, like what is chosen in the menus: for a button that stands for something going on.</summary>
+    public bool IsMarked
+    {
+        get => _isMarked;
+        set
+        {
+            if (_isMarked == value) return;
+            _isMarked = value;
+            QueueRedraw();
+        }
+    }
 
     public override void _Ready()
     {
@@ -42,6 +56,7 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
     public override void _Draw()
     {
         var place = new Vector2(Size.X - KeyWidth(), Size.Y / 2 + 0.3f * TextSize);
+        if (_isMarked) DrawLine(new Vector2(0, Size.Y - 4), new Vector2(place.X - (KeyText.Length > 0 ? KeyGap : 0), Size.Y - 4), MenuStyle.Light, 2);
         DrawStringOutline(MenuStyle.Regular, place, KeyText, fontSize: KeySize, size: 5, modulate: new Color(MenuStyle.Night, 0.45f));
         DrawString(MenuStyle.Regular, place, KeyText, fontSize: KeySize, modulate: MenuStyle.FaintLight);
     }

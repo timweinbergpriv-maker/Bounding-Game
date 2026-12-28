@@ -26,6 +26,8 @@ public partial class OperationPanel : VBoxContainer
     private readonly Label _warning = MenuStyle.BattleText("", TextSize, MenuStyle.Alarm, bold: true);
     private readonly Label _onTheWay = MenuStyle.BattleText("", SmallText, MenuStyle.FaintLight);
     private readonly Label _builders = MenuStyle.BattleText("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
+    private readonly KeyButton _recruitButton = new(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 4 };
+    private readonly KeyButton _buildButton = new(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 4 };
     private readonly VBoxContainer _recruitList = List();
     private readonly VBoxContainer _buildList = List();
     private readonly Dictionary<SquadType, PanelRow> _recruits = [];
@@ -42,11 +44,9 @@ public partial class OperationPanel : VBoxContainer
         foreach (var label in new[] { _supply, _men, _support }) label.MouseFilter = MouseFilterEnum.Stop;
         AddChild(Line(20, _supply, _men, _support));
 
-        var recruit = new KeyButton(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 3 };
-        var build = new KeyButton(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 3 };
-        recruit.Pressed += () => Toggle(_recruitList);
-        build.Pressed += () => Toggle(_buildList);
-        AddChild(Line(22, recruit, build));
+        _recruitButton.Pressed += () => Toggle(_recruitList);
+        _buildButton.Pressed += () => Toggle(_buildList);
+        AddChild(Line(22, _recruitButton, _buildButton));
 
         foreach (var label in new[] { _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(_warning);
@@ -157,6 +157,7 @@ public partial class OperationPanel : VBoxContainer
         var opens = !list.Visible;
         _recruitList.Visible = _buildList.Visible = false;
         list.Visible = opens;
+        (_recruitButton.IsMarked, _buildButton.IsMarked) = (_recruitList.Visible, _buildList.Visible);
         Refresh();
     }
 
