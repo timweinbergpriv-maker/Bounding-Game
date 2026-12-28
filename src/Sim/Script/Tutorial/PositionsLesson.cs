@@ -1,0 +1,120 @@
+using System.Numerics;
+using static Bounding.Sim.Tutorial;
+
+namespace Bounding.Sim;
+
+/// <summary>Houses and fieldworks: going into a house, hand grenades, clearing a held house and digging in.</summary>
+internal static class PositionsLesson
+{
+    private const string Defenders = "Haus";
+
+    private const int Width = 10;
+    private const int Depth = 8;
+
+    /// <summary>The north-west corner of the player's house.</summary>
+    private static readonly Vector2 Own = new(54, 56);
+
+    /// <summary>The same of the house across the meadow, in which an enemy sits later.</summary>
+    private static readonly Vector2 Held = new(92, 56);
+
+    private static readonly Vector2 GrenadePlace = Middle(Own) + new Vector2(22, 0);
+    private static readonly Vector2 DigPlace = new(36, 98);
+
+    public static Scenario Create() => new("tutorial_positions", "Häuser und Stellungen",
+        "Ein Haus besetzen und stürmen, Handgranaten werfen und Stellungen graben.", CreateMap,
+        stage =>
+        {
+            stage.Add(Alfa, Player, SquadType.Rifle, PracticeGround.Start + new Vector2(0, -6), East);
+            stage.Add(Bravo, Player, SquadType.Rifle, PracticeGround.Start + new Vector2(-2, 24), East);
+        },
+        [
+            new Step("house", "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. "
+                + "Der Trupp geht durch die Tür und stellt sich an die Fenster.",
+                new Goal("Alfa ins Haus schicken", stage => stage.HasSentTo(Alfa, Middle(Own), order => IsIn(Own, order.Target))),
+                new Goal("Warten, bis der Trupp im Haus ist", stage => Inside(stage, Alfa, Own) >= 5))
+            {
+                Marks = _ => [new Mark(Middle(Own), 7, "Haus")],
+                Hint = "Wähl Alfa aus und klick mit rechts ins Haus, nicht daneben. Wer neben ein Haus geschickt wird, bleibt draußen.",
+            },
+
+            new Step("inside", "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten "
+                + "das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. "
+                + "Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."),
+
+            new Step("grenade", "Jeder Soldat hat zwei Handgranaten. Sie fliegen etwa 25 Meter weit und treffen auch, wer hinter einer Mauer oder in einem Loch liegt. "
+                + "Halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte {key:grenade}.",
+                new Goal("Alfa eine Handgranate in den Ring werfen lassen", stage => stage.HasOrdered(Alfa, Deed.Grenade)))
+            {
+                Marks = _ => [new Mark(GrenadePlace, 4, "Handgranate")],
+                Hint = "Ist ein Gegner nah genug, werfen deine Leute auch von selbst. Wer eine Handgranate kommen sieht, springt weg und wirft sich hin.",
+            },
+
+            new Step("clear", "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. "
+                + "Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch.",
+                new Goal("Alfa das Haus stürmen lassen", stage => stage.HasOrdered(Alfa, Deed.Storm)),
+                new Goal("Den Gegner im Haus ausschalten", stage => stage.IsOut(Defenders)))
+            {
+                Begin = Garrison,
+                Marks = _ => [new Mark(Middle(Held), 7, "Gegner")],
+                Hint = "Ein Haus zu stürmen kostet oft Leute. Kommt Alfa nicht durch, schick Bravo hinterher.",
+                HintAfter = 45,
+            },
+
+            new Step("dig", "Wo kein Haus steht, hilft der Spaten. Wähl Bravo aus, öffne die Befehlskarte am Ring und drück {key:dig_holes}. "
+                + "Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute.",
+                new Goal("Bravo im Ring eingraben lassen", stage => stage.Heard<FortifyCommand>().Any(command =>
+                    command.Kind == WorkKind.Foxhole && command.SquadIds.Contains(stage[Bravo].Id))),
+                new Goal("Warten, bis die Löcher fertig sind", stage => DugIn(stage, Bravo) >= 5))
+            {
+                Marks = _ => [new Mark(DigPlace, 6, "Eingraben")],
+                Hint = "Die Zeile „Stellung bauen“ steht nur auf der Karte, wenn du sie an einem Ziel öffnest: rechte Maustaste am Ring gedrückt halten.",
+                HintAfter = 40,
+            },
+
+            new Step("works", "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin gehen deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. "
+                + "Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. "
+                + "Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."),
+        ])
+    {
+        WhenWon = "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
+    };
+
+    /// <summary>The practice ground with two houses that can be entered on the meadow between the wall and the farm.</summary>
+    private static GameMap CreateMap()
+    {
+        var map = PracticeGround.Create();
+        foreach (var corner in new[] { Own, Held })
+        {
+            // A house stands on level ground: the floor is as high as the land in its middle.
+            var level = map.SurfaceAt(Middle(corner));
+            int x = (int)corner.X, z = (int)corner.Y;
+            for (var cz = z; cz <= z + Depth; cz++)
+                for (var cx = x; cx <= x + Width; cx++)
+                    map.SetVertexHeight(cx, cz, level);
+            // Both doors look west, towards the start.
+            map.AddBuilding(Houses.Plan(x, z, Width, Depth, 5, -1, 0));
+        }
+        return map;
+    }
+
+    /// <summary>Puts the enemy into his house. He looks east, away from the player, so the squad gets up to the door.</summary>
+    private static void Garrison(Stage stage)
+    {
+        AddDefender(stage, Defenders, SquadType.Engineer, Middle(Held), East);
+        var number = 0;
+        // Deployed in a line some would stand in front of the house. They begin in the room instead.
+        foreach (var man in stage[Defenders].Members) stage.Place(man, Middle(Held) + new Vector2(number % 2 * 2 - 1, number++ / 2 * 2 - 1));
+    }
+
+    private static Vector2 Middle(Vector2 corner) => corner + new Vector2(Width / 2f, Depth / 2f);
+
+    private static bool IsIn(Vector2 corner, Vector2 place) =>
+        place.X >= corner.X && place.X < corner.X + Width && place.Y >= corner.Y && place.Y < corner.Y + Depth;
+
+    /// <summary>How many men of the squad who can still fight are in this house.</summary>
+    private static int Inside(Stage stage, string squad, Vector2 house) => stage[squad].Fit.Count(man => IsIn(house, man.Position));
+
+    /// <summary>How many men of the squad who can still fight stand in a hole.</summary>
+    private static int DugIn(Stage stage, string squad) =>
+        stage[squad].Fit.Count(man => stage.Map.DugAt((int)MathF.Floor(man.Position.X), (int)MathF.Floor(man.Position.Y)) > 0);
+}
