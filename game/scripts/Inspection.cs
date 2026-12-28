@@ -90,7 +90,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
             "climbing" => soldier => soldier.Activity == Activity.Climbing && session.Map.TerrainAt(soldier.Position) == Terrain.LowWall,
             "crawling" => soldier => soldier.Activity != Activity.Idle && soldier.Stance == Stance.Prone,
             "fallen" => soldier => soldier.Wound >= Wound.Critical,
+<<<<<<< Updated upstream
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
+=======
+            "throwing" => soldier => soldier.Details?.Action == ActionKind.ThrowSmoke,
+>>>>>>> Stashed changes
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
             _ => null,
