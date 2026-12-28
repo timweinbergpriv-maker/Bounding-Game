@@ -3,28 +3,34 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>One line of the operation panel that can be clicked: a name, what it costs and a note about its state.</summary>
+/// <summary>One line of the operation panel that can be clicked: a note about its state, a name and what it costs.</summary>
 public partial class PanelRow : Control
 {
-    private readonly Label _name = MenuStyle.BattleText("", 16, MenuStyle.Light);
-    private readonly Label _cost = MenuStyle.BattleText("", 16, MenuStyle.Light);
-    private readonly Label _note = MenuStyle.BattleText("", 13, MenuStyle.FaintLight);
+    private const float Width = 330;
+    private const float NameAt = 200;
+    private const float Gap = 14;
+
+    private readonly Label _name = MenuStyle.BattleText("", 13, MenuStyle.Light);
+    private readonly Label _cost = MenuStyle.BattleText("", 13, MenuStyle.Light);
+    private readonly Label _note = MenuStyle.BattleText("", 12, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
 
     public PanelRow(string name, Action pick)
     {
         _pick = pick;
-        CustomMinimumSize = new Vector2(330, 28);
+        CustomMinimumSize = new Vector2(Width, 23);
         _name.Text = name;
         _cost.HorizontalAlignment = HorizontalAlignment.Right;
-        _cost.Size = new Vector2(44, 0);
+        _cost.Size = new Vector2(Width - NameAt, 0);
+        _note.HorizontalAlignment = HorizontalAlignment.Right;
+        _note.Size = new Vector2(NameAt - Gap, 0);
         AddChild(_name);
         AddChild(_cost);
         AddChild(_note);
-        _name.Position = new Vector2(0, 3);
-        _cost.Position = new Vector2(118, 3);
-        _note.Position = new Vector2(176, 6);
+        _name.Position = new Vector2(NameAt, 2);
+        _cost.Position = new Vector2(NameAt, 2);
+        _note.Position = new Vector2(0, 3);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
     }
@@ -51,6 +57,6 @@ public partial class PanelRow : Control
 
     public override void _Draw()
     {
-        if (_isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(0, Size.Y - 3, 162, 1.5f), MenuStyle.Light);
+        if (_isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
     }
 }
