@@ -98,7 +98,15 @@ public partial class SoldierRig : Node3D
         if (_tool is null) return;
         _tool.Visible = pose.Tool != Tool.None;
         if (!_tool.Visible) return;
-        _tool.Mesh = pose.Tool switch { Tool.Spade => WeaponModel.Spade, Tool.Hammer => WeaponModel.Hammer, _ => Sandbags.Full };
+        _tool.Mesh = pose.Tool switch
+        {
+            Tool.Spade => WeaponModel.Spade,
+            Tool.Hammer => WeaponModel.Hammer,
+            Tool.Drone => DroneModel.Held,
+            Tool.Controller => WeaponModel.Controller,
+            Tool.Antenna => WeaponModel.Antenna,
+            _ => Sandbags.Full,
+        };
         _tool.Transform = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
     }
 
