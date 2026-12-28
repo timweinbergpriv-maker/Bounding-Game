@@ -7,7 +7,7 @@ namespace Bounding.Game;
 /// <summary>Muzzle flashes, tracers and the dust of impacts.</summary>
 public partial class FireEffects(IGameSession session) : Node3D
 {
-    private const float BulletSpeed = 240;
+    public const float BulletSpeed = 240;
     private const float StreakLength = 7;
     private const float FlashSeconds = 0.06f;
     private const float DustSeconds = 0.7f;

@@ -1,0 +1,381 @@
+"""Builds the sounds in game/audio from the original recordings.
+
+    pip install numpy scipy soundfile
+    python tools/audio/build_sounds.py <folder with the originals>
+
+The originals are too large for the repository. game/audio/QUELLEN.md says where each one comes
+from and what the folder has to look like.
+
+A shot is built from several recordings made at different distances, one file per layer. The game
+blends the layers by the distance between the ear and the muzzle:
+
+    close  the bang next to the shooter, with the pressure of a heavier rifle underneath
+    mid    the bang from some way off, where the ground already swallows the sharp part
+    far    a dull thump with the valley answering
+    tail   the echo alone, in stereo, laid under all of them
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import soundfile
+from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
+
+RATE = 48000
+SOURCES = Path(sys.argv[1])
+TARGET = Path(__file__).resolve().parents[2] / "game" / "audio"
+
+_cache = {}
+
+
+# --- Tools -----------------------------------------------------------------------------------
+
+
+def load(name):
+    """A recording in stereo at our sample rate."""
+    if name not in _cache:
+        sound, rate = soundfile.read(SOURCES / name, dtype="float64", always_2d=True)
+        if sound.shape[1] == 1:
+            sound = np.repeat(sound, 2, axis=1)
+        if rate != RATE:
+            step = np.gcd(rate, RATE)
+            sound = resample_poly(sound, RATE // step, rate // step, axis=0)
+        _cache[name] = sound
+    return _cache[name]
+
+
+def mono(sound):
+    # One microphone only: adding both would cancel parts of the bang.
+    return sound[:, 0] if sound.ndim == 2 else sound
+
+
+def samples(seconds):
+    return int(round(seconds * RATE))
+
+
+def cut(name, start, length, before=0.002, search=0.08):
+    """Cuts from the first loud moment near the given second, so that all takes begin alike."""
+    sound = load(name)
+    earliest = max(0, samples(start - 0.04))
+    area = np.abs(sound[earliest:samples(start + search)]).max(axis=1)
+    onset = earliest + int(np.argmax(area > 0.3 * area.max()))
+    first = max(0, onset - samples(before))
+    piece = sound[first:first + samples(length)].copy()
+    return fade(piece, before / 2, min(0.3 * length, 0.4))
+
+
+def fade(sound, fade_in, fade_out):
+    sound = sound.copy()
+    into, out = max(1, samples(fade_in)), max(1, samples(fade_out))
+    shape = (slice(None),) + (None,) * (sound.ndim - 1)
+    sound[:into] *= np.linspace(0, 1, into)[shape]
+    sound[-out:] *= (np.cos(np.linspace(0, np.pi, out)) / 2 + 0.5)[shape]
+    return sound
+
+
+def low(sound, frequency, order=2):
+    return sosfilt(butter(order, frequency, "low", fs=RATE, output="sos"), sound, axis=0)
+
+
+def high(sound, frequency, order=2):
+    return sosfilt(butter(order, frequency, "high", fs=RATE, output="sos"), sound, axis=0)
+
+
+def bell(sound, frequency, decibels, width):
+    """Raises or lowers the surroundings of a frequency; the width is in octaves."""
+    turn = 2 * np.pi * frequency / RATE
+    amount = 10 ** (decibels / 40)
+    alpha = np.sin(turn) * np.sinh(np.log(2) / 2 * width * turn / np.sin(turn))
+    over = [1 + alpha * amount, -2 * np.cos(turn), 1 - alpha * amount]
+    under = [1 + alpha / amount, -2 * np.cos(turn), 1 - alpha / amount]
+    return sosfilt(np.array([over + under]) / under[0], sound, axis=0)
+
+
+def pitch(sound, factor):
+    """Plays the sound at another speed; below 1 it becomes deeper and longer."""
+    count = int(len(sound) / factor)
+    places = np.arange(count) * factor
+    index = np.arange(len(sound))
+    if sound.ndim == 1:
+        return np.interp(places, index, sound)
+    return np.stack([np.interp(places, index, side) for side in sound.T], axis=1)
+
+
+def gain(decibels):
+    return 10 ** (decibels / 20)
+
+
+def level(sound, seconds=0.05):
+    """Loudest average over a short moment, closer to what is heard than the peak."""
+    power = sound ** 2 if sound.ndim == 1 else (sound ** 2).mean(axis=1)
+    width = min(len(power), samples(seconds))
+    return np.sqrt(np.convolve(power, np.ones(width) / width, "valid").max())
+
+
+def mix(length, *layers):
+    """Adds (sound, decibels, delay in seconds); every layer is first brought to the same level."""
+    stereo = any(sound.ndim == 2 for sound, _, _ in layers)
+    out = np.zeros((samples(length), 2) if stereo else samples(length))
+    for sound, decibels, delay in layers:
+        if stereo and sound.ndim == 1:
+            sound = np.repeat(sound[:, None], 2, axis=1)
+        first = samples(delay)
+        part = sound[:len(out) - first]
+        out[first:first + len(part)] += part / level(sound) * gain(decibels)
+    return out
+
+
+def drive(sound, decibels):
+    """Presses the peak down like a loud shot does with ear and microphone: denser and heavier."""
+    return np.tanh(sound / np.abs(sound).max() * gain(decibels))
+
+
+def shorten(sound, seconds):
+    """Lets a sound die away quickly: after the given time it is down to a third."""
+    return sound * np.exp(-np.arange(len(sound)) / RATE / seconds)
+
+
+def lift_tail(sound, decibels, start=0.03, full=0.25):
+    """Raises what follows the bang, which is far too quiet in a clean recording."""
+    time = np.arange(len(sound)) / RATE
+    curve = 10 ** (np.interp(time, [0, start, full], [0, 0, decibels]) / 20)
+    return sound * (curve if sound.ndim == 1 else curve[:, None])
+
+
+def save(name, takes, loudness, fade_out=0.05):
+    """Writes all takes of a sound equally loud, as loud as asked for or as the peak allows."""
+    takes = [fade(take, 0.0005, fade_out) for take in takes]
+    factors = [gain(loudness) / level(take) for take in takes]
+    headroom = min(gain(-0.5) / np.abs(take * factor).max() for take, factor in zip(takes, factors))
+    for number, (take, factor) in enumerate(zip(takes, factors), 1):
+        soundfile.write(TARGET / f"{name}_{number}.wav", take * factor * min(1, headroom), RATE, subtype="PCM_16")
+    print(f"{name}: {len(takes)} Aufnahmen, {20 * np.log10(min(1, headroom)):.1f} dB unter Wunsch")
+
+
+# --- Weapons ---------------------------------------------------------------------------------
+
+GUNS = "schiessstand/"
+AR_CLOSE = [(GUNS + "AR-15/D_32P.wav", t) for t in (0.70, 5.65)]
+AK_CLOSE = [(GUNS + "AK-47/C_28P.wav", t) for t in (0.61, 3.26, 6.02, 9.16)]
+SKS_CLOSE = [(GUNS + "SKS/U_14P.wav", t) for t in (3.58, 6.75, 10.21, 13.29, 16.78)]
+MOSIN_CLOSE = [(GUNS + "Mosin Nagant/M_21P.wav", t) for t in (1.03, 5.02, 9.15, 14.14)]
+TIKKA_CLOSE = [(GUNS + "Tikka/W_29P.wav", t) for t in (0.58, 5.66)]
+
+# In front of the shooter the crack of the bullet arrives first, the bang 0.12 seconds later.
+AR_FRONT = [(GUNS + "AR-15/D_24P.wav", t) for t in (0.55, 3.91)]
+SKS_FRONT = [(GUNS + "SKS/U_19P.wav", t) for t in (2.61, 8.02, 12.79)]
+TIKKA_FRONT = [(GUNS + "Tikka/W_24P.wav", t) for t in (0.75, 5.38)]
+MOSIN_FRONT = [(GUNS + "Mosin Nagant/M_26P.wav", t) for t in (1.14, 6.10, 10.74)]
+BANG_DELAY = {"AR-15": 0.115, "SKS": 0.125, "Tikka": 0.11, "Mosin Nagant": 0.13}
+
+
+def pick(takes, number):
+    return takes[number % len(takes)]
+
+
+def pressure(number, speed=1.7, length=0.35):
+    """
+    The push in the chest: only the lowest part of a full-power hunting rifle, raised to the
+    range between 60 and 150 Hz that loudspeakers and headphones can still reproduce.
+    """
+    deep = low(mono(cut(*pick(TIKKA_CLOSE, number), length * speed)), 120, 3)
+    return fade(pitch(deep, speed), 0.001, 0.2)
+
+
+def unbox(sound, decibels):
+    """The recordings are loudest around 700 Hz, which makes them sound small and hollow."""
+    return bell(sound, 700, -decibels, 1.8)
+
+
+def bang_from_front(take, length):
+    """The muzzle bang of a recording in front of the shooter, without the crack before it."""
+    name, start = take
+    first = samples(start + BANG_DELAY[name.split("/")[1]] - 0.006)
+    return fade(load(name)[first:first + samples(length)], 0.004, 0.3 * length)
+
+
+def close(main, body, front, number, weight, speed):
+    length = 1.1
+    sharp = pitch(mono(cut(*main, length)), speed)
+    full = low(pitch(mono(cut(*body, length)), speed * 0.93), 2200)
+    shot = mix(length, (sharp, 0, 0), (full, -4, 0.001), (pressure(number), weight, 0.002),
+               # Fills the short hole between the bang and its first echo.
+               (low(pitch(mono(bang_from_front(front, length)), speed * 0.92), 3000), -10, 0.012))
+    shot = bell(unbox(shot, 9), 3200, 5, 2)
+    return lift_tail(drive(high(shot, 38), 10), 6)
+
+
+def middle(front, body, number, weight, speed):
+    length = 1.3
+    bang = pitch(mono(bang_from_front(front, length)), speed)
+    full = low(pitch(mono(cut(*body, length)), speed * 0.9), 1200)
+    shot = mix(length, (low(bang, 5500, 1), 0, 0), (full, -2, 0.003), (pressure(number, 1.6), weight, 0.003))
+    shot = bell(unbox(shot, 8), 2800, 2, 2)
+    return lift_tail(drive(high(shot, 40), 8), 8)
+
+
+def distant(front, body, number, speed):
+    length = 2.6
+    bang = pitch(mono(bang_from_front(front, length)), speed)
+    thump = low(pitch(mono(cut(*body, length)), speed * 0.8), 350)
+    shot = mix(length, (low(bang, 900, 1), 0, 0), (thump, 2, 0.004), (pressure(number, 1.5), -3, 0.004))
+    return lift_tail(drive(high(unbox(shot, 9), 40), 7), 12, full=0.5)
+
+
+def echo(main, speed, length):
+    """What the valley answers, both sides different, so that it surrounds the listener."""
+    sound = pitch(cut(*main, length + 0.3), speed)
+    sound = unbox(low(high(sound, 60), 4500, 1), 6)
+    time = np.arange(len(sound)) / RATE
+    swell = np.interp(time, [0, 0.05, 0.22], [0, 0, 1])[:, None] * 10 ** (np.interp(time, [0.2, 1.2], [0, 9]) / 20)[:, None]
+    return drive(sound * swell, 5)[samples(0.05):samples(0.05 + length)]
+
+
+def build_weapons():
+    speeds = [1.0, 0.97, 1.03, 0.985, 1.015, 0.96]
+    save("rifle_close", [close(pick(AR_CLOSE, i), pick(SKS_CLOSE, i), pick(SKS_FRONT, i), i, 2, s) for i, s in enumerate(speeds)], -6)
+    save("rifle_mid", [middle(pick(AR_FRONT, i), pick(AK_CLOSE, i), i, -1, s) for i, s in enumerate(speeds)], -8)
+    save("rifle_far", [distant(pick(AR_FRONT + SKS_FRONT, i), pick(SKS_CLOSE, i), i, s) for i, s in enumerate(speeds[:5])], -11, 0.8)
+    save("rifle_tail", [echo(pick(AR_CLOSE + AK_CLOSE, i), s, 2.2) for i, s in enumerate(speeds[:5])], -16, 1.0)
+
+    # The machine gun fires the full-power cartridge: deeper, and with more pressure behind it.
+    save("mg_close", [close(pick(AK_CLOSE, i), pick(MOSIN_CLOSE, i), pick(MOSIN_FRONT, i), i, 4, s * 0.94) for i, s in enumerate(speeds)], -5)
+    save("mg_mid", [middle(pick(TIKKA_FRONT + MOSIN_FRONT, i), pick(MOSIN_CLOSE, i), i, 1, s * 0.95) for i, s in enumerate(speeds)], -7)
+    save("mg_far", [distant(pick(MOSIN_FRONT, i), pick(MOSIN_CLOSE, i), i, s * 0.93) for i, s in enumerate(speeds[:5])], -10, 0.8)
+    save("mg_tail", [echo(pick(MOSIN_CLOSE, i), s * 0.93, 2.2) for i, s in enumerate(speeds[:4])], -15, 1.0)
+
+    casings = "freesound/318964.ogg"
+    save("casing", [high(mono(cut(casings, t, 0.7)), 1500) for t in (0.10, 4.68, 6.85, 2.65)], -22, 0.3)
+
+
+def build_handling():
+    insert = mono(cut("freesound/815879.ogg", 0.60, 0.42))
+    bolts = [("freesound/815879.ogg", 1.37, 0.5), ("freesound/142893.ogg", 9.34, 0.5), ("freesound/393732.ogg", 5.01, 0.4)]
+    save("reload", [mix(1.25, (insert, 0, 0), (mono(cut(*bolt)), 1, 0.62)) for bolt in bolts], -17, 0.2)
+    belt = load("freesound/881369.ogg")
+    end = len(belt) - samples(0.3)
+    save("mg_reload", [fade(mono(belt[end - samples(3.0):end]), 0.05, 0.3)], -17, 0.3)
+
+
+# --- Bullets ---------------------------------------------------------------------------------
+
+
+def crack(take, whiz_speed, number):
+    """The real crack of a supersonic bullet, cut off before the bang of the gun arrives."""
+    snap = fade(high(mono(cut(*take, 0.1)), 350), 0.0005, 0.04)
+    whiz = pitch(mono(load("freesound/789222.ogg"))[samples(0.09):samples(0.6)], whiz_speed)
+    whiz = fade(high(whiz, 1200), 0.002, 0.25)
+    return drive(mix(0.4, (snap, 0, 0), (whiz, -17 - number % 3 * 3, 0.004)), 6)
+
+
+def spray(name, start, length, frequency=900):
+    return fade(high(mono(cut(name, start, length)), frequency), 0.001, length * 0.6)
+
+
+def thump(number, speed=1.6):
+    return fade(low(pressure(number, speed, 0.2), 300), 0.001, 0.08)
+
+
+def build_bullets():
+    fronts = AR_FRONT + SKS_FRONT + TIKKA_FRONT + MOSIN_FRONT
+    save("crack", [crack(take, 1.1 + 0.12 * (i % 4), i) for i, take in enumerate(fronts)], -9, 0.1)
+
+    dirt = [("319222", 0.28), ("319229", 0.33), ("319214", 2.08), ("319214", 3.77), ("319214", 7.03), ("319214", 5.48)]
+    sprays = [("179341", 0.46), ("179341", 2.37), ("179341", 11.35), ("554148", 0.61), ("179341", 2.62), ("179341", 0.78)]
+    save("hit_ground", [
+        drive(mix(0.8, (mono(cut(f"freesound/{hit}.ogg", at, 0.2)), 0, 0), (thump(i), -1, 0),
+                  (spray(f"freesound/{dust}.ogg", when, 0.7), -9, 0.012)), 7)
+        for i, ((hit, at), (dust, when)) in enumerate(zip(dirt, sprays))], -13, 0.3)
+
+    rocks = [1.56, 2.89, 4.11, 5.36, 6.41, 0.01]
+    debris = [0.02, 4.02, 8.02, 0.89, 4.6, 8.7]
+    save("hit_stone", [
+        drive(mix(1.1, (high(mono(cut("freesound/567701.ogg", rock, 0.15)), 500), 0, 0),
+                  (high(mono(cut(*pick(AR_FRONT + SKS_FRONT, i), 0.06)), 1500), -3, 0), (thump(i, 1.9), -4, 0),
+                  (spray("freesound/554148.ogg", fall, 1.0, 400), -9, 0.015)), 6)
+        for i, (rock, fall) in enumerate(zip(rocks, debris))], -13, 0.5)
+
+    wood = "opengameart/holz/"
+    save("hit_wood", [
+        drive(mix(0.7, (shorten(mono(cut(f"{wood}impactwood{hit}.mp3.flac", 0.05, 0.4, search=0.6)), 0.03), 0, 0),
+                  (shorten(high(mono(cut(f"{wood}crack{split}.mp3.flac", 0.05, 0.5, search=0.6)), 600), 0.07), -6, 0.004),
+                  (thump(i, 2), -6, 0)), 6)
+        for i, (hit, split) in enumerate([("01", "01"), ("05", "03"), ("09", "05"), ("13", "07"), ("17", "09")])], -14, 0.2)
+
+    soft = [("319216", 3.79), ("319216", 1.27), ("319214", 2.08), ("319214", 3.77)]
+    save("hit_body", [mix(0.35, (low(mono(cut(f"freesound/{hit}.ogg", at, 0.2)), 1400), 0, 0), (thump(i, 1.7), 0, 0))
+                      for i, (hit, at) in enumerate(soft)], -16, 0.1)
+
+    save("ricochet", [high(mono(cut("freesound/30932.ogg", at, 0.48)), 500) for at in (0.02, 0.99, 1.63)]
+         + [high(pitch(mono(cut("freesound/30932.ogg", at, 0.48)), 0.86), 450) for at in (0.02, 0.99)], -18, 0.35)
+
+
+# --- Men and surroundings --------------------------------------------------------------------
+
+
+def build_men():
+    save("step_grass", [mono(cut("freesound/521587.ogg", t, 0.36)) for t in (0.11, 0.81, 1.50, 2.28, 3.06, 3.80)]
+         + [mono(cut("freesound/813621.ogg", t, 0.36)) for t in (0.74, 1.52)], -20, 0.15)
+    save("step_dirt", [mono(cut("freesound/832849.ogg", t, 0.38)) for t in (0.28, 0.89, 1.51, 2.12, 2.79, 3.47, 4.78, 5.47)], -20, 0.15)
+    save("step_road", [mono(cut("freesound/530589.ogg", t, 0.36)) for t in (1.03, 2.14, 3.33, 4.25, 6.35, 7.36, 8.38, 9.4, 10.4)], -20, 0.15)
+    gear = load("freesound/517150.ogg")
+    save("rustle", [fade(high(mono(gear[samples(t):samples(t + 0.45)]), 120), 0.04, 0.2) for t in (0.6, 5.0, 6.3, 7.6, 13.0, 19.2)], -22, 0.2)
+    falls = [("504626", 0.40, 1.1), ("853591", 0.98, 0.9), ("853591", 2.07, 0.9), ("853591", 3.28, 0.9), ("853591", 8.45, 0.9)]
+    save("fall", [mix(1.2, (mono(cut(f"freesound/{name}.ogg", t, length)), 0, 0),
+                      (fade(high(mono(gear[samples(5 + i):samples(5.5 + i)]), 200), 0.03, 0.2), -8, 0.05))
+                  for i, (name, t, length) in enumerate(falls)], -17, 0.3)
+
+
+def loop(sound, overlap):
+    """Blends the end into the beginning, so that no seam is heard when it starts over."""
+    count = samples(overlap)
+    rise = np.sqrt(np.linspace(0, 1, count))[:, None]
+    body = sound[count:].copy()
+    body[-count:] = body[-count:] * np.sqrt(1 - rise ** 2) + sound[:count] * rise
+    return body
+
+
+def join(parts, overlap):
+    whole = parts[0]
+    count = samples(overlap)
+    rise = np.sqrt(np.linspace(0, 1, count))[:, None]
+    for part in parts[1:]:
+        seam = whole[-count:] * np.sqrt(1 - rise ** 2) + part[:count] * rise
+        whole = np.concatenate([whole[:-count], seam, part[count:]])
+    return whole
+
+
+def save_loop(name, sound, loudness):
+    sound = sound * gain(loudness) / np.sqrt((sound ** 2).mean())
+    sound = np.tanh(sound)
+    # In pieces, because the encoder cannot take a long block at once.
+    with soundfile.SoundFile(TARGET / f"{name}.ogg", "w", RATE, 2, format="OGG", subtype="VORBIS") as file:
+        for first in range(0, len(sound), RATE):
+            file.write(sound[first:first + RATE])
+    print(f"{name}: {len(sound) / RATE:.0f} s")
+
+
+def build_surroundings():
+    wind = load("opengameart/park_ambience_wind.wav")[samples(35):samples(125)]
+    save_loop("wind", loop(high(wind, 70), 5), -26)
+    birds = [load(f"freesound/{name}.ogg")[samples(0.5):-samples(0.5)] for name in ("855953", "855955", "855957")]
+    birds = [sound / np.sqrt((sound ** 2).mean()) for sound in birds]
+    save_loop("birds", loop(high(join(birds, 3), 900, 3), 3), -26)
+
+
+def build_menu():
+    save("menu_move", [high(mono(cut("opengameart/singlebullet1.wav", 0.13, 0.12)), 300)], -26)
+    save("menu_press", [high(mono(cut("opengameart/clipload2.wav", 0.07, 0.12, search=0.02)), 150)], -22)
+
+
+if __name__ == "__main__":
+    TARGET.mkdir(parents=True, exist_ok=True)
+    for old in [*TARGET.glob("*.wav"), *TARGET.glob("*.ogg")]:
+        old.unlink()
+    build_weapons()
+    build_handling()
+    build_bullets()
+    build_men()
+    build_surroundings()
+    build_menu()

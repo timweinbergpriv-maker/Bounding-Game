@@ -1,0 +1,48 @@
+# Quellen der Klänge
+
+Alle Klänge in diesem Ordner sind aus echten Aufnahmen geschnitten und gemischt. Jede verwendete Aufnahme ist
+unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) freigegeben: Sie darf auch in einem
+verkauften Spiel verwendet und verändert werden, eine Nennung ist nicht nötig. Lizenz geprüft am 28.12.2026.
+
+`tools/audio/build_sounds.py` baut alle Dateien aus den Originalen neu. Die Originale sind zu groß für das Repo.
+Das Skript erwartet sie in einem Ordner mit diesen Unterordnern:
+
+## `schiessstand/`
+
+[The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), entpackt aus
+„Prepared SFX Library.7z“. Schießstandaufnahmen von AR-15, AK-47, SKS, Mosin-Nagant und Tikka T3. Daraus bestehen
+alle Schüsse und der Überschallknall der Kugeln. Das MG ist aus AK-47, Mosin-Nagant und Tikka gemischt.
+
+## `freesound/`
+
+Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden unter `https://freesound.org/s/<Nummer>/`.
+
+| Nummer | Titel | Von | Verwendet für |
+| --- | --- | --- | --- |
+| 142893 | AR15 chambering 2 | ceremonialchapstick | Nachladen |
+| 393732 | AR15 M4 Gun Hardware Magazine Movement Sounds | jackthemurray | Nachladen |
+| 815879 | Assault Rifle Reload | qubodup | Nachladen |
+| 881369 | An M60 machine gun being fully reloaded | serøutōnin--deprivəd | Nachladen des MG |
+| 318964 | Bouncing Shell Casings | GryffDavid | Hülsen |
+| 789222 | Fly-by whiz SFX | modusmogulus | Vorbeifliegende Kugeln |
+| 30932 | bullet ricochet | aust_paul | Querschläger |
+| 319214, 319216, 319222, 319229 | Sticks in dirt 2, Stick into soft dirt, Single Rock hit Dirt, Single Rock hit dirt 2 | worthahep88 | Einschläge in Erde, Treffer |
+| 179341 | Gravel Impacts and Falls | lolamadeus | Aufspritzende Erde |
+| 554148 | Foley Impact Stones Strong Debris | Nox_Sound | Splitter von Stein |
+| 567701 | Foley Rocks Stones Impacts | Nox_Sound | Einschläge in Stein |
+| 521587 | Hiking Boot Footsteps on Grass | Fission9 | Schritte auf Gras |
+| 813621 | Footsteps - Dirt, Grass, Ground, Nature | SecureSubset | Schritte auf Gras |
+| 832849 | Earthy footsteps in combat boots | vaal01 | Schritte auf dem Acker |
+| 530589 | Footsteps Boots Gritty Ground (Gravel) | Nox_Sound | Schritte auf der Straße |
+| 517150 | gear-friction | isbeorn | Ausrüstung |
+| 504626 | BODY FALL - V HVY - DIRT | leonelmail | Fallen |
+| 853591 | A body falling to the ground, with leaf crush | Wigglesworth | Fallen |
+| 855953, 855955, 855957 | 03, 04 und 05 - Birds_stereo | Nordliecht | Vogelstimmen |
+
+## `opengameart/`
+
+| Datei | Quelle | Von | Verwendet für |
+| --- | --- | --- | --- |
+| `park_ambience_wind.wav` | [Park Ambiences](https://opengameart.org/content/park-ambiences) | thimras | Wind |
+| `clipload2.wav`, `singlebullet1.wav` | [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects) | bmaczero | Menütöne |
+| `holz/` | [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions), Ordner `wood_impact` | Independent.nu, eingestellt von qubodup | Einschläge in Holz |
