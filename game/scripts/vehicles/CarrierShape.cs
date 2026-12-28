@@ -8,6 +8,13 @@ internal static class CarrierShape
     private const float Radius = 0.59f;
     private const float WheelsAt = 1.2f;
     private const float Roof = 2.2f;
+    private const float Floor = 0.68f;
+    private const float Ceiling = 2.05f;
+
+    /// <summary>The benches in the back: how high they are, how far from the middle and where the men sit on them.</summary>
+    private const float Bench = Floor + 0.4f;
+    private const float BenchAt = 0.73f;
+    private static readonly float[] Places = [-3.2f, -2.68f, -2.16f, -1.74f];
 
     private static readonly float[] Axles = [2.55f, 1.2f, -0.75f, -2.1f];
 
@@ -22,7 +29,8 @@ internal static class CarrierShape
         Steered = 2,
         Scale = 0.923f,
         Ramp = Ramp(paint),
-        RampAt = new Vector3(-3.93f, 0.74f, 0),
+        RampAt = new Vector3(-3.93f, Floor - 0.02f, 0),
+        Seats = [.. System.Linq.Enumerable.SelectMany(Places, x => new[] { new Vector3(x, Floor, -BenchAt), new Vector3(x, Floor, BenchAt) })],
     };
 
     private static ArrayMesh Hull(VehiclePaint paint)
@@ -30,7 +38,13 @@ internal static class CarrierShape
         var hull = paint.Sketch(1.5f);
         // The trough between the wheels, with a keel against mines.
         hull.Paint = paint.Armour.Darkened(0.25f);
-        hull.Solid([new(-3.5f, 0.52f), new(2.9f, 0.52f), new(3.7f, 1.1f), new(3.7f, 1.35f), new(-3.7f, 1.35f), new(-3.7f, 0.9f)], 0.55f, 1f, 0.02f);
+        hull.Solid([new(-1.4f, 0.52f), new(2.9f, 0.52f), new(3.7f, 1.1f), new(3.7f, 1.35f), new(-1.4f, 1.35f)], 0.55f, 1f, 0.02f);
+        hull.Solid([new(-3.5f, 0.5f), new(-1.3f, 0.5f), new(-1.3f, Floor), new(-3.7f, Floor)], 0.55f, 0.85f, 0.02f);
+        foreach (var side in new[] { -1, 1 })
+        {
+            hull.Block(new(-2.55f, 0.97f, side * 1.01f), new(2.4f, 0.6f, 0.06f));
+            hull.Block(new(-3.74f, 0.97f, side * 0.88f), new(0.08f, 0.6f, 0.32f));
+        }
         hull.Paint = paint.Metal;
         foreach (var x in Axles)
         {
@@ -45,7 +59,13 @@ internal static class CarrierShape
         hull.Paint = paint.Armour;
         Vector2[] outline = [new(-3.86f, 1.22f), new(3.72f, 1.22f), new(3.9f, 1.36f), new(2.05f, 2.04f), new(1.72f, Roof), new(-3.62f, Roof)];
         const float low = 1.4f, high = 1.13f;
-        hull.Solid(outline, low, high, 0.025f);
+        // The back is hollow, with a wall around the way in.
+        const float wall = -3.5f, door = 0.68f;
+        hull.Solid(outline, low, high, 0.025f, 0, new Plane(Vector3.Left, -wall));
+        hull.Solid(outline, low, high, 0.02f, new Plane(Vector3.Right, wall), new Plane(Vector3.Down, -Ceiling));
+        foreach (var side in new[] { Vector3.Forward, Vector3.Back }) hull.Solid(outline, low, high, 0.02f, new Plane(Vector3.Right, wall), new Plane(-side, -door), new Plane(Vector3.Up, Ceiling));
+        DrawRoom(hull, paint);
+        hull.Paint = paint.Armour;
 
         // Plates screwed onto the sloped sides, each a little apart from the next.
         var lean = Mathf.Atan((low - high) / (Roof - 1.22f));
@@ -89,10 +109,10 @@ internal static class CarrierShape
             hull.Paint = paint.Armour;
         }
 
-        // The frame of the opening at the back. Behind the ramp it is dark.
-        hull.Block(new(-3.8f, 1.42f, 0), new(0.24f, 1.4f, 1.6f), 0.02f);
-        hull.Paint = new Color("0d0e0d");
-        hull.Box(new(-3.925f, 1.42f, 0), new(0.01f, 1.26f, 1.36f));
+        // The frame of the opening at the back.
+        hull.Block(new(-3.8f, 2.09f, 0), new(0.24f, 0.1f, 1.6f), 0.02f);
+        hull.Block(new(-3.8f, Floor - 0.05f, 0), new(0.24f, 0.1f, 1.6f), 0.02f);
+        foreach (var side in new[] { -1, 1 }) hull.Block(new(-3.8f, (Floor + 2.04f) / 2, side * 0.76f), new(0.24f, 2.04f - Floor, 0.16f), 0.02f);
         // On the sloped front: a board that keeps water off, a tow rope and the driver's hatch.
         var slope = Mathf.Atan2(2.04f - 1.36f, 3.9f - 2.05f);
         hull.Place = new Transform3D(new Basis(Vector3.Back, -slope), new(2.98f, 1.7f, 0));
@@ -152,6 +172,27 @@ internal static class CarrierShape
         VehicleShape.DrawAerial(hull, new(-3.3f, Roof, -1.0f), 2.3f, paint);
         VehicleShape.DrawAerial(hull, new(-1.2f, Roof, 1.02f), 1.7f, paint);
         return hull.Build(VehiclePaint.Surface());
+    }
+
+    /// <summary>Two benches along the walls, with the light of a grey afternoon falling in from behind.</summary>
+    private static void DrawRoom(MeshSketch hull, VehiclePaint paint)
+    {
+        var dust = hull.Dust;
+        hull.Dust = null;
+        hull.Paint = paint.IsBurnt ? paint.Glass : new Color("3c4138");
+        hull.Room(new(-3.72f, Floor, -0.98f), new(-1.45f, Ceiling, 0.98f));
+        foreach (var side in new[] { -1, 1 })
+        {
+            hull.Paint = paint.IsBurnt ? paint.Metal : paint.Cloth.Darkened(0.25f);
+            foreach (var x in Places)
+            {
+                hull.Block(new(x, Bench - 0.03f, side * 0.77f), new(0.44f, 0.06f, 0.4f), 0.015f);
+                if (!paint.IsBurnt) hull.Block(new(x, Bench + 0.36f, side * 0.95f), new(0.4f, 0.5f, 0.05f), 0.015f);
+            }
+            hull.Paint = paint.Metal;
+            hull.Rod(new(-3.45f, Bench - 0.07f, side * 0.6f), new(-1.5f, Bench - 0.07f, side * 0.6f), 0.018f, 6);
+        }
+        hull.Dust = dust;
     }
 
     /// <summary>The ramp in its place. It turns about its lower edge, which is the origin.</summary>

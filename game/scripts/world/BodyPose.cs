@@ -795,6 +795,29 @@ public readonly record struct BodyPose
         RightElbow = new(-1, -0.2f, 0),
     };
 
+    /// <summary>On a bench in a vehicle, the weapon upright between the knees. Each man holds himself a little differently.</summary>
+    public static BodyPose Sitting(int number)
+    {
+        var sway = Mathf.Sin(number * 2.4f);
+        return Ready with
+        {
+            HipsAt = new(0, 0.5f, -0.02f),
+            Hips = Turned(-8),
+            Chest = Turned(9 + 4 * sway, 4 * sway),
+            Head = Turned(10 + 8 * sway, -22 * sway),
+            LeftFoot = new(0.13f, Ankle, 0.36f + 0.05f * sway),
+            RightFoot = new(-0.13f, Ankle, 0.36f - 0.05f * sway),
+            LeftFootTurn = Turned(0, 10),
+            RightFootTurn = Turned(0, -10),
+            LeftKnee = new(0.12f, 0.8f, 1),
+            RightKnee = new(-0.12f, 0.8f, 1),
+            WeaponAt = new(-0.02f, -0.24f, 0.32f),
+            Weapon = Turned(-78, 6 * sway),
+            LeftElbow = new(0.7f, -1, 0),
+            RightElbow = new(-0.7f, -1, 0),
+        };
+    }
+
     /// <summary>One moment of carrying a stretcher, a handle in each hand and the weapon on the back.</summary>
     public static BodyPose Carrying(float phase) => Moving(phase, isRunning: false, crouch: 0.03f) with
     {

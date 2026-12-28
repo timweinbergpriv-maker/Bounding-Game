@@ -11,6 +11,7 @@ namespace Bounding.Game;
 public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
 {
     private const float MostSteering = 0.5f;
+    private const float RampRange = 9;
 
     /// <summary>Metres between the axles that steer and those that do not.</summary>
     private const float Wheelbase = 3.4f;
@@ -60,6 +61,10 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     /// <summary>The muzzle of the gun that the man fires who commands the vehicle, or null when he is in none.</summary>
     public Vector3? MuzzleOf(int soldier) => ManOf(soldier)?.Model.Muzzle.GlobalPosition;
 
+    /// <summary>The carrier somebody at this place gets into or out of, or null.</summary>
+    public VehicleModel? CarrierNear(Vector3 place) => _vehicles.Values.Select(shown => shown.Model)
+        .Where(model => model is { IsWreck: false, HasRamp: true } && model.Position.DistanceTo(place) < RampRange).MinBy(model => model.Position.DistanceTo(place));
+
     private Shown? ManOf(int soldier)
     {
         foreach (var man in session.Current.Soldiers)
@@ -99,6 +104,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
             shown.Aim = aim;
             shown.Model.Damage = vehicle.Damage;
             shown.Model.IsOpen = vehicle.IsOpen;
+            shown.Model.Seated = vehicle.Aboard;
             shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
             if (!vehicle.IsWreck || shown.Model.IsWreck) continue;
             // One that only now comes into view has burnt out long ago.
