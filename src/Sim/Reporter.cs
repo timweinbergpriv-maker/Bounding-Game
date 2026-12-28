@@ -26,6 +26,10 @@ internal static class Reporter
             }
         }
 
+        // What a drone has in its picture the player sees as well.
+        foreach (var soldier in world.Soldiers)
+            if (soldier.Squad.Player != player && world.Drones.Sees(player, soldier.Id)) seen.Add(soldier.Id);
+
         var soldiers = world.Soldiers
             .Where(s => !s.Condition.IsEvacuated)
             .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious))
@@ -43,6 +47,7 @@ internal static class Reporter
             world.Destruction.KnownTo(player), missions, events)
         {
             Operation = world.Operation?.Report(player),
+            Air = world.Drones.Report(player),
         };
     }
 

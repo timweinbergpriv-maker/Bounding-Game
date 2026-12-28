@@ -13,7 +13,7 @@ namespace Bounding.Game;
 /// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
-/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast or indoors instead of fight the match goes on until there is one.
+/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
 /// "--burst" shows a hand grenade going off at four moments side by side; "--open" takes the top off every house.
@@ -101,6 +101,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
 
+        // In an operation squads have joined by now.
+        own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
         if (wishes.TryGetValue("--select", out var chosen)) army.Select(chosen.Split(',').Select(number => own[int.Parse(number, CultureInfo.InvariantCulture)]));
         if (wishes.TryGetValue("--chart", out var map)
             && map.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray() is [var x, var z, var zoom])
@@ -322,10 +324,20 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
-        if (isMeant is null && kind is not ("smoke" or "blast" or "indoors")) return null;
+        Func<DroneState, bool>? isMeantDrone = kind switch
+        {
+            "scout" => drone => drone is { Kind: DroneKind.Scout, Phase: DronePhase.OnStation },
+            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling, Battery: < 0.96f },
+            _ => null,
+        };
+        if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors")) return null;
         for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
-            if (kind == "blast")
+            if (isMeantDrone is not null)
+            {
+                if (session.Current.Air.Drones.Where(isMeantDrone).ToArray() is [var drone, ..]) return new SimVector(drone.Position.X, drone.Position.Z);
+            }
+            else if (kind == "blast")
             {
                 if (session.Current.Events.OfType<BlastEvent>().FirstOrDefault() is { } blast) return new SimVector(blast.Position.X, blast.Position.Z);
             }
