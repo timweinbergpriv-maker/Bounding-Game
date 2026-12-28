@@ -230,6 +230,11 @@
   "spoken": "Gut so. Unter Beschuss und nach Verlusten sinkt der Mut. Wird es zu viel, geraten Männer in Panik und fliehen, das zeigen zwei Ausrufezeichen. Mit etwas Ruhe außer Sicht fangen sie sich wieder. Rechtzeitig ausweichen ist also keine Niederlage."
  },
  {
+  "name": "tutorial_wounded/stages",
+  "shown": "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Leichte Wunden verbinden die Männer sich selbst oder gegenseitig. Bei schweren Wunden können Kameraden nur die Blutung stillen, dann wird das Kreuz gelb. Ein Sanitäter behandelt den Mann an Ort und Stelle, danach kämpft er wieder. Wer bewusstlos ist, muss ins Sanitätszelt, das in der Operation deine Pioniere bauen. Dort gibt es Tragen. Zwei Mann bringen ihn damit viel schneller hin, als wenn ihn einer allein zieht. Sanitäter machen das von selbst, andere Trupps nach einem Rechtsklick auf ihn.",
+  "spoken": "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Leichte Wunden verbinden die Männer sich selbst oder gegenseitig. Bei schweren Wunden können Kameraden nur die Blutung stillen, dann wird das Kreuz gelb. Ein Sanitäter behandelt den Mann an Ort und Stelle, danach kämpft er wieder. Wer bewusstlos ist, muss ins Sanitätszelt, das in der Operation deine Pioniere bauen. Dort gibt es Tragen. Zwei Mann bringen ihn damit viel schneller hin, als wenn ihn einer allein zieht. Sanitäter machen das von selbst, andere Trupps nach einem Rechtsklick auf ihn."
+ },
+ {
   "name": "tutorial_wounded/won",
   "shown": "Du kannst deine Leute retten und weißt, wann es genug ist.",
   "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist."
@@ -330,6 +335,11 @@
   "spoken": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe."
  },
  {
+  "name": "tutorial_operation/op_aid",
+  "shown": "Je länger es dauert, desto mehr Verwundete hast du. Lass deine Pioniere deshalb ein Sanitätszelt bauen. Dort forderst du Sanitäter an, und dort werden Bewusstlose behandelt und kommen wieder zu ihrem Trupp. Das Zelt stellt auch Tragen bereit, mit denen zwei Mann einen Verwundeten schnell herbringen.",
+  "spoken": "Je länger es dauert, desto mehr Verwundete hast du. Lass deine Pioniere deshalb ein Sanitätszelt bauen. Dort forderst du Sanitäter an, und dort werden Bewusstlose behandelt und kommen wieder zu ihrem Trupp. Das Zelt stellt auch Tragen bereit, mit denen zwei Mann einen Verwundeten schnell herbringen."
+ },
+ {
   "name": "tutorial_operation/won",
   "shown": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
   "spoken": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen."
@@ -348,6 +358,41 @@
   "name": "tutorial_battle/won",
   "shown": "Der Hof ist genommen, das Tutorial geschafft. Unter „Operation“ im Hauptmenü warten größere Karten.",
   "spoken": "Der Hof ist genommen, das Tutorial geschafft. Unter Operation im Hauptmenü warten größere Karten."
+ },
+ {
+  "name": "tutorial_drones/above",
+  "shown": "Was die Drohne sieht, wissen über Funk alle deine Trupps. Der Kreis zeigt, wie weit sie schaut. Unter Bäumen und Dächern sieht sie niemanden. Ist der Akku leer, kommt sie zurück und fliegt danach wieder los. Mit etwas Glück schießt der Gegner sie vorher ab.",
+  "spoken": "Was die Drohne sieht, wissen über Funk alle deine Trupps. Der Kreis zeigt, wie weit sie schaut. Unter Bäumen und Dächern sieht sie niemanden. Ist der Akku leer, kommt sie zurück und fliegt danach wieder los. Mit etwas Glück schießt der Gegner sie vorher ab."
+ },
+ {
+  "name": "tutorial_drones/attack",
+  "shown": "Da kommt eine. Den Störsender schaltet Charlie selbst ein, sobald jemand die Drohne hört. Sieh zu, was passiert.",
+  "spoken": "Da kommt eine. Den Störsender schaltet Charlie selbst ein, sobald jemand die Drohne hört. Sieh zu, was passiert."
+ },
+ {
+  "name": "tutorial_drones/cover",
+  "shown": "Ein Störsender trifft auch deine eigenen Drohnen, also flieg nicht mitten hindurch. Und wer sendet, den kann der Gegner anpeilen. Ohne Störsender laufen deine Leute unter Bäume oder in ein Haus und schießen auf die Drohne. In einer Operation kommen beide Trupps aus der Waffenkammer. Neue Drohnen bekommt der Trupp gegen Nachschub am Stützpunkt und in deinen Orten.",
+  "spoken": "Ein Störsender trifft auch deine eigenen Drohnen, also flieg nicht mitten hindurch. Und wer sendet, den kann der Gegner anpeilen. Ohne Störsender laufen deine Leute unter Bäume oder in ein Haus und schießen auf die Drohne. In einer Operation kommen beide Trupps aus der Waffenkammer. Neue Drohnen bekommt der Trupp gegen Nachschub am Stützpunkt und in deinen Orten."
+ },
+ {
+  "name": "tutorial_drones/jammer",
+  "shown": "Der Gegner hat auch Drohnen. Dagegen hilft Charlie: Der Trupp trägt einen Störsender, der Drohnen im Umkreis von etwa 60 Metern den Funk nimmt. Schick Charlie zum Ring, damit Bravo geschützt ist.",
+  "spoken": "Der Gegner hat auch Drohnen. Dagegen hilft Charlie: Der Trupp trägt einen Störsender, der Drohnen im Umkreis von etwa sechzig Metern den Funk nimmt. Schick Charlie zum Ring, damit Bravo geschützt ist."
+ },
+ {
+  "name": "tutorial_drones/scout",
+  "shown": "Alfa ist ein Drohnentrupp. Lass ihn nachsehen, wer hinter dem Haus sitzt: Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte {key:scout}. Der Trupp bleibt dabei, wo er ist.",
+  "spoken": "Alfa ist ein Drohnentrupp. Lass ihn nachsehen, wer hinter dem Haus sitzt: Wähl Alfa aus, halt die rechte Maustaste am Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht. Der Trupp bleibt dabei, wo er ist."
+ },
+ {
+  "name": "tutorial_drones/strike",
+  "shown": "Alfa hat auch Drohnen mit Sprengladung. Wähl Alfa aus und klick mit rechts auf die Gegner hinter dem Haus. Oder nimm {key:drone_strike} auf der Befehlskarte.",
+  "spoken": "Alfa hat auch Drohnen mit Sprengladung. Wähl Alfa aus und klick mit rechts auf die Gegner hinter dem Haus. Oder nimm auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_drones/won",
+  "shown": "Jetzt kennst du Drohnen und was gegen sie hilft. Lass deine Leute nie lange im Freien stehen, wenn es über ihnen surrt.",
+  "spoken": "Jetzt kennst du Drohnen und was gegen sie hilft. Lass deine Leute nie lange im Freien stehen, wenn es über ihnen surrt."
  },
  {
   "name": "lost",

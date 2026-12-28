@@ -12,16 +12,7 @@ namespace Bounding.Sim.Tests;
 public partial class VoiceTests
 {
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
-    private static readonly string[] Missing =
-    [
-        // The aid station got a new name; its old recordings still say "Sanitätsstelle".
-        "Sanitätszelt steht.",
-        "Sanitätszelt ist repariert.",
-        "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
-        "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
-        "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
-        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.", "Keine Raketen mehr!",
-    ];
+    private static readonly string[] Missing = [];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()
