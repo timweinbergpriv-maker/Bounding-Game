@@ -167,12 +167,12 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         return isOnPaper ? new Color(MenuStyle.Ink, 0.7f) : MenuStyle.FaintLight;
     }
 
-    /// <summary>A bar that tells the scale, and an arrow to the north.</summary>
+    /// <summary>A bar that tells the scale, and an arrow to the north, above the buttons in the corner.</summary>
     private void DrawScale()
     {
         var metres = new[] { 100, 50, 20, 10 }.FirstOrDefault(metres => metres * _scale < 220, 5);
         var length = metres * _scale;
-        var right = new Vector2(Size.X - 24, Size.Y - 74);
+        var right = new Vector2(Size.X - 24, Size.Y - 108);
         var left = right + Vector2.Left * length;
         var color = Written(left);
         DrawPolyline([left + Vector2.Up * 6, left, right, right + Vector2.Up * 6], color, 1.6f, true);
