@@ -14,6 +14,7 @@ internal sealed partial class Tactics
     private const float LongestMedicHelpSeconds = 240;
     private const float LongestJoinSeconds = 300;
     private const float BesideMetres = 20;
+    private const float DetourMetres = 120;
     private const int LeastToJoin = 4;
     private const int LeastShooters = 2;
 
@@ -51,7 +52,12 @@ internal sealed partial class Tactics
         // that share an order settle between them who goes round and who covers.
         var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
         var shares = SharesOrderWith(request.Asker);
-        if (isOnTheWay && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
+        // Medics take the detour to the wounded and go on to their goal afterwards, unless they were
+        // told to hurry or to do exactly as ordered.
+        var mayDetour = request.Need == Need.Medic && Freedom != Freedom.Tight
+            && (squad.Order?.Approach ?? squad.Conduct.Approach) != Approach.Fast
+            && Vector2.Distance(squad.Centre, request.Place) < DetourMetres;
+        if (isOnTheWay && !mayDetour && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
         // A mission drawn on the map has given every squad its part. Nobody leaves it for somebody else.
         if (squad.Mission is not null && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
 

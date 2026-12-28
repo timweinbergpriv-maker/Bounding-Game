@@ -184,6 +184,32 @@ public class RadioNetTests
         Assert.True(Vector2.Distance(medics.Centre, new(40, 50)) < 15, $"The medics are at {medics.Centre}.");
     }
 
+    [Theory]
+    [InlineData(Approach.Careful, true)]
+    [InlineData(Approach.Fast, false)]
+    public void Medics_on_their_way_take_the_detour_and_go_on_to_their_goal(Approach approach, bool comes)
+    {
+        var simulation = new Simulation(new GameMap(240, 100), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(110, 75), 0);
+        var medics = simulation.AddSquad(0, SquadType.Medic, new(30, 40), 0);
+        foreach (var man in squad.Members) man.SmokeGrenades = 0;
+        var goal = new Vector2(210, 40);
+        simulation.Submit(0, new MoveCommand([medics.Id], new Order(goal, 0, Formation.Line, approach)));
+        Run(simulation, 8);
+        var victims = squad.Members.Skip(3).ToList();
+        foreach (var victim in victims) simulation.World.Combat.Strike(victim, Wound.Critical);
+
+        var tended = 0;
+        var heard = Run(simulation, 240, () =>
+            tended += simulation.Events.OfType<RadioEvent>().Count(e => e.Text == "Verwundeter geborgen." && simulation.Soldiers[e.SoldierId].Squad == medics));
+        // Told to hurry they first go where they were sent. Once there they are free to help.
+        var answer = heard.First(h => h.Squad == medics.Id && h.To == squad.Id);
+        Assert.Equal(comes ? "Sanitäter kommt." : "Negativ. Eigener Auftrag geht vor.", answer.Text);
+        if (comes) Assert.True(tended >= 1, "The medics tended nobody.");
+        Assert.Equal(goal, medics.Order!.Target);
+        Assert.True(Vector2.Distance(medics.Centre, goal) < 15, $"The medics are at {medics.Centre}.");
+    }
+
     [Fact]
     public void A_squad_without_smoke_asks_and_the_neighbour_throws_it()
     {
