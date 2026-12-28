@@ -79,7 +79,7 @@ public static class Controls
     public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
 
     public static readonly Shortcut Grenade = Deed("grenade", "Handgranate", "Ein Soldat des Trupps wirft eine Handgranate auf diese Stelle. Das geht nur aus der Nähe, etwa 25 Meter weit.", Key.Key6);
-    public static readonly Shortcut Bombard = Deed("bombard", "Beschießen", "Der Trupp schießt mit seiner schweren Waffe auf diese Stelle, zum Beispiel mit einer Rakete auf ein Haus. Der Schütze muss die Stelle sehen können.", Key.Key0);
+    public static readonly Shortcut Bombard = Deed("bombard", "Beschießen", "Der Trupp schießt mit seiner schweren Waffe auf diese Stelle, mit einer Rakete oder mit dem Mörser. Für eine Rakete muss der Schütze die Stelle sehen, der Mörser schießt über alles hinweg.", Key.Key0);
     public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);

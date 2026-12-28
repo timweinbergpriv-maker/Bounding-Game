@@ -15,6 +15,9 @@ public enum Explosive : byte
 
     /// <summary>From a launcher on the shoulder. Its warhead goes through a wall and off behind it.</summary>
     Rocket,
+
+    /// <summary>From a light mortar.</summary>
+    MortarBomb,
 }
 
 /// <summary>How a house has come through the fighting so far.</summary>

@@ -46,6 +46,7 @@ public class SnapshotCodecTests
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new RocketEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
+            new MortarEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 11.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
@@ -409,6 +410,7 @@ public class SnapshotCodecTests
         AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
+        AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
         AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 

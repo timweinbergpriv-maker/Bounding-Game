@@ -94,6 +94,7 @@ public sealed class Simulation
         _world.Smoke.Update();
         _world.Grenades.Update();
         _world.Rockets.Update();
+        _world.Mortars.Update();
         _world.Works.Update();
         _world.Destruction.Update();
         _world.Detours.Update();

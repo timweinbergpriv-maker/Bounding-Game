@@ -9,6 +9,8 @@ public enum SquadType : byte
     AntiTank,
     Drone,
     Jammer,
+    Mortar,
+    Marksman,
 }
 
 /// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>
@@ -34,6 +36,9 @@ public enum GearType : byte
 
     /// <summary>A shoulder launcher with rockets against vehicles, houses and positions.</summary>
     Launcher,
+
+    /// <summary>A light mortar for targets that others see and report.</summary>
+    Mortar,
 }
 
 /// <summary>A piece of equipment with what is left to use up.</summary>
@@ -47,6 +52,9 @@ public sealed class Gear(GearType type)
 
     /// <summary>From this tick on it can be used again.</summary>
     internal int ReadyFrom { get; set; }
+
+    /// <summary>From this tick on the next round can be fetched from the stores.</summary>
+    internal int RefillFrom { get; set; }
 }
 
 public static class SquadKinds

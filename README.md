@@ -27,6 +27,14 @@ Maschinengewehren und auf gegnerische Lastwagen, zwischen 20 und 220 Metern und 
 geht durch die Außenwand und im Raum dahinter hoch. Sie reißt Löcher in Wände, aber vier Stück bringen kein Haus zum
 Einsturz. Fällt der Schütze, nimmt ein anderer das Rohr (`src/Sim/Rockets.cs`).
 
+Der Mörsertrupp hat 24 Granaten und schießt 60 bis 450 Meter weit über Hügel und Häuser hinweg. Von selbst nimmt er
+Maschinengewehre und Gruppen unter Feuer, die andere Trupps über Funk melden, aber nichts im Umkreis von 32 Metern um eigene
+Leute. Die ersten Granaten streuen. Sieht jemand das Ziel, liegt jede weitere näher. Gegen Männer in Häusern hilft er wenig,
+und unter einem Dach lässt sich der Mörser nicht aufbauen (`src/Sim/Mortars.cs`).
+
+Scharfschützen kommen zu zweit, ein Schütze und ein Beobachter. Solange sie sich nicht bewegen, erkennen sie Gegner bis auf
+400 Meter statt 250 und melden sie. Der Schütze schießt nur auf Gegner, die er sieht, selten, aber genau.
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -48,7 +56,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in elf kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in zwölf kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -74,7 +82,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
-| 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete. Steht nur da, wenn einer der Trupps so eine Waffe hat |
+| 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
@@ -174,7 +182,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
   Rechtsklick auf die Baustelle wieder an die Arbeit.
-- Anfordern: Schützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Drohnentrupps und Störtrupps aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
+- Anfordern: Schützen und Scharfschützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Mörser, Drohnentrupps und Störtrupps aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
   Pioniere aus dem Hauptstützpunkt.
 - Verwundete: Leichte Wunden verbinden die Männer sich selbst oder gegenseitig, danach hindern sie nicht mehr. Schwer
   Verwundeten stillen Kameraden nur die Blutung, ein Sanitäter behandelt sie an Ort und Stelle. Bewusstlose kommen nur
@@ -236,7 +244,7 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
-| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter, Winkel nach oben: Panzerabwehr |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter, Winkel nach oben: Panzerabwehr, Pfeil mit Kreis: Mörser, T mit Lücken: Scharfschützen |
 | Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
 | Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
 | Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |

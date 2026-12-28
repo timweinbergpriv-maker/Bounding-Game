@@ -209,7 +209,8 @@ public class DroneTests
             Interlocked.Add(ref strikes, sent.Count);
             if (isJammed) Interlocked.Increment(ref matchesWithJammer);
         });
-        Assert.True(strikes >= 50, $"Only {strikes} strike drones in eight matches.");
+        // Supply also goes to mortars and rockets, so there are fewer than when drones were the only choice.
+        Assert.True(strikes >= 30, $"Only {strikes} strike drones in eight matches.");
         Assert.True(matchesWithJammer >= 2, $"A jammer ran in {matchesWithJammer} of eight matches.");
     }
 }

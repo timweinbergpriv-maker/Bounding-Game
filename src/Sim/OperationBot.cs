@@ -43,6 +43,9 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
+
+    /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
+    private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
 
     public int Player => player;
@@ -131,16 +134,37 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             return;
         }
 
-        // So many squads of riflemen for every one of the others, see RiflesPer in balance.json. The kind it has fewest of comes first.
-        SquadType Fighter() => Rules.Squads
-            .Where(squad => squad.Value.RiflesPer > 0 && Stands(squad.Value.From) && Count(SquadType.Rifle) >= squad.Value.RiflesPer * (Count(squad.Key) + 1))
-            .OrderBy(squad => Count(squad.Key)).Select(squad => squad.Key).FirstOrDefault(SquadType.Rifle);
+        // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.
+        SquadType Fighter()
+        {
+            if (Stands(StructureKind.Armoury) && _taste < 0) _taste = snapshot.Tick / TicksBetweenThoughts;
+            var kinds = Rules.Squads.Where(squad => squad.Value.RiflesPer > 0).Select(squad => squad.Key).ToList();
+            var others = kinds.Where(kind => kind is not (SquadType.MachineGun or SquadType.Drone)).ToList();
+            var rifles = Count(SquadType.Rifle);
+            if (kinds.Sum(Count) > rifles) return SquadType.Rifle;
+            return kinds.Where(kind => Stands(Rules.Squads[kind].From) && rifles >= Rules.Squads[kind].RiflesPer * (Count(kind) + 1))
+                .OrderBy(Count).ThenBy(kind => kind switch
+                {
+                    SquadType.MachineGun => -2,
+                    SquadType.Drone => -1,
+                    _ => (others.IndexOf(kind) + _taste) % others.Count,
+                })
+                .FirstOrDefault(SquadType.Rifle);
+        }
     }
 
     /// <summary>Sends the squads that fight: home when the base is in danger, to a closed road, to the sites and at last against the enemy base.</summary>
     private void Lead(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 home, List<Command> commands)
     {
         var free = units.Where(unit => unit.Fights).ToList();
+        // Whoever has fired his last rocket or bomb fetches new ones, and stays until he has them all.
+        var empty = units.Where(unit => unit.Men.Exists(man => man.Details is { } details && man.Gear != GearType.None
+            && (details.GearLeft == 0 || (details.GearLeft < Balance.Default.Gear[man.Gear].Supply && Vector2.Distance(unit.Centre, home) < Rules.RefillRange)))).ToList();
+        foreach (var crew in empty)
+        {
+            Send(snapshot, crew, new Order(Place(crew, home)), commands);
+            free.Remove(crew);
+        }
         // What is left of a squad that was shot to pieces guards the base.
         foreach (var worn in free.Where(unit => unit.Fit * 3 <= Balance.Default.Squads[unit.Type].Size).ToList())
         {
@@ -183,7 +207,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
 
         // Crews with equipment work from behind the foremost place, on the side of the own base.
-        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear))
+        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear && !empty.Contains(unit)))
             Send(snapshot, crew, new Order(Place(crew, Behind(crew.Type == SquadType.Jammer ? JammerMetres : RearMetres))), commands);
 
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;

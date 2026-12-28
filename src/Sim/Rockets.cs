@@ -11,6 +11,9 @@ internal sealed class Rockets(World world)
     /// <summary>Metres that the warhead goes through a wall before it goes off.</summary>
     private const float BehindWall = 0.7f;
 
+    /// <summary>So many metres higher he aims at a house when he does not get to the foot of its wall.</summary>
+    private const float HigherUp = 1;
+
     private static readonly LauncherValues Rules = Balance.Default.Launcher;
 
     private readonly List<Rocket> _live = [];
@@ -25,16 +28,27 @@ internal sealed class Rockets(World world)
     /// The lowest eye height from which a rocket gets to the place or to the wall right in front
     /// of it, or null. Nobody fires one lying down: the jet at the back would burn his legs.
     /// </summary>
-    public float? FiringHeight(Soldier gunner, Vector2 target)
+    public float? FiringHeight(Soldier gunner, Vector2 target) => Lay(gunner, target)?.Height;
+
+    /// <summary>
+    /// From which height he aims at what. In a house any part of the wall will do, and he aims
+    /// higher where a garden wall stands in front of it.
+    /// </summary>
+    private (float Height, Vector3 Aim)? Lay(Soldier gunner, Vector2 target)
     {
         if (gunner.Condition.Wound == Wound.Severe || !IsInRange(gunner, target) || !world.Combat.IsLineFree(gunner, target)) return null;
-        var aim = Aim(target);
-        foreach (var height in Balance.Default.Postures.EyeHeights)
+        var house = world.Map.HouseAt(target);
+        foreach (var above in house is null ? [Rules.AimHeight] : (float[])[Rules.AimHeight, Rules.AimHeight + HigherUp])
         {
-            if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
-            var from = gunner.Above(height);
-            var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
-            if (Vector3.Distance(hit, aim) <= GoodEnough) return height;
+            var aim = new Vector3(target.X, world.Map.HeightAt(target) + above, target.Y);
+            foreach (var height in Balance.Default.Postures.EyeHeights)
+            {
+                if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
+                var from = gunner.Above(height);
+                var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
+                var inside = hit + Vector3.Normalize(aim - from) * BehindWall;
+                if (Vector3.Distance(hit, aim) <= GoodEnough || (house is not null && world.Map.HouseAt(new(inside.X, inside.Z)) == house)) return (height, aim);
+            }
         }
         return null;
     }
@@ -42,11 +56,11 @@ internal sealed class Rockets(World world)
     /// <summary>Fires. The rocket flies straight until it hits something, or on and away when it hits nothing.</summary>
     public void Launch(Soldier gunner, Vector2 target)
     {
+        if (Lay(gunner, target) is not (_, var aim)) return;
         gunner.Gear!.Left--;
         gunner.Gear.ReadyFrom = world.Tick + World.Ticks(Rules.ReloadSeconds);
         gunner.LastShotTick = world.Tick;
         var from = gunner.Eyes;
-        var aim = Aim(target);
         var spread = Rules.Dispersion / 1000 * Vector3.Distance(from, aim) * gunner.Condition.Dispersion;
         var way = Vector3.Normalize(aim - from);
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
@@ -72,8 +86,6 @@ internal sealed class Rockets(World world)
             world.Grenades.Burst(rocket.Place, Explosive.Rocket, rocket.Player);
         }
     }
-
-    private Vector3 Aim(Vector2 target) => new(target.X, world.Map.HeightAt(target) + Rules.AimHeight, target.Y);
 
     /// <summary>
     /// The warhead goes through the outer wall of a house and off in the room behind it. Whatever
