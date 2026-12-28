@@ -121,6 +121,12 @@ public enum Deed : byte
 
     /// <summary>With the heavy weapon the squad carries for it, such as rockets.</summary>
     Bombard,
+
+    /// <summary>Has a squad on foot get into the vehicle at the place.</summary>
+    Board,
+
+    /// <summary>Lets the squad inside a vehicle get out.</summary>
+    Dismount,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>

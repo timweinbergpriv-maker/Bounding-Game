@@ -39,7 +39,9 @@ Der Transportpanzer hat drei Mann Besatzung und ein Maschinengewehr auf dem Dach
 Man hört ihn auf 120 Meter. Gewehre und Maschinengewehre richten nichts gegen ihn aus, deshalb schießt auch niemand damit auf
 ihn. Raketen, schwere Granaten und Angriffsdrohnen beschädigen ihn, vorn weniger als an der Seite und hinten. Ab der Hälfte
 fährt er langsamer und weicht zurück, bei 100 Prozent brennt er aus. Etwa jeder zweite Mann kommt dann heraus und kämpft zu Fuß
-weiter, das Wrack bleibt liegen. Am Stützpunkt und in verbundenen Orten wird er gegen Nachschub repariert und bekommt neue
+weiter, das Wrack bleibt liegen. Ein Trupp zu Fuß kann hinten einsteigen (Rechtsklick auf den Panzer) und mitfahren, der Panzer
+wartet so lange. Hinaus kommt er mit „Absitzen“ auf der Befehlskarte oder mit jedem Befehl, der ihm allein gilt. Nach einem
+schweren Treffer weicht der Panzer aus und lässt ihn von selbst heraus. Von drinnen lässt sich kein Ort einnehmen. Am Stützpunkt und in verbundenen Orten wird er gegen Nachschub repariert und bekommt neue
 Munition (`src/Sim/Vehicles.cs`, Anzeige in `game/scripts/vehicles`).
 
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
@@ -84,12 +86,13 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
-| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen, in einen Transportpanzer einsteigen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
+| H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |

@@ -79,7 +79,7 @@ public class SnapshotCodecTests
             [new DroneTeamState(1, 2, 6)]),
         Vehicles =
         [
-            new VehicleState(0, 7, 0, VehicleType.Carrier, new Vector2(60, 199.5f), MathF.PI / 2, 0, -3.5f, 0.6f, false),
+            new VehicleState(0, 7, 0, VehicleType.Carrier, new Vector2(60, 199.5f), MathF.PI / 2, 0, -3.5f, 0.6f, false, 8, true),
             new VehicleState(3, 12, 1, VehicleType.Carrier, new Vector2(88.25f, 40), 0, MathF.PI / 2, 0, 1, true),
         ],
     };
@@ -396,7 +396,7 @@ public class SnapshotCodecTests
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
         AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles");
-        AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck");
+        AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");
         AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
         AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");
         AssertFields<JammerState>(hint, "SquadId", "Position", "Radius");

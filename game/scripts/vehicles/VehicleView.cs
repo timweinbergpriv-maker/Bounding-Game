@@ -30,14 +30,16 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     /// <summary>What to say about the vehicle of a squad in its line of the list, or null when it has none.</summary>
     public static string? StateOf(Snapshot snapshot, int squad) => Of(snapshot, squad) is { Damage: > 0 } vehicle ? $"Beschädigt, {Percent(vehicle)} %" : null;
 
-    /// <summary>The vehicle and its crew in one line, or null when the squad is on foot.</summary>
+    /// <summary>The vehicle and its crew in one line, or null when the squad is on foot. Passengers only hear that they ride along.</summary>
     public static string? Describe(Snapshot snapshot, IReadOnlyList<SoldierState> crew)
     {
-        if (crew.Count == 0 || Of(snapshot, crew[0].SquadId) is not { } vehicle) return null;
+        if (crew.Count == 0) return null;
+        if (Of(snapshot, crew[0].SquadId) is not { } vehicle) return crew.All(man => man.IsAboard) ? "Fährt im Transportpanzer mit." : null;
         var doing = MathF.Abs(vehicle.Speed) > 0.3f ? "Fährt" : "Steht";
         var state = vehicle.Damage > 0 ? $"zu {Percent(vehicle)} % beschädigt" : "unbeschädigt";
+        var riders = vehicle.Aboard > 0 ? $", {vehicle.Aboard} fahren mit" : "";
         var rounds = crew[0].Details is { } gunner ? $" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve." : "";
-        return $"{ArmyView.TypeName(SquadType.Carrier)}, {crew.Count} Mann an Bord. {doing}, {state}.{rounds}";
+        return $"{ArmyView.TypeName(SquadType.Carrier)}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}";
     }
 
     private static int Percent(in VehicleState vehicle) => Mathf.Max(1, Mathf.RoundToInt(vehicle.Damage * 100));
@@ -87,6 +89,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
             // Seen from above the simulation counts angles to the right, the model to the left.
             shown.Model.Aim(facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend), 0);
             shown.Model.Damage = vehicle.Damage;
+            shown.Model.IsOpen = vehicle.IsOpen;
             shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
             if (!vehicle.IsWreck || shown.Model.IsWreck) continue;
             shown.Engine?.FadeOut(this);

@@ -101,6 +101,145 @@ public class VehicleTests
         Assert.InRange(free, 18, 42);
     }
 
+    private static (Simulation Simulation, Squad Carrier, Squad Riders) Boarded(uint run = 1, GameMap? map = null)
+    {
+        var simulation = new Simulation(map ?? new GameMap(300, 80), run);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(25, 45), 0);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, carrier.Vehicle!.Position));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        return (simulation, carrier, riders);
+    }
+
+    [Fact]
+    public void A_squad_gets_in_rides_along_and_gets_out()
+    {
+        var (simulation, carrier, riders) = Boarded();
+        Assert.Equal(8, simulation.TakeSnapshot(0).Vehicles[0].Aboard);
+        Go(simulation, carrier, new(230, 40));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.InRange(man.Position.X, 225, 235));
+
+        simulation.Submit(0, new ActCommand([carrier.Id], Deed.Dismount, default));
+        Run(simulation, 2);
+        Assert.True(simulation.TakeSnapshot(0).Vehicles[0].IsOpen);
+        Run(simulation, 15);
+        Assert.Null(riders.Ride);
+        Assert.All(riders.Members, man => Assert.True(man.Vehicle is null && carrier.Vehicle!.DistanceTo(man.Position) is > 0 and < 20, man.Position.ToString()));
+        Assert.False(simulation.TakeSnapshot(0).Vehicles[0].IsOpen);
+    }
+
+    [Fact]
+    public void Sent_somewhere_the_passengers_get_out_and_walk_there()
+    {
+        var (simulation, carrier, riders) = Boarded();
+        Go(simulation, riders, new(90, 40));
+        Run(simulation, 45);
+        Assert.All(riders.Members, man => Assert.True(man.Vehicle is null && Vector2.Distance(man.Position, new(90, 40)) < 20, man.Position.ToString()));
+        Assert.Equal(new Vector2(50, 40), carrier.Vehicle!.Position);
+    }
+
+    [Fact]
+    public void Sent_off_together_with_the_vehicle_they_stay_inside()
+    {
+        var (simulation, carrier, riders) = Boarded();
+        simulation.Submit(0, new MoveCommand([riders.Id, carrier.Id], new Order(new(200, 40)) { Approach = Approach.Fast }));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(200, 40)) < 6);
+    }
+
+    [Fact]
+    public void A_vehicle_told_to_go_waits_until_everybody_is_in()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(25, 45), 0);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(50, 40)));
+        Run(simulation, 1);
+        Go(simulation, carrier, new(230, 40));
+        Run(simulation, 80);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(230, 40)) < 6);
+    }
+
+    [Fact]
+    public void Told_to_stop_while_they_get_in_they_all_stay_outside()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(38, 40), 0);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(50, 40)));
+        for (var i = 0; i < 1000 && riders.Members.Count(man => man.Vehicle is not null) < 3; i++) simulation.Step();
+        Assert.Equal(3, riders.Members.Count(man => man.Vehicle is not null));
+        simulation.Submit(0, new StopCommand([riders.Id]));
+        Run(simulation, 10);
+        Assert.Null(riders.Ride);
+        Assert.All(riders.Members, man => Assert.Null(man.Vehicle));
+    }
+
+    [Fact]
+    public void There_is_room_for_one_squad_only()
+    {
+        var (simulation, carrier, _) = Boarded();
+        var others = simulation.AddSquad(0, SquadType.Medic, new(40, 50), 0);
+        simulation.Submit(0, new ActCommand([others.Id], Deed.Board, carrier.Vehicle!.Position));
+        Run(simulation, 20);
+        Assert.Null(others.Ride);
+        Assert.Empty(TargetOrders.For(simulation.Map, simulation.TakeSnapshot(0), 0, [others.Id], new OrderTarget(TargetKind.Vehicle, new(50, 40)), new Order(default)));
+    }
+
+    [Fact]
+    public void Right_click_on_a_carrier_has_the_nearest_squad_get_in()
+    {
+        var simulation = new Simulation(new GameMap(200, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), 0);
+        var far = simulation.AddSquad(0, SquadType.Rifle, new(20, 40), 0);
+        var near = simulation.AddSquad(0, SquadType.Rifle, new(40, 50), 0);
+        var commands = TargetOrders.For(simulation.Map, simulation.TakeSnapshot(0), 0, [carrier.Id, far.Id, near.Id], new OrderTarget(TargetKind.Vehicle, new(50, 40)), new Order(default));
+        var board = Assert.IsType<ActCommand>(Assert.Single(commands));
+        Assert.Equal((near.Id, Deed.Board), (Assert.Single(board.SquadIds), board.Deed));
+    }
+
+    [Fact]
+    public void Passengers_get_out_of_a_badly_damaged_carrier_and_some_out_of_a_burning_one()
+    {
+        var (simulation, carrier, riders) = Boarded();
+        while (carrier.Vehicle!.Damage < 0.5f) carrier.Vehicle.Damage += 0.1f;
+        simulation.Submit(0, new ActCommand([carrier.Id], Deed.BreakAway, default));
+        Run(simulation, 60);
+        Assert.All(riders.Members, man => Assert.Null(man.Vehicle));
+
+        var free = 0;
+        for (var run = 1u; run <= 10; run++)
+        {
+            (simulation, carrier, riders) = Boarded(run);
+            var vehicle = carrier.Vehicle!;
+            while (!vehicle.IsWreck) simulation.World.Vehicles.Strike(vehicle.Position, Explosive.Shell);
+            Run(simulation, 2);
+            Assert.Null(riders.Ride);
+            Assert.All(riders.Fit, man => Assert.Null(man.Vehicle));
+            free += riders.Fit.Count();
+        }
+        Assert.InRange(free, 20, 60);
+    }
+
+    [Fact]
+    public void Nobody_takes_a_site_from_inside_a_vehicle()
+    {
+        var simulation = OperationTests.Quiet();
+        var site = simulation.World.Operation!.Sites.First(site => site.Owner < 0);
+        var place = Enumerable.Range(0, 32).Select(i => site.Position + Formations.Direction(i * MathF.Tau / 32) * (site.Radius * 0.7f))
+            .First(place => simulation.World.Navigation.CanDrive(place, place));
+        simulation.AddSquad(0, SquadType.Carrier, place, 0);
+        Run(simulation, 60);
+        Assert.Equal(-1, site.Owner);
+        simulation.AddSquad(0, SquadType.Rifle, place, 0);
+        Run(simulation, 60);
+        Assert.Equal(0, site.Owner);
+    }
+
     [Fact]
     public void A_squad_walks_around_a_wreck()
     {

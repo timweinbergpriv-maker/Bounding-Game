@@ -42,7 +42,7 @@ public sealed record ArmourValues(float Front, float Side, float Rear, float Wit
 /// The repair of a hull that is nearly gone takes the whole repair cost and time, a smaller damage its share.
 /// </summary>
 public sealed record VehicleValues(
-    float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
+    int Seats, float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
     float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance,
     float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits);
 

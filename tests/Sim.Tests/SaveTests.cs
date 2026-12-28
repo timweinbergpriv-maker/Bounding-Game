@@ -145,14 +145,21 @@ public class SaveTests
     {
         var simulation = new Simulation(new GameMap(300, 120), 4);
         var carrier = simulation.AddSquad(0, SquadType.Carrier, new(30, 60), 0);
-        simulation.AddSquad(0, SquadType.Rifle, new(20, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
         simulation.AddSquad(1, SquadType.AntiTank, new(200, 60), MathF.PI);
         simulation.AddSquad(1, SquadType.Carrier, new(270, 90), MathF.PI);
         var original = new LocalSession(simulation, 0);
+        var wereAboard = false;
+        original.Send(new ActCommand([riders.Id], Deed.Board, new(30, 60)));
+        Run(original, 1);
         original.Send(new MoveCommand([carrier.Id], new Order(new Vector2(120, 60)) { Approach = Approach.Fast }));
         for (var part = 0; part < 20; part++)
         {
             Run(original, 53);
+            wereAboard |= original.Current.Vehicles.Any(vehicle => vehicle.Aboard == 8);
+            // They get out on the way, with somewhere to go after that.
+            if (part == 13) original.Send(new MoveCommand([riders.Id], new Order(new Vector2(110, 40))));
+            if (part == 10) simulation.World.Vehicles.Strike(carrier.Vehicle!.Position + new Vector2(3.8f, 0), Explosive.DroneCharge);
             var loaded = Load(Save(original));
             for (var tick = 0; tick < 40; tick++)
             {
@@ -161,7 +168,8 @@ public class SaveTests
                 Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Vehicles: different at tick {original.Current.Tick}.");
             }
         }
-        Assert.Contains(original.Current.Vehicles, vehicle => vehicle.Damage > 0);
+        Assert.True(wereAboard);
+        Assert.True(original.Current.Vehicles.Any(vehicle => vehicle.Damage > 0));
     }
 
     /// <summary>

@@ -217,7 +217,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     public void Update()
     {
         // A crew in its vehicle has nothing to lead: that is up to Vehicles.
-        if (squad.Vehicle is not null) return;
+        if (squad.Vehicle is not null || squad.Ride is not null) return;
         if (!HasLeader)
         {
             _isWithoutLeader = true;

@@ -246,6 +246,16 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (_soldiers.TryGetValue(soldier.Id, out var view)) view.Selected = _selected.Contains(soldier.SquadId);
     }
 
+    /// <summary>Whether a man of the selected squads could still get into a vehicle.</summary>
+    public bool IsAnyOnFoot => session.Current.Soldiers.Any(man => man is { IsAboard: false, Wound: < Wound.Critical } && Selected.Contains(man.SquadId));
+
+    /// <summary>Whether one of the selected squads rides in a vehicle, or a selected vehicle has passengers.</summary>
+    public bool CanDismount => session.Current.Vehicles.Any(vehicle => vehicle.Aboard > 0 && Selected.Contains(vehicle.SquadId))
+        || session.Current.Soldiers.Any(man => Selected.Contains(man.SquadId) && IsPassenger(man));
+
+    /// <summary>Whether he sits in the vehicle of another squad.</summary>
+    public bool IsPassenger(SoldierState man) => man.IsAboard && man.Player == session.Player && !session.Current.Vehicles.Any(vehicle => vehicle.SquadId == man.SquadId);
+
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
         _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher or GearType.Mortar });
@@ -254,10 +264,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     public Vector3 PlaceOf(in SoldierState man) =>
         _soldiers.TryGetValue(man.Id, out var view) ? view.Position : session.Map.ToWorld(man.Position);
 
-    /// <summary>Own men who can still act, with the point that selection tests against: the chest.</summary>
+    /// <summary>Own men who can still act, without the passengers of vehicles, with the point that selection tests against: the chest.</summary>
     public IEnumerable<(int SquadId, Vector3 Chest)> OwnSoldiers() =>
         session.Current.Soldiers.Where(soldier => soldier.Player == session.Player && soldier.Wound < Wound.Critical)
-            .Where(soldier => _soldiers.ContainsKey(soldier.Id))
+            .Where(soldier => _soldiers.ContainsKey(soldier.Id) && !IsPassenger(soldier))
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 
     /// <summary>Seconds between two changes of the body: far away or out of the picture nobody sees them.</summary>
