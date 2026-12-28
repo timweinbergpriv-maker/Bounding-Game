@@ -151,8 +151,8 @@ public class SnapshotCodecTests
     {
         var simulation = VillageMatch.Create(5);
         var texts = new TextTable();
-        // Let the men settle: lie down, look around.
-        for (var i = 0; i < 400; i++) simulation.Step();
+        // Let the men settle: lie down, look around. Later the first of them notice the enemy across the map.
+        for (var i = 0; i < 200; i++) simulation.Step();
         var before = Wire(simulation.TakeSnapshot(0), texts).Wire;
         simulation.Step();
         var (now, events, _) = Wire(simulation.TakeSnapshot(0), texts);
