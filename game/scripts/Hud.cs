@@ -19,7 +19,7 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     private readonly Label _framesPerSecond = MenuStyle.BattleText("", 13, new Color(MenuStyle.FaintLight, 0.7f));
     private readonly HBoxContainer _men = new();
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
-    private readonly Heading _paused = new("Pause", 56, MenuStyle.Light) { Visible = false };
+    private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private double _untilUpdate;
 
@@ -52,6 +52,11 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         situation.AddChild(_strength);
         Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+        _paused.AddThemeConstantOverride("separation", 10);
+        _paused.AddChild(new Heading("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var hint = MenuStyle.BattleText("Leertaste: weiter. Neue Befehle warten bis dahin.", 16, MenuStyle.Light, bold: true);
+        (hint.LabelSettings.OutlineSize, hint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
+        _paused.AddChild(hint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 

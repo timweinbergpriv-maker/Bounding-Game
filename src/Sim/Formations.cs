@@ -9,6 +9,9 @@ public enum Formation : byte
     Column,
 }
 
+/// <summary>A squad as a whole: its middle and how many men can still act.</summary>
+public readonly record struct SquadPlace(int Id, Vector2 Centre, int Size);
+
 /// <summary>Pure geometry of formations, shared by the simulation and the order preview.</summary>
 public static class Formations
 {
@@ -58,6 +61,22 @@ public static class Formations
             edge += width + Values.SquadGap;
         }
         return centres;
+    }
+
+    /// <summary>Squads look the way they came. The fallback counts when they are already there.</summary>
+    public static float TravelFacing(IReadOnlyCollection<SquadPlace> squads, Vector2 target, float fallback)
+    {
+        var travel = target - squads.Aggregate(Vector2.Zero, (sum, squad) => sum + squad.Centre) / squads.Count;
+        return travel.LengthSquared() > 1 ? Facing(travel) : fallback;
+    }
+
+    /// <summary>Where each of several squads ends up when they share one order.</summary>
+    public static List<SquadPlace> Spread(Formation formation, IEnumerable<SquadPlace> squads, Vector2 target, float facing)
+    {
+        var right = Right(facing);
+        var ordered = squads.OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id).ToList();
+        var centres = SquadCentres(formation, [.. ordered.Select(squad => squad.Size)], target, facing);
+        return [.. ordered.Zip(centres, (squad, centre) => squad with { Centre = centre })];
     }
 
     private static float Width(Formation formation, int size) =>

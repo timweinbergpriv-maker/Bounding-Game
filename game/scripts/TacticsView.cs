@@ -12,7 +12,6 @@ namespace Bounding.Game;
 public partial class TacticsView(IGameSession session) : Node3D
 {
     private const float CallSeconds = 2.4f;
-    private const float DashSpacing = 2.5f;
     private const int PuffsPerCloud = 24;
     private const int MostCalls = 14;
 
@@ -21,7 +20,7 @@ public partial class TacticsView(IGameSession session) : Node3D
     private readonly List<Shout> _calls = [];
     private readonly List<Label3D> _labels = [];
     private MultiMesh _puffs = null!;
-    private MultiMesh _dashes = null!;
+    private readonly DashedLines _routes = new(session.Map);
 
     private sealed record Shout(int SoldierId, string Text)
     {
@@ -43,7 +42,7 @@ public partial class TacticsView(IGameSession session) : Node3D
     public override void _Ready()
     {
         _puffs = AddMany(new QuadMesh { Size = Vector2.One * 2, Material = WorldMaterials.Smoke() }, 1024, hasColours: true);
-        _dashes = AddMany(new BoxMesh { Size = new Vector3(0.22f, 0.04f, 1.2f), Material = WorldSpace.OutlinedMarker(Colors.White) }, 512);
+        AddChild(_routes);
         for (var i = 0; i < MostCalls; i++)
         {
             var label = WorldSpace.Sign(17);
@@ -98,27 +97,7 @@ public partial class TacticsView(IGameSession session) : Node3D
     }
 
     /// <summary>The way a squad takes round the enemy, as a dashed line on the ground.</summary>
-    private void ShowRoutes()
-    {
-        var count = 0;
-        foreach (var squad in session.Current.Squads)
-        {
-            var left = DashSpacing / 2;
-            for (var i = 1; i < squad.Route.Length; i++)
-            {
-                Vector3 from = session.Map.ToWorld(squad.Route[i - 1]), to = session.Map.ToWorld(squad.Route[i]);
-                var length = from.DistanceTo(to);
-                for (; left < length && count < _dashes.InstanceCount; left += DashSpacing)
-                {
-                    var place = from.Lerp(to, left / length);
-                    place.Y = session.Map.HeightAt(place.ToSim()) + 0.15f;
-                    _dashes.SetInstanceTransform(count++, new Transform3D(Basis.LookingAt(to - from, Vector3.Up), place));
-                }
-                left -= length;
-            }
-        }
-        _dashes.VisibleInstanceCount = count;
-    }
+    private void ShowRoutes() => _routes.Show(session.Current.Squads.Select(squad => squad.Route));
 
     private void ShowCalls(float seconds)
     {

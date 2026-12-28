@@ -17,6 +17,9 @@ public interface IGameSession
     /// <summary>Raised for every tick, so that no event is lost when a frame spans several.</summary>
     event Action<Snapshot>? Ticked;
 
+    /// <summary>Commands that wait for the next tick, to show them while the match is held.</summary>
+    IReadOnlyList<Command> Waiting => [];
+
     void Send(Command command);
     void Advance(double seconds);
 }
@@ -52,6 +55,8 @@ public sealed class LocalSession : IGameSession
     public Snapshot Previous { get; private set; }
     public Snapshot Current { get; private set; }
     public float Blend => (float)(_elapsed / Simulation.TickSeconds);
+
+    public IReadOnlyList<Command> Waiting => _simulation.WaitingOf(Player);
 
     public void Send(Command command) => _simulation.Submit(Player, command);
 

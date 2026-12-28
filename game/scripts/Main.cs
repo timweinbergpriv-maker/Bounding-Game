@@ -19,8 +19,9 @@ public partial class Main : Node3D
     private readonly NetStatus _status = new();
     private IGameSession? _session;
     private ClientSession? _joining;
-    private Hud? _hud;
-    private bool _paused;
+    private Planning? _planning;
+    /// <summary>True while a picture is taken of one moment of the match.</summary>
+    private bool _stands;
     private bool _demoSent;
     private double _untilLog;
 
@@ -69,7 +70,7 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
-        if (!_paused) _session.Advance(delta);
+        if (!_stands && _planning is not { IsHolding: true }) _session.Advance(delta);
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -77,11 +78,6 @@ public partial class Main : Node3D
     {
         // Before the match has arrived there is no menu yet, so Escape leads back by itself.
         if (_session is null && input.IsActionPressed("ui_cancel")) GetTree().ChangeSceneToFile(TitleScreen.Scene);
-        if (input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.P }) return;
-        // A match with others in it does not stop for one of them.
-        if (_launch.IsNetwork || _hud is null) return;
-        _paused = !_paused;
-        _hud.ShowPaused(_paused);
     }
 
     /// <summary>What a network match needs before there is anything to show.</summary>
@@ -107,15 +103,18 @@ public partial class Main : Node3D
         var camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         var army = new ArmyView(session);
-        _hud = new Hud(session, army, camera);
+        var hud = new Hud(session, army, camera);
+        Node[] action = [new FireEffects(session), new BattleSound(session), new TacticsView(session)];
+        // A match with others in it does not stop for one of them.
+        _planning = new Planning(session, hud, canHold: !_launch.IsNetwork) { Held = action };
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, camera);
-        _paused = inspection is { HoldsMatch: true };
+        _stands = inspection is { HoldsMatch: true };
         Node[] parts =
         [
-            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new BattleSound(session), new Ambience(session),
-            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud),
+            new BattlefieldView(session.Map), camera, army, .. action, new Ambience(session), _planning,
+            hud, new CommandInput(session, camera, army, hud, _planning),
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork),
         ];
         foreach (var part in parts)
