@@ -7,8 +7,9 @@ internal sealed partial class Mind
 {
     private const float SecondsOfPatience = 3;
     private const float SecondsBetweenPositionSearches = 3;
-    private const float OpenPositionRadius = 8;
-    private const int OpenDirections = 8;
+    private const float OpenPositionSpacing = 4;
+    private const int OpenDirections = 12;
+    private const int MostCoveredPlacesTried = 80;
 
     private int _blindSince = -1;
     private int _nextPositionSearch;
@@ -79,22 +80,29 @@ internal sealed partial class Mind
                 var cell = world.Map.Index(x, z);
                 var distance = Vector2.Distance(world.Map.Centre(cell), self.Position);
                 if (distance > radius || distance < 1.5f || ProtectionAt(world.Map.Centre(cell), target) < 50) continue;
-                if (IsOpenTo(cell, here)) covered.Add((distance, cell));
+                covered.Add((distance, cell));
             }
         }
-        var candidates = covered.Order().Take(CoverCandidates).ToList();
+        // Behind a house most covered places are as blind as his own: only those with a line count.
+        var candidates = new List<(float Distance, int Cell)>();
+        covered.Sort();
+        foreach (var (distance, cell) in covered.Take(MostCoveredPlacesTried))
+        {
+            if (candidates.Count >= CoverCandidates) break;
+            if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target)) candidates.Add((distance, cell));
+        }
 
         // Without fire on him he may also step into the open: a few places around him stand for all of them.
         if (Condition.Pressure == Pressure.Calm)
         {
-            for (var step = 0; step < OpenDirections; step++)
+            for (var distance = OpenPositionSpacing; distance <= radius; distance += OpenPositionSpacing)
             {
-                foreach (var distance in (ReadOnlySpan<float>)[OpenPositionRadius / 2, OpenPositionRadius])
+                for (var step = 0; step < OpenDirections; step++)
                 {
                     var place = self.Position + Formations.Direction(step * MathF.Tau / OpenDirections) * distance;
                     if (!world.Map.Contains((int)place.X, (int)place.Y)) continue;
                     var cell = world.Map.CellOf(place);
-                    if (IsOpenTo(cell, here)) candidates.Add((distance, cell));
+                    if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target)) candidates.Add((distance, cell));
                 }
             }
         }
@@ -106,7 +114,7 @@ internal sealed partial class Mind
         {
             var place = world.Map.Centre(cell);
             var points = Rate(place, distance, radius, target, threats);
-            if (points <= best || !CanFireFrom(place, target)) continue;
+            if (points <= best) continue;
             (choice, best) = (place, points);
         }
         return choice;
