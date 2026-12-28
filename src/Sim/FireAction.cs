@@ -6,7 +6,7 @@ namespace Bounding.Sim;
 /// Shoots at one contact: rises just far enough, fires and ducks again. Aimed at an enemy in
 /// view, or spread over the place where one is suspected to keep him down.
 /// </summary>
-internal sealed class FireAction(World world, int enemyId, float eyeHeight, ActionKind kind, string reason)
+internal sealed class FireAction(World world, Contact target, float eyeHeight, ActionKind kind, string reason)
     : SoldierAction(kind, reason)
 {
     private const float AimSeconds = 0.7f;
@@ -18,8 +18,11 @@ internal sealed class FireAction(World world, int enemyId, float eyeHeight, Acti
 
     internal override bool IsInterruptible => _roundsLeft == 0;
 
+    /// <summary>The enemy fired at, or -1 for a place.</summary>
+    internal int TargetId => target.EnemyId;
+
     /// <summary>True when this action can be kept for the given target.</summary>
-    internal bool Matches(int target, float height) => enemyId == target && eyeHeight == height;
+    internal bool Matches(Contact other, float height) => target.EnemyId == other.EnemyId && eyeHeight == height;
 
     internal override void Start(Soldier soldier)
     {
@@ -31,7 +34,9 @@ internal sealed class FireAction(World world, int enemyId, float eyeHeight, Acti
 
     internal override ActionStatus Step(Soldier soldier)
     {
-        if (soldier.Knowledge.About(enemyId) is not { } contact || soldier.Weapon.Rounds == 0) return ActionStatus.Done;
+        // A place without an enemy number was named by the player and needs no knowledge.
+        var contact = target.EnemyId < 0 ? target : soldier.Knowledge.About(target.EnemyId);
+        if (contact is null || soldier.Weapon.Rounds == 0) return ActionStatus.Done;
         if (Kind == ActionKind.AimedFire && !contact.IsVisible) return ActionStatus.Done;
 
         var offset = contact.Position - soldier.Position;

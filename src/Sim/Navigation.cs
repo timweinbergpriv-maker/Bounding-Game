@@ -14,6 +14,10 @@ internal sealed class Navigation(GameMap map)
 
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 
+    /// <summary>Finds a way at once, for the few plans that cannot wait.</summary>
+    public List<Vector2>? FindNow(Vector2 from, Vector2 to, Func<int, int>? extraCost = null) =>
+        _pathfinder.FindPath(from, to, extraCost);
+
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>
     public void Update(List<Soldier> soldiers)
     {
