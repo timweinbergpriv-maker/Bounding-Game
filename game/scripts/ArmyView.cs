@@ -28,6 +28,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
     private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
     private const float AtTheEnd = 0.9f;
+    private const float AtTheRamp = 1.6f;
     private const float AtTheStretcher = 4;
 
     private readonly Dictionary<int, bool> _aboard = [];
@@ -205,8 +206,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>His way over the ramp, when he has just got into a vehicle or out of it.</summary>
     private RampWalk? WalkOf(in SoldierState man, Vector3 place)
     {
-        var hasChanged = _aboard.TryGetValue(man.Id, out var was) && was != man.IsAboard;
+        var isKnown = _aboard.TryGetValue(man.Id, out var was);
         _aboard[man.Id] = man.IsAboard;
+        // An enemy whom nobody saw getting in turns up at the foot of an open ramp.
+        var hasChanged = isKnown ? was != man.IsAboard : !man.IsAboard && Vehicles?.CarrierNear(place) is { IsOpen: true } carrier && carrier.WayIn[0].DistanceTo(place) < AtTheRamp;
         if (hasChanged)
         {
             _walks.Remove(man.Id);

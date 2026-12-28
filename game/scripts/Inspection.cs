@@ -37,6 +37,7 @@ namespace Bounding.Game;
 /// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
+/// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move or Shell, and where.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
@@ -53,6 +54,36 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
+
+    /// <summary>The orders of "--script", as an opponent who gives them to both sides.</summary>
+    public static IEnumerable<IBot> Staging()
+    {
+        const string wish = "--script=";
+        return OS.GetCmdlineUserArgs().Where(argument => argument.StartsWith(wish, StringComparison.Ordinal)).SelectMany(argument => new[] { new Stage(0, argument[wish.Length..]), new Stage(1, argument[wish.Length..]) });
+    }
+
+    private sealed class Stage(int player, string script) : IBot
+    {
+        private readonly Queue<string[]> _left = new(script.Split('/').Select(line => line.Split(',')).Where(line => Number(line[1]) == player));
+
+        public int Player => player;
+
+        public IEnumerable<Command> Think(Snapshot snapshot)
+        {
+            while (_left.TryPeek(out var line) && snapshot.Tick >= Number(line[0]) * Simulation.TicksPerSecond)
+            {
+                _left.Dequeue();
+                int[] squads = [snapshot.Squads.Where(squad => squad.Player == player).ElementAt((int)Number(line[2])).Id];
+                var place = new SimVector(Number(line[4]), Number(line[5]));
+                yield return line[3] switch
+                {
+                    "Move" => new MoveCommand(squads, new Order(place)),
+                    "Shell" => new TrialShellCommand(place),
+                    _ => new ActCommand(squads, Enum.Parse<Deed>(line[3]), place),
+                };
+            }
+        }
+    }
 
     /// <summary>Squads that are only there to be looked at.</summary>
     public static void AddSquads(Simulation simulation)

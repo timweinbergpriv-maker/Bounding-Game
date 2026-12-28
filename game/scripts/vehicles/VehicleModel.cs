@@ -171,7 +171,8 @@ public partial class VehicleModel : Node3D
             var turn = _turret.Rotation.Y;
             _body.Rotation = new Vector3(Mathf.Sin(turn) * swing, 0, Mathf.Cos(turn) * swing);
         }
-        _open = Mathf.MoveToward(_open, IsOpen ? 1 : 0, (float)delta / RampSeconds);
+        // The ramp of a wreck falls down: that is where the survivors have got out.
+        _open = Mathf.MoveToward(_open, IsOpen || IsWreck ? 1 : 0, (float)delta / (IsWreck ? 0.4f : RampSeconds));
         ShowRiders();
         _ramp.RotationDegrees = new Vector3(0, 0, RampOpen * Mathf.SmoothStep(0, 1, _open));
     }
