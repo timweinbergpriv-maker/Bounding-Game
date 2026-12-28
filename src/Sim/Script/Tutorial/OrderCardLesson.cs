@@ -49,7 +49,7 @@ internal static class OrderCardLesson
             Hint = "Bravo auswählen, die Karte öffnen und bei „Schießen“ auf „Frei“ klicken.",
         },
 
-        new Step("deeds", "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. "
+        new Step("deeds", "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. "
             + "Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
             new Goal("Alfa an die Mauer schicken", stage => stage.IsAt(Alfa, PracticeGround.Wall, 9)),
             new Goal("Alfa im Ring Rauch legen lassen", stage => stage.HasOrdered(Alfa, Deed.Smoke)))
