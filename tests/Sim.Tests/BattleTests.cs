@@ -30,7 +30,9 @@ public class BattleTests
             var simulation = new Simulation(map, (uint)seed);
             var attackers = simulation.AddSquad(0, SquadType.Rifle, new(20, 30), 0);
             var defenders = simulation.AddSquad(1, SquadType.MachineGun, new(118, 30), MathF.PI);
-            simulation.Submit(0, new MoveCommand([attackers.Id], new Order(new(120, 30), 0, Formation.Line)));
+            // Ordered to keep to the direct way: left to itself the squad would not walk into the gun.
+            simulation.Submit(0, new MoveCommand([attackers.Id],
+                new Order(new(120, 30), 0, Formation.Line, Approach.Careful, Freedom.Tight)));
             Run(simulation, 180);
             if (FightingMen(defenders) > 0) Interlocked.Increment(ref losses);
         });

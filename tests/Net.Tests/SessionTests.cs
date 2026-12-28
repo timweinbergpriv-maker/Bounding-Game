@@ -76,7 +76,10 @@ public class SessionTests(ITestOutputHelper output)
         Assert.True(shown.Sum(snapshot => snapshot.Events.OfType<ShotEvent>().Count()) > 200);
         Assert.Contains(shown, snapshot => snapshot.Events.OfType<ShotEvent>().Any(shot => shot.SoldierId < 0));
         Assert.Contains(shown, snapshot => snapshot.Events.OfType<CasualtyEvent>().Any());
+        Assert.Contains(shown, snapshot => snapshot.Events.OfType<CallEvent>().Any());
         Assert.All(shown.SelectMany(snapshot => snapshot.Soldiers).Where(soldier => soldier.Player == 0), enemy => Assert.Null(enemy.Details));
+        // The way a squad means to take around the enemy is for its own player only.
+        Assert.All(shown.SelectMany(snapshot => snapshot.Squads).Where(squad => squad.Player == 0), enemy => Assert.Empty(enemy.Route));
     }
 
     [Fact]

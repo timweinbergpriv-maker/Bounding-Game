@@ -103,12 +103,14 @@ public partial class Main : Node3D
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;
         var focus = centre + (middle - centre) * Mathf.Min(1, CameraLead / Mathf.Max(1, SimVector.Distance(middle, centre)));
 
-        var camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y));
+        // The camera looks from the own men towards the middle of the map, where the enemy comes from.
+        var camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
+            own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         var army = new ArmyView(session);
         _hud = new Hud(session, army, camera);
         Node[] parts =
         [
-            new BattlefieldView(session.Map), camera, army, new FireEffects(session), _hud,
+            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new TacticsView(session), _hud,
             new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
         ];
         foreach (var part in parts)

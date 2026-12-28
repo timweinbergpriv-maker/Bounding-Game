@@ -198,10 +198,11 @@ public sealed class ClientSession : IGameSession, IDisposable
 
         _events.Clear();
         var wire = SnapshotCodec.Read(bytes, baseline, _events);
-        // A text of this snapshot is still on its way. The next snapshot will do.
-        if (!WireForm.HasAllTexts(wire, _texts)) return;
         // Events go along until confirmed, so most have been seen before.
-        var snapshot = WireForm.ToSnapshot(wire, _events.Where(simEvent => simEvent.Tick > _eventsThrough), _texts);
+        var fresh = _events.Where(simEvent => simEvent.Tick > _eventsThrough);
+        // A text of this snapshot is still on its way. The next snapshot will do, and brings the events again.
+        if (!WireForm.HasAllTexts(wire, fresh, _texts)) return;
+        var snapshot = WireForm.ToSnapshot(wire, fresh, _texts);
 
         _newestTick = _eventsThrough = tick;
         _kept.RemoveAll(kept => kept.Tick < tick - HostSession.HistoryTicks);

@@ -1,8 +1,14 @@
 # Bounding
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
-Stand: Etappe 2, Feuerkampf. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
+Stand: Etappe 3, selbstständige Trupps. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
 niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
+
+Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
+vorgehen, sucht einen gedeckten Weg um den Gegner herum, bittet Nachbartrupps um Feuerschutz, stürmt,
+löst sich mit Rauch, wenn es nicht mehr geht, und sagt, wenn er nicht weiterkommt. Verwundete werden
+geborgen, wenn nötig hinter einer Rauchwand. Fällt der Führer, übernimmt der Nächste; fällt der
+MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp nur, was befohlen ist.
 
 ## Starten
 
@@ -52,8 +58,7 @@ Instances“), „Mehrere Instanzen aktivieren“ ankreuzen, Anzahl 2, und als S
 Instanz `--host`, der zweiten `--join=127.0.0.1` eintragen. F5 startet dann beide Fenster. Für das
 Einzelspiel das Kreuz wieder entfernen.
 
-Im Netzgefecht hält weder P noch das Menü die Partie an, und der Mitspieler startet mit Blick nach
-Osten: zweimal E dreht die Kamera zum Gegner. Oben rechts stehen Laufzeit zum anderen Rechner und
+Im Netzgefecht hält weder P noch das Menü die Partie an. Oben rechts stehen Laufzeit zum anderen Rechner und
 Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
 
 ## Anzeige
@@ -65,6 +70,10 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | `!` | Niedergehalten oder gelähmt |
 | `!!` | Gebrochen, weicht aus |
 | `+` | Schwer verwundet oder bewusstlos |
+| Wort hinter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Sprungweise, Feuerschutz, Umgeht, Sturm, Löst sich, Sammelt |
+| Gestrichelte Linie | Der Weg, auf dem ein Trupp den Gegner umgeht |
+| Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
+| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
 
 Ist genau ein Trupp ausgewählt, zeigen die Figuren unten jeden Mann in seiner Haltung, der Balken ist
 seine Ausdauer. Die Zeile darunter beschreibt den Mann unter der Maus, sonst den, der am dringendsten
@@ -74,6 +83,8 @@ Hilfe braucht.
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
+- `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
+  `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Karte am Ziel.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
@@ -87,3 +98,5 @@ Hilfe braucht.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
+Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Sturm, Bergen, Lösen.
+Knöpfe dafür kommen auf die Karte am Ziel.

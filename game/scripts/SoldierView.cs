@@ -43,8 +43,12 @@ public partial class SoldierView : Node3D
     /// <summary>Everything that blends when the soldier changes his stance.</summary>
     private readonly record struct Pose(float Hip, float Lean, float Lying, float Kneeling, float Arms, Vector3 Weapon);
 
+    /// <summary>The weapon this figure was built with.</summary>
+    public WeaponType Weapon { get; }
+
     public SoldierView(bool isMedic, WeaponType weapon, Material uniform, Material gear, Material ring, Material selected)
     {
+        Weapon = weapon;
         (_ringMaterial, _selectedMaterial) = (ring, selected);
         AddChild(_figure);
         _figure.AddChild(_body);

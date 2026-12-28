@@ -40,7 +40,7 @@ public sealed record PerceptionValues(
     Dictionary<Pressure, float> Pressure, float MuzzleFlash, float MuzzleFlashSeconds,
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
-    float CallRange, float CallRangeInCombat, float CallSeconds);
+    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float Alone, float NearLeader,
@@ -49,18 +49,25 @@ public sealed record SuppressionValues(
 public sealed record MoraleValues(
     float Start, float ComradeWounded, float ComradeKilled, float LeaderLost, float Flanked, float FlankedSeconds,
     float AlonePerSecond, float HelplessPerSecond, float HelplessAfterSeconds, float EnemyDown,
-    float RecoveryPerSecond, float RecoveryAfterSeconds, float CapPerDead, float LowestCap,
+    float RecoveryPerSecond, float RecoveryAfterSeconds, float Rallied, float CapPerDead, float LowestCap,
     float Wavering, float Broken, float Hysteresis);
 
 public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
 
 public sealed record WoundValues(
     Dictionary<BodyPart, Dictionary<Wound, float>> Chances, float[] SevereDeathSeconds, float[] CriticalDeathSeconds,
-    float SelfAidSeconds, float LightSpeed, float LightDispersion, float SevereDispersion);
+    float SelfAidSeconds, float ComradeAidSeconds, float MedicAidSeconds, float DragSpeed, float LightSpeed, float LightDispersion, float SevereDispersion);
+
+public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds, float ThrowRange, int GrenadesPerMan);
+
+/// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
+public sealed record TacticsValues(
+    float CertainContact, float ContactRange, float BreakAwayMorale, float SeenMetres, Dictionary<Freedom, float> DetourShare,
+    float StalledSeconds, float DeputySeconds, float PinnedDeputySeconds, float NextManSeconds, float FollowingTeamGap);
 
 public sealed record DecisionValues(
-    float RoleBonus, float RunningBonus, float TieMargin, float CoverAdvantage,
-    Dictionary<Freedom, float> CoverRadius, float CoverRadiusUnderFire, float BoundSeconds,
+    float RoleBonus, float DirectBonus, float RunningBonus, float TieMargin, float CoverAdvantage,
+    Dictionary<Freedom, float> CoverRadius, float CoverRadiusUnderFire,
     Dictionary<ActionKind, float> Scores);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
@@ -76,6 +83,8 @@ public sealed record Balance(
     StaminaValues Stamina,
     WoundValues Wounds,
     DecisionValues Decisions,
+    SmokeValues Smoke,
+    TacticsValues Tactics,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();

@@ -10,6 +10,7 @@ internal static class SnapshotCodec
     public const int MostSoldiers = 4096;
     public const int MostSquads = 1024;
     public const int MostSuspicions = 4096;
+    public const int MostSmoke = 1024;
     public const int MostEvents = 8192;
     private const int HighestNumber = 1 << 20;
 
@@ -35,7 +36,9 @@ internal static class SnapshotCodec
         Identity = 1,
         Formation = 2,
         Trouble = 4,
-        All = 7,
+        Drill = 8,
+        Route = 16,
+        All = 31,
     }
 
     /// <summary>Events must be those up to the tick of the snapshot, oldest first.</summary>
@@ -58,12 +61,33 @@ internal static class SnapshotCodec
             writer.Fixed16(suspicion.Uncertainty);
         }
 
+        // Smoke stands unchanged for most of its time, and most of the time there is none.
+        var isSameSmoke = baseline is not null && snapshot.Smoke.AsSpan().SequenceEqual(baseline.Smoke);
+        writer.Flag(isSameSmoke);
+        if (!isSameSmoke)
+        {
+            writer.UInt(snapshot.Smoke.Length);
+            foreach (var cloud in snapshot.Smoke)
+            {
+                writer.Fixed16((ushort)cloud.X);
+                writer.Fixed16((ushort)cloud.Y);
+                writer.Fixed16((ushort)cloud.Z);
+                writer.Fixed16(cloud.Radius);
+                writer.Byte(cloud.Strength);
+            }
+        }
+
         writer.UInt(events.Count);
         foreach (var simEvent in events)
         {
             writer.UInt(snapshot.Tick - simEvent.Tick);
             writer.Byte((byte)simEvent.Kind);
             writer.UInt(simEvent.Soldier + 1);
+            if (simEvent.Kind == WireEventKind.Call)
+            {
+                writer.UInt(simEvent.Text);
+                continue;
+            }
             writer.Byte(simEvent.Detail);
             if (simEvent.Kind != WireEventKind.Shot) continue;
             writer.Flag(simEvent.Hit);
@@ -97,12 +121,29 @@ internal static class SnapshotCodec
         for (var i = 0; i < suspicions.Length; i++)
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
+        var smoke = baseline?.Smoke ?? [];
+        if (!reader.Flag())
+        {
+            smoke = new WireSmoke[reader.UInt(MostSmoke)];
+            for (var i = 0; i < smoke.Length; i++)
+                smoke[i] = new WireSmoke((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Fixed16(), reader.Byte());
+        }
+        else if (baseline is null)
+        {
+            throw new WireException("Smoke as before, but there is no before.");
+        }
+
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)
         {
             var age = reader.UInt(tick);
             var kind = (WireEventKind)reader.Byte();
             var soldier = reader.UInt(HighestNumber) - 1;
+            if (kind == WireEventKind.Call)
+            {
+                events.Add(new WireEvent(tick - age, kind, soldier, 0, false, 0, 0, 0, 0, 0, 0, reader.UInt(TextTable.Limit)));
+                continue;
+            }
             var detail = reader.Byte();
             events.Add(kind switch
             {
@@ -114,7 +155,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions);
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke);
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)
@@ -290,6 +331,8 @@ internal static class SnapshotCodec
         if (now.Player != before.Player || now.Type != before.Type) parts |= SquadPart.Identity;
         if (now.Formation != before.Formation) parts |= SquadPart.Formation;
         if (now.Trouble != before.Trouble) parts |= SquadPart.Trouble;
+        if (now.Drill != before.Drill) parts |= SquadPart.Drill;
+        if (!now.Route.Equals(before.Route)) parts |= SquadPart.Route;
 
         writer.UInt((uint)parts);
         if (parts.HasFlag(SquadPart.Identity))
@@ -299,6 +342,12 @@ internal static class SnapshotCodec
         }
         if (parts.HasFlag(SquadPart.Formation)) writer.Byte(now.Formation);
         if (parts.HasFlag(SquadPart.Trouble)) writer.UInt(now.Trouble);
+        if (parts.HasFlag(SquadPart.Drill)) writer.Byte(now.Drill);
+        if (parts.HasFlag(SquadPart.Route))
+        {
+            writer.UInt(now.Route.Points.Length / 2);
+            foreach (var point in now.Route.Points) writer.Fixed16(point);
+        }
     }
 
     private static WireSquad ReadSquad(ref ByteReader reader, int id, in WireSquad before)
@@ -308,6 +357,13 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SquadPart.Identity)) squad = squad with { Player = reader.Byte(), Type = reader.Byte() };
         if (parts.HasFlag(SquadPart.Formation)) squad = squad with { Formation = reader.Byte() };
         if (parts.HasFlag(SquadPart.Trouble)) squad = squad with { Trouble = reader.UInt(TextTable.Limit) };
+        if (parts.HasFlag(SquadPart.Drill)) squad = squad with { Drill = reader.Byte() };
+        if (parts.HasFlag(SquadPart.Route))
+        {
+            var points = new ushort[2 * reader.UInt(WireRoute.MostPoints)];
+            for (var i = 0; i < points.Length; i++) points[i] = reader.Fixed16();
+            squad = squad with { Route = new WireRoute(points) };
+        }
         return squad;
     }
 

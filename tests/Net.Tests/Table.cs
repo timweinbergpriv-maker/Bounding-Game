@@ -70,9 +70,9 @@ internal sealed class Table : IDisposable
     {
         var texts = new TextTable();
         var wire = WireForm.ToWire(snapshot, texts);
-        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
         var events = new List<WireEvent>();
-        WireForm.ToWire(snapshot, events);
+        WireForm.ToWire(snapshot, events, texts);
+        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
         return WireForm.ToSnapshot(wire, events, texts);
     }
 
@@ -80,8 +80,20 @@ internal sealed class Table : IDisposable
     {
         Assert.Equal(expected.Tick, actual.Tick);
         Assert.Equal(expected.Soldiers, actual.Soldiers);
-        Assert.Equal(expected.Squads, actual.Squads);
+        AssertSameSquads(expected.Squads, actual.Squads);
         Assert.Equal(expected.Suspicions, actual.Suspicions);
+        Assert.Equal(expected.Smoke, actual.Smoke);
+    }
+
+    /// <summary>Records compare their arrays by identity, so the routes are compared apart.</summary>
+    public static void AssertSameSquads(SquadState[] expected, SquadState[] actual)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        foreach (var (wanted, found) in expected.Zip(actual))
+        {
+            Assert.Equal(wanted with { Route = found.Route }, found);
+            Assert.Equal(wanted.Route, found.Route);
+        }
     }
 
     private ITransport Line(ITransport end) =>

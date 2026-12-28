@@ -19,24 +19,27 @@ public class SnapshotCodecTests
         ],
         Squads:
         [
-            new SquadState(1, 1, SquadType.MachineGun, Formation.Column, "Niedergehalten"),
-            new SquadState(7, 0, SquadType.Engineer, Formation.Line, null),
+            new SquadState(1, 1, SquadType.MachineGun, Formation.Column, Drill.Flank, "Niedergehalten",
+                [new Vector2(120.5f, 40), new Vector2(150.25f, 80.5f), new Vector2(140.75f, 60)]),
+            new SquadState(7, 0, SquadType.Engineer, Formation.Line, Drill.Support, null, []),
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
+        Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
         Events:
         [
             new ShotEvent(3, WeaponType.MachineGun, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(-12.5f, -1.5f, 240), true),
             new ShotEvent(-1, WeaponType.Rifle, new Vector3(1, 2, 3), new Vector3(4, 5, 6), false),
             new CasualtyEvent(40, Wound.Critical),
+            new CallEvent(3, "Stellungswechsel!"),
         ]);
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
     {
         texts ??= new TextTable();
         var wire = WireForm.ToWire(snapshot, texts);
-        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
         var events = new List<WireEvent>();
-        WireForm.ToWire(snapshot, events);
+        WireForm.ToWire(snapshot, events, texts);
+        foreach (var (number, text) in texts.Unannounced) texts.Learn(number, text);
         return (wire, events, texts);
     }
 
@@ -55,6 +58,7 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Soldiers, actual.Soldiers);
         Assert.Equal(expected.Squads, actual.Squads);
         Assert.Equal(expected.Suspicions, actual.Suspicions);
+        Assert.Equal(expected.Smoke, actual.Smoke);
     }
 
     [Fact]
@@ -69,8 +73,9 @@ public class SnapshotCodecTests
         // Nothing was rounded here, because every value lies on a step of the wire.
         var arrived = WireForm.ToSnapshot(read, readEvents, texts);
         Assert.Equal(original.Tick, arrived.Tick);
-        Assert.Equal(original.Squads, arrived.Squads);
+        Table.AssertSameSquads(original.Squads, arrived.Squads);
         Assert.Equal(original.Suspicions, arrived.Suspicions);
+        Assert.Equal(original.Smoke, arrived.Smoke);
         Assert.Equal(original.Events, arrived.Events);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
         {
@@ -171,6 +176,40 @@ public class SnapshotCodecTests
     }
 
     [Fact]
+    public void Smoke_and_routes_cost_nothing_while_they_stay_as_they_are()
+    {
+        var first = Colourful();
+        var texts = new TextTable();
+        var before = Wire(first, texts).Wire;
+        var (same, _, _) = Wire(first with { Tick = first.Tick + 1, Events = [] }, texts);
+        var (read, _, size) = Trip(same, before, []);
+        AssertSame(same, read);
+        // The one suspicion is sent whole each time and takes most of this.
+        Assert.True(size <= 17, $"A snapshot without news took {size} bytes.");
+
+        // One more point on a route and one cloud less both arrive.
+        var squad = first.Squads[0] with { Route = [.. first.Squads[0].Route, new Vector2(10, 20)] };
+        var (changed, _, _) = Wire(first with { Tick = first.Tick + 2, Squads = [squad, first.Squads[1]], Smoke = [first.Smoke[1]], Events = [] }, texts);
+        var arrived = WireForm.ToSnapshot(Trip(changed, before, []).Wire, [], texts);
+        Assert.Equal(squad.Route, arrived.Squads[0].Route);
+        Assert.Equal([first.Smoke[1]], arrived.Smoke);
+    }
+
+    [Fact]
+    public void A_call_waits_for_its_text()
+    {
+        var texts = new TextTable();
+        var events = new List<WireEvent>();
+        var wire = WireForm.ToWire(Colourful(), texts);
+        WireForm.ToWire(Colourful(), events, texts);
+        var heard = new TextTable();
+        Assert.False(WireForm.HasAllTexts(wire, events, heard));
+        foreach (var (number, text) in texts.Unannounced) heard.Learn(number, text);
+        Assert.True(WireForm.HasAllTexts(wire, events, heard));
+        Assert.Contains(new CallEvent(3, "Stellungswechsel!"), WireForm.ToSnapshot(wire, events, heard).Events);
+    }
+
+    [Fact]
     public void Garbage_is_refused_and_never_crashes_the_reader()
     {
         var (wire, events, _) = Wire(Colourful());
@@ -234,13 +273,15 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Events");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Events");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing");
-        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Trouble");
+        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Route");
         AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");
         AssertFields<ShotEvent>(hint, "SoldierId", "Weapon", "From", "To", "HitSomeone");
+        AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
+        AssertFields<CallEvent>(hint, "SoldierId", "Text");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
@@ -266,6 +307,7 @@ public class SnapshotCodecTests
     [InlineData(typeof(Spirit))]
     [InlineData(typeof(SquadType))]
     [InlineData(typeof(Formation))]
+    [InlineData(typeof(Drill))]
     [InlineData(typeof(ContactKind))]
     public void Enums_count_up_from_zero_without_gaps(Type type)
     {

@@ -42,7 +42,7 @@
     "hearRunning": 25, "hearWalking": 10,
     "shotBearingDegrees": 20, "shotDistanceError": 0.4,
     "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
-    "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1
+    "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3
   },
   "suppression": {
     "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
@@ -52,7 +52,7 @@
   "morale": {
     "start": 70, "comradeWounded": -8, "comradeKilled": -12, "leaderLost": -15, "flanked": -12, "flankedSeconds": 20,
     "alonePerSecond": -0.5, "helplessPerSecond": -0.5, "helplessAfterSeconds": 20, "enemyDown": 5,
-    "recoveryPerSecond": 0.5, "recoveryAfterSeconds": 10, "capPerDead": 5, "lowestCap": 35,
+    "recoveryPerSecond": 0.5, "recoveryAfterSeconds": 10, "rallied": 10, "capPerDead": 5, "lowestCap": 35,
     "wavering": 50, "broken": 25, "hysteresis": 10
   },
   "stamina": { "run": -5, "crawl": -1, "rest": 3, "tired": 30, "tiredDispersion": 1.5 },
@@ -62,16 +62,22 @@
       "Torso": { "Light": 0.25, "Severe": 0.3, "Critical": 0.25, "Dead": 0.2 },
       "Limbs": { "Light": 0.45, "Severe": 0.4, "Critical": 0.12, "Dead": 0.03 }
     },
-    "severeDeathSeconds": [600, 1200], "criticalDeathSeconds": [120, 300], "selfAidSeconds": 25,
+    "severeDeathSeconds": [600, 1200], "criticalDeathSeconds": [120, 300], "selfAidSeconds": 25, "comradeAidSeconds": 20, "medicAidSeconds": 10, "dragSpeed": 1.0,
     "lightSpeed": 0.7, "lightDispersion": 1.3, "severeDispersion": 2.0
   },
   "decisions": {
-    "roleBonus": 30, "runningBonus": 10, "tieMargin": 5, "coverAdvantage": 15,
-    "coverRadius": { "Tight": 5, "Normal": 15, "Free": 25 }, "coverRadiusUnderFire": 8, "boundSeconds": 5,
+    "roleBonus": 30, "directBonus": 60, "runningBonus": 10, "tieMargin": 5, "coverAdvantage": 15,
+    "coverRadius": { "Tight": 5, "Normal": 15, "Free": 25 }, "coverRadiusUnderFire": 8, 
     "scores": {
       "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
-      "Reload": 30, "FollowOrder": 20, "Rest": 20, "Guard": 15
+      "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15
     }
+  },
+  "smoke": { "radius": 7, "growSeconds": 4, "seconds": 60, "throwRange": 32, "grenadesPerMan": 1 },
+  "tactics": {
+    "certainContact": 12, "contactRange": 180, "breakAwayMorale": 40, "stalledSeconds": 45, "seenMetres": 25,
+    "detourShare": { "Tight": 1.0, "Normal": 1.5, "Free": 2.5 },
+    "deputySeconds": 5, "pinnedDeputySeconds": 15, "nextManSeconds": 20, "followingTeamGap": 15
   },
   "terrain": {
     "Grass": { "passable": true, "pathCost": 10, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },

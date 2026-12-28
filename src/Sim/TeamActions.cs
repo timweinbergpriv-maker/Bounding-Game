@@ -1,0 +1,193 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// Something the leader, or the player through him, wants done by one man. The man takes it up
+/// when he can and is rid of it when its action has come to an end.
+/// </summary>
+internal sealed class Duty(ActionKind kind, Func<SoldierAction> begin, bool isDirect = false)
+{
+    public ActionKind Kind { get; } = kind;
+
+    /// <summary>True for an order of the player, which counts for more than one of the leader.</summary>
+    public bool IsDirect { get; } = isDirect;
+
+    /// <summary>The action that fulfils the duty, while it runs.</summary>
+    public SoldierAction? Action { get; set; }
+
+    public SoldierAction Begin() => Action = begin();
+}
+
+/// <summary>Walking to somewhere as one part of a longer action.</summary>
+internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
+{
+    private readonly List<Vector2>? _path = world.Navigation.FindNow(soldier.Position, goal);
+    private int _step;
+
+    public bool IsImpossible => _path is null;
+
+    /// <summary>Moves on and returns true on arrival.</summary>
+    public bool Step(float speed)
+    {
+        soldier.WantedVelocity = Vector2.Zero;
+        if (_path is null) return false;
+        while (_step < _path.Count && Vector2.Distance(soldier.Position, _path[_step]) < 0.4f) _step++;
+        if (_step == _path.Count) return true;
+        var ahead = Vector2.Normalize(_path[_step] - soldier.Position);
+        soldier.WantedVelocity = ahead * speed * world.Navigation.SpeedAt(soldier.Position);
+        soldier.WantedFacing = Formations.Facing(ahead);
+        return false;
+    }
+}
+
+internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowSmoke, "Wirft Rauch")
+{
+    private const float ThrowSeconds = 1.5f;
+
+    private int _ticksLeft = World.Ticks(ThrowSeconds);
+
+    internal override bool IsInterruptible => false;
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        soldier.WantedFacing = Formations.Facing(target - soldier.Position);
+        if (soldier.Stance == Stance.Standing) soldier.Stance = Stance.Kneeling;
+        if (--_ticksLeft > 0) return ActionStatus.Running;
+        soldier.SmokeGrenades--;
+        world.Say(soldier, "Rauch!");
+        world.Smoke.Add(target);
+        return ActionStatus.Done;
+    }
+}
+
+/// <summary>Runs to a man who is down, drags him to safety and stops the bleeding.</summary>
+internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlace)
+    : SoldierAction(ActionKind.Rescue, "Birgt einen Verwundeten")
+{
+    private static readonly WoundValues Rules = Balance.Default.Wounds;
+
+    private const float CrawlShare = 0.6f;
+
+    private Walk? _approach;
+    private Walk? _retreat;
+    private int _treatedTicks;
+
+    internal override void Start(Soldier soldier) => victim.Rescuer = soldier;
+
+    internal override void End(Soldier soldier)
+    {
+        base.End(soldier);
+        victim.Rescuer = null;
+    }
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        if (!victim.Condition.IsAlive) return ActionStatus.Failed;
+        _approach ??= new Walk(world, soldier, victim.Position);
+        if (_approach.IsImpossible) return ActionStatus.Failed;
+        if (_retreat is null)
+        {
+            // Up and running while he can, crawling on when the fire forces him down.
+            var isDown = soldier.Condition.Pressure >= Pressure.Pinned;
+            soldier.Stance = isDown ? Stance.Prone : Stance.Standing;
+            var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[Approach.Fast];
+            if (!_approach.Step(pace) && Vector2.Distance(soldier.Position, victim.Position) > 1) return ActionStatus.Running;
+            _retreat = new Walk(world, soldier, safePlace);
+        }
+
+        if (Vector2.Distance(soldier.Position, safePlace) > 1 && !_retreat.IsImpossible && _treatedTicks == 0)
+        {
+            // Pinned down he stays flat and pulls the man along, which is slow.
+            var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
+            soldier.Stance = isPinned ? Stance.Prone : Stance.Kneeling;
+            if (!_retreat.Step(Rules.DragSpeed * (isPinned ? CrawlShare : 1)))
+            {
+                // The victim is pulled along behind the rescuer.
+                var offset = victim.Position - soldier.Position;
+                var pulled = soldier.Position + Vector2.Normalize(offset + new Vector2(0.001f, 0)) * 0.8f;
+                if (offset.Length() > 0.8f && world.Map.IsPassable(pulled)) victim.Position = pulled;
+                return ActionStatus.Running;
+            }
+        }
+
+        soldier.WantedVelocity = Vector2.Zero;
+        soldier.Stance = soldier.Condition.Pressure > Pressure.Calm ? Stance.Prone : Stance.Kneeling;
+        // The last metre: the wounded man has to end up in the safe place, not his helper.
+        var rest = safePlace - victim.Position;
+        if (_treatedTicks == 0 && rest.Length() > 0.3f && !_retreat.IsImpossible)
+        {
+            victim.Position += rest / rest.Length() * MathF.Min(rest.Length(), Rules.DragSpeed * Simulation.TickSeconds);
+            return ActionStatus.Running;
+        }
+        soldier.WantedFacing = Formations.Facing(victim.Position - soldier.Position + new Vector2(0.001f, 0));
+        var seconds = soldier.Squad.Type == SquadType.Medic ? Rules.MedicAidSeconds : Rules.ComradeAidSeconds;
+        if (++_treatedTicks < World.Ticks(seconds)) return ActionStatus.Running;
+        victim.Condition.StopBleeding();
+        return ActionStatus.Done;
+    }
+}
+
+/// <summary>Takes the machine gun from a man who can no longer use it.</summary>
+internal sealed class TakeWeaponAction(World world, Soldier owner) : SoldierAction(ActionKind.TakeWeapon, "Übernimmt das MG")
+{
+    private const float HandlingSeconds = 3;
+
+    private Walk? _walk;
+    private int _ticksLeft = World.Ticks(HandlingSeconds);
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        if (owner.Weapon.Type != WeaponType.MachineGun) return ActionStatus.Failed;
+        _walk ??= new Walk(world, soldier, owner.Position);
+        if (_walk.IsImpossible) return ActionStatus.Failed;
+        var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
+        soldier.Stance = isPinned ? Stance.Prone : Stance.Kneeling;
+        if (Vector2.Distance(soldier.Position, owner.Position) > 1
+            && !_walk.Step(isPinned ? Balance.Default.Movement.CrawlSpeed : 2)) return ActionStatus.Running;
+        soldier.WantedVelocity = Vector2.Zero;
+        if (--_ticksLeft > 0) return ActionStatus.Running;
+        (soldier.Weapon, owner.Weapon) = (owner.Weapon, soldier.Weapon);
+        world.Say(soldier, "Habe das MG!");
+        return ActionStatus.Done;
+    }
+}
+
+/// <summary>Fires at a place named by the player for a while.</summary>
+internal sealed class SuppressPlaceAction(World world, Soldier shooter, Vector2 target)
+    : SoldierAction(ActionKind.SuppressiveFire, "Hält auf Befehl nieder")
+{
+    private const float Seconds = 20;
+    private const float Spread = 3;
+
+    private readonly int _until = world.Tick + World.Ticks(Seconds);
+    private FireAction? _fire = Create(world, shooter, target);
+    private int _reloadTicks;
+
+    internal override void Start(Soldier soldier) => _fire?.Start(soldier);
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        if (_fire is null || world.Tick >= _until) return ActionStatus.Done;
+        var weapon = soldier.Weapon;
+        if (weapon.Rounds > 0) return _fire.Step(soldier) == ActionStatus.Failed ? ActionStatus.Failed : ActionStatus.Running;
+        if (weapon.SpareMagazines == 0) return ActionStatus.Failed;
+
+        // Changing the magazine is part of the task.
+        soldier.LowerTo(soldier.EyeHeight);
+        if (++_reloadTicks < World.Ticks(weapon.Values.ReloadSeconds)) return ActionStatus.Running;
+        _reloadTicks = 0;
+        weapon.Reload();
+        _fire = Create(world, soldier, target);
+        _fire?.Start(soldier);
+        return ActionStatus.Running;
+    }
+
+    private static FireAction? Create(World world, Soldier shooter, Vector2 target)
+    {
+        var place = new Contact { EnemyId = -1, Kind = ContactKind.Unknown, Position = target, Uncertainty = Spread, Tick = world.Tick };
+        return world.Combat.FiringHeight(shooter, target, 1) is { } height
+            ? new FireAction(world, place, height, ActionKind.SuppressiveFire, "")
+            : null;
+    }
+}

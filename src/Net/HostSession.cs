@@ -118,7 +118,7 @@ public sealed class HostSession : IGameSession, IDisposable
         // Each client is shown the match through the eyes of his own men. This is the one place
         // where the state leaves the host, so nothing a player must not know can get out.
         var snapshot = _simulation.TakeSnapshot(guest.Player);
-        WireForm.ToWire(snapshot, guest.Events);
+        WireForm.ToWire(snapshot, guest.Events, guest.Texts);
         if (!guest.IsNew && snapshot.Tick % _options.TicksPerSnapshot != 0) return;
 
         var wire = WireForm.ToWire(snapshot, guest.Texts);

@@ -16,23 +16,47 @@ internal readonly record struct WireSoldier(
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing);
 
-internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, int Trouble);
+internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WireRoute Route);
+
+/// <summary>The way a squad means to take, as X and Y by turns. Two routes are equal when their points are.</summary>
+internal readonly struct WireRoute(ushort[]? points) : IEquatable<WireRoute>
+{
+    public const int MostPoints = 256;
+
+    public ReadOnlySpan<ushort> Points => points;
+
+    public bool Equals(WireRoute other) => Points.SequenceEqual(other.Points);
+    public override bool Equals(object? other) => other is WireRoute route && Equals(route);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var point in Points) hash.Add(point);
+        return hash.ToHashCode();
+    }
+}
 
 internal readonly record struct WireSuspicion(byte Kind, ushort X, ushort Y, ushort Uncertainty);
+
+internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radius, byte Strength);
 
 internal enum WireEventKind : byte
 {
     Shot,
     Casualty,
+    Call,
 }
 
-/// <summary>Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a casualty.</summary>
+/// <summary>
+/// Soldier is -1 for a shooter out of sight. Detail is the weapon of a shot or the wound of a
+/// casualty, Text the number of what was called.
+/// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
-    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ);
+    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0);
 
 /// <summary>Soldiers and squads are in the order of their numbers.</summary>
-internal sealed record WireSnapshot(int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions);
+internal sealed record WireSnapshot(int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke);
 
 /// <summary>
 /// Texts such as "Geht in Deckung" travel once, after that only their number does. The host
@@ -78,11 +102,12 @@ internal static class WireForm
 
     public const float HeightSteps = 100;
     public const float StaminaSteps = 2;
+    public const float StrengthSteps = 255;
 
     private const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
-    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent)];
+    public static readonly Type[] KnownEvents = [typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent)];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
     {
@@ -92,7 +117,8 @@ internal static class WireForm
         for (var i = 0; i < squads.Length; i++)
         {
             var squad = snapshot.Squads[i];
-            squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, texts.NumberOf(squad.Trouble));
+            squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, (byte)squad.Drill,
+                texts.NumberOf(squad.Trouble), ToWire(squad.Route));
         }
         var suspicions = new WireSuspicion[snapshot.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -100,13 +126,20 @@ internal static class WireForm
             var suspicion = snapshot.Suspicions[i];
             suspicions[i] = new WireSuspicion((byte)suspicion.Kind, Place(suspicion.Position.X), Place(suspicion.Position.Y), Place(suspicion.Uncertainty));
         }
+        var smoke = new WireSmoke[snapshot.Smoke.Length];
+        for (var i = 0; i < smoke.Length; i++)
+        {
+            var cloud = snapshot.Smoke[i];
+            smoke[i] = new WireSmoke(Shot(cloud.Centre.X), Shot(cloud.Centre.Y), Shot(cloud.Centre.Z), Place(cloud.Radius), Small(cloud.Strength * StrengthSteps));
+        }
         // The codec counts on rising numbers. The simulation reports them that way already.
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions);
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke);
     }
 
-    public static void ToWire(Snapshot snapshot, List<WireEvent> events)
+    /// <summary>Adds the events of the snapshot to the list. Texts that are new get their number here.</summary>
+    public static void ToWire(Snapshot snapshot, List<WireEvent> events, TextTable texts)
     {
         foreach (var simEvent in snapshot.Events)
         {
@@ -118,6 +151,9 @@ internal static class WireForm
                     break;
                 case CasualtyEvent casualty:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Casualty, casualty.SoldierId, (byte)casualty.Wound, false, 0, 0, 0, 0, 0, 0));
+                    break;
+                case CallEvent call:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Call, call.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(call.Text)));
                     break;
             }
         }
@@ -132,7 +168,8 @@ internal static class WireForm
         for (var i = 0; i < squads.Length; i++)
         {
             var squad = wire.Squads[i];
-            squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation), texts.TextOf(squad.Trouble));
+            squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation),
+                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToRoute(squad.Route));
         }
         var suspicions = new Suspicion[wire.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -141,12 +178,20 @@ internal static class WireForm
             suspicions[i] = new Suspicion(Known<ContactKind>(suspicion.Kind),
                 new Vector2(suspicion.X, suspicion.Y) / PlaceSteps, suspicion.Uncertainty / PlaceSteps);
         }
-        return new Snapshot(wire.Tick, soldiers, squads, suspicions, [.. events.Select(ToEvent)]);
+        var smoke = new SmokeState[wire.Smoke.Length];
+        for (var i = 0; i < smoke.Length; i++)
+        {
+            var cloud = wire.Smoke[i];
+            smoke[i] = new SmokeState(new Vector3(cloud.X, cloud.Y, cloud.Z) / ShotSteps, cloud.Radius / PlaceSteps, cloud.Strength / StrengthSteps);
+        }
+        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, [.. events.Select(simEvent => ToEvent(simEvent, texts))]);
     }
 
-    /// <summary>True when every text of the snapshot has arrived.</summary>
-    public static bool HasAllTexts(WireSnapshot wire, TextTable texts)
+    /// <summary>True when every text of the snapshot and of its events has arrived.</summary>
+    public static bool HasAllTexts(WireSnapshot wire, IEnumerable<WireEvent> events, TextTable texts)
     {
+        foreach (var simEvent in events)
+            if (!texts.Knows(simEvent.Text)) return false;
         foreach (var soldier in wire.Soldiers)
             if (!texts.Knows(soldier.Doing)) return false;
         foreach (var squad in wire.Squads)
@@ -184,11 +229,26 @@ internal static class WireForm
             Known<Wound>(soldier.Wound), details);
     }
 
-    private static SimEvent ToEvent(WireEvent wire) => wire.Kind switch
+    private static WireRoute ToWire(Vector2[] route)
+    {
+        var points = new ushort[2 * Math.Min(route.Length, WireRoute.MostPoints)];
+        for (var i = 0; i < points.Length; i += 2) (points[i], points[i + 1]) = (Place(route[i / 2].X), Place(route[i / 2].Y));
+        return new WireRoute(points);
+    }
+
+    private static Vector2[] ToRoute(WireRoute wire)
+    {
+        var route = new Vector2[wire.Points.Length / 2];
+        for (var i = 0; i < route.Length; i++) route[i] = new Vector2(wire.Points[2 * i], wire.Points[2 * i + 1]) / PlaceSteps;
+        return route;
+    }
+
+    private static SimEvent ToEvent(WireEvent wire, TextTable texts) => wire.Kind switch
     {
         WireEventKind.Shot => new ShotEvent(wire.Soldier, Known<WeaponType>(wire.Detail),
             new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Hit),
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
+        WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
 
