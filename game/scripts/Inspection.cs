@@ -15,7 +15,8 @@ namespace Bounding.Game;
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
-/// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--then=40" lets the match go on
+/// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
+/// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,double:800:400,move:10:10" plays keys and the mouse,
@@ -110,12 +111,19 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }).CallDeferred();
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+        if (wishes.ContainsKey("--near"))
+        {
+            var home = session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position;
+            for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
+        }
         var there = new SimVector(ordered[0], ordered[1]);
         session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
             : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
             : new MoveCommand([.. army.Selected], new Order(there)));
         var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
         for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        if (view[0] == "works" && session.Current.Works is [_, ..] works)
+            camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
     }
 
     private IEnumerable<T> Wished<T>(string wish) where T : struct, Enum =>
