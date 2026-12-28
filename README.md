@@ -32,6 +32,30 @@ niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn
 | P | Anhalten, Befehle bleiben möglich |
 | Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
 
+## Mehrspieler ausprobieren
+
+Zwei Programme spielen gegeneinander, auch auf demselben Rechner. Eines ist der Host und rechnet die
+Partie, das andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen. Eine Lobby
+gibt es noch nicht, deshalb entscheiden Startparameter:
+
+| Startparameter | Wirkung |
+| --- | --- |
+| `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Im Heimnetz steht hier seine Adresse, etwa `--join=192.168.1.20`. |
+| `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
+| `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
+| `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
+| `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+
+Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ (englisch „Customize Run
+Instances“), „Mehrere Instanzen aktivieren“ ankreuzen, Anzahl 2, und als Startargumente der ersten
+Instanz `--host`, der zweiten `--join=127.0.0.1` eintragen. F5 startet dann beide Fenster. Für das
+Einzelspiel das Kreuz wieder entfernen.
+
+Im Netzgefecht hält weder P noch das Menü die Partie an, und der Mitspieler startet mit Blick nach
+Osten: zweimal E dreht die Kamera zum Gegner. Oben rechts stehen Laufzeit zum anderen Rechner und
+Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
+
 ## Anzeige
 
 | Zeichen | Bedeutung |
@@ -54,7 +78,12 @@ Hilfe braucht.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Karte am Ziel.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
+- `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
+  Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
+  (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
+- `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
+  Bekommt der Snapshot in `src/Sim/Snapshot.cs` ein neues Feld, schlägt hier ein Test fehl und nennt die Stellen, die es noch brauchen.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
-der Mehrspieler braucht später nur eine weitere `IGameSession`.
+der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
