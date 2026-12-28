@@ -90,6 +90,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
+            view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
+            if (now.Details is { Action: ActionKind.Dig }) view.StacksSandbags = IsBySandbags(now.Position);
             view.Show(place, facing, shown, isOnWall ? 0.95f : earthworks.OffsetAt(place), (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
@@ -100,6 +102,16 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
         ShowSuspicions();
+    }
+
+    /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
+    public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+
+    /// <summary>The piece of work closest to him is a wall of sandbags that is not finished yet.</summary>
+    private bool IsBySandbags(SimVector position)
+    {
+        var works = session.Current.Works.Where(work => work.Progress < 1).ToArray();
+        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind == WorkKind.Sandbags;
     }
 
     private void Gather(float seconds)
