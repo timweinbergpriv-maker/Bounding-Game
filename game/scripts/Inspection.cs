@@ -13,9 +13,9 @@ namespace Bounding.Game;
 /// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
-/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke or blast instead of fight the match goes on until there is one.
+/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast or indoors instead of fight the match goes on until there is one.
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
-/// "--burst" shows a hand grenade going off at four moments side by side.
+/// "--burst" shows a hand grenade going off at four moments side by side; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
@@ -112,6 +112,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
+        if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
         if (wishes.ContainsKey("--burst"))
         {
             float[] ages = [0.03f, 0.25f, 0.8f, 2.2f];
@@ -238,12 +239,16 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
-        if (isMeant is null && kind is not ("smoke" or "blast")) return null;
+        if (isMeant is null && kind is not ("smoke" or "blast" or "indoors")) return null;
         for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
             if (kind == "blast")
             {
                 if (session.Current.Events.OfType<BlastEvent>().FirstOrDefault() is { } blast) return new SimVector(blast.Position.X, blast.Position.Z);
+            }
+            else if (kind == "indoors")
+            {
+                if (session.Current.Soldiers.FirstOrDefault(man => session.Map.Buildings.Any(house => house.Contains(man.Position))) is { } guest) return guest.Position;
             }
             else if (isMeant is null)
             {

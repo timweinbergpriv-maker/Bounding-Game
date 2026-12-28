@@ -50,6 +50,7 @@ public partial class HouseModel(
     private MeshSketch _wood = null!;
     private MeshInstance3D? _cutFace;
     private bool _isOpen;
+    private Tween? _fading;
     private readonly FastNoiseLite _hits = new() { Seed = seed, Frequency = 0.17f, FractalOctaves = 3 };
 
     /// <summary>An opening in a wall, measured from its lower left corner.</summary>
@@ -72,10 +73,24 @@ public partial class HouseModel(
         get => _isOpen;
         set
         {
+            var wasOpen = _isOpen;
             _isOpen = value && layout is not null;
-            _top.Visible = !_isOpen;
             if (_cutFace is not null) _cutFace.Visible = _isOpen;
+            if (IsInsideTree() && wasOpen != _isOpen) FadeTop();
+            else _top.Visible = !_isOpen;
         }
+    }
+
+    /// <summary>Lets the roof and the upper walls vanish or come back within a moment.</summary>
+    private void FadeTop()
+    {
+        const float seconds = 0.35f;
+        _fading?.Kill();
+        _fading = CreateTween().SetParallel();
+        _top.Visible = true;
+        foreach (var node in _top.FindChildren("*", nameof(GeometryInstance3D), owned: false))
+            _fading.TweenProperty(node, "transparency", _isOpen ? 1 : 0, seconds);
+        _fading.Chain().TweenCallback(Callable.From(() => _top.Visible = !_isOpen));
     }
 
     public override void _Ready()
@@ -96,8 +111,9 @@ public partial class HouseModel(
         if (layout is not null)
         {
             // Bare brick where the wall is cut.
-            _cutFace = new MeshInstance3D { Mesh = _cut.Build(WorldMaterials.Plaster(1.6f, seed)), Visible = false };
+            _cutFace = new MeshInstance3D { Mesh = _cut.Build(WorldMaterials.Surface(0.5f, 0.5f)), Visible = false };
             AddChild(_cutFace);
+            HouseInterior.Furnish(this, length, span, layout, CutHeight, plaster, seed);
         }
         IsOpen = _isOpen;
     }
@@ -179,7 +195,8 @@ public partial class HouseModel(
     {
         var place = new Transform3D(new Basis(Vector3.Up, yaw), corner);
         _lowWalls.Place = _lowWood.Place = _topWalls.Place = _topWood.Place = _cut.Place = place;
-        _lowWalls.Paint = _topWalls.Paint = _cut.Paint = plaster;
+        _lowWalls.Paint = _topWalls.Paint = plaster;
+        _cut.Paint = HouseInterior.Brick;
 
         var columns = new SortedSet<float> { 0, width };
         var rows = new SortedSet<float> { -Foundation, wallHeight };
@@ -222,7 +239,8 @@ public partial class HouseModel(
             part.Quad(new(o.Right, high, 0), new(o.Right, low, 0), new(o.Right, low, back), new(o.Right, high, back));
         }
         _topWalls.Quad(new(o.Left, o.Top, 0), new(o.Right, o.Top, 0), new(o.Right, o.Top, back), new(o.Left, o.Top, back));
-        _lowWalls.Quad(new(o.Left, o.Bottom, back), new(o.Right, o.Bottom, back), new(o.Right, o.Bottom, 0), new(o.Left, o.Bottom, 0));
+        // The sill of a window upstairs goes with the top.
+        (o.Bottom < CutHeight ? _lowWalls : _topWalls).Quad(new(o.Left, o.Bottom, back), new(o.Right, o.Bottom, back), new(o.Right, o.Bottom, 0), new(o.Left, o.Bottom, 0));
 
         var middle = o.Left + o.Width / 2;
         // Frames, shutters and the door go with the top. Only the step in front of the door stays.
