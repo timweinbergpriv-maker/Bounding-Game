@@ -44,6 +44,13 @@ public static class Shouts
         ["Feuer! Schanzen einstellen!"] = "schanzen_einstellen",
         ["Feuerschutz steht!"] = "feuerschutz_steht",
         ["Feuer einstellen!"] = "feuer_einstellen",
+        ["Drohne ist unten!"] = "drohne_ist_unten",
+        ["Drohne, Deckung!"] = "drohne_deckung",
+        ["Drohne über uns!"] = "drohne_ueber_uns",
+        ["Angriffsdrohne im Anflug!"] = "angriffsdrohne_im_anflug",
+        ["Keine Raketen mehr!"] = "keine_raketen_mehr",
+        ["Keine Granaten mehr!"] = "keine_granaten_mehr",
+        ["Da sind eigene Leute!"] = "eigene_leute",
     };
 
     private static readonly Dictionary<(int Speaker, string Text), Sound> Known = [];

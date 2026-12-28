@@ -490,6 +490,21 @@ def build_trucks():
     save_loop("truck_tyres", loop(high(tyres, 70), 2), -20)
 
 
+def hum(name, start, end, speed=1):
+    """A drone in flight, always equally loud: its distance is up to the game."""
+    sound = load(name)[samples(start):samples(end), 1]
+    sound = high(pitch(sound, speed), 130, 3)
+    blocks = np.sqrt((sound[:len(sound) // samples(0.25) * samples(0.25)].reshape(-1, samples(0.25)) ** 2).mean(axis=1))
+    sound = sound / np.interp(np.arange(len(sound)), (np.arange(len(blocks)) + 0.5) * samples(0.25), blocks)
+    return np.repeat(sound[:, None], 2, axis=1)
+
+
+def build_drones():
+    """A camera drone that hovers, and a small racing drone, slowed down to the size that carries a charge."""
+    save_loop("drone_scout", loop(hum("freesound/332036.ogg", 8.5, 19.5), 1.5), -17)
+    save_loop("drone_strike", loop(hum("freesound/677833.ogg", 22, 38, 0.6), 2), -17)
+
+
 def build_menu():
     save("menu_move", [high(mono(cut("opengameart/singlebullet1.wav", 0.13, 0.12)), 300)], -26)
     save("menu_press", [high(mono(cut("opengameart/clipload2.wav", 0.07, 0.12, search=0.02)), 150)], -22)
@@ -506,6 +521,7 @@ GROUPS = {
     "digging": build_digging,
     "surroundings": build_surroundings,
     "trucks": build_trucks,
+    "drones": build_drones,
     "menu": build_menu,
 }
 
