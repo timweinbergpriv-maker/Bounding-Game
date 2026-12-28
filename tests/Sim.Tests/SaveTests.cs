@@ -97,9 +97,32 @@ public class SaveTests
                 }
             }
         });
+        // Getting away from a hand grenade takes two or three seconds, so no save above is sure to catch it.
+        var (thrown, close) = GrenadeBetweenThem();
+        foreach (var soldier in close.Soldiers) if (soldier.Action is { } action) kinds[action.GetType().Name] = true;
+        var reloaded = Load(Save(thrown));
+        for (var tick = 0; tick < 60; tick++)
+        {
+            Run(thrown, 1);
+            Run(reloaded, 1);
+            Assert.True(Describe(thrown.Current) == Describe(reloaded.Current), $"Grenade: different {tick + 1} ticks after the save.");
+        }
+
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
         Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    /// <summary>A grenade that falls short among the own men, stopped at the tick at which one of them jumps away from it.</summary>
+    private static (LocalSession Session, Simulation Simulation) GrenadeBetweenThem()
+    {
+        var simulation = new Simulation(new GameMap(120, 40), 5);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 20), 0);
+        var session = new LocalSession(simulation, 0);
+        session.Send(new ActCommand([squad.Id], Deed.Grenade, squad.Members[^1].Position + new Vector2(2, 0)));
+        for (var tick = 0; tick < 600 && !simulation.Soldiers.Any(soldier => soldier.Action is DodgeAction); tick++) Run(session, 1);
+        Assert.Contains(simulation.Soldiers, soldier => soldier.Action is DodgeAction);
+        return (session, simulation);
     }
 
     [Fact]
