@@ -56,6 +56,9 @@ public enum News : byte
     TruckLost,
     TruckTaken,
 
+    /// <summary>One of the own lorries has been shot to pieces with its load.</summary>
+    TruckWrecked,
+
     /// <summary>An explosion has damaged a building of the player. It serves again once engineers have mended it.</summary>
     StructureHit,
     StructureLost,
@@ -90,9 +93,9 @@ public readonly record struct StructureState(
 
 /// <summary>
 /// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is
-/// at it. A player sees those of the enemy only near his own men.
+/// at it. A player sees those of the enemy only near his own men. A wreck stays where it burnt out.
 /// </summary>
-public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld);
+public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld, bool IsWreck = false);
 
 /// <summary>
 /// A stretcher that stands or lies in the field, or is on its way. PatientId is the man on it, or -1. Folded ones

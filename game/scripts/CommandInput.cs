@@ -84,7 +84,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
-        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], ConductsOfSelected(), planning.Send);
+        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], ConductsOfSelected(), army.HasHeavyWeapon, planning.Send);
     }
 
     public override void _UnhandledInput(InputEvent input)

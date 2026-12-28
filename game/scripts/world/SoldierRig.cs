@@ -61,7 +61,12 @@ public partial class SoldierRig : Node3D
     }
 
     /// <summary>Adds something to his gear, placed relative to the chest.</summary>
-    public void Wear(Mesh gear) => _back.AddChild(new MeshInstance3D { Mesh = gear });
+    public MeshInstance3D Wear(Mesh gear)
+    {
+        var worn = new MeshInstance3D { Mesh = gear };
+        _back.AddChild(worn);
+        return worn;
+    }
 
     /// <summary>Where the bullets leave the weapon, in the world.</summary>
     public Vector3 Muzzle => _weapon.GlobalTransform * _model3D.Muzzle;

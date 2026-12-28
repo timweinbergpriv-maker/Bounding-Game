@@ -86,6 +86,10 @@ internal static class Reporter
                 var length = Vector3.Distance(shot.From, shot.To);
                 var from = Vector3.Lerp(shot.To, shot.From, MathF.Min(1, VisibleFlight / length));
                 return shot with { SoldierId = -1, From = from };
+            // Its tail shines, so everybody sees the last of its flight.
+            case RocketEvent rocket when world.Soldiers[rocket.SoldierId].Squad.Player != player && !seen.Contains(rocket.SoldierId):
+                var share = MathF.Min(1, VisibleFlight / Vector3.Distance(rocket.From, rocket.To));
+                return rocket with { SoldierId = -1, From = Vector3.Lerp(rocket.To, rocket.From, share), Seconds = rocket.Seconds * share };
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
                 return null;
             // A grenade is seen coming by those it is meant for, and by whoever watches the thrower.

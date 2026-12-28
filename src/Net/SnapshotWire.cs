@@ -82,6 +82,7 @@ internal enum WireEventKind : byte
     News,
     Grenade,
     Blast,
+    Rocket,
 }
 
 /// <summary>
@@ -155,7 +156,7 @@ internal static class WireForm
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
     public static readonly Type[] KnownEvents = [
-        typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent),
+        typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent), typeof(RocketEvent),
     ];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
@@ -254,6 +255,10 @@ internal static class WireForm
                 case GrenadeEvent grenade:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Grenade, grenade.SoldierId, Small(grenade.Seconds * FlightSteps), false,
                         Shot(grenade.From.X), Shot(grenade.From.Y), Shot(grenade.From.Z), Shot(grenade.To.X), Shot(grenade.To.Y), Shot(grenade.To.Z)));
+                    break;
+                case RocketEvent rocket:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Rocket, rocket.SoldierId, Small(rocket.Seconds * FlightSteps), false,
+                        Shot(rocket.From.X), Shot(rocket.From.Y), Shot(rocket.From.Z), Shot(rocket.To.X), Shot(rocket.To.Y), Shot(rocket.To.Z)));
                     break;
                 case BlastEvent blast:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
@@ -407,6 +412,8 @@ internal static class WireForm
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
         WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? "", wire.ToSquad == 0 ? null : wire.ToSquad - 1),
         WireEventKind.Grenade => new GrenadeEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
+            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
+        WireEventKind.Rocket => new RocketEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),

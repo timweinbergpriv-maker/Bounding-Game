@@ -29,7 +29,7 @@ public static class OperationText
         SquadType.MachineGun => "Hält den Gegner nieder, während andere vorrücken.",
         SquadType.Engineer => "Bauen Gebäude und Stellungen und reparieren sie.",
         SquadType.Medic => "Holen Verwundete und versorgen sie.",
-        SquadType.AntiTank => "Schießt mit Raketen auf Häuser und Stellungen, in denen sich der Gegner festgesetzt hat.",
+        SquadType.AntiTank => "Schießt Raketen auf Gegner in Häusern und hinter Deckung und auf Lastwagen.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",
         _ => "",
@@ -72,6 +72,7 @@ public static class OperationText
             News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
             News.TruckLost => "Der Gegner hat einen deiner Lastwagen erbeutet.",
             News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
+            News.TruckWrecked => "Einer deiner Lastwagen ist zerstört. Seine Ladung ist verloren.",
             News.StructureHit when structure == StructureKind.Base => "Dein Hauptstützpunkt ist getroffen. Vorräte sind verbrannt, Pioniere müssen ihn reparieren.",
             News.StructureHit => $"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen {(structure == StructureKind.AidStation ? "es" : "sie")} reparieren.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
@@ -82,7 +83,7 @@ public static class OperationText
     }
 
     /// <summary>Bad news stand out.</summary>
-    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.StructureHit or News.StructureLost or News.BaseAttacked;
+    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

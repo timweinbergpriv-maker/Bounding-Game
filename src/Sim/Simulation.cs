@@ -93,6 +93,7 @@ public sealed class Simulation
         _world.Perception.Update();
         _world.Smoke.Update();
         _world.Grenades.Update();
+        _world.Rockets.Update();
         _world.Works.Update();
         _world.Destruction.Update();
         _world.Detours.Update();
@@ -300,6 +301,9 @@ public sealed class Simulation
                 break;
             case Deed.DroneStrike:
                 _world.Drones.TeamOf(squad)?.StrikeAt(target);
+                break;
+            case Deed.Bombard:
+                squad.Tactics.Bombard(target);
                 break;
         }
     }
