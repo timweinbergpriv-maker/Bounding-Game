@@ -4,7 +4,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Small map with the signs of the squads, the men, the known enemies and what the large picture shows.</summary>
+/// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
 public partial class MiniMap(IGameSession session, ArmyView army, BattleViews views) : Control
 {
     private const float SignHeight = 11;
@@ -29,9 +29,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, BattleViews vi
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
 
-        foreach (var man in session.Current.Soldiers.Where(man => man.Wound < Wound.Critical))
-            DrawCircle(Place(man.Position), 1.2f, man.Player == session.Player ? TacticalSign.Own : TacticalSign.Enemy);
-        var signs = Situation.Of(session, army);
+        var signs = Situation.Of(session, army, joinsSuspicions: true);
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
             DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
         // Selected squads come last, so that they lie on top.
@@ -68,6 +66,8 @@ public partial class MiniMap(IGameSession session, ArmyView army, BattleViews vi
         Terrain.Building => 0.75f,
         Terrain.Road or Terrain.LowWall => 0.4f,
         Terrain.Hedge or Terrain.Tree => 0.3f,
+        Terrain.Water => 0.22f,
+        Terrain.Shallows => 0.14f,
         Terrain.Field => 0.1f,
         _ => 0,
     };

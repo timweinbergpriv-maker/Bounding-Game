@@ -21,7 +21,6 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     /// <summary>The waiting orders as they are shown on the ground, for the map.</summary>
     public IReadOnlyList<SimVector[]> Lines { get; private set; } = [];
-    public IReadOnlyList<(SimVector Place, float Facing)> Places { get; private set; } = [];
     public IReadOnlyList<(string Text, SimVector Place)> Signs { get; private set; } = [];
 
     /// <summary>What stands still together with the match, such as sounds and bullets in flight.</summary>
@@ -90,9 +89,8 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
             plans.AddRange(PlansOf(command));
         }
         Lines = [.. plans.Where(plan => plan.Target is not null).Select(plan => new[] { plan.From, plan.Target!.Value })];
-        Places = [.. plans.SelectMany(plan => plan.Places.Select(place => (place, plan.Facing)))];
         _lines.Show(Lines);
-        _places.Show(Places);
+        _places.Show(plans.SelectMany(plan => plan.Places.Select(place => (place, plan.Facing))));
 
         // Squads that do the same at the same place share one label, and labels at one place stand above each other.
         var signs = plans.GroupBy(plan => (plan.Command, Place: plan.Target ?? plan.From))

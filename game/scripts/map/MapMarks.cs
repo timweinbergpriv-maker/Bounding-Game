@@ -6,21 +6,22 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>Everything on the map that is not land: grid, smoke, men, shots, ways, orders and the signs of the squads.</summary>
+/// <summary>Everything on the map that is not land: grid, smoke, shots, ways, orders and one sign for every squad. Single men are not shown.</summary>
 public partial class MapMarks(IGameSession session, ArmyView army) : Control
 {
-    private const int GridMetres = 50;
     private const float SquadHeight = 24;
-    private const float ManHeight = 20;
 
-    /// <summary>From so many pixels for one metre there is room for a sign for every man.</summary>
-    private const float ScaleForMen = 9;
+    /// <summary>From so many pixels for one metre there is room to write what every squad is doing.</summary>
+    private const float ScaleForNotes = 8;
 
     private readonly SignStack _stack = new();
     private readonly MapShots _shots = new();
     private Transform2D _view = Transform2D.Identity;
     private float _scale = 1;
     private float _seconds;
+
+    /// <summary>The larger the land, the larger the squares.</summary>
+    private int GridMetres => session.Map.Width > 300 ? 100 : 50;
 
     /// <summary>The orders that wait while the match is held.</summary>
     public Planning? Planning { get; set; }
@@ -30,8 +31,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
 
     /// <summary>Where the men of the order that is being given will stand and look.</summary>
     public IReadOnlyList<(SimVector Place, float Facing)> Preview { get; set; } = [];
-
-    private bool HasSignsForMen => _scale >= ScaleForMen;
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
@@ -72,9 +71,8 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         DrawWays();
         DrawOrders();
         _shots.Draw(this, _view, 1.8f);
-        DrawMen();
 
-        var signs = Situation.Of(session, army);
+        var signs = Situation.Of(session, army, joinsSuspicions: true);
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
         {
             var (middle, radius) = (OnScreen(sign.Place), Mathf.Max(4, sign.Uncertainty * _scale));
@@ -84,7 +82,7 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
                 DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(MapTroops.Enemy, 0.8f), 1.3f, true);
         }
         _stack.Draw(this, signs.Select(sign => (sign, OnScreen(sign.Place))), army.Selected, SquadHeight, isOnPaper: true, _seconds,
-            HasSignsForMen ? session.Current.Soldiers.Where(man => man.Wound < Wound.Critical).Select(RoomOf) : null, hasAllNotes: HasSignsForMen);
+            hasAllNotes: _scale >= ScaleForNotes);
         DrawScale();
     }
 
@@ -129,15 +127,13 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
     private void DrawWays()
     {
         foreach (var squad in session.Current.Squads)
-            Dashes([.. squad.Route.Select(OnScreen)], new Color(MenuStyle.Ink, 0.75f));
+            if (squad.Drill == Drill.Flank) Dashes([.. (squad.Plan?.Way ?? []).Select(OnScreen)], new Color(MenuStyle.Ink, 0.75f));
         var moving = session.Current.Soldiers.Where(man => man.Details is not null && man.Wound < Wound.Critical && army.Selected.Contains(man.SquadId)).ToLookup(man => man.SquadId);
         foreach (var men in moving)
         {
             var from = men.Aggregate(Vector2.Zero, (sum, man) => sum + OnScreen(army.PlaceOf(man))) / men.Count();
             var to = men.Aggregate(Vector2.Zero, (sum, man) => sum + OnScreen(man.Details!.Destination)) / men.Count();
             if (from.DistanceTo(to) > 4 * _scale) Arrow(from, to, new Color(MenuStyle.Ink, 0.85f));
-            foreach (var man in men)
-                if (SimVector.Distance(man.Position, man.Details!.Destination) > 0.8f) DrawCircle(OnScreen(man.Details.Destination), 1.8f, MenuStyle.Ink, true, -1, true);
         }
     }
 
@@ -146,7 +142,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         if (Planning is { } planning)
         {
             foreach (var line in planning.Lines) Dashes([.. line.Select(OnScreen)], MenuStyle.Ink);
-            foreach (var (place, facing) in planning.Places) Post(place, facing);
             var written = new List<Vector2>();
             foreach (var (text, target) in planning.Signs)
             {
@@ -173,40 +168,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         }
     }
 
-    private void DrawMen()
-    {
-        var types = session.Current.Squads.ToDictionary(squad => squad.Id, squad => squad.Type);
-        var picture = GetViewportRect().Grow(100);
-        foreach (var man in session.Current.Soldiers.OrderByDescending(man => man.Wound))
-        {
-            var isOwn = man.Player == session.Player;
-            var place = OnScreen(army.PlaceOf(man));
-            if (!picture.HasPoint(place)) continue;
-            var color = isOwn ? MenuStyle.Ink : MapTroops.Enemy;
-            if (man.Wound >= Wound.Critical)
-            {
-                // A standing cross needs help, a lying one no longer does.
-                var isDead = man.Wound == Wound.Dead || !isOwn;
-                var arm = Mathf.Max(3.5f, 0.45f * _scale);
-                var (a, b) = isDead ? (new Vector2(arm, arm), new Vector2(arm, -arm)) : (new Vector2(arm * 1.3f, 0), new Vector2(0, arm * 1.3f));
-                var faint = isDead ? new Color(color, 0.5f) : MapTroops.Enemy;
-                DrawLine(place - a, place + a, faint, isDead ? 1.5f : 2.6f, true);
-                DrawLine(place - b, place + b, faint, isDead ? 1.5f : 2.6f, true);
-                continue;
-            }
-            var forward = _view.BasisXform(Vector2.FromAngle(man.Facing)).Normalized();
-            if (HasSignsForMen)
-            {
-                DrawLine(place, place + forward * ManHeight * 0.95f, color, 1.8f, true);
-                TacticalSign.OfMan(man, types[man.SquadId], isOwn).Draw(this, place, ManHeight);
-                continue;
-            }
-            DrawLine(place, place + forward * 7, color, 1.3f, true);
-            DrawCircle(place, 3.4f, MenuStyle.Ink, true, -1, true);
-            DrawCircle(place, 2.3f, isOwn ? TacticalSign.Own : TacticalSign.Enemy, true, -1, true);
-        }
-    }
-
     /// <summary>Dark on the paper, light on the table beside it.</summary>
     private Color Written(Vector2 place)
     {
@@ -214,8 +175,6 @@ public partial class MapMarks(IGameSession session, ArmyView army) : Control
         var isOnPaper = land.X >= 0 && land.Y >= 0 && land.X <= session.Map.Width && land.Y <= session.Map.Depth;
         return isOnPaper ? new Color(MenuStyle.Ink, 0.7f) : MenuStyle.FaintLight;
     }
-
-    private Rect2 RoomOf(SoldierState man) => new(OnScreen(army.PlaceOf(man)) - Vector2.One * ManHeight / 2, Vector2.One * ManHeight);
 
     /// <summary>A bar that tells the scale, and an arrow to the north.</summary>
     private void DrawScale()

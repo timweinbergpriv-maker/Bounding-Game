@@ -18,6 +18,18 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     private float _distance = 60;
     private float _wantedDistance = 60;
 
+    /// <summary>Where the camera looks, to save it with a match.</summary>
+    public CameraPlace Looks
+    {
+        get => new(_focus.X, _focus.Z, _wantedYaw, _wantedDistance);
+        set
+        {
+            _focus = new Vector3(value.X, 0, value.Z).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
+            _yaw = _wantedYaw = value.Yaw;
+            _distance = _wantedDistance = Mathf.Clamp(value.Distance, MinDistance, MaxDistance);
+        }
+    }
+
     public override void _Ready()
     {
         AddChild(_camera);

@@ -5,7 +5,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// Draws the signs of squads and suspected enemies on the screen, each right above its place.
+/// Draws the signs of squads and suspected enemies on the screen, each at its place.
 /// Where they would cover each other, one moves aside; a thin line then leads to its place.
 /// </summary>
 public sealed class SignStack
@@ -25,12 +25,12 @@ public sealed class SignStack
         return null;
     }
 
-    /// <summary>The obstacles are places that the signs leave free if they can.</summary>
+    /// <summary>On paper a sign lies on its place, on the battlefield it stands above it.</summary>
     public void Draw(CanvasItem canvas, IEnumerable<(PlacedSign Sign, Vector2 Foot)> signs, IReadOnlyCollection<int> selected, float height,
-        bool isOnPaper, float seconds, IEnumerable<Rect2>? obstacles = null, bool hasAllNotes = true)
+        bool isOnPaper, float seconds, bool hasAllNotes = true)
     {
         _own.Clear();
-        var taken = new List<Rect2>(obstacles ?? []);
+        var taken = new List<Rect2>();
         // Places beside the camera lie so far outside that they could not even be drawn.
         var picture = canvas.GetViewportRect().Grow(100);
         // Own signs come first and keep their place, enemies make room.
@@ -39,21 +39,26 @@ public sealed class SignStack
             // Someone who is only suspected is a single man and gets a smaller sign.
             var size = placed.SquadId is null ? height * 0.72f : height;
             var bounds = placed.Sign.Bounds(size);
-            var usual = foot + Vector2.Up * bounds.End.Y;
+            // The name beside the sign shall stay readable too.
+            var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: NoteSize).X : 0);
+            var usual = isOnPaper ? foot : foot + Vector2.Up * bounds.End.Y;
             var known = placed.SquadId is { } squad && _shifts.TryGetValue(squad, out var last) ? last : ((Vector2 Wanted, Vector2 Now)?)null;
-            var wanted = FreePlace(new Rect2(usual + bounds.Position, bounds.Size), taken, known?.Wanted);
-            taken.Add(new Rect2(usual + bounds.Position + wanted, bounds.Size));
+            var wanted = FreePlace(new Rect2(usual + bounds.Position, room), taken, known?.Wanted);
+            taken.Add(new Rect2(usual + bounds.Position + wanted, room));
 
             var shift = known is { } before ? before.Now.Lerp(wanted, 1 - Mathf.Exp(-10 * seconds)) : wanted;
             if (placed.SquadId is { } moving) _shifts[moving] = (wanted, shift);
             var middle = usual + shift;
             var line = new Color(isOnPaper ? MenuStyle.Ink : MenuStyle.Light, 0.8f);
-            if (shift.Length() > 4) canvas.DrawLine(foot, middle, line, 1.2f, true);
-            canvas.DrawCircle(foot, 1.8f, line, true, -1, true);
+            if (shift.Length() > 4 || !isOnPaper)
+            {
+                canvas.DrawLine(foot, middle, line, 1.2f, true);
+                canvas.DrawCircle(foot, 1.8f, line, true, -1, true);
+            }
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
             placed.Sign.Draw(canvas, middle, size, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
             if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(3)));
-            if (hasAllNotes || isSelected) DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -size / 2), isOnPaper);
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -size / 2), isOnPaper, hasAllNotes || isSelected);
         }
     }
 
@@ -61,7 +66,7 @@ public sealed class SignStack
     private static Vector2 FreePlace(Rect2 area, List<Rect2> taken, Vector2? last)
     {
         const int reach = 5;
-        var step = area.Size / 2 + Vector2.One * Gap;
+        var step = new Vector2(area.Size.Y, area.Size.Y / 2) + Vector2.One * Gap;
         var best = Vector2.Inf;
         for (var y = -reach; y <= reach; y++)
         {
@@ -81,18 +86,27 @@ public sealed class SignStack
         }
     }
 
-    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, bool isOnPaper)
+    /// <summary>The name and, below, trouble and what the squad is doing.</summary>
+    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, bool isOnPaper, bool isWhole)
     {
-        if (placed.Note.Length == 0) return;
-        var lines = placed.Note.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
+        var place = corner + new Vector2(0, 11);
+        Write(placed.Name, false);
+        if (!isWhole || placed.Note.Length == 0) return;
+        var isTrouble = placed.IsTrouble;
+        foreach (var line in placed.Note.Split('\n'))
         {
-            var isAlarm = placed.IsTrouble && i == 0;
+            Write(line, isTrouble);
+            isTrouble = false;
+        }
+
+        void Write(string text, bool isAlarm)
+        {
+            if (text.Length == 0) return;
             var color = isOnPaper ? isAlarm ? MapTroops.Enemy : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
             var edge = isOnPaper ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
-            var place = corner + new Vector2(0, 11 + i * 16);
-            canvas.DrawStringOutline(MenuStyle.Bold, place, lines[i], fontSize: NoteSize, size: 5, modulate: edge);
-            canvas.DrawString(MenuStyle.Bold, place, lines[i], fontSize: NoteSize, modulate: color);
+            canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: NoteSize, size: 5, modulate: edge);
+            canvas.DrawString(MenuStyle.Bold, place, text, fontSize: NoteSize, modulate: color);
+            place += Vector2.Down * 16;
         }
     }
 }

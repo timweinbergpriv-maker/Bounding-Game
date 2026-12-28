@@ -37,7 +37,26 @@ MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp 
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | Leertaste oder P | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
+| M | Funk stumm schalten. Mitlesen geht unten links trotzdem, ein Klick auf eine Meldung wählt den Trupp aus |
+| Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Titelbildschirm |
+
+## Spielstände
+
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
+angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
+`%APPDATA%\Godot\app_userdata\Bounding\saves`.
+
+Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
+
+## Karten erzeugen
+
+„Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
+wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
+Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
+Karte; nur der Host gibt ihn an.
+
+Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
 
 ## Mehrspieler ausprobieren
 
@@ -83,9 +102,15 @@ Hilfe braucht.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/StateSchema.cs`: legt fest, was zu einem Spielstand gehört, nämlich jedes Feld der laufenden Partie. Neue Felder sind
+  von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
+  sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
+  nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Karte am Ziel.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.

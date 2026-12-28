@@ -14,7 +14,7 @@ namespace Bounding.Game;
 /// own squads then advance on the village, and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating or smoke instead of fight the match goes on until there is one.
-/// "--select=0,1" selects squads and "--map=100,100,1" shows the map at x, z and zoom instead of the 3D view.
+/// "--select=0,1" selects squads and "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -61,7 +61,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
         if (wishes.TryGetValue("--select", out var squads)) army.Select(squads.Split(',').Select(int.Parse));
-        if (wishes.TryGetValue("--map", out var map)
+        if (wishes.TryGetValue("--chart", out var map)
             && map.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray() is [var x, var z, var zoom])
             views.OpenMap(new Vector2(x, z), zoom);
     }
@@ -72,8 +72,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         if (wishes.TryGetValue("--shot", out var file))
         {
-            // The first frames still lack shadows and occlusion.
-            if (++_frames == 60) TakePicture(file);
+            // The first frames still lack shadows and occlusion. A computer without graphics card may take fewer.
+            if (++_frames == int.Parse(wishes.GetValueOrDefault("--frames", "60"), CultureInfo.InvariantCulture)) TakePicture(file);
             return;
         }
         _clock += delta;

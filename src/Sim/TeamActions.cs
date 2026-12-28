@@ -6,17 +6,50 @@ namespace Bounding.Sim;
 /// Something the leader, or the player through him, wants done by one man. The man takes it up
 /// when he can and is rid of it when its action has come to an end.
 /// </summary>
-internal sealed class Duty(ActionKind kind, Func<SoldierAction> begin, bool isDirect = false)
+/// <remarks>Every kind of duty is a class with its own fields and not a function, because a duty is part of a saved match.</remarks>
+internal abstract class Duty(ActionKind kind, bool isDirect = false)
 {
     public ActionKind Kind { get; } = kind;
 
     /// <summary>True for an order of the player, which counts for more than one of the leader.</summary>
     public bool IsDirect { get; } = isDirect;
 
+    /// <summary>What it is for, to show the player, and where. Null for what is not worth showing.</summary>
+    public virtual (Deed Deed, Vector2 Place)? Purpose => null;
+
     /// <summary>The action that fulfils the duty, while it runs.</summary>
     public SoldierAction? Action { get; set; }
 
-    public SoldierAction Begin() => Action = begin();
+    public SoldierAction Begin() => Action = Create();
+
+    protected abstract SoldierAction Create();
+}
+
+internal sealed class RescueDuty(World world, Soldier victim, Vector2 safePlace, bool isDirect) : Duty(ActionKind.Rescue, isDirect)
+{
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Recover, victim.Position);
+
+    protected override SoldierAction Create() => new RescueAction(world, victim, safePlace);
+}
+
+internal sealed class ThrowSmokeDuty(World world, Vector2 target, bool isDirect) : Duty(ActionKind.ThrowSmoke, isDirect)
+{
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Smoke, target);
+
+    protected override SoldierAction Create() => new ThrowSmokeAction(world, target);
+}
+
+internal sealed class TakeWeaponDuty(World world, Soldier owner) : Duty(ActionKind.TakeWeapon)
+{
+    protected override SoldierAction Create() => new TakeWeaponAction(world, owner);
+}
+
+/// <summary>Only the player orders this, so it is always direct.</summary>
+internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target) : Duty(ActionKind.SuppressiveFire, isDirect: true)
+{
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Suppress, target);
+
+    protected override SoldierAction Create() => new SuppressPlaceAction(world, shooter, target);
 }
 
 /// <summary>Walking to somewhere as one part of a longer action.</summary>

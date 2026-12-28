@@ -24,7 +24,7 @@ public partial class SettingsScreen(Action close) : Control
         ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
         ("Zwischen 3D und Lagekarte wechseln", "M oder Schieberegler"),
         ("Anhalten und Befehle planen", "Leertaste"),
-        ("Menü", "Esc"),
+        ("Menü, Speichern und Laden", "Esc"),
     ];
 
     private readonly VBoxContainer _tabs = new();
@@ -111,6 +111,7 @@ public partial class SettingsScreen(Action close) : Control
             _refresh.Add(volume.QueueRedraw);
             AddRow(setting.Label, volume, height: 68);
         }
+        ShowSettings(GameSettings.Radio);
     }
 
     private void ShowControls()

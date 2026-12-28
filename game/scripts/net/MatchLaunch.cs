@@ -19,13 +19,17 @@ public enum MatchKind
 /// How matches of this program are started. Until there is a lobby this comes from the command
 /// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
 /// </summary>
+/// <param name="Map">Which map is played, as in <see cref="MatchSetup"/>. Who joins gets the map of the host.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
+/// <param name="Loaded">A saved match to go on with instead of a new one.</param>
 public sealed record MatchLaunch(
-    MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false)
+    MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
+    string Map = MatchSetup.Village,
+    LoadedMatch? Loaded = null)
 {
-    /// <summary>What the next match will be. A lobby may set this before it changes to the match.</summary>
+    /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
 
     public bool IsNetwork => Kind != MatchKind.Local;
@@ -44,6 +48,7 @@ public sealed record MatchLaunch(
                 "--join" => WithAddress(launch with { Kind = MatchKind.Join }, value),
                 "--lag" => launch with { LagMs = Math.Clamp(Number(value, 75), 0, 1000) },
                 "--demo" => launch with { IsDemo = true },
+                "--map" when MatchSetup.Knows(value) => launch with { Map = value },
                 "--netlog" => launch with { IsLogged = true },
                 _ => launch,
             };

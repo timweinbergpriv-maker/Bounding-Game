@@ -51,7 +51,7 @@ public static class Scatter
     }
 
     /// <summary>The memory layout of a MultiMesh: three rows of the transform, then the colour.</summary>
-    private static float[] Write(List<int> tile, IReadOnlyList<Transform3D> places, IReadOnlyList<Color>? colors)
+    private static float[] Write(IReadOnlyList<int> tile, IReadOnlyList<Transform3D> places, IReadOnlyList<Color>? colors)
     {
         var size = colors is null ? 12 : 16;
         var buffer = new float[tile.Count * size];

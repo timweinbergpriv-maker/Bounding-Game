@@ -8,6 +8,8 @@ public partial class TitleScreen : Control
     public const string Scene = "res://scenes/Title.tscn";
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private MenuEntry _battle = null!;
+    private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
     public override void _Ready()
@@ -30,15 +32,17 @@ public partial class TitleScreen : Control
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
-        var battle = Entry("Gefecht", () => GetTree().ChangeSceneToFile(Main.Scene));
+        _battle = Entry("Gefecht", OpenMatch);
+        _load = Entry("Spiel laden", OpenSaves);
         _settings = Entry("Einstellungen", OpenSettings);
-        menu.AddChild(battle);
+        menu.AddChild(_battle);
+        menu.AddChild(_load);
         menu.AddChild(Entry("Mehrspieler", null));
         menu.AddChild(Entry("Übungsplatz", null));
         menu.AddChild(Entry("Aufzeichnungen", null));
         menu.AddChild(_settings);
         menu.AddChild(Entry("Beenden", () => GetTree().Quit()));
-        battle.GrabFocus();
+        _battle.GrabFocus();
     }
 
     /// <summary>Lays haze over the upper left corner; without a height it reaches the lower edge.</summary>
@@ -52,6 +56,32 @@ public partial class TitleScreen : Control
 
     private static MenuEntry Entry(string text, System.Action? pressed) =>
         new(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed);
+
+    private void OpenMatch()
+    {
+        _front.Hide();
+        MatchScreen screen = null!;
+        screen = new MatchScreen(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _battle.GrabFocus();
+        });
+        AddChild(screen);
+    }
+
+    private void OpenSaves()
+    {
+        _front.Hide();
+        SavesScreen screen = null!;
+        screen = SavesScreen.ToLoad(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _load.GrabFocus();
+        });
+        AddChild(screen);
+    }
 
     private void OpenSettings()
     {

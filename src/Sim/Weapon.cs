@@ -9,7 +9,7 @@ public enum WeaponType : byte
 public sealed class Weapon(WeaponType type)
 {
     public WeaponType Type { get; } = type;
-    public WeaponValues Values { get; } = Balance.Default.Weapons[type];
+    public WeaponValues Values => Balance.Default.Weapons[Type];
     public int Rounds { get; private set; } = Balance.Default.Weapons[type].Magazine;
     public int SpareMagazines { get; internal set; } = Balance.Default.Weapons[type].SpareMagazines;
 

@@ -37,8 +37,9 @@ internal static class SnapshotCodec
         Formation = 2,
         Trouble = 4,
         Drill = 8,
-        Route = 16,
-        All = 31,
+        Way = 16,
+        Plan = 32,
+        All = 63,
     }
 
     /// <summary>Events must be those up to the tick of the snapshot, oldest first.</summary>
@@ -83,7 +84,7 @@ internal static class SnapshotCodec
             writer.UInt(snapshot.Tick - simEvent.Tick);
             writer.Byte((byte)simEvent.Kind);
             writer.UInt(simEvent.Soldier + 1);
-            if (simEvent.Kind == WireEventKind.Call)
+            if (simEvent.Kind is WireEventKind.Call or WireEventKind.Radio)
             {
                 writer.UInt(simEvent.Text);
                 continue;
@@ -139,7 +140,7 @@ internal static class SnapshotCodec
             var age = reader.UInt(tick);
             var kind = (WireEventKind)reader.Byte();
             var soldier = reader.UInt(HighestNumber) - 1;
-            if (kind == WireEventKind.Call)
+            if (kind is WireEventKind.Call or WireEventKind.Radio)
             {
                 events.Add(new WireEvent(tick - age, kind, soldier, 0, false, 0, 0, 0, 0, 0, 0, reader.UInt(TextTable.Limit)));
                 continue;
@@ -336,7 +337,11 @@ internal static class SnapshotCodec
         if (now.Formation != before.Formation) parts |= SquadPart.Formation;
         if (now.Trouble != before.Trouble) parts |= SquadPart.Trouble;
         if (now.Drill != before.Drill) parts |= SquadPart.Drill;
-        if (!now.Route.Equals(before.Route)) parts |= SquadPart.Route;
+        // The way is by far the longest part and changes less often than the rest of the plan.
+        if (!now.Plan.Way.Equals(before.Plan.Way)) parts |= SquadPart.Way;
+        if (now.Plan != before.Plan with { Way = now.Plan.Way }) parts |= SquadPart.Plan;
+        // What an enemy squad means to do is never sent, also when it first comes into view.
+        if (isNew && !now.Plan.Exists) parts &= ~(SquadPart.Way | SquadPart.Plan);
 
         writer.UInt((uint)parts);
         if (parts.HasFlag(SquadPart.Identity))
@@ -347,11 +352,12 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SquadPart.Formation)) writer.Byte(now.Formation);
         if (parts.HasFlag(SquadPart.Trouble)) writer.UInt(now.Trouble);
         if (parts.HasFlag(SquadPart.Drill)) writer.Byte(now.Drill);
-        if (parts.HasFlag(SquadPart.Route))
+        if (parts.HasFlag(SquadPart.Way))
         {
-            writer.UInt(now.Route.Points.Length / 2);
-            foreach (var point in now.Route.Points) writer.Fixed16(point);
+            writer.UInt(now.Plan.Way.Points.Length / 2);
+            foreach (var point in now.Plan.Way.Points) writer.Fixed16(point);
         }
+        if (parts.HasFlag(SquadPart.Plan)) WritePlan(writer, now.Plan);
     }
 
     private static WireSquad ReadSquad(ref ByteReader reader, int id, in WireSquad before)
@@ -362,13 +368,42 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SquadPart.Formation)) squad = squad with { Formation = reader.Byte() };
         if (parts.HasFlag(SquadPart.Trouble)) squad = squad with { Trouble = reader.UInt(TextTable.Limit) };
         if (parts.HasFlag(SquadPart.Drill)) squad = squad with { Drill = reader.Byte() };
-        if (parts.HasFlag(SquadPart.Route))
+        if (parts.HasFlag(SquadPart.Way))
         {
             var points = new ushort[2 * reader.UInt(WireRoute.MostPoints)];
             for (var i = 0; i < points.Length; i++) points[i] = reader.Fixed16();
-            squad = squad with { Route = new WireRoute(points) };
+            squad = squad with { Plan = squad.Plan with { Way = new WireRoute(points) } };
         }
+        if (parts.HasFlag(SquadPart.Plan)) squad = squad with { Plan = ReadPlan(ref reader, squad.Plan.Way) };
         return squad;
+    }
+
+    private static void WritePlan(ByteWriter writer, in WirePlan plan)
+    {
+        writer.Flag(plan.Exists);
+        if (!plan.Exists) return;
+        writer.Byte(plan.Deed);
+        writer.Byte(plan.Approach);
+        writer.Fixed16(plan.Facing);
+        WritePlace(writer, plan.HasAim, plan.AimX, plan.AimY);
+        WritePlace(writer, plan.HasGoal, plan.GoalX, plan.GoalY);
+    }
+
+    private static WirePlan ReadPlan(ref ByteReader reader, WireRoute way)
+    {
+        if (!reader.Flag()) return new WirePlan { Way = way };
+        var plan = new WirePlan { Exists = true, Deed = reader.Byte(), Approach = reader.Byte(), Facing = reader.Fixed16(), Way = way };
+        if (reader.Flag()) plan = plan with { HasAim = true, AimX = reader.Fixed16(), AimY = reader.Fixed16() };
+        if (reader.Flag()) plan = plan with { HasGoal = true, GoalX = reader.Fixed16(), GoalY = reader.Fixed16() };
+        return plan;
+    }
+
+    private static void WritePlace(ByteWriter writer, bool exists, ushort x, ushort y)
+    {
+        writer.Flag(exists);
+        if (!exists) return;
+        writer.Fixed16(x);
+        writer.Fixed16(y);
     }
 
     private static ushort Step(ref ByteReader reader, ushort before)

@@ -20,8 +20,9 @@ public class SnapshotCodecTests
         Squads:
         [
             new SquadState(1, 1, SquadType.MachineGun, Formation.Column, Drill.Flank, "Niedergehalten",
-                [new Vector2(120.5f, 40), new Vector2(150.25f, 80.5f), new Vector2(140.75f, 60)]),
-            new SquadState(7, 0, SquadType.Engineer, Formation.Line, Drill.Support, null, []),
+                new SquadPlan([new Vector2(120.5f, 40), new Vector2(150.25f, 80.5f), new Vector2(140.75f, 60)],
+                    Deed.Storm, new Vector2(130, 62.5f), new Vector2(160, 70.25f), 0, Approach.Stealthy)),
+            new SquadState(7, 0, SquadType.Engineer, Formation.Line, Drill.Support, null, null),
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
@@ -31,6 +32,7 @@ public class SnapshotCodecTests
             new ShotEvent(-1, WeaponType.Rifle, new Vector3(1, 2, 3), new Vector3(4, 5, 6), false),
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
+            new RadioEvent(3, "Feindkontakt."),
         ]);
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -149,8 +151,8 @@ public class SnapshotCodecTests
     {
         var simulation = VillageMatch.Create(5);
         var texts = new TextTable();
-        // Let the men settle: lie down, look around.
-        for (var i = 0; i < 400; i++) simulation.Step();
+        // Let the men settle: lie down, look around. Later the first of them notice the enemy across the map.
+        for (var i = 0; i < 200; i++) simulation.Step();
         var before = Wire(simulation.TakeSnapshot(0), texts).Wire;
         simulation.Step();
         var (now, events, _) = Wire(simulation.TakeSnapshot(0), texts);
@@ -176,7 +178,7 @@ public class SnapshotCodecTests
     }
 
     [Fact]
-    public void Smoke_and_routes_cost_nothing_while_they_stay_as_they_are()
+    public void Smoke_and_plans_cost_nothing_while_they_stay_as_they_are()
     {
         var first = Colourful();
         var texts = new TextTable();
@@ -188,10 +190,11 @@ public class SnapshotCodecTests
         Assert.True(size <= 17, $"A snapshot without news took {size} bytes.");
 
         // One more point on a route and one cloud less both arrive.
-        var squad = first.Squads[0] with { Route = [.. first.Squads[0].Route, new Vector2(10, 20)] };
+        var plan = first.Squads[0].Plan!;
+        var squad = first.Squads[0] with { Plan = plan with { Way = [.. plan.Way, new Vector2(10, 20)], Aim = null } };
         var (changed, _, _) = Wire(first with { Tick = first.Tick + 2, Squads = [squad, first.Squads[1]], Smoke = [first.Smoke[1]], Events = [] }, texts);
         var arrived = WireForm.ToSnapshot(Trip(changed, before, []).Wire, [], texts);
-        Assert.Equal(squad.Route, arrived.Squads[0].Route);
+        Table.AssertSameSquads([squad, first.Squads[1]], arrived.Squads);
         Assert.Equal([first.Smoke[1]], arrived.Smoke);
     }
 
@@ -276,12 +279,14 @@ public class SnapshotCodecTests
         AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Events");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
-        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Route");
+        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan");
+        AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");
         AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");
         AssertFields<ShotEvent>(hint, "SoldierId", "Weapon", "From", "To", "HitSomeone");
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
@@ -310,6 +315,8 @@ public class SnapshotCodecTests
     [InlineData(typeof(Drill))]
     [InlineData(typeof(ActionKind))]
     [InlineData(typeof(ContactKind))]
+    [InlineData(typeof(Deed))]
+    [InlineData(typeof(Approach))]
     public void Enums_count_up_from_zero_without_gaps(Type type)
     {
         // The wire form checks received values against the number of names.
