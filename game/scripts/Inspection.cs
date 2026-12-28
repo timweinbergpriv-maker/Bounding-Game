@@ -397,7 +397,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         Func<DroneState, bool>? isMeantDrone = kind switch
         {
             "scout" => drone => drone is { Kind: DroneKind.Scout, Phase: DronePhase.OnStation },
-            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling, Battery: < 0.99f },
+            "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling } && (drone.Player != session.Player || drone.Battery < 0.96f),
             _ => null,
         };
         if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors")) return null;
