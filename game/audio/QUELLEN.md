@@ -25,7 +25,7 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 881369 | An M60 machine gun being fully reloaded | serøutōnin--deprivəd | Nachladen des MG |
 | 318964 | Bouncing Shell Casings | GryffDavid | Hülsen |
 | 789222 | Fly-by whiz SFX | modusmogulus | Vorbeifliegende Kugeln |
-| 30932 | bullet ricochet | aust_paul | Querschläger |
+| 30932 | bullet ricochet | aust_paul | Querschläger, abgeprallte Treffer |
 | 319214, 319216, 319222, 319229 | Sticks in dirt 2, Stick into soft dirt, Single Rock hit Dirt, Single Rock hit dirt 2 | worthahep88 | Einschläge in Erde, Treffer |
 | 179341 | Gravel Impacts and Falls | lolamadeus | Aufspritzende Erde, Sandsäcke |
 | 554148 | Foley Impact Stones Strong Debris | Nox_Sound | Splitter von Stein, herabfallende Trümmer |
