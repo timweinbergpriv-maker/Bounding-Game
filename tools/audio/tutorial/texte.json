@@ -115,6 +115,11 @@
   "spoken": "Mit Eigenständigkeit bestimmst du, wie viel der Truppführer selbst entscheidet. Bei Normal sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei Gering tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter Befehle ein."
  },
  {
+  "name": "tutorial_order_card/keep",
+  "shown": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit {key:order_card} oder mit dem Knopf „Befehlskarte“ unten.",
+  "spoken": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit der Taste, die hier steht, oder mit dem Knopf Befehlskarte unten."
+ },
+ {
   "name": "tutorial_order_card/deeds",
   "shown": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
   "spoken": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
