@@ -39,6 +39,7 @@ public sealed class Condition
     private static readonly StaminaValues StaminaRules = Balance.Default.Stamina;
     private static readonly WoundValues WoundRules = Balance.Default.Wounds;
 
+    private readonly ExperienceValues _experience;
     private readonly float _nerves;
     private readonly float _courage;
     private float _moraleCap = MoraleRules.Start;
@@ -47,10 +48,11 @@ public sealed class Condition
     private float _secondsPinned;
     private float _secondsToLive;
 
-    internal Condition(RandomStream random)
+    internal Condition(RandomStream random, Experience experience = Experience.Settled)
     {
-        _nerves = 0.85f + 0.3f * random.Next();
-        _courage = 0.85f + 0.3f * random.Next();
+        _experience = Balance.Default.Experience[experience];
+        _nerves = (0.85f + 0.3f * random.Next()) * _experience.Nerves;
+        _courage = (0.85f + 0.3f * random.Next()) * _experience.Courage;
     }
 
     public float Suppression { get; private set; }
@@ -70,13 +72,17 @@ public sealed class Condition
         _ => Pressure.Paralysed,
     };
 
-    public bool IsConscious => Wound < Wound.Critical;
+    /// <summary>True once he has been carried off the battlefield. From then on he takes no part in the match.</summary>
+    public bool IsEvacuated { get; private set; }
+
+    public bool IsConscious => Wound < Wound.Critical && !IsEvacuated;
     public bool IsAlive => Wound < Wound.Dead;
     public bool IsTired => Stamina < StaminaRules.Tired;
     public float SecondsSinceFire => _secondsSinceFire;
 
     internal float Dispersion =>
         SuppressionRules.Dispersion[Pressure]
+        * _experience.Dispersion
         * (IsTired ? StaminaRules.TiredDispersion : 1)
         * (Wound == Wound.Light ? WoundRules.LightDispersion : Wound == Wound.Severe ? WoundRules.SevereDispersion : 1);
 
@@ -134,6 +140,8 @@ public sealed class Condition
     }
 
     internal void StopBleeding() => IsBleeding = false;
+
+    internal void Evacuate() => IsEvacuated = true;
 
     /// <summary>Returns true in the moment in which he bleeds to death.</summary>
     internal bool Pass(float seconds, float speed, bool isCrawling, bool isAlone, bool squadFiresBack)

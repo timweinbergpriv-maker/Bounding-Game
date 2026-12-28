@@ -21,7 +21,7 @@ namespace Bounding.Game;
 /// In an operation ("--mode=operation") the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
-/// "--lesson=tutorial_camera" shows a lesson of the tutorial, "--step=turn" at that step. Nobody marches off there by himself.
+/// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -60,6 +60,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         {
             if (session.Current.Operation is not null && session.Current.Tick % Simulation.TicksPerSecond == 0) Operate(toBuild, toRecruit);
             session.Advance(Simulation.TickSeconds);
+            // The enemies of a mission come because its script sends them.
+            if (script is { Scenario.Mission: not null }) script.Update(new PlayerView(), Simulation.TickSeconds);
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view");
         if (wishes.ContainsKey("--measure"))

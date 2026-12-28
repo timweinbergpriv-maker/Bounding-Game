@@ -27,6 +27,7 @@ internal static class Reporter
         }
 
         var soldiers = world.Soldiers
+            .Where(s => !s.Condition.IsEvacuated)
             .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious))
             .Select(s => Describe(s, isOwn: s.Squad.Player == player)).ToArray();
         var shown = soldiers.Select(s => s.SquadId).ToHashSet();

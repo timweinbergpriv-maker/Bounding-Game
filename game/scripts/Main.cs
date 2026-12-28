@@ -43,6 +43,7 @@ public partial class Main : Node3D
                     {
                         Loaded = null,
                         Scenario = loaded.Session.Script?.Scenario,
+                        Platoon = loaded.Session.Script?.Platoon,
                         Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
                     };
                     Open(loaded.Session);
@@ -51,7 +52,7 @@ public partial class Main : Node3D
                 }
                 if (_launch.Scenario is { } scenario)
                 {
-                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next()));
+                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next(), platoon: _launch.Platoon));
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
@@ -143,12 +144,14 @@ public partial class Main : Node3D
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
         _stands = inspection is { HoldsMatch: true };
-        if (session is LocalSession { Script: { } script })
+        var script = (session as LocalSession)?.Script;
+        if (script is { Scenario.Mission: null })
         {
             // So that the first quarter turn is a whole one, as the tutorial says.
             _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -165,7 +168,7 @@ public partial class Main : Node3D
         Node[] parts =
         [
             new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
-            .. _guide is null ? Array.Empty<Node>() : [_guide],
+            .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,
         ];

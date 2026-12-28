@@ -2,8 +2,9 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>A low, soft sun, a pale sky and a little haze.</summary>
-public partial class WorldLight : Node3D
+/// <summary>A low, soft sun, a pale sky and a little haze, or fog that takes away most of the light.</summary>
+/// <param name="sight">In fog, how far one can see. Without end in clear air.</param>
+public partial class WorldLight(float sight) : Node3D
 {
     private readonly DirectionalLight3D _sun = new()
     {
@@ -16,6 +17,19 @@ public partial class WorldLight : Node3D
     };
 
     private const float Haze = 0.0007f;
+
+    /// <summary>What fog leaves at the end of sight is a twentieth.</summary>
+    private const float FogOverSight = 3;
+
+    /// <summary>
+    /// The player looks down from above the fog. He still has to see his men, so from there it only veils
+    /// them, and thickens towards the horizon.
+    /// </summary>
+    private const float FogOverHeight = 0.26f;
+
+    private static readonly Color FogColor = new("c9ccc8");
+
+    private bool IsFoggy => !float.IsPositiveInfinity(sight);
 
     private Environment _air = null!;
 
@@ -48,6 +62,18 @@ public partial class WorldLight : Node3D
             FogDensity = Haze,
             FogSkyAffect = 0,
         };
+        if (IsFoggy)
+        {
+            // No sun and hardly a shadow: the light comes from everywhere.
+            _sun.LightColor = new Color("dfe4e6");
+            _sun.LightEnergy = 0.75f;
+            _sun.ShadowOpacity = 0.35f;
+            (sky.SkyTopColor, sky.SkyHorizonColor, sky.GroundHorizonColor) = (new Color("b9bfc0"), FogColor, FogColor);
+            _air.AmbientLightEnergy = 0.85f;
+            _air.AdjustmentSaturation = 0.72f;
+            _air.FogLightColor = FogColor;
+            _air.FogSkyAffect = 1;
+        }
         AddChild(new WorldEnvironment { Environment = _air });
     }
 
@@ -58,6 +84,6 @@ public partial class WorldLight : Node3D
         var height = camera.GlobalPosition.Y;
         _sun.DirectionalShadowMaxDistance = Mathf.Max(Mathf.Clamp(height * 2.4f, 70, 240), height * 1.5f);
         // Seen from high above, the haze would cover the whole land.
-        _air.FogDensity = Haze * Mathf.Min(1, 130 / Mathf.Max(height, 1));
+        _air.FogDensity = IsFoggy ? Mathf.Min(FogOverSight / sight, FogOverHeight / Mathf.Max(height, 1)) : Haze * Mathf.Min(1, 130 / Mathf.Max(height, 1));
     }
 }
