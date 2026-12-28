@@ -13,21 +13,31 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
     private const float DuckSeconds = 0.4f;
     private const float WidestSpread = 3;
     private const float DuckWhileSeconds = 5;
+    private const float LongestAimSeconds = 2.5f;
 
     private int _nextBurst = -1;
     private int _roundsLeft;
+    private int _started;
+    private bool _hasFired;
 
     internal override bool IsInterruptible => _roundsLeft == 0;
 
     /// <summary>The enemy fired at, or -1 for a place.</summary>
     internal int TargetId => target.EnemyId;
 
-    /// <summary>True when this action can be kept for the given target.</summary>
-    internal bool Matches(Contact other, float height) => target.EnemyId == other.EnemyId && eyeHeight == height;
+    /// <summary>True from turning towards the enemy until the first burst is out, for a few seconds at most.</summary>
+    internal bool IsTakingAim => !_hasFired && target.EnemyId >= 0 && world.Tick - _started < World.Ticks(LongestAimSeconds);
+
+    /// <summary>True when this action is aimed at the given contact.</summary>
+    internal bool IsAt(Contact other) => target.EnemyId == other.EnemyId;
+
+    /// <summary>The enemy has moved or ducked: from now on he fires from this eye height.</summary>
+    internal void FireFrom(float height) => eyeHeight = height;
 
     internal override void Start(Soldier soldier)
     {
         // Changing the target does not make anyone shoot faster.
+        _started = world.Tick;
         var isAtHand = IsAtHand(soldier, target);
         var aim = isAtHand ? Balance.Default.MovingFire.SnapSeconds : AimSeconds;
         _nextBurst = Math.Max(world.Tick + World.Ticks(aim), soldier.LastShotTick + Pause(soldier, isAtHand));
@@ -59,7 +69,7 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
                 && world.IsPosition(soldier.Position, offset)
                 && world.Cover.Protection(world.Map.CellOf(soldier.Position), offset, Stance.Prone) >= 60));
         if (isUp) soldier.RaiseTo(eyeHeight);
-        else soldier.LowerTo(eyeHeight);
+        else soldier.LowerTo(eyeHeight, world.Map.HouseAt(soldier.Position) is not null);
         if (untilBurst > 0) return ActionStatus.Running;
 
         var turn = MathF.Abs(MathF.IEEERemainder(soldier.WantedFacing - soldier.Facing, MathF.Tau));
@@ -93,6 +103,7 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
 
     private void Shoot(Soldier soldier, Contact contact)
     {
+        _hasFired = true;
         if (Kind != ActionKind.SuppressiveFire)
         {
             world.Combat.Fire(soldier, AimPoint(world, soldier, contact), 1);

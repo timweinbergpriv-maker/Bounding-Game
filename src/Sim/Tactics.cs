@@ -616,6 +616,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         _hasConfirmed = false;
     }
 
+    private const float IntoTheHouseMetres = 40;
+    private const float HoldingMetres = 30;
+
     private void Decide(List<Contact> threats)
     {
         var fit = squad.Fit.ToList();
@@ -690,6 +693,10 @@ internal sealed partial class Tactics(World world, Squad squad)
 
         // Thrown back from a house, nobody is sent to its windows.
         if (Drill == Drill.March) squad.Reman();
+        // Whoever lost his place in the ordered house, to a wound or to his nerves, is sent in again.
+        var isItsHouse = squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } own
+            && !threats.Any(c => world.Map.HouseAt(c.Position) == own);
+        if (isItsHouse && Drill is Drill.March or Drill.Bounding) squad.CallIn();
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
         if (squad.HasDestination && !IsOffOrder && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
@@ -708,12 +715,16 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
         // Holding a place, the squad turns to an enemy at its side. That is no attack to plan.
-        var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && fit.TrueForAll(IsNearlyThere);
+        // A squad strung out on its way is no line to turn, even when nobody has a place to go to just now.
+        var isAtItsPlace = !squad.HasDestination || IsOffOrder || Vector2.Distance(squad.Centre, squad.OrderCentre) < HoldingMetres;
+        var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && isAtItsPlace && fit.TrueForAll(IsNearlyThere);
         if (isHolding && _front.Turn(threats, Freedom)) Enter(Drill.March);
         var isOnTheWay = squad.HasDestination && !IsOffOrder && !_front.IsTurning && fit.Any(HasWayToGo);
         // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights
         // its way forward like any other, unless it was told to do exactly as ordered.
         var runsOn = squad.Order?.Approach == Approach.Fast && (Freedom == Freedom.Tight || !squad.IsUnderFire(ContactSeconds));
+        // The last steps to its house the squad does not fight for in the open: inside is the better place for that.
+        runsOn |= isItsHouse && Vector2.Distance(squad.Centre, squad.OrderCentre) < IntoTheHouseMetres;
         if (isOnTheWay && !runsOn) PlanAttack(fit, threats);
         else if (Drill != Drill.March) Enter(Drill.March);
         if (!isOnTheWay && !IsOffOrder) Report = null;
