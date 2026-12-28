@@ -53,7 +53,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
 
     private readonly WayPreview _preview = new(session.Map);
     private readonly Dictionary<(Command Command, int SquadId), SimVector[]?> _previews = [];
-    private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
+    private readonly SquadNames _callSigns = new(session);
 
     public List<PlanSketch> Sketch(bool all)
     {
@@ -188,7 +188,8 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         SimVector? target = command switch
         {
             ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm or Deed.Grenade } act => act.Target,
-            FortifyCommand build => (build.From + build.To) / 2,
+            FortifyCommand fortify => (fortify.From + fortify.To) / 2,
+            BuildCommand build => build.Position,
             _ => null,
         };
         return squads.Select(squad => (squad.Id, new WaitingOrder(command, target,

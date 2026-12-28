@@ -39,7 +39,7 @@ public partial class Radio(IGameSession session) : Node
     private readonly AudioStreamPlayer _key = new() { Bus = "Radio" };
     private readonly AudioStreamPlayer _hiss = new() { Bus = "Radio" };
     private readonly AudioStreamPlayer[] _surroundings = new AudioStreamPlayer[10];
-    private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
+    private readonly SquadNames _callSigns = new(session);
     private readonly List<Message> _waiting = [];
     private readonly List<Pending> _pending = [];
     private readonly Queue<AudioStream> _sentences = [];

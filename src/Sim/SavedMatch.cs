@@ -35,9 +35,9 @@ internal static class SavedMatch
 
     private static readonly byte[] Magic = "BOUNDING"u8.ToArray();
 
-    public static void Write(Stream stream, SaveInfo info, Simulation simulation, int player, IBot[] bots)
+    public static void Write(Stream stream, SaveInfo info, Simulation simulation, int player, IBot[] bots, ScenarioRun? script)
     {
-        var state = State(simulation, player, bots);
+        var state = State(simulation, player, bots, script);
         using var packed = new MemoryStream();
         using (var packer = new DeflateStream(packed, CompressionLevel.Fastest, leaveOpen: true)) packer.Write(state);
 
@@ -57,7 +57,7 @@ internal static class SavedMatch
         return Guard(() => ReadHead(input));
     }
 
-    public static (SaveInfo Info, Simulation Simulation, int Player, IBot[] Bots) Read(Stream stream)
+    public static (SaveInfo Info, Simulation Simulation, int Player, IBot[] Bots, ScenarioRun? Script) Read(Stream stream)
     {
         using var input = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var info = Guard(() => ReadHead(input));
@@ -72,13 +72,15 @@ internal static class SavedMatch
             if (state.Length != length || !SHA256.HashData(state.GetBuffer().AsSpan(0, length)).AsSpan().SequenceEqual(hash))
                 throw new InvalidDataException("Die Prüfsumme stimmt nicht.");
             state.Position = 0;
-            var (simulation, player, bots) = Restore(state);
-            return (info, simulation, player, bots);
+            var (simulation, player, bots, script) = Restore(state);
+            // The texts and goals are not in the file. Without them the match cannot go on.
+            if (script is { IsKnown: false }) throw new SaveException(SaveProblem.OtherVersion);
+            return (info, simulation, player, bots, script);
         });
     }
 
     /// <summary>Every saved value of the match, one after the other.</summary>
-    internal static byte[] State(Simulation simulation, int player, IBot[] bots)
+    internal static byte[] State(Simulation simulation, int player, IBot[] bots, ScenarioRun? script)
     {
         using var state = new MemoryStream();
         using var output = new BinaryWriter(state);
@@ -89,11 +91,12 @@ internal static class SavedMatch
         writer.Write(simulation.Map, typeof(GameMap));
         writer.Write(simulation, typeof(Simulation));
         writer.Write(bots, typeof(IBot[]));
+        writer.Write(script, typeof(ScenarioRun));
         output.Flush();
         return state.ToArray();
     }
 
-    private static (Simulation Simulation, int Player, IBot[] Bots) Restore(Stream state)
+    private static (Simulation Simulation, int Player, IBot[] Bots, ScenarioRun? Script) Restore(Stream state)
     {
         using var input = new BinaryReader(state, Encoding.UTF8, leaveOpen: true);
         var player = input.ReadInt32();
@@ -103,7 +106,7 @@ internal static class SavedMatch
         reader.Read(typeof(GameMap), map);
         var simulation = new Simulation(map, seed: 0);
         reader.Read(typeof(Simulation), simulation);
-        return (simulation, player, (IBot[])reader.Read(typeof(IBot[]))!);
+        return (simulation, player, (IBot[])reader.Read(typeof(IBot[]))!, (ScenarioRun?)reader.Read(typeof(ScenarioRun)));
     }
 
     private static SaveInfo ReadHead(BinaryReader input)

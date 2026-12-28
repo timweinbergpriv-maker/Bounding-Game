@@ -20,6 +20,9 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
     private readonly SignStack _stack = new();
     private float _seconds;
 
+    /// <summary>What an operation shows on top of the battlefield.</summary>
+    public OperationMarks? Operation { get; set; }
+
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
     public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
@@ -32,6 +35,7 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public override void _Draw()
     {
+        Operation?.DrawOnBattlefield(this, camera);
         DrawMen();
         var signs = situation.Signs()
             .Select(sign => (Sign: sign, Head: sign.Place + Vector3.Up * 2.6f)).Where(item => !camera.IsBehind(item.Head))
