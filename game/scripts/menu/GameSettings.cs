@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
@@ -60,6 +61,24 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
+    public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0);
+    public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1);
+    public static readonly Setting MapSettlement = new("map_settlement", "Siedlung", ["Höfe", "Dorf", "Dörfer", "Stadt"], 1);
+    public static readonly Setting MapWaters = new("map_waters", "Gewässer", ["Keine", "Bach", "Fluss"], 1);
+    public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1);
+    public static readonly Setting MapWoods = new("map_woods", "Wald", ["Wenig", "Mittel", "Viel"], 1);
+    public static readonly Setting MapFields = new("map_fields", "Felder und Hecken", ["Wenig", "Mittel", "Viel"], 1);
+
+    /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
+    public static readonly IReadOnlyList<Setting> Landscape = [MapLength, MapSettlement, MapWaters, MapRelief, MapWoods, MapFields];
+
+    private const string MapNumberKey = "map_number";
+
+    /// <summary>Two maps with the same choices differ by this number.</summary>
+    public static uint MapNumber { get; private set; } = 1;
+
+    private static IEnumerable<Setting> Stored => All.Append(MapKind).Concat(Landscape);
+
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 
     /// <summary>Raised after any change, for what shows a setting outside the settings screen.</summary>
@@ -70,14 +89,26 @@ public static class GameSettings
         var file = new ConfigFile();
         if (file.Load(Path) == Error.Ok)
         {
-            foreach (var setting in All)
+            foreach (var setting in Stored)
             {
                 var choice = file.GetValue(Section, setting.Key, setting.Standard).AsInt32();
                 setting.Choice = choice >= 0 && choice < setting.Options.Count ? choice : setting.Standard;
             }
+            MapNumber = (uint)Mathf.Clamp(file.GetValue(Section, MapNumberKey, 1).AsInt64(), 0, uint.MaxValue);
         }
         Apply(window);
     }
+
+    public static void ChangeMap(uint number)
+    {
+        MapNumber = number;
+        Save();
+    }
+
+    /// <summary>What the landscape choices and the number stand for.</summary>
+    public static MapSettings Map => new(
+        MapLength.Pick(MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge), (Settlement)MapSettlement.Choice, (Waters)MapWaters.Choice,
+        (Relief)MapRelief.Choice, (Amount)MapWoods.Choice, (Amount)MapFields.Choice, MapNumber);
 
     public static void Change(Window window, Setting setting, int choice)
     {
@@ -98,7 +129,8 @@ public static class GameSettings
     private static void Save()
     {
         var file = new ConfigFile();
-        foreach (var setting in All) file.SetValue(Section, setting.Key, setting.Choice);
+        foreach (var setting in Stored) file.SetValue(Section, setting.Key, setting.Choice);
+        file.SetValue(Section, MapNumberKey, (long)MapNumber);
         var error = file.Save(Path);
         if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");
     }

@@ -92,6 +92,8 @@
     "LowWall": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Stone", "concealment": 1 },
     "Hedge": { "passable": true, "pathCost": 60, "speed": 0.2, "height": 1.7, "material": "Foliage", "concealment": 1 },
     "Tree": { "passable": false, "pathCost": 0, "speed": 0, "height": 5, "material": "Wood", "concealment": 0.7 },
-    "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 }
+    "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 },
+    "Water": { "passable": false, "pathCost": 0, "speed": 0, "height": 0, "material": "None", "concealment": 0 },
+    "Shallows": { "passable": true, "pathCost": 24, "speed": 0.45, "height": 0, "material": "None", "concealment": 0 }
   }
 }
