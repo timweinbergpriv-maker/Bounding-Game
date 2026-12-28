@@ -106,10 +106,10 @@
     "startMen": 24, "menPerSite": 8,
     "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
     "structures": {
-      "Base": { "cost": 0, "seconds": 0, "width": 8, "depth": 6, "height": 3.0 },
-      "Barracks": { "cost": 150, "seconds": 40, "width": 10, "depth": 6, "height": 3.0 },
-      "Armoury": { "cost": 120, "seconds": 40, "width": 6, "depth": 6, "height": 3.0 },
-      "AidStation": { "cost": 100, "seconds": 30, "width": 7, "depth": 5, "height": 2.8 }
+      "Base": { "cost": 0, "seconds": 60, "width": 8, "depth": 6, "height": 3.0, "strength": 30 },
+      "Barracks": { "cost": 150, "seconds": 40, "width": 10, "depth": 6, "height": 3.0, "strength": 14 },
+      "Armoury": { "cost": 120, "seconds": 40, "width": 6, "depth": 6, "height": 3.0, "strength": 20 },
+      "AidStation": { "cost": 100, "seconds": 30, "width": 7, "depth": 5, "height": 2.8, "strength": 12 }
     },
     "squads": {
       "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks" },
@@ -121,6 +121,7 @@
     "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
     "blockRange": 20, "blockSeconds": 20,
     "truckSeconds": 30, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
+    "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10,
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "terrain": {
