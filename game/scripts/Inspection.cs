@@ -22,7 +22,7 @@ namespace Bounding.Game;
 /// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
-/// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
+/// first man of the squads, and the view "works,12,0" looks at what they have built, "selected,12,0" at their heavy weapon after the order; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
@@ -160,6 +160,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             session.Send(_order);
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "selected") camera.Show(session.Map.ToWorld(session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId)).MaxBy(soldier => soldier.Gear)!.Position), numbers[^2], numbers[^1]);
             if (view[0] == "piloting" && WaitFor(view[0]) is { } pilot) camera.Show(session.Map.ToWorld(pilot), numbers[^2], numbers[^1]);
             if (view[0] == "works" && session.Current.Works is [_, ..] works)
                 camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);

@@ -32,6 +32,8 @@ public enum SignContent
     AntiTank,
     Drone,
     Jammer,
+    Mortar,
+    Marksman,
 }
 
 /// <summary>
@@ -58,6 +60,8 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
     /// <summary>The letters EW for electronic warfare.</summary>
     private static readonly Vector2[][] JammerLines =
         [[new(-10, -24), new(-42, -24), new(-42, 24), new(-10, 24)], [new(-42, 0), new(-16, 0)], [new(4, -24), new(14, 24), new(24, -12), new(34, 24), new(44, -24)]];
+    private static readonly Vector2[][] MarksmanLines = [[new(-34, -16), new(-7, -16)], [new(7, -16), new(34, -16)], [new(0, -8), new(0, 26)]];
+    private static readonly Vector2[][] MortarLines = [[new(0, 12), new(0, -36)], [new(-13, -22), new(0, -36), new(13, -22)]];
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
@@ -69,7 +73,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
 
     /// <summary>A single man of an own squad.</summary>
     public static TacticalSign OfMan(in SoldierState man, SquadType type) => new(true, SignFrame.Man,
-        man.Gear == GearType.Launcher ? SignContent.AntiTank : man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
+        man.Gear == GearType.Launcher ? SignContent.AntiTank : man.Gear == GearType.Mortar ? SignContent.Mortar : man.Weapon == WeaponType.Marksman ? SignContent.Marksman : man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
 
     private static SignContent ContentOf(SquadType type) => type switch
     {
@@ -79,6 +83,8 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.AntiTank => SignContent.AntiTank,
         SquadType.Drone => SignContent.Drone,
         SquadType.Jammer => SignContent.Jammer,
+        SquadType.Mortar => SignContent.Mortar,
+        SquadType.Marksman => SignContent.Marksman,
         _ => SignContent.Infantry,
     };
 
@@ -159,6 +165,14 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     break;
                 case SignContent.Jammer:
                     Lines(JammerLines);
+                    break;
+                case SignContent.Marksman:
+                    Lines(MarksmanLines);
+                    break;
+                case SignContent.Mortar:
+                    // An arrow that goes up from a circle.
+                    Lines(MortarLines);
+                    canvas.DrawArc(place + new Vector2(0, 24) * scale, 12 * scale, 0, Mathf.Tau, 20, ink, line, true);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);

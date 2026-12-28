@@ -28,6 +28,7 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     public static Mesh Spade { get; } = CreateSpade();
 
     public static WeaponModel Rifle { get; } = CreateRifle();
+    public static WeaponModel Marksman { get; } = CreateRifle(isLong: true);
     public static WeaponModel MachineGun { get; } = CreateMachineGun();
 
     /// <summary>A hammer with its handle at the origin and its head along +Z, which strikes towards -Y.</summary>
@@ -141,17 +142,29 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
         sketch.Beam(new(0, -0.08f, 0.098f), new(0, -0.17f, 0.13f), 0.026f, 0.062f);
     }
 
-    private static WeaponModel CreateRifle()
+    private static WeaponModel CreateRifle(bool isLong = false)
     {
         var material = WorldMaterials.Surface(0.15f, 0.3f, 0.5f);
         MeshSketch whole = new(), bare = new(), magazine = new();
         DrawRifle(whole);
+        if (isLong) DrawLongBarrel(whole);
         DrawMagazine(whole);
         DrawRifle(bare);
+        if (isLong) DrawLongBarrel(bare);
         DrawMagazine(magazine);
         return new WeaponModel(whole.Build(material),
             new WeaponGrip(PistolGrip, new(new(0.055f, -0.015f, 0.2f), new(-0.5f, 0.1f, 0.85f), new(0.35f, 0.9f, 0.1f))),
-            new(0, 0.05f, 0.62f), bare.Build(material), magazine.Build(material));
+            new(0, 0.05f, isLong ? 0.86f : 0.62f), bare.Build(material), magazine.Build(material));
+    }
+
+    /// <summary>What a marksman has more than the others: a long barrel and a large scope.</summary>
+    private static void DrawLongBarrel(MeshSketch sketch)
+    {
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0.05f, 0.57f), new(0, 0.05f, 0.8f), 0.012f);
+        sketch.Rod(new(0, 0.05f, 0.78f), new(0, 0.05f, 0.85f), 0.017f, 10);
+        sketch.Rod(new(0, 0.125f, -0.08f), new(0, 0.125f, 0.2f), 0.018f, 10);
+        sketch.Rod(new(0, 0.125f, 0.16f), new(0, 0.125f, 0.26f), 0.03f, 10);
     }
 
     private static void DrawRifle(MeshSketch sketch)

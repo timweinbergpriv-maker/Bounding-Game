@@ -138,6 +138,8 @@ public partial class TutorialTests
                 case "dig" when turn == 1:
                     Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
                     break;
+                case "rocket" when turn == 1: Do(Tutorial.Alfa, Deed.Bombard, mark!.Value); break;
+                case "mortar" when turn == 1: Do(Tutorial.Bravo, Deed.Bombard, mark!.Value); break;
                 case "scout" when turn == 1: Do(Tutorial.Alfa, Deed.Scout, mark!.Value); break;
                 case "strike" when turn == 1: Do(Tutorial.Alfa, Deed.DroneStrike, mark!.Value); break;
                 case "jammer" when turn == 1: Send(Tutorial.Charlie, new Order(mark!.Value)); break;

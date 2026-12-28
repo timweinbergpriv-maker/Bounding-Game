@@ -37,6 +37,9 @@ public partial class SoldierView : Node3D
     private static readonly Mesh DroneCase = CreateDroneCase();
     private static readonly Mesh JammerPack = CreateJammerPack();
 
+    private static readonly Mesh SlungMortar = CreateMortar(new Vector3(0.2f, -0.2f, -0.27f), new Vector3(-0.2f, 0.45f, -0.27f), stands: false);
+    private static readonly Mesh MortarInPlace = CreateMortar(new Vector3(0, 0.05f, 0), new Vector3(0, 0.75f, 0.35f), stands: true);
+
     private readonly SoldierRig _rig;
     private readonly int _number;
     private readonly float _gearDepth;
@@ -48,6 +51,7 @@ public partial class SoldierView : Node3D
 
     private readonly MeshInstance3D? _slung;
     private readonly MeshInstance3D? _slungRocket;
+    private readonly MeshInstance3D? _standing;
 
     private BodyTurn _turn = new();
     private float _glance;
@@ -124,7 +128,7 @@ public partial class SoldierView : Node3D
         (Weapon, Gear) = (weapon, gear);
         _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic || gear == GearType.Launcher ? 0.11f : 0;
         _clock = number * 1.7f;
-        _rig = new SoldierRig(weapon == WeaponType.MachineGun ? WeaponModel.MachineGun : WeaponModel.Rifle, uniform);
+        _rig = new SoldierRig(weapon switch { WeaponType.MachineGun => WeaponModel.MachineGun, WeaponType.Marksman => WeaponModel.Marksman, _ => WeaponModel.Rifle }, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
         if (type == SquadType.Drone) _rig.Wear(DroneCase);
         if (type == SquadType.Jammer) _rig.Wear(JammerPack);
@@ -133,6 +137,13 @@ public partial class SoldierView : Node3D
             _slung = _rig.Wear(WeaponModel.Launcher);
             _slung.Transform = BodyPose.SlungLauncher;
             _slung.AddChild(_slungRocket = new MeshInstance3D { Mesh = WeaponModel.Rocket, Position = WeaponModel.RocketAt });
+        }
+        if (gear == GearType.Mortar)
+        {
+            _slung = _rig.Wear(SlungMortar);
+            // It stands on the ground in front of him, not in his hands.
+            _standing = new MeshInstance3D { Mesh = MortarInPlace, Visible = false };
+            AddChild(_standing);
         }
         AddChild(_rig);
         _ring = new MeshInstance3D
@@ -212,6 +223,16 @@ public partial class SoldierView : Node3D
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
         ShowAlert(state);
+        if (_slung is not null && Gear == GearType.Mortar)
+        {
+            var isInUse = state.Gesture == Gesture.ServingMortar;
+            (_slung.Visible, _standing!.Visible) = (!isInUse, isInUse);
+            if (isInUse)
+            {
+                var yaw = WorldSpace.ToYaw(facing) + Mathf.Pi;
+                _standing.Transform = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * 0.75f);
+            }
+        }
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;
@@ -287,10 +308,10 @@ public partial class SoldierView : Node3D
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
-        if (_slung is null) return;
+        if (_slung is null || _slungRocket is null) return;
         _slung.Visible = pose.Tool != Tool.Launcher;
         // Nobody can see how many rockets an enemy has left.
-        _slungRocket!.Visible = _sinceRocket >= LauncherRules.ReloadSeconds && state.Details is null or { GearLeft: > 0 };
+        _slungRocket.Visible = _sinceRocket >= LauncherRules.ReloadSeconds && state.Details is null or { GearLeft: > 0 };
     }
 
     /// <summary>His head turns before his body does, and while nothing happens he now and then looks to the side.</summary>
@@ -475,6 +496,21 @@ public partial class SoldierView : Node3D
         { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
         _ => ("", Colors.White),
     };
+
+    /// <summary>A short tube with its base plate. In place it leans on two legs and points up.</summary>
+    private static ArrayMesh CreateMortar(Vector3 low, Vector3 high, bool stands)
+    {
+        var sketch = new MeshSketch { Paint = new Color("3f4438") };
+        sketch.Rod(low, high, 0.05f, 10);
+        sketch.Box(low, stands ? new Vector3(0.34f, 0.05f, 0.34f) : new Vector3(0.24f, 0.24f, 0.04f));
+        if (stands)
+        {
+            var joint = low.Lerp(high, 0.65f);
+            sketch.Rod(joint, new Vector3(-0.28f, 0, 0.6f), 0.018f, 6);
+            sketch.Rod(joint, new Vector3(0.28f, 0, 0.6f), 0.018f, 6);
+        }
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
 
     /// <summary>A flat hard case for the drones.</summary>
     private static ArrayMesh CreateDroneCase()

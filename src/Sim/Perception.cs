@@ -101,7 +101,7 @@ internal sealed class Perception(World world)
             var glances = distance > FarAway && known is not { IsVisible: true } ? FarGlances : 1;
             if (((world.Tick + soldier.Id) / LookInterval + enemy.Id) % glances != 0) continue;
 
-            var rate = distance > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
+            var rate = distance / Sight(soldier) > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
             // Whoever knows where to look finds a man again much sooner than a new one.
             if (known is { IsVisible: false } && Vector2.Distance(known.Position, enemy.Position) <= known.Uncertainty + 2)
                 rate *= Tracking.LookingAtHisPlace;
@@ -156,6 +156,10 @@ internal sealed class Perception(World world)
     /// <summary>A man who is down in a position and not going anywhere is likely to be there a while.</summary>
     private static bool IsSettled(Soldier enemy) => enemy.Activity == Activity.Idle && enemy.Stance != Stance.Standing;
 
+    /// <summary>A scope and binoculars bring the enemy closer, but nobody looks through them on the move or under heavy fire.</summary>
+    private static float Sight(Soldier observer) =>
+        observer.Activity == Activity.Idle && observer.Condition.Pressure < Pressure.Pinned ? Balance.Default.Squads[observer.Squad.Type].Sight : 1;
+
     /// <summary>Share of the noticing done per second. 0 when he cannot be seen at all.</summary>
     internal float NoticeRate(Soldier observer, Soldier target, float distance)
     {
@@ -186,7 +190,7 @@ internal sealed class Perception(World world)
         // Behind a window or deeper in a room a man stands in the shadow for everyone outside.
         if (world.Map.HouseAt(target.Position) is { } house && world.Map.HouseAt(observer.Position) != house) factor *= Rules.InShadow;
         if (world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds)) factor *= Rules.MuzzleFlash;
-        var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance, 1) / 100, Rules.DistanceExponent);
+        var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance / Sight(observer), 1) / 100, Rules.DistanceExponent);
         return factor / seconds;
     }
 

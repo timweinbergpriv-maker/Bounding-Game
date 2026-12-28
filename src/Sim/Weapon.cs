@@ -4,6 +4,9 @@ public enum WeaponType : byte
 {
     Rifle,
     MachineGun,
+
+    /// <summary>With a scope, for single aimed shots at long range.</summary>
+    Marksman,
 }
 
 public sealed class Weapon(WeaponType type)

@@ -117,6 +117,7 @@ public sealed class EnemyGroups(IGameSession session)
         // The most dangerous one gives the group its sign.
         group.Type = enemies.Exists(enemy => enemy.Kind == ContactKind.MachineGun) ? SquadType.MachineGun
             : enemies.Exists(enemy => enemy.Gear == GearType.Launcher) ? SquadType.AntiTank
+            : enemies.Exists(enemy => enemy.Gear == GearType.Mortar) ? SquadType.Mortar
             : enemies.TrueForAll(enemy => enemy.IsMedic) ? SquadType.Medic : SquadType.Rifle;
         group.Reach = Mathf.Min(GroupMetres, enemies.Max(enemy => SimVector.Distance(enemy.Position, group.Place) + enemy.Uncertainty));
     }
