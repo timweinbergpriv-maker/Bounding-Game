@@ -92,6 +92,10 @@ unter dem Namen des Auftrags, wie es läuft.
 Ein direkter Befehl (Gehen, Anhalten, Stürmen, Zurückziehen) nimmt einen Trupp aus seinem Auftrag heraus. Er kommt erst
 wieder dazu, wenn du ihn mit einem Rechtsklick auf die Raute zuteilst. Esc bricht das Zeichnen ab.
 
+Auf der Lagekarte stehen die Aufträge als Zeichen nach APP-6: die Front als Bogenlinie, deren Bögen zum Gegner zeigen, der
+gesicherte Bereich als Kreis mit S, das Angriffsziel als Kreis mit OBJ und einem Pfeil vom stürmenden Trupp. Wie es läuft, steht
+da, sobald die Maus auf der Raute liegt.
+
 ## Spielstände
 
 Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
@@ -204,7 +208,7 @@ Hilfe braucht.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
-- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und auf der Karte und nimmt die Maus dafür entgegen. `MissionPlans.cs` fügt
+- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und nimmt für beide Ansichten die Maus entgegen. `map/MissionSigns.cs` zeichnet ihre Zeichen auf der Karte. `MissionPlans.cs` fügt
   Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
