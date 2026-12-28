@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// A plastered brick house with a tiled roof that has taken hits. The ridge runs along X, the
+/// front with the door looks along +Z. The origin is the middle of the floor.
+/// </summary>
+public partial class HouseModel(float length, float span, float wallHeight, int seed, Color plaster) : Node3D
+{
+    private const float Thickness = 0.36f;
+    private const float Pitch = 0.84f;
+    private const float Overhang = 0.35f;
+    private const float TileWidth = 0.24f;
+    private const float TileStep = 0.31f;
+
+    private static readonly Color Timber = new("6d5a45");
+    private static readonly Color OldTimber = new("51443a");
+    private static readonly Color Dark = new("2a2622");
+    private static readonly Color Metal = new("6f7272");
+
+    private readonly Random _random = new(seed);
+    private readonly MeshSketch _walls = new();
+    private readonly MeshSketch _wood = new();
+    private readonly FastNoiseLite _hits = new() { Seed = seed, Frequency = 0.17f, FractalOctaves = 3 };
+
+    /// <summary>An opening in a wall, measured from its lower left corner.</summary>
+    private readonly record struct Opening(float Left, float Bottom, float Width, float Height, bool IsDoor = false)
+    {
+        public float Right => Left + Width;
+        public float Top => Bottom + Height;
+    }
+
+    private float RidgeHeight => span / 2 * Pitch;
+
+    public override void _Ready()
+    {
+        AddWalls();
+        AddRoofTimber();
+        AddTiles();
+        AddChimney();
+        AddChild(new MeshInstance3D { Mesh = _walls.Build(WorldMaterials.Plaster(0.3f + 0.12f * (seed % 3), seed * 1.7f)) });
+        AddChild(new MeshInstance3D { Mesh = _wood.Build(WorldMaterials.Surface(0.45f, 0.7f)) });
+    }
+
+    private void AddWalls()
+    {
+        var door = length * 0.5f - 0.55f;
+        AddWall(length, new Vector3(-length / 2, 0, span / 2), 0,
+            [new(1.3f, 0.95f, 1, 1.25f), new(door, 0.1f, 1.1f, 2.1f, true), new(length - 2.3f, 0.95f, 1, 1.25f)]);
+        AddWall(length, new Vector3(length / 2, 0, -span / 2), Mathf.Pi, [new(1.6f, 0.95f, 1, 1.25f), new(length - 2.6f, 0.95f, 1, 1.25f)]);
+        AddWall(span, new Vector3(length / 2, 0, span / 2), Mathf.Pi / 2, [new(span / 2 - 0.5f, 0.95f, 1, 1.25f)]);
+        AddWall(span, new Vector3(-length / 2, 0, -span / 2), -Mathf.Pi / 2, [new(span / 2 + 0.6f, 0.95f, 1, 1.25f)]);
+        AddGable(length / 2, 1);
+        AddGable(-length / 2, -1);
+
+        // The inside is only seen through holes, so a floor and a ceiling with gaps are enough.
+        _wood.Paint = Dark;
+        _wood.Box(new Vector3(0, 0.02f, 0), new Vector3(length - 0.3f, 0.1f, span - 0.3f));
+        for (var x = -length / 2 + 0.3f; x < length / 2 - 0.3f; x += 0.23f)
+        {
+            if (_random.NextSingle() < 0.12f) continue;
+            _wood.Paint = OldTimber.Darkened(0.25f + _random.NextSingle() * 0.25f);
+            _wood.Box(new Vector3(x, wallHeight - 0.12f, 0), new Vector3(0.21f, 0.04f, span - Thickness));
+        }
+    }
+
+    /// <summary>A wall that runs to the right of its lower left corner, as seen from outside.</summary>
+    private void AddWall(float width, Vector3 corner, float yaw, Opening[] openings)
+    {
+        var place = new Transform3D(new Basis(Vector3.Up, yaw), corner);
+        _walls.Place = _wood.Place = place;
+        _walls.Paint = plaster;
+
+        var columns = new SortedSet<float> { 0, width };
+        var rows = new SortedSet<float> { -1.2f, wallHeight };
+        foreach (var opening in openings)
+        {
+            columns.UnionWith([opening.Left, opening.Right]);
+            rows.UnionWith([opening.Bottom, opening.Top]);
+        }
+        float[] xs = [.. columns], ys = [.. rows];
+        for (var i = 0; i + 1 < xs.Length; i++)
+        {
+            for (var j = 0; j + 1 < ys.Length; j++)
+            {
+                float left = xs[i], right = xs[i + 1], low = ys[j], high = ys[j + 1];
+                var isOpen = Array.Exists(openings, opening =>
+                    left >= opening.Left && right <= opening.Right && low >= opening.Bottom && high <= opening.Top);
+                if (isOpen) continue;
+                _walls.Quad(new(left, high, 0), new(right, high, 0), new(right, low, 0), new(left, low, 0));
+                _walls.Quad(new(right, high, -Thickness), new(left, high, -Thickness), new(left, low, -Thickness), new(right, low, -Thickness));
+            }
+        }
+        foreach (var opening in openings) AddOpening(opening);
+        _walls.Place = _wood.Place = Transform3D.Identity;
+    }
+
+    private void AddOpening(Opening o)
+    {
+        var back = -Thickness;
+        _walls.Quad(new(o.Left, o.Top, back), new(o.Left, o.Bottom, back), new(o.Left, o.Bottom, 0), new(o.Left, o.Top, 0));
+        _walls.Quad(new(o.Right, o.Top, 0), new(o.Right, o.Bottom, 0), new(o.Right, o.Bottom, back), new(o.Right, o.Top, back));
+        _walls.Quad(new(o.Left, o.Top, 0), new(o.Right, o.Top, 0), new(o.Right, o.Top, back), new(o.Left, o.Top, back));
+        _walls.Quad(new(o.Left, o.Bottom, back), new(o.Right, o.Bottom, back), new(o.Right, o.Bottom, 0), new(o.Left, o.Bottom, 0));
+
+        var middle = o.Left + o.Width / 2;
+        _wood.Paint = Timber;
+        _wood.Box(new Vector3(middle, o.Top + 0.07f, 0.01f), new Vector3(o.Width + 0.36f, 0.15f, 0.08f));
+        const float frame = 0.07f;
+        const float depth = -0.12f;
+        _wood.Paint = Timber.Darkened(0.12f);
+        _wood.Box(new Vector3(o.Left + frame / 2, o.Bottom + o.Height / 2, depth), new Vector3(frame, o.Height, 0.1f));
+        _wood.Box(new Vector3(o.Right - frame / 2, o.Bottom + o.Height / 2, depth), new Vector3(frame, o.Height, 0.1f));
+        _wood.Box(new Vector3(middle, o.Top - frame / 2, depth), new Vector3(o.Width, frame, 0.1f));
+        if (o.IsDoor)
+        {
+            _wood.Paint = new Color("a59d8e");
+            _wood.Box(new Vector3(middle, 0, 0.35f), new Vector3(o.Width + 0.5f, 0.2f, 0.7f));
+            // The door hangs open into the dark.
+            _wood.Paint = OldTimber;
+            _wood.Beam(new Vector3(o.Left + 0.1f, o.Bottom + 1, -0.2f), new Vector3(o.Left + 0.32f, o.Bottom + 1, -1.05f), 0.05f, 1.95f);
+            return;
+        }
+
+        _wood.Box(new Vector3(middle, o.Bottom + 0.03f, 0.04f), new Vector3(o.Width + 0.16f, 0.06f, 0.24f));
+        _wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
+        _wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
+        switch (_random.Next(4))
+        {
+            case 0:
+                AddShutter(o.Left - 0.27f);
+                if (_random.Next(2) == 0) AddShutter(o.Right + 0.27f);
+                break;
+            case 1:
+                _wood.Paint = Timber.Lightened(0.08f);
+                for (var i = 0; i < 2; i++)
+                {
+                    var height = o.Bottom + 0.35f + i * 0.45f;
+                    var tilt = (_random.NextSingle() - 0.5f) * 0.4f;
+                    _wood.Beam(new Vector3(o.Left - 0.14f, height - tilt, 0.05f), new Vector3(o.Right + 0.14f, height + tilt, 0.05f), 0.035f, 0.17f);
+                }
+                break;
+        }
+
+        void AddShutter(float x)
+        {
+            _wood.Paint = new Color("5f6a52");
+            _wood.Box(new Vector3(x, o.Bottom + o.Height / 2, 0.045f), new Vector3(0.48f, o.Height, 0.04f));
+            _wood.Paint = new Color("515b46");
+            for (var y = o.Bottom + 0.12f; y < o.Top - 0.08f; y += 0.11f) _wood.Box(new Vector3(x, y, 0.07f), new Vector3(0.36f, 0.05f, 0.03f));
+        }
+    }
+
+    private void AddGable(float x, float side)
+    {
+        _walls.Paint = plaster;
+        var top = new Vector3(x, wallHeight + RidgeHeight, 0);
+        var front = new Vector3(x, wallHeight, span / 2);
+        var back = new Vector3(x, wallHeight, -span / 2);
+        var inwards = Vector3.Left * side * Thickness;
+        if (side > 0)
+        {
+            _walls.Triangle(top, back, front);
+            _walls.Triangle(top + inwards, front + inwards, back + inwards);
+        }
+        else
+        {
+            _walls.Triangle(top, front, back);
+            _walls.Triangle(top + inwards, back + inwards, front + inwards);
+        }
+        // An attic hatch.
+        var height = wallHeight + RidgeHeight * 0.38f;
+        _wood.Paint = Dark.Darkened(0.4f);
+        _wood.Box(new Vector3(x, height, 0), new Vector3(0.03f, 0.75f, 0.6f));
+        _wood.Paint = Timber;
+        foreach (var z in new[] { -0.34f, 0.34f }) _wood.Box(new Vector3(x + side * 0.02f, height, z), new Vector3(0.07f, 0.9f, 0.08f));
+        foreach (var y in new[] { -0.42f, 0.42f }) _wood.Box(new Vector3(x + side * 0.03f, height + y, 0), new Vector3(0.08f, 0.08f, 0.8f));
+    }
+
+    /// <summary>A point on the roof: along the ridge, and down from it along the slope.</summary>
+    private Vector3 OnRoof(float x, float down, float side, float above = 0)
+    {
+        var slope = 1 / Mathf.Sqrt(1 + Pitch * Pitch);
+        return new Vector3(x, wallHeight + RidgeHeight - down * slope * Pitch + above * slope, side * (down * slope + above * slope * Pitch));
+    }
+
+    private float SlopeLength => (span / 2 + Overhang) * Mathf.Sqrt(1 + Pitch * Pitch);
+
+    private void AddRoofTimber()
+    {
+        var reach = length / 2 + Overhang * 0.6f;
+        _wood.Paint = OldTimber;
+        _wood.Beam(new Vector3(-reach, wallHeight + RidgeHeight - 0.05f, 0), new Vector3(reach, wallHeight + RidgeHeight - 0.05f, 0), 0.14f, 0.16f);
+        foreach (var side in new[] { -1f, 1f })
+        {
+            for (var x = -length / 2 + 0.1f; x <= length / 2; x += 0.78f)
+            {
+                _wood.Paint = OldTimber.Lightened(_random.NextSingle() * 0.12f);
+                _wood.Beam(OnRoof(x, 0, side, -0.04f), OnRoof(x, SlopeLength - 0.05f, side, -0.04f), 0.09f, 0.14f);
+            }
+            for (var down = 0.12f; down < SlopeLength; down += TileStep)
+            {
+                _wood.Paint = Timber.Lightened(_random.NextSingle() * 0.1f);
+                // Where a shell came through, the battens are broken as well.
+                var from = -reach;
+                for (var x = -reach; x <= reach + 0.01f; x += 0.39f)
+                {
+                    var isBroken = Hit(x, down, side) > 0.47f;
+                    if (!isBroken && x + 0.39f <= reach) continue;
+                    if (x - from > 0.3f) _wood.Beam(OnRoof(from, down, side, 0.05f), OnRoof(x, down, side, 0.05f), 0.05f, 0.035f);
+                    from = x + 0.39f;
+                }
+            }
+            // Board and gutter along the eaves.
+            _wood.Paint = Metal;
+            var eaves = OnRoof(0, SlopeLength + 0.05f, side);
+            _wood.Rod(eaves + Vector3.Left * reach, eaves + Vector3.Right * reach, 0.06f, 7);
+            var pipe = new Vector3(length / 2 - 0.12f, 0, side * (span / 2 + 0.07f));
+            _wood.Rod(pipe + Vector3.Up * 0.1f, pipe + Vector3.Up * (eaves.Y - 0.25f), 0.045f, 7);
+            _wood.Rod(pipe + Vector3.Up * (eaves.Y - 0.25f), new Vector3(pipe.X, eaves.Y, eaves.Z), 0.045f, 7);
+        }
+    }
+
+    private float Hit(float x, float down, float side) => _hits.GetNoise2D(x * 1.25f + 40 * side, down * 1.5f) * 1.6f + 0.12f;
+
+    private void AddTiles()
+    {
+        var places = new List<Transform3D>();
+        var colors = new List<Color>();
+        var warm = new Color("a75f43");
+        var pale = new Color("b7775a");
+        var reach = length / 2 + Overhang;
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var down = (OnRoof(0, 1, side) - OnRoof(0, 0, side)).Normalized();
+            var across = Vector3.Right * side;
+            var up = down.Cross(across);
+            var row = 0;
+            for (var at = 0.02f; at < SlopeLength; at += TileStep, row++)
+            {
+                for (var x = -reach + TileWidth / 2; x < reach; x += TileWidth)
+                {
+                    var hit = Hit(x, at, side) + (_random.NextSingle() - 0.5f) * 0.12f;
+                    if (hit > 0.36f || _random.NextSingle() < 0.006f) continue;
+                    // Next to a hole the tiles have slipped.
+                    var loose = Mathf.Max(0, hit - 0.24f) * 8;
+                    var turn = (_random.NextSingle() - 0.5f) * (0.03f + loose * 0.5f);
+                    var slip = loose * _random.NextSingle() * 0.12f;
+                    var basis = new Basis(across, up, down) * new Basis(Vector3.Up, turn) * new Basis(Vector3.Right, 0.055f);
+                    places.Add(new Transform3D(basis, OnRoof(x, at + slip, side, 0.1f + (_random.NextSingle() - 0.5f) * 0.012f)));
+                    colors.Add(warm.Lerp(pale, _random.NextSingle()).Darkened(_random.NextSingle() * 0.16f));
+                }
+            }
+        }
+        // Ridge tiles.
+        for (var x = -reach + 0.2f; x < reach; x += 0.36f)
+        {
+            if (Hit(x, 0, 1) > 0.3f) continue;
+            places.Add(new Transform3D(new Basis(Vector3.Forward * 1.5f, Vector3.Up * 2.2f, Vector3.Right), new Vector3(x - 0.18f, wallHeight + RidgeHeight + 0.1f, 0)));
+            colors.Add(warm.Darkened(_random.NextSingle() * 0.15f));
+        }
+        AddShards(places, colors, warm);
+        AddChild(Scatter.Many(Tile(), places, colors));
+    }
+
+    /// <summary>What fell off the roof lies along the walls.</summary>
+    private void AddShards(List<Transform3D> places, List<Color> colors, Color color)
+    {
+        for (var i = 0; i < 110; i++)
+        {
+            var side = _random.Next(3) == 0 ? -1 : 1;
+            var heap = length * (seed % 2 == 0 ? -0.24f : 0.2f);
+            var x = heap + (_random.NextSingle() + _random.NextSingle() - 1) * 2.3f;
+            var z = side * (span / 2 + 0.15f + _random.NextSingle() * _random.NextSingle() * 2);
+            var turn = Basis.FromEuler(new Vector3(_random.NextSingle() - 0.5f, _random.NextSingle() * Mathf.Tau, _random.NextSingle() - 0.5f));
+            places.Add(new Transform3D(turn.Scaled(Vector3.One * (0.35f + _random.NextSingle() * 0.6f)), new Vector3(x, 0.05f + _random.NextSingle() * 0.08f, z)));
+            colors.Add(color.Darkened(_random.NextSingle() * 0.25f));
+        }
+    }
+
+    /// <summary>A curved pantile. It lies with its length along Z and starts at the origin.</summary>
+    private static ArrayMesh Tile()
+    {
+        const int cuts = 5;
+        const float height = 0.035f;
+        const float tileLength = TileStep + 0.07f;
+        var sketch = new MeshSketch();
+        var first = 0;
+        for (var i = 0; i <= cuts; i++)
+        {
+            var share = (float)i / cuts;
+            var x = (share - 0.5f) * TileWidth * 1.06f;
+            var y = -height * Mathf.Cos(share * Mathf.Tau);
+            var normal = new Vector3(-height * Mathf.Tau * Mathf.Sin(share * Mathf.Tau) / TileWidth, 1, 0);
+            var far = sketch.Vertex(new Vector3(x, y, 0), normal);
+            sketch.Vertex(new Vector3(x, y, tileLength), normal);
+            if (i == 0) first = far;
+        }
+        for (var i = 0; i < cuts; i++)
+        {
+            var a = first + i * 2;
+            sketch.Triangle(a, a + 2, a + 1);
+            sketch.Triangle(a + 2, a + 3, a + 1);
+        }
+        for (var i = 0; i < cuts; i++)
+        {
+            Vector3 Edge(int step, float lower) => new(
+                ((float)step / cuts - 0.5f) * TileWidth * 1.06f, -height * Mathf.Cos(Mathf.Tau * step / cuts) - lower, tileLength);
+            sketch.Quad(Edge(i, 0), Edge(i + 1, 0), Edge(i + 1, 0.025f), Edge(i, 0.025f));
+        }
+        var material = WorldMaterials.Surface(0.35f, 0.6f, 0.85f);
+        return sketch.Build(material);
+    }
+
+    private void AddChimney()
+    {
+        var foot = new Vector3(length * 0.2f, wallHeight + RidgeHeight * 0.55f, -span * 0.09f);
+        // Bare brick: the plaster shader shows bricks where it finds no plaster at all.
+        var sketch = new MeshSketch { Paint = plaster };
+        sketch.Box(foot + Vector3.Up * 0.95f, new Vector3(0.62f, 1.9f, 0.62f));
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Plaster(1.6f, seed)) });
+        _wood.Paint = new Color("8f8779");
+        _wood.Box(foot + Vector3.Up * 1.93f, new Vector3(0.76f, 0.1f, 0.76f));
+        _wood.Paint = Dark.Darkened(0.5f);
+        _wood.Box(foot + Vector3.Up * 1.99f, new Vector3(0.36f, 0.03f, 0.36f));
+    }
+}
