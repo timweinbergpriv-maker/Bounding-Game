@@ -30,6 +30,45 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     /// <summary>A hammer with its handle at the origin and its head along +Z, which strikes towards -Y.</summary>
     public static Mesh Hammer { get; } = CreateHammer();
 
+    /// <summary>What a pilot steers with: a screen between two grips. It lies flat, its far side towards +Z.</summary>
+    public static Mesh Controller { get; } = CreateController();
+
+    /// <summary>A directional antenna on a pistol grip, which stands at the origin. It points along +Z.</summary>
+    public static Mesh Antenna { get; } = CreateAntenna();
+
+    private static ArrayMesh CreateController()
+    {
+        var sketch = new MeshSketch { Paint = new Color("3a3d38") };
+        sketch.Box(new(0, 0, 0), new(0.2f, 0.028f, 0.12f), 0.92f);
+        foreach (var side in new[] { -1, 1 })
+        {
+            sketch.Paint = Polymer;
+            sketch.Beam(new(side * 0.115f, -0.004f, 0.05f), new(side * 0.12f, -0.012f, -0.075f), 0.05f, 0.04f);
+            sketch.Rod(new(side * 0.112f, 0.012f, 0.015f), new(side * 0.112f, 0.034f, 0.015f), 0.007f, 6);
+            sketch.Rod(new(side * 0.07f, 0, 0.06f), new(side * 0.09f, 0.07f, 0.17f), 0.006f, 6);
+        }
+        sketch.Paint = new Color("7f98a0");
+        sketch.Box(new(0, 0.0145f, 0), new(0.15f, 0.003f, 0.088f));
+        return sketch.Build(WorldMaterials.Surface(0.1f, 0.3f, 0.5f));
+    }
+
+    private static ArrayMesh CreateAntenna()
+    {
+        var sketch = new MeshSketch { Paint = Polymer };
+        sketch.Beam(new(0, 0.02f, 0), new(0, -0.105f, -0.045f), 0.03f, 0.045f);
+        sketch.Box(new(0, 0.045f, 0.02f), new(0.055f, 0.07f, 0.2f));
+        sketch.Rod(new(0, 0.04f, -0.08f), new(0, 0.03f, -0.24f), 0.013f);
+        sketch.Box(new(0, 0.005f, -0.25f), new(0.032f, 0.11f, 0.02f));
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0.045f, 0.1f), new(0, 0.045f, 0.66f), 0.009f);
+        for (var i = 0; i < 6; i++)
+        {
+            var reach = 0.15f - i * 0.014f;
+            sketch.Rod(new(-reach, 0.045f, 0.17f + i * 0.095f), new(reach, 0.045f, 0.17f + i * 0.095f), 0.0055f, 6);
+        }
+        return sketch.Build(WorldMaterials.Surface(0.15f, 0.3f, 0.5f));
+    }
+
     private static ArrayMesh CreateHammer()
     {
         var sketch = new MeshSketch { Paint = new Color("8a6f4c") };
