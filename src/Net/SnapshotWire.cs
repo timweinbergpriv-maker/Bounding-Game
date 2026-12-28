@@ -41,6 +41,28 @@ internal readonly struct WireRoute(ushort[]? points) : IEquatable<WireRoute>
     }
 }
 
+/// <summary>What the squads of a mission are to do: squad, role, X and Y of the place by turns.</summary>
+internal readonly struct WireTasks(int[]? values) : IEquatable<WireTasks>
+{
+    public const int MostTasks = 256;
+    public const int ValuesPerTask = 4;
+
+    public ReadOnlySpan<int> Values => values;
+
+    public bool Equals(WireTasks other) => Values.SequenceEqual(other.Values);
+    public override bool Equals(object? other) => other is WireTasks tasks && Equals(tasks);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var value in Values) hash.Add(value);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>Status is the number of the text that says how the mission is going.</summary>
+internal readonly record struct WireMission(int Id, byte Kind, WireRoute Points, ushort Radius, ushort Facing, int Status, WireTasks Tasks);
+
 internal readonly record struct WireSuspicion(byte Kind, ushort X, ushort Y, ushort Uncertainty);
 
 internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radius, byte Strength);
@@ -69,9 +91,9 @@ internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
     short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0);
 
-/// <summary>Soldiers and squads are in the order of their numbers.</summary>
+/// <summary>Soldiers, squads and missions are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
-    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works,
+    int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireMission[] Missions,
     WireOperation? Operation = null);
 
 /// <summary>
@@ -157,10 +179,24 @@ internal static class WireForm
             var work = snapshot.Works[i];
             works[i] = new WireWork((ushort)work.X, (ushort)work.Z, (byte)work.Kind, Small(work.Progress * StrengthSteps));
         }
+        var missions = new WireMission[snapshot.Missions.Length];
+        for (var i = 0; i < missions.Length; i++)
+        {
+            var mission = snapshot.Missions[i];
+            var tasks = new int[WireTasks.ValuesPerTask * Math.Min(mission.Tasks.Length, WireTasks.MostTasks)];
+            for (var t = 0; t < tasks.Length; t += WireTasks.ValuesPerTask)
+            {
+                var task = mission.Tasks[t / WireTasks.ValuesPerTask];
+                (tasks[t], tasks[t + 1], tasks[t + 2], tasks[t + 3]) = (task.SquadId, (int)task.Role, Place(task.Place.X), Place(task.Place.Y));
+            }
+            missions[i] = new WireMission(mission.Id, (byte)mission.Kind, ToWire(mission.Points), Place(mission.Radius), Angle(mission.Facing),
+                texts.NumberOf(mission.Status), new WireTasks(tasks));
+        }
         // The codec counts on rising numbers. The simulation reports them that way already.
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, WireOperation.ToWire(snapshot.Operation));
+        if (!IsRising(missions, mission => mission.Id)) Array.Sort(missions, (a, b) => a.Id.CompareTo(b.Id));
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, missions, WireOperation.ToWire(snapshot.Operation));
     }
 
     /// <summary>Adds the events of the snapshot to the list. Texts that are new get their number here.</summary>
@@ -230,7 +266,22 @@ internal static class WireForm
             var work = wire.Works[i];
             works[i] = new WorkState(work.X, work.Z, Known<WorkKind>(work.Kind), work.Progress / StrengthSteps);
         }
-        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
+        var missions = new MissionState[wire.Missions.Length];
+        for (var i = 0; i < missions.Length; i++)
+        {
+            var mission = wire.Missions[i];
+            var values = mission.Tasks.Values;
+            var tasks = new MissionTask[values.Length / WireTasks.ValuesPerTask];
+            for (var t = 0; t < tasks.Length; t++)
+            {
+                var at = t * WireTasks.ValuesPerTask;
+                tasks[t] = new MissionTask(values[at], Known<MissionRole>((byte)Math.Clamp(values[at + 1], 0, byte.MaxValue)),
+                    new Vector2(values[at + 2], values[at + 3]) / PlaceSteps);
+            }
+            missions[i] = new MissionState(mission.Id, Known<MissionKind>(mission.Kind), ToRoute(mission.Points), mission.Radius / PlaceSteps,
+                (short)mission.Facing / AngleSteps, texts.TextOf(mission.Status), tasks);
+        }
+        return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
         {
             Operation = wire.Operation?.ToState(),
         };
@@ -245,6 +296,8 @@ internal static class WireForm
             if (!texts.Knows(soldier.Doing)) return false;
         foreach (var squad in wire.Squads)
             if (!texts.Knows(squad.Trouble)) return false;
+        foreach (var mission in wire.Missions)
+            if (!texts.Knows(mission.Status)) return false;
         return true;
     }
 

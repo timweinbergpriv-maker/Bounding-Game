@@ -54,6 +54,12 @@ public static class Controls
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
+    public static readonly Shortcut MissionLine = new("mission_line", "Auftrag: Linie halten",
+        "Zeichne eine Linie auf das Gelände. Die freien Trupps in der Nähe verteilen sich von selbst an ihr entlang und halten sie.", Key.L);
+    public static readonly Shortcut MissionArea = new("mission_area", "Auftrag: Bereich sichern",
+        "Klicke auf die Mitte eines Bereichs. Die freien Trupps in der Nähe gehen hinein und sichern ihn nach allen Seiten.", Key.B);
+    public static readonly Shortcut MissionAttack = new("mission_attack", "Auftrag: Ziel angreifen",
+        "Klicke auf ein Ziel. Die freien Trupps in der Nähe greifen es an: ein Teil gibt Feuerschutz, die anderen gehen vor.", Key.G);
     public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
 
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
@@ -85,6 +91,7 @@ public static class Controls
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
         ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),

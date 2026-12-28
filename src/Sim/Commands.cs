@@ -50,6 +50,9 @@ public sealed record Order(
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
 [JsonDerivedType(typeof(ActCommand), "act")]
+[JsonDerivedType(typeof(SetMissionCommand), "mission")]
+[JsonDerivedType(typeof(JoinMissionCommand), "join")]
+[JsonDerivedType(typeof(RemoveMissionCommand), "dismiss")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
@@ -86,6 +89,31 @@ public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From,
     internal bool IsValid => Enum.IsDefined(Kind)
         && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
 }
+
+/// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
+/// so that he can change or remove a mission before the simulation has even seen it. The named
+/// squads take part in any case. Beyond them the mission takes on the free squads around by itself.
+/// </summary>
+/// <param name="Points">The course of a line, or the one place of an area or an objective.</param>
+/// <param name="Facing">Where the front is. Without it the simulation works it out.</param>
+public sealed record SetMissionCommand(
+    int[] SquadIds, int Key, MissionKind Kind, Vector2[] Points, float Radius = 0, float? Facing = null) : Command(SquadIds)
+{
+    public const int HighestKey = 9999;
+    public const int MostPoints = 16;
+
+    internal bool IsValid =>
+        Key is >= 0 and <= HighestKey && Enum.IsDefined(Kind) && Points is { Length: >= 1 and <= MostPoints }
+        && (Kind != MissionKind.HoldLine || Points.Length >= 2)
+        && Points.All(point => float.IsFinite(point.X) && float.IsFinite(point.Y))
+        && float.IsFinite(Radius) && float.IsFinite(Facing ?? 0);
+}
+
+/// <summary>Adds squads to a mission that exists.</summary>
+public sealed record JoinMissionCommand(int[] SquadIds, int Key) : Command(SquadIds);
+
+/// <summary>Ends a mission. Its squads stay where they are.</summary>
+public sealed record RemoveMissionCommand(int Key) : Command([]);
 
 /// <summary>
 /// Orders a building of the own base with its middle at the position, and sends the engineers
