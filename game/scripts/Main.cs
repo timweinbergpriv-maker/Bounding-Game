@@ -123,8 +123,9 @@ public partial class Main : Node3D
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
-        var views = new BattleViews(_camera, new SignLayer(session, _army, _camera), new TacticalMap(session, _army));
-        _hud = new Hud(session, _army, views);
+        var situation = new Situation(session, _army);
+        var views = new BattleViews(_camera, new SignLayer(session, _army, situation, _camera), new TacticalMap(session, _army, situation));
+        _hud = new Hud(session, _army, situation, views);
         Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
@@ -138,8 +139,12 @@ public partial class Main : Node3D
         _stands = inspection is { HoldsMatch: true };
         var script = (session as LocalSession)?.Script;
         if (script is { Scenario.Mission: null })
+        {
+            // So that the first quarter turn is a whole one, as the tutorial says.
+            _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
-        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views, _hud) : _guide;
+        }
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
         Node[] parts =
         [
             new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, .. leads is null ? Array.Empty<Node>() : [leads],

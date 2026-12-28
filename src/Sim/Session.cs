@@ -92,6 +92,7 @@ public sealed class LocalSession : IGameSession
 
     public void Advance(double seconds)
     {
+        if (Script is { HoldsMatch: true }) return;
         // After a long hitch the match falls behind instead of freezing the picture.
         _elapsed = Math.Min(_elapsed + seconds, MaxStepsPerFrame * Simulation.TickSeconds);
         while (_elapsed >= Simulation.TickSeconds)

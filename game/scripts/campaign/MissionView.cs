@@ -10,7 +10,7 @@ namespace Bounding.Game;
 /// Leads through a mission of the campaign: what is to do at the right edge, places on the ground, and what
 /// is said over the radio as text below the upper edge, where the overlay leaves room. How to do it, nobody tells the player.
 /// </summary>
-public partial class MissionView(ScenarioRun run, IGameSession session, CameraRig camera, BattleViews views, Hud hud) : CanvasLayer
+public partial class MissionView(ScenarioRun run, IGameSession session, CameraRig camera, BattleViews views) : CanvasLayer
 {
     private const int Margin = 24;
     private const int Top = 64;
@@ -43,7 +43,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     {
         // Above the ground and the map, below the overlay.
         Layer = 0;
-        _marks = new GuideMarks(session.Map, camera, views, hud) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _marks = new GuideMarks(session.Map, camera, views) { MouseFilter = Control.MouseFilterEnum.Ignore };
         AddChild(_marks);
         _marks.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
@@ -77,6 +77,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
 
         // Whatever was said before the match was saved has been read.
         _heard = run.Lines.Count;
+        views.RoomForText = TextWidth + Margin;
         run.Changed += Follow;
         Follow();
     }
@@ -89,7 +90,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _status.Text = run.Status;
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
         if (_canLeave != run.CanLeave) ShowActions();
-        _marks.Show([.. run.Marks], null);
+        _marks.Show([.. run.Marks]);
         _shade.OffsetLeft = -(TextWidth + 300);
         _shade.OffsetBottom = Mathf.Max(260, _content.Size.Y * 1.5f + 130);
         ShowLines(delta);

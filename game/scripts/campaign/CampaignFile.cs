@@ -14,7 +14,7 @@ public static class CampaignFile
     public static Campaign? Current { get; private set; } = Read();
 
     /// <summary>The ending of the mission just played, until the menu has shown it.</summary>
-    public static (Scenario Mission, Platoon Before, Ending Ending)? Latest { get; set; }
+    public static (Scenario Mission, Platoon Before, MissionEnding Ending)? Latest { get; set; }
 
     /// <summary>The platoon as it goes into a mission.</summary>
     public static Platoon Before(int mission) => (Current ?? Campaign.Begin()).Stations[mission];

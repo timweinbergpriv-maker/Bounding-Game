@@ -13,7 +13,7 @@ namespace Bounding.Sim;
 /// <param name="Squads">How many squads of the platoon take part, the first ones on its roll.</param>
 /// <param name="End">What has become of it. Only asked once it is over.</param>
 public sealed record Mission(
-    string Date, string BriefedBy, IReadOnlyList<string> Briefing, IReadOnlyList<MapNote> Notes, int Squads, Func<Stage, Ending> End)
+    string Date, string BriefedBy, IReadOnlyList<string> Briefing, IReadOnlyList<MapNote> Notes, int Squads, Func<Stage, MissionEnding> End)
 {
     /// <summary>One line about what cannot be seen on the map, such as how far the loading is.</summary>
     public Func<Stage, string>? Status { get; init; }
@@ -43,7 +43,7 @@ public enum Success : byte
 /// <param name="Text">What has been reached, in one or two sentences.</param>
 /// <param name="Platoon">The platoon as it goes into the next mission. Null after a defeat: then nothing has changed.</param>
 /// <param name="Scene">What is said afterwards.</param>
-public sealed record Ending(Success Success, string Title, string Text, Platoon? Platoon, IReadOnlyList<SceneLine> Scene);
+public sealed record MissionEnding(Success Success, string Title, string Text, Platoon? Platoon, IReadOnlyList<SceneLine> Scene);
 
 public sealed record SceneLine(string Speaker, string Text);
 

@@ -24,6 +24,21 @@ Freiraum „Eng“ läuft er weiter.
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+## Tutorial
+
+„Tutorial“ im Hauptmenü erklärt das Spiel in sieben kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
+
+Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
+mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht über `Stage.cs`. Dabei gilt:
+
+- Die Kennungen von Abschnitten und Schritten bleiben für immer gleich, Spielstände und Sprachaufnahmen hängen daran.
+- Tasten stehen nie fest im Text, sondern als `{key:pause}` mit der Kennung aus `Controls.cs`.
+- `TutorialTests.cs` spielt jeden Abschnitt durch. Neue Schritte brauchen dort eine Zeile, die tut, was der Text verlangt.
+- Liegt eine Aufnahme unter `game/audio/guide/de/<Abschnitt>/<Schritt>.ogg`, wird sie zum Text abgespielt. Bisher gibt es keine.
+
+Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
+
 ## Steuerung
 
 | Eingabe | Wirkung |
@@ -43,7 +58,7 @@ Freiraum „Eng“ läuft er weiter.
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| M oder Schieberegler unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
@@ -69,11 +84,12 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen2-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
+Startparameter `--map=gen3-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
-Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
+Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
+(200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
 
 ## Mehrspieler ausprobieren
 
@@ -102,11 +118,11 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
-| Blaues Rechteck | Eigener Trupp. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
 | Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
 | Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
-| Rote Raute | Gegner in Sicht, mit demselben Inhalt |
-| Gestrichelte rote Raute mit roter Fläche | Hier wird ein Gegner vermutet. Leer heißt: Art unbekannt |
+| Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |
+| Gestrichelte rote Raute mit roter Fläche | Hier werden nur Gegner vermutet. Leer heißt: Art unbekannt |
 | Blaues Sechseck | Einzelner Mann eines ausgewählten Trupps, nur in der 3D-Ansicht |
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
 | `!` | Liegt unter Feuer fest |
@@ -117,7 +133,7 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
-| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
+| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
 
 Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
 
@@ -136,11 +152,14 @@ Hilfe braucht.
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
+  Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
+- `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund

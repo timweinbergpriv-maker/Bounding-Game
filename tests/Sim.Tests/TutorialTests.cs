@@ -139,4 +139,73 @@ public partial class TutorialTests
         // Only what happens when a man was not helped in time may stay unseen.
         Assert.Empty(lesson.Steps.Select(step => step.Id).Except(visited.Keys).Except(["bled"]));
     }
+
+    [Theory]
+    [MemberData(nameof(Lessons))]
+    public void A_lesson_can_be_saved_and_loaded_at_every_step(string id)
+    {
+        var pupil = new Pupil(ScenarioCatalog.Find(id)!, 1);
+        var step = "";
+        pupil.Play(420, () =>
+        {
+            if (pupil.Run.Step.Id == step || pupil.Run.Outcome != Outcome.Open) return;
+            step = pupil.Run.Step.Id;
+            var goals = pupil.Run.Goals.ToArray();
+            pupil.SaveAndLoad();
+            Assert.Equal(id, pupil.Run.Scenario.Id);
+            Assert.Equal(step, pupil.Run.Step.Id);
+            Assert.Equal(goals, pupil.Run.Goals);
+        });
+        Assert.Equal(Outcome.Won, pupil.Run.Outcome);
+    }
+
+    [Fact]
+    public void What_a_script_reports_is_heard_over_the_radio()
+    {
+        var session = ScenarioRun.Start(ScenarioCatalog.Find("tutorial_wounded")!, 1);
+        var heard = 0;
+        session.Ticked += snapshot => heard += snapshot.Events.OfType<RadioEvent>().Count();
+        session.Advance(FrameSeconds);
+        Assert.Equal(1, heard);
+    }
+
+    [Fact]
+    public void Nobody_fights_while_the_briefing_is_read()
+    {
+        var session = ScenarioRun.Start(ScenarioCatalog.Find("tutorial_battle")!, 1);
+        session.Advance(FrameSeconds);
+        Assert.Equal(0, session.Current.Tick);
+        session.Script!.GoOn();
+        session.Advance(FrameSeconds);
+        Assert.Equal(1, session.Current.Tick);
+    }
+
+    [Fact]
+    public void Texts_name_only_keys_that_exist()
+    {
+        var controls = File.ReadAllText(Path.Combine(FindRepository(), "game", "scripts", "Controls.cs"));
+        foreach (var scenario in ScenarioCatalog.All)
+        foreach (var text in scenario.Steps.SelectMany(step => step.Goals.Select(goal => goal.Text).Append(step.Text).Append(step.Hint ?? "")))
+        foreach (Match token in KeyToken().Matches(text))
+        {
+            var key = token.Groups[1].Value;
+            // The nine keys for squads are made in a loop.
+            if (SquadKey().IsMatch(key)) continue;
+            Assert.True(controls.Contains($"(\"{key}\"", StringComparison.Ordinal), $"{scenario.Id} names the unknown key {key}.");
+        }
+    }
+
+    private static string FindRepository()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Directory.Exists(Path.Combine(folder.FullName, "game", "scripts")))
+            folder = folder.Parent ?? throw new DirectoryNotFoundException("The repository was not found.");
+        return folder.FullName;
+    }
+
+    [GeneratedRegex(@"\{key:(\w+)\}")]
+    private static partial Regex KeyToken();
+
+    [GeneratedRegex("^squad_[1-9]$")]
+    private static partial Regex SquadKey();
 }

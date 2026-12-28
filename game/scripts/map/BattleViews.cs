@@ -4,7 +4,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// The two pictures of the battle, 3D and map, and the way between them. The slider in the overlay
+/// The two pictures of the battle, 3D and map, and the way between them. A button in the overlay
 /// or a key switches; whoever wants to know where the mouse points asks here.
 /// </summary>
 public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap map) : CanvasLayer, IGroundView
@@ -13,7 +13,6 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
 
     private float _share;
     private float _wanted;
-    private bool _isHeld;
 
     /// <summary>From 0, the 3D view, to 1, the map.</summary>
     public float Share => _share;
@@ -21,6 +20,9 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
     public bool IsMap => _wanted > 0.5f;
 
     public MapMarks Marks => map.Marks;
+
+    /// <summary>The width at the right that the whole map leaves free for a text.</summary>
+    public float RoomForText { set => map.RoomForText = value; }
 
     private IGroundView Active => IsMap ? map : camera;
 
@@ -36,7 +38,7 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
 
     public override void _Process(double delta)
     {
-        if (!_isHeld && !Mathf.IsEqualApprox(_share, _wanted)) Move(Mathf.MoveToward(_share, _wanted, (float)delta / SwitchSeconds));
+        if (!Mathf.IsEqualApprox(_share, _wanted)) Move(Mathf.MoveToward(_share, _wanted, (float)delta / SwitchSeconds));
     }
 
     public override void _UnhandledKeyInput(InputEvent input)
@@ -47,19 +49,7 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
     }
 
     /// <summary>Goes to the map or back to the 3D view.</summary>
-    public void Switch(bool toMap)
-    {
-        _isHeld = false;
-        Aim(toMap ? 1 : 0);
-    }
-
-    /// <summary>Follows the slider while the player holds it.</summary>
-    public void Hold(float share)
-    {
-        _isHeld = true;
-        Aim(share);
-        Move(share);
-    }
+    public void Switch(bool toMap) => Aim(toMap ? 1 : 0);
 
     /// <summary>Opens the map at once at a place, one being the zoom that shows the whole land.</summary>
     public void OpenMap(Vector2 centre, float zoom)

@@ -17,20 +17,25 @@ public partial class Guide(
     private readonly AudioStreamPlayer _voice = new() { Bus = "Interface" };
     private GuidePanel _panel = null!;
     private GuideMarks _marks = null!;
+    private GuideFrame _frame = null!;
     private int _saves;
 
     public override void _Ready()
     {
         // Above the ground and the map, below the overlay.
         Layer = 0;
-        _marks = new GuideMarks(map, camera, views, hud) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _marks = new GuideMarks(map, camera, views) { MouseFilter = Control.MouseFilterEnum.Ignore };
         AddChild(_marks);
         _marks.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
         var overlay = new CanvasLayer { Layer = 1 };
         AddChild(overlay);
-        _panel = new GuidePanel(run);
+        _panel = new GuidePanel(run, views);
+        views.RoomForText = GuidePanel.Width;
         overlay.AddChild(_panel);
+        _frame = new GuideFrame(hud) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        overlay.AddChild(_frame);
+        _frame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_voice);
 
         run.Changed += Follow;
@@ -43,7 +48,8 @@ public partial class Guide(
     {
         run.Update(Observe(), (float)delta);
         _panel.Refresh();
-        _marks.Show([.. run.Marks], run.Outcome == Outcome.Open ? run.Step.PointsAt : null);
+        _marks.Show([.. run.Marks]);
+        _frame.Part = run.Outcome == Outcome.Open ? run.Step.PointsAt : null;
     }
 
     /// <summary>To be called before the match is written, so that the saved lesson knows that it has been saved.</summary>

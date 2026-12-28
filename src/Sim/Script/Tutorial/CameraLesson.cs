@@ -44,13 +44,13 @@ internal static class CameraLesson
         },
 
         new Step("chart", "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. "
-            + "Der Regler unten rechts macht dasselbe.",
+            + "Der Knopf unten rechts macht dasselbe.",
             new Goal("Lagekarte öffnen", stage =>
             {
                 if (stage.View.IsMap) stage.Note(SawMap, 1);
                 return stage.View.IsMap;
             }),
-            new Goal("Zurück zur 3D-Ansicht wechseln", stage => !stage.View.IsMap && stage.Note(SawMap) == 1)) { PointsAt = ScreenPart.ViewSlider },
+            new Goal("Zurück zur 3D-Ansicht wechseln", stage => !stage.View.IsMap && stage.Note(SawMap) == 1)) { PointsAt = ScreenPart.ViewButton },
 
         new Step("squads", "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. "
             + "Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.") { PointsAt = ScreenPart.SquadList });

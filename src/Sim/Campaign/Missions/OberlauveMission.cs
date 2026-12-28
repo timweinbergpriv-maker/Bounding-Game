@@ -239,12 +239,12 @@ internal static class OberlauveMission
 
     private static string Surname(string name) => name[(name.LastIndexOf(' ') + 1)..];
 
-    private static Ending End(Stage stage)
+    private static MissionEnding End(Stage stage)
     {
         var trucks = TrucksOut(stage);
         if (trucks < LeastForPartial || !IsAnyoneLeft(stage))
         {
-            return new Ending(Success.Failed, "Oberlauve ist verloren", trucks < LeastForPartial
+            return new MissionEnding(Success.Failed, "Oberlauve ist verloren", trucks < LeastForPartial
                 ? "Die Straße war zu früh zu. Das Depot steht noch, wo es stand."
                 : "Vom Zug kommt niemand am Sägewerk an.", null, []);
         }
@@ -260,7 +260,7 @@ internal static class OberlauveMission
             4 => "Vier Wagen sind durch. Es reicht.",
             _ => $"Nur {InWords(trucks)} Wagen sind durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
         };
-        return new Ending(trucks < Wanted ? Success.Partial : Success.Full, "Sägewerk, 14. März, mittags", text,
+        return new MissionEnding(trucks < Wanted ? Success.Partial : Success.Full, "Sägewerk, 14. März, mittags", text,
             after.Replenish(seed) with { Supplies = supplies }, Scene(men, after));
     }
 

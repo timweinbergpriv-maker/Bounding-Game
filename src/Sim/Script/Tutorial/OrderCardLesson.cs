@@ -27,7 +27,7 @@ internal static class OrderCardLesson
 
         new Step("approach", "„Vorgehen“ legt fest, wie sich der Trupp auf dem Weg verhält. Schleichende Trupps sind langsam, werden aber viel später entdeckt. "
             + "Mit „Vorrücken“ unten auf der Karte geht es los.",
-            new Goal("Alfa schleichend zur Mauer schicken", stage => stage.HasSent(Alfa, order => order.Approach == Approach.Stealthy)))
+            new Goal("Alfa schleichend zur Mauer schicken", stage => stage.HasSentTo(Alfa, PracticeGround.Wall, order => order.Approach == Approach.Stealthy)))
         {
             Marks = _ => [new Mark(PracticeGround.Wall, 5, "Mauer")],
             Hint = "Alfa auswählen, rechte Maustaste an der Mauer halten, bei „Vorgehen“ auf „Schleichend“ klicken und dann auf „Vorrücken“.",

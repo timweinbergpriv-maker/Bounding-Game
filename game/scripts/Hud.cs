@@ -7,7 +7,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Flat overlay in white on darkened edges: squads, situation, map and the men of the selection.</summary>
-public partial class Hud(IGameSession session, ArmyView army, BattleViews views) : CanvasLayer
+public partial class Hud(IGameSession session, ArmyView army, Situation situation, BattleViews views) : CanvasLayer
 {
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
@@ -25,7 +25,7 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
-    private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
+    private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
 
@@ -56,11 +56,11 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
             _squadList.AddChild(entry);
         }
 
-        var situation = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        situation.AddThemeConstantOverride("separation", 26);
-        situation.AddChild(_time);
-        situation.AddChild(_strength);
-        Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        var numbers = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        numbers.AddThemeConstantOverride("separation", 26);
+        numbers.AddChild(_time);
+        numbers.AddChild(_strength);
+        Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(_pausedTitle);
@@ -69,11 +69,16 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        var miniMap = new MiniMap(session, army, views) { CustomMinimumSize = new Vector2(184, 184) };
+        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) };
         Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
-        var slider = new ViewSlider(views);
-        Add(slider, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
+        view.Pressed += () => views.Switch(!views.IsMap);
+        var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        buttons.AddThemeConstantOverride("separation", 28);
+        buttons.AddChild(_plans);
+        buttons.AddChild(view);
+        Add(buttons, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -87,12 +92,6 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         selection.AddChild(_line);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
-
-        MenuStyle.MakePlain(_plans, 16, MenuStyle.Light, MenuStyle.FaintLight, marginBelow: 6, marginAbove: 6);
-        _plans.AddThemeConstantOverride("outline_size", 5);
-        _plans.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
-        Add(_plans, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
-        _plans.OffsetLeft = _plans.OffsetRight = -(Margin + ViewSlider.Width + 24);
 
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
@@ -109,7 +108,7 @@ public partial class Hud(IGameSession session, ArmyView army, BattleViews views)
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewSlider, slider),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view),
         }) _parts[part] = control;
         Refresh();
     }

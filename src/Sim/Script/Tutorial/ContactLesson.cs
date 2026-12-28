@@ -22,11 +22,11 @@ internal static class ContactLesson
         },
 
         new Step("signs", "Vor dem Hof hat sich ein kleiner Trupp des Gegners eingerichtet. Du siehst nur, was deine Leute sehen: "
-            + "Eine rote Raute ist ein Gegner in Sicht. Ist sie gestrichelt, wird dort nur einer vermutet. "
+            + "Eine rote Raute steht für einen oder mehrere Gegner nah beieinander. Ist sie gestrichelt, werden sie dort nur vermutet. "
             + "Steht ein Ausrufezeichen über einem von deinen Männern, liegt er unter Feuer fest."),
 
         new Step("find", "Charlie hat ein Maschinengewehr. Bring den Trupp nach vorn, von dort hat er freie Sicht auf den Hof.",
-            new Goal("Charlie in den Ring schicken", stage => stage.HasSent(Charlie)),
+            new Goal("Charlie in den Ring schicken", stage => stage.HasSentTo(Charlie, GunPlace)),
             new Goal("Warten, bis Charlie den Gegner sieht", stage => stage.SeesEnemy(Charlie)))
         {
             Begin = stage => AddDefender(stage, Defenders, SquadType.Engineer, PracticeGround.FarmWall),
@@ -51,7 +51,8 @@ internal static class ContactLesson
         new Step("storm", "Jetzt der Angriff. Beim „Stürmen“ läuft immer eine Hälfte des Trupps, die andere gibt ihr Deckung. "
             + "Lass Charlie dabei weiter schießen.",
             new Goal("Alfa oder Bravo den Hof stürmen lassen", stage => stage.HasOrdered(Alfa, Deed.Storm) || stage.HasOrdered(Bravo, Deed.Storm)),
-            new Goal("Den Gegner am Hof ausschalten", stage => stage.IsOut(Defenders)))
+            new Goal("Den Gegner am Hof ausschalten", stage => stage.IsOut(Defenders)),
+            new Goal("Die Mauer am Hof erreichen", stage => stage.IsAt(Alfa, PracticeGround.FarmWall, 12) || stage.IsAt(Bravo, PracticeGround.FarmWall, 12)))
         {
             Marks = _ => [new Mark(PracticeGround.FarmWall, 6, "Gegner")],
             Hint = "Bleibt der Angriff liegen, lass Charlie noch einmal niederhalten und schick den zweiten Trupp hinterher.",

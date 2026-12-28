@@ -66,6 +66,9 @@ public sealed class ScenarioRun
     /// <summary>True when the player reads and goes on himself.</summary>
     public bool WaitsForPlayer => Outcome == Outcome.Open && _goals.Length == 0;
 
+    /// <summary>True while the match stands still for a text. Orders wait until it goes on.</summary>
+    public bool HoldsMatch => Outcome == Outcome.Open && Step.HoldsMatch;
+
     public bool ShowsHint => Outcome == Outcome.Open && Step.Hint is not null && _stage.Seconds >= Step.HintAfter && _secondsDone == 0;
     public IEnumerable<Mark> Marks => Outcome == Outcome.Open ? Step.Marks?.Invoke(_stage) ?? [] : [];
 
@@ -79,7 +82,7 @@ public sealed class ScenarioRun
     public bool CanLeave => Outcome == Outcome.Open && Scenario.Mission?.CanLeave(_stage) == true;
 
     /// <summary>What has become of a mission, once it is over.</summary>
-    public Ending? Ending => Outcome == Outcome.Open ? null : Scenario.Mission?.End(_stage);
+    public MissionEnding? Ending => Outcome == Outcome.Open ? null : Scenario.Mission?.End(_stage);
 
     internal Stage Stage => _stage;
 

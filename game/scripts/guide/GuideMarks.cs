@@ -7,9 +7,9 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Shows the places a script talks about, in the 3D view and on the map alike: a ring with a name, or an arrow at
-/// the edge when the place is out of the picture. A part of the overlay gets a frame.
+/// the edge when the place is out of the picture.
 /// </summary>
-public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views, Hud hud) : Control
+public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views) : Control
 {
     private const int FontSize = 16;
     private const int RingPoints = 40;
@@ -18,14 +18,13 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
     private static readonly Vector4 Covered = new(90, 120, 470, 100);
 
     private IReadOnlyList<Mark> _marks = [];
-    private ScreenPart? _part;
     private double _time;
 
     // On the paper of the map white would not be seen.
     private Color Line => MenuStyle.Light.Lerp(MenuStyle.Ink, views.Share);
     private Color Edge => new(MenuStyle.Night.Lerp(MenuStyle.Paper, views.Share), 0.75f);
 
-    public void Show(IReadOnlyList<Mark> marks, ScreenPart? part) => (_marks, _part) = (marks, part);
+    public void Show(IReadOnlyList<Mark> marks) => _marks = marks;
 
     public override void _Process(double delta)
     {
@@ -36,7 +35,6 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
     public override void _Draw()
     {
         foreach (var mark in _marks) DrawMark(mark);
-        if (_part is { } part) DrawFrame(hud.PlaceOf(part).Grow(8));
     }
 
     private void DrawMark(Mark mark)
@@ -96,11 +94,5 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
         var place = new Vector2(top.X - width / 2, top.Y + MenuStyle.Bold.GetAscent(FontSize));
         DrawStringOutline(MenuStyle.Bold, place, name, HorizontalAlignment.Left, -1, FontSize, 7, Edge);
         DrawString(MenuStyle.Bold, place, name, HorizontalAlignment.Left, -1, FontSize, Line);
-    }
-
-    private void DrawFrame(Rect2 box)
-    {
-        var alpha = 0.7f + 0.3f * Mathf.Sin((float)_time * 3);
-        DrawRect(box, new Color(Line, alpha), false, 2);
     }
 }

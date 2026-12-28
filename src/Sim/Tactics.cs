@@ -635,7 +635,7 @@ internal sealed class Tactics(World world, Squad squad)
                 var place = centre + Formations.Direction(step * MathF.Tau / 16) * radius;
                 if (!map.Contains((int)place.X, (int)place.Y) || !world.Places.CanStandAt((int)place.X, (int)place.Y)) continue;
                 var distance = Vector2.Distance(place, enemy.Position);
-                if (distance < gap - 5 || !map.AreConnected(here, map.CellOf(place)) || world.Exposure.At(place, spots) >= 0.2f) continue;
+                if (distance < gap - 5 || !map.AreOnOneSide(here, map.CellOf(place)) || world.Exposure.At(place, spots) >= 0.2f) continue;
                 if (best is null || distance > Vector2.Distance(best.Value, enemy.Position)) best = place;
             }
             if (best is not null) return best.Value;

@@ -16,6 +16,7 @@ public sealed class Simulation
     private readonly World _world;
     private readonly List<IssuedCommand> _history = [];
     private readonly Queue<(int Player, Command Command)> _pending = new();
+    private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
 
     public Simulation(GameMap map, uint seed)
@@ -27,6 +28,7 @@ public sealed class Simulation
     public GameMap Map => _world.Map;
     internal World World => _world;
     public int Tick => _world.Tick;
+    public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
     public IReadOnlyList<Squad> Squads => _world.Squads;
     public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
 
@@ -59,8 +61,18 @@ public sealed class Simulation
         return squad;
     }
 
+    /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
+    public void BeginOperation() => Operation.Begin(this);
+
+    /// <summary>Whether the player may put the building there in an operation, leaving aside what it costs.</summary>
+    public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned = false) =>
+        _world.Operation?.CanBuild(player, kind, centre, isTurned) == true;
+
     /// <summary>Hands in a command. It takes effect at the next step, if it is valid.</summary>
     public void Submit(int player, Command command) => _pending.Enqueue((player, command));
+
+    /// <summary>Has the leader of a squad say something over the radio at the next step, when everyone hears it.</summary>
+    internal void Announce(Squad squad, string text) => _announced.Enqueue((squad, text));
 
     /// <summary>The commands of a player that take effect at the next step.</summary>
     public IReadOnlyList<Command> WaitingOf(int player) =>
@@ -70,6 +82,7 @@ public sealed class Simulation
     {
         _world.Events.Clear();
         while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
+        while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
@@ -79,6 +92,7 @@ public sealed class Simulation
         // Always in order of their numbers, so that the same match runs the same way again.
         foreach (var soldier in _world.Soldiers) soldier.Act();
         foreach (var soldier in _world.Soldiers) Live(soldier);
+        _world.Operation?.Update(this);
         _world.Tick++;
     }
 
@@ -101,6 +115,11 @@ public sealed class Simulation
             Mix((float)soldier.Condition.Wound);
             Mix(soldier.Weapon.Rounds);
         }
+        foreach (var side in _world.Operation?.Sides ?? [])
+        {
+            Mix(side.Supply);
+            Mix(side.Support);
+        }
         return hash;
 
         void Mix(float value) => hash = (hash ^ BitConverter.SingleToUInt32Bits(value)) * 1099511628211UL;
@@ -120,6 +139,12 @@ public sealed class Simulation
 
     private void Execute(int player, Command command)
     {
+        if (command is BuildCommand or RecruitCommand)
+        {
+            if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));
+            return;
+        }
+
         // Commands may come from another computer: use only squads that exist and belong to the sender.
         var squads = command.SquadIds.Distinct()
             .Where(id => id >= 0 && id < _world.Squads.Count && _world.Squads[id].Player == player)

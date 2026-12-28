@@ -6,7 +6,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>What comes after a mission: how it has ended, what is said, and who is missing from now on.</summary>
-public partial class EndingScreen(Scenario mission, Platoon before, Ending ending, Action close) : MenuPage(mission.Title, close)
+public partial class EndingScreen(Scenario mission, Platoon before, MissionEnding ending, Action close) : MenuPage(mission.Title, close)
 {
     private const float TextShare = 0.56f;
 

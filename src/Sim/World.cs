@@ -29,6 +29,10 @@ internal sealed class World
     public Smoke Smoke { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
+
+    /// <summary>The rules of an operation, or null in a plain battle.</summary>
+    public Operation? Operation { get; set; }
+
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
 

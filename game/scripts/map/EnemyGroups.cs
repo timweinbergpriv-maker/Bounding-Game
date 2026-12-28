@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using System.Linq;
+using Bounding.Sim;
+using Godot;
+using SimVector = System.Numerics.Vector2;
+
+namespace Bounding.Game;
+
+/// <summary>Enemies near each other, as the own men know them. Reach is roughly how far around the place they may be.</summary>
+public sealed class EnemyGroup
+{
+    private readonly Gathering _gathering = new();
+
+    /// <summary>Where most of them are.</summary>
+    public SimVector Place => _gathering.Place;
+
+    /// <summary>The middle between all of them, which decides who belongs to the group.</summary>
+    public SimVector Middle { get; set; }
+
+    public SquadType Type { get; set; }
+
+    /// <summary>False as long as nobody knows what kind of enemy it is.</summary>
+    public bool IsTypeKnown { get; set; }
+
+    /// <summary>True if at least one of them is in view and not only suspected.</summary>
+    public bool IsSeen { get; set; }
+
+    public float Reach { get; set; }
+
+    public void Gather(IReadOnlyList<SimVector> enemies) => _gathering.Update(enemies, Simulation.TickSeconds);
+}
+
+/// <summary>
+/// Puts seen and suspected enemies together by their distance alone. Which squad they really belong
+/// to is nothing that the own men could know. Groups last from one snapshot to the next.
+/// </summary>
+public sealed class EnemyGroups(IGameSession session)
+{
+    /// <summary>How far an enemy may be from the middle of his group: about the room that a squad takes.</summary>
+    private const float GroupMetres = 22;
+
+    private readonly record struct Known(SimVector Position, ContactKind Kind, bool IsMedic, bool IsSeen, float Uncertainty);
+
+    private sealed class Members(EnemyGroup group, SimVector middle)
+    {
+        public EnemyGroup Group { get; } = group;
+        public SimVector Middle { get; set; } = middle;
+        public List<Known> Enemies { get; } = [];
+    }
+
+    private Snapshot? _snapshot;
+    private List<EnemyGroup> _groups = [];
+
+    public IReadOnlyList<EnemyGroup> Current
+    {
+        get
+        {
+            if (!ReferenceEquals(_snapshot, session.Current)) Update(_snapshot = session.Current);
+            return _groups;
+        }
+    }
+
+    private void Update(Snapshot snapshot)
+    {
+        var groups = _groups.Select(group => new Members(group, group.Middle)).ToList();
+        foreach (var enemy in EnemiesIn(snapshot))
+        {
+            var nearest = groups.MinBy(group => SimVector.DistanceSquared(group.Middle, enemy.Position));
+            if (nearest is null || SimVector.Distance(nearest.Middle, enemy.Position) > GroupMetres)
+                groups.Add(nearest = new Members(new EnemyGroup(), enemy.Position));
+            nearest.Enemies.Add(enemy);
+        }
+        groups.RemoveAll(group => group.Enemies.Count == 0);
+        foreach (var group in groups) group.Middle = MiddleOf(group.Enemies);
+        Join(groups);
+        foreach (var group in groups) Describe(group);
+        _groups = [.. groups.Select(group => group.Group)];
+    }
+
+    private IEnumerable<Known> EnemiesIn(Snapshot snapshot)
+    {
+        var medics = snapshot.Squads.Where(squad => squad.Type == SquadType.Medic).Select(squad => squad.Id).ToHashSet();
+        // Of seen enemies only what can be seen of them: their weapons and the bag of a medic.
+        foreach (var man in snapshot.Soldiers)
+            if (man.Player != session.Player && man.Wound < Wound.Critical)
+                yield return new Known(man.Position, man.Weapon == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry, medics.Contains(man.SquadId), true, 0);
+        foreach (var suspicion in snapshot.Suspicions)
+            yield return new Known(suspicion.Position, suspicion.Kind, false, false, suspicion.Uncertainty);
+    }
+
+    /// <summary>Two groups become one when everybody fits into it. The older one stays.</summary>
+    private static void Join(List<Members> groups)
+    {
+        for (var i = 0; i < groups.Count; i++)
+        {
+            for (var j = i + 1; j < groups.Count; j++)
+            {
+                List<Known> all = [.. groups[i].Enemies, .. groups[j].Enemies];
+                var middle = MiddleOf(all);
+                if (all.Exists(enemy => SimVector.Distance(enemy.Position, middle) > GroupMetres)) continue;
+                groups[i].Enemies.AddRange(groups[j].Enemies);
+                groups[i].Middle = middle;
+                groups.RemoveAt(j);
+                // The larger group may now take in one that it could not before.
+                j = i;
+            }
+        }
+    }
+
+    private static void Describe(Members members)
+    {
+        var (group, enemies) = (members.Group, members.Enemies);
+        group.Middle = members.Middle;
+        group.Gather([.. enemies.Select(enemy => enemy.Position)]);
+        group.IsSeen = enemies.Exists(enemy => enemy.IsSeen);
+        group.IsTypeKnown = enemies.Exists(enemy => enemy.Kind != ContactKind.Unknown);
+        // The most dangerous one gives the group its sign.
+        group.Type = enemies.Exists(enemy => enemy.Kind == ContactKind.MachineGun) ? SquadType.MachineGun
+            : enemies.TrueForAll(enemy => enemy.IsMedic) ? SquadType.Medic : SquadType.Rifle;
+        group.Reach = Mathf.Min(GroupMetres, enemies.Max(enemy => SimVector.Distance(enemy.Position, group.Place) + enemy.Uncertainty));
+    }
+
+    private static SimVector MiddleOf(List<Known> enemies) =>
+        enemies.Aggregate(SimVector.Zero, (sum, enemy) => sum + enemy.Position) / enemies.Count;
+}

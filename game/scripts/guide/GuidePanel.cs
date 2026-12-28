@@ -5,11 +5,14 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>The text of the script at the right edge: what is said, what is to do and how to go on.</summary>
-public partial class GuidePanel(ScenarioRun run) : Control
+public partial class GuidePanel(ScenarioRun run, BattleViews views) : Control
 {
     private const float TextWidth = 380;
     private const int Margin = 24;
     private const int Top = 64;
+
+    /// <summary>What the text takes from the right edge.</summary>
+    public const float Width = TextWidth + Margin;
 
     private readonly VBoxContainer _content = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly Label _place = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
@@ -17,15 +20,19 @@ public partial class GuidePanel(ScenarioRun run) : Control
     private readonly RichTextLabel _hint = Paragraph(16, MenuStyle.FaintLight);
     private readonly VBoxContainer _goals = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HFlowContainer _actions = new() { MouseFilter = MouseFilterEnum.Ignore };
-    private TextureRect _shade = null!;
+
+    /// <summary>The second one is for the map, whose paper is far brighter than the ground.</summary>
+    private readonly TextureRect[] _shades = [Shade(), Shade()];
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        _shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.62f, 1], [0.88f, 0.7f, 0], new Vector2(1, 0), Vector2.Zero, radial: true);
-        AddChild(_shade);
-        _shade.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        foreach (var shade in _shades)
+        {
+            AddChild(shade);
+            shade.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        }
 
         AddChild(_content);
         _content.AddThemeConstantOverride("separation", 14);
@@ -74,8 +81,10 @@ public partial class GuidePanel(ScenarioRun run) : Control
         if (run.ShowsHint && !_hint.Visible) Say(_hint, run.Step.Hint!);
         _hint.Visible = run.ShowsHint;
         // Just large enough to carry the text, however long it is.
-        _shade.OffsetLeft = -(TextWidth + 340);
-        _shade.OffsetBottom = Mathf.Max(360, _content.Size.Y * 1.5f + 160);
+        _shades[0].OffsetLeft = -(TextWidth + 340);
+        _shades[1].OffsetLeft = -(TextWidth + 140);
+        foreach (var shade in _shades) shade.OffsetBottom = Mathf.Max(360, _content.Size.Y * 1.5f + 160);
+        _shades[1].Modulate = new Color(Colors.White, views.Share);
     }
 
     private void Play(Scenario scenario)
@@ -92,6 +101,9 @@ public partial class GuidePanel(ScenarioRun run) : Control
             SizeFlagsVertical = SizeFlags.ShrinkEnd,
             Chosen = !isFaint,
         }.Explain(help));
+
+    private static TextureRect Shade() =>
+        MenuStyle.Fade(MenuStyle.Night, [0, 0.62f, 1], [0.88f, 0.7f, 0], new Vector2(1, 0), Vector2.Zero, radial: true);
 
     private static void Say(RichTextLabel label, string text) => label.Text = GuideText.Fill(text, "[b]{0}[/b]");
 
