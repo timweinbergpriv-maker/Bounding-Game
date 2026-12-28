@@ -1,0 +1,204 @@
+using System.Numerics;
+using Bounding.Sim;
+
+namespace Bounding.Net;
+
+/// <summary>Owner and taker are one more than the player, 0 stands for nobody.</summary>
+internal readonly record struct WireSite(ushort X, ushort Y, ushort Radius, byte Kind, byte Owner, byte Taker, byte Progress, bool IsLinked);
+
+/// <summary>Training is one more than the kind of squad, 0 stands for none.</summary>
+internal readonly record struct WireStructure(
+    int Id, byte Player, byte Kind, ushort X, ushort Z, byte Width, byte Depth, byte Height, byte Built,
+    byte Training, byte Trained, byte Waiting);
+
+/// <summary>
+/// The operation as it travels. The figures change all the time and are always sent; sites,
+/// structures and roads are sent only when they differ from the baseline.
+/// </summary>
+internal sealed record WireOperation(
+    ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
+    byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending,
+    WireSite[] Sites, WireStructure[] Structures, byte[] Roads)
+{
+    public const int MostSites = 256;
+    public const int MostStructures = 1024;
+    public const int MostRoadPoints = 1 << 16;
+
+    private const float SupportSteps = 2;
+    private const float ShareSteps = 255;
+    private const float HeightSteps = 20;
+
+    public bool Equals(WireOperation? other) => other is not null
+        && (Supply, Inflow, Men, MenLimit, Support, EnemySupport, IsBaseLinked, BaseFall, EnemyBaseFall, Winner, Ending)
+            == (other.Supply, other.Inflow, other.Men, other.MenLimit, other.Support, other.EnemySupport, other.IsBaseLinked,
+                other.BaseFall, other.EnemyBaseFall, other.Winner, other.Ending)
+        && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
+        && Roads.AsSpan().SequenceEqual(other.Roads);
+
+    public override int GetHashCode() => HashCode.Combine(Supply, Men, Sites.Length, Structures.Length, Roads.Length);
+
+    public static WireOperation? ToWire(OperationState? state)
+    {
+        if (state is null) return null;
+        var sites = new WireSite[state.Sites.Length];
+        for (var i = 0; i < sites.Length; i++)
+        {
+            var site = state.Sites[i];
+            sites[i] = new WireSite(Place(site.Position.X), Place(site.Position.Y), Place(site.Radius), (byte)site.Kind,
+                Player(site.Owner), Player(site.Taker), Share(site.Progress), site.IsLinked);
+        }
+        var structures = new WireStructure[state.Structures.Length];
+        for (var i = 0; i < structures.Length; i++)
+        {
+            var structure = state.Structures[i];
+            structures[i] = new WireStructure(structure.Id, (byte)structure.Player, (byte)structure.Kind,
+                (ushort)Whole(structure.X, ushort.MaxValue), (ushort)Whole(structure.Z, ushort.MaxValue),
+                (byte)Whole(structure.Width, 255), (byte)Whole(structure.Depth, 255), (byte)Whole(structure.Height * HeightSteps, 255),
+                Share(structure.Built), structure.Training is { } type ? (byte)(type + 1) : (byte)0, Share(structure.Trained),
+                (byte)Whole(structure.Waiting, 255));
+        }
+        return new WireOperation(
+            (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
+            (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
+            (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
+            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, sites, structures, state.Roads);
+    }
+
+    /// <summary>Back to what the view works with. Fails when the host sent a value no enum knows.</summary>
+    public OperationState ToState()
+    {
+        var sites = new SiteState[Sites.Length];
+        for (var i = 0; i < sites.Length; i++)
+        {
+            var site = Sites[i];
+            sites[i] = new SiteState(new Vector2(site.X, site.Y) / WireForm.PlaceSteps, site.Radius / WireForm.PlaceSteps,
+                WireForm.Known<SiteKind>(site.Kind), site.Owner - 1, site.Taker - 1, site.Progress / ShareSteps, site.IsLinked);
+        }
+        var structures = new StructureState[Structures.Length];
+        for (var i = 0; i < structures.Length; i++)
+        {
+            var structure = Structures[i];
+            structures[i] = new StructureState(structure.Id, structure.Player, WireForm.Known<StructureKind>(structure.Kind),
+                structure.X, structure.Z, structure.Width, structure.Depth, structure.Height / HeightSteps, structure.Built / ShareSteps,
+                structure.Training == 0 ? null : WireForm.Known<SquadType>((byte)(structure.Training - 1)),
+                structure.Trained / ShareSteps, structure.Waiting);
+        }
+        return new OperationState(Supply, Inflow, Men, MenLimit, Support / SupportSteps, EnemySupport / SupportSteps, IsBaseLinked,
+            BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>(Ending));
+    }
+
+    public static void Write(ByteWriter writer, WireOperation? now, WireOperation? before)
+    {
+        writer.Flag(now is not null);
+        if (now is null) return;
+        writer.UInt(now.Supply);
+        writer.UInt(now.Inflow);
+        writer.UInt(now.Men);
+        writer.UInt(now.MenLimit);
+        writer.Byte(now.Support);
+        writer.Byte(now.EnemySupport);
+        writer.Flag(now.IsBaseLinked);
+        writer.Byte(now.BaseFall);
+        writer.Byte(now.EnemyBaseFall);
+        writer.Byte(now.Winner);
+        writer.Byte(now.Ending);
+
+        var isSame = before is not null && now.Sites.AsSpan().SequenceEqual(before.Sites);
+        writer.Flag(isSame);
+        if (!isSame)
+        {
+            writer.UInt(now.Sites.Length);
+            foreach (var site in now.Sites)
+            {
+                writer.Fixed16(site.X);
+                writer.Fixed16(site.Y);
+                writer.Fixed16(site.Radius);
+                writer.Byte(site.Kind);
+                writer.Byte(site.Owner);
+                writer.Byte(site.Taker);
+                writer.Byte(site.Progress);
+                writer.Flag(site.IsLinked);
+            }
+        }
+
+        isSame = before is not null && now.Structures.AsSpan().SequenceEqual(before.Structures);
+        writer.Flag(isSame);
+        if (!isSame)
+        {
+            writer.UInt(now.Structures.Length);
+            foreach (var structure in now.Structures)
+            {
+                writer.UInt(structure.Id);
+                writer.Byte(structure.Player);
+                writer.Byte(structure.Kind);
+                writer.Fixed16(structure.X);
+                writer.Fixed16(structure.Z);
+                writer.Byte(structure.Width);
+                writer.Byte(structure.Depth);
+                writer.Byte(structure.Height);
+                writer.Byte(structure.Built);
+                writer.Byte(structure.Training);
+                writer.Byte(structure.Trained);
+                writer.Byte(structure.Waiting);
+            }
+        }
+
+        isSame = before is not null && now.Roads.AsSpan().SequenceEqual(before.Roads);
+        writer.Flag(isSame);
+        if (isSame) return;
+        writer.UInt(now.Roads.Length);
+        writer.Bytes(now.Roads);
+    }
+
+    public static WireOperation? Read(ref ByteReader reader, WireOperation? before)
+    {
+        if (!reader.Flag()) return null;
+        var supply = (ushort)reader.UInt(ushort.MaxValue);
+        var inflow = (ushort)reader.UInt(ushort.MaxValue);
+        var men = (ushort)reader.UInt(ushort.MaxValue);
+        var menLimit = (ushort)reader.UInt(ushort.MaxValue);
+        var support = reader.Byte();
+        var enemySupport = reader.Byte();
+        var isBaseLinked = reader.Flag();
+        var baseFall = reader.Byte();
+        var enemyBaseFall = reader.Byte();
+        var winner = reader.Byte();
+        var ending = reader.Byte();
+
+        var sites = before?.Sites;
+        if (!reader.Flag())
+        {
+            sites = new WireSite[reader.UInt(MostSites)];
+            for (var i = 0; i < sites.Length; i++)
+                sites[i] = new WireSite(reader.Fixed16(), reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Flag());
+        }
+
+        var structures = before?.Structures;
+        if (!reader.Flag())
+        {
+            structures = new WireStructure[reader.UInt(MostStructures)];
+            for (var i = 0; i < structures.Length; i++)
+                structures[i] = new WireStructure(reader.UInt(MostStructures), reader.Byte(), reader.Byte(), reader.Fixed16(), reader.Fixed16(),
+                    reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte());
+        }
+
+        var roads = before?.Roads;
+        if (!reader.Flag())
+        {
+            roads = new byte[reader.UInt(MostRoadPoints)];
+            for (var i = 0; i < roads.Length; i++) roads[i] = reader.Byte();
+        }
+
+        if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
+        return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending,
+            sites, structures, roads);
+    }
+
+    private static ushort Place(float metres) => (ushort)Whole(metres * WireForm.PlaceSteps, ushort.MaxValue);
+
+    private static byte Share(float share) => (byte)Whole(share * ShareSteps, 255);
+
+    private static byte Player(int player) => (byte)Whole(player + 1, 255);
+
+    private static int Whole(float value, int most) => float.IsNaN(value) ? 0 : (int)Math.Clamp(MathF.Round(value), 0, most);
+}

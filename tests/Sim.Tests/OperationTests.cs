@@ -1,0 +1,425 @@
+using System.Numerics;
+using System.Text.Json;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>Base, supply, sites and victory: the rules of an operation on top of the fighting.</summary>
+public class OperationTests
+{
+    private static readonly OperationValues Rules = Balance.Default.Operation;
+    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+
+    private static Simulation Village(uint seed = 1)
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), seed);
+        simulation.BeginOperation();
+        return simulation;
+    }
+
+    /// <summary>An operation in which nobody shoots or acts on his own, to try the rules without a fight getting in the way.</summary>
+    private static Simulation Quiet(uint seed = 1)
+    {
+        var simulation = Village(seed);
+        foreach (var squad in simulation.Squads)
+            simulation.Submit(squad.Player, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
+        simulation.Step();
+        return simulation;
+    }
+
+    private static void Run(Simulation simulation, float seconds)
+    {
+        for (var i = 0; i < seconds * Simulation.TicksPerSecond; i++) simulation.Step();
+    }
+
+    private static Squad SquadOf(Simulation simulation, int player, SquadType type) =>
+        simulation.Squads.First(squad => squad.Player == player && squad.Type == type);
+
+    private static OperationState StateOf(Simulation simulation, int player) => simulation.TakeSnapshot(player).Operation!;
+
+    /// <summary>A free place for the building near the base of the player.</summary>
+    private static Vector2 RoomFor(Simulation simulation, int player, StructureKind kind)
+    {
+        var home = simulation.World.Operation!.Sides[player].Base.Centre;
+        for (var ring = 8; ring < Rules.BuildRadius; ring += 2)
+            for (var angle = 0f; angle < MathF.Tau; angle += 0.3f)
+                if (home + ring * Formations.Direction(angle) is var place && simulation.CanBuild(player, kind, place)) return place;
+        throw new InvalidOperationException("No room at the base.");
+    }
+
+    /// <summary>Puts every man of the squad around the place at once, without the walk.</summary>
+    private static void Put(Squad squad, Vector2 place)
+    {
+        var number = 0;
+        foreach (var member in squad.Members)
+        {
+            member.Position = member.Destination = place + new Vector2(number % 4 * 2 - 3, number / 4 * 2);
+            member.OrderedPlace = null;
+            number++;
+        }
+    }
+
+    [Theory]
+    [InlineData("village")]
+    [InlineData("gen1-200-village-none-flat-little-little-3")]
+    [InlineData("gen1-400-village-stream-hilly-medium-medium-1")]
+    [InlineData("gen1-400-town-river-hilly-medium-medium-7")]
+    [InlineData("gen1-600-villages-river-steep-much-much-2")]
+    [InlineData("gen1-800-farms-none-flat-little-much-5")]
+    public void Both_sides_start_with_a_base_riflemen_and_engineers(string code)
+    {
+        var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
+        var simulation = new Simulation(map, 1);
+        simulation.BeginOperation();
+
+        Assert.Equal(GameMode.Operation, simulation.Mode);
+        for (var player = 0; player < 2; player++)
+        {
+            var state = StateOf(simulation, player);
+            Assert.Equal([SquadType.Rifle, SquadType.Engineer], simulation.Squads.Where(squad => squad.Player == player).Select(squad => squad.Type));
+            Assert.Equal(12, state.Men);
+            Assert.Equal(Rules.StartMen, state.MenLimit);
+            Assert.Equal(Rules.StartSupply, state.Supply);
+            Assert.Equal(Rules.BaseInflow, state.Inflow);
+            Assert.True(state.IsBaseLinked);
+            Assert.Equal(map.CapturePoints.Count, state.Sites.Length);
+            Assert.All(state.Sites, site => Assert.Equal(-1, site.Owner));
+
+            // Both bases are known from the start, and each lies on its own side of the map.
+            Assert.Equal(2, state.Structures.Length);
+            var own = state.Structures.Single(structure => structure.Player == player);
+            Assert.Equal((StructureKind.Base, 1f), (own.Kind, own.Built));
+            var middle = own.X + own.Width / 2f;
+            Assert.True(player == 0 ? middle < map.Width * 0.3f : middle > map.Width * 0.7f, $"Base of {player} at {middle} on {code}.");
+            Assert.All(simulation.Soldiers, soldier => Assert.True(map.IsPassable(soldier.Position)));
+        }
+        // The road to the base is drawn as in use.
+        Assert.Contains((byte)1, StateOf(simulation, 0).Roads);
+    }
+
+    [Fact]
+    public void Supply_comes_in_by_the_minute()
+    {
+        var simulation = Village();
+        Run(simulation, 60);
+        Assert.Equal(Rules.StartSupply + Rules.BaseInflow, StateOf(simulation, 0).Supply, 0.5f);
+    }
+
+    [Fact]
+    public void Engineers_build_barracks_and_riflemen_come_out_of_it()
+    {
+        var simulation = Village();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        var place = RoomFor(simulation, 0, StructureKind.Barracks);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, place));
+        simulation.Step();
+
+        var site = StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks);
+        Assert.InRange(site.Built, 0, 0.01f);
+        Assert.Equal(Rules.StartSupply - Rules.Structures[StructureKind.Barracks].Cost, StateOf(simulation, 0).Supply, 1f);
+        Assert.False(simulation.Map.IsPassable(place));
+        // Not before it stands.
+        simulation.Submit(0, new RecruitCommand(site.Id, SquadType.Rifle));
+        Run(simulation, 1);
+        Assert.Null(StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id).Training);
+
+        var seconds = 0;
+        while (StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id).Built < 1 && seconds++ < 120) Run(simulation, 1);
+        Assert.InRange(seconds, Rules.Structures[StructureKind.Barracks].Seconds, Rules.Structures[StructureKind.Barracks].Seconds + 30);
+        Assert.Contains(simulation.TakeSnapshot(0).Squads, squad => squad.Id == engineers.Id);
+        Assert.All(simulation.Soldiers, soldier => Assert.True(simulation.Map.IsPassable(soldier.Position)));
+
+        var before = StateOf(simulation, 0).Supply;
+        simulation.Submit(0, new RecruitCommand(site.Id, SquadType.Rifle));
+        simulation.Submit(0, new RecruitCommand(site.Id, SquadType.MachineGun));
+        Run(simulation, 1);
+        var barracks = StateOf(simulation, 0).Structures.Single(structure => structure.Id == site.Id);
+        Assert.Equal((SquadType.Rifle, 0), (barracks.Training, barracks.Waiting));
+        Assert.Equal(before - Rules.Squads[SquadType.Rifle].Cost, StateOf(simulation, 0).Supply, 1f);
+
+        Run(simulation, Rules.Squads[SquadType.Rifle].Seconds + 1);
+        Assert.Equal(2, simulation.Squads.Count(squad => squad is { Player: 0, Type: SquadType.Rifle }));
+        Assert.Equal(20, StateOf(simulation, 0).Men);
+        var fresh = simulation.Squads[^1];
+        Assert.True(Vector2.Distance(fresh.Centre, barracks is var b ? new Vector2(b.X + b.Width / 2f, b.Z + b.Depth / 2f) : default) < 20);
+        Assert.All(simulation.Soldiers, soldier => Assert.True(simulation.Map.IsPassable(soldier.Position)));
+
+        // And it does what it is told like any other squad.
+        simulation.Submit(0, new MoveCommand([fresh.Id], new Order(new(60, 100), Approach: Approach.Fast)));
+        Run(simulation, 30);
+        Assert.True(Vector2.Distance(fresh.Centre, new(60, 100)) < 6, $"New squad at {fresh.Centre}.");
+    }
+
+    [Fact]
+    public void Nothing_is_built_without_engineers_or_under_fire()
+    {
+        var simulation = Village();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        Put(engineers, new(20, 60));
+        var place = RoomFor(simulation, 0, StructureKind.Armoury);
+        simulation.Submit(0, new BuildCommand([SquadOf(simulation, 0, SquadType.Rifle).Id], StructureKind.Armoury, place));
+        Run(simulation, 30);
+        Assert.Equal(0, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Armoury).Built);
+
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(place + new Vector2(0, 5), Approach: Approach.Fast)));
+        Run(simulation, 30);
+        var built = StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Armoury).Built;
+        Assert.InRange(built, 0.05f, 0.9f);
+        Assert.Equal("Baut", simulation.TakeSnapshot(0).Squads.Single(squad => squad.Id == engineers.Id).Trouble);
+
+        for (var second = 0; second < 10; second++)
+        {
+            engineers.NoteIncoming();
+            Run(simulation, 1);
+        }
+        Assert.Equal(built, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Armoury).Built, 0.03f);
+    }
+
+    [Fact]
+    public void Buildings_need_room_near_the_base_and_supply()
+    {
+        var simulation = Village();
+        var home = simulation.World.Operation!.Sides[0].Base.Centre;
+        Assert.False(simulation.CanBuild(0, StructureKind.Barracks, home));
+        Assert.False(simulation.CanBuild(0, StructureKind.Barracks, new(100, 60)));
+        Assert.False(simulation.CanBuild(0, StructureKind.Base, RoomFor(simulation, 0, StructureKind.Barracks)));
+        Assert.False(simulation.CanBuild(0, StructureKind.Barracks, simulation.Squads[0].Centre));
+        Assert.False(simulation.CanBuild(1, StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+
+        // Two fit into the purse, the third does not.
+        for (var i = 0; i < 3; i++)
+        {
+            simulation.Submit(0, new BuildCommand([], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+            simulation.Step();
+        }
+        Assert.Equal(2, StateOf(simulation, 0).Structures.Count(structure => structure.Kind == StructureKind.Barracks));
+        Assert.Equal(0, StateOf(simulation, 0).Supply, 1f);
+    }
+
+    [Fact]
+    public void A_site_is_taken_by_standing_in_it_and_then_pays()
+    {
+        var simulation = Quiet();
+        var riflemen = SquadOf(simulation, 0, SquadType.Rifle);
+        var site = StateOf(simulation, 0).Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First();
+        Put(riflemen, site.Position);
+
+        Run(simulation, Rules.CaptureSeconds / 2);
+        var half = StateOf(simulation, 0).Sites.Single(other => other.Position == site.Position);
+        Assert.Equal((-1, 0), (half.Owner, half.Taker));
+        Assert.InRange(half.Progress, 0.3f, 0.7f);
+        // The other side has nobody near and knows nothing of it.
+        Assert.Equal((-1, 0f), (StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Taker,
+            StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Progress));
+
+        Run(simulation, Rules.CaptureSeconds / 2 + 2);
+        var state = StateOf(simulation, 0);
+        var taken = state.Sites.Single(other => other.Position == site.Position);
+        Assert.Equal((0, true), (taken.Owner, taken.IsLinked));
+        Assert.Equal(Rules.BaseInflow + Rules.SiteInflow[taken.Kind], state.Inflow);
+        Assert.Equal(Rules.StartMen + Rules.MenPerSite, state.MenLimit);
+        Assert.Equal(-1, StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Owner);
+
+        // It stays theirs when they move on, and the enemy needs twice as long to take it.
+        Put(riflemen, new(20, 60));
+        Put(SquadOf(simulation, 1, SquadType.Rifle), site.Position);
+        Run(simulation, Rules.CaptureSeconds + 2);
+        Assert.Equal(-1, StateOf(simulation, 0).Sites.Single(other => other.Position == site.Position).Owner);
+        Assert.Equal(-1, StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Owner);
+        Run(simulation, Rules.CaptureSeconds + 2);
+        Assert.Equal(1, StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Owner);
+        Assert.Equal(Rules.BaseInflow, StateOf(simulation, 0).Inflow);
+    }
+
+    [Fact]
+    public void An_enemy_at_the_road_cuts_a_site_off()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First();
+        (site.Owner, site.KnownOwner[0]) = (0, 0);
+        Run(simulation, 1);
+        Assert.True(site.IsLinked);
+        Assert.Equal(Rules.BaseInflow + Rules.SiteInflow[site.Kind], StateOf(simulation, 0).Inflow);
+
+        // The only road from the base to the village runs along the middle of the map.
+        var enemies = SquadOf(simulation, 1, SquadType.Engineer);
+        Put(enemies, new(60, 112));
+        Run(simulation, 1);
+        var state = StateOf(simulation, 0);
+        Assert.False(state.Sites.Single(other => other.Position == site.Position).IsLinked);
+        Assert.Equal(Rules.BaseInflow, state.Inflow);
+        Assert.Equal(Rules.StartMen, state.MenLimit);
+        Assert.Contains((byte)2, state.Roads);
+
+        // He leaves, and after a while the road counts as free again.
+        Put(enemies, new(170, 30));
+        Run(simulation, Rules.BlockSeconds + 2);
+        Assert.True(StateOf(simulation, 0).Sites.Single(other => other.Position == site.Position).IsLinked);
+        Assert.DoesNotContain((byte)2, StateOf(simulation, 0).Roads);
+    }
+
+    private static IEnumerable<SimEvent> Events(Simulation simulation, int player, int ticks)
+    {
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            simulation.Step();
+            foreach (var simEvent in simulation.TakeSnapshot(player).Events) yield return simEvent;
+        }
+    }
+
+    [Fact]
+    public void A_base_cut_off_from_the_edge_gets_neither_supply_nor_squads()
+    {
+        var simulation = Quiet();
+        var side = simulation.World.Operation!.Sides[0];
+        side.Base.Orders.Enqueue(SquadType.Engineer);
+        var entry = SupplyRoads.Of(simulation.Map).Points[side.Entry];
+        Put(SquadOf(simulation, 1, SquadType.Engineer), entry + new Vector2(6, 8));
+
+        var news = Events(simulation, 0, 40).OfType<NewsEvent>().ToList();
+        Assert.Contains(news, item => item.News == News.RoadCut);
+        Assert.All(news, item => Assert.Equal(0, item.Player));
+        var state = StateOf(simulation, 0);
+        Assert.False(state.IsBaseLinked);
+        Assert.Equal(0, state.Inflow);
+        var supply = state.Supply;
+        Run(simulation, Rules.Squads[SquadType.Engineer].Seconds + 5);
+        Assert.Equal(supply, StateOf(simulation, 0).Supply);
+        Assert.Equal(1, simulation.Squads.Count(squad => squad is { Player: 0, Type: SquadType.Engineer }));
+    }
+
+    [Fact]
+    public void A_new_squad_waits_until_there_is_room_in_the_strength()
+    {
+        var simulation = Village();
+        var side = simulation.World.Operation!.Sides[0];
+        // Twelve men stand, twenty-four are allowed: one squad of riflemen fits, a second does not.
+        side.Base.Orders.Enqueue(SquadType.Rifle);
+        side.Base.Orders.Enqueue(SquadType.Rifle);
+        side.Base.Orders.Enqueue(SquadType.Rifle);
+        Run(simulation, 3 * Rules.Squads[SquadType.Rifle].Seconds + 5);
+        Assert.Equal(20, StateOf(simulation, 0).Men);
+        var waiting = StateOf(simulation, 0).Structures.Single(structure => structure.Player == 0);
+        Assert.Equal((SquadType.Rifle, 1f, 1), (waiting.Training, waiting.Trained, waiting.Waiting));
+    }
+
+    [Fact]
+    public void Standing_in_the_enemy_base_with_no_defender_left_wins()
+    {
+        var simulation = Quiet();
+        var enemy = simulation.World.Operation!.Sides[1];
+        foreach (var squad in simulation.Squads.Where(squad => squad.Player == 1)) Put(squad, new(170, 20));
+        Put(SquadOf(simulation, 0, SquadType.Engineer), enemy.Base.Outside(new(100, 100), 6));
+
+        Run(simulation, Rules.BaseFallSeconds / 2);
+        Assert.Equal(-1, StateOf(simulation, 0).Winner);
+        Assert.InRange(StateOf(simulation, 0).EnemyBaseFall, 0.4f, 0.6f);
+        Assert.InRange(StateOf(simulation, 1).BaseFall, 0.4f, 0.6f);
+        Run(simulation, Rules.BaseFallSeconds / 2 + 2);
+        Assert.Equal((0, Ending.BaseTaken), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
+        Assert.Equal((0, Ending.BaseTaken), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).Ending));
+    }
+
+    [Fact]
+    public void Holding_fewer_sites_for_long_loses_the_support()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        // The village on the crossroads in the middle. Whoever holds it also cuts the other one off from the farms.
+        operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First().Owner = 0;
+        foreach (var squad in simulation.Squads) simulation.Submit(squad.Player, new StopCommand([squad.Id]));
+
+        Run(simulation, 100);
+        Assert.Equal(Rules.Support, StateOf(simulation, 0).Support);
+        Assert.Equal(Rules.Support - 100 / Rules.SupportSeconds, StateOf(simulation, 0).EnemySupport, 1.5f);
+        Run(simulation, Rules.Support * Rules.SupportSeconds - 95);
+        Assert.Equal((0, Ending.SupportLost), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).Ending));
+
+        // After the end nothing counts any more.
+        var supply = StateOf(simulation, 0).Supply;
+        Run(simulation, 10);
+        Assert.Equal(supply, StateOf(simulation, 0).Supply);
+    }
+
+    [Fact]
+    public void Enemy_buildings_show_only_once_someone_has_been_near()
+    {
+        var simulation = Quiet();
+        simulation.Submit(1, new BuildCommand([], StructureKind.Barracks, RoomFor(simulation, 1, StructureKind.Barracks)));
+        Run(simulation, 2);
+        Assert.DoesNotContain(StateOf(simulation, 0).Structures, structure => structure.Kind == StructureKind.Barracks);
+
+        var enemy = simulation.World.Operation!.Sides[1];
+        Put(SquadOf(simulation, 0, SquadType.Rifle), enemy.Base.Centre + new Vector2(-40, 0));
+        Run(simulation, 2);
+        Assert.Contains(StateOf(simulation, 0).Structures, structure => structure is { Kind: StructureKind.Barracks, Player: 1 });
+    }
+
+    [Fact]
+    public void An_operation_can_be_saved_and_goes_on_the_same_way()
+    {
+        var simulation = Village(5);
+        var original = new LocalSession(simulation, 0);
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        original.Send(new BuildCommand([engineers.Id], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+        original.Send(new RecruitCommand(0, SquadType.Engineer));
+        original.Send(new MoveCommand([SquadOf(simulation, 0, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
+        simulation.Submit(1, new MoveCommand([SquadOf(simulation, 1, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
+        Advance(original, 25);
+
+        using var file = new MemoryStream();
+        original.Save(file, "Operation", new DateTime(2026, 12, 28, 16, 0, 0));
+        file.Position = 0;
+        var loaded = LocalSession.Load(file).Session;
+        Assert.Equal(Describe(original.Current), Describe(loaded.Current));
+
+        for (var second = 0; second < 90; second++)
+        {
+            Advance(original, 1);
+            Advance(loaded, 1);
+            Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Different {second + 1} s after loading.");
+        }
+        var state = loaded.Current.Operation!;
+        Assert.Contains(state.Structures, structure => structure is { Kind: StructureKind.Barracks, Built: 1 });
+        Assert.Equal(2, loaded.Current.Squads.Count(squad => squad is { Player: 0, Type: SquadType.Engineer }));
+
+        static void Advance(LocalSession session, float seconds)
+        {
+            for (var i = 0; i < seconds * Simulation.TicksPerSecond; i++) session.Advance(Simulation.TickSeconds);
+        }
+
+        static string Describe(Snapshot snapshot) =>
+            JsonSerializer.Serialize(snapshot with { Events = [] }, Json) + JsonSerializer.Serialize(snapshot.Events.Cast<object>(), Json);
+    }
+
+    [Fact]
+    public void Replaying_the_commands_of_an_operation_gives_the_same_match()
+    {
+        var original = Village(9);
+        original.Submit(0, new BuildCommand([SquadOf(original, 0, SquadType.Engineer).Id], StructureKind.Barracks, RoomFor(original, 0, StructureKind.Barracks)));
+        original.Submit(0, new MoveCommand([SquadOf(original, 0, SquadType.Rifle).Id], new Order(new(100, 100), Approach: Approach.Fast)));
+        original.Submit(1, new RecruitCommand(1, SquadType.Engineer));
+        Run(original, 90);
+        original.Submit(0, new RecruitCommand(2, SquadType.Rifle));
+        Run(original, 50);
+        Assert.Equal(3, original.Squads.Count(squad => squad.Player == 0));
+        Assert.Equal(3, original.Squads.Count(squad => squad.Player == 1));
+
+        var replayed = Replay.FromJson(original.TakeReplay().ToJson()).Play(seed => Village(seed));
+        Assert.Equal(original.StateHash(), replayed.StateHash());
+        Assert.Equal(JsonSerializer.Serialize(StateOf(original, 0), Json), JsonSerializer.Serialize(StateOf(replayed, 0), Json));
+    }
+
+    [Fact]
+    public void An_operation_costs_little_time_to_compute()
+    {
+        var map = MapGenerator.Create(MapSettings.FromCode("gen1-800-town-river-hilly-medium-medium-7")!);
+        var simulation = new Simulation(map, 1);
+        simulation.BeginOperation();
+        Run(simulation, 5);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 200; i++) simulation.World.Operation!.Update(simulation);
+        Assert.True(watch.Elapsed.TotalMilliseconds / 200 < 1, $"{watch.Elapsed.TotalMilliseconds / 200:0.00} ms per tick.");
+    }
+}
