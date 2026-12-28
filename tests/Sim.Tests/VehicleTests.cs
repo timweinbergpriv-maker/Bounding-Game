@@ -149,6 +149,27 @@ public class VehicleTests
     }
 
     [Fact]
+    public void Nobody_wastes_his_rounds_on_a_wreck_in_front_of_him()
+    {
+        int shots = 0, wasted = 0;
+        for (var run = 1u; run <= 8; run++)
+        {
+            var simulation = new Simulation(new GameMap(200, 80), run);
+            var vehicle = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), MathF.PI / 2).Vehicle!;
+            while (!vehicle.IsWreck) simulation.World.Vehicles.Strike(vehicle.Position, Explosive.Shell);
+            simulation.AddSquad(0, SquadType.Rifle, new(46, 40), 0);
+            simulation.AddSquad(1, SquadType.Rifle, new(130, 40), MathF.PI);
+            foreach (var shot in Run(simulation, 40).OfType<ShotEvent>())
+            {
+                shots++;
+                if (vehicle.DistanceTo(new(shot.To.X, shot.To.Z)) < 0.1f && Vector3.Distance(shot.From, shot.To) < 6) wasted++;
+            }
+        }
+        Assert.True(shots > 100, $"{shots} shots");
+        Assert.True(wasted <= shots / 50, $"{wasted} of {shots} shots");
+    }
+
+    [Fact]
     public void An_anti_tank_squad_stops_a_carrier_more_often_than_not()
     {
         var (men, vehicles, stopped) = Fight(SquadType.AntiTank, 30);
