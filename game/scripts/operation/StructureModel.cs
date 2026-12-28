@@ -58,6 +58,13 @@ public partial class StructureModel : Node3D
                 break;
             case StructureKind.AidStation:
                 AddTent(body, new Color("c8c3ae"), length - 1.4f, span - 1.4f, 1.7f, height, hasCross: true);
+                // Two folded stretchers lie ready on the sandbags.
+                foreach (var x in new[] { -1.65f, 1.7f })
+                {
+                    body.Place = turn * new Transform3D(new Basis(Vector3.Up, x * 0.04f) * new Basis(Vector3.Back, Mathf.Pi / 2), new Vector3(x, BagHeight + 0.06f, span / 2 - 0.28f));
+                    StretcherModel.AddFolded(body);
+                }
+                body.Place = turn;
                 break;
             case StructureKind.Armoury:
                 AddContainer(body, paint, Vector3.Zero, length - 1.6f, 2.4f, 2.6f);
