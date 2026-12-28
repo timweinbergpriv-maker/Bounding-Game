@@ -118,7 +118,12 @@ public sealed class Condition
             break;
         }
         // A second hit never helps: it makes things worse by at least one grade.
-        Wound = (Wound)Math.Min((int)Wound.Dead, Math.Max((int)wound, Wound == Wound.None ? 0 : (int)Wound + 1));
+        return Suffer((Wound)Math.Min((int)Wound.Dead, Math.Max((int)wound, Wound == Wound.None ? 0 : (int)Wound + 1)), random);
+    }
+
+    internal Wound Suffer(Wound wound, RandomStream random)
+    {
+        Wound = wound;
         IsBleeding = Wound is Wound.Severe or Wound.Critical;
         if (IsBleeding)
         {

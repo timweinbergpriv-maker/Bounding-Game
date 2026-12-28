@@ -31,11 +31,13 @@ internal static class Reporter
             .Select(s => Describe(s, isOwn: s.Squad.Player == player)).ToArray();
         var shown = soldiers.Select(s => s.SquadId).ToHashSet();
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
-            .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation, s.Player == player ? Trouble(s) : null)).ToArray();
+            .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation,
+                s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(s) : null,
+                s.Player == player ? [.. s.Tactics.Route ?? []] : [])).ToArray();
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
-        return new Snapshot(world.Tick, soldiers, squads, suspicions, events);
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], events);
     }
 
     private static SoldierState Describe(Soldier soldier, bool isOwn)
@@ -56,7 +58,8 @@ internal static class Reporter
         if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Weicht aus";
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Niedergehalten";
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
-        return squad.IsUnderFire(5) ? "Unter Beschuss" : null;
+        if (squad.IsLeaderless) return "Ohne Führung";
+        return squad.Tactics.Report ?? (squad.IsUnderFire(5) ? "Unter Beschuss" : null);
     }
 
     private static SimEvent? Filter(World world, SimEvent simEvent, int player, HashSet<int> seen)
@@ -67,6 +70,8 @@ internal static class Reporter
                 var length = Vector3.Distance(shot.From, shot.To);
                 var from = Vector3.Lerp(shot.To, shot.From, MathF.Min(1, VisibleFlight / length));
                 return shot with { SoldierId = -1, From = from };
+            case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
+                return null;
             case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
                 return null;
             default:

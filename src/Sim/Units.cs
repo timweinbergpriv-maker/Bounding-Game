@@ -53,7 +53,8 @@ public sealed class Soldier
     public float Pace { get; }
 
     public Condition Condition { get; }
-    public Weapon Weapon { get; }
+    public Weapon Weapon { get; internal set; }
+    public int SmokeGrenades { get; internal set; } = Balance.Default.Smoke.GrenadesPerMan;
     public Knowledge Knowledge { get; } = new();
 
     public Vector2 Position { get; internal set; }
@@ -67,6 +68,12 @@ public sealed class Soldier
 
     /// <summary>His place in the ordered formation, until he has reached it.</summary>
     public Vector2? OrderedPlace { get; internal set; }
+
+    /// <summary>What the leader wants from him personally.</summary>
+    internal Duty? Duty { get; set; }
+
+    /// <summary>The comrade who is taking care of him.</summary>
+    internal Soldier? Rescuer { get; set; }
 
     internal float OrderedFacing { get; set; }
 
@@ -113,7 +120,11 @@ public sealed class Soldier
     {
         if (!Condition.IsConscious) return;
         _mind.Think();
-        if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed) Drop();
+        if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed)
+        {
+            if (Duty?.Action == Action) Duty = null;
+            Drop();
+        }
         if (Action is null) WantedVelocity = Vector2.Zero;
     }
 
@@ -151,12 +162,15 @@ public sealed class Soldier
         WantedVelocity = Velocity = Vector2.Zero;
         Activity = Activity.Idle;
         OrderedPlace = null;
+        Duty = null;
         WasSeenFalling = _world.Soldiers.Any(other =>
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
     }
 
     private void Drop()
     {
+        // A duty that was interrupted is taken up again from the start.
+        if (Duty is { } duty && duty.Action == Action) duty.Action = null;
         Action?.End(this);
         Action = null;
         RaisedTo = null;
@@ -167,9 +181,11 @@ public sealed class Soldier
 public sealed class Squad
 {
     private const float CombatSeconds = 15;
+    private const float IncomingSeconds = 5;
 
     private readonly World _world;
     private readonly List<Soldier> _members = [];
+    private readonly Queue<int> _incoming = new();
     private Soldier? _leader;
 
     internal Squad(World world, int player, SquadType type)
@@ -178,6 +194,7 @@ public sealed class Squad
         Id = world.Squads.Count;
         Player = player;
         Type = type;
+        Tactics = new Tactics(world, this);
     }
 
     public int Id { get; }
@@ -194,6 +211,33 @@ public sealed class Squad
 
     /// <summary>The last order, or null before the first one.</summary>
     public Order? Order { get; internal set; }
+
+    /// <summary>Middle and facing of the last order, to return to after a fight.</summary>
+    internal Vector2 OrderCentre { get; private set; }
+    internal float OrderFacing { get; private set; }
+
+    /// <summary>False after a halt: then the squad stays where a fight leaves it.</summary>
+    internal bool HasDestination { get; private set; }
+
+    /// <summary>Near shots at the squad within the last seconds, and the most there ever were in this fight.</summary>
+    internal int IncomingLately
+    {
+        get
+        {
+            while (_incoming.TryPeek(out var tick) && _world.Tick - tick > World.Ticks(IncomingSeconds)) _incoming.Dequeue();
+            return _incoming.Count;
+        }
+    }
+
+    internal int IncomingPeak { get; private set; }
+
+    /// <summary>Where the squad stood when it got its order: the place to fall back to.</summary>
+    internal Vector2 Start { get; set; }
+
+    internal Tactics Tactics { get; }
+
+    /// <summary>True after the leader fell, until the next man has taken over.</summary>
+    public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;
 
     public IEnumerable<Soldier> Fit => _members.Where(member => member.Condition.IsConscious);
 
@@ -225,11 +269,59 @@ public sealed class Squad
         _leader ??= soldier;
     }
 
+    internal void Follow(Order order, Vector2 centre, float facing)
+    {
+        Order = order;
+        Formation = order.Formation;
+        Start = Centre;
+        Tactics.Reset();
+        Head(centre, facing);
+        Assign([.. Fit], centre, facing, Formation);
+    }
+
+    /// <summary>Sets where the squad is to end up, without telling anyone to go yet.</summary>
+    internal void Head(Vector2 centre, float facing)
+    {
+        (OrderCentre, OrderFacing) = (centre, facing);
+        HasDestination = true;
+    }
+
+    internal void Halt()
+    {
+        HasDestination = false;
+        Tactics.Reset();
+        foreach (var soldier in Fit.Where(s => s.OrderedPlace is not null)) soldier.Receive(soldier.Position, soldier.Facing);
+    }
+
+    internal void NoteIncoming()
+    {
+        LastUnderFireTick = _world.Tick;
+        _incoming.Enqueue(_world.Tick);
+        IncomingPeak = Math.Max(IncomingPeak, IncomingLately);
+    }
+
+    internal void ForgetFight() => IncomingPeak = 0;
+
+    /// <summary>Gives everyone a place. Left men take left ones, so that nobody crosses another.</summary>
+    internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)
+    {
+        var right = Formations.Right(facing);
+        var slots = Formations.Slots(formation, men.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
+        foreach (var (soldier, slot) in men.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).Zip(slots))
+            soldier.Receive(slot, facing);
+    }
+
     /// <summary>Passes the lead on when the fallen man had it.</summary>
     internal bool LosesLeader(Soldier fallen)
     {
         if (_leader != fallen) return false;
-        _leader = Fit.FirstOrDefault();
+        var values = Balance.Default.Tactics;
+        // The deputy leads the second fireteam. Behind him nobody is prepared for it.
+        var deputy = _members.FirstOrDefault(m => m.Fireteam > 0) ?? _members[Math.Min(1, _members.Count - 1)];
+        _leader = deputy.Condition.IsConscious ? deputy : Fit.FirstOrDefault();
+        var seconds = _leader != deputy ? values.NextManSeconds
+            : deputy.Condition.Pressure >= Pressure.Pinned ? values.PinnedDeputySeconds : values.DeputySeconds;
+        Tactics.LeadsFrom = _world.Tick + World.Ticks(seconds);
         return true;
     }
 
