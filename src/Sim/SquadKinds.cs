@@ -55,24 +55,17 @@ public static class SquadKinds
 /// <summary>The squads a building has been asked for, the first one in training. Two are equal when their squads are.</summary>
 public readonly struct SquadQueue(params SquadType[] types) : IEquatable<SquadQueue>
 {
-    public ReadOnlySpan<SquadType> Types => types;
+    public IReadOnlyList<SquadType> Types => types ?? [];
 
-    public int Count => Types.Length;
+    public int Count => Types.Count;
 
     /// <summary>The one in training, or null.</summary>
     public SquadType? First => Count == 0 ? null : Types[0];
 
-    public int CountOf(SquadType type) => Types.Count(type);
+    public int CountOf(SquadType type) => Types.Count(queued => queued == type);
 
     public bool Equals(SquadQueue other) => Types.SequenceEqual(other.Types);
     public override bool Equals(object? other) => other is SquadQueue queue && Equals(queue);
-
-    public override int GetHashCode()
-    {
-        var hash = new HashCode();
-        foreach (var type in Types) hash.Add(type);
-        return hash.ToHashCode();
-    }
-
-    public override string ToString() => string.Join(", ", Types.ToArray());
+    public override int GetHashCode() => Types.Aggregate(0, HashCode.Combine);
+    public override string ToString() => string.Join(", ", Types);
 }

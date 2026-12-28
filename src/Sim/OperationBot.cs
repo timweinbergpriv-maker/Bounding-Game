@@ -114,7 +114,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             }
             if (type is not { } wanted) continue;
             var values = Rules.Squads[wanted];
-            var waiting = own.SelectMany(structure => structure.Queue.Types.ToArray()).Sum(queued => Balance.Default.Squads[queued].Size);
+            var waiting = own.SelectMany(structure => structure.Queue.Types).Sum(queued => Balance.Default.Squads[queued].Size);
             if (state.Men + waiting + Balance.Default.Squads[wanted].Size > state.MenLimit) continue;
             var from = own.Where(structure => structure.Kind == values.From && (structure.Built >= 1 || structure.Kind == StructureKind.Base) && Line(structure) < Rules.QueueLength)
                 .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
