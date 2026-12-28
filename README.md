@@ -98,7 +98,8 @@ Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. J
 oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern und bauen lässt.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
-  hin und bauen, solange sie dort stehen und nicht beschossen werden.
+  hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
+  Rechtsklick auf die Baustelle wieder an die Arbeit.
 - Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
   Pioniere aus dem Hauptstützpunkt.
 - Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
@@ -106,7 +107,9 @@ oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern u
 - Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
-Der Gegner spielt die Operation noch nicht richtig mit: Er rückt vor und kämpft, baut aber nichts. Die Regeln stehen in
+Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
+Sanitätsstelle, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
+Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 ## Mehrspieler ausprobieren

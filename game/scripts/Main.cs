@@ -56,7 +56,9 @@ public partial class Main : Node3D
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
-                Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
+                // An operation needs an opponent who builds up and takes sites as well.
+                IBot opponent = simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map);
+                Open(new LocalSession(simulation, player: 0, opponent));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
