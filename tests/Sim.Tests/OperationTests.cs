@@ -61,11 +61,11 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen2-200-flat-0.1.2-0.0-4.medium-little-little-3")]
-    [InlineData("gen2-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
-    [InlineData("gen2-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
-    [InlineData("gen2-600-steep-0.5.4-2.2-20.large-much-much-2")]
-    [InlineData("gen2-800-flat-0.0.8-0.0-10.small-little-much-5")]
+    [InlineData("gen3-200-flat-0.1.2-0.0-4.medium-little-little-3")]
+    [InlineData("gen3-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen3-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
+    [InlineData("gen3-600-steep-0.5.4-2.2-20.large-much-much-2")]
+    [InlineData("gen3-800-flat-0.0.8-0.0-10.small-little-much-5")]
     public void Both_sides_start_with_a_base_riflemen_and_engineers(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -416,7 +416,7 @@ public class OperationTests
     [Fact]
     public void An_operation_costs_little_time_to_compute()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen2-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen3-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation();
         Run(simulation, 5);
