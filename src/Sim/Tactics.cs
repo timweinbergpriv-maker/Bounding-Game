@@ -582,6 +582,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     }
 
     private const float IntoTheHouseMetres = 40;
+    private const float HoldingMetres = 30;
 
     private void Decide(List<Contact> threats)
     {
@@ -679,7 +680,9 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
         // Holding a place, the squad turns to an enemy at its side. That is no attack to plan.
-        var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && fit.TrueForAll(IsNearlyThere);
+        // A squad strung out on its way is no line to turn, even when nobody has a place to go to just now.
+        var isAtItsPlace = !squad.HasDestination || IsOffOrder || Vector2.Distance(squad.Centre, squad.OrderCentre) < HoldingMetres;
+        var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && isAtItsPlace && fit.TrueForAll(IsNearlyThere);
         if (isHolding && _front.Turn(threats, Freedom)) Enter(Drill.March);
         var isOnTheWay = squad.HasDestination && !IsOffOrder && !_front.IsTurning && fit.Any(HasWayToGo);
         // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights

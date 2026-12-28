@@ -26,7 +26,9 @@ internal sealed class Front(World world, Squad squad)
     /// <summary>Looked at by the leader once a second while the squad holds. True when he has it turn.</summary>
     public bool Turn(List<Contact> threats, Freedom freedom)
     {
-        var men = squad.Fit.Where(m => m.Condition.Wound < Wound.Severe).ToList();
+        // Whoever runs from the fight is not part of the line: one man gone to the rear does not make a column of it.
+        var men = squad.Fit.Where(m => m.Condition.Wound < Wound.Severe && m.Condition.Spirit != Spirit.Broken
+            && m.Action?.Kind != ActionKind.FallBack).ToList();
         if (freedom == Freedom.Tight || threats.Count == 0 || men.Count < SmallestSquad || !IsLengthwise(men, threats, out var towards))
         {
             _lengthwiseSince = -1;

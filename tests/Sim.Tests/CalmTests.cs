@@ -141,4 +141,25 @@ public class CalmTests
 
         Assert.True(inside >= 0.9 * fit, $"Only {inside} of {fit} men who could walk were in the house after two minutes.");
     }
+
+    [Fact]
+    public void The_last_man_of_a_squad_gathers_himself_once_it_is_quiet()
+    {
+        var condition = new Condition(new RandomStream(5, 0));
+        condition.ChangeMorale(-100);
+        Assert.Equal(Spirit.Broken, condition.Spirit);
+
+        // Under fire and alone he does not get up again.
+        for (var tick = 0; tick < 60 * Simulation.TicksPerSecond; tick++)
+        {
+            if (tick % 40 == 0) condition.Suppress(1, fromFlank: false);
+            condition.Pass(Simulation.TickSeconds, 0, isCrawling: false, isAlone: true, squadFiresBack: false);
+        }
+        Assert.Equal(Spirit.Broken, condition.Spirit);
+
+        // Two quiet minutes later he is himself again, although nobody has come to him.
+        for (var tick = 0; tick < 120 * Simulation.TicksPerSecond; tick++)
+            condition.Pass(Simulation.TickSeconds, 0, isCrawling: false, isAlone: true, squadFiresBack: false);
+        Assert.NotEqual(Spirit.Broken, condition.Spirit);
+    }
 }
