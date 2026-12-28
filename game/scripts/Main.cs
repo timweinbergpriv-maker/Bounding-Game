@@ -130,12 +130,13 @@ public partial class Main : Node3D
         // The camera looks from the own men towards the middle of the map, where the enemy comes from.
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
-        _army = new ArmyView(session);
+        var earthworks = new Earthworks(session);
+        _army = new ArmyView(session, earthworks);
         var situation = new Situation(session, _army);
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
-        Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
+        Node[] action = [new FireEffects(session), new GrenadeEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
@@ -169,9 +170,10 @@ public partial class Main : Node3D
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
+        var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
+            field, new OpenHouses(session, field), earthworks, _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,
@@ -187,7 +189,7 @@ public partial class Main : Node3D
     private void Save(string name, SavedGame? replaced)
     {
         _guide?.NoteSave();
-        var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
+        var view = new ViewState(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups));
         SaveFiles.Write((LocalSession)_session!, name, view, replaced);
     }
 
@@ -196,7 +198,6 @@ public partial class Main : Node3D
     {
         if (view is null) return;
         _camera!.Looks = view.Camera;
-        _hud!.Formation = view.Formation;
         _input!.Restore(view.Groups, view.Selected);
     }
 

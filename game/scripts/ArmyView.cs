@@ -10,8 +10,11 @@ namespace Bounding.Game;
 /// Shows the own men, the enemies in view and the places where enemies are suspected, smoothly
 /// between two simulation ticks.
 /// </summary>
-public partial class ArmyView(IGameSession session) : Node3D
+public partial class ArmyView(IGameSession session, Earthworks earthworks) : Node3D
 {
+    private const float DeepAsATrench = 1;
+    private const float CrouchedHeight = 1.1f;
+
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
 
@@ -83,7 +86,10 @@ public partial class ArmyView(IGameSession session) : Node3D
             view.Visible = true;
             var place = session.Map.ToWorld(position);
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
-            view.Show(place, facing, now, isOnWall ? 0.95f : 0, (float)delta, PauseAt(place));
+            // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
+            var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
+                ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
+            view.Show(place, facing, shown, isOnWall ? 0.95f : earthworks.OffsetAt(place), (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;

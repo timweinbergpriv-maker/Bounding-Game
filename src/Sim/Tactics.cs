@@ -12,10 +12,13 @@ public enum Drill : byte
     Assault,
     BreakAway,
     Regroup,
+    Clear,
+    Build,
 }
 
 /// <summary>Leave of the leader to move: how far, along which way, and what to call it.</summary>
-internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null);
+/// <remarks>Exact means the very place: cover on the way there does not do instead.</remarks>
+internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null, bool IsExact = false);
 
 /// <summary>
 /// The head of the squad leader. He looks at what he knows, picks a drill and hands out roles;
@@ -24,6 +27,7 @@ internal sealed record Advance(string Reason, float Limit = float.MaxValue, IRea
 internal sealed partial class Tactics(World world, Squad squad)
 {
     private const float ContactSeconds = 15;
+    private const float StopWorkSeconds = 5;
     private const float BoundMetres = 18;
     private const float ShortestTurnSeconds = 1;
     private const float LongestTurnSeconds = 7;
@@ -39,11 +43,18 @@ internal sealed partial class Tactics(World world, Squad squad)
     private const float SecondsOfSameHit = 15;
     private const float SecondsBetweenDistress = 45;
     private const int ThreatsPlannedFor = 4;
+    private const float ClearFromMetres = 30;
     private const float NearlyThereMetres = 12;
 
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
 
     private readonly Casualties _casualties = new(world, squad);
+    private readonly Clearing _clearing = new(world, squad);
+    private Building? _taken;
+    private readonly Dictionary<int, int> _work = [];
+    private List<int> _sites = [];
+    private WorkKind _workKind;
+    private float _workFacing;
     private readonly Front _front = new(world, squad);
     private readonly HashSet<int> _doneThisTurn = [];
     private List<Soldier> _movers = [];
@@ -84,7 +95,7 @@ internal sealed partial class Tactics(World world, Squad squad)
             var (deed, aim) = Purpose;
             var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March);
             return new SquadPlan(isUnderWay ? [.. squad.Way ?? []] : [], deed, aim, hasGoal ? squad.OrderCentre : null,
-                squad.OrderFacing, squad.Order?.Approach ?? Approach.Careful);
+                squad.OrderFacing, squad.Order?.Approach ?? squad.Conduct.Approach);
         }
     }
 
@@ -112,7 +123,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     public int LeadsFrom { get; set; }
 
     private bool HasLeader => squad.Leader is not null && world.Tick >= LeadsFrom;
-    private Freedom Freedom => squad.Order?.Freedom ?? Freedom.Normal;
+    private Freedom Freedom => squad.Order?.Freedom ?? squad.Conduct.Freedom;
     private float DrillSeconds => (world.Tick - _drillStart) * Simulation.TickSeconds;
 
     /// <summary>A new order of the player ends whatever the squad was up to.</summary>
@@ -120,6 +131,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         Report = null;
         _hasGivenUp = false;
+        _taken = null;
         _noFlankUntil = 0;
         _isUnderWay = false;
         _helping = null;
@@ -169,6 +181,10 @@ internal sealed partial class Tactics(World world, Squad squad)
         {
             case Drill.March:
                 return new Advance(_front.IsTurning ? "Wendet die Front zum Gegner" : "Rückt vor");
+            case Drill.Clear when HasLeader:
+                return _clearing.AdvanceOf(soldier);
+            case Drill.Build:
+                return new Advance("Geht an die Arbeit", IsExact: true);
             case Drill.Flank when HasLeader && world.Tick >= _goFrom && _movers.Contains(soldier):
                 return new Advance("Umgeht den Gegner", Route: _route);
             case Drill.Bounding or Drill.Assault or Drill.BreakAway when HasLeader && _groups.Count > 0:
@@ -191,7 +207,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     public bool GivesCover(Soldier soldier) => Drill switch
     {
         Drill.Support => _supported is null || _hasConfirmed,
-        Drill.Flank => !_movers.Contains(soldier),
+        Drill.Flank or Drill.Clear => !_movers.Contains(soldier),
         Drill.Bounding or Drill.Assault or Drill.BreakAway => AdvanceOf(soldier) is null,
         _ => false,
     };
@@ -224,7 +240,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (fit.Count == 0) return;
         Reset();
         squad.Head(objective, Formations.Facing(objective - squad.Centre + new Vector2(0.01f, 0)));
-        BeginAssault(fit, objective);
+        BeginAssault(fit.Where(IsAble).ToList() is { Count: > 0 } able ? able : fit, objective);
     }
 
     /// <summary>Everyone who can fires at a place named by the player.</summary>
@@ -239,6 +255,107 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (shooters.Count == 0) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
         else world.Acknowledge(squad, "Verstanden.");
+    }
+
+    /// <summary>A hand grenade at a place named by the player, thrown by the nearest man who can get it there.</summary>
+    public void ThrowGrenade(Vector2 target)
+    {
+        var thrower = squad.Fit
+            .Where(m => m.Grenades > 0 && m.Condition.Pressure < Pressure.Paralysed && world.Grenades.CanReach(m, target))
+            .MinBy(m => Vector2.Distance(m.Position, target));
+        if (thrower is null)
+        {
+            if (squad.Leader is { } leader) world.Say(leader, squad.Fit.Any(m => m.Grenades > 0) ? "Handgranate: kein Wurf möglich!" : "Keine Handgranaten mehr!");
+            return;
+        }
+        thrower.Duty = new ThrowGrenadeDuty(world, target, isDirect: true);
+        thrower.Reconsider();
+    }
+
+    /// <summary>
+    /// Has the squad dig or build along a line. Every man gets a piece of it and goes on to the
+    /// next open one until the line is finished.
+    /// </summary>
+    public void Build(WorkKind kind, Vector2 from, Vector2 to)
+    {
+        var fit = squad.Fit.Where(IsAble).ToList();
+        if (fit.Count == 0) return;
+        var rules = Balance.Default.Works;
+        var length = MathF.Min(Vector2.Distance(from, to), rules.LongestLine);
+        var along = length < 0.5f ? Formations.Right(squad.OrderFacing) : Vector2.Normalize(to - from);
+        // A single point stands for a line through it that is as long as the squad needs.
+        if (length < 0.5f)
+        {
+            length = kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
+            from -= along * length / 2;
+        }
+
+        var cells = new List<int>();
+        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length) + 1;
+        for (var i = 0; i < count; i++)
+        {
+            var place = from + along * (count == 1 ? 0 : length * i / (count - 1));
+            var cell = world.Map.CellOf(place);
+            if (!cells.Contains(cell) && world.Works.IsOpen(cell, kind) && world.Map.HouseAt(place) is null) cells.Add(cell);
+        }
+        if (cells.Count == 0)
+        {
+            if (squad.Leader is { } leader) world.Say(leader, "Hier lässt sich nichts bauen!");
+            return;
+        }
+
+        Reset();
+        Enter(Drill.Build);
+        // The work faces the enemy if one is known, else away from where the squad came from.
+        var middle = world.Map.Centre(cells[cells.Count / 2]);
+        var normal = new Vector2(-along.Y, along.X);
+        var away = middle - squad.Centre;
+        var threat = Nearest(Certain(squad.Leader))?.Position
+            ?? middle + (away.Length() > 3 ? away : Formations.Direction(squad.Leader?.Facing ?? squad.OrderFacing));
+        if (Vector2.Dot(threat - middle, normal) < 0) normal = -normal;
+        (_sites, _workKind, _workFacing) = (cells, kind, Formations.Facing(normal));
+        squad.Head(middle, _workFacing);
+        _work.Clear();
+        foreach (var man in fit.OrderBy(m => Vector2.Dot(m.Position, along))) GiveWork(man);
+        if (squad.Leader is { } speaker) world.Say(speaker, kind == WorkKind.Sandbags ? "Sandsäcke stapeln!" : "Eingraben!");
+    }
+
+    /// <summary>The piece of work this man is to do now, or null.</summary>
+    public (int Cell, WorkKind Kind)? WorkOf(Soldier soldier) =>
+        Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind) : null;
+
+    /// <summary>Where a man stands while he works on a cell: in his hole, or behind his sandbags.</summary>
+    public Vector2 WorkPlace(int cell) =>
+        world.Map.Centre(cell) - (_workKind == WorkKind.Sandbags ? Formations.Direction(_workFacing) : Vector2.Zero);
+
+    /// <summary>His piece is done: on to the next one, or to his place in the finished work.</summary>
+    public void FinishWork(Soldier soldier)
+    {
+        if (Drill != Drill.Build) return;
+        _work.Remove(soldier.Id);
+        GiveWork(soldier);
+    }
+
+    private void GiveWork(Soldier man)
+    {
+        var open = _sites.Where(cell => world.Works.IsOpen(cell, _workKind) && !_work.ContainsValue(cell)).ToList();
+        if (open.Count > 0)
+        {
+            var cell = open.MinBy(c => Vector2.DistanceSquared(world.Map.Centre(c), man.Position));
+            _work[man.Id] = cell;
+            man.Receive(WorkPlace(cell), _workFacing);
+            return;
+        }
+        if (_work.Count > 0) return;
+
+        // All done: the squad spreads out along what it has built.
+        var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
+        var sites = _sites.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        for (var i = 0; i < fit.Count; i++)
+            fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)]), _workFacing);
+        if (squad.Leader is { } leader) world.Say(leader, "Stellung fertig!");
+        Report = null;
+        Enter(Drill.March);
     }
 
     /// <summary>Ends fire that was ordered on a place, for example because own men are about to get there.</summary>
@@ -363,6 +480,36 @@ internal sealed partial class Tactics(World world, Squad squad)
             case Drill.Assault:
                 ContinueAssault(hasContact);
                 return;
+            case Drill.Clear:
+                ContinueClearing();
+                return;
+            case Drill.Build:
+                // Under fire the spades are dropped. What is dug so far stays, and the squad fights from where it is.
+                if (squad.IsUnderFire(StopWorkSeconds))
+                {
+                    _work.Clear();
+                    if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
+                    Report = "Stellungsbau abgebrochen: unter Beschuss";
+                    Enter(Drill.March);
+                    return;
+                }
+                // Whoever lost his piece of work to a wound or a fight leaves it to the others.
+                foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
+                foreach (var man in fit.Where(m => IsAble(m) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null)) GiveWork(man);
+                return;
+        }
+
+        if (Drill == Drill.March) squad.Reman();
+
+        // Ordered into a house the enemy holds, the squad does not walk in through the door.
+        if (squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
+            && threats.Any(c => world.Map.HouseAt(c.Position) == house)
+            && Vector2.Distance(squad.Centre, squad.OrderCentre) < ClearFromMetres
+            && fit.Count(m => world.Map.HouseAt(m.Position) == house) * 2 < fit.Count
+            && fit.Where(IsAble).ToList() is { Count: >= 2 } team)
+        {
+            BeginClearing(house, team);
+            return;
         }
 
         if (!hasContact)
@@ -394,7 +541,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     }
 
     private bool IsCovered(Vector2 place, Vector2 enemy) =>
-        world.Cover.Protection(world.Map.CellOf(place), enemy - place, Stance.Kneeling) >= 50;
+        world.IsSheltered(place) || world.Cover.Protection(world.Map.CellOf(place), enemy - place, Stance.Kneeling) >= 50;
 
     private void PlanAttack(List<Soldier> fit, List<Contact> threats)
     {
@@ -589,6 +736,32 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (isOver || DrillSeconds > LongestAssaultSeconds) Enter(Drill.Regroup);
     }
 
+    private void BeginClearing(Building house, List<Soldier> team)
+    {
+        Enter(Drill.Clear);
+        Report = null;
+        _movers = team;
+        _clearing.Begin(house, team);
+        if (squad.Leader is { } leader) world.Say(leader, "Wir nehmen das Haus!");
+    }
+
+    private void ContinueClearing()
+    {
+        switch (_clearing.Continue())
+        {
+            case ClearingState.Done:
+                _taken = _clearing.House;
+                if (squad.Leader is { } leader) world.Say(leader, "Haus sauber!");
+                if (_taken is { } house && world.Map.HouseAt(squad.OrderCentre) != house)
+                    squad.Head(new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f), squad.OrderFacing);
+                Resume();
+                break;
+            case ClearingState.Failed:
+                BreakAway("Haus nicht genommen: zu viele Ausfälle");
+                break;
+        }
+    }
+
     private void CallOff()
     {
         _noFlankUntil = world.Tick + World.Ticks(SecondsAfterFailedFlank);
@@ -599,6 +772,11 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     private void BeginAssault(List<Soldier> movers, Vector2 objective)
     {
+        if (world.Map.HouseAt(objective) is { } house)
+        {
+            BeginClearing(house, movers);
+            return;
+        }
         Enter(Drill.Assault);
         _movers = movers;
         _moversAtStart = movers.Count;

@@ -11,7 +11,7 @@ namespace Bounding.Tests.Lab;
 /// </summary>
 public class RadioNetLab(ITestOutputHelper output)
 {
-    private const int Runs = 200;
+    private static readonly int Runs = int.TryParse(Environment.GetEnvironmentVariable("BOUNDING_RUNS"), out var runs) ? runs : 200;
 
     private static readonly (string Name, float Seconds, Func<uint, Simulation> Create)[] Battles =
     [

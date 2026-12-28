@@ -86,6 +86,8 @@ public sealed class Simulation
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
+        _world.Grenades.Update();
+        _world.Works.Update();
         _world.Detours.Update();
         _world.Net.Update();
         _world.Missions.Update();
@@ -169,6 +171,17 @@ public sealed class Simulation
             case ActCommand act when act.IsValid && squads.Count > 0:
                 foreach (var squad in squads) Act(squad, act);
                 break;
+            // Told to dig in at a place, a squad leaves its mission as it does for a march order.
+            case FortifyCommand build when build.IsValid && squads.Count > 0:
+                foreach (var squad in squads)
+                {
+                    _world.Missions.Release(squad);
+                    squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
+                }
+                break;
+            case ConductCommand { IsValid: true } conduct when squads.Count > 0:
+                foreach (var squad in squads) squad.Take(conduct);
+                break;
             case StopCommand when squads.Count > 0:
                 foreach (var squad in squads) _world.Missions.Release(squad);
                 Stop(squads);
@@ -179,15 +192,18 @@ public sealed class Simulation
         _history.Add(new IssuedCommand(Tick, player, command));
     }
 
+    private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+
     private void Move(List<Squad> squads, Order order)
     {
         var target = Vector2.Clamp(order.Target, Vector2.Zero, new Vector2(Map.Width - 0.01f, Map.Depth - 0.01f));
-        var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count())).ToList();
+        var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count(), squad.Conduct.Formation)).ToList();
         var facing = order.Facing ?? Formations.TravelFacing(places, target, squads[0].Leader!.Facing);
         foreach (var place in Formations.Spread(order.Formation, places, target, facing))
         {
-            _world.Squads[place.Id].Follow(order, place.Centre, facing);
-            _world.Operation?.Resume(_world.Squads[place.Id], target);
+            var squad = _world.Squads[place.Id];
+            squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
+            _world.Operation?.Resume(squad, target);
         }
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
@@ -219,6 +235,9 @@ public sealed class Simulation
             case Deed.BreakAway:
                 _world.Missions.Release(squad);
                 squad.Tactics.BreakAway();
+                break;
+            case Deed.Grenade:
+                squad.Tactics.ThrowGrenade(target);
                 break;
         }
     }

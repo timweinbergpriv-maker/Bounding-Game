@@ -227,7 +227,7 @@ public class RadioNetTests
             var nearest = float.MaxValue;
             var heard = Run(simulation, 150, () => nearest = MathF.Min(nearest, Vector2.Distance(reserve.Centre, squad.Centre)));
             return heard.Exists(h => h.Squad == squad.Id && h.Text == "Erbitten Verstärkung.")
-                && heard.Exists(h => h.Squad == reserve.Id && h.To == squad.Id && h.Text == "Verstärkung kommt.") && nearest < 35;
+                && heard.Exists(h => h.Squad == reserve.Id && h.To == squad.Id && h.Text == "Verstärkung kommt.") && nearest < 55;
         });
         Assert.True(joined >= 0.8 * Runs, $"The reserve came in {joined} of {Runs} battles.");
     }

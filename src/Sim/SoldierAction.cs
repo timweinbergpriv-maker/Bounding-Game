@@ -17,6 +17,9 @@ public enum ActionKind : byte
     TakeWeapon,
     Rest,
     Guard,
+    ThrowGrenade,
+    Dodge,
+    Dig,
 }
 
 public enum ActionStatus : byte

@@ -47,12 +47,11 @@ internal sealed partial class Tactics
         var isPinned = fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count;
         if (isPinned || squad.Leader!.Condition.Pressure >= Pressure.Pinned) return (0, "Liegen selbst fest.");
 
-        // On its way by order a squad stops for others only if it may decide for itself, or if they share the order.
+        // An order of the player comes first: on its way a squad does not stop for others. Only squads
+        // that share an order settle between them who goes round and who covers.
         var isOnTheWay = squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo);
-        var isBound = Freedom == Freedom.Tight || squad.Order?.Approach == Approach.Fast;
-        if (isOnTheWay && isBound && !SharesOrderWith(request.Asker)) return (0, "Eigener Auftrag geht vor.");
-        // Whoever attacks alongside does not stop because the other one is stuck. His own advance helps more.
-        if (isOnTheWay && request.Occasion == Occasion.Stalled) return (0, SharesOrderWith(request.Asker) ? "" : "Eigener Auftrag geht vor.");
+        var shares = SharesOrderWith(request.Asker);
+        if (isOnTheWay && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
 
         return request.Need switch
         {

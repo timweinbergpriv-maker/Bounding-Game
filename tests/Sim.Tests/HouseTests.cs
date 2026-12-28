@@ -1,0 +1,200 @@
+using System.Numerics;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>Houses that can be entered: the way in, the windows, a house as a position, hand grenades and clearing rooms.</summary>
+public class HouseTests
+{
+    private const int Runs = 40;
+
+    private static void Run(Simulation simulation, float seconds, Action? afterEachStep = null)
+    {
+        for (var i = 0; i < seconds * Simulation.TicksPerSecond; i++)
+        {
+            simulation.Step();
+            afterEachStep?.Invoke();
+        }
+    }
+
+    private static int Fit(Simulation simulation, int player) =>
+        simulation.Soldiers.Count(soldier => soldier.Squad.Player == player && soldier.Condition.IsConscious);
+
+    /// <summary>A house of two rooms with its front door to the west.</summary>
+    private static Building House(int x = 60) => Houses.Plan(x, 30, 9, 8, 4, -1, 0);
+
+    [Fact]
+    public void A_house_has_walls_all_round_with_doors_and_windows_in_them()
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+
+        Assert.True(house.IsEnterable);
+        Assert.Equal(2, house.Rooms.Length);
+        Assert.Contains(house.Openings, opening => opening.Kind == OpeningKind.Door && opening.X == house.X);
+        Assert.Equal(Terrain.Floor, map[house.X + 2, house.Z + 2]);
+        // The corners are never open, and a window is no way in.
+        Assert.Equal(Terrain.Building, map[house.X, house.Z]);
+        var window = house.Openings.First(opening => opening is { Kind: OpeningKind.Window, Storey: 0 });
+        var (outX, outZ) = house.Outward(window.X, window.Z);
+        Assert.True(map.IsPost(window.X, window.Z));
+        Assert.False(map.CanStep(window.X + outX, window.Z + outZ, window.X, window.Z));
+        Assert.True(map.CanStep(window.X - outX, window.Z - outZ, window.X, window.Z));
+    }
+
+    [Fact]
+    public void A_squad_sent_into_a_house_goes_in_through_a_door_and_takes_the_windows()
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+        var simulation = new Simulation(map, 3);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 34), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(64, 34), MathF.PI, Formation.Line)));
+
+        var throughWalls = 0;
+        Run(simulation, 60, () => throughWalls += squad.Members.Count(man => map.TerrainAt(man.Position) == Terrain.Building));
+
+        Assert.Equal(0, throughWalls);
+        Assert.All(squad.Members, man => Assert.Same(house, map.HouseAt(man.Position)));
+        // Two windows look west, and both are manned.
+        var atFrontWindows = squad.Members.Count(man => map.TerrainAt(man.Position) == Terrain.Window && (int)man.Position.X == house.X);
+        Assert.Equal(2, atFrontWindows);
+    }
+
+    [Fact]
+    public void A_wall_stops_eyes_and_bullets_but_a_window_does_not()
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+        var window = house.Openings.First(opening => opening is { Kind: OpeningKind.Window, Storey: 0 } && opening.X == house.X);
+        float Sight(float z, float height) =>
+            Trace.Visibility(map, new Vector3(40, map.HeightAt(new(40, z)) + 1.5f, z), new Vector3(house.X + 0.5f, height, z));
+
+        // A man who stands at the window is seen from outside, one who lies below the sill is not.
+        Assert.True(Sight(window.Z + 0.5f, 1.5f) > 0.9f);
+        Assert.Equal(0, Sight(window.Z + 0.5f, 0.4f));
+        // Beside the window there is wall from the ground to the eaves.
+        Assert.Equal(0, Sight(window.Z + 1.5f, 1.5f));
+    }
+
+    /// <summary>
+    /// Eight rifles against two squads with a machine gun that come across open ground. The
+    /// defenders have had half a minute to settle, in the house or on the same spot without one.
+    /// </summary>
+    private static Simulation Defence(uint seed, bool hasHouse)
+    {
+        var map = new GameMap(140, 70);
+        if (hasHouse) map.AddBuilding(House(90));
+        var simulation = new Simulation(map, seed);
+        var defenders = simulation.AddSquad(1, SquadType.Rifle, new(hasHouse ? 86 : 94, 34), MathF.PI);
+        simulation.Submit(1, new MoveCommand([defenders.Id], new Order(new(94, 34), MathF.PI, Formation.Line, Approach.Fast)));
+        Run(simulation, 30);
+        int[] attackers =
+        [
+            simulation.AddSquad(0, SquadType.Rifle, new(12, 20), 0).Id,
+            simulation.AddSquad(0, SquadType.MachineGun, new(12, 34), 0).Id,
+        ];
+        simulation.Submit(0, new MoveCommand(attackers, new Order(new(80, 34), 0, Formation.Line, Approach.Careful)));
+        return simulation;
+    }
+
+    [Fact]
+    public void A_house_holds_where_a_line_in_the_open_is_overrun()
+    {
+        var held = new int[2];
+        foreach (var hasHouse in new[] { false, true })
+        {
+            Parallel.For(0, Runs, seed =>
+            {
+                var simulation = Defence((uint)seed + 1, hasHouse);
+                Run(simulation, 240);
+                if (Fit(simulation, 1) > 0 && Fit(simulation, 0) <= 5) Interlocked.Increment(ref held[hasHouse ? 1 : 0]);
+            });
+        }
+        Assert.True(held[1] >= held[0] + Runs / 6, $"Held in the open {held[0]}, in the house {held[1]} of {Runs}.");
+    }
+
+    [Fact]
+    public void A_hand_grenade_is_thrown_where_it_is_ordered_and_takes_men_out()
+    {
+        var hurt = 0;
+        var blasts = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            // A hedge hides the two squads from each other, so the grenade is all that happens.
+            var map = new GameMap(120, 40);
+            map.Fill(50, 0, 1, 40, Terrain.Hedge);
+            var simulation = new Simulation(map, (uint)seed + 1);
+            var thrower = simulation.AddSquad(0, SquadType.Rifle, new(40, 20), 0);
+            var target = simulation.AddSquad(1, SquadType.Rifle, new(60, 20), MathF.PI);
+            simulation.Submit(0, new ActCommand([thrower.Id], Deed.Grenade, target.Centre));
+            Run(simulation, 12, () =>
+            {
+                foreach (var blast in simulation.Events.OfType<BlastEvent>())
+                {
+                    Interlocked.Increment(ref blasts);
+                    Assert.True(Vector2.Distance(new(blast.Position.X, blast.Position.Z), target.Centre) < 6);
+                }
+            });
+            if (target.Members.Any(man => man.Condition.Wound > Wound.None)) Interlocked.Increment(ref hurt);
+            Assert.Equal(Balance.Default.Grenades.PerMan * thrower.Members.Count - 1, thrower.Members.Sum(man => man.Grenades));
+        });
+        Assert.Equal(Runs, blasts);
+        Assert.True(hurt >= Runs / 4, $"Only {hurt} of {Runs} grenades hurt anyone.");
+    }
+
+    [Fact]
+    public void Whoever_sees_a_grenade_land_beside_him_jumps_away()
+    {
+        var simulation = new Simulation(new GameMap(120, 40), 5);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 20), 0);
+        var place = squad.Members[^1].Position + new Vector2(2, 0);
+        simulation.Submit(0, new ActCommand([squad.Id], Deed.Grenade, place));
+
+        var dodged = new HashSet<int>();
+        var nearest = float.MaxValue;
+        Run(simulation, 12, () =>
+        {
+            foreach (var man in squad.Members.Where(man => man.Action is DodgeAction)) dodged.Add(man.Id);
+            foreach (var blast in simulation.Events.OfType<BlastEvent>())
+                nearest = squad.Members.Min(man => Vector2.Distance(man.Position, new(blast.Position.X, blast.Position.Z)));
+        });
+        Assert.NotEmpty(dodged);
+        // When it went off, nobody stood next to it any more.
+        Assert.True(nearest > 3, $"A man was {nearest:0.0} m from the grenade when it went off.");
+    }
+
+    /// <summary>A machine gun team has settled in a house, and a rifle squad is told to storm it.</summary>
+    private static (Simulation Simulation, Building House) Storming(uint seed)
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+        var simulation = new Simulation(map, seed);
+        var defenders = simulation.AddSquad(1, SquadType.MachineGun, new(56, 34), MathF.PI);
+        simulation.Submit(1, new MoveCommand([defenders.Id], new Order(new(64, 34), MathF.PI, Formation.Line, Approach.Fast)));
+        Run(simulation, 30);
+        var attackers = simulation.AddSquad(0, SquadType.Rifle, new(92, 30), MathF.PI);
+        simulation.Submit(0, new ActCommand([attackers.Id], Deed.Storm, new(64, 34)));
+        return (simulation, house);
+    }
+
+    [Fact]
+    public void A_squad_clears_a_house_with_a_grenade_through_the_door_and_room_by_room()
+    {
+        var taken = 0;
+        var grenades = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            var (simulation, house) = Storming((uint)seed + 1);
+            Run(simulation, 180, () => Interlocked.Add(ref grenades, simulation.Events.OfType<BlastEvent>().Count()));
+            var inside = simulation.Soldiers.Count(man => man.Squad.Player == 0 && man.Condition.IsConscious && simulation.Map.HouseAt(man.Position) == house);
+            if (Fit(simulation, 1) == 0 && inside >= 2) Interlocked.Increment(ref taken);
+        });
+        Assert.True(taken >= Runs / 2, $"The house was taken in {taken} of {Runs} attacks.");
+        Assert.True(grenades >= Runs / 2, $"Only {grenades} grenades in {Runs} attacks.");
+    }
+}

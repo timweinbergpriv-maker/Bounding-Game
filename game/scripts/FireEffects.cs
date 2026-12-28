@@ -86,7 +86,7 @@ public partial class FireEffects(IGameSession session) : Node3D
     }
 
     /// <summary>A soft round spot that always faces the camera.</summary>
-    private static QuadMesh Puff(bool isGlowing) => new()
+    internal static QuadMesh Puff(bool isGlowing) => new()
     {
         Size = Vector2.One,
         Material = new StandardMaterial3D

@@ -27,6 +27,8 @@ public static class GroundModel
                 sketch.Triangle(corner - columns.Count, corner, corner - 1);
             }
         }
+        // Nothing has been dug yet.
+        WorldMaterials.LeaveOut(ImageTexture.CreateFromImage(Image.CreateEmpty(4, 4, false, Image.Format.R8)));
         return new MeshInstance3D
         {
             Mesh = sketch.Build(WorldMaterials.Ground(PaintCover(map), new Vector2(map.Width, map.Depth))),
@@ -45,9 +47,9 @@ public static class GroundModel
             var (along, length, across, width) = bridge.RunsAlongX ? (alongX, bridge.Width, alongZ, bridge.Depth) : (alongZ, bridge.Depth, alongX, bridge.Width);
             if (along < 1 || along > length - 1) break;
             System.Numerics.Vector2 side = bridge.RunsAlongX ? new(0, 1) : new(1, 0), place = new(x, z);
-            return Mathf.Lerp(map.HeightAt(place - side * (across + 1)), map.HeightAt(place + side * (width - across + 1)), across / width);
+            return Mathf.Lerp(map.SurfaceAt(place - side * (across + 1)), map.SurfaceAt(place + side * (width - across + 1)), across / width);
         }
-        return map.HeightAt(new(x, z)) + Rise(map, x, z);
+        return map.SurfaceAt(new(x, z)) + Rise(map, x, z);
     }
 
     /// <summary>How much the land outside of the map lies higher than its border.</summary>

@@ -182,8 +182,9 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         }
         foreach (var command in session.Waiting)
         {
+            if (command is ConductCommand) continue;
             var places = squads.Where(squad => command.SquadIds.Contains(squad.Id))
-                .Select(squad => new SquadPlace(squad.Id, centres[squad.Id], men[squad.Id].Count())).ToList();
+                .Select(squad => new SquadPlace(squad.Id, centres[squad.Id], men[squad.Id].Count(), session.ConductOf(squad.Id).Formation)).ToList();
             if (places.Count == 0) continue;
             foreach (var (id, order) in OrdersOf(command, places, men[places[0].Id].First().Facing))
             {
@@ -195,17 +196,22 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         return orders;
     }
 
-    private static IEnumerable<(int SquadId, WaitingOrder Order)> OrdersOf(Command command, List<SquadPlace> squads, float presentFacing)
+    private IEnumerable<(int SquadId, WaitingOrder Order)> OrdersOf(Command command, List<SquadPlace> squads, float presentFacing)
     {
         if (command is MoveCommand { Order: var order })
         {
             var facing = order.Facing ?? Formations.TravelFacing(squads, order.Target, presentFacing);
             return Formations.Spread(order.Formation, squads, order.Target, facing)
-                .Select(squad => (squad.Id, new WaitingOrder(command, squad.Centre, facing,
-                    [.. Formations.Slots(order.Formation, squad.Size, squad.Centre, facing)])));
+                .Select(squad => (squad.Id, new WaitingOrder(new MoveCommand([squad.Id], order.FilledWith(session.ConductOf(squad.Id))), squad.Centre, facing,
+                    [.. Formations.Slots(squad.Formation, squad.Size, squad.Centre, facing)])));
         }
-        SimVector? target = command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm } act ? act.Target
-            : command is BuildCommand build ? build.Position : null;
+        SimVector? target = command switch
+        {
+            ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Storm or Deed.Grenade } act => act.Target,
+            FortifyCommand fortify => (fortify.From + fortify.To) / 2,
+            BuildCommand build => build.Position,
+            _ => null,
+        };
         return squads.Select(squad => (squad.Id, new WaitingOrder(command, target,
             target is { } place && place != squad.Centre ? Formations.Facing(place - squad.Centre) : presentFacing, [])));
     }

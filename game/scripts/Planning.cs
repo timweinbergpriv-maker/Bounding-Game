@@ -15,7 +15,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public bool IsHolding { get; private set; }
 
-    public static string NameOf(Approach approach) => approach switch
+    public static string NameOf(Approach? approach) => approach switch
     {
         Approach.Fast => "Schnell vorrücken",
         Approach.Stealthy => "Schleichen",
@@ -26,6 +26,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     {
         MoveCommand move => NameOf(move.Order.Approach),
         ActCommand act => OrderCard.NameOf(act.Deed),
+        FortifyCommand build => OrderCard.NameOf(build.Kind),
         SetMissionCommand set => MissionPlans.NameOf(set.Kind),
         JoinMissionCommand => "Schließt sich dem Auftrag an",
         BuildCommand build => $"{OperationText.NameOf(build.Kind)} bauen",
