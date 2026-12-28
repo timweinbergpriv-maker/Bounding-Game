@@ -31,7 +31,7 @@ public partial class MatchScreen(Action close) : Control
         _rows.Position = new Vector2(83, 236);
         _rows.CustomMinimumSize = new Vector2(RowsWidth, 0);
         var kind = new ChoiceRow(GameSettings.MapKind, 18, choice => Change(GameSettings.MapKind, choice));
-        AddRow(_rows, GameSettings.MapKind.Label, kind);
+        AddRow(_rows, GameSettings.MapKind.Label, GameSettings.MapKind.Help, kind);
         _rows.AddChild(_landscape);
         ShowLandscape();
 
@@ -42,12 +42,12 @@ public partial class MatchScreen(Action close) : Control
         _sheet.OffsetRight = -80;
         _sheet.OffsetBottom = -96;
 
-        var back = new ChoiceEntry("Zurück", 20, close);
+        var back = new ChoiceEntry("Zurück", 20, close).Explain("Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
         AddChild(back);
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start);
+        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain("Startet das Gefecht auf der gezeigten Karte.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;
@@ -69,7 +69,7 @@ public partial class MatchScreen(Action close) : Control
     {
         foreach (var row in _landscape.GetChildren()) row.QueueFree();
         foreach (var setting in GameSettings.Landscape)
-            AddRow(_landscape, setting.Label, new ChoiceRow(setting, 18, choice => Change(setting, choice)));
+            AddRow(_landscape, setting.Label, setting.Help, new ChoiceRow(setting, 18, choice => Change(setting, choice)));
 
         _number = new LineEdit
         {
@@ -88,12 +88,14 @@ public partial class MatchScreen(Action close) : Control
         _number.AddThemeFontSizeOverride("font_size", 18);
         _number.TextSubmitted += _ => _number.ReleaseFocus();
         _number.FocusExited += TakeNumber;
-        AddRow(_landscape, "Kartennummer", _number);
+        AddRow(_landscape, "Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number);
 
         var actions = new HBoxContainer { CustomMinimumSize = new Vector2(0, 62) };
         actions.AddThemeConstantOverride("separation", 34);
-        actions.AddChild(new ChoiceEntry("Andere Karte", 18, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd });
-        actions.AddChild(new ChoiceEntry("Alles auslosen", 18, DrawLots, isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd });
+        actions.AddChild(new ChoiceEntry("Andere Karte", 18, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd }
+            .Explain("Erzeugt mit denselben Einstellungen eine neue Karte."));
+        actions.AddChild(new ChoiceEntry("Alles auslosen", 18, DrawLots, isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd }
+            .Explain("Wählt alles außer der Größe zufällig aus."));
         _landscape.AddChild(actions);
     }
 
@@ -141,9 +143,9 @@ public partial class MatchScreen(Action close) : Control
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 
-    private static void AddRow(VBoxContainer rows, string label, Control content)
+    private static void AddRow(VBoxContainer rows, string label, string help, Control content)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 58) };
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 58) }.Explain(help);
         var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(name);

@@ -35,7 +35,7 @@ public abstract class SoldierAction(ActionKind kind, string reason)
     public ActionKind Kind { get; } = kind;
 
     /// <summary>Why the soldier does this, in words the player may read.</summary>
-    public string Reason { get; } = reason;
+    public virtual string Reason { get; } = reason;
 
     /// <summary>False while something else may only take over in an emergency.</summary>
     internal virtual bool IsInterruptible => true;
@@ -51,7 +51,7 @@ public abstract class SoldierAction(ActionKind kind, string reason)
 }
 
 /// <summary>Lies flat and does nothing until the fire lets up.</summary>
-internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "Kann sich nicht rühren")
+internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "Kommt nicht mehr hoch")
 {
     internal override ActionStatus Step(Soldier soldier)
     {

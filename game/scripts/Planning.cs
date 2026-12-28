@@ -7,7 +7,7 @@ using SimVector = System.Numerics.Vector2;
 namespace Bounding.Game;
 
 /// <summary>
-/// Holds the match with the space bar. Orders can still be given: they wait in the session until
+/// Holds the match at the press of a key. Orders can still be given: they wait in the session until
 /// the match goes on, and until then this shows them on the ground.
 /// </summary>
 public partial class Planning(IGameSession session, Hud hud, bool canHold, bool startsHeld = false) : Node3D
@@ -33,7 +33,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
-        if (!canHold || input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Space or Key.P }) return;
+        if (!canHold || !Controls.Pause.IsPressed(input)) return;
         GetViewport().SetInputAsHandled();
         Hold(!IsHolding);
     }
@@ -111,10 +111,10 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     private static string NameOf(Command command) => command switch
     {
-        MoveCommand { Order.Approach: Approach.Fast } => "Laufen",
+        MoveCommand { Order.Approach: Approach.Fast } => "Schnell vorrücken",
         MoveCommand { Order.Approach: Approach.Stealthy } => "Schleichen",
         MoveCommand => "Vorrücken",
         ActCommand act => OrderCard.NameOf(act.Deed),
-        _ => "Halt",
+        _ => "Anhalten",
     };
 }

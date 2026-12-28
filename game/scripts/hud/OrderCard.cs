@@ -9,14 +9,14 @@ public partial class OrderCard : PanelContainer
 {
     private const float DistanceToTarget = 28;
 
-    /// <summary>In the order of the keys 1 to 5.</summary>
-    private static readonly (string Name, Deed Deed)[] Deeds =
+    /// <summary>In the order in which the card shows them. Name, key and explanation are those of the shortcut.</summary>
+    private static readonly (Shortcut Shortcut, Deed Deed)[] Deeds =
     [
-        ("Niederhalten", Deed.Suppress),
-        ("Rauch", Deed.Smoke),
-        ("Sturm", Deed.Storm),
-        ("Bergen", Deed.Recover),
-        ("Lösen", Deed.BreakAway),
+        (Controls.Suppress, Deed.Suppress),
+        (Controls.Smoke, Deed.Smoke),
+        (Controls.Storm, Deed.Storm),
+        (Controls.Recover, Deed.Recover),
+        (Controls.BreakAway, Deed.BreakAway),
     ];
 
     private readonly VBoxContainer _rows = new();
@@ -48,7 +48,7 @@ public partial class OrderCard : PanelContainer
 
     public bool IsOpen => Visible;
 
-    public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Name;
+    public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Shortcut.Label;
 
     /// <summary>Opens the card next to a point of the screen, filled with the player's defaults.</summary>
     public void Open(Vector2 screen, System.Numerics.Vector2 target, int[] squads, Formation formation, Action<Command> send)
@@ -58,7 +58,12 @@ public partial class OrderCard : PanelContainer
         _approach = GameSettings.OrderApproach.Copy();
         _freedom = GameSettings.OrderFreedom.Copy();
         _fireRule = GameSettings.OrderFireRule.Copy();
-        _formation = new Setting("formation", "Formation", ["Keil", "Linie", "Reihe"], (int)formation);
+        _formation = new Setting("formation", "Formation", ["Keil", "Linie", "Reihe"], (int)formation, "Wie sich der Trupp am Ziel aufstellt.",
+        [
+            "Vorn einer, die anderen seitlich dahinter. Gut nach allen Seiten.",
+            "Alle nebeneinander. Nach vorn kann jeder schießen.",
+            "Alle hintereinander. Gut auf engen Wegen, nach vorn aber schwach.",
+        ]);
 
         foreach (var row in _rows.GetChildren())
         {
@@ -88,8 +93,7 @@ public partial class OrderCard : PanelContainer
         if (!Visible) return;
         if (input.IsActionPressed("ui_cancel")) Close();
         else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
-        else if (input is InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, PhysicalKeycode: >= Key.Key1 and <= Key.Key5 } key)
-            Send(Deeds[(int)(key.PhysicalKeycode - Key.Key1)].Deed);
+        else if (Array.FindIndex(Deeds, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -116,10 +120,10 @@ public partial class OrderCard : PanelContainer
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 20);
-        for (var i = 0; i < Deeds.Length; i++)
+        foreach (var (shortcut, deed) in Deeds)
         {
-            var (name, deed) = Deeds[i];
-            row.AddChild(new ChoiceEntry($"{i + 1} {name}", 16, () => Send(deed), isLight: true, isAction: true));
+            var text = shortcut.Key == Key.None ? shortcut.Label : $"{shortcut.KeyName} {shortcut.Label}";
+            row.AddChild(new ChoiceEntry(text, 16, () => Send(deed), isLight: true, isAction: true).Explain(shortcut));
         }
         _rows.AddChild(WithoutFocus(row));
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
@@ -127,9 +131,9 @@ public partial class OrderCard : PanelContainer
 
     private void AddRow(Setting setting)
     {
-        var row = new HBoxContainer();
+        var row = new HBoxContainer().Explain(setting.Help);
         var name = MenuStyle.Text(setting.Label, 16, MenuStyle.FaintLight);
-        name.CustomMinimumSize = new Vector2(110, 0);
+        name.CustomMinimumSize = new Vector2(150, 0);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(name);
         row.AddChild(WithoutFocus(new ChoiceRow(setting, 16, choice => setting.Choice = choice, isLight: true)));
@@ -140,8 +144,9 @@ public partial class OrderCard : PanelContainer
     {
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 30);
-        row.AddChild(new ChoiceEntry("Abbrechen", 16, Close, isLight: true));
-        var move = new Button { Text = "Vorrücken", MouseDefaultCursorShape = CursorShape.PointingHand };
+        row.AddChild(new ChoiceEntry("Abbrechen", 16, Close, isLight: true).Explain("Schließt die Karte, ohne etwas zu befehlen."));
+        var move = new Button { Text = "Vorrücken", MouseDefaultCursorShape = CursorShape.PointingHand }
+            .Explain("Der Trupp geht zu dieser Stelle, so wie es oben eingestellt ist. Eingabetaste geht auch.");
         foreach (var (state, color) in new[] { ("normal", MenuStyle.Light), ("hover", MenuStyle.Paper), ("pressed", MenuStyle.FaintLight) })
         {
             move.AddThemeStyleboxOverride(state, new StyleBoxFlat

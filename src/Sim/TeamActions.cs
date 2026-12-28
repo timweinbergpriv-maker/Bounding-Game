@@ -74,7 +74,7 @@ internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
     }
 }
 
-internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowSmoke, "Wirft Rauch")
+internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowSmoke, "Wirft eine Rauchgranate")
 {
     private const float ThrowSeconds = 1.5f;
 
@@ -157,6 +157,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         var seconds = soldier.Squad.Type == SquadType.Medic ? Rules.MedicAidSeconds : Rules.ComradeAidSeconds;
         if (++_treatedTicks < World.Ticks(seconds)) return ActionStatus.Running;
         victim.Condition.StopBleeding();
+        world.Report(soldier.Squad, "Verwundeter geborgen.");
         return ActionStatus.Done;
     }
 }
@@ -188,7 +189,7 @@ internal sealed class TakeWeaponAction(World world, Soldier owner) : SoldierActi
 
 /// <summary>Fires at a place named by the player for a while.</summary>
 internal sealed class SuppressPlaceAction(World world, Soldier shooter, Vector2 target)
-    : SoldierAction(ActionKind.SuppressiveFire, "Hält auf Befehl nieder")
+    : SoldierAction(ActionKind.SuppressiveFire, "Schießt auf die befohlene Stelle")
 {
     private const float Seconds = 20;
     private const float Spread = 3;

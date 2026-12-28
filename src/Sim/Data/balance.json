@@ -42,7 +42,8 @@
     "hearRunning": 30, "hearWalking": 15,
     "shotBearingDegrees": 20, "shotDistanceError": 0.4,
     "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
-    "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3
+    "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3,
+    "allRoundRange": 8, "behind": 0.05, "smokeSight": 4
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
@@ -68,11 +69,16 @@
   },
   "decisions": {
     "roleBonus": 30, "directBonus": 60, "runningBonus": 10, "tieMargin": 5, "coverAdvantage": 15,
-    "coverRadius": { "Tight": 5, "Normal": 15, "Free": 25 }, "coverRadiusUnderFire": 8, 
+    "coverRadius": { "Tight": 5, "Normal": 15, "Free": 25 }, "coverRadiusUnderFire": 8,
+    "closeFightRange": 15, "closeFightBonus": 60, "closeFightPause": 0.4, "fleeRange": 30,
     "scores": {
       "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
       "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15
     }
+  },
+  "movingFire": {
+    "closeRange": 35, "closeSpeed": 2.4, "moveDispersion": 3.0, "snapSeconds": 0.3, "haltSeconds": 0.7,
+    "runHaltSeconds": 1.0, "runHaltDispersion": 1.3, "runHaltEverySeconds": 5, "reloadFactor": 1.5
   },
   "smoke": { "radius": 7, "growSeconds": 4, "seconds": 60, "throwRange": 32, "grenadesPerMan": 1 },
   "tactics": {

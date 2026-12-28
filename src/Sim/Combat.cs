@@ -58,13 +58,14 @@ internal sealed class Combat(World world)
         return true;
     }
 
-    /// <summary>The lowest eye height from which a bullet reaches the place, or null.</summary>
-    public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight)
+    /// <summary>The lowest eye height, from the given one up, from which a bullet reaches the place, or null.</summary>
+    public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight, float lowest = 0)
     {
         if (!IsLineFree(shooter, place)) return null;
         var target = new Vector3(place.X, world.Map.HeightAt(place) + targetHeight, place.Y);
         foreach (var height in Postures.EyeHeights)
         {
+            if (height < lowest) continue;
             if (shooter.Condition.Wound == Wound.Severe && height > Postures.StanceEyeHeights[Stance.Prone]) return null;
             if (Trace.Reach(world.Map, shooter.Above(height), target, () => true) > 0.97f) return height;
         }
@@ -166,8 +167,9 @@ internal sealed class Combat(World world)
         victim.Condition.Hit(part, victim.Random);
         Shock(victim);
         // When the leader falls, his successor reports it as soon as he has taken over.
-        if (wasFit && !wasLeader && !victim.Condition.IsConscious)
-            world.Report(victim.Squad, victim.Condition.IsAlive ? "Ein Mann verwundet." : "Ein Mann gefallen.");
+        if (!wasFit || wasLeader || victim.Condition.IsConscious) return;
+        if (!victim.Condition.IsAlive) world.Report(victim.Squad, "Ein Mann gefallen.");
+        else victim.Squad.Tactics.ReportWounded();
     }
 
     private static float Normal(RandomStream random)

@@ -37,7 +37,7 @@ public partial class RadioLog : VBoxContainer
         head.AddChild(MenuStyle.BattleText("Funk", 14, MenuStyle.Light, bold: true));
         _volume = new VolumeRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
         head.AddChild(_volume);
-        _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None };
+        _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
         head.AddChild(_mute);
         AddChild(head);
 
@@ -57,13 +57,6 @@ public partial class RadioLog : VBoxContainer
     {
         GameSettings.Changed -= ShowSettings;
         _session.Ticked -= Listen;
-    }
-
-    public override void _UnhandledKeyInput(InputEvent input)
-    {
-        if (input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.M }) return;
-        GetViewport().SetInputAsHandled();
-        ToggleMute();
     }
 
     private void Listen(Snapshot snapshot)
@@ -95,7 +88,7 @@ public partial class RadioLog : VBoxContainer
     {
         Visible = GameSettings.RadioText.Pick(true, false);
         var isMuted = GameSettings.RadioSound.Pick(false, true);
-        _mute.Text = isMuted ? "Stumm (M)" : "Stumm schalten (M)";
+        _mute.Text = isMuted ? "Stumm" : "Stumm schalten";
         _mute.Chosen = isMuted;
         _volume.Modulate = new Color(1, 1, 1, isMuted ? 0.4f : 1);
         _volume.QueueRedraw();
