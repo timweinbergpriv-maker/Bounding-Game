@@ -40,14 +40,14 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
     {
         var step = (float)delta;
         var pan = new Vector2(
-            Axis(Key.A, Key.Left, Key.D, Key.Right),
-            Axis(Key.W, Key.Up, Key.S, Key.Down));
+            Axis(Controls.PanLeft, Controls.PanRight, Key.Left, Key.Right),
+            Axis(Controls.PanForward, Controls.PanBack, Key.Up, Key.Down));
         pan = (pan + EdgePush()).LimitLength() * GameSettings.CameraSpeed.Pick(0.6f, 1f, 1.6f);
         var move = new Vector3(pan.X, 0, pan.Y).Rotated(Vector3.Up, _yaw) * _distance * 0.9f * step;
         _focus = (_focus + move).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
         // With Shift the keys turn freely, without it they turn by quarters (see TurnByQuarter).
         var turnSpeed = GameSettings.TurnSpeed.Pick(1.1f, 1.8f, 2.8f);
-        if (Input.IsKeyPressed(Key.Shift)) _wantedYaw += Axis(Key.Q, Key.None, Key.E, Key.None) * turnSpeed * step;
+        if (Input.IsKeyPressed(Key.Shift)) _wantedYaw += Axis(Controls.TurnLeft, Controls.TurnRight) * turnSpeed * step;
         _yaw = Mathf.Lerp(_yaw, _wantedYaw, 1 - Mathf.Exp(-5.5f * turnSpeed * step));
         _distance = Mathf.Lerp(_distance, _wantedDistance, 1 - Mathf.Exp(-12 * step));
         Place();
@@ -69,9 +69,9 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
             case InputEventMouseMotion motion when _grabbed is { } grabbed:
                 Drag(grabbed, motion.Position);
                 break;
-            case InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false } key:
-                if (key.PhysicalKeycode == Key.Q) TurnByQuarter(-1);
-                if (key.PhysicalKeycode == Key.E) TurnByQuarter(1);
+            case InputEventKey { ShiftPressed: false, CtrlPressed: false }:
+                if (Controls.TurnLeft.IsPressed(input)) TurnByQuarter(-1);
+                if (Controls.TurnRight.IsPressed(input)) TurnByQuarter(1);
                 break;
         }
     }
@@ -161,14 +161,14 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
             mouse.Y < border ? -1 : mouse.Y > size.Y - border ? 1 : 0);
     }
 
-    private static float Axis(Key negative, Key negativeAlternative, Key positive, Key positiveAlternative)
+    /// <summary>Held keys as a direction from -1 to 1. The arrow keys always work too.</summary>
+    private static float Axis(Shortcut negative, Shortcut positive, Key negativeArrow = Key.None, Key positiveArrow = Key.None)
     {
-        return Held(positive, positiveAlternative) - Held(negative, negativeAlternative);
-
         // Ctrl+number and similar shortcuts must not move the camera.
-        static float Held(Key key, Key alternative) =>
-            !Input.IsKeyPressed(Key.Ctrl)
-            && (Input.IsPhysicalKeyPressed(key) || (alternative != Key.None && Input.IsPhysicalKeyPressed(alternative)))
-                ? 1 : 0;
+        if (Input.IsKeyPressed(Key.Ctrl)) return 0;
+        return Held(positive, positiveArrow) - Held(negative, negativeArrow);
+
+        static float Held(Shortcut shortcut, Key arrow) =>
+            shortcut.IsHeld || (arrow != Key.None && Input.IsPhysicalKeyPressed(arrow)) ? 1 : 0;
     }
 }

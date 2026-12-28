@@ -5,7 +5,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// Holds the match with the space bar. Orders can still be given: they wait in the session until
+/// Holds the match at the press of a key. Orders can still be given: they wait in the session until
 /// the match goes on, and until then <see cref="SquadPlans"/> shows them.
 /// </summary>
 public partial class Planning(IGameSession session, Hud hud, bool canHold, bool startsHeld = false) : Node
@@ -17,7 +17,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public static string NameOf(Approach approach) => approach switch
     {
-        Approach.Fast => "Laufen",
+        Approach.Fast => "Schnell vorrücken",
         Approach.Stealthy => "Schleichen",
         _ => "Vorrücken",
     };
@@ -26,7 +26,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     {
         MoveCommand move => NameOf(move.Order.Approach),
         ActCommand act => OrderCard.NameOf(act.Deed),
-        _ => "Halt",
+        _ => "Anhalten",
     };
 
     public override void _Ready()
@@ -36,7 +36,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
-        if (!canHold || input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Space or Key.P }) return;
+        if (!canHold || !Controls.Pause.IsPressed(input)) return;
         GetViewport().SetInputAsHandled();
         Hold(!IsHolding);
     }

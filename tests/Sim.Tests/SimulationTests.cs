@@ -131,7 +131,7 @@ public class SimulationTests
         var squad = simulation.Squads[0];
         Assert.Equal(order, squad.Order);
         Assert.All(squad.Members, m => Assert.Equal(Stance.Kneeling, m.Stance));
-        Assert.All(squad.Members, m => Assert.Equal("Befehl: Bewegen", m.Action?.Reason));
+        Assert.All(squad.Members, m => Assert.Equal("Rückt vor", m.Action?.Reason));
         Assert.Equal([0, 0, 0, 0, 1, 1, 1, 1], squad.Members.Select(m => m.Fireteam));
         var replayed = Replay.FromJson(simulation.TakeReplay().ToJson());
         Assert.Equal(order, Assert.IsType<MoveCommand>(replayed.Commands[0].Command).Order);

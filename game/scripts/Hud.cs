@@ -20,15 +20,16 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     private readonly HBoxContainer _men = new();
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _pausedHint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly Button _plans = new() { Text = "Pläne zeigen", FocusMode = Control.FocusModeEnum.None };
+    private readonly Button _plans = new Button { Text = Controls.ShowPlans.Label, FocusMode = Control.FocusModeEnum.None }.Explain(Controls.ShowPlans);
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
     public OrderCard OrderCard { get; } = new();
 
     /// <summary>True as long as the player holds the button or the key for the plans of all squads.</summary>
-    public bool ShowsAllPlans => _plans.ButtonPressed || Input.IsPhysicalKeyPressed(Key.V);
+    public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
 
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups { get; set; } = new Dictionary<int, int[]>();
@@ -59,9 +60,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(new Heading("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
-        var hint = MenuStyle.BattleText("Leertaste: weiter. Neue Befehle warten bis dahin.", 16, MenuStyle.Light, bold: true);
-        (hint.LabelSettings.OutlineSize, hint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
-        _paused.AddChild(hint);
+        (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
+        _paused.AddChild(_pausedHint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
@@ -120,6 +120,9 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     public void Refresh()
     {
         _untilUpdate = SecondsBetweenUpdates;
+        _pausedHint.Text = Controls.Pause.Key == Key.None
+            ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
+            : $"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.";
         var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
@@ -129,8 +132,8 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         var men = own.ToLookup(man => man.SquadId);
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
-            var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => $"{group.Key}").FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, TacticsView.DrillName(squad.Drill), army.Selected.Contains(squad.Id));
+            var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id));
         }
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }

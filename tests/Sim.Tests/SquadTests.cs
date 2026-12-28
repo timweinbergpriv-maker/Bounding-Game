@@ -266,7 +266,7 @@ public class SquadTests
         Run(simulation, 90);
 
         Assert.True(squad.Centre.X < before - 10, $"The squad went from {before} to {squad.Centre.X}.");
-        Assert.Equal("Löst sich auf Befehl", squad.Tactics.Report);
+        Assert.Null(squad.Tactics.Report);
         Assert.DoesNotContain(squad.Fit, m => m.Action is MoveAction { Kind: ActionKind.FollowOrder });
     }
 

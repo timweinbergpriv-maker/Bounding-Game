@@ -38,19 +38,19 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
-        _continue = Entry("Weiter", Close);
-        _settings = Entry("Einstellungen", OpenSettings);
+        _continue = Entry("Weiter", "Schließt das Menü.", Close);
+        _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.AddChild(_continue);
         if (save is not null)
         {
-            _save = Entry("Speichern", OpenSaving);
-            _load = Entry("Laden", OpenLoading);
+            _save = Entry("Speichern", "Speichert dieses Gefecht unter einem Namen.", OpenSaving);
+            _load = Entry("Laden", "Öffnet ein gespeichertes Gefecht.", OpenLoading);
             menu.AddChild(_save);
             menu.AddChild(_load);
         }
         menu.AddChild(_settings);
-        if (!matchGoesOn) menu.AddChild(EndsMatch("Neu beginnen", () => GetTree().ReloadCurrentScene()));
-        menu.AddChild(EndsMatch("Zum Titelbildschirm", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        if (!matchGoesOn) menu.AddChild(EndsMatch("Neu beginnen", "Startet das Gefecht noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+        menu.AddChild(EndsMatch("Zum Hauptmenü", "Beendet das Gefecht und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
 
     public override void _Notification(int what)
@@ -82,17 +82,17 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
         if (save is not null) _save.Text = "Speichern";
     }
 
-    private static MenuEntry Entry(string text, Action pressed) =>
-        new(text, MenuStyle.Light, MenuStyle.FaintLight, pressed);
+    private static MenuEntry Entry(string text, string help, Action pressed) =>
+        new MenuEntry(text, MenuStyle.Light, MenuStyle.FaintLight, pressed).Explain(help);
 
     /// <summary>Takes a second click, unless the match has just been saved.</summary>
-    private MenuEntry EndsMatch(string text, Action end)
+    private MenuEntry EndsMatch(string text, string help, Action end)
     {
         MenuEntry entry = null!;
         var ask = new SecondClick(() => entry, () => _isSaved ? null : save is null
             ? $"{text}? Das Gefecht geht verloren."
             : $"{text}? Was nicht gespeichert ist, geht verloren.");
-        entry = Entry(text, () => ask.Press(() =>
+        entry = Entry(text, help, () => ask.Press(() =>
         {
             GetTree().Paused = false;
             end();
