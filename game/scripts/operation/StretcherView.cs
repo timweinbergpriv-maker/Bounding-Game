@@ -33,6 +33,7 @@ public partial class StretcherView(IGameSession session, Earthworks earthworks) 
             var place = session.Map.ToWorld(position);
             model.Position = place + Vector3.Up * (_heights[now.Id] + earthworks.OffsetAt(place));
             model.Rotation = new Vector3(0, -facing, 0);
+            model.HasPatient = now.PatientId >= 0;
         }
         foreach (var id in _models.Keys.Except(operation.Stretchers.Select(stretcher => stretcher.Id)).ToList())
         {

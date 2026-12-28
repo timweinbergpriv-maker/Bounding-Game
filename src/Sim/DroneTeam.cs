@@ -193,6 +193,8 @@ internal sealed class FlyDroneAction(World world, DroneKind kind, Vector2 target
 
     public Drone? Drone { get; private set; }
 
+    public override Gesture Gesture => Gesture.Flying;
+
     internal override ActionStatus Step(Soldier soldier)
     {
         soldier.WantedVelocity = Vector2.Zero;
