@@ -5,13 +5,16 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// Draws the signs of squads and suspected enemies on the screen, each at its place.
-/// Where they would cover each other, one moves aside; a thin line then leads to its place.
+/// Draws the signs of squads and enemies on the screen, each at its place. Where own signs would
+/// cover each other, one moves aside. Enemies who would cover each other share one sign.
 /// </summary>
 public sealed class SignStack
 {
     private const float Gap = 3;
     private const int NoteSize = 14;
+
+    /// <summary>In heights of a sign.</summary>
+    private const float LineFrom = 1.6f;
 
     /// <summary>Where a squad's sign wants to be and where it is just now, seen from its usual place.</summary>
     private readonly Dictionary<int, (Vector2 Wanted, Vector2 Now)> _shifts = [];
@@ -37,15 +40,20 @@ public sealed class SignStack
         _taken.Clear();
         // Places beside the camera lie so far outside that they could not even be drawn.
         var picture = canvas.GetViewportRect().Grow(100);
-        // Own signs come first and keep their place, enemies make room.
-        foreach (var (placed, foot) in signs.Where(item => picture.HasPoint(item.Foot)).OrderByDescending(item => item.Sign.Sign.IsOwn).ThenBy(item => item.Sign.SquadId ?? int.MaxValue))
+        var enemies = new List<Rect2>();
+        // Own signs come first and keep their place. Of enemies, those in view count more.
+        foreach (var (placed, foot) in signs.Where(item => picture.HasPoint(item.Foot)).OrderByDescending(item => item.Sign.Sign.IsOwn).ThenBy(item => item.Sign.SquadId ?? 0).ThenBy(item => item.Sign.Uncertainty))
         {
-            // Someone who is only suspected is a single man and gets a smaller sign.
-            var size = placed.SquadId is null ? height * 0.72f : height;
-            var bounds = placed.Sign.Bounds(size);
+            var bounds = placed.Sign.Bounds(height);
             // The name beside the sign shall stay readable too.
             var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: NoteSize).X : 0);
             var usual = isOnPaper ? foot : foot + Vector2.Up * bounds.End.Y;
+            if (!placed.Sign.IsOwn)
+            {
+                var area = new Rect2(usual + bounds.Position, room);
+                if (enemies.Exists(other => other.Intersects(area))) continue;
+                enemies.Add(area);
+            }
             var known = placed.SquadId is { } squad && _shifts.TryGetValue(squad, out var last) ? last : ((Vector2 Wanted, Vector2 Now)?)null;
             var wanted = FreePlace(new Rect2(usual + bounds.Position, room), _taken, known?.Wanted);
             _taken.Add(new Rect2(usual + bounds.Position + wanted, room));
@@ -54,15 +62,16 @@ public sealed class SignStack
             if (placed.SquadId is { } moving) _shifts[moving] = (wanted, shift);
             var middle = usual + shift;
             var line = new Color(isOnPaper ? MenuStyle.Ink : MenuStyle.Light, 0.8f);
-            if (shift.Length() > 4 || !isOnPaper)
+            // Beside its place a sign speaks for itself; only from farther away a line leads there.
+            if (shift.Length() > height * LineFrom)
             {
                 canvas.DrawLine(foot, middle, line, 1.2f, true);
                 canvas.DrawCircle(foot, 1.8f, line, true, -1, true);
             }
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
-            placed.Sign.Draw(canvas, middle, size, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
+            placed.Sign.Draw(canvas, middle, height, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
             if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(3)));
-            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -size / 2), isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
         }
     }
 

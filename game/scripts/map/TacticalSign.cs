@@ -51,23 +51,23 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
-    public static TacticalSign OfSquad(SquadType type, bool isOwn, float? strength = null) => new(isOwn, SignFrame.Unit, type switch
+    public static TacticalSign OfSquad(SquadType type, float? strength = null) =>
+        new(true, SignFrame.Unit, ContentOf(type), Balance.Default.Squads[type].Size > 5 ? SignSize.Squad : SignSize.Team, strength);
+
+    public static TacticalSign OfEnemies(EnemyGroup group) =>
+        new(false, group.IsSeen ? SignFrame.Unit : SignFrame.Suspected, group.IsTypeKnown ? ContentOf(group.Type) : SignContent.None);
+
+    /// <summary>A single man of an own squad.</summary>
+    public static TacticalSign OfMan(in SoldierState man, SquadType type) => new(true, SignFrame.Man,
+        man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
+
+    private static SignContent ContentOf(SquadType type) => type switch
     {
         SquadType.MachineGun => SignContent.MachineGun,
         SquadType.Engineer => SignContent.Engineer,
         SquadType.Medic => SignContent.Medic,
         _ => SignContent.Infantry,
-    }, !isOwn ? SignSize.None : Balance.Default.Squads[type].Size > 5 ? SignSize.Squad : SignSize.Team, strength);
-
-    public static TacticalSign OfMan(in SoldierState man, SquadType type, bool isOwn) => new(isOwn, SignFrame.Man,
-        man.Weapon == WeaponType.MachineGun ? SignContent.MachineGun : type == SquadType.Medic ? SignContent.Bandage : SignContent.Rifle);
-
-    public static TacticalSign OfSuspicion(ContactKind kind) => new(false, SignFrame.Suspected, kind switch
-    {
-        ContactKind.MachineGun => SignContent.MachineGun,
-        ContactKind.Infantry => SignContent.Infantry,
-        _ => SignContent.None,
-    });
+    };
 
     private Vector2[] Outline => !IsOwn ? Diamond : Frame == SignFrame.Man ? Hexagon : Rectangle;
 

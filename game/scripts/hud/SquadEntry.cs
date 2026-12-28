@@ -59,6 +59,6 @@ public partial class SquadEntry : Control
     public override void _Draw()
     {
         if (_selected) DrawRect(new Rect2(0, 4, 3, Size.Y - 8), MenuStyle.Light);
-        (TacticalSign.OfSquad(_type, isOwn: true) with { Size = SignSize.None }).Draw(this, new Vector2(44, Size.Y / 2), SignHeight);
+        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(44, Size.Y / 2), SignHeight);
     }
 }
