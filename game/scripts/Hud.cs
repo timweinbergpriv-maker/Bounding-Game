@@ -117,7 +117,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
 
         _missions.AddThemeConstantOverride("separation", 28);
-        _missions.AddChild(MenuStyle.BattleText("Auftrag:", 16, MenuStyle.FaintLight));
+        _missions.AddChild(new FoldButton("Aufträge", GameSettings.MissionMenu,
+            "Klappt die Knöpfe für Aufträge ein oder wieder aus. Die Tasten dafür gehen auch, wenn sie eingeklappt sind."));
         foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
         {
             var button = new KeyButton(shortcut, [MissionPlans.NameOf(kind)]);
@@ -128,6 +129,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         // One row above the buttons for the plans and the view.
         Add(_missions, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
         _missions.OffsetTop = _missions.OffsetBottom = -(Margin + 38);
+        GameSettings.Changed += FoldMissions;
+        FoldMissions();
 
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
@@ -151,6 +154,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         Refresh();
     }
 
+    public override void _ExitTree() => GameSettings.Changed -= FoldMissions;
+
     public override void _Process(double delta)
     {
         FitShade();
@@ -172,6 +177,13 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     }
 
     /// <summary>Underlines the kind of mission that is being drawn.</summary>
+    private void FoldMissions()
+    {
+        foreach (var button in _missionButtons.Values) button.Visible = GameSettings.MissionMenu.Choice == 0;
+        // The row hangs on its right end, so it has to be told to shrink.
+        _missions.ResetSize();
+    }
+
     public void ShowMission(MissionKind? drawn)
     {
         foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;

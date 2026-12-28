@@ -20,6 +20,9 @@ public enum Drill : byte
 /// <remarks>Exact means the very place: cover on the way there does not do instead.</remarks>
 internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null, bool IsExact = false);
 
+/// <summary>An enemy in the way of a squad: where he was and how much he counts, a machine gun and cover for more.</summary>
+internal readonly record struct Barrier(int EnemyId, Vector2 Place, float Weight);
+
 /// <summary>
 /// The head of the squad leader. He looks at what he knows, picks a drill and hands out roles;
 /// how a man fulfils his role is decided by that man. He never reads the true enemy.
@@ -37,6 +40,20 @@ internal sealed class Tactics(World world, Squad squad)
     private const float LongestAssaultSeconds = 90;
     private const float RallySeconds = 15;
     private const float RegroupSeconds = 6;
+
+    /// <summary>So long a squad that was thrown back stays down before it tries again, for each time it was thrown back.</summary>
+    private const float SecondsAfterSetback = 40;
+    private const int LongestSetbackWait = 3;
+
+    /// <summary>So far above the morale at which it fell back a squad has to be before it goes on.</summary>
+    private const float SteadierBy = 10;
+    private const float QuietBeforeGoingOn = 10;
+
+    /// <summary>Thrown back this often, a squad no longer tries on its own.</summary>
+    private const int MostSetbacksAlone = 3;
+
+    /// <summary>An enemy last known this close to where own men stand now is taken for gone.</summary>
+    private const float TakenMetres = 12;
     private const float MissionRadius = 30;
     private const float PartnerRange = 80;
     private const float FallBackMetres = 40;
@@ -80,6 +97,16 @@ internal sealed class Tactics(World world, Squad squad)
     private int _lastRally = -100000;
     private int _moversAtStart;
     private bool _hasGivenUp;
+
+    /// <summary>True from when the squad falls back on its own until it takes up its order again. The order stands meanwhile.</summary>
+    private bool _isSetBack;
+    private int _setBackAt;
+
+    /// <summary>How often the squad fell back on its own since it got its order.</summary>
+    private int _setbacks;
+
+    /// <summary>The enemy who last threw the squad back, as its leader knew him then.</summary>
+    private List<Barrier> _barrier = [];
     private bool _hasConfirmed;
     private bool _isUrgent;
     private bool _isWithoutLeader;
@@ -98,7 +125,7 @@ internal sealed class Tactics(World world, Squad squad)
         {
             var isUnderWay = squad.Fit.Any(HasWayToGo);
             var (deed, aim) = Purpose;
-            var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March);
+            var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March || _isSetBack);
             return new SquadPlan(isUnderWay ? [.. squad.Way ?? []] : [], deed, aim, hasGoal ? squad.OrderCentre : null,
                 squad.OrderFacing, squad.Order?.Approach ?? squad.Conduct.Approach);
         }
@@ -121,8 +148,14 @@ internal sealed class Tactics(World world, Squad squad)
     /// <summary>What the player should know, such as why the squad does not get on.</summary>
     public string? Report { get; private set; }
 
-    /// <summary>True after the squad broke off what it was ordered to do, until it gets a new order.</summary>
-    public bool HasGivenUp => _hasGivenUp;
+    /// <summary>
+    /// True while the squad is not at what it was ordered to do: for good after the player told it to
+    /// fall back, and for a while after it fell back on its own.
+    /// </summary>
+    public bool HasGivenUp => _hasGivenUp || _isSetBack;
+
+    /// <summary>The same, in the words of this class: the squad is not at its order now.</summary>
+    private bool IsOffOrder => _hasGivenUp || _isSetBack;
 
     /// <summary>From this tick on the squad has a leader again.</summary>
     public int LeadsFrom { get; set; }
@@ -136,6 +169,9 @@ internal sealed class Tactics(World world, Squad squad)
     {
         Report = null;
         _hasGivenUp = false;
+        _isSetBack = false;
+        _setbacks = 0;
+        _barrier = [];
         _pursuit.End();
         _awaited = null;
         _taken = null;
@@ -220,15 +256,24 @@ internal sealed class Tactics(World world, Squad squad)
         _ => false,
     };
 
-    /// <summary>Gives up the order and falls back, one half covering the other. Without a reason the player wants it.</summary>
+    /// <summary>
+    /// Falls back, one half covering the other. Without a reason the player wants it, and the squad
+    /// gives up its order. With one the leader decided it: the order stands, and the squad takes it
+    /// up again when it has pulled itself together.
+    /// </summary>
     public void BreakAway(string? reason = null)
     {
         var fit = squad.Fit.ToList();
         if (fit.Count == 0) return;
         Enter(Drill.BreakAway);
         Report = reason;
-        _hasGivenUp = true;
-        _pursuit.End();
+        // Without a place to go to there is nothing to take up again.
+        _isSetBack = reason is not null && squad.HasDestination;
+        _hasGivenUp = !_isSetBack;
+        if (!_isSetBack) _pursuit.End();
+        else (_setbacks, _setBackAt) = (_setbacks + 1, world.Tick);
+        if (_isSetBack && squad.Leader is { } head && head.Knowledge.Contacts.Count > 0)
+            _barrier = [.. head.Knowledge.Contacts.Select(c => new Barrier(c.EnemyId, c.Position, c.Danger * (IsInCover(c) ? 2 : 1)))];
         _awaited = null;
         _groups = [.. fit.Select((man, index) => (man, index)).GroupBy(p => p.index % 2, p => p.man).Select(g => g.ToList())];
 
@@ -449,7 +494,7 @@ internal sealed class Tactics(World world, Squad squad)
         if (isLow && !_isLowOnAmmunition) world.Report(squad, "Munition knapp.");
         _isLowOnAmmunition = isLow;
 
-        if (Drill != Drill.March || !squad.HasDestination || _hasGivenUp) return;
+        if (Drill != Drill.March || !squad.HasDestination || IsOffOrder) return;
         var isUnderWay = fit.Any(HasWayToGo);
         if (_isUnderWay && !isUnderWay)
             world.Report(squad, threats.Count > 0 || squad.IsInCombat ? "Stellung erreicht." : "Stellung erreicht. Kein Feind in Sicht.");
@@ -498,7 +543,16 @@ internal sealed class Tactics(World world, Squad squad)
                 return;
         }
 
-        if (!_hasGivenUp && WantsToBreakAway(fit, threats, hasContact))
+        // Thrown back on the way, the order stands. The squad takes it up again when it is fit to.
+        if (_isSetBack && Drill == Drill.March && CanGoOn(fit))
+        {
+            _isSetBack = false;
+            Resume();
+            world.Report(squad, "Rücken vor.");
+            return;
+        }
+
+        if (!IsOffOrder && WantsToBreakAway(fit, threats, hasContact))
         {
             BreakAway("Zieht sich zurück, der Druck ist zu groß");
             return;
@@ -534,7 +588,7 @@ internal sealed class Tactics(World world, Squad squad)
         if (Drill == Drill.March) squad.Reman();
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
-        if (squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
+        if (squad.HasDestination && !IsOffOrder && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
             && threats.Any(c => world.Map.HouseAt(c.Position) == house)
             && Vector2.Distance(squad.Centre, squad.OrderCentre) < ClearFromMetres
             && fit.Count(m => world.Map.HouseAt(m.Position) == house) * 2 < fit.Count
@@ -552,13 +606,13 @@ internal sealed class Tactics(World world, Squad squad)
         // Holding a place, the squad turns to an enemy at its side. That is no attack to plan.
         var isHolding = Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null && fit.TrueForAll(IsNearlyThere);
         if (isHolding && _front.Turn(threats, Freedom)) Enter(Drill.March);
-        var isOnTheWay = squad.HasDestination && !_hasGivenUp && !_front.IsTurning && fit.Any(HasWayToGo);
+        var isOnTheWay = squad.HasDestination && !IsOffOrder && !_front.IsTurning && fit.Any(HasWayToGo);
         // Ordered to hurry, the squad runs on as long as nobody shoots at it. Under fire it fights
         // its way forward like any other, unless it was told to do exactly as ordered.
         var runsOn = squad.Order?.Approach == Approach.Fast && (Freedom == Freedom.Tight || !squad.IsUnderFire(ContactSeconds));
         if (isOnTheWay && !runsOn) PlanAttack(fit, threats);
         else if (Drill != Drill.March) Enter(Drill.March);
-        if (!isOnTheWay && !_hasGivenUp) Report = null;
+        if (!isOnTheWay && !IsOffOrder) Report = null;
     }
 
     private bool WantsToBreakAway(List<Soldier> fit, List<Contact> threats, bool hasContact)
@@ -570,6 +624,36 @@ internal sealed class Tactics(World world, Squad squad)
         if (!isShaken) return false;
         // Behind good cover nobody gets up to run across the open.
         return Nearest(threats) is not { } enemy || fit.Count(m => IsCovered(m.Position, enemy.Position)) * 2 < fit.Count;
+    }
+
+    /// <summary>
+    /// Thrown back on the way, the squad keeps its order and goes on with it when it is fit to:
+    /// rested, steady again, and a match for the enemy who threw it back. It does not walk into
+    /// him again to find out whether he is still there.
+    /// </summary>
+    private bool CanGoOn(List<Soldier> fit)
+    {
+        var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
+        var isWeak = able.Count * 2 < squad.Members.Count;
+        // An enemy one of the squad saw go down is out of the way. So is one where own men stand
+        // by now, of this squad or of another: that much the leader hears over the radio.
+        var own = world.Soldiers.Where(m => m.Squad.Player == squad.Player && m.Condition is { IsConscious: true, Wound: < Wound.Severe })
+            .Select(m => m.Position).ToList();
+        _barrier.RemoveAll(enemy => fit.Exists(m => m.Knowledge.HasSeenDown(enemy.EnemyId))
+            || own.Exists(place => Vector2.Distance(place, enemy.Place) < TakenMetres));
+        var friends = Partners().ToList();
+        var strength = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
+        var isBarred = _barrier.Count > 0 && (isWeak || _barrier.Sum(enemy => enemy.Weight) > strength);
+        var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0;
+        if (able.Count == 0 || isBarred || isSpent)
+        {
+            Report = "Kommt allein nicht ans Ziel, wartet auf Unterstützung";
+            return false;
+        }
+        Report = "Sammelt sich und nimmt das Ziel dann wieder auf";
+        return (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
+            && !squad.IsUnderFire(QuietBeforeGoingOn)
+            && able.Average(m => m.Condition.Morale) >= Rules.BreakAwayMorale + SteadierBy;
     }
 
     private bool IsCovered(Vector2 place, Vector2 enemy) =>
@@ -648,7 +732,7 @@ internal sealed class Tactics(World world, Squad squad)
             || (squad.Order is { } own && Vector2.Distance(other.Order.Target, own.Target) < MissionRadius))
         && Vector2.Distance(other.Centre, squad.Centre) < PartnerRange);
 
-    private bool CanSupport => HasLeader && !_hasGivenUp && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;
+    private bool CanSupport => HasLeader && !IsOffOrder && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;
 
     private bool TryFlank(List<Soldier> fit, List<Squad> friends, List<Contact> threats)
     {
@@ -806,7 +890,8 @@ internal sealed class Tactics(World world, Squad squad)
             case ClearingState.Done:
                 _taken = _clearing.House;
                 if (squad.Leader is { } leader) world.Say(leader, "Haus sauber!");
-                if (_taken is { } house && world.Map.HouseAt(squad.OrderCentre) != house)
+                // A squad on its way elsewhere goes on. One without an order stays in the house it took.
+                if (_taken is { } house && !squad.HasDestination)
                     squad.Head(new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f), squad.OrderFacing);
                 Resume();
                 break;
@@ -848,7 +933,7 @@ internal sealed class Tactics(World world, Squad squad)
     private void Resume()
     {
         Enter(Drill.March);
-        if (_hasGivenUp || !squad.HasDestination) return;
+        if (IsOffOrder || !squad.HasDestination) return;
         Report = null;
         squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
     }

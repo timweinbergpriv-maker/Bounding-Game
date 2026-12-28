@@ -81,7 +81,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
-| L, B, G oder „Auftrag“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
+| L, B, G oder die Knöpfe neben „Aufträge“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
+| Klick auf „Aufträge“ unten rechts | Die drei Knöpfe ein- und wieder ausklappen. Das Spiel merkt sich das, die Tasten gehen weiter |
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
@@ -94,6 +95,11 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 
 Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
 unter „Einstellungen, Befehle“.
+
+Ein Ziel, das du einem Trupp gibst, bleibt sein Ziel. Wird er unterwegs zurückgeworfen, sammelt er sich und geht von selbst
+wieder los, sobald es ruhig ist und die Männer sich gefangen haben. Ist der Gegner, der ihn zurückgeworfen hat, zu stark für ihn,
+wartet er auf Unterstützung, statt noch einmal hineinzulaufen. Das steht dann unter seinem Rufnamen. Das Ziel nimmt ihm nur ein
+neuer Befehl von dir, auch „Zurückziehen“.
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
 bleibt, bekommt ihn erklärt.
