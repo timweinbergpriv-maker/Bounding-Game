@@ -10,6 +10,12 @@ public sealed record ShotEvent(int SoldierId, WeaponType Weapon, Vector3 From, V
 /// <summary>Something a soldier shouts, for the ears of the player.</summary>
 public sealed record CallEvent(int SoldierId, string Text) : SimEvent;
 
+/// <summary>
+/// What a squad reports to the player over the radio, without its name. The words are spoken
+/// exactly as they are written here, one or more sentences.
+/// </summary>
+public sealed record RadioEvent(int SoldierId, string Text) : SimEvent;
+
 public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 
 /// <summary>What the owner knows about one of his men beyond what everyone can see.</summary>

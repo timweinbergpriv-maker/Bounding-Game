@@ -99,7 +99,11 @@ internal sealed class Tactics(World world, Squad squad)
             _isWithoutLeader = true;
             return;
         }
-        if (_isWithoutLeader) world.Say(squad.Leader!, "Ich übernehme den Trupp!");
+        if (_isWithoutLeader)
+        {
+            world.Say(squad.Leader!, "Ich übernehme den Trupp!");
+            world.Report(squad, "Truppführer ausgefallen. Ich übernehme.");
+        }
         _isWithoutLeader = false;
         if (_groups.Count > 0) TakeTurns();
         if (!_isUrgent && (world.Tick + squad.Id * 3) % Simulation.TicksPerSecond != 0) return;
@@ -170,6 +174,7 @@ internal sealed class Tactics(World world, Squad squad)
         squad.Assign(fit, goal, facing, Formation.Line);
         if (enemy is not null && Freedom != Freedom.Tight) _casualties.LaySmoke(squad.Centre, enemy.Position);
         if (squad.Leader is { } leader) world.Say(leader, "Zurück, sprungweise!");
+        world.Report(squad, "Lösen uns vom Feind.");
     }
 
     /// <summary>Storms a place by order of the player and stays there.</summary>
@@ -192,20 +197,27 @@ internal sealed class Tactics(World world, Squad squad)
             man.Duty = new Duty(ActionKind.SuppressiveFire, () => new SuppressPlaceAction(world, man, target), isDirect: true);
             man.Reconsider();
         }
-        if (shooters.Count == 0 && squad.Leader is { } leader) world.Say(leader, "Kein Schussfeld!");
+        if (shooters.Count == 0) Refuse("Kein Schussfeld!");
     }
 
     public void LaySmoke(Vector2 target)
     {
-        if (!_casualties.LaySmoke(target, target, isDirect: true) && squad.Leader is { } leader)
-            world.Say(leader, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch: zu weit!" : "Kein Rauch mehr!");
+        if (!_casualties.LaySmoke(target, target, isDirect: true))
+            Refuse(squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch: zu weit!" : "Kein Rauch mehr!");
     }
 
     public void Recover()
     {
         if (squad.Leader is not { } leader) return;
         var threats = Certain(leader);
-        if (!_casualties.Care(threats, Freedom, isDirect: true)) world.Say(leader, "Niemand zu bergen!");
+        if (!_casualties.Care(threats, Freedom, isDirect: true)) Refuse("Niemand zu bergen!");
+    }
+
+    /// <summary>Tells the men and the player why an order cannot be carried out.</summary>
+    private void Refuse(string reason)
+    {
+        if (squad.Leader is { } leader) world.Say(leader, reason);
+        world.Report(squad, reason.Replace(":", "").Replace('!', '.'));
     }
 
     /// <summary>The enemies the leader knows well enough to plan against.</summary>
@@ -391,6 +403,7 @@ internal sealed class Tactics(World world, Squad squad)
         _goFrom = world.Tick + World.Ticks(helpers.Count > 0 ? Balance.Default.Perception.RadioSeconds : 1);
         squad.Assign(movers, route[^1], Formations.Facing(_objective - route[^1]), Formation.Line);
         world.Say(squad.Leader!, helpers.Count > 0 ? "Wir umgehen, gebt Feuerschutz!" : "Zweiter Halbtrupp umgeht!");
+        world.Report(squad, helpers.Count > 0 ? "Wir umgehen. Brauchen Feuerschutz." : "Zweiter Halbtrupp umgeht.");
         return true;
     }
 
@@ -407,6 +420,7 @@ internal sealed class Tactics(World world, Squad squad)
         if (_supported is null || _hasConfirmed || DrillSeconds < Balance.Default.Perception.RadioSeconds) return;
         _hasConfirmed = true;
         world.Say(leader, "Feuerschutz steht!");
+        world.Report(squad, "Feuerschutz steht.");
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
@@ -501,6 +515,7 @@ internal sealed class Tactics(World world, Squad squad)
     {
         _noFlankUntil = world.Tick + World.Ticks(SecondsAfterFailedFlank);
         world.Say(squad.Leader!, "Abbrechen, zurück!");
+        world.Report(squad, "Angriff abgebrochen.");
         Resume();
     }
 
@@ -514,6 +529,7 @@ internal sealed class Tactics(World world, Squad squad)
         var middle = movers.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / movers.Count;
         squad.Assign(movers, objective, Formations.Facing(objective - middle + new Vector2(0.01f, 0)), Formation.Line);
         if (squad.Leader is { } leader) world.Say(leader, "Sturm!");
+        world.Report(squad, "Wir stürmen.");
     }
 
     private bool LostTooMany() => _movers.Count(m => !IsAble(m)) * 3 > _moversAtStart;

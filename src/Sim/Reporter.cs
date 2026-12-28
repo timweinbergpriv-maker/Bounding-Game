@@ -72,6 +72,8 @@ internal static class Reporter
                 return shot with { SoldierId = -1, From = from };
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
                 return null;
+            case RadioEvent report when world.Soldiers[report.SoldierId].Squad.Player != player:
+                return null;
             case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
                 return null;
             default:

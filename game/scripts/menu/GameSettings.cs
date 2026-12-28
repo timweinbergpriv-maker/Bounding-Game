@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -46,15 +47,23 @@ public static class GameSettings
 
     public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke");
     public static readonly Setting BattleVolume = Volume("battle_volume", "Gefecht");
+    public static readonly Setting RadioVolume = Volume("radio_volume", "Funk");
     public static readonly Setting AmbienceVolume = Volume("ambience_volume", "Umgebung");
     public static readonly Setting InterfaceVolume = Volume("interface_volume", "Menüs");
+
+    public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0);
+    public static readonly Setting RadioText = new("radio_text", "Funk mitlesen", ["An", "Aus"], 0);
 
     public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
-    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, AmbienceVolume, InterfaceVolume];
+    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, AmbienceVolume, InterfaceVolume];
+    public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
-    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound);
+    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
+
+    /// <summary>Raised after any change, for what shows a setting outside the settings screen.</summary>
+    public static event Action? Changed;
 
     public static void Load(Window window)
     {
@@ -75,6 +84,7 @@ public static class GameSettings
         setting.Choice = choice;
         Apply(window);
         Save();
+        Changed?.Invoke();
     }
 
     public static void Reset(Window window)
@@ -82,6 +92,7 @@ public static class GameSettings
         foreach (var setting in All) setting.Choice = setting.Standard;
         Apply(window);
         Save();
+        Changed?.Invoke();
     }
 
     private static void Save()
@@ -108,6 +119,7 @@ public static class GameSettings
 
         ApplyVolume("Master", MasterVolume);
         ApplyVolume("Battle", BattleVolume);
+        ApplyVolume("Radio", RadioVolume, isMuted: RadioSound.Pick(false, true));
         ApplyVolume("Ambience", AmbienceVolume);
         ApplyVolume("Interface", InterfaceVolume);
     }
@@ -115,11 +127,11 @@ public static class GameSettings
     private static Setting Volume(string key, string label) =>
         new(key, label, [.. Enumerable.Range(0, 11).Select(step => $"{step * 10} %")], 10);
 
-    private static void ApplyVolume(string busName, Setting setting)
+    private static void ApplyVolume(string busName, Setting setting, bool isMuted = false)
     {
         var bus = AudioServer.GetBusIndex(busName);
         var share = setting.Choice / (float)(setting.Options.Count - 1);
-        AudioServer.SetBusMute(bus, share == 0);
+        AudioServer.SetBusMute(bus, isMuted || share == 0);
         // Squared, so that every step sounds about equally large.
         if (share > 0) AudioServer.SetBusVolumeDb(bus, Mathf.LinearToDb(share * share));
     }

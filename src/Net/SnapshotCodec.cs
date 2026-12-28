@@ -83,7 +83,7 @@ internal static class SnapshotCodec
             writer.UInt(snapshot.Tick - simEvent.Tick);
             writer.Byte((byte)simEvent.Kind);
             writer.UInt(simEvent.Soldier + 1);
-            if (simEvent.Kind == WireEventKind.Call)
+            if (simEvent.Kind is WireEventKind.Call or WireEventKind.Radio)
             {
                 writer.UInt(simEvent.Text);
                 continue;
@@ -139,7 +139,7 @@ internal static class SnapshotCodec
             var age = reader.UInt(tick);
             var kind = (WireEventKind)reader.Byte();
             var soldier = reader.UInt(HighestNumber) - 1;
-            if (kind == WireEventKind.Call)
+            if (kind is WireEventKind.Call or WireEventKind.Radio)
             {
                 events.Add(new WireEvent(tick - age, kind, soldier, 0, false, 0, 0, 0, 0, 0, 0, reader.UInt(TextTable.Limit)));
                 continue;

@@ -36,12 +36,13 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     {
         AddShade();
 
+        var names = CallSigns.Of(session.Current, session.Player);
         _squadList.Position = new Vector2(Margin, Margin);
         _squadList.AddThemeConstantOverride("separation", 0);
         AddChild(_squadList);
         foreach (var squad in session.Current.Squads.Where(squad => squad.Player == session.Player))
         {
-            var entry = new SquadEntry(squad.Type, add => SquadPicked?.Invoke(squad.Id, add));
+            var entry = new SquadEntry(squad.Type, names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
             _squads[squad.Id] = entry;
             _squadList.AddChild(entry);
         }
@@ -62,6 +63,10 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
 
         Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
+        Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+        radio.OffsetTop = radio.OffsetBottom = -(Margin + 184 + 14);
 
         var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _men.MouseFilter = Control.MouseFilterEnum.Ignore;

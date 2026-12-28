@@ -13,27 +13,31 @@ public partial class SquadEntry : Control
     private readonly Label _key = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
     private readonly Label _name = MenuStyle.BattleText("", 15, MenuStyle.Light);
     private readonly Label _state = MenuStyle.BattleText("", 13, MenuStyle.Alarm);
+    private readonly Label _callSign = MenuStyle.BattleText("", 15, MenuStyle.Light);
     private readonly Action<bool> _pick;
     private bool _selected;
 
-    public SquadEntry(SquadType type, Action<bool> pick)
+    public SquadEntry(SquadType type, string callSign, Action<bool> pick)
     {
         (_type, _pick) = (type, pick);
-        CustomMinimumSize = new Vector2(230, 30);
+        CustomMinimumSize = new Vector2(300, 30);
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddChild(_key);
+        AddChild(_callSign);
         AddChild(_name);
+        _callSign.Text = callSign;
         AddChild(_state);
         _key.Position = new Vector2(12, 6);
-        _name.Position = new Vector2(66, 5);
-        _state.Position = new Vector2(150, 7);
+        _callSign.Position = new Vector2(66, 5);
+        _name.Position = new Vector2(138, 5);
+        _state.Position = new Vector2(222, 7);
     }
 
     public void Show(string? key, int men, string? trouble, string? drill, bool selected)
     {
         _key.Text = key ?? "";
         _name.Text = men == 0 ? ArmyView.TypeName(_type) : $"{ArmyView.TypeName(_type)} {men}";
-        _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
+        _callSign.LabelSettings.Font = _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
         _state.Text = trouble ?? drill ?? "";
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : 1);

@@ -23,6 +23,7 @@ public partial class SettingsScreen(Action close) : Control
         ("Kamera verschieben", "WASD oder Mausrad gedrückt halten"),
         ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
         ("Anhalten und Befehle planen", "Leertaste"),
+        ("Funk stumm schalten", "M"),
         ("Menü", "Esc"),
     ];
 
@@ -110,6 +111,7 @@ public partial class SettingsScreen(Action close) : Control
             _refresh.Add(volume.QueueRedraw);
             AddRow(setting.Label, volume, height: 68);
         }
+        ShowSettings(GameSettings.Radio);
     }
 
     private void ShowControls()
