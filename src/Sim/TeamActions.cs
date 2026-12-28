@@ -80,6 +80,8 @@ internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAct
 
     private int _ticksLeft = World.Ticks(ThrowSeconds);
 
+    public override Gesture Gesture => Gesture.ThrowingSmoke;
+
     internal override bool IsInterruptible => false;
 
     internal override ActionStatus Step(Soldier soldier)
@@ -105,6 +107,9 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
     private Walk? _approach;
     private Walk? _retreat;
     private int _treatedTicks;
+
+    /// <summary>On the way to the man nothing tells him from any other runner.</summary>
+    public override Gesture Gesture => _retreat is null ? Gesture.None : _treatedTicks > 0 ? Gesture.Treating : Gesture.Dragging;
 
     internal override void Start(Soldier soldier) => victim.Rescuer = soldier;
 
@@ -169,6 +174,9 @@ internal sealed class TakeWeaponAction(World world, Soldier owner) : SoldierActi
 
     private Walk? _walk;
     private int _ticksLeft = World.Ticks(HandlingSeconds);
+
+    /// <summary>Only once he has reached the gun.</summary>
+    public override Gesture Gesture => _ticksLeft < World.Ticks(HandlingSeconds) ? Gesture.PickingUp : Gesture.None;
 
     internal override ActionStatus Step(Soldier soldier)
     {
