@@ -25,7 +25,7 @@ public class CloseQuartersTests
 
     /// <summary>
     /// Seconds in which two enemies who can fight have been within four metres of each other for
-    /// two seconds, and neither of them has fired for three.
+    /// two seconds with nothing but air or smoke between them, and neither of them has fired for three.
     /// </summary>
     private static int IdleSecondsSideBySide(Simulation simulation, float seconds, Action? beforeEachStep = null)
     {
@@ -41,7 +41,9 @@ public class CloseQuartersTests
                 foreach (var enemy in simulation.Soldiers.Where(s => s.Squad.Player == 1 && CanFight(s)))
                 {
                     var pair = (man.Id, enemy.Id);
-                    if (Vector2.Distance(man.Position, enemy.Position) > 4)
+                    // Round the corner of a house they may well lie two steps apart and not know it.
+                    if (Vector2.Distance(man.Position, enemy.Position) > 4
+                        || Trace.Visibility(simulation.Map, man.Eyes, enemy.Top) < 0.5f)
                     {
                         closeSince.Remove(pair);
                         continue;
