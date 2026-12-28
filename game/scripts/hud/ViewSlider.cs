@@ -18,7 +18,7 @@ public partial class ViewSlider(BattleViews views) : Control
     {
         CustomMinimumSize = new Vector2(196, 34);
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        TooltipText = "Zwischen 3D-Ansicht und Lagekarte wechseln (M)";
+        this.Explain(Controls.ToggleMap);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
     }
@@ -53,7 +53,7 @@ public partial class ViewSlider(BattleViews views) : Control
         var line = new Color(MenuStyle.Light, IsHovered() ? 1 : 0.75f);
         Word("3D", 6, isChosen: !views.IsMap);
         Word("Karte", TrackLeft + TrackLength + 16, isChosen: views.IsMap);
-        DrawString(MenuStyle.Regular, new Vector2(TrackLeft + TrackLength + 60, middle + 5), "M", fontSize: 13, modulate: new Color(MenuStyle.FaintLight, 0.7f));
+        DrawString(MenuStyle.Regular, new Vector2(TrackLeft + TrackLength + 60, middle + 5), Controls.ToggleMap.Key == Key.None ? "" : Controls.ToggleMap.KeyName, fontSize: 13, modulate: new Color(MenuStyle.FaintLight, 0.7f));
         DrawLine(new Vector2(TrackLeft, middle), new Vector2(TrackLeft + TrackLength, middle), new Color(MenuStyle.Night, 0.5f), 5, true);
         DrawLine(new Vector2(TrackLeft, middle), new Vector2(TrackLeft + TrackLength, middle), line, 2, true);
         var knob = new Vector2(TrackLeft + TrackLength * views.Share, middle);

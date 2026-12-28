@@ -173,7 +173,7 @@ public sealed class Simulation
                 squad.Tactics.Recover();
                 break;
             case Deed.BreakAway:
-                squad.Tactics.BreakAway("Löst sich auf Befehl");
+                squad.Tactics.BreakAway();
                 break;
         }
     }

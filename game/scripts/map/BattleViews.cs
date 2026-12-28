@@ -5,7 +5,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// The two pictures of the battle, 3D and map, and the way between them. The slider in the overlay
-/// or the key M switches; whoever wants to know where the mouse points asks here.
+/// or a key switches; whoever wants to know where the mouse points asks here.
 /// </summary>
 public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap map) : CanvasLayer, IGroundView
 {
@@ -41,7 +41,7 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
-        if (input is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, PhysicalKeycode: Key.M }) return;
+        if (!Controls.ToggleMap.IsPressed(input)) return;
         GetViewport().SetInputAsHandled();
         Switch(!IsMap);
     }

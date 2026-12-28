@@ -174,21 +174,20 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
 
     private void Press(InputEventKey key)
     {
-        switch (key.PhysicalKeycode)
+        if (Controls.NextFormation.IsPressed(key))
         {
-            case Key.F:
-                hud.Formation = (Formation)(((int)hud.Formation + 1) % 3);
-                hud.Refresh();
-                break;
-            case Key.X when army.Selected.Count > 0:
-                planning.Send(new StopCommand([.. army.Selected]));
-                break;
-            case >= Key.Key1 and <= Key.Key9 when key.CtrlPressed:
-                _groups[(int)(key.PhysicalKeycode - Key.Key0)] = [.. army.Selected];
-                break;
-            case >= Key.Key1 and <= Key.Key9 when _groups.TryGetValue((int)(key.PhysicalKeycode - Key.Key0), out var group):
-                Select(group);
-                break;
+            hud.Formation = (Formation)(((int)hud.Formation + 1) % 3);
+            hud.Refresh();
+        }
+        else if (Controls.Stop.IsPressed(key) && army.Selected.Count > 0)
+        {
+            planning.Send(new StopCommand([.. army.Selected]));
+        }
+        for (var i = 0; i < Controls.Squads.Count; i++)
+        {
+            if (!Controls.Squads[i].IsPressed(key)) continue;
+            if (key.CtrlPressed) _groups[i + 1] = [.. army.Selected];
+            else if (_groups.TryGetValue(i + 1, out var group)) Select(group);
         }
     }
 
@@ -196,4 +195,5 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     {
         army.Select(squads.ToArray());
         hud.Refresh();
-    }}
+    }
+}

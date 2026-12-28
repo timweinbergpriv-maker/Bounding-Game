@@ -44,7 +44,7 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
         _focus = (_focus + move).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));
         // With Shift the keys turn freely, without it they turn by quarters (see TurnByQuarter).
         var turnSpeed = GameSettings.TurnSpeed.Pick(1.1f, 1.8f, 2.8f);
-        if (Input.IsKeyPressed(Key.Shift)) _wantedYaw += PanInput.Axis(Key.Q, Key.None, Key.E, Key.None) * turnSpeed * step;
+        if (Input.IsKeyPressed(Key.Shift)) _wantedYaw += PanInput.Axis(Controls.TurnLeft, Controls.TurnRight) * turnSpeed * step;
         _yaw = Mathf.Lerp(_yaw, _wantedYaw, 1 - Mathf.Exp(-5.5f * turnSpeed * step));
         _distance = Mathf.Lerp(_distance, _wantedDistance, 1 - Mathf.Exp(-12 * step));
         Place();
@@ -66,9 +66,9 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
             case InputEventMouseMotion motion when _grabbed is { } grabbed:
                 Drag(grabbed, motion.Position);
                 break;
-            case InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false } key:
-                if (key.PhysicalKeycode == Key.Q) TurnByQuarter(-1);
-                if (key.PhysicalKeycode == Key.E) TurnByQuarter(1);
+            case InputEventKey { ShiftPressed: false, CtrlPressed: false }:
+                if (Controls.TurnLeft.IsPressed(input)) TurnByQuarter(-1);
+                if (Controls.TurnRight.IsPressed(input)) TurnByQuarter(1);
                 break;
         }
     }

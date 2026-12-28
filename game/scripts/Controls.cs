@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>Where a key works. The same key may do two things only in two different places.</summary>
+public enum KeyPlace
+{
+    Battle,
+
+    /// <summary>The card at the target. While it is open its keys come first.</summary>
+    Card,
+}
+
+/// <summary>Something the player does with one key. Shift, Ctrl and Alt vary what it does and are never a key of their own.</summary>
+/// <param name="id">The name in the settings file. It must stay the same for good.</param>
+/// <param name="help">A sentence for the player: what happens when the key is pressed.</param>
+public sealed class Shortcut(string id, string label, string help, Key standard, KeyPlace place = KeyPlace.Battle)
+{
+    public string Id => id;
+    public string Label => label;
+    public string Help => help;
+    public Key Standard { get; } = standard;
+    public KeyPlace Place => place;
+
+    /// <summary>The place of the key on the keyboard, or none when another shortcut has taken it.</summary>
+    public Key Key { get; set; } = standard;
+
+    /// <summary>What is printed on the key, on the keyboard of this player.</summary>
+    public string KeyName => Controls.NameOf(Key);
+
+    /// <summary>True for the moment the key goes down.</summary>
+    public bool IsPressed(InputEvent input) => Key != Key.None
+        && input is InputEventKey { Pressed: true, Echo: false, AltPressed: false } key && key.PhysicalKeycode == Key;
+
+    /// <summary>True as long as the key is down, for what lasts while it is held.</summary>
+    public bool IsHeld => Key != Key.None && Input.IsPhysicalKeyPressed(Key);
+}
+
+/// <summary>
+/// Every key of the game. A new one needs an entry here and a place in one of the groups: then the
+/// settings show it, the player can change it and buttons can name it (see <see cref="Hints"/>).
+/// </summary>
+public static class Controls
+{
+    private const string Section = "keys";
+
+    public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
+    public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
+    public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die nächsten Befehle zwischen Keil, Linie und Reihe.", Key.F);
+
+    public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
+
+    public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
+    public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
+    public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
+    public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp bringt seine Verwundeten in Deckung.", Key.Key4);
+    public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
+
+    public static readonly Shortcut PanForward = Camera("pan_forward", "Nach vorn", Key.W);
+    public static readonly Shortcut PanBack = Camera("pan_back", "Zurück", Key.S);
+    public static readonly Shortcut PanLeft = Camera("pan_left", "Nach links", Key.A);
+    public static readonly Shortcut PanRight = Camera("pan_right", "Nach rechts", Key.D);
+    public static readonly Shortcut TurnLeft = Turn("turn_left", "Nach links drehen", Key.Q);
+    public static readonly Shortcut TurnRight = Turn("turn_right", "Nach rechts drehen", Key.E);
+
+    /// <summary>Selects squads. With Ctrl the key saves the selection instead.</summary>
+    public static readonly IReadOnlyList<Shortcut> Squads =
+    [
+        .. Enumerable.Range(1, 9).Select(number => new Shortcut($"squad_{number}", $"Trupp oder Gruppe {number}",
+            "Wählt den Trupp oder die Gruppe aus. Mit Strg speicherst du die aktuelle Auswahl auf dieser Taste.", Key.Key0 + number)),
+    ];
+
+    /// <summary>In the order in which the settings show them.</summary>
+    public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
+    [
+        ("Gefecht", [Pause, Stop, NextFormation, ToggleMap]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
+        ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
+        ("Trupps", Squads),
+    ];
+
+    private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
+
+    /// <summary>Whether a key is free to be chosen. The others have a fixed meaning in menus, for the camera or together with other keys.</summary>
+    public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter
+        or Key.Up or Key.Down or Key.Left or Key.Right or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Print);
+
+    /// <summary>Gives a key to a shortcut. Whoever had it loses it and is returned.</summary>
+    public static Shortcut? Assign(Shortcut shortcut, Key key)
+    {
+        var other = All.FirstOrDefault(other => other != shortcut && other.Place == shortcut.Place && other.Key == key);
+        if (other is not null) other.Key = Key.None;
+        shortcut.Key = key;
+        return other;
+    }
+
+    public static void Reset()
+    {
+        foreach (var shortcut in All) shortcut.Key = shortcut.Standard;
+    }
+
+    public static void Load(ConfigFile file)
+    {
+        Reset();
+        var changed = All.Where(shortcut => file.HasSectionKey(Section, shortcut.Id)).ToList();
+        // What the player chose goes before the standard keys, also those of shortcuts that came later.
+        foreach (var shortcut in changed) shortcut.Key = Key.None;
+        foreach (var shortcut in changed)
+        {
+            var key = (Key)file.GetValue(Section, shortcut.Id).AsInt64();
+            if (IsAllowed(key)) Assign(shortcut, key);
+        }
+    }
+
+    /// <summary>Only what differs from the standard is stored.</summary>
+    public static void Save(ConfigFile file)
+    {
+        foreach (var shortcut in All.Where(shortcut => shortcut.Key != shortcut.Standard))
+            file.SetValue(Section, shortcut.Id, (long)shortcut.Key);
+    }
+
+    public static string NameOf(Key key) => key switch
+    {
+        Key.None => "Nicht belegt",
+        Key.Space => "Leertaste",
+        Key.Tab => "Tab",
+        Key.Backspace => "Rücktaste",
+        Key.Capslock => "Feststelltaste",
+        Key.Insert => "Einfg",
+        Key.Delete => "Entf",
+        Key.Home => "Pos1",
+        Key.End => "Ende",
+        Key.Pageup => "Bild auf",
+        Key.Pagedown => "Bild ab",
+        >= Key.Kp0 and <= Key.Kp9 => $"Num {(int)(key - Key.Kp0)}",
+        _ => Printed(key),
+    };
+
+    /// <summary>Letters are named after the layout, so that a German keyboard shows Z where an English one has Y.</summary>
+    private static string Printed(Key key)
+    {
+        var label = DisplayServer.KeyboardGetLabelFromPhysical(key);
+        return OS.GetKeycodeString(label == Key.None ? key : label);
+    }
+
+    private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);
+    private static Shortcut Camera(string id, string label, Key key) => new(id, label, "Verschiebt die Kamera. Die Pfeiltasten gehen immer auch.", key);
+    private static Shortcut Turn(string id, string label, Key key) => new(id, label, "Dreht die Kamera um 90 Grad. Mit Umschalt drehst du sie frei, solange du die Taste hältst.", key);
+}

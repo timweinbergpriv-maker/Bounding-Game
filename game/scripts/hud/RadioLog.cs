@@ -37,7 +37,7 @@ public partial class RadioLog : VBoxContainer
         head.AddChild(MenuStyle.BattleText("Funk", 14, MenuStyle.Light, bold: true));
         _volume = new VolumeRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
         head.AddChild(_volume);
-        _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None };
+        _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
         head.AddChild(_mute);
         AddChild(head);
 

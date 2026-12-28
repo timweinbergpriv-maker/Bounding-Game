@@ -153,7 +153,7 @@ internal sealed class Tactics(World world, Squad squad)
         switch (Drill)
         {
             case Drill.March:
-                return new Advance("Befehl: Bewegen");
+                return new Advance("Rückt vor");
             case Drill.Flank when HasLeader && world.Tick >= _goFrom && _movers.Contains(soldier):
                 return new Advance("Umgeht den Gegner", Route: _route);
             case Drill.Bounding or Drill.Assault or Drill.BreakAway when HasLeader && _groups.Count > 0:
@@ -161,8 +161,8 @@ internal sealed class Tactics(World world, Squad squad)
                 return new Advance(Drill switch
                 {
                     Drill.Assault => "Stürmt",
-                    Drill.BreakAway => "Löst sich vom Gegner",
-                    _ => "Springt vor",
+                    Drill.BreakAway => "Zieht sich zurück",
+                    _ => "Rennt ein Stück vor",
                 }, BoundMetres);
             default:
                 return null;
@@ -181,8 +181,8 @@ internal sealed class Tactics(World world, Squad squad)
         _ => false,
     };
 
-    /// <summary>Gives up the order and falls back, one half covering the other.</summary>
-    public void BreakAway(string reason)
+    /// <summary>Gives up the order and falls back, one half covering the other. Without a reason the player wants it.</summary>
+    public void BreakAway(string? reason = null)
     {
         var fit = squad.Fit.ToList();
         if (fit.Count == 0) return;
@@ -289,7 +289,7 @@ internal sealed class Tactics(World world, Squad squad)
 
         if (!_hasGivenUp && WantsToBreakAway(fit, threats, hasContact))
         {
-            BreakAway("Auftrag abgebrochen: Verluste und Moral");
+            BreakAway("Zieht sich zurück, der Druck ist zu groß");
             return;
         }
 
@@ -334,7 +334,7 @@ internal sealed class Tactics(World world, Squad squad)
         if (threats.Count == 0)
         {
             // Fire from somewhere: nobody walks on before the enemy is found.
-            if (squad.IsUnderFire(5)) Hold("Unter Beschuss: Gegner nicht erkannt");
+            if (squad.IsUnderFire(5)) Hold("Unter Beschuss, Gegner nicht zu sehen");
             return;
         }
 
@@ -362,12 +362,12 @@ internal sealed class Tactics(World world, Squad squad)
         }
 
         Hold(threats.Any(c => c.Kind == ContactKind.MachineGun)
-            ? "Kommt nicht voran: MG, kein gedeckter Weg"
-            : "Kommt nicht voran: Gegner zu stark");
+            ? "Kommt nicht weiter, ein MG sperrt den Weg"
+            : "Kommt nicht weiter, Gegner zu stark");
         var down = squad.Members.Count(m => !m.Condition.IsConscious);
         var isHopeless = Freedom == Freedom.Free ? DrillSeconds > Rules.StalledSeconds / 2
             : DrillSeconds > Rules.StalledSeconds && down * 4 >= squad.Members.Count;
-        if (isHopeless) BreakAway("Auftrag abgebrochen: kein gedeckter Weg");
+        if (isHopeless) BreakAway("Zieht sich zurück, kein Weg mit Deckung");
     }
 
     private void Hold(string report)

@@ -7,20 +7,20 @@ public static class PanInput
 {
     /// <summary>Where the player wants to go: X to the right, Y down the picture, at most 1 long.</summary>
     public static Vector2 Direction(Node node) => (new Vector2(
-        Axis(Key.A, Key.Left, Key.D, Key.Right),
-        Axis(Key.W, Key.Up, Key.S, Key.Down)) + EdgePush(node)).LimitLength() * GameSettings.CameraSpeed.Pick(0.6f, 1f, 1.6f);
+        Axis(Controls.PanLeft, Controls.PanRight, Key.Left, Key.Right),
+        Axis(Controls.PanForward, Controls.PanBack, Key.Up, Key.Down)) + EdgePush(node)).LimitLength() * GameSettings.CameraSpeed.Pick(0.6f, 1f, 1.6f);
 
     public static float ZoomStep => GameSettings.ZoomSpeed.Pick(1.08f, 1.15f, 1.28f);
 
-    public static float Axis(Key negative, Key negativeAlternative, Key positive, Key positiveAlternative)
+    /// <summary>Held keys as a direction from -1 to 1. The arrow keys always work too.</summary>
+    public static float Axis(Shortcut negative, Shortcut positive, Key negativeArrow = Key.None, Key positiveArrow = Key.None)
     {
-        return Held(positive, positiveAlternative) - Held(negative, negativeAlternative);
-
         // Ctrl+number and similar shortcuts must not move the camera.
-        static float Held(Key key, Key alternative) =>
-            !Input.IsKeyPressed(Key.Ctrl)
-            && (Input.IsPhysicalKeyPressed(key) || (alternative != Key.None && Input.IsPhysicalKeyPressed(alternative)))
-                ? 1 : 0;
+        if (Input.IsKeyPressed(Key.Ctrl)) return 0;
+        return Held(positive, positiveArrow) - Held(negative, negativeArrow);
+
+        static float Held(Shortcut shortcut, Key arrow) =>
+            shortcut.IsHeld || (arrow != Key.None && Input.IsPhysicalKeyPressed(arrow)) ? 1 : 0;
     }
 
     /// <summary>Direction in which a mouse at the edge of the picture pushes.</summary>
