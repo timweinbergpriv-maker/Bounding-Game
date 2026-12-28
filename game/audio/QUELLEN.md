@@ -104,8 +104,10 @@ Tasten werden nicht genannt, weil man sie ändern kann.
 Funkgeräts. Taste, Rauschen und Schüsse neben dem Funker (`taste`, `ende`, `rauschen`, `schuss`, `mg`, `knall`,
 `einschlag`) berechnet das Skript selbst oder aus den Klängen oben, sie brauchen also keine weitere Lizenz.
 
-Ein neuer Satz braucht Aufnahmen aller Sprecher, einen Eintrag in `build_radio.py` und einen in `RadioVoices.cs`. Fehlt
-die ruhige oder geschriene Fassung, nimmt das Spiel die angespannte. Angaben für die Stimme, jeweils vor dem Text:
+Ein neuer Satz braucht Aufnahmen aller Sprecher, einen Eintrag in `build_radio.py` und einen in `RadioVoices.cs`. Mit
+`build_radio.py tools/audio/funk <Gruppe>` entstehen nur die neuen Dateien. `VoiceTests` meldet jeden Satz und Zuruf ohne
+Aufnahme. Fehlt die ruhige oder geschriene Fassung, nimmt das Spiel die angespannte. Angaben für die Stimme, jeweils vor
+dem Text:
 
 - ruhig: `[calm] [German accent] [matter-of-fact, speaking quietly into a radio]`
 - angespannt: `[tense] [German accent] [speaking firmly into a radio]`

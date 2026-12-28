@@ -30,6 +30,20 @@ public static class Shouts
         ["Front nach links!"] = "front_nach_links",
         ["Kehrt, Front zum Feind!"] = "kehrt",
         ["Zweiter Halbtrupp umgeht!"] = "zweiter_halbtrupp_umgeht",
+        ["Handgranate!"] = "handgranate",
+        ["Handgranate: kein Wurf möglich!"] = "kein_wurf_moeglich",
+        ["Keine Handgranaten mehr!"] = "keine_handgranaten_mehr",
+        ["Wir nehmen das Haus!"] = "wir_nehmen_das_haus",
+        ["Rein!"] = "rein",
+        ["Raum sauber!"] = "raum_sauber",
+        ["Haus sauber!"] = "haus_sauber",
+        ["Eingraben!"] = "eingraben",
+        ["Sandsäcke stapeln!"] = "sandsaecke_stapeln",
+        ["Stellung fertig!"] = "stellung_fertig",
+        ["Hier lässt sich nichts bauen!"] = "nichts_zu_bauen",
+        ["Feuer! Schanzen einstellen!"] = "schanzen_einstellen",
+        ["Feuerschutz steht!"] = "feuerschutz_steht",
+        ["Feuer einstellen!"] = "feuer_einstellen",
     };
 
     private static readonly Dictionary<(int Speaker, string Text), Sound> Known = [];

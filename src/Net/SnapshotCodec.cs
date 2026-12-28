@@ -19,6 +19,8 @@ internal static class SnapshotCodec
     private const byte SameSmoke = 1;
     private const byte SameWorks = 2;
     private const byte SameWrecks = 4;
+    /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
+    private const int ActivityBits = 3;
 
     [Flags]
     private enum SoldierPart : uint
@@ -319,7 +321,8 @@ internal static class SnapshotCodec
         if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
-        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth) parts |= SoldierPart.Posture;
+        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth
+            || now.Gesture != before.Gesture) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding) parts |= SoldierPart.Mood;
@@ -348,7 +351,8 @@ internal static class SnapshotCodec
         {
             writer.Byte(now.Stance);
             writer.Byte(now.Height);
-            writer.Byte(now.Activity);
+            // How he moves and what his hands do share a byte.
+            writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
             writer.Byte(now.Depth);
         }
         if (parts.HasFlag(SoldierPart.Wound)) writer.Byte(now.Wound);
@@ -386,7 +390,13 @@ internal static class SnapshotCodec
             soldier = soldier with { X = Step(ref reader, before.X), Y = Step(ref reader, before.Y) };
         if (parts.HasFlag(SoldierPart.Facing)) soldier = soldier with { Facing = (ushort)(before.Facing + reader.Int()) };
         if (parts.HasFlag(SoldierPart.Posture))
-            soldier = soldier with { Stance = reader.Byte(), Height = reader.Byte(), Activity = reader.Byte(), Depth = reader.Byte() };
+        {
+            byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
+            soldier = soldier with
+            {
+                Stance = stance, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
+            };
+        }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Destination))
             soldier = soldier with { DestinationX = Step(ref reader, before.DestinationX), DestinationY = Step(ref reader, before.DestinationY) };

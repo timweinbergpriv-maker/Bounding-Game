@@ -14,7 +14,7 @@ internal readonly record struct WireSoldier(
     int Id, int SquadId, byte Player, byte Weapon, ushort X, ushort Y, ushort Facing,
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
-    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth);
+    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth, byte Gesture);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
@@ -342,7 +342,7 @@ internal static class WireForm
             // Zero stands for a man who does nothing in particular.
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
             // Nobody stands above the ground yet, so only the depth of a hole travels.
-            Small(-soldier.Lift * HeightSteps));
+            Small(-soldier.Lift * HeightSteps), (byte)soldier.Gesture);
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -359,7 +359,7 @@ internal static class WireForm
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps);
+            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture));
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
