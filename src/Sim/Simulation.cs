@@ -60,6 +60,10 @@ public sealed class Simulation
     /// <summary>Hands in a command. It takes effect at the next step, if it is valid.</summary>
     public void Submit(int player, Command command) => _pending.Enqueue((player, command));
 
+    /// <summary>The commands of a player that take effect at the next step.</summary>
+    public IReadOnlyList<Command> WaitingOf(int player) =>
+        [.. _pending.Where(pending => pending.Player == player).Select(pending => pending.Command)];
+
     public void Step()
     {
         _world.Events.Clear();
@@ -140,15 +144,10 @@ public sealed class Simulation
     private void Move(List<Squad> squads, Order order)
     {
         var target = Vector2.Clamp(order.Target, Vector2.Zero, new Vector2(Map.Width - 0.01f, Map.Depth - 0.01f));
-        var origin = squads.Aggregate(Vector2.Zero, (sum, squad) => sum + squad.Centre) / squads.Count;
-        var travel = target - origin;
-        var facing = order.Facing
-            ?? (travel.LengthSquared() > 1 ? Formations.Facing(travel) : squads[0].Leader!.Facing);
-        var right = Formations.Right(facing);
-
-        squads = [.. squads.OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id)];
-        var centres = Formations.SquadCentres(order.Formation, [.. squads.Select(squad => squad.Fit.Count())], target, facing);
-        for (var i = 0; i < squads.Count; i++) squads[i].Follow(order, centres[i], facing);
+        var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count())).ToList();
+        var facing = order.Facing ?? Formations.TravelFacing(places, target, squads[0].Leader!.Facing);
+        foreach (var place in Formations.Spread(order.Formation, places, target, facing))
+            _world.Squads[place.Id].Follow(order, place.Centre, facing);
     }
 
     private static void Stop(List<Squad> squads)
