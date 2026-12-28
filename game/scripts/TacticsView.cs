@@ -6,8 +6,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// Shows what the squads are up to beyond the single man: the way round the enemy that a
-/// leader has chosen, smoke, and what the men call out to each other.
+/// Shows what the squads are up to beyond the single man: smoke, and what the men call out to
+/// each other.
 /// </summary>
 public partial class TacticsView(IGameSession session) : Node3D
 {
@@ -20,7 +20,6 @@ public partial class TacticsView(IGameSession session) : Node3D
     private readonly List<Shout> _calls = [];
     private readonly List<Label3D> _labels = [];
     private MultiMesh _puffs = null!;
-    private readonly DashedLines _routes = new(session.Map);
 
     private sealed record Shout(int SoldierId, string Text)
     {
@@ -54,7 +53,6 @@ public partial class TacticsView(IGameSession session) : Node3D
     public override void _Ready()
     {
         _puffs = AddMany(new QuadMesh { Size = Vector2.One * 2, Material = WorldMaterials.Smoke() }, 1024, hasColours: true);
-        AddChild(_routes);
         for (var i = 0; i < MostCalls; i++)
         {
             var label = WorldSpace.Sign(17);
@@ -70,7 +68,6 @@ public partial class TacticsView(IGameSession session) : Node3D
     public override void _Process(double delta)
     {
         ShowSmoke();
-        ShowRoutes();
         ShowCalls((float)delta);
     }
 
@@ -107,10 +104,6 @@ public partial class TacticsView(IGameSession session) : Node3D
         }
         _puffs.VisibleInstanceCount = count;
     }
-
-    /// <summary>The way a squad takes round the enemy, as a dashed line on the ground.</summary>
-    private void ShowRoutes() =>
-        _routes.Show(session.Current.Squads.Where(squad => squad.Drill == Drill.Flank).Select(squad => squad.Plan?.Way ?? []));
 
     private void ShowCalls(float seconds)
     {
