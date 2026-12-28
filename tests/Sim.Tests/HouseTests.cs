@@ -206,6 +206,27 @@ public class HouseTests
     }
 
     [Fact]
+    public void A_storm_that_never_gets_to_the_door_does_not_speak_of_losses()
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+        // Water nobody can cross lies between the squad and the house.
+        for (var z = 0; z < 70; z++) map.Set(50, z, Terrain.Water);
+        var simulation = new Simulation(map, 1);
+        var attackers = simulation.AddSquad(0, SquadType.Rifle, new(30, 34), 0);
+        simulation.Submit(0, new ActCommand([attackers.Id], Deed.Storm, new(64, 34)));
+        var reports = new HashSet<string>();
+        Run(simulation, 120, () =>
+        {
+            if (attackers.Tactics.Report is { } report) reports.Add(report);
+        });
+        Assert.Equal(8, Fit(simulation, 0));
+        Assert.True(reports.Contains("Haus nicht genommen: kommen nicht hinein"), $"The squad reported: {string.Join(" / ", reports)}");
+        Assert.DoesNotContain(reports, report => report.Contains("Ausfälle"));
+    }
+
+    [Fact]
     public void A_squad_clears_a_house_with_a_grenade_through_the_door_and_room_by_room()
     {
         var taken = 0;
