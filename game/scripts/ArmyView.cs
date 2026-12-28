@@ -262,7 +262,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private void NoticeShots(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
+        {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
+            if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
+        }
     }
 
     private SoldierView ViewOf(in SoldierState soldier, SquadType type)

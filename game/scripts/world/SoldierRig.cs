@@ -30,6 +30,7 @@ public partial class SoldierRig : Node3D
     // Only made for a man who needs them.
     private MeshInstance3D? _magazine;
     private MeshInstance3D? _tool;
+    private MeshInstance3D? _rocket;
 
     /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
     private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
@@ -138,9 +139,14 @@ public partial class SoldierRig : Node3D
             Tool.Drone => DroneModel.Held,
             Tool.Controller => WeaponModel.Controller,
             Tool.Antenna => WeaponModel.Antenna,
+            Tool.Launcher => WeaponModel.Launcher,
             _ => Sandbags.Full,
         };
         _tool.Transform = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
+        if (pose.Rocket is not null && _rocket is null) _tool.AddChild(_rocket = new MeshInstance3D { Mesh = WeaponModel.Rocket });
+        if (_rocket is null) return;
+        _rocket.Visible = pose is { Tool: Tool.Launcher, Rocket: not null };
+        _rocket.Position = WeaponModel.RocketAt + (pose.Rocket ?? Vector3.Zero);
     }
 
     private void ShowMagazine(bool isInHand, Basis turn)
