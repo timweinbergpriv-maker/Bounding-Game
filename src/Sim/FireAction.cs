@@ -13,7 +13,6 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
     private const float DuckSeconds = 0.4f;
     private const float WidestSpread = 3;
     private const float DuckWhileSeconds = 5;
-    private const float LostSeconds = 1.5f;
     private const float LongestAimSeconds = 2.5f;
 
     private int _nextBurst = -1;
@@ -58,9 +57,7 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         // A place without an enemy number was named by the player and needs no knowledge.
         var contact = target.EnemyId < 0 ? target : soldier.Knowledge.About(target.EnemyId);
         if (contact is null || soldier.Weapon.Rounds == 0) return ActionStatus.Done;
-        // Whoever ducks between two bursts loses sight of his man for a moment. That ends nothing.
-        var isLost = world.Tick - contact.Tick > World.Ticks(LostSeconds);
-        if (Kind == ActionKind.AimedFire && !contact.IsVisible && isLost) return ActionStatus.Done;
+        if (Kind == ActionKind.AimedFire && !contact.IsVisible) return ActionStatus.Done;
 
         var offset = contact.Position - soldier.Position;
         soldier.WantedFacing = Formations.Facing(offset);

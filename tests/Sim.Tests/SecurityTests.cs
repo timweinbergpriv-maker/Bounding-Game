@@ -55,7 +55,8 @@ public class SecurityTests
         simulation.AddSquad(1, SquadType.Rifle, new(110, 30), MathF.PI);
         for (var i = 0; i < 25 * Simulation.TicksPerSecond; i++) simulation.Step();
 
-        Assert.All(squad.Fit.Where(m => m.Knowledge.Contacts.Count > 0), m => Assert.True(Apart(m.Facing, 0) < MathF.PI / 2));
+        // Whoever drags a wounded man away looks where he goes.
+        Assert.All(squad.Fit.Where(m => m.Knowledge.Contacts.Count > 0 && m.Action is not RescueAction), m => Assert.True(Apart(m.Facing, 0) < MathF.PI / 2));
     }
 
     [Fact]
