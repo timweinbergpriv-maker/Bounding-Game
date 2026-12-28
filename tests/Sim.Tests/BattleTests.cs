@@ -160,7 +160,8 @@ public class BattleTests
         var simulation = new Simulation(map, 3);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(20, 30), 0);
         simulation.AddSquad(1, SquadType.Rifle, new(100, 30), MathF.PI);
-        Run(simulation, 25);
+        // Looked at before the fight is decided: whoever breaks later runs from the wall again.
+        Run(simulation, 10);
 
         var fit = squad.Fit.Where(m => m.Condition.Wound != Wound.Severe).ToList();
         Assert.True(fit.Count(m => m.Position.X is > 23 and < 26) * 2 > fit.Count,

@@ -50,7 +50,8 @@ internal sealed class Mind(World world, Soldier self)
 
     public void Think()
     {
-        if (!IsUrgent && (world.Tick + self.Id) % ThinkInterval != 0) return;
+        var isHisTurn = (world.Tick + self.Id) % ThinkInterval == 0;
+        if (!isHisTurn && !(IsUrgent && world.TakeUrgentTurn())) return;
         IsUrgent = false;
 
         var isParalysed = Condition.Pressure == Pressure.Paralysed;

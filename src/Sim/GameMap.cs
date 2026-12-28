@@ -28,6 +28,7 @@ public sealed class GameMap
     private readonly Terrain[] _terrain;
     private readonly float[] _heights;
     private readonly float[] _obstacleHeights;
+    private readonly float[] _tops;
     private int[]? _regions;
 
     public GameMap(int width, int depth)
@@ -37,6 +38,7 @@ public sealed class GameMap
         _terrain = new Terrain[width * depth];
         _heights = new float[(width + 1) * (depth + 1)];
         _obstacleHeights = new float[width * depth];
+        _tops = new float[width * depth];
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
@@ -67,6 +69,9 @@ public sealed class GameMap
     /// <summary>Height of what stands on the cell, above the ground.</summary>
     public float ObstacleHeight(int x, int z) => _obstacleHeights[Index(x, z)];
 
+    /// <summary>Nothing in the cell reaches higher than this: its highest corner plus what stands on it.</summary>
+    public float TopOf(int x, int z) => _tops[Index(x, z)];
+
     public void Set(int x, int z, Terrain terrain) => Set(x, z, terrain, Values(terrain).Height);
 
     private void Set(int x, int z, Terrain terrain, float height)
@@ -74,6 +79,7 @@ public sealed class GameMap
         if (!Contains(x, z)) return;
         _terrain[Index(x, z)] = terrain;
         _obstacleHeights[Index(x, z)] = height;
+        MeasureTop(x, z);
         _regions = null;
         Changed?.Invoke(x, z);
     }
@@ -93,7 +99,17 @@ public sealed class GameMap
                 Set(x, z, Terrain.Building, building.Height);
     }
 
-    public void SetVertexHeight(int x, int z, float height) => _heights[z * (Width + 1) + x] = height;
+    public void SetVertexHeight(int x, int z, float height)
+    {
+        _heights[z * (Width + 1) + x] = height;
+        for (var cz = z - 1; cz <= z; cz++)
+            for (var cx = x - 1; cx <= x; cx++)
+                if (Contains(cx, cz)) MeasureTop(cx, cz);
+    }
+
+    private void MeasureTop(int x, int z) => _tops[Index(x, z)] = _obstacleHeights[Index(x, z)]
+        + MathF.Max(MathF.Max(VertexHeight(x, z), VertexHeight(x + 1, z)), MathF.Max(VertexHeight(x, z + 1), VertexHeight(x + 1, z + 1)));
+
     public float VertexHeight(int x, int z) => _heights[z * (Width + 1) + x];
 
     /// <summary>Ground height, interpolated between the corners of the cell.</summary>
