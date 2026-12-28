@@ -676,7 +676,7 @@ internal sealed class Tactics(World world, Squad squad)
 
     /// <summary>Squads close by with the same destination or the same mission. They talk over the radio.</summary>
     private IEnumerable<Squad> Partners() => world.Squads.Where(other =>
-        other != squad && other.Player == squad.Player && other.Type != SquadType.Medic
+        other != squad && other.Player == squad.Player && other.Type.IsFighting()
         && other.Leader is not null && other.Order is not null
         && ((squad.Mission is not null && other.Mission == squad.Mission)
             || (squad.Order is { } own && Vector2.Distance(other.Order.Target, own.Target) < MissionRadius))
@@ -686,7 +686,7 @@ internal sealed class Tactics(World world, Squad squad)
 
     private bool TryFlank(List<Soldier> fit, List<Squad> friends, List<Contact> threats)
     {
-        if (world.Tick < _noFlankUntil || squad.Type == SquadType.Medic) return false;
+        if (world.Tick < _noFlankUntil || squad.Type.Part() != SquadPart.Assault) return false;
         // The machine gun is the base of fire, and one squad on its way round is enough.
         if (fit.Any(m => m.Weapon.Type == WeaponType.MachineGun)) return false;
         if (friends.Any(friend => friend.Tactics.Drill is Drill.Flank or Drill.Assault)) return false;

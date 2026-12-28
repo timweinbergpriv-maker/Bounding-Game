@@ -48,7 +48,7 @@ internal sealed class Pursuit(World world, Squad squad)
         if (!isFree || Vector2.Distance(now.Position, last) < WorthFollowingMetres) return;
 
         _enemy = now.Position;
-        var isGun = squad.Type == SquadType.MachineGun;
+        var isGun = squad.Type.Part() == SquadPart.Support;
         if (isGun && Overlooks(world, squad.Centre, now.Position)) return;
         var centre = isGun ? FirePlace(world, squad, now.Position)
             : world.Map.HouseAt(now.Position) is not null ? now.Position : OnMap(world.Map, now.Position + _beside);

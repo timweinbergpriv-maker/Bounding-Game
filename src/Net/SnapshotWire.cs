@@ -14,7 +14,8 @@ internal readonly record struct WireSoldier(
     int Id, int SquadId, byte Player, byte Weapon, ushort X, ushort Y, ushort Facing,
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
-    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth, byte Gesture);
+    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth, byte Gesture,
+    byte Gear, int GearLeft);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
@@ -342,7 +343,8 @@ internal static class WireForm
             // Zero stands for a man who does nothing in particular.
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
             // Nobody stands above the ground yet, so only the depth of a hole travels.
-            Small(-soldier.Lift * HeightSteps), (byte)soldier.Gesture);
+            Small(-soldier.Lift * HeightSteps), (byte)soldier.Gesture,
+            (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0));
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -352,14 +354,14 @@ internal static class WireForm
                 new Vector2(soldier.DestinationX, soldier.DestinationY) / PlaceSteps,
                 Known<Pressure>(soldier.Pressure), Known<Spirit>(soldier.Spirit), soldier.Stamina / StaminaSteps,
                 soldier.IsBleeding, soldier.Rounds, soldier.SpareMagazines, texts.TextOf(soldier.Doing),
-                soldier.Action == 0 ? null : Known<ActionKind>((byte)(soldier.Action - 1)))
+                soldier.Action == 0 ? null : Known<ActionKind>((byte)(soldier.Action - 1)), soldier.GearLeft)
             : null;
         // Angles come back between -π and π, as the simulation gives them.
         return new SoldierState(
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture));
+            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear));
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
