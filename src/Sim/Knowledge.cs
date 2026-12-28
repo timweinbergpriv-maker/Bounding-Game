@@ -49,9 +49,22 @@ public sealed class Knowledge
 
     internal void Forget(int enemyId) => _contacts.Remove(enemyId);
 
+    private readonly HashSet<int> _down = [];
+
+    /// <summary>True for an enemy he has seen lying there, out of the fight.</summary>
+    public bool HasSeenDown(int enemyId) => _down.Contains(enemyId);
+
+    /// <summary>He sees this enemy lie there: no danger from him any more.</summary>
+    internal void SeeDown(int enemyId)
+    {
+        _contacts.Remove(enemyId);
+        _down.Add(enemyId);
+    }
+
     /// <summary>Takes in a report, unless he knows better already.</summary>
     internal bool Learn(int enemyId, ContactKind kind, Vector2 position, float uncertainty, int tick)
     {
+        _down.Remove(enemyId);
         if (_contacts.TryGetValue(enemyId, out var known))
         {
             if (known.IsVisible || known.Uncertainty <= uncertainty) return false;
