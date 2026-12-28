@@ -86,7 +86,7 @@ public partial class StretcherModel : Node3D
         void AddBelt(float x, float height)
         {
             Vector3[] way = [.. Enumerable.Range(0, 11).Select(i => i / 10f * Mathf.Pi).Select(angle =>
-                new Vector3(x, CanvasHeight + 0.02f + height * MathF.Pow(Mathf.Sin(angle), 0.5f), -Mathf.Cos(angle) * (Side + 0.02f)))];
+                new Vector3(x, CanvasHeight + 0.02f + height * MathF.Sqrt(MathF.Max(0, Mathf.Sin(angle))), -Mathf.Cos(angle) * (Side + 0.02f)))];
             foreach (var (from, to) in way.Zip(way.Skip(1))) sketch.Beam(from, to, 0.045f, 0.008f, Mathf.Pi / 2);
         }
     }
