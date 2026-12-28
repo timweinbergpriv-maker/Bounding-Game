@@ -53,7 +53,7 @@ internal sealed partial class Tactics
         var shares = SharesOrderWith(request.Asker);
         if (isOnTheWay && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
         // A mission drawn on the map has given every squad its part. Nobody leaves it for somebody else.
-        if (squad.Mission is { } mission) return (0, mission == request.Asker.Mission ? "" : "Eigener Auftrag geht vor.");
+        if (squad.Mission is not null && !(shares && request.Occasion == Occasion.Flank)) return (0, shares ? "" : "Eigener Auftrag geht vor.");
 
         return request.Need switch
         {
@@ -100,8 +100,8 @@ internal sealed partial class Tactics
         && Vector2.Distance(man.Position, place) < man.Weapon.Values.Range
         && world.Combat.FiringHeight(man, place, 1) is not null;
 
-    private bool SharesOrderWith(Squad other) => squad.Order is { } own && other.Order is { } theirs
-        && Vector2.Distance(own.Target, theirs.Target) < MissionRadius;
+    private bool SharesOrderWith(Squad other) => (squad.Mission is not null && other.Mission == squad.Mission)
+        || (squad.Order is { } own && other.Order is { } theirs && Vector2.Distance(own.Target, theirs.Target) < MissionRadius);
 
     /// <summary>Takes the request on. The answer on the radio follows a moment later.</summary>
     public void Help(Request request)

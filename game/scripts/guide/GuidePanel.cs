@@ -5,7 +5,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>The text of the script at the right edge: what is said, what is to do and how to go on.</summary>
-public partial class GuidePanel(ScenarioRun run, BattleViews views) : Control
+public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : Control
 {
     private const float TextWidth = 380;
     private const int Margin = 24;
@@ -80,10 +80,12 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views) : Control
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
         if (run.ShowsHint && !_hint.Visible) Say(_hint, run.Step.Hint!);
         _hint.Visible = run.ShowsHint;
+        // Below the lists of an operation, however far they are folded out.
+        _content.OffsetTop = Mathf.Max(Top, hud.CornerHeight + 20);
         // Just large enough to carry the text, however long it is.
         _shades[0].OffsetLeft = -(TextWidth + 340);
         _shades[1].OffsetLeft = -(TextWidth + 140);
-        foreach (var shade in _shades) shade.OffsetBottom = Mathf.Max(360, _content.Size.Y * 1.5f + 160);
+        foreach (var shade in _shades) shade.OffsetBottom = Mathf.Max(360, _content.OffsetTop - Top + _content.Size.Y * 1.5f + 160);
         _shades[1].Modulate = new Color(Colors.White, views.Share);
     }
 
