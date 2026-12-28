@@ -20,6 +20,10 @@ public class MissionTests(ITestOutputHelper output)
 
     private static MissionRole RoleOf(MissionState mission, Squad squad) => mission.Tasks.Single(task => task.SquadId == squad.Id).Role;
 
+    /// <summary>The squad was told to look that way and does, though some of its men always watch the sides and the rear.</summary>
+    private static bool LooksTo(Squad squad, float facing) =>
+        MathF.Abs(Mission.Turn(squad.OrderFacing, facing)) < 0.3f && squad.Fit.Any(man => MathF.Abs(Mission.Turn(man.Facing, facing)) < 1.2f);
+
     private static float DistanceToLine(Vector2 point, Vector2 from, Vector2 to)
     {
         var along = Math.Clamp(Vector2.Dot(point - from, to - from) / Vector2.DistanceSquared(from, to), 0, 1);
@@ -58,7 +62,7 @@ public class MissionTests(ITestOutputHelper output)
         {
             var squad = simulation.Squads[task.SquadId];
             Assert.True(DistanceToLine(Mission.CentreOf(squad), LineStart, LineEnd) < 6, $"Squad {squad.Id} stands {DistanceToLine(Mission.CentreOf(squad), LineStart, LineEnd):0} m off the line.");
-            Assert.All(squad.Fit, man => Assert.True(MathF.Abs(Mission.Turn(man.Facing, mission.Facing)) < 1.2f, $"A man of squad {squad.Id} looks the wrong way."));
+            Assert.True(LooksTo(squad, mission.Facing), $"Squad {squad.Id} looks the wrong way.");
         }
         // They share the line instead of standing in a heap.
         var along = holders.Select(task => Vector2.Dot(task.Place - LineStart, Vector2.Normalize(LineEnd - LineStart))).Order().ToList();
@@ -126,6 +130,13 @@ public class MissionTests(ITestOutputHelper output)
         var holders = moved.Tasks.Where(task => task.Role == MissionRole.Hold).Select(task => simulation.Squads[task.SquadId]).ToList();
         Assert.All(holders, squad => Assert.True(DistanceToLine(Mission.CentreOf(squad), from, to) < 6));
 
+        // Turned round, the same line looks the other way, and so do the men.
+        simulation.Submit(0, new SetMissionCommand([], 1, MissionKind.HoldLine, [from, to], 0, moved.Facing + MathF.PI));
+        Run(simulation, 60);
+        var turned = Only(simulation);
+        Assert.True(MathF.Abs(Mission.Turn(turned.Facing, moved.Facing + MathF.PI)) < 0.01f, $"Facing {turned.Facing:0.00} after {moved.Facing:0.00}");
+        Assert.All(holders, squad => Assert.True(LooksTo(squad, turned.Facing)));
+
         // Another kind under the same number takes its place and keeps the squads.
         simulation.Submit(0, new SetMissionCommand([], 1, MissionKind.SecureArea, [new(150, 70)], 25));
         Run(simulation, 1);
@@ -162,8 +173,7 @@ public class MissionTests(ITestOutputHelper output)
             var squad = simulation.Squads[task.SquadId];
             var out_ = Mission.CentreOf(squad) - centre;
             Assert.InRange(out_.Length(), 10, 25);
-            // Everybody looks outwards.
-            Assert.All(squad.Fit, man => Assert.True(Vector2.Dot(Formations.Direction(man.Facing), Vector2.Normalize(out_)) > 0.3f));
+            Assert.True(LooksTo(squad, Formations.Facing(out_)), $"Squad {squad.Id} does not look outwards.");
         }
         // No side is left open: the largest gap between two neighbours on the ring is well below a half circle.
         var bearings = ring.Select(task => MathF.Atan2(task.Place.Y - centre.Y, task.Place.X - centre.X)).Order().ToList();
@@ -238,7 +248,7 @@ public class MissionTests(ITestOutputHelper output)
         }
         output.WriteLine(string.Join(" / ", statuses));
         Assert.All(defenders, squad => Assert.True(IsBeaten(squad)));
-        Assert.Contains("Sturm", statuses);
+        Assert.Contains("Stürmt das Ziel", statuses);
         Assert.Equal("Ziel genommen", statuses[^1]);
         var mission = Only(simulation);
         foreach (var task in mission.Tasks)
@@ -260,7 +270,7 @@ public class MissionTests(ITestOutputHelper output)
             for (var tick = 0; tick < 300 * Simulation.TicksPerSecond; tick++)
             {
                 simulation.Step();
-                hasNoticed |= Only(simulation).Status is "Feindberührung" or "Linie unter Druck";
+                hasNoticed |= Only(simulation).Status is "Im Gefecht" or "Linie unter Druck";
             }
             if (hasNoticed) Interlocked.Increment(ref noticed);
             // Held: nobody of the enemy got past the line, and it is still manned.

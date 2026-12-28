@@ -186,12 +186,12 @@ internal sealed class LineMission(World world, int player, int key) : Mission(wo
     private string Describe(List<Assignment> fighters)
     {
         var holders = fighters.Where(assignment => assignment.Role == MissionRole.Hold).ToList();
-        if (holders.Count == 0) return "Kein kampffähiger Trupp";
+        if (holders.Count == 0) return "Kein Trupp ist mehr einsatzfähig";
         var pressed = holders.Count(assignment => IsPressed(assignment.Squad));
         if (pressed * 2 >= holders.Count) return "Linie unter Druck";
-        if (holders.Any(assignment => assignment.Squad.IsInCombat)) return "Feindberührung";
-        if (holders.Any(assignment => !IsInPlace(assignment))) return "Rückt in die Linie";
-        return Length > holders.Count * 2 * FrontagePerSquad ? "Linie steht, dünn besetzt" : "Linie steht";
+        if (holders.Any(assignment => assignment.Squad.IsInCombat)) return "Im Gefecht";
+        if (holders.Any(assignment => !IsInPlace(assignment))) return "Auf dem Weg zur Linie";
+        return Length > holders.Count * 2 * FrontagePerSquad ? "Linie steht, ist aber dünn besetzt" : "Linie steht";
     }
 
     /// <summary>The direction across the line that points to the front.</summary>

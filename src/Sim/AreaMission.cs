@@ -147,12 +147,12 @@ internal sealed class AreaMission(World world, int player, int key, MissionKind 
     private string Describe(List<Assignment> fighters)
     {
         var holders = fighters.Where(assignment => assignment.Role == MissionRole.Hold).ToList();
-        if (holders.Count == 0) return "Kein kampffähiger Trupp";
+        if (holders.Count == 0) return "Kein Trupp ist mehr einsatzfähig";
         var pressed = holders.Count(assignment => IsPressed(assignment.Squad));
         if (pressed * 2 >= holders.Count) return kind == MissionKind.Attack ? "Ziel unter Druck" : "Bereich unter Druck";
-        if (holders.Any(assignment => assignment.Squad.IsInCombat)) return "Feindberührung";
+        if (holders.Any(assignment => assignment.Squad.IsInCombat)) return "Im Gefecht";
         var isSettled = holders.All(IsInPlace);
-        if (kind == MissionKind.Attack) return isSettled ? "Ziel genommen" : "Ziel genommen, sichert";
-        return isSettled ? "Bereich gesichert" : "Rückt in den Bereich";
+        if (kind == MissionKind.Attack) return isSettled ? "Ziel genommen" : "Ziel genommen, wird gesichert";
+        return isSettled ? "Bereich gesichert" : "Auf dem Weg in den Bereich";
     }
 }

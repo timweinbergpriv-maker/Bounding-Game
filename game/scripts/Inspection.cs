@@ -18,6 +18,10 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, and
 /// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
+/// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,double:800:400,move:10:10" plays keys and the mouse,
+/// one step per frame before the picture, to try what the player would do by hand.
+/// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
+/// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -26,6 +30,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private readonly Queue<Vector3> _lastShots = new();
     private readonly List<double> _times = [];
+    private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
 
@@ -43,7 +48,17 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         session.Ticked += Remember;
         int[] own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
-        for (var i = 0; i < own.Length; i++)
+        var missionKey = 0;
+        foreach (var wish in wishes.GetValueOrDefault("--mission", "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = wish.Split(',');
+            var kind = Enum.Parse<MissionKind>(parts[0]);
+            var values = parts.Skip(1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            var isLine = kind == MissionKind.HoldLine;
+            SimVector[] points = [.. Enumerable.Range(0, isLine ? values.Length / 2 : 1).Select(i => new SimVector(values[2 * i], values[2 * i + 1]))];
+            session.Send(new SetMissionCommand([], ++missionKey, kind, points, isLine || values.Length < 3 ? 0 : values[2]));
+        }
+        for (var i = 0; i < own.Length && !wishes.ContainsKey("--mission"); i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var until = double.Parse(wishes.GetValueOrDefault("--at", "0"), CultureInfo.InvariantCulture);
         var started = Time.GetTicksMsec();
@@ -70,6 +85,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             views.OpenMap(new Vector2(x, z), zoom);
         foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
+        Plan(wishes.GetValueOrDefault("--do", ""));
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var there = new SimVector(ordered[0], ordered[1]);
@@ -80,8 +96,38 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     public override void _ExitTree() => session.Ticked -= Remember;
 
+    /// <summary>Turns the wished steps into the events the window would send.</summary>
+    private void Plan(string steps)
+    {
+        foreach (var step in steps.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = step.Split(':');
+            if (parts[0] == "key")
+            {
+                var key = Enum.Parse<Key>(parts[1]);
+                _steps.Enqueue(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+                _steps.Enqueue(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
+                continue;
+            }
+            var numbers = parts.Skip(1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            var from = new Vector2(numbers[0], numbers[1]);
+            var to = numbers.Length > 3 ? new Vector2(numbers[2], numbers[3]) : from;
+            var button = parts[0] == "rclick" ? MouseButton.Right : MouseButton.Left;
+            var mask = button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left;
+            _steps.Enqueue(new InputEventMouseMotion { Position = from, GlobalPosition = from });
+            if (parts[0] == "move") continue;
+            for (var press = 0; press < (parts[0] == "double" ? 2 : 1); press++)
+            {
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1 });
+                if (to != from) _steps.Enqueue(new InputEventMouseMotion { Position = to, GlobalPosition = to, ButtonMask = mask });
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to });
+            }
+        }
+    }
+
     public override void _Process(double delta)
     {
+        if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
         if (wishes.TryGetValue("--shot", out var file))
         {
             // The first frames still lack shadows and occlusion. A computer without graphics card may take fewer.

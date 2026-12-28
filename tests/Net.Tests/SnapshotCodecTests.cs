@@ -206,8 +206,8 @@ public class SnapshotCodecTests
         Assert.Equal([first.Smoke[1]], arrived.Smoke);
 
         // A mission that turns, one that goes and one that is new all arrive as well.
-        var turned = first.Missions[0] with { Status = "Feindberührung", Tasks = [first.Missions[0].Tasks[1]] };
-        var added = new MissionState(5, MissionKind.SecureArea, [new Vector2(20, 30)], 25, 0.5f, "Rückt in den Bereich", []);
+        var turned = first.Missions[0] with { Status = "Im Gefecht", Tasks = [first.Missions[0].Tasks[1]] };
+        var added = new MissionState(5, MissionKind.SecureArea, [new Vector2(20, 30)], 25, 0.5f, "Auf dem Weg in den Bereich", []);
         var (moved, _, _) = Wire(first with { Tick = first.Tick + 3, Missions = [turned, added], Events = [] }, texts);
         Table.AssertSameMissions([turned, added], WireForm.ToSnapshot(Trip(moved, before, []).Wire, [], texts).Missions);
     }

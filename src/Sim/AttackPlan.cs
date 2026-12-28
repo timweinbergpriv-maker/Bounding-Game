@@ -78,16 +78,16 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         switch (Stage)
         {
             case AttackStage.Prepare:
-                if (fighters.Count == 0) return "Kein kampffähiger Trupp";
+                if (fighters.Count == 0) return "Kein Trupp ist mehr einsatzfähig";
                 if (fighters.All(assignment => assignment.Squad.Type == SquadType.MachineGun))
                 {
                     // Machine guns do not storm. Until somebody comes who can, they keep the enemy down.
                     FireOnly(fighters, known);
-                    return "Kein Trupp für den Sturm: hält das Ziel nieder";
+                    return "Nur MG-Trupps da: sie halten den Gegner nieder";
                 }
                 Prepare(fighters, known);
                 Enter(AttackStage.Approach);
-                return "Bezieht Stellungen";
+                return "Geht in Stellung";
 
             case AttackStage.Approach:
                 if (assault.Count == 0) return GiveUp(fighters);
@@ -95,26 +95,26 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
                 var isSupportReady = support.All(Mission.IsInPlace) || Seconds > limit;
                 if (!isSupportReady || !(_goesStraight || assault.All(Mission.IsInPlace) || Seconds > limit))
                 {
-                    if (support.Count == 0 || !isSupportReady) return "Bezieht Stellungen";
+                    if (support.Count == 0 || !isSupportReady) return "Geht in Stellung";
                     // Whoever is in position keeps the enemy's head down while the others close in.
                     if (World.Tick - _lastSuppress >= World.Ticks(SuppressAgainSeconds)) Suppress(support, known);
-                    return "Feuerschutz steht, Sturmtrupp rückt vor";
+                    return "Feuerschutz steht, die anderen rücken vor";
                 }
                 if (support.Count > 0 && Targets(known).Count > 0)
                 {
                     Enter(AttackStage.Suppress);
                     Suppress(support, known);
                     if (support[0].Squad.Leader is { } leader) World.Say(leader, "Feuerschutz steht!");
-                    return "Hält das Ziel nieder";
+                    return "Hält den Gegner am Ziel nieder";
                 }
                 BeginStorm(assault, known);
-                return "Sturm";
+                return "Stürmt das Ziel";
 
             case AttackStage.Suppress:
                 if (assault.Count == 0) return GiveUp(fighters);
-                if (Seconds < SuppressSeconds) return "Hält das Ziel nieder";
+                if (Seconds < SuppressSeconds) return "Hält den Gegner am Ziel nieder";
                 BeginStorm(assault, known);
-                return "Sturm";
+                return "Stürmt das Ziel";
 
             case AttackStage.Storm:
                 if (assault.Count == 0) return GiveUp(fighters);
@@ -128,17 +128,17 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
                     return "Ziel genommen";
                 }
                 // Once they are in there they fight it out. Only an attack that does not get there is called off.
-                if (isThere) return "Kämpft im Ziel";
+                if (isThere) return "Kämpft am Ziel";
                 if (Seconds > StormSeconds) return GiveUp(fighters);
-                return PressOn(assault, known) ? "Sturm" : "Rückt auf das Ziel vor";
+                return PressOn(assault, known) ? "Stürmt das Ziel" : "Rückt auf das Ziel vor";
 
             case AttackStage.Regroup:
-                if (Seconds < RegroupSeconds || fighters.Count == 0) return "Angriff abgebrochen: sammelt";
+                if (Seconds < RegroupSeconds || fighters.Count == 0) return "Angriff abgebrochen, die Trupps sammeln sich";
                 Enter(AttackStage.Prepare);
-                return "Neuer Anlauf";
+                return "Greift erneut an";
 
             case AttackStage.Failed:
-                return "Angriff gescheitert: hält Stellung";
+                return "Angriff gescheitert, die Trupps halten ihre Stellung";
 
             default:
                 return "Ziel genommen";
@@ -411,6 +411,6 @@ internal sealed class AttackPlan(Mission mission, Vector2 objective, float radiu
         if (Stage == AttackStage.Storm)
             Order([.. fighters.Where(assignment => assignment.Role == MissionRole.Assault)], MissionRole.Assault, _assaultPlace);
         Enter(_attempts >= MostAttempts ? AttackStage.Failed : AttackStage.Regroup);
-        return Stage == AttackStage.Failed ? "Angriff gescheitert: hält Stellung" : "Angriff abgebrochen: sammelt";
+        return Stage == AttackStage.Failed ? "Angriff gescheitert, die Trupps halten ihre Stellung" : "Angriff abgebrochen, die Trupps sammeln sich";
     }
 }

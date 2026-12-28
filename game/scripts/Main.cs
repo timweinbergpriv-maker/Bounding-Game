@@ -124,6 +124,7 @@ public partial class Main : Node3D
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        var missions = new MissionTool(session, views, _army, _hud, _planning);
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
         // Pictures and measurements are taken of the single player match. There the pause menu
@@ -132,7 +133,7 @@ public partial class Main : Node3D
         _stands = inspection is { HoldsMatch: true };
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
