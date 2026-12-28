@@ -8,14 +8,20 @@ between them, in the order given in SHOUTS. More takes of the same shouts are nu
 The game itself adds what the distance does to a voice.
 """
 
+from collections import Counter
+
 from build_sounds import SOURCES, TARGET, RATE, bell, drive, fade, gain, high, level, mono, resample_poly, samples
 
 import numpy as np
 import soundfile
 
+# None is a shout that only leads the voice to the right stress on the next one and is not used.
 SHOUTS = {
-    "kontakt": ["kontakt", "kontakt_mg", "sprung", "lade_nach"],
-    "sturm": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg"],
+    "kontakt": [None, "kontakt", "kontakt", "kontakt_mg", "kontakt_mg"],
+    "feindkontakt": [None, None, "kontakt", "kontakt_mg"],
+    "sprung": [None, None, "sprung", "lade_nach"],
+    "rauch": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg"],
+    "sturm": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg", "sprung", "lade_nach"],
     "bergen": ["ich_hole_ihn", "uebernehme_das_mg", "kein_rauch_mehr", "feuerschutz_steht"],
     "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", "rauch_zu_weit", "niemand_zu_bergen"],
     "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", "wir_umgehen", "zweiter_halbtrupp_umgeht"],
@@ -49,17 +55,21 @@ def build(speaker):
     target.mkdir(parents=True, exist_ok=True)
     for old in target.glob("*.wav"):
         old.unlink()
+    takes = Counter()
     for group, names in SHOUTS.items():
-        for number, original in enumerate(sorted(speaker.glob(f"{group}_*.mp3")), 1):
+        for original in sorted(speaker.glob(f"{group}_*.mp3")):
             sound, rate = soundfile.read(original, always_2d=True)
             step = np.gcd(rate, RATE)
             pieces = split(resample_poly(mono(sound), RATE // step, rate // step))
             if len(pieces) != len(names):
                 raise SystemExit(f"{original}: {len(pieces)} Rufe gefunden, {len(names)} erwartet")
             for name, piece in zip(names, pieces):
+                if name is None:
+                    continue
+                takes[name] += 1
                 piece = shout(piece)
                 piece = resample_poly(piece, 2, 3) * min(gain(LOUDNESS) / level(piece, 0.2), 0.9 / np.abs(piece).max())
-                soundfile.write(target / f"{name}_{number}.wav", piece, VOICE_RATE, subtype="PCM_16")
+                soundfile.write(target / f"{name}_{takes[name]}.wav", piece, VOICE_RATE, subtype="PCM_16")
     print(f"{target}: {len(list(target.glob('*.wav')))} Rufe")
 
 

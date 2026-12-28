@@ -19,6 +19,7 @@ public partial class SavesScreen : Control
     private readonly VBoxContainer _rows = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly Label _message = MenuStyle.Text("", 18, MenuStyle.Ink);
     private List<SavedGame> _games = [];
+    private ChoiceEntry? _firstUsable;
 
     private SavesScreen(Action close, Action<string, SavedGame?>? save, Func<bool> losesMatch) =>
         (_close, _save, _losesMatch) = (close, save, losesMatch);
@@ -65,7 +66,7 @@ public partial class SavesScreen : Control
         _rows.AddThemeConstantOverride("separation", 0);
         list.AddChild(_rows);
         ShowGames();
-        if (_save is null) (_rows.FindChildren("*", nameof(Button), owned: false).OfType<Button>().FirstOrDefault(button => !button.Disabled) ?? back).GrabFocus();
+        if (_save is null) (_firstUsable ?? back).GrabFocus();
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -114,13 +115,18 @@ public partial class SavesScreen : Control
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, RowHeight) };
         row.AddThemeConstantOverride("separation", 36);
 
+        // Saving over a match that can no longer be used is fine, loading it is not.
+        var isUsable = _save is not null || game.Info is { IsLoadable: true };
         ChoiceEntry entry = null!;
         var ask = new SecondClick(() => entry, () => _save is not null ? $"„{game.Name}“ überschreiben?"
             : _losesMatch() ? "Laden? Was nicht gespeichert ist, geht verloren." : null);
-        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         ask.Watch();
-        // Saving over a match that can no longer be used is fine, loading it is not.
-        if (_save is null && game.Info is not { IsLoadable: true })
+        if (isUsable)
+        {
+            _firstUsable ??= entry;
+        }
+        else
         {
             entry.Disabled = true;
             entry.FocusMode = FocusModeEnum.None;
@@ -136,11 +142,13 @@ public partial class SavesScreen : Control
         var askDelete = new SecondClick(() => delete, () => "Wirklich löschen?");
         delete = new ChoiceEntry("Löschen", 18, () => askDelete.Press(() => Delete(game)))
         {
-            CustomMinimumSize = new Vector2(150, 0),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         askDelete.Watch();
-        row.AddChild(delete);
+        // As wide as the question, so that asking it moves nothing.
+        var last = new HBoxContainer { CustomMinimumSize = new Vector2(150, 0) };
+        last.AddChild(delete);
+        row.AddChild(last);
         _rows.AddChild(row);
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }

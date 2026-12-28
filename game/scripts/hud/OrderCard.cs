@@ -48,6 +48,8 @@ public partial class OrderCard : PanelContainer
 
     public bool IsOpen => Visible;
 
+    public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Name;
+
     /// <summary>Opens the card next to a point of the screen, filled with the player's defaults.</summary>
     public void Open(Vector2 screen, System.Numerics.Vector2 target, int[] squads, Formation formation, Action<Command> send)
     {

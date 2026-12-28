@@ -23,7 +23,7 @@ public partial class Main : Node3D
     private ArmyView? _army;
     private CameraRig? _camera;
     private CommandInput? _input;
-    private bool _paused;
+    private Planning? _planning;
     private bool _demoSent;
     private double _untilLog;
 
@@ -80,7 +80,7 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
-        if (!_paused) _session.Advance(delta);
+        if (_planning is not { IsHolding: true }) _session.Advance(delta);
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -88,11 +88,6 @@ public partial class Main : Node3D
     {
         // Before the match has arrived there is no menu yet, so Escape leads back by itself.
         if (_session is null && input.IsActionPressed("ui_cancel")) GetTree().ChangeSceneToFile(TitleScreen.Scene);
-        if (input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.P }) return;
-        // A match with others in it does not stop for one of them.
-        if (_launch.IsNetwork || _hud is null) return;
-        _paused = !_paused;
-        _hud.ShowPaused(_paused);
     }
 
     /// <summary>What a network match needs before there is anything to show.</summary>
@@ -119,11 +114,14 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
         _hud = new Hud(session, _army, _camera);
-        _input = new CommandInput(session, _camera, _army, _hud);
+        Node[] action = [new FireEffects(session), new BattleSound(session), new TacticsView(session)];
+        // A match with others in it does not stop for one of them.
+        _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
+        _input = new CommandInput(session, _camera, _army, _hud, _planning);
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, new FireEffects(session), new BattleSound(session), new Ambience(session),
-            new TacticsView(session), _hud, _input, new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning,
+            _hud, _input, new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
         {
@@ -139,14 +137,12 @@ public partial class Main : Node3D
         SaveFiles.Write((LocalSession)_session!, name, view, replaced);
     }
 
-    /// <summary>Shows a loaded match as it was left. It waits, so that the player can look around first.</summary>
+    /// <summary>Shows a loaded match as it was left.</summary>
     private void Restore(ViewState? view)
     {
-        _paused = true;
-        _hud!.ShowPaused(true);
         if (view is null) return;
         _camera!.Looks = view.Camera;
-        _hud.Formation = view.Formation;
+        _hud!.Formation = view.Formation;
         _input!.Restore(view.Groups, view.Selected);
     }
 

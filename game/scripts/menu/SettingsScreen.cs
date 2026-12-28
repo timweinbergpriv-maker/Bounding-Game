@@ -22,8 +22,8 @@ public partial class SettingsScreen(Action close) : Control
         ("Trupp abrufen, Gruppe speichern", "1 bis 9, Strg + 1 bis 9"),
         ("Kamera verschieben", "WASD oder Mausrad gedrückt halten"),
         ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
-        ("Anhalten und weiter befehlen", "P"),
-        ("Menü", "Esc"),
+        ("Anhalten und Befehle planen", "Leertaste"),
+        ("Menü, Speichern und Laden", "Esc"),
     ];
 
     private readonly VBoxContainer _tabs = new();

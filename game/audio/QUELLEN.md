@@ -56,6 +56,9 @@ Die Zurufe in `stimmen/` sind **nicht** CC0 und nicht von Menschen eingesprochen
 | Sprecher | Erzeugt mit | Stimme | Am |
 | --- | --- | --- | --- |
 | `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28.12.2026 |
+| `de/2` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Grady | 28.12.2026 |
+| `de/3` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Desmond | 28.12.2026 |
+| `de/4` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Landon | 28.12.2026 |
 
 - Verwendung im verkauften Spiel ist erlaubt: [Higgsfield-Bedingungen](https://higgsfield.ai/terms-of-use-agreement),
   Punkt 4.4, Stand 16.12.2026.
@@ -65,3 +68,5 @@ Die Zurufe in `stimmen/` sind **nicht** CC0 und nicht von Menschen eingesprochen
 
 `tools/audio/build_voices.py` schneidet die Zurufe aus den Originalen in `tools/audio/stimmen/`. Der Text für die Stimme
 enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
+Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
+dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
