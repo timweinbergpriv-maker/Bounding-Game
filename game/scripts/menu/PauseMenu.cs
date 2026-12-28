@@ -42,14 +42,14 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
         menu.Add(_continue);
         if (save is not null)
         {
-            _save = Entry("Speichern", "Speichert dieses Gefecht unter einem Namen.", OpenSaving);
-            _load = Entry("Laden", "Öffnet ein gespeichertes Gefecht.", OpenLoading);
+            _save = Entry("Speichern", "Speichert das Spiel unter einem Namen.", OpenSaving);
+            _load = Entry("Laden", "Öffnet ein gespeichertes Spiel.", OpenLoading);
             menu.Add(_save);
             menu.Add(_load);
         }
         menu.Add(_settings);
-        if (!matchGoesOn) menu.Add(EndsMatch("Neu beginnen", "Startet das Gefecht noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
-        menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Gefecht und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        if (!matchGoesOn) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+        menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Spiel und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
 
     public override void _Notification(int what)
@@ -89,7 +89,7 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
     {
         MenuEntry entry = null!;
         var ask = new SecondClick(() => entry, () => _isSaved ? null : save is null
-            ? $"{text}? Das Gefecht geht verloren."
+            ? $"{text}? Der Stand geht verloren."
             : $"{text}? Was nicht gespeichert ist, geht verloren.");
         entry = Entry(text, help, () => ask.Press(() =>
         {

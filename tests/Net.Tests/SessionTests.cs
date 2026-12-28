@@ -131,6 +131,45 @@ public class SessionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void In_an_operation_the_client_builds_at_his_base_and_sees_his_lorries_come_in()
+    {
+        using var table = new Table(mode: GameMode.Operation);
+        var client = table.Join();
+        table.Run(1);
+
+        var own = client.Current.Operation!;
+        // Where the enemy's base is, both know from the start.
+        Assert.Equal([0, 1], own.Structures.Select(structure => structure.Player).Order());
+        Assert.All(own.Structures, structure => Assert.Equal(StructureKind.Base, structure.Kind));
+        var home = own.Structures.Single(structure => structure.Player == 1);
+        Assert.Equal([SquadType.Rifle, SquadType.Engineer], client.Current.Squads.Select(squad => squad.Type));
+
+        // He takes the first free place around his base, as the placing with the mouse would.
+        var simulation = table.Host.Simulation;
+        var middle = new Vector2(home.X + home.Width / 2f, home.Z + home.Depth / 2f);
+        var place = Enumerable.Range(4, 20).SelectMany(ring => Enumerable.Range(0, 20).Select(turn => middle + ring * 2 * Formations.Direction(turn * 0.3f)))
+            .First(spot => simulation.CanBuild(1, StructureKind.Barracks, spot));
+        var engineers = client.Current.Squads.Single(squad => squad.Type == SquadType.Engineer).Id;
+        client.Send(new BuildCommand([engineers], StructureKind.Barracks, place));
+        // The enemy may not build for him.
+        table.Host.Send(new BuildCommand([engineers], StructureKind.Armoury, place + new Vector2(0, 12)));
+        table.Run(2);
+
+        Assert.Contains(client.Current.Operation!.Structures, structure => structure is { Kind: StructureKind.Barracks, Player: 1 });
+        Assert.DoesNotContain(client.Current.Operation!.Structures, structure => structure.Kind == StructureKind.Armoury);
+        Assert.DoesNotContain(table.Host.Current.Operation!.Structures, structure => structure is { Player: 1, Kind: not StructureKind.Base });
+        Assert.True(client.Current.Operation!.Supply < own.Supply);
+
+        // After half a minute the first lorry is on its way to him, and his supply grows when it is there.
+        var before = client.Current.Operation!.Supply;
+        var seen = false;
+        table.Run(40, () => seen |= client.Current.Operation!.Trucks.Any(truck => truck.Player == 1));
+        Assert.True(seen);
+        Assert.DoesNotContain(table.Host.Current.Operation!.Trucks, truck => truck.Player == 1);
+        Assert.True(client.Current.Operation!.Supply > before);
+    }
+
+    [Fact]
     public void A_mission_of_the_client_is_taken_on_by_his_squads_and_only_he_sees_it()
     {
         using var table = new Table();
