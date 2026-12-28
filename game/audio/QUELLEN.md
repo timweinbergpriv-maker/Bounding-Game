@@ -50,8 +50,9 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 
 ## Stimmen
 
-Die Zurufe in `stimmen/` sind **nicht** CC0 und nicht von Menschen eingesprochen, sondern mit KI erzeugt. Aufbau:
-`stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.wav`.
+Die Zurufe in `stimmen/` und die Funksprüche in `funk/` sind **nicht** CC0 und nicht von Menschen eingesprochen,
+sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.wav` und
+`funk/<Sprache>/<Sprecher>/<Stimmung>/<Satz>.wav`. Die Sprecher sind in beiden Ordnern dieselben.
 
 | Sprecher | Erzeugt mit | Stimme | Am |
 | --- | --- | --- | --- |
@@ -70,3 +71,16 @@ Die Zurufe in `stimmen/` sind **nicht** CC0 und nicht von Menschen eingesprochen
 enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
 dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
+
+### Funk
+
+`tools/audio/build_radio.py` schneidet die Sätze aus den Originalen in `tools/audio/funk/` und gibt ihnen den Klang eines
+Funkgeräts. Taste, Rauschen und Schüsse neben dem Funker (`taste`, `ende`, `rauschen`, `schuss`, `mg`, `knall`,
+`einschlag`) berechnet das Skript selbst oder aus den Klängen oben, sie brauchen also keine weitere Lizenz.
+
+Ein neuer Satz braucht Aufnahmen aller Sprecher, einen Eintrag in `build_radio.py` und einen in `RadioVoices.cs`. Fehlt
+die ruhige oder geschriene Fassung, nimmt das Spiel die angespannte. Angaben für die Stimme, jeweils vor dem Text:
+
+- ruhig: `[calm] [German accent] [matter-of-fact, speaking quietly into a radio]`
+- angespannt: `[tense] [German accent] [speaking firmly into a radio]`
+- geschrien: `[shouting] [German accent]`, und `[shouting]` vor jedem weiteren Satz

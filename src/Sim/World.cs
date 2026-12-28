@@ -37,7 +37,11 @@ internal sealed class World
 
     public int Tick { get; set; }
 
+    private const float SecondsBetweenAnswers = 2;
+    private const float SecondsOfSameReport = 10;
     private const int UrgentTurnsPerTick = 8;
+    private readonly Dictionary<int, int> _lastAnswers = [];
+    private readonly Dictionary<(int Player, string Text), int> _lastReports = [];
     private int _urgentTick = -1;
     private int _urgentTurns;
 
@@ -76,6 +80,26 @@ internal sealed class World
     public void Report(Squad squad, string text)
     {
         if (squad.Leader is { Condition.IsConscious: true } leader) Events.Add(new RadioEvent(leader.Id, text));
+    }
+
+    /// <summary>For what several squads would say at the same moment: the first of them speaks for all.</summary>
+    public bool ReportOnce(Squad squad, string text)
+    {
+        var key = (squad.Player, text);
+        if (Tick - _lastReports.GetValueOrDefault(key, -100000) < Ticks(SecondsOfSameReport)) return false;
+        _lastReports[key] = Tick;
+        Report(squad, text);
+        return true;
+    }
+
+    /// <summary>
+    /// A squad answers an order. When the player gives many at once, only the first of them does.
+    /// </summary>
+    public void Acknowledge(Squad squad, string text)
+    {
+        if (Tick - _lastAnswers.GetValueOrDefault(squad.Player, -100000) < Ticks(SecondsBetweenAnswers)) return;
+        _lastAnswers[squad.Player] = Tick;
+        Report(squad, text);
     }
 
     public static int Ticks(float seconds) => (int)MathF.Round(seconds * Simulation.TicksPerSecond);
