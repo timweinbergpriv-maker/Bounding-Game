@@ -102,6 +102,9 @@ internal sealed partial class Mind(World world, Soldier self)
         return false;
     }
 
+    /// <summary>Within so many metres even a man who has lost his nerve fights for his life.</summary>
+    private const float CorneredRange = 5;
+
     private bool IsAtHand(Contact contact) => Vector2.Distance(contact.Position, self.Position) <= Rules.CloseFightRange;
 
     private static float Urgency(Contact contact, Vector2 position)
@@ -371,7 +374,8 @@ internal sealed partial class Mind(World world, Soldier self)
     private void ConsiderFire()
     {
         if (self.Weapon.Rounds == 0) return;
-        if (Condition.Spirit == Spirit.Broken && Condition.SecondsSinceFire > 5) return;
+        // Whoever has lost his nerve and is left alone does not pick a fight, but he defends himself against an enemy next to him.
+        var isCowed = Condition.Spirit == Spirit.Broken && Condition.SecondsSinceFire > 5;
         var isUnderFire = self.Squad.IsUnderFire(10);
         var mayFire = FireRule != FireRule.Hold && (FireRule != FireRule.ReturnFire || isUnderFire);
         // An enemy a few steps away is fought in any case, except where fire is forbidden and he has not shot yet.
@@ -385,6 +389,7 @@ internal sealed partial class Mind(World world, Soldier self)
         foreach (var contact in contacts.Where(c => c.IsVisible))
         {
             var isAtHand = IsAtHand(contact);
+            if (isCowed && Vector2.Distance(contact.Position, self.Position) > CorneredRange) continue;
             if (!mayFire && !(isAtHand && mayDefend)) continue;
             if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f) is not { } height) continue;
             _inSight = contact;
@@ -393,7 +398,7 @@ internal sealed partial class Mind(World world, Soldier self)
                 FireBonus + (isAtHand ? Rules.CloseFightBonus : 0));
             break;
         }
-        if (!mayFire) return;
+        if (!mayFire || isCowed) return;
 
         // The last quarter of the ammunition is kept for enemies in plain view.
         var weapon = self.Weapon;
