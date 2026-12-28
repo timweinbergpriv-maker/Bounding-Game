@@ -1,0 +1,608 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>A place on the map that can be taken. Whoever holds it gets more supply, as long as a road leads to his base.</summary>
+internal sealed class Locality(Vector2 position, SiteKind kind, int point)
+{
+    public Vector2 Position { get; } = position;
+    public SiteKind Kind { get; } = kind;
+
+    /// <summary>The point of the supply roads next to it, or -1 on a map without roads.</summary>
+    public int Point { get; } = point;
+
+    /// <summary>The player who holds it, or -1.</summary>
+    public int Owner { get; set; } = -1;
+
+    /// <summary>The player who is taking it, and how far he is, from 0 to 1.</summary>
+    public int Taker { get; set; } = -1;
+
+    public float Progress { get; set; }
+
+    /// <summary>True when a road from the owner's base to here is free.</summary>
+    public bool IsLinked { get; set; }
+
+    /// <summary>For each player the owner his men saw here last.</summary>
+    public int[] KnownOwner { get; } = [-1, -1];
+
+    /// <summary>For each player whether his men are close enough to see what goes on.</summary>
+    public bool[] IsWatched { get; } = [false, false];
+
+    public float Radius => Balance.Default.Operation.SiteRadius[Kind];
+}
+
+/// <summary>A building of a base. It stands on the map as soon as it is ordered and grows while engineers work on it.</summary>
+internal sealed class Structure(int id, int player, StructureKind kind, int x, int z, int width, int depth)
+{
+    public int Id { get; } = id;
+    public int Player { get; } = player;
+    public StructureKind Kind { get; } = kind;
+    public int X { get; } = x;
+    public int Z { get; } = z;
+    public int Width { get; } = width;
+    public int Depth { get; } = depth;
+
+    /// <summary>From 0 to 1.</summary>
+    public float Built { get; set; }
+
+    /// <summary>How high it stands on the map right now.</summary>
+    public float Raised { get; set; }
+
+    /// <summary>The squads that were asked for, the first of them on its way.</summary>
+    public Queue<SquadType> Orders { get; } = new();
+
+    /// <summary>How far the first of them is, from 0 to 1.</summary>
+    public float Trained { get; set; }
+
+    /// <summary>For each player whether he knows that it is there.</summary>
+    public bool[] IsKnownTo { get; } = [false, false];
+
+    public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
+    public bool IsDone => Built >= 1;
+
+    public float DistanceTo(Vector2 place) => Vector2.Distance(place,
+        Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
+
+    /// <summary>A place outside the walls on the side of the given point.</summary>
+    public Vector2 Outside(Vector2 towards, float metres)
+    {
+        var direction = towards - Centre;
+        if (direction.LengthSquared() < 0.01f) direction = Vector2.UnitX;
+        direction = Vector2.Normalize(direction);
+        var toWall = MathF.Min(
+            MathF.Abs(direction.X) < 0.001f ? float.MaxValue : Width / 2f / MathF.Abs(direction.X),
+            MathF.Abs(direction.Y) < 0.001f ? float.MaxValue : Depth / 2f / MathF.Abs(direction.Y));
+        return Centre + direction * (toWall + metres);
+    }
+}
+
+/// <summary>One of the two players of an operation.</summary>
+internal sealed class Side(int player)
+{
+    public int Player { get; } = player;
+    public float Supply { get; set; } = Balance.Default.Operation.StartSupply;
+
+    /// <summary>What comes in per minute right now.</summary>
+    public float Inflow { get; set; }
+
+    public int Men { get; set; }
+    public int MenLimit { get; set; }
+
+    /// <summary>How much longer his command stands behind the operation. At 0 it is called off.</summary>
+    public float Support { get; set; } = Balance.Default.Operation.Support;
+
+    public Structure Base { get; set; } = null!;
+
+    /// <summary>The points of the supply roads where his road leaves the map and where his base lies, or -1.</summary>
+    public int Entry { get; set; } = -1;
+
+    public int BasePoint { get; set; } = -1;
+
+    /// <summary>True when the road from the edge of the map to the base is free.</summary>
+    public bool IsBaseLinked { get; set; } = true;
+
+    /// <summary>For every point of the supply roads the tick until which an enemy keeps it closed.</summary>
+    public int[] ClosedUntil { get; set; } = [];
+
+    /// <summary>As in <see cref="OperationState.Roads"/>.</summary>
+    public byte[] Roads { get; set; } = [];
+
+    /// <summary>For how many seconds the enemy has stood in the base with no defender left.</summary>
+    public float FallSeconds { get; set; }
+}
+
+/// <summary>
+/// The rules of an operation on top of the fighting: bases and their buildings, new squads,
+/// sites, supply along the roads, and who has won.
+/// </summary>
+internal sealed class Operation
+{
+    private const int RoadInterval = Simulation.TicksPerSecond / 2;
+    private const float Step = Simulation.TickSeconds;
+    private const float RallyDistance = 6;
+
+    /// <summary>A move order that ends this close to an unfinished building means: go on building it.</summary>
+    private const float ResumeRange = 4;
+
+    private static readonly OperationValues Rules = Balance.Default.Operation;
+
+    private readonly World _world;
+    [NotSaved] private SupplyRoads? _roads;
+    private bool _roadsAreDue = true;
+
+    private Operation(World world) => _world = world;
+
+    public Side[] Sides { get; } = [new(0), new(1)];
+    public List<Locality> Sites { get; } = [];
+    public List<Structure> Structures { get; } = [];
+
+    /// <summary>The squads that are building something in this tick.</summary>
+    public HashSet<int> Working { get; } = [];
+
+    /// <summary>The player who has won, or -1 while the operation goes on.</summary>
+    public int Winner { get; private set; } = -1;
+
+    public Ending Ending { get; private set; }
+
+    private SupplyRoads Roads => _roads ??= SupplyRoads.Of(_world.Map);
+
+    /// <summary>Sets up both sides: a base on the own road near the edge of the map, riflemen and engineers.</summary>
+    public static Operation Begin(Simulation simulation)
+    {
+        var operation = new Operation(simulation.World);
+        simulation.World.Operation = operation;
+        operation.Found(simulation);
+        return operation;
+    }
+
+    public void Update(Simulation simulation)
+    {
+        if (Winner >= 0) return;
+        foreach (var site in Sites) Contest(site);
+        if (_roadsAreDue || _world.Tick % RoadInterval == 0) Supply();
+        Build();
+        Train(simulation);
+        foreach (var side in Sides) Provide(side);
+        Judge();
+    }
+
+    public bool Execute(Simulation simulation, int player, Command command) => command switch
+    {
+        BuildCommand build => Order(player, build),
+        RecruitCommand recruit => Order(player, recruit),
+        _ => false,
+    };
+
+    /// <summary>Whether the building may stand there, leaving aside what it costs.</summary>
+    public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned)
+    {
+        if (kind == StructureKind.Base || !Rules.Structures.ContainsKey(kind)) return false;
+        var (x, z, width, depth) = BuildRules.Footprint(kind, centre, isTurned);
+        var middle = new Vector2(x + width / 2f, z + depth / 2f);
+        return Vector2.Distance(middle, Sides[player].Base.Centre) <= Rules.BuildRadius && IsFree(x, z, width, depth);
+    }
+
+    public OperationState Report(int player)
+    {
+        var side = Sides[player];
+        var sites = new SiteState[Sites.Count];
+        for (var i = 0; i < sites.Length; i++)
+        {
+            var site = Sites[i];
+            var sees = site.IsWatched[player] || site.Owner == player;
+            sites[i] = new SiteState(site.Position, site.Radius, site.Kind, site.KnownOwner[player],
+                sees ? site.Taker : -1, sees ? site.Progress : 0, site.Owner == player && site.IsLinked);
+        }
+        var structures = Structures.Where(structure => structure.Player == player || structure.IsKnownTo[player])
+            .Select(structure => Describe(structure, isOwn: structure.Player == player)).ToArray();
+        return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
+            side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
+            sites, structures, side.Roads, Winner, Ending);
+    }
+
+    private static StructureState Describe(Structure structure, bool isOwn)
+    {
+        SquadType? training = isOwn && structure.Orders.TryPeek(out var first) ? first : null;
+        return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
+            structure.Raised, structure.Built, training, isOwn ? structure.Trained : 0, isOwn ? Math.Max(0, structure.Orders.Count - 1) : 0);
+    }
+
+    private void Found(Simulation simulation)
+    {
+        var map = _world.Map;
+        var houses = map.Buildings.Select(house => new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f)).ToList();
+        foreach (var point in map.CapturePoints)
+        {
+            var near = houses.Count(house => Vector2.Distance(house, point) <= Rules.HouseRange);
+            var kind = near >= Rules.TownHouses ? SiteKind.Town : near >= Rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
+            Sites.Add(new Locality(point, kind, Roads.NearestTo(point)));
+        }
+        foreach (var side in Sides) Settle(simulation, side);
+        Supply();
+        foreach (var side in Sides) Provide(side);
+    }
+
+    private void Settle(Simulation simulation, Side side)
+    {
+        var map = _world.Map;
+        var start = Armies.Start(map, side.Player);
+        var middle = new Vector2(map.Width, map.Depth) / 2;
+        var anchor = start;
+        side.ClosedUntil = new int[Roads.Points.Count];
+        side.Roads = new byte[Roads.Points.Count];
+        if (Roads.Points.Count > 0)
+        {
+            side.Entry = Roads.Borders.Count > 0 ? Roads.NearestOf(Roads.Borders, start) : Roads.NearestTo(start);
+            // The base lies a little way down the road, where the land opens towards the middle.
+            var inwards = Math.Clamp(map.Width * 0.08f, 22, 45);
+            var lengths = Roads.LengthsFrom(side.Entry);
+            var candidates = Enumerable.Range(0, lengths.Length).Where(point => lengths[point] >= inwards && lengths[point] < inwards + 8).ToList();
+            side.BasePoint = candidates.Count > 0 ? Roads.NearestOf(candidates, middle) : side.Entry;
+            anchor = Roads.Points[side.BasePoint];
+        }
+
+        var values = Rules.Structures[StructureKind.Base];
+        var place = FindFree(anchor, values.Width, values.Depth)
+            ?? throw new InvalidOperationException("No room for a base on this map.");
+        side.Base = Raise(side.Player, StructureKind.Base, place.X, place.Z, values.Width, values.Depth);
+        side.Base.Built = 1;
+        // Everyone knows where the other one has to be: where his road comes onto the map.
+        side.Base.IsKnownTo[0] = side.Base.IsKnownTo[1] = true;
+        Shape(side.Base);
+
+        var rally = side.Base.Outside(middle, RallyDistance);
+        var facing = Formations.Facing(middle - rally);
+        simulation.AddSquad(side.Player, SquadType.Rifle, rally, facing);
+        simulation.AddSquad(side.Player, SquadType.Engineer, rally - Formations.Direction(facing) * 5, facing);
+    }
+
+    private bool Order(int player, BuildCommand command)
+    {
+        var side = Sides[player];
+        if (!Enum.IsDefined(command.Kind) || !float.IsFinite(command.Position.X) || !float.IsFinite(command.Position.Y)) return false;
+        if (!CanBuild(player, command.Kind, command.Position, command.IsTurned)) return false;
+        var values = Rules.Structures[command.Kind];
+        if (side.Supply < values.Cost) return false;
+
+        side.Supply -= values.Cost;
+        var (x, z, width, depth) = BuildRules.Footprint(command.Kind, command.Position, command.IsTurned);
+        var structure = Raise(player, command.Kind, x, z, width, depth);
+        Shape(structure);
+        foreach (var id in command.SquadIds.Distinct())
+        {
+            if (id < 0 || id >= _world.Squads.Count || _world.Squads[id] is not { Type: SquadType.Engineer, Leader: not null } squad) continue;
+            if (squad.Player == player) SendToWork(squad, structure);
+        }
+        return true;
+    }
+
+    private bool Order(int player, RecruitCommand command)
+    {
+        var side = Sides[player];
+        if (!Enum.IsDefined(command.Type) || !Rules.Squads.TryGetValue(command.Type, out var values)) return false;
+        var structure = Structures.FirstOrDefault(structure => structure.Id == command.StructureId);
+        if (structure is not { IsDone: true } || structure.Player != player || structure.Kind != values.From) return false;
+        if (structure.Orders.Count >= Rules.QueueLength || side.Supply < values.Cost) return false;
+        side.Supply -= values.Cost;
+        structure.Orders.Enqueue(command.Type);
+        return true;
+    }
+
+    /// <summary>
+    /// Engineers work standing in a line in front of the wall that is nearest to them. They keep
+    /// to it: with more freedom they would look for cover too far away to work.
+    /// </summary>
+    private static void SendToWork(Squad squad, Structure structure)
+    {
+        var place = structure.Outside(squad.Centre, 2.5f);
+        var facing = Formations.Facing(structure.Centre - place);
+        squad.Follow(new Order(place, facing, Formation.Line, Freedom: Freedom.Tight), place, facing);
+    }
+
+    /// <summary>Engineers who are sent to a building of their side that is not finished go on with it.</summary>
+    public void Resume(Squad squad, Vector2 target)
+    {
+        if (squad.Type != SquadType.Engineer) return;
+        var site = Structures.Where(structure => !structure.IsDone && structure.Player == squad.Player && structure.DistanceTo(target) <= ResumeRange)
+            .MinBy(structure => structure.DistanceTo(target));
+        if (site is not null) SendToWork(squad, site);
+    }
+
+    private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)
+    {
+        var structure = new Structure(Structures.Count, player, kind, x, z, width, depth);
+        structure.IsKnownTo[player] = true;
+        Structures.Add(structure);
+        return structure;
+    }
+
+    /// <summary>Lets the building stand as high on the map as it has grown.</summary>
+    private void Shape(Structure structure)
+    {
+        var full = Rules.Structures[structure.Kind].Height;
+        var height = structure.Built >= 1 ? full : structure.Built >= 0.5f ? full / 2 : 0.5f;
+        if (height == structure.Raised) return;
+        structure.Raised = height;
+        for (var z = structure.Z; z < structure.Z + structure.Depth; z++)
+            for (var x = structure.X; x < structure.X + structure.Width; x++)
+                _world.Map.Set(x, z, Terrain.Building, height);
+    }
+
+    /// <summary>Open, fairly level ground with a path left around it, and nobody standing or about to stand there.</summary>
+    private bool IsFree(int x, int z, int width, int depth)
+    {
+        var map = _world.Map;
+        if (BuildRules.CheckGround(map, x, z, width, depth) != BuildProblem.None) return false;
+        for (var cz = z - BuildRules.Margin; cz < z + depth + BuildRules.Margin; cz++)
+            for (var cx = x - BuildRules.Margin; cx < x + width + BuildRules.Margin; cx++)
+                if (_world.Places.IsTaken(map.Index(cx, cz))) return false;
+        return !_world.Soldiers.Any(soldier => soldier.Condition.IsAlive && BuildRules.IsWithin(soldier.Position, x, z, width, depth));
+    }
+
+    /// <summary>The free place for a building closest to the wish, searched in growing rings.</summary>
+    private (int X, int Z)? FindFree(Vector2 wish, int width, int depth)
+    {
+        int wx = (int)MathF.Round(wish.X - width / 2f), wz = (int)MathF.Round(wish.Y - depth / 2f);
+        for (var ring = 0; ring <= Rules.BuildRadius; ring++)
+        {
+            (int X, int Z)? best = null;
+            var nearest = float.MaxValue;
+            for (var z = wz - ring; z <= wz + ring; z++)
+            {
+                var step = Math.Abs(z - wz) == ring ? 1 : Math.Max(1, 2 * ring);
+                for (var x = wx - ring; x <= wx + ring; x += step)
+                {
+                    var distance = Vector2.DistanceSquared(new Vector2(x + width / 2f, z + depth / 2f), wish);
+                    if (distance >= nearest || !IsFree(x, z, width, depth)) continue;
+                    (best, nearest) = ((x, z), distance);
+                }
+            }
+            if (best is not null) return best;
+        }
+        return null;
+    }
+
+    /// <summary>Who stands in a site alone takes it, in two steps when it belongs to the other one.</summary>
+    private void Contest(Locality site)
+    {
+        Span<int> men = stackalloc int[2];
+        site.IsWatched[0] = site.IsWatched[1] = false;
+        foreach (var soldier in _world.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious) continue;
+            var distance = Vector2.Distance(soldier.Position, site.Position);
+            if (distance > Rules.KnowRange) continue;
+            site.IsWatched[soldier.Squad.Player] = true;
+            if (distance <= site.Radius) men[soldier.Squad.Player]++;
+        }
+        for (var player = 0; player < 2; player++)
+            if (site.IsWatched[player]) site.KnownOwner[player] = site.Owner;
+
+        if (men[0] > 0 && men[1] > 0) return;
+        var present = men[0] > 0 ? 0 : men[1] > 0 ? 1 : -1;
+        if (present < 0 || present == site.Owner)
+        {
+            // Left alone, or with its owner back, a half taken site settles down again.
+            var fade = present < 0 ? Step / Rules.FadeSeconds : 2 * Step / Rules.CaptureSeconds;
+            site.Progress = MathF.Max(0, site.Progress - fade);
+            if (site.Progress == 0) site.Taker = -1;
+            return;
+        }
+
+        var rate = Step / Rules.CaptureSeconds * Math.Min(men[present], Rules.FullCaptureCrew) / Rules.FullCaptureCrew;
+        if (site.Taker != present)
+        {
+            site.Progress -= rate;
+            if (site.Progress <= 0) (site.Progress, site.Taker) = (0, present);
+            return;
+        }
+        site.Progress += rate;
+        if (site.Progress < 1) return;
+
+        site.Progress = 0;
+        _roadsAreDue = true;
+        if (site.Owner >= 0)
+        {
+            // First the old owner loses it. Whoever drove him out then goes on to take it.
+            Tell(site.Owner, News.SiteLost, site.Position);
+            site.KnownOwner[site.Owner] = -1;
+            (site.Owner, site.IsLinked) = (-1, false);
+            return;
+        }
+        // Taken as reachable until the roads are looked at, so that only a way that is really closed makes news.
+        (site.Owner, site.Taker, site.IsLinked) = (present, -1, true);
+        site.KnownOwner[present] = present;
+        Tell(present, News.SiteTaken, site.Position);
+        var squad = _world.Squads.FirstOrDefault(squad => squad.Player == present
+            && squad.Fit.Any(member => Vector2.Distance(member.Position, site.Position) <= site.Radius));
+        if (squad is not null) _world.Report(squad, $"{NameOf(site.Kind)} gesichert.");
+    }
+
+    /// <summary>
+    /// Works out which roads are closed to whom, and which sites and bases supply still reaches.
+    /// A road is closed where an enemy stands close to it, for a while after he left, and where it
+    /// runs through a site of the enemy.
+    /// </summary>
+    private void Supply()
+    {
+        _roadsAreDue = false;
+        var roads = Roads;
+        var count = roads.Points.Count;
+        var until = _world.Tick + World.Ticks(Rules.BlockSeconds);
+        foreach (var soldier in _world.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious) continue;
+            var closes = Sides[1 - soldier.Squad.Player].ClosedUntil;
+            roads.Near(soldier.Position, Rules.BlockRange, point => closes[point] = until);
+            foreach (var structure in Structures)
+                if (structure.Player != soldier.Squad.Player && structure.DistanceTo(soldier.Position) <= Rules.KnowRange)
+                    structure.IsKnownTo[soldier.Squad.Player] = true;
+        }
+
+        foreach (var side in Sides)
+        {
+            var closed = new bool[count];
+            for (var point = 0; point < count; point++) closed[point] = side.ClosedUntil[point] > _world.Tick;
+            foreach (var site in Sites)
+                if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
+
+            var use = new byte[count];
+            var wasLinked = side.IsBaseLinked;
+            side.IsBaseLinked = count == 0 || Trace(roads, side.Entry, side.BasePoint, closed, use);
+            if (wasLinked != side.IsBaseLinked) Tell(side.Player, side.IsBaseLinked ? News.RoadFree : News.RoadCut, side.Base.Centre);
+
+            foreach (var site in Sites)
+            {
+                if (site.Owner != side.Player) continue;
+                var isLinked = count == 0 || Trace(roads, side.BasePoint, site.Point, closed, use);
+                if (isLinked != site.IsLinked && _world.Tick > 0) Tell(side.Player, isLinked ? News.RoadFree : News.RoadCut, site.Position);
+                site.IsLinked = isLinked;
+            }
+            // The same picture stays the same object, so that nothing has to be sent again.
+            if (!use.AsSpan().SequenceEqual(side.Roads)) side.Roads = use;
+        }
+    }
+
+    /// <summary>
+    /// Marks the way between two points as in use when it is free. Otherwise marks where the
+    /// shortest way is closed, and says so.
+    /// </summary>
+    private static bool Trace(SupplyRoads roads, int from, int to, bool[] closed, byte[] use)
+    {
+        var ways = roads.WaysFrom(from, closed);
+        if (ways[to] >= 0)
+        {
+            for (var point = to; ; point = ways[point])
+            {
+                use[point] = 1;
+                if (point == from) return true;
+            }
+        }
+        ways = roads.WaysFrom(from);
+        if (ways[to] < 0) return false;
+        for (var point = to; ; point = ways[point])
+        {
+            if (closed[point]) use[point] = 2;
+            if (point == from) return false;
+        }
+    }
+
+    /// <summary>Buildings grow while engineers stand at them who are not being shot at.</summary>
+    private void Build()
+    {
+        Working.Clear();
+        foreach (var structure in Structures)
+        {
+            if (structure.IsDone) continue;
+            var crew = 0;
+            Squad? builders = null;
+            foreach (var squad in _world.Squads)
+            {
+                if (squad.Player != structure.Player || squad.Type != SquadType.Engineer || squad.IsUnderFire(5)) continue;
+                var workers = squad.Fit.Count(member =>
+                    member.Velocity.LengthSquared() < 0.25f && structure.DistanceTo(member.Position) <= Rules.WorkRange);
+                if (workers == 0) continue;
+                crew += workers;
+                builders = squad;
+                Working.Add(squad.Id);
+            }
+            if (builders is null) continue;
+
+            var seconds = Rules.Structures[structure.Kind].Seconds;
+            structure.Built = MathF.Min(1, structure.Built + Step / seconds * Math.Min(crew, Rules.FullCrew) / Rules.FullCrew);
+            Shape(structure);
+            if (!structure.IsDone) continue;
+            Tell(structure.Player, News.Built, structure.Centre);
+            _world.Report(builders, $"{NameOf(structure.Kind)} steht.");
+        }
+    }
+
+    /// <summary>
+    /// New squads come up the own road. They set out only while it is free and step out of the
+    /// building once there is room for them in the strength of the side.
+    /// </summary>
+    private void Train(Simulation simulation)
+    {
+        var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
+        foreach (var structure in Structures.ToArray())
+        {
+            if (!structure.IsDone || !structure.Orders.TryPeek(out var type)) continue;
+            var side = Sides[structure.Player];
+            if (side.IsBaseLinked) structure.Trained = MathF.Min(1, structure.Trained + Step / Rules.Squads[type].Seconds);
+            var size = Balance.Default.Squads[type].Size;
+            if (structure.Trained < 1 || side.Men + size > side.MenLimit) continue;
+
+            structure.Orders.Dequeue();
+            structure.Trained = 0;
+            var rally = structure.Outside(middle, RallyDistance);
+            simulation.AddSquad(side.Player, type, rally, Formations.Facing(middle - rally));
+            side.Men += size;
+            Tell(side.Player, News.SquadReady, rally);
+        }
+    }
+
+    private void Provide(Side side)
+    {
+        side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive);
+        var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
+        side.Inflow = (side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]);
+        side.MenLimit = Rules.StartMen + Rules.MenPerSite * linked.Count;
+        if (_world.Tick > 0) side.Supply += side.Inflow / 60 * Step;
+    }
+
+    private void Judge()
+    {
+        foreach (var side in Sides)
+        {
+            int attackers = 0, defenders = 0;
+            foreach (var soldier in _world.Soldiers)
+            {
+                if (!soldier.Condition.IsConscious || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
+                if (soldier.Squad.Player == side.Player) defenders++;
+                else attackers++;
+            }
+            if (attackers > 0 && defenders == 0)
+            {
+                if (side.FallSeconds == 0) Tell(side.Player, News.BaseAttacked, side.Base.Centre);
+                side.FallSeconds += Step;
+            }
+            else if (attackers == 0)
+            {
+                side.FallSeconds = MathF.Max(0, side.FallSeconds - Step);
+            }
+            if (side.FallSeconds >= Rules.BaseFallSeconds) End(1 - side.Player, Ending.BaseTaken);
+        }
+        if (Winner >= 0) return;
+
+        var lead = Count(0) - Count(1);
+        if (lead == 0) return;
+        var behind = Sides[lead > 0 ? 1 : 0];
+        behind.Support = MathF.Max(0, behind.Support - Math.Abs(lead) * Step / Rules.SupportSeconds);
+        if (behind.Support <= 0) End(1 - behind.Player, Ending.SupportLost);
+
+        int Count(int player) => Sites.Count(site => site.Owner == player && site.IsLinked);
+    }
+
+    private void End(int winner, Ending ending)
+    {
+        if (Winner >= 0) return;
+        (Winner, Ending) = (winner, ending);
+    }
+
+    private void Tell(int player, News news, Vector2 place) => _world.Events.Add(new NewsEvent(player, news, place));
+
+    private static string NameOf(SiteKind kind) => kind switch
+    {
+        SiteKind.Farm => "Hof",
+        SiteKind.Village => "Dorf",
+        _ => "Stadt",
+    };
+
+    private static string NameOf(StructureKind kind) => kind switch
+    {
+        StructureKind.Barracks => "Baracke",
+        StructureKind.Armoury => "Waffenkammer",
+        StructureKind.AidStation => "Sanitätsstelle",
+        _ => "Stützpunkt",
+    };
+}

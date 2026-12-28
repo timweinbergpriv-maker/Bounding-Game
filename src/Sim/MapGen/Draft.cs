@@ -3,7 +3,22 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>A place where people live, with the radius its houses keep to.</summary>
-internal sealed record Site(Vector2 Centre, float Radius, Settlement Kind);
+internal sealed record Site(Vector2 Centre, float Radius, PlaceKind Kind, PlaceSide Side);
+
+internal enum PlaceKind
+{
+    Farm,
+    Village,
+    Town,
+}
+
+/// <summary>Whether a place lies on the main road to the north or south border.</summary>
+internal enum PlaceSide
+{
+    Elsewhere,
+    North,
+    South,
+}
 
 /// <summary>A map in the making: what the steps of the generator pass on to each other.</summary>
 internal sealed class Draft
@@ -56,7 +71,7 @@ internal sealed class Draft
     /// <summary>Metres to the edge of the nearest road, 0 on it. Exact up to about 12 m.</summary>
     public ref float RoadDistance(int x, int z) => ref _roadDistance[z * Size + x];
 
-    /// <summary>Metres from the corner of a cell to the middle of the river or stream.</summary>
+    /// <summary>Metres from the corner of a cell to the middle of the nearest river or stream.</summary>
     public ref float WaterDistance(int x, int z) => ref _waterDistance[z * (Size + 1) + x];
 
     /// <summary>The same for places between the corners and outside of the map.</summary>

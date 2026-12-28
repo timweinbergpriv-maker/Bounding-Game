@@ -1,41 +1,90 @@
+using System;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Small map with the own men, the known enemies and what the camera shows.</summary>
-public partial class MiniMap(IGameSession session, CameraRig camera) : Control
+/// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
+public partial class MiniMap(IGameSession session, ArmyView army, Situation situation, BattleViews views) : Control
 {
-    private Texture2D _ground = null!;
+    private const float SignHeight = 8;
+
+    private Image _picture = null!;
+    private ImageTexture _ground = null!;
+    private WreckState[] _wrecks = [];
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        ClipContents = true;
         var map = session.Map;
-        var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
+        _picture = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
-                image.SetPixel(x, z, new Color(1, 1, 1, Brightness(map[x, z])));
-        _ground = ImageTexture.CreateFromImage(image);
+                _picture.SetPixel(x, z, new Color(1, 1, 1, Brightness(map[x, z])));
+        _ground = ImageTexture.CreateFromImage(_picture);
     }
 
-    public override void _Process(double delta) => QueueRedraw();
+    public override void _Process(double delta)
+    {
+        QueueRedraw();
+        if (session.Current.Wrecks.AsSpan().SequenceEqual(_wrecks)) return;
+        _wrecks = session.Current.Wrecks;
+        foreach (var wreck in _wrecks)
+        {
+            if (wreck.Kind == WreckKind.Cell)
+            {
+                // A hole in a wall does not change the picture of a house.
+                if (session.Map.Buildings.Any(house => house.Contains(wreck.X, wreck.Z))) continue;
+                Paint(wreck.X, wreck.Z, 1, 1);
+            }
+            else if (wreck.Damage >= 1 && session.Map.Buildings.Find(house => (house.X, house.Z) == (wreck.X, wreck.Z)) is { } ruin)
+            {
+                Paint(ruin.X, ruin.Z, ruin.Width, ruin.Depth);
+            }
+        }
+        _ground.Update(_picture);
+
+        void Paint(int x, int z, int width, int depth) =>
+            _picture.FillRect(new Rect2I(x, z, width, depth), new Color(1, 1, 1, Brightness(Terrain.Rubble)));
+    }
 
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
 
-        foreach (var suspicion in session.Current.Suspicions)
-            DrawArc(Place(suspicion.Position), 4, 0, Mathf.Tau, 16, new Color(MenuStyle.Alarm, 0.8f), 1.2f, true);
-        foreach (var man in session.Current.Soldiers.Where(man => man.Wound < Wound.Critical))
+        if (session.Current.Operation is { } operation)
         {
-            var place = Place(man.Position);
-            if (man.Player == session.Player) DrawCircle(place, 1.8f, MenuStyle.Light);
-            else DrawColoredPolygon([place + new Vector2(0, -4), place + new Vector2(4, 0), place + new Vector2(0, 4), place + new Vector2(-4, 0)], MenuStyle.Alarm);
+            foreach (var structure in operation.Structures)
+                DrawRect(new Rect2(Place(OperationText.Middle(structure)) - Vector2.One * 2.5f, Vector2.One * 5),
+                    structure.Player == session.Player ? MenuStyle.Light : TacticalSign.Enemy);
+            foreach (var site in operation.Sites)
+            {
+                var foot = Place(site.Position);
+                var cloth = site.Owner < 0 ? new Color(MenuStyle.FaintLight, 0.75f) : site.Owner == session.Player ? MenuStyle.Light : TacticalSign.Enemy;
+                DrawLine(foot, foot + Vector2.Up * 9, cloth, 1, true);
+                DrawColoredPolygon([foot + Vector2.Up * 9, foot + new Vector2(6, -6.5f), foot + Vector2.Up * 4], cloth);
+            }
         }
 
+        var signs = situation.Signs();
+        foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
+            DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
+        // Selected squads come last, so that they lie on top.
+        foreach (var sign in signs.OrderBy(sign => sign.SquadId is { } squad && army.Selected.Contains(squad)))
+        {
+            var isSelected = sign.SquadId is { } id && army.Selected.Contains(id);
+            (sign.Sign with { Size = SignSize.None, Strength = null }).Draw(this, Place(sign.Place.ToSim()), SignHeight, halo: isSelected ? MenuStyle.Light : null);
+        }
+
+        Vector2[] shown = [.. views.MapCorners().Select(corner => Place(new(corner.X, corner.Y)))];
+        if (shown.Length > 0)
+        {
+            DrawPolyline([.. shown, shown[0]], new Color(MenuStyle.Light, 0.8f), 1.2f, true);
+            return;
+        }
         var view = GetViewportRect().Size;
         Vector2[] corners = [Corner(0, 1), Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 1)];
         DrawPolyline(corners, new Color(MenuStyle.Light, 0.8f), 1.2f, true);
@@ -44,8 +93,8 @@ public partial class MiniMap(IGameSession session, CameraRig camera) : Control
         {
             // Close to the ground the upper corners show the sky: go down until there is land.
             for (; y < 1; y += 0.1f)
-                if (camera.GroundAt(new Vector2(x, y) * view) is { } ground) return Place(ground.ToSim());
-            return Place((camera.GroundAt(new Vector2(x, 1) * view) ?? Vector3.Zero).ToSim());
+                if (views.GroundAt(new Vector2(x, y) * view) is { } ground) return Place(ground.ToSim());
+            return Place((views.GroundAt(new Vector2(x, 1) * view) ?? Vector3.Zero).ToSim());
         }
     }
 

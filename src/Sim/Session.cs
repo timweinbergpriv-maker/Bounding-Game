@@ -43,14 +43,19 @@ public sealed class LocalSession : IGameSession
     /// <summary>Continues a saved match. Throws a <see cref="SaveException"/> when the file does not allow it.</summary>
     public static (LocalSession Session, SaveInfo Info) Load(Stream file)
     {
-        var (info, simulation, player, bots) = SavedMatch.Read(file);
-        return (new LocalSession(simulation, player, bots), info);
+        var (info, simulation, player, bots, script) = SavedMatch.Read(file);
+        return (new LocalSession(simulation, player, script, bots), info);
     }
 
     public static SaveInfo ReadInfo(Stream file) => SavedMatch.ReadInfo(file);
 
-    public LocalSession(Simulation simulation, int player, params IBot[] bots)
+    public LocalSession(Simulation simulation, int player, params IBot[] bots) : this(simulation, player, null, bots)
     {
+    }
+
+    public LocalSession(Simulation simulation, int player, ScenarioRun? script, params IBot[] bots)
+    {
+        Script = script;
         _simulation = simulation;
         _bots = bots;
         Player = player;
@@ -60,6 +65,10 @@ public sealed class LocalSession : IGameSession
     public event Action<Snapshot>? Ticked;
 
     public int Player { get; }
+
+    /// <summary>What leads the player through this match, if it is a scripted one.</summary>
+    public ScenarioRun? Script { get; }
+
     public GameMap Map => _simulation.Map;
     public Snapshot Previous { get; private set; }
     public Snapshot Current { get; private set; }
@@ -67,18 +76,23 @@ public sealed class LocalSession : IGameSession
 
     public IReadOnlyList<Command> Waiting => _simulation.WaitingOf(Player);
 
-    public void Send(Command command) => _simulation.Submit(Player, command);
+    public void Send(Command command)
+    {
+        _simulation.Submit(Player, command);
+        Script?.Hear(command);
+    }
 
     /// <summary>Writes the whole match, including commands that wait for the next step.</summary>
     public void Save(Stream file, string name, DateTime now, string view = "")
     {
         var own = Current.Soldiers.Where(soldier => soldier.Player == Player).ToList();
         var info = new SaveInfo(name, now, Current.Tick, own.Count(soldier => soldier.Wound < Wound.Critical), own.Count, view);
-        SavedMatch.Write(file, info, _simulation, Player, _bots);
+        SavedMatch.Write(file, info, _simulation, Player, _bots, Script);
     }
 
     public void Advance(double seconds)
     {
+        if (Script is { HoldsMatch: true }) return;
         // After a long hitch the match falls behind instead of freezing the picture.
         _elapsed = Math.Min(_elapsed + seconds, MaxStepsPerFrame * Simulation.TickSeconds);
         while (_elapsed >= Simulation.TickSeconds)

@@ -53,9 +53,10 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         soldier.WantedFacing = Formations.Facing(offset);
         var untilBurst = _nextBurst - world.Tick;
         var isUp = untilBurst <= World.Ticks(AimSeconds) || world.Tick - soldier.LastShotTick < World.Ticks(DuckSeconds)
-            // Calm, he stays up. Only behind something that hides him does he go down between
-            // bursts as soon as fire comes back.
+            // Calm, he stays up. Only in a prepared position does he go down between bursts as
+            // soon as fire comes back.
             || (soldier.Condition.Pressure == Pressure.Calm && !(soldier.Squad.IsUnderFire(DuckWhileSeconds)
+                && world.IsPosition(soldier.Position, offset)
                 && world.Cover.Protection(world.Map.CellOf(soldier.Position), offset, Stance.Prone) >= 60));
         if (isUp) soldier.RaiseTo(eyeHeight);
         else soldier.LowerTo(eyeHeight);

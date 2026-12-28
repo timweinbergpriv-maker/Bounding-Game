@@ -1,0 +1,132 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// Draws the signs of squads and enemies on the screen, each at its place. Where own signs would
+/// cover each other, one moves aside. Enemies who would cover each other share one sign.
+/// </summary>
+public sealed class SignStack
+{
+    private const float Gap = 3;
+
+    /// <summary>Letters grow with the sign, but stay readable.</summary>
+    private const float SmallestNote = 11;
+    private const float LargestNote = 14;
+
+    /// <summary>However small a sign is, the mouse finds it within so many pixels.</summary>
+    private const float ClickSize = 26;
+
+    /// <summary>In heights of a sign.</summary>
+    private const float LineFrom = 1.6f;
+
+    /// <summary>Where a squad's sign wants to be and where it is just now, seen from its usual place.</summary>
+    private readonly Dictionary<int, (Vector2 Wanted, Vector2 Now)> _shifts = [];
+    private readonly List<(int SquadId, Rect2 Area)> _own = [];
+    private readonly List<Rect2> _taken = [];
+
+    /// <summary>What the signs covered when they were last drawn, with the names beside them.</summary>
+    public IReadOnlyList<Rect2> Areas => _taken;
+
+    /// <summary>The own squad whose sign is at that place on the screen.</summary>
+    public int? SquadAt(Vector2 screen)
+    {
+        // The room to click is larger than the signs and may overlap, then the nearer one counts.
+        var hit = _own.Where(own => own.Area.HasPoint(screen)).OrderBy(own => own.Area.GetCenter().DistanceSquaredTo(screen)).ToList();
+        return hit.Count > 0 ? hit[0].SquadId : null;
+    }
+
+    /// <summary>On paper a sign lies on its place, on the battlefield it stands above it.</summary>
+    public void Draw(CanvasItem canvas, IEnumerable<(PlacedSign Sign, Vector2 Foot)> signs, IReadOnlyCollection<int> selected, float height,
+        bool isOnPaper, float seconds, bool hasAllNotes = true)
+    {
+        var noteSize = Mathf.RoundToInt(Mathf.Clamp(height * 0.7f, SmallestNote, LargestNote));
+        _own.Clear();
+        _taken.Clear();
+        // Places beside the camera lie so far outside that they could not even be drawn.
+        var picture = canvas.GetViewportRect().Grow(100);
+        var enemies = new List<Rect2>();
+        // Own signs come first and keep their place. Of enemies, those in view count more.
+        foreach (var (placed, foot) in signs.Where(item => picture.HasPoint(item.Foot)).OrderByDescending(item => item.Sign.Sign.IsOwn).ThenBy(item => item.Sign.SquadId ?? 0).ThenBy(item => item.Sign.Uncertainty))
+        {
+            var bounds = placed.Sign.Bounds(height);
+            // The name beside the sign shall stay readable too.
+            var room = bounds.Size + Vector2.Right * (placed.Name.Length > 0 ? 8 + MenuStyle.Bold.GetStringSize(placed.Name, fontSize: noteSize).X : 0);
+            var usual = isOnPaper ? foot : foot + Vector2.Up * bounds.End.Y;
+            if (!placed.Sign.IsOwn)
+            {
+                var area = new Rect2(usual + bounds.Position, room);
+                if (enemies.Exists(other => other.Intersects(area))) continue;
+                enemies.Add(area);
+            }
+            var known = placed.SquadId is { } squad && _shifts.TryGetValue(squad, out var last) ? last : ((Vector2 Wanted, Vector2 Now)?)null;
+            var wanted = FreePlace(new Rect2(usual + bounds.Position, room), _taken, known?.Wanted);
+            _taken.Add(new Rect2(usual + bounds.Position + wanted, room));
+
+            var shift = known is { } before ? before.Now.Lerp(wanted, 1 - Mathf.Exp(-10 * seconds)) : wanted;
+            if (placed.SquadId is { } moving) _shifts[moving] = (wanted, shift);
+            var middle = usual + shift;
+            var line = new Color(isOnPaper ? MenuStyle.Ink : MenuStyle.Light, 0.8f);
+            // Beside its place a sign speaks for itself; only from farther away a line leads there.
+            if (shift.Length() > height * LineFrom)
+            {
+                canvas.DrawLine(foot, middle, line, 1.2f, true);
+                canvas.DrawCircle(foot, 1.8f, line, true, -1, true);
+            }
+            var isSelected = placed.SquadId is { } id && selected.Contains(id);
+            placed.Sign.Draw(canvas, middle, height, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
+            if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2))));
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
+        }
+    }
+
+    /// <summary>The smallest shift at which the sign covers no other. The last one stays as long as it is about as good, so that signs do not jump.</summary>
+    private static Vector2 FreePlace(Rect2 area, List<Rect2> taken, Vector2? last)
+    {
+        const int reach = 5;
+        var step = new Vector2(area.Size.Y, area.Size.Y / 2) + Vector2.One * Gap;
+        var best = Vector2.Inf;
+        for (var y = -reach; y <= reach; y++)
+        {
+            for (var x = -reach; x <= reach; x++)
+            {
+                var shift = step * new Vector2(x, y);
+                if (shift.LengthSquared() < best.LengthSquared() && IsFree(shift)) best = shift;
+            }
+        }
+        if (last is { } before && before.Length() < best.Length() + area.Size.Y && before != Vector2.Zero && best != Vector2.Zero && IsFree(before)) return before;
+        return best.IsFinite() ? best : Vector2.Zero;
+
+        bool IsFree(Vector2 shift)
+        {
+            var moved = new Rect2(area.Position + shift, area.Size).Grow(Gap / 2);
+            return !taken.Exists(other => other.Intersects(moved));
+        }
+    }
+
+    /// <summary>The name and, below, trouble and what the squad is doing.</summary>
+    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, int size, bool isOnPaper, bool isWhole)
+    {
+        var place = corner + new Vector2(0, size * 0.8f);
+        Write(placed.Name, false);
+        if (!isWhole || placed.Note.Length == 0) return;
+        var isTrouble = placed.IsTrouble;
+        foreach (var line in placed.Note.Split('\n'))
+        {
+            Write(line, isTrouble);
+            isTrouble = false;
+        }
+
+        void Write(string text, bool isAlarm)
+        {
+            if (text.Length == 0) return;
+            var color = isOnPaper ? isAlarm ? MapTroops.Enemy : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
+            var edge = isOnPaper ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
+            canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: edge);
+            canvas.DrawString(MenuStyle.Bold, place, text, fontSize: size, modulate: color);
+            place += Vector2.Down * (size + 2);
+        }
+    }
+}

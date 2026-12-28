@@ -39,6 +39,7 @@ public partial class HouseModel(
     private static readonly Color Timber = new("6d5a45");
     private static readonly Color OldTimber = new("51443a");
     private static readonly Color Dark = new("2a2622");
+    private static readonly Color Boards = new("8d7c66");
     private static readonly Color Metal = new("6f7272");
     private static readonly Color Glass = new("35424a");
 
@@ -139,7 +140,8 @@ public partial class HouseModel(
         }
 
         // The floor stays when the house is opened, the ceiling and the gables go with the roof.
-        _lowWood.Paint = Dark;
+        // Boards where the rooms can be looked into, so that a man stands out against them.
+        _lowWood.Paint = layout is null ? Dark : Boards;
         _lowWood.Box(new Vector3(0, 0.02f, 0), new Vector3(length - 0.3f, 0.1f, span - 0.3f));
         (_walls, _wood) = (_topWalls, _topWood);
         AddGable(length / 2, 1);

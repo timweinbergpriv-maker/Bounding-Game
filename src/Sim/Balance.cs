@@ -52,7 +52,7 @@ public sealed record PerceptionValues(
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
 
 public sealed record SuppressionValues(
-    float Exponent, float BehindCover, float Alone, float NearLeader,
+    float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
     float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
 
 public sealed record MoraleValues(
@@ -60,6 +60,9 @@ public sealed record MoraleValues(
     float AlonePerSecond, float HelplessPerSecond, float HelplessAfterSeconds, float EnemyDown,
     float RecoveryPerSecond, float RecoveryAfterSeconds, float Rallied, float CapPerDead, float LowestCap,
     float Wavering, float Broken, float Hysteresis);
+
+/// <summary>Factors on what near shots do to a man, on his morale, on how soon he notices something and on his aim.</summary>
+public sealed record ExperienceValues(float Nerves, float Courage, float Attention, float Dispersion);
 
 public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
 
@@ -114,6 +117,24 @@ public sealed record DecisionValues(
     float CloseFightRange, float CloseFightBonus, float CloseFightPause, float FleeRange,
     Dictionary<ActionKind, float> Scores);
 
+/// <summary>What a building of a base costs, how long a full crew of engineers works on it, and its size in cells.</summary>
+public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height);
+
+/// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
+public sealed record RecruitValues(float Cost, float Seconds, StructureKind From);
+
+/// <summary>
+/// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
+/// a road is closed for a while after an enemy stood within the block range.
+/// </summary>
+public sealed record OperationValues(
+    float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
+    float BuildRadius, float WorkRange, int FullCrew, int QueueLength,
+    Dictionary<StructureKind, StructureValues> Structures, Dictionary<SquadType, RecruitValues> Squads,
+    Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
+    float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
+    float BlockRange, float BlockSeconds, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
     MovementValues Movement,
@@ -125,6 +146,7 @@ public sealed record Balance(
     TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,
+    Dictionary<Experience, ExperienceValues> Experience,
     StaminaValues Stamina,
     WoundValues Wounds,
     DecisionValues Decisions,
@@ -134,6 +156,7 @@ public sealed record Balance(
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,
+    OperationValues Operation,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();

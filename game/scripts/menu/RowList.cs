@@ -25,12 +25,7 @@ public partial class RowList : ScrollContainer
         _content.AddThemeConstantOverride("separation", 0);
         _frame.AddChild(_content);
         AddChild(_frame);
-
-        var bar = GetVScrollBar();
-        bar.AddThemeStyleboxOverride("scroll", new StyleBoxEmpty { ContentMarginLeft = 2, ContentMarginRight = 2 });
-        bar.AddThemeStyleboxOverride("scroll_focus", new StyleBoxEmpty());
-        foreach (var (state, alpha) in new[] { ("grabber", 0.35f), ("grabber_highlight", 0.6f), ("grabber_pressed", 0.8f) })
-            bar.AddThemeStyleboxOverride(state, new StyleBoxFlat { BgColor = new Color(MenuStyle.Ink, alpha) });
+        MenuStyle.MakePlain(GetVScrollBar(), MenuStyle.Ink);
         Resized += Arrange;
     }
 

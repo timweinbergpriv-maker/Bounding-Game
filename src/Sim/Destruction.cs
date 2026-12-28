@@ -82,10 +82,12 @@ internal sealed class Destruction(World world)
                 var middle = new Vector2(x + 0.5f, z + 0.5f);
                 var distance = Vector2.Distance(middle, place);
                 if (distance >= charge.Radius) continue;
+                var house = HouseNumber(x, z);
+                // The buildings of a base belong to the operation, which has no damage for them yet.
+                if (house < 0 && world.Map[x, z] == Terrain.Building) continue;
                 var share = 1 - distance / charge.Radius;
                 var force = charge.Power * share * share * (IsSheltered(centre, middle, distance) ? ShelteredShare : 1);
 
-                var house = HouseNumber(x, z);
                 if (house >= 0) strain[house] = strain.GetValueOrDefault(house) + force;
                 // A house that cannot be entered has no single walls to break.
                 if (house >= 0 && !world.Map.Buildings[house].IsEnterable) continue;

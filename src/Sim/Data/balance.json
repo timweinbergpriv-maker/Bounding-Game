@@ -47,7 +47,7 @@
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
-    "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
+    "exponent": 1.2, "behindCover": 0.6, "behindWalls": 0.25, "alone": 1.4, "nearLeader": 0.85,
     "decay": 2, "fastDecay": 8, "fastDecayAfterSeconds": 3,
     "dispersion": { "Calm": 1.0, "Pressed": 1.5, "Pinned": 3.0, "Paralysed": 3.0 }
   },
@@ -56,6 +56,12 @@
     "alonePerSecond": -0.5, "helplessPerSecond": -0.5, "helplessAfterSeconds": 20, "enemyDown": 5,
     "recoveryPerSecond": 0.5, "recoveryAfterSeconds": 10, "rallied": 10, "capPerDead": 5, "lowestCap": 35,
     "wavering": 50, "broken": 25, "hysteresis": 10
+  },
+  "experience": {
+    "New": { "nerves": 1.2, "courage": 0.85, "attention": 0.8, "dispersion": 1.1 },
+    "Settled": { "nerves": 1.0, "courage": 1.0, "attention": 1.0, "dispersion": 1.0 },
+    "Seasoned": { "nerves": 0.88, "courage": 1.1, "attention": 1.15, "dispersion": 0.98 },
+    "Veteran": { "nerves": 0.78, "courage": 1.2, "attention": 1.3, "dispersion": 0.95 }
   },
   "stamina": { "run": -5, "crawl": -1, "rest": 3, "tired": 30, "tiredDispersion": 1.5 },
   "wounds": {
@@ -106,6 +112,27 @@
     "certainContact": 12, "contactRange": 180, "breakAwayMorale": 40, "stalledSeconds": 45, "seenMetres": 25,
     "detourShare": { "Tight": 1.0, "Normal": 1.5, "Free": 2.5 },
     "deputySeconds": 5, "pinnedDeputySeconds": 15, "nextManSeconds": 20, "followingTeamGap": 15
+  },
+  "operation": {
+    "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
+    "startMen": 24, "menPerSite": 8,
+    "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
+    "structures": {
+      "Base": { "cost": 0, "seconds": 0, "width": 8, "depth": 6, "height": 3.0 },
+      "Barracks": { "cost": 150, "seconds": 40, "width": 10, "depth": 6, "height": 3.0 },
+      "Armoury": { "cost": 120, "seconds": 40, "width": 6, "depth": 6, "height": 3.0 },
+      "AidStation": { "cost": 100, "seconds": 30, "width": 7, "depth": 5, "height": 2.8 }
+    },
+    "squads": {
+      "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks" },
+      "MachineGun": { "cost": 100, "seconds": 30, "from": "Armoury" },
+      "Engineer": { "cost": 90, "seconds": 25, "from": "Base" },
+      "Medic": { "cost": 50, "seconds": 20, "from": "AidStation" }
+    },
+    "siteRadius": { "Farm": 30, "Village": 30, "Town": 40 }, "villageHouses": 4, "townHouses": 12, "houseRange": 45,
+    "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
+    "blockRange": 20, "blockSeconds": 20,
+    "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "terrain": {
     "Grass": { "passable": true, "pathCost": 10, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },

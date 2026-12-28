@@ -1,0 +1,177 @@
+using System.Numerics;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>Holes, trenches and sandbags: building them, what they are on the map, and what they are worth in a fight.</summary>
+public class FieldworksTests
+{
+    private const int Runs = 40;
+
+    private static void Run(Simulation simulation, float seconds, Action? afterEachStep = null)
+    {
+        for (var i = 0; i < seconds * Simulation.TicksPerSecond; i++)
+        {
+            simulation.Step();
+            afterEachStep?.Invoke();
+        }
+    }
+
+    private static List<(int X, int Z)> Dug(GameMap map)
+    {
+        var cells = new List<(int, int)>();
+        for (var z = 0; z < map.Depth; z++)
+            for (var x = 0; x < map.Width; x++)
+                if (map.DugAt(x, z) > 0) cells.Add((x, z));
+        return cells;
+    }
+
+    [Fact]
+    public void Told_to_dig_in_every_man_digs_a_hole_and_lies_lower_in_it()
+    {
+        var simulation = new Simulation(new GameMap(120, 60), 2);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(50, 30), new(50, 30)));
+
+        Run(simulation, 20);
+        Assert.Equal(Drill.Build, squad.Tactics.Drill);
+        Assert.Contains(simulation.TakeSnapshot(0).Works, work => work is { Kind: WorkKind.Foxhole, Progress: > 0 and < 1 });
+        Run(simulation, 100);
+
+        var holes = Dug(simulation.Map);
+        Assert.Equal(squad.Members.Count, holes.Count);
+        Assert.All(holes, hole => Assert.Equal(Balance.Default.Works.FoxholeDepth, simulation.Map.DugAt(hole.X, hole.Z)));
+        Assert.All(simulation.TakeSnapshot(0).Works, work => Assert.Equal(1, work.Progress));
+        // Everyone is in a hole of his own, and the picture of the match shows him that much lower.
+        Assert.Equal(squad.Members.Count, squad.Members.Select(man => simulation.Map.CellOf(man.Position)).Distinct().Count());
+        Assert.All(simulation.TakeSnapshot(0).Soldiers, man => Assert.Equal(-Balance.Default.Works.FoxholeDepth, man.Lift));
+        Assert.NotEqual(Drill.Build, squad.Tactics.Drill);
+    }
+
+    [Fact]
+    public void Pieces_of_trench_dug_one_after_the_other_join_into_one()
+    {
+        var simulation = new Simulation(new GameMap(120, 60), 2);
+        var squad = simulation.AddSquad(0, SquadType.Engineer, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 26), new(50, 32)));
+        Run(simulation, 150);
+        // The second piece starts at the end of the first and runs off at a right angle.
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 32), new(56, 32)));
+        Run(simulation, 150);
+
+        var trench = Dug(simulation.Map);
+        Assert.Equal(13, trench.Count);
+        Assert.All(trench, cell => Assert.Equal(Balance.Default.Works.TrenchDepth, simulation.Map.DugAt(cell.X, cell.Z)));
+        // From any piece every other one is reached without leaving the trench.
+        var reached = new HashSet<(int, int)> { trench[0] };
+        var open = new Queue<(int X, int Z)>([trench[0]]);
+        while (open.TryDequeue(out var cell))
+            foreach (var next in new[] { (cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1) })
+                if (trench.Contains(next) && reached.Add(next)) open.Enqueue(next);
+        Assert.Equal(trench.Count, reached.Count);
+        // The men stay in what they have dug.
+        Assert.All(squad.Members, man => Assert.True(simulation.Map.DugAt((int)man.Position.X, (int)man.Position.Y) > 0));
+    }
+
+    [Fact]
+    public void Sandbags_are_stacked_where_nobody_can_dig()
+    {
+        var map = new GameMap(120, 60);
+        map.Fill(0, 28, 120, 5, Terrain.Road);
+        var simulation = new Simulation(map, 2);
+        var squad = simulation.AddSquad(0, SquadType.Engineer, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(50, 28), new(50, 32)));
+        Run(simulation, 60);
+        Assert.Empty(Dug(map));
+
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Sandbags, new(50, 28), new(50, 32)));
+        Run(simulation, 90);
+        for (var z = 28; z <= 32; z++) Assert.Equal(Terrain.Sandbags, map[50, z]);
+        // Behind them a man who kneels is covered from the front and from nowhere else.
+        var world = squad.Members[0].World;
+        Assert.True(world.Cover.Protection(map.Index(49, 30), new Vector2(1, 0), Stance.Kneeling) >= 60);
+        Assert.Equal(0, world.Cover.Protection(map.Index(49, 30), new Vector2(-1, 0), Stance.Kneeling));
+    }
+
+    [Fact]
+    public void The_enemy_knows_of_earthworks_only_once_he_has_seen_them()
+    {
+        // A thick hedge stands between the diggers and two enemies who wait behind it.
+        var map = new GameMap(200, 60);
+        map.Fill(100, 0, 2, 60, Terrain.Hedge);
+        var simulation = new Simulation(map, 2);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(70, 30), 0);
+        var enemy = simulation.AddSquad(1, SquadType.Medic, new(125, 30), MathF.PI);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(80, 30), new(80, 30)));
+        Run(simulation, 120);
+        Assert.Equal(squad.Members.Count, simulation.TakeSnapshot(0).Works.Count(work => work.Progress == 1));
+        Assert.Empty(simulation.TakeSnapshot(1).Works);
+
+        // The holes stay when the squad leaves, and still nobody on the other side knows of them.
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(10, 30), MathF.PI, Formation.Line, Approach.Fast)));
+        Run(simulation, 40);
+        Assert.Empty(simulation.TakeSnapshot(1).Works);
+
+        simulation.Submit(1, new MoveCommand([enemy.Id], new Order(new(90, 30), MathF.PI, Formation.Line)));
+        Run(simulation, 60);
+        Assert.Contains(simulation.TakeSnapshot(1).Works, work => work is { X: 80, Kind: WorkKind.Foxhole, Progress: 1 });
+    }
+
+    [Fact]
+    public void Under_fire_nobody_goes_on_digging()
+    {
+        var simulation = new Simulation(new GameMap(160, 60), 4);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+        Run(simulation, 15);
+        Assert.Contains(squad.Members, man => man.Action is DigAction);
+
+        simulation.AddSquad(1, SquadType.MachineGun, new(110, 30), MathF.PI);
+        var digging = 0;
+        Run(simulation, 20);
+        Run(simulation, 20, () => digging += squad.Members.Count(man => man.Action is DigAction));
+        Assert.Equal(0, digging);
+        Assert.NotEqual(Drill.Build, squad.Tactics.Drill);
+    }
+
+    /// <summary>
+    /// A rifle squad that two squads attack across open ground. It has had two and a half minutes
+    /// before, to dig what it is told, or nothing.
+    /// </summary>
+    private static Simulation Position(uint seed, WorkKind? work)
+    {
+        var simulation = new Simulation(new GameMap(160, 60), seed);
+        var defenders = simulation.AddSquad(1, SquadType.Rifle, new(120, 30), MathF.PI);
+        if (work == WorkKind.Trench) simulation.Submit(1, new FortifyCommand([defenders.Id], WorkKind.Trench, new(120, 24), new(120, 36)));
+        if (work == WorkKind.Foxhole) simulation.Submit(1, new FortifyCommand([defenders.Id], WorkKind.Foxhole, new(120, 20), new(120, 40)));
+        Run(simulation, 150);
+        int[] attackers = [simulation.AddSquad(0, SquadType.Rifle, new(15, 16), 0).Id, simulation.AddSquad(0, SquadType.Rifle, new(15, 30), 0).Id];
+        simulation.Submit(0, new MoveCommand(attackers, new Order(new(120, 30), 0, Formation.Line, Approach.Careful)));
+        return simulation;
+    }
+
+    private static int Held(WorkKind? work)
+    {
+        var held = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            var simulation = Position((uint)seed + 1, work);
+            Run(simulation, 300);
+            var steady = simulation.Soldiers.Count(man => man.Squad.Player == 1 && man.Condition is { IsConscious: true, Spirit: not Spirit.Broken });
+            var enemiesClose = simulation.Soldiers.Count(man => man.Squad.Player == 0 && man.Condition.IsConscious && man.Position.X > 105);
+            if (steady >= 3 && enemiesClose == 0) Interlocked.Increment(ref held);
+        });
+        return held;
+    }
+
+    [Fact]
+    public void A_trench_turns_a_fight_that_is_lost_without_it()
+    {
+        int open = Held(null), trench = Held(WorkKind.Trench), holes = Held(WorkKind.Foxhole);
+        var result = $"Of {Runs} positions held: {open} in the open, {trench} in a trench, {holes} in holes.";
+        // Twice as many attackers win in the open. Dug in, the defenders mostly hold.
+        Assert.True(open < Runs / 2, result);
+        Assert.True(trench > Runs / 2 && trench >= open + Runs / 4, result);
+        Assert.True(holes > Runs / 2 && holes >= open + Runs / 4, result);
+    }
+}

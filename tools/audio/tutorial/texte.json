@@ -1,0 +1,247 @@
+[
+ {
+  "name": "tutorial_camera/welcome",
+  "shown": "Willkommen bei Bounding. Hier probierst du in kurzen Abschnitten alles aus, was du im Gefecht brauchst. Was du tun sollst, steht immer hier rechts. Lass dir Zeit, noch schießt niemand.",
+  "spoken": "Willkommen bei Bounding. Hier probierst du in kurzen Abschnitten alles aus, was du im Gefecht brauchst. Was du tun sollst, steht immer hier rechts. Lass dir Zeit, noch schießt niemand."
+ },
+ {
+  "name": "tutorial_camera/pan",
+  "shown": "Zuerst die Kamera. Mit {key:pan_forward}, {key:pan_left}, {key:pan_back} und {key:pan_right} fährst du über das Gelände. Schneller geht es oft mit der Maus: Mausrad drücken, festhalten und ziehen.",
+  "spoken": "Zuerst die Kamera. Mit den vier Tasten, die hier stehen, fährst du über das Gelände. Schneller geht es oft mit der Maus: Mausrad drücken, festhalten und ziehen."
+ },
+ {
+  "name": "tutorial_camera/turn",
+  "shown": "Mit {key:turn_left} und {key:turn_right} drehst du die Kamera um eine Vierteldrehung. Hältst du dabei Umschalt, dreht sie sich frei, solange du drückst.",
+  "spoken": "Mit den beiden Tasten hier drehst du die Kamera um eine Vierteldrehung. Hältst du dabei die Umschalttaste, dreht sie sich frei, solange du drückst."
+ },
+ {
+  "name": "tutorial_camera/zoom",
+  "shown": "Dreh am Mausrad, um näher heranzugehen oder weiter weg. Von Weitem hast du den Überblick, von Nahem siehst du, was jeder einzelne Mann macht.",
+  "spoken": "Dreh am Mausrad, um näher heranzugehen oder weiter weg. Von Weitem hast du den Überblick, von Nahem siehst du, was jeder einzelne Mann macht."
+ },
+ {
+  "name": "tutorial_camera/minimap",
+  "shown": "Unten links liegt eine kleine Karte. Sie zeigt deine Trupps in Blau und jeden Gegner, den sie entdeckt haben, in Rot. Der helle Rahmen zeigt, wohin du gerade schaust.",
+  "spoken": "Unten links liegt eine kleine Karte. Sie zeigt deine Trupps in Blau und jeden Gegner, den sie entdeckt haben, in Rot. Der helle Rahmen zeigt, wohin du gerade schaust."
+ },
+ {
+  "name": "tutorial_camera/farm",
+  "shown": "Im Osten steht ein Bauernhof. Er ist hier das Ziel für alles Weitere. Schau ihn dir an.",
+  "spoken": "Im Osten steht ein Bauernhof. Er ist hier das Ziel für alles Weitere. Schau ihn dir an."
+ },
+ {
+  "name": "tutorial_camera/chart",
+  "shown": "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf unten rechts macht dasselbe.",
+  "spoken": "Mit der Taste, die hier steht, wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf unten rechts macht dasselbe."
+ },
+ {
+  "name": "tutorial_camera/squads",
+  "shown": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.",
+  "spoken": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst."
+ },
+ {
+  "name": "tutorial_camera/won",
+  "shown": "Du findest dich jetzt überall zurecht. Als Nächstes bewegst du deine ersten Trupps.",
+  "spoken": "Du findest dich jetzt überall zurecht. Als Nächstes bewegst du deine ersten Trupps."
+ },
+ {
+  "name": "tutorial_movement/select",
+  "shown": "Über jedem Trupp steht ein blaues Zeichen mit seinem Rufnamen. Klick mit der linken Maustaste auf das von Alfa oder auf einen seiner Männer. Ein Klick auf Alfa oben links in der Liste geht genauso.",
+  "spoken": "Über jedem Trupp steht ein blaues Zeichen mit seinem Rufnamen. Klick mit der linken Maustaste auf das von Alfa oder auf einen seiner Männer. Ein Klick auf Alfa oben links in der Liste geht genauso."
+ },
+ {
+  "name": "tutorial_movement/select_key",
+  "shown": "Jeder Trupp hat auch eine Taste. Sie steht in der Liste vor seinem Namen.",
+  "spoken": "Jeder Trupp hat auch eine Taste. Sie steht in der Liste vor seinem Namen."
+ },
+ {
+  "name": "tutorial_movement/select_all",
+  "shown": "Für mehrere Trupps ziehst du mit gedrückter linker Maustaste einen Rahmen um sie. Oder du klickst sie nacheinander an und hältst dabei Umschalt.",
+  "spoken": "Für mehrere Trupps ziehst du mit gedrückter linker Maustaste einen Rahmen um sie. Oder du klickst sie nacheinander an und hältst dabei die Umschalttaste."
+ },
+ {
+  "name": "tutorial_movement/group",
+  "shown": "Was du oft zusammen brauchst, legst du auf eine Zahlentaste: Strg halten und die Zahl drücken. Danach holt die Zahl allein die Gruppe zurück.",
+  "spoken": "Was du oft zusammen brauchst, legst du auf eine Zahlentaste: Steuerung halten und die Zahl drücken. Danach holt die Zahl allein die Gruppe zurück."
+ },
+ {
+  "name": "tutorial_movement/move",
+  "shown": "Ein Rechtsklick ins Gelände schickt die ausgewählten Trupps dorthin. Eine gestrichelte Linie zeigt den Weg.",
+  "spoken": "Ein Rechtsklick ins Gelände schickt die ausgewählten Trupps dorthin. Eine gestrichelte Linie zeigt den Weg."
+ },
+ {
+  "name": "tutorial_movement/facing",
+  "shown": "Du kannst auch bestimmen, wohin ein Trupp am Ziel schaut: rechts klicken, festhalten und in die Richtung ziehen. Kleine Pfeile zeigen, wo sich jeder Mann hinstellt.",
+  "spoken": "Du kannst auch bestimmen, wohin ein Trupp am Ziel schaut: rechts klicken, festhalten und in die Richtung ziehen. Kleine Pfeile zeigen, wo sich jeder Mann hinstellt."
+ },
+ {
+  "name": "tutorial_movement/formation",
+  "shown": "Mit {key:next_formation} wechselst du die Formation: Keil, Linie oder Reihe. Welche gerade gilt, steht unten in der Mitte. Sie gilt ab dem nächsten Befehl.",
+  "spoken": "Mit der Taste hier wechselst du die Formation: Keil, Linie oder Reihe. Welche gerade gilt, steht unten in der Mitte. Sie gilt ab dem nächsten Befehl."
+ },
+ {
+  "name": "tutorial_movement/fast",
+  "shown": "Wenn es eilt, klick doppelt mit der rechten Maustaste. Dann rennt der Trupp. Das macht müde, und aus vollem Lauf trifft kaum jemand.",
+  "spoken": "Wenn es eilt, klick doppelt mit der rechten Maustaste. Dann rennt der Trupp. Das macht müde, und aus vollem Lauf trifft kaum jemand."
+ },
+ {
+  "name": "tutorial_movement/stop",
+  "shown": "Mit {key:stop} bleiben die ausgewählten Trupps sofort stehen.",
+  "spoken": "Mit einem Tastendruck bleiben die ausgewählten Trupps sofort stehen."
+ },
+ {
+  "name": "tutorial_movement/won",
+  "shown": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
+  "spoken": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle."
+ },
+ {
+  "name": "tutorial_order_card/open",
+  "shown": "Ein Rechtsklick genügt für die meisten Wege. Willst du es genauer haben, halt die rechte Maustaste am Ziel kurz gedrückt. Dann öffnet sich die Befehlskarte.",
+  "spoken": "Ein Rechtsklick genügt für die meisten Wege. Willst du es genauer haben, halt die rechte Maustaste am Ziel kurz gedrückt. Dann öffnet sich die Befehlskarte."
+ },
+ {
+  "name": "tutorial_order_card/approach",
+  "shown": "„Vorgehen“ legt fest, wie sich der Trupp auf dem Weg verhält. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Mit „Vorrücken“ unten auf der Karte geht es los.",
+  "spoken": "Vorgehen legt fest, wie sich der Trupp auf dem Weg verhält. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Mit Vorrücken unten auf der Karte geht es los."
+ },
+ {
+  "name": "tutorial_order_card/fire",
+  "shown": "Unter „Schießen“ steht, wann deine Leute feuern dürfen. Wer unentdeckt bleiben soll, schießt besser nur zurück oder gar nicht.",
+  "spoken": "Unter Schießen steht, wann deine Leute feuern dürfen. Wer unentdeckt bleiben soll, schießt besser nur zurück oder gar nicht."
+ },
+ {
+  "name": "tutorial_order_card/freedom",
+  "shown": "Mit „Eigenständigkeit“ bestimmst du, wie viel der Truppführer selbst entscheidet. Bei „Normal“ sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei „Gering“ tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter „Befehle“ ein.",
+  "spoken": "Mit Eigenständigkeit bestimmst du, wie viel der Truppführer selbst entscheidet. Bei Normal sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei Gering tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter Befehle ein."
+ },
+ {
+  "name": "tutorial_order_card/deeds",
+  "shown": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
+  "spoken": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
+ },
+ {
+  "name": "tutorial_order_card/smoke",
+  "shown": "Gleich steigt dort Rauch auf. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Leg ihn zwischen dich und den Gegner, bevor deine Leute über offenes Gelände müssen.",
+  "spoken": "Gleich steigt dort Rauch auf. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Leg ihn zwischen dich und den Gegner, bevor deine Leute über offenes Gelände müssen."
+ },
+ {
+  "name": "tutorial_order_card/won",
+  "shown": "Jetzt kennst du jeden Befehl. Als Nächstes planst du in Ruhe mit mehreren Trupps.",
+  "spoken": "Jetzt kennst du jeden Befehl. Als Nächstes planst du in Ruhe mit mehreren Trupps."
+ },
+ {
+  "name": "tutorial_planning/hold",
+  "shown": "Du musst nicht schnell klicken. Mit {key:pause} hältst du das Gefecht jederzeit an.",
+  "spoken": "Du musst nicht schnell klicken. Mit einem Tastendruck hältst du das Gefecht jederzeit an."
+ },
+ {
+  "name": "tutorial_planning/orders",
+  "shown": "In der Pause kannst du alles in Ruhe befehlen. Deine Trupps merken es sich und legen alle gleichzeitig los, sobald es weitergeht.",
+  "spoken": "In der Pause kannst du alles in Ruhe befehlen. Deine Trupps merken es sich und legen alle gleichzeitig los, sobald es weitergeht."
+ },
+ {
+  "name": "tutorial_planning/plans",
+  "shown": "Halt {key:show_plans} gedrückt, dann siehst du die Pläne aller deiner Trupps. Der Knopf unten rechts macht dasselbe.",
+  "spoken": "Halt die Taste gedrückt, die hier steht, dann siehst du die Pläne aller deiner Trupps. Der Knopf unten rechts macht dasselbe."
+ },
+ {
+  "name": "tutorial_planning/go_on",
+  "shown": "Der Plan steht. Drück noch einmal {key:pause}, dann geht es los.",
+  "spoken": "Der Plan steht. Drück die Taste noch einmal, dann geht es los."
+ },
+ {
+  "name": "tutorial_planning/save",
+  "shown": "Mit Esc öffnest du das Menü. Dort kannst du speichern und später genau hier weitermachen, auch mitten im Tutorial. Nach dem Laden ist das Gefecht erst einmal angehalten.",
+  "spoken": "Mit der Escape-Taste öffnest du das Menü. Dort kannst du speichern und später genau hier weitermachen, auch mitten im Tutorial. Nach dem Laden ist das Gefecht erst einmal angehalten."
+ },
+ {
+  "name": "tutorial_planning/won",
+  "shown": "Alles unter Kontrolle. Jetzt wird es ernst: Auf dem Hof wartet der erste Gegner.",
+  "spoken": "Alles unter Kontrolle. Jetzt wird es ernst: Auf dem Hof wartet der erste Gegner."
+ },
+ {
+  "name": "tutorial_contact/signs",
+  "shown": "Vor dem Hof hat sich ein kleiner Trupp des Gegners eingerichtet. Du siehst nur, was deine Leute sehen: Eine rote Raute steht für einen oder mehrere Gegner nah beieinander. Ist sie gestrichelt, werden sie dort nur vermutet. Steht ein Ausrufezeichen über einem von deinen Männern, liegt er unter Feuer fest.",
+  "spoken": "Vor dem Hof hat sich ein kleiner Trupp des Gegners eingerichtet. Du siehst nur, was deine Leute sehen: Eine rote Raute steht für einen oder mehrere Gegner nah beieinander. Ist sie gestrichelt, werden sie dort nur vermutet. Steht ein Ausrufezeichen über einem von deinen Männern, liegt er unter Feuer fest."
+ },
+ {
+  "name": "tutorial_contact/find",
+  "shown": "Charlie hat ein Maschinengewehr. Bring den Trupp nach vorn, von dort hat er freie Sicht auf den Hof.",
+  "spoken": "Charlie hat ein Maschinengewehr. Bring den Trupp nach vorn, von dort hat er freie Sicht auf den Hof."
+ },
+ {
+  "name": "tutorial_contact/suppress",
+  "shown": "Wer beschossen wird, nimmt den Kopf runter und trifft kaum noch. Dafür ist „Niederhalten“ da: Charlie schießt auf die Stelle, auch wenn dort gerade niemand zu sehen ist.",
+  "spoken": "Wer beschossen wird, nimmt den Kopf runter und trifft kaum noch. Dafür ist Niederhalten da: Charlie schießt auf die Stelle, auch wenn dort gerade niemand zu sehen ist."
+ },
+ {
+  "name": "tutorial_contact/smoke",
+  "shown": "Zwischen Alfa und dem Hof liegt offenes Feld. Leg Rauch davor, dann sieht der Gegner deine Leute nicht kommen.",
+  "spoken": "Zwischen Alfa und dem Hof liegt offenes Feld. Leg Rauch davor, dann sieht der Gegner deine Leute nicht kommen."
+ },
+ {
+  "name": "tutorial_contact/storm",
+  "shown": "Jetzt der Angriff. Beim „Stürmen“ läuft immer eine Hälfte des Trupps, die andere gibt ihr Deckung. Lass Charlie dabei weiter schießen.",
+  "spoken": "Jetzt der Angriff. Beim Stürmen läuft immer eine Hälfte des Trupps, die andere gibt ihr Deckung. Lass Charlie dabei weiter schießen."
+ },
+ {
+  "name": "tutorial_contact/won",
+  "shown": "Der Hof gehört dir. Einer hält den Gegner nieder, der andere greift an: So funktioniert fast jeder Angriff.",
+  "spoken": "Der Hof gehört dir. Einer hält den Gegner nieder, der andere greift an: So funktioniert fast jeder Angriff."
+ },
+ {
+  "name": "tutorial_wounded/radio",
+  "shown": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber.",
+  "spoken": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber."
+ },
+ {
+  "name": "tutorial_wounded/wounded",
+  "shown": "Ein Mann von Alfa ist vor der Hecke liegen geblieben. Das Kreuz über ihm heißt: schwer verwundet. Ohne Hilfe verblutet er in wenigen Minuten. Bravo sind Sanitäter, die helfen am schnellsten. Sind sie nah genug, kümmern sie sich von selbst um ihn.",
+  "spoken": "Ein Mann von Alfa ist vor der Hecke liegen geblieben. Das Kreuz über ihm heißt: schwer verwundet. Ohne Hilfe verblutet er in wenigen Minuten. Bravo sind Sanitäter, die helfen am schnellsten. Sind sie nah genug, kümmern sie sich von selbst um ihn."
+ },
+ {
+  "name": "tutorial_wounded/saved",
+  "shown": "Er wird es schaffen. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter.",
+  "spoken": "Er wird es schaffen. Mit Bergen auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter."
+ },
+ {
+  "name": "tutorial_wounded/bled",
+  "shown": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer.",
+  "spoken": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit Bergen auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer."
+ },
+ {
+  "name": "tutorial_wounded/retreat",
+  "shown": "Achtung, vom Hof her kommt ein starker Gegner. Alfa ist allein und kann das nicht gewinnen. Beim „Zurückziehen“ deckt eine Hälfte die andere, und der Trupp wirft Rauch, wenn er kann.",
+  "spoken": "Achtung, vom Hof her kommt ein starker Gegner. Alfa ist allein und kann das nicht gewinnen. Beim Zurückziehen deckt eine Hälfte die andere, und der Trupp wirft Rauch, wenn er kann."
+ },
+ {
+  "name": "tutorial_wounded/morale",
+  "shown": "Gut so. Unter Beschuss und nach Verlusten sinkt der Mut. Wird es zu viel, geraten Männer in Panik und fliehen, das zeigen zwei Ausrufezeichen. Mit etwas Ruhe außer Sicht fangen sie sich wieder. Rechtzeitig ausweichen ist also keine Niederlage.",
+  "spoken": "Gut so. Unter Beschuss und nach Verlusten sinkt der Mut. Wird es zu viel, geraten Männer in Panik und fliehen, das zeigen zwei Ausrufezeichen. Mit etwas Ruhe außer Sicht fangen sie sich wieder. Rechtzeitig ausweichen ist also keine Niederlage."
+ },
+ {
+  "name": "tutorial_wounded/won",
+  "shown": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht.",
+  "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht."
+ },
+ {
+  "name": "tutorial_battle/briefing",
+  "shown": "Jetzt zählt es. Auf dem Hof sitzen ein Schützentrupp und ein Maschinengewehr. Du hast drei Schützentrupps, ein MG und Sanitäter. Der Wald im Norden und die Hecke im Süden geben dir Sichtschutz. Halt das Gefecht mit {key:pause} an, wenn du planen willst. Solange du das hier liest, steht alles still.",
+  "spoken": "Jetzt zählt es. Auf dem Hof sitzen ein Schützentrupp und ein Maschinengewehr. Du hast drei Schützentrupps, ein MG und Sanitäter. Der Wald im Norden und die Hecke im Süden geben dir Sichtschutz. Halt das Gefecht an, wenn du planen willst. Solange du das hier liest, steht alles still."
+ },
+ {
+  "name": "tutorial_battle/battle",
+  "shown": "Nimm den Bauernhof ein. Wie, entscheidest du.",
+  "spoken": "Nimm den Bauernhof ein. Wie, entscheidest du."
+ },
+ {
+  "name": "tutorial_battle/won",
+  "shown": "Der Hof ist genommen, das Tutorial geschafft. Unter „Gefecht“ im Hauptmenü warten größere Karten.",
+  "spoken": "Der Hof ist genommen, das Tutorial geschafft. Unter Gefecht im Hauptmenü warten größere Karten."
+ },
+ {
+  "name": "lost",
+  "shown": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal.",
+  "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."
+ }
+]

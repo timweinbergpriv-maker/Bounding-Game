@@ -28,8 +28,9 @@ internal sealed class Combat(World world)
 
         var from = shooter.Eyes;
         var way = target - from;
-        // A rifle laid on a sill, a wall or the edge of a trench is as steady as one fired lying down.
-        var isRested = world.Cover.Protection(world.Map.CellOf(shooter.Position), new Vector2(way.X, way.Z), shooter.Stance) >= 60;
+        // A rifle laid on a sill, on sandbags or on the edge of a trench is as steady as one fired lying down.
+        var isRested = world.IsPosition(shooter.Position, new Vector2(way.X, way.Z))
+            && world.Cover.Protection(world.Map.CellOf(shooter.Position), new Vector2(way.X, way.Z), shooter.Stance) >= 60;
         var spread = weapon.Values.Dispersion / 1000 * way.Length() * extraDispersion
             * Postures.Dispersion[isRested ? Stance.Prone : shooter.Stance] * shooter.Condition.Dispersion;
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
@@ -139,7 +140,10 @@ internal sealed class Combat(World world)
 
             var amount = values.Suppression / (1 + MathF.Pow(distance / values.HalfDistance, rules.Exponent));
             var towardsShooter = shooter.Position - other.Position;
-            if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
+            // In a room, what strikes the wall outside is heard but hardly felt. A round that comes in through a window is.
+            var isBehindWalls = world.Map.TerrainAt(other.Position) == Terrain.Floor && world.Map.TerrainAt(new Vector2(to.X, to.Z)) != Terrain.Floor;
+            if (isBehindWalls) amount *= rules.BehindWalls;
+            else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
             var comrades = other.Squad.Members.Where(m => m != other && m.Condition.IsConscious);
             if (!comrades.Any(m => Vector2.Distance(m.Position, other.Position) < ComradeRange)) amount *= rules.Alone;
             var leader = other.Squad.Leader;

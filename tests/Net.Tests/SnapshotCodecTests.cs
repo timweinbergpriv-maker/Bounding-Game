@@ -28,6 +28,12 @@ public class SnapshotCodecTests
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
         Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1)],
         Wrecks: [new WreckState(84, 82, WreckKind.House, 0.6f), new WreckState(86, 89, WreckKind.Cell, 1)],
+        Missions:
+        [
+            new MissionState(2, MissionKind.HoldLine, [new Vector2(40.5f, 60), new Vector2(80, 62.25f), new Vector2(110, 90)], 0, 1.5f, "Linie steht",
+                [new MissionTask(1, MissionRole.Hold, new Vector2(50.25f, 61)), new MissionTask(7, MissionRole.Aid, new Vector2(70, 40.5f))]),
+            new MissionState(9, MissionKind.Attack, [new Vector2(150.75f, 33)], 12.5f, -2.25f, null, []),
+        ],
         Events:
         [
             new ShotEvent(3, WeaponType.MachineGun, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(-12.5f, -1.5f, 240), true),
@@ -38,7 +44,25 @@ public class SnapshotCodecTests
             new GrenadeEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
-        ]);
+            new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
+        ])
+    {
+        Operation = new OperationState(
+            Supply: 315, Inflow: 70, Men: 23, MenLimit: 40, Support: 87.5f, EnemySupport: 12, IsBaseLinked: true,
+            BaseFall: 0.2f, EnemyBaseFall: 0.6f,
+            Sites:
+            [
+                new SiteState(new Vector2(100.5f, 38), 30, SiteKind.Village, 1, 0, 0.2f, true),
+                new SiteState(new Vector2(60, 162.25f), 40, SiteKind.Town, -1, -1, 0, false),
+            ],
+            Structures:
+            [
+                new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, SquadType.Engineer, 0.6f, 2),
+                new StructureState(5, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0),
+            ],
+            Roads: [0, 1, 1, 2, 0],
+            Winner: 1, Ending: Ending.SupportLost),
+    };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
     {
@@ -66,6 +90,8 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Squads, actual.Squads);
         Assert.Equal(expected.Suspicions, actual.Suspicions);
         Assert.Equal(expected.Smoke, actual.Smoke);
+        Assert.Equal(expected.Missions, actual.Missions);
+        Assert.Equal(expected.Operation, actual.Operation);
     }
 
     [Fact]
@@ -85,12 +111,47 @@ public class SnapshotCodecTests
         Assert.Equal(original.Smoke, arrived.Smoke);
         Assert.Equal(original.Works, arrived.Works);
         Assert.Equal(original.Wrecks, arrived.Wrecks);
+        Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
+        AssertSame(original.Operation!, arrived.Operation!);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
         {
             Assert.Equal(expected with { Facing = 0 }, actual with { Facing = 0 });
             Assert.Equal(expected.Facing, actual.Facing, 0.0002f);
         }
+    }
+
+    private static void AssertSame(OperationState expected, OperationState actual)
+    {
+        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [] }, actual with { Sites = [], Structures = [], Roads = [] });
+        Assert.Equal(expected.Sites, actual.Sites);
+        Assert.Equal(expected.Structures, actual.Structures);
+        Assert.Equal(expected.Roads, actual.Roads);
+    }
+
+    [Fact]
+    public void An_operation_is_sent_whole_once_and_then_only_where_it_changed()
+    {
+        var first = Colourful();
+        var (wire, events, texts) = Wire(first);
+        var whole = Trip(wire, null, []).Size;
+
+        // Only the purse moved: sites, buildings and roads cost three flags.
+        var second = first with { Tick = first.Tick + 2, Events = [], Operation = first.Operation! with { Supply = 316 } };
+        var (next, _, _) = Wire(second, texts);
+        var (read, _, size) = Trip(next, wire, []);
+        AssertSame(second.Operation!, WireForm.ToSnapshot(read, [], texts).Operation!);
+        Assert.True(size < whole - 60, $"{size} of {whole} bytes.");
+
+        // A building that grows is sent again, the roads are not.
+        var grown = second.Operation!.Structures[1] with { Built = 0.6f, Height = 0.5f };
+        var third = second with { Tick = second.Tick + 2, Operation = second.Operation with { Structures = [second.Operation.Structures[0], grown] } };
+        var (last, _, _) = Wire(third, texts);
+        AssertSame(third.Operation!, WireForm.ToSnapshot(Trip(last, next, []).Wire, [], texts).Operation!);
+
+        // A plain battle has none, and says so in one byte.
+        var battle = first with { Operation = null };
+        Assert.Null(WireForm.ToSnapshot(Trip(Wire(battle, texts).Wire, null, []).Wire, [], texts).Operation);
     }
 
     [Fact]
@@ -173,7 +234,7 @@ public class SnapshotCodecTests
     public void An_enemy_out_of_sight_leaves_nothing_behind_in_the_bytes()
     {
         // The reporter leaves him out; here it is the bytes that must not remember him.
-        var seen = Colourful();
+        var seen = Colourful() with { Operation = null };
         var gone = seen with { Tick = seen.Tick + 1, Soldiers = [seen.Soldiers[0]], Squads = [seen.Squads[0]], Suspicions = [], Events = [] };
         var texts = new TextTable();
         var before = Wire(seen, texts).Wire;
@@ -181,20 +242,20 @@ public class SnapshotCodecTests
         var (read, _, size) = Trip(now, before, events);
         Assert.Equal([3], read.Soldiers.Select(soldier => soldier.Id));
         Assert.Equal([1], read.Squads.Select(squad => squad.Id));
-        Assert.True(size <= 12, $"Removing one soldier and one squad took {size} bytes.");
+        Assert.True(size <= 15, $"Removing one soldier and one squad took {size} bytes.");
     }
 
     [Fact]
-    public void Smoke_and_plans_cost_nothing_while_they_stay_as_they_are()
+    public void Smoke_plans_and_missions_cost_nothing_while_they_stay_as_they_are()
     {
-        var first = Colourful();
+        var first = Colourful() with { Operation = null };
         var texts = new TextTable();
         var before = Wire(first, texts).Wire;
         var (same, _, _) = Wire(first with { Tick = first.Tick + 1, Events = [] }, texts);
         var (read, _, size) = Trip(same, before, []);
         AssertSame(same, read);
         // The one suspicion is sent whole each time and takes most of this.
-        Assert.True(size <= 17, $"A snapshot without news took {size} bytes.");
+        Assert.True(size <= 20, $"A snapshot without news took {size} bytes.");
 
         // One more point on a route and one cloud less both arrive.
         var plan = first.Squads[0].Plan!;
@@ -203,6 +264,12 @@ public class SnapshotCodecTests
         var arrived = WireForm.ToSnapshot(Trip(changed, before, []).Wire, [], texts);
         Table.AssertSameSquads([squad, first.Squads[1]], arrived.Squads);
         Assert.Equal([first.Smoke[1]], arrived.Smoke);
+
+        // A mission that turns, one that goes and one that is new all arrive as well.
+        var turned = first.Missions[0] with { Status = "Im Gefecht", Tasks = [first.Missions[0].Tasks[1]] };
+        var added = new MissionState(5, MissionKind.SecureArea, [new Vector2(20, 30)], 25, 0.5f, "Auf dem Weg in den Bereich", []);
+        var (moved, _, _) = Wire(first with { Tick = first.Tick + 3, Missions = [turned, added], Events = [] }, texts);
+        Table.AssertSameMissions([turned, added], WireForm.ToSnapshot(Trip(moved, before, []).Wire, [], texts).Missions);
     }
 
     [Fact]
@@ -283,7 +350,14 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Events");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation");
+        AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
+        AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
+        AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending");
+        AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
+        AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan");
@@ -334,11 +408,17 @@ public class SnapshotCodecTests
     [InlineData(typeof(Drill))]
     [InlineData(typeof(ActionKind))]
     [InlineData(typeof(ContactKind))]
+    [InlineData(typeof(MissionKind))]
+    [InlineData(typeof(MissionRole))]
     [InlineData(typeof(Deed))]
     [InlineData(typeof(Approach))]
     [InlineData(typeof(WorkKind))]
     [InlineData(typeof(WreckKind))]
     [InlineData(typeof(Explosive))]
+    [InlineData(typeof(SiteKind))]
+    [InlineData(typeof(StructureKind))]
+    [InlineData(typeof(Ending))]
+    [InlineData(typeof(News))]
     public void Enums_count_up_from_zero_without_gaps(Type type)
     {
         // The wire form checks received values against the number of names.

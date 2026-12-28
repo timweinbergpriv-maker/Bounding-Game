@@ -52,6 +52,21 @@ public static class Controls
     public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die nächsten Befehle zwischen Keil, Linie und Reihe.", Key.F);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
+    public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
+
+    public static readonly Shortcut MissionLine = new("mission_line", "Auftrag: Linie halten",
+        "Zeichne eine Linie auf das Gelände. Die freien Trupps in der Nähe verteilen sich von selbst an ihr entlang und halten sie.", Key.L);
+    public static readonly Shortcut MissionArea = new("mission_area", "Auftrag: Bereich sichern",
+        "Klicke auf die Mitte eines Bereichs. Die freien Trupps in der Nähe gehen hinein und sichern ihn nach allen Seiten.", Key.B);
+    public static readonly Shortcut MissionAttack = new("mission_attack", "Auftrag: Ziel angreifen",
+        "Klicke auf ein Ziel. Die freien Trupps in der Nähe greifen es an: ein Teil gibt Feuerschutz, die anderen gehen vor.", Key.G);
+
+    public static readonly Shortcut Recruit = new("recruit", "Trupps anfordern",
+        "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
+    public static readonly Shortcut Build = new("build", "Gebäude bauen",
+        "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
+
     public static readonly Shortcut TrialShell = new("trial_shell", "Testeinschlag",
         "Lässt eine schwere Granate dort einschlagen, wo die Maus ist. Nur zum Ausprobieren und nur im Einzelspiel.", Key.K);
 
@@ -60,6 +75,11 @@ public static class Controls
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
     public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp bringt seine Verwundeten in Deckung.", Key.Key4);
     public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
+
+    public static readonly Shortcut Grenade = Deed("grenade", "Handgranate", "Ein Soldat des Trupps wirft eine Handgranate auf diese Stelle. Das geht nur aus der Nähe, etwa 25 Meter weit.", Key.Key6);
+    public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
+    public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
+    public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
 
     public static readonly Shortcut PanForward = Camera("pan_forward", "Nach vorn", Key.W);
     public static readonly Shortcut PanBack = Camera("pan_back", "Zurück", Key.S);
@@ -78,14 +98,19 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, ShowPlans]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
+        ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
+        ("Operation", [Recruit, Build, TurnBuilding]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, DigHoles, DigTrench, StackSandbags]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
         ("Ausprobieren", [TrialShell]),
     ];
 
     private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
+
+    /// <summary>The shortcut with that name in the settings file, for texts that mention its key.</summary>
+    public static Shortcut? Find(string id) => All.FirstOrDefault(shortcut => shortcut.Id == id);
 
     /// <summary>Whether a key is free to be chosen. The others have a fixed meaning in menus, for the camera or together with other keys.</summary>
     public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter

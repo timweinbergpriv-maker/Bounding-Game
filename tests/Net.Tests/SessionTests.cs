@@ -131,6 +131,33 @@ public class SessionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_mission_of_the_client_is_taken_on_by_his_squads_and_only_he_sees_it()
+    {
+        using var table = new Table();
+        var client = table.Join();
+        table.Run(1);
+
+        client.Send(new SetMissionCommand([], 3, MissionKind.SecureArea, [new Vector2(170, 100)], 20));
+        table.Run(3);
+
+        var mission = Assert.Single(client.Current.Missions);
+        Assert.Equal((3, MissionKind.SecureArea, 20f), (mission.Id, mission.Kind, mission.Radius));
+        Assert.Equal(new Vector2(170, 100), Assert.Single(mission.Points));
+        Assert.NotEmpty(mission.Tasks);
+        Assert.NotNull(mission.Status);
+        Assert.All(mission.Tasks, task => Assert.Contains(task.SquadId, table.SquadsOf(1)));
+        Assert.Empty(table.Host.Current.Missions);
+
+        // He changes it and takes it back again.
+        client.Send(new SetMissionCommand([], 3, MissionKind.SecureArea, [new Vector2(160, 90)], 30));
+        table.Run(1);
+        Assert.Equal(new Vector2(160, 90), Assert.Single(client.Current.Missions).Points[0]);
+        client.Send(new RemoveMissionCommand(3));
+        table.Run(1);
+        Assert.Empty(client.Current.Missions);
+    }
+
+    [Fact]
     public void Over_a_bad_line_nothing_is_lost_and_the_picture_runs_evenly()
     {
         // 150 ms there and back, packets up to 30 ms late, one in twenty lost, and packets so

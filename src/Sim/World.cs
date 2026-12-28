@@ -19,6 +19,7 @@ internal sealed class World
         Works = new Works(this);
         Destruction = new Destruction(this);
         Exposure = new Exposure(map);
+        Missions = new Missions(this);
     }
 
     public GameMap Map { get; }
@@ -35,6 +36,11 @@ internal sealed class World
     public Destruction Destruction { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
+    public Missions Missions { get; }
+
+    /// <summary>The rules of an operation, or null in a plain battle.</summary>
+    public Operation? Operation { get; set; }
+
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
 
@@ -51,16 +57,34 @@ internal sealed class World
     private int _urgentTick = -1;
     private int _urgentTurns;
 
-    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between.</summary>
+    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between and the fog.</summary>
     public float Visibility(Vector3 from, Vector3 to)
     {
         var visibility = Trace.Visibility(Map, from, to);
-        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to);
+        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to));
     }
+
+    /// <summary>What fog leaves of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
+    private float Haze(float distance) => float.IsPositiveInfinity(Map.Sight) ? 1 : MathF.Exp(-3 * distance / Map.Sight);
 
     /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
     public bool IsSheltered(Vector2 place) =>
         Map.HouseAt(place) is not null || Map.DugAt((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y)) >= 0.5f;
+
+    /// <summary>
+    /// True for a prepared position towards that side: a window, a hole or trench, or sandbags
+    /// right in front. There a man rests his rifle and ducks between his shots.
+    /// </summary>
+    public bool IsPosition(Vector2 place, Vector2 towards)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        if (!Map.Contains(x, z)) return false;
+        if (Map.IsPost(x, z) || Map.DugAt(x, z) > 0) return true;
+        if (towards.LengthSquared() < 0.0001f) return false;
+        var step = Vector2.Normalize(towards);
+        int stepX = MathF.Abs(step.X) > 0.38f ? MathF.Sign(step.X) : 0, stepZ = MathF.Abs(step.Y) > 0.38f ? MathF.Sign(step.Y) : 0;
+        return Map.Contains(x + stepX, z + stepZ) && Map[x + stepX, z + stepZ] == Terrain.Sandbags;
+    }
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)

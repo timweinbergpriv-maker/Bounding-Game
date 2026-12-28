@@ -47,6 +47,17 @@ public sealed record SquadPlan(Vector2[] Way, Deed? Deed, Vector2? Aim, Vector2?
 /// <summary>The plan is null for enemies.</summary>
 public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan);
 
+/// <summary>What one squad is to do for a mission, and where.</summary>
+public readonly record struct MissionTask(int SquadId, MissionRole Role, Vector2 Place);
+
+/// <summary>
+/// A mission of the player as he marked it, with how it is going and which squads have taken
+/// it on. Points is the course of a line or the one place of an area or objective, in the order
+/// they were set. Facing points to the front.
+/// </summary>
+public readonly record struct MissionState(
+    int Id, MissionKind Kind, Vector2[] Points, float Radius, float Facing, string? Status, MissionTask[] Tasks);
+
 /// <summary>An enemy who is not in view, where the own soldiers last suspected him.</summary>
 public readonly record struct Suspicion(ContactKind Kind, Vector2 Position, float Uncertainty);
 
@@ -57,4 +68,9 @@ public readonly record struct SmokeState(Vector3 Centre, float Radius, float Str
 /// enemies that one of them sees. The view knows nothing else.
 /// </summary>
 public sealed record Snapshot(
-    int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, WorkState[] Works, WreckState[] Wrecks, SimEvent[] Events);
+    int Tick, SoldierState[] Soldiers, SquadState[] Squads, Suspicion[] Suspicions, SmokeState[] Smoke, WorkState[] Works,
+    WreckState[] Wrecks, MissionState[] Missions, SimEvent[] Events)
+{
+    /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
+    public OperationState? Operation { get; init; }
+}

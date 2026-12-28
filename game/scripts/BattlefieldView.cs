@@ -6,7 +6,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Builds the 3D battlefield from the map: ground, houses, walls, plants and light.</summary>
-public partial class BattlefieldView(GameMap map) : Node3D
+/// <param name="hasFlags">Puts a plain flag on every place worth holding. An operation shows by its own flags whose they are.</param>
+public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 {
     /// <summary>Plants are drawn in squares of this size. On large maps they are larger, or there would be too many of them.</summary>
     private float PlantTile => map.Width <= 400 ? 20 : 32;
@@ -30,7 +31,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldLight());
+        AddChild(new WorldLight(map.Sight));
         AddChild(GroundModel.Create(map));
         for (var i = 0; i < map.Buildings.Count; i++) AddBuilding(map.Buildings[i], i);
         AddChild(_walls);
@@ -42,7 +43,13 @@ public partial class BattlefieldView(GameMap map) : Node3D
         AddChild(new Undergrowth(map));
         if (WaterModel.Create(map) is { } water) AddChild(water);
         foreach (var bridge in map.Bridges) AddChild(BridgeModel.Create(map, bridge));
-        foreach (var point in map.CapturePoints) AddFlag(map.ToWorld(point));
+        if (!hasFlags) return;
+        foreach (var point in map.CapturePoints)
+        {
+            var flag = FlagModel.Create(FlagModel.PlainCloth);
+            flag.Position = map.ToWorld(point);
+            AddChild(flag);
+        }
     }
 
     private void AddBuilding(Building building, int number)
@@ -55,8 +62,8 @@ public partial class BattlefieldView(GameMap map) : Node3D
             : middle.X < map.Width / 2f ? Mathf.Pi / 2 : -Mathf.Pi / 2;
         var turn = new Basis(Vector3.Up, yaw);
         // A house that can be entered stands on level ground, and its floor lies where the men stand.
-        var hasRooms = building.Openings.Length > 0;
-        middle.Y = hasRooms ? Ground(middle) - 0.08f : Ground(middle + turn * new Vector3(0, 0, SpanOf(building) / 2 + 0.5f)) + 0.05f;
+        var hasRooms = building.IsEnterable;
+        middle.Y = hasRooms ? Ground(middle) - 0.03f : Ground(middle + turn * new Vector3(0, 0, SpanOf(building) / 2 + 0.5f)) + 0.05f;
         var place = new Transform3D(turn, middle);
         var house = new House(building, number, place, hasRooms ? LayoutOf(building, place) : null);
         _houses.Add(house);
@@ -243,28 +250,6 @@ public partial class BattlefieldView(GameMap map) : Node3D
             for (var dx = -4; dx <= 4; dx++)
                 if (Is(x + dx, z + dz, Terrain.Road) || Is(x + dx, z + dz, Terrain.Water) || Is(x + dx, z + dz, Terrain.Shallows)) return true;
         return false;
-    }
-
-    private void AddFlag(Vector3 position)
-    {
-        var sketch = new MeshSketch { Paint = new Color("8c8374"), Place = new Transform3D(Basis.Identity, position) };
-        sketch.Rod(Vector3.Down * 0.3f, Vector3.Up * 7, 0.05f);
-        sketch.Paint = new Color("ddd6c4");
-        // The cloth hangs in soft folds. It is seen from both sides.
-        const int folds = 10;
-        for (var i = 0; i < folds; i++)
-        {
-            Vector3 a = Cloth(i, 0), b = Cloth(i + 1, 0), c = Cloth(i + 1, 1), d = Cloth(i, 1);
-            sketch.Quad(a, b, c, d);
-            sketch.Quad(b, a, d, c);
-        }
-        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.15f, 0.8f)) });
-
-        static Vector3 Cloth(int fold, float down)
-        {
-            var share = (float)fold / folds;
-            return new Vector3(0.05f + share * 1.7f, 6.9f - share * share * 0.35f - down * 1.1f, 0.13f * share * Mathf.Sin(share * 9 + down * 0.7f));
-        }
     }
 
     private float Ground(Vector3 place) => GroundModel.Height(map, place.X, place.Z);

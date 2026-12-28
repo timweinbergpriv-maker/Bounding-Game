@@ -1,0 +1,140 @@
+using System.Numerics;
+using System.Text.Json;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>The computer player of an operation: it has to build up, take sites and come for the base by itself.</summary>
+public class OperationBotTests
+{
+    private const string Generated = "gen3-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
+    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+
+    private static Simulation Operation(string code, uint seed)
+    {
+        var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
+        var simulation = new Simulation(map, seed);
+        simulation.BeginOperation();
+        return simulation;
+    }
+
+    /// <summary>Lets the bots play the given players for so many seconds, or until the operation is over.</summary>
+    private static void Play(Simulation simulation, float seconds, params int[] players)
+    {
+        IBot[] bots = [.. players.Select(player => new OperationBot(player, simulation.Map))];
+        Play(simulation, seconds, bots);
+    }
+
+    private static void Play(Simulation simulation, float seconds, IBot[] bots)
+    {
+        for (var i = 0; i < seconds * Simulation.TicksPerSecond && StateOf(simulation, 0).Winner < 0; i++)
+        {
+            foreach (var bot in bots)
+                foreach (var command in bot.Think(simulation.TakeSnapshot(bot.Player))) simulation.Submit(bot.Player, command);
+            simulation.Step();
+        }
+    }
+
+    private static OperationState StateOf(Simulation simulation, int player) => simulation.TakeSnapshot(player).Operation!;
+
+    private static int Squads(Simulation simulation, int player, params SquadType[] types) =>
+        simulation.Squads.Count(squad => squad.Player == player && types.Contains(squad.Type) && squad.Members.Any(member => member.Condition.IsConscious));
+
+    [Theory]
+    [InlineData("village", 1)]
+    [InlineData("village", 4)]
+    [InlineData(Generated, 2)]
+    public void It_builds_a_barracks_sends_for_riflemen_and_takes_a_site(string code, uint seed)
+    {
+        var simulation = Operation(code, seed);
+        Play(simulation, 240, 1);
+
+        var state = StateOf(simulation, 1);
+        Assert.Contains(state.Structures, structure => structure is { Player: 1, Kind: StructureKind.Barracks, Built: 1 });
+        Assert.True(Squads(simulation, 1, SquadType.Rifle) >= 2, "No second squad of riflemen.");
+        Assert.Contains(state.Sites, site => site.Owner == 1);
+        Assert.True(state.Inflow > Balance.Default.Operation.BaseInflow, "The site brings no supply.");
+    }
+
+    [Fact]
+    public void It_goes_on_to_armoury_aid_station_and_machine_guns()
+    {
+        var simulation = Operation(Generated, 1);
+        Play(simulation, 450, 1);
+
+        var built = StateOf(simulation, 1).Structures.Where(structure => structure is { Player: 1, Built: 1 }).Select(structure => structure.Kind).ToList();
+        Assert.Contains(StructureKind.Armoury, built);
+        Assert.Contains(StructureKind.AidStation, built);
+        Assert.True(Squads(simulation, 1, SquadType.MachineGun) >= 1, "No machine gun.");
+        Assert.True(StateOf(simulation, 1).Men <= StateOf(simulation, 1).MenLimit, "More men than the sites allow.");
+    }
+
+    [Fact]
+    public void Against_nobody_it_wins_the_operation()
+    {
+        var simulation = Operation("village", 1);
+        // The other side stands at its base and does nothing.
+        foreach (var squad in simulation.Squads.Where(squad => squad.Player == 0))
+            simulation.Submit(0, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight)));
+        Play(simulation, 1200, 1);
+
+        Assert.Equal(1, StateOf(simulation, 0).Winner);
+    }
+
+    // In the village the houses can be entered since stage 4, and the fight for it runs differently. With seed 3 one
+    // side's engineers lie under fire at their base for five minutes; with 23 of the first 24 seeds both sides build up.
+    [Theory]
+    [InlineData("village", 4)]
+    [InlineData(Generated, 5)]
+    public void Two_of_them_both_build_up_and_fight_over_the_sites(string code, uint seed)
+    {
+        var simulation = Operation(code, seed);
+        Play(simulation, 360, 0, 1);
+
+        for (var player = 0; player < 2; player++)
+        {
+            var state = StateOf(simulation, player);
+            if (state.Winner >= 0) continue;
+            Assert.Contains(state.Structures, structure => structure.Player == player && structure is { Kind: StructureKind.Barracks, Built: 1 });
+        }
+        Assert.Contains(StateOf(simulation, 0).Sites.Concat(StateOf(simulation, 1).Sites), site => site.Owner >= 0);
+    }
+
+    [Fact]
+    public void The_same_start_gives_the_same_operation()
+    {
+        Simulation first = Operation("village", 7), second = Operation("village", 7);
+        Play(first, 150, 0, 1);
+        Play(second, 150, 0, 1);
+
+        Assert.Equal(first.StateHash(), second.StateHash());
+    }
+
+    [Fact]
+    public void A_saved_operation_against_it_goes_on_the_same_way()
+    {
+        var simulation = Operation("village", 6);
+        var original = new LocalSession(simulation, 0, new OperationBot(1, simulation.Map));
+        Advance(original, 70);
+
+        using var file = new MemoryStream();
+        original.Save(file, "Operation", new DateTime(2026, 12, 28, 16, 0, 0));
+        file.Position = 0;
+        var loaded = LocalSession.Load(file).Session;
+
+        for (var second = 0; second < 120; second++)
+        {
+            Advance(original, 1);
+            Advance(loaded, 1);
+            Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Different {second + 1} s after loading.");
+        }
+
+        static void Advance(LocalSession session, float seconds)
+        {
+            for (var i = 0; i < seconds * Simulation.TicksPerSecond; i++) session.Advance(Simulation.TickSeconds);
+        }
+
+        static string Describe(Snapshot snapshot) =>
+            JsonSerializer.Serialize(snapshot with { Events = [] }, Json) + JsonSerializer.Serialize(snapshot.Events.Cast<object>(), Json);
+    }
+}

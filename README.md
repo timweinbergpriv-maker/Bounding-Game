@@ -1,7 +1,7 @@
 # Bounding
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
-Stand: Etappe 3, selbstständige Trupps. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
+Stand: Etappe 4, Häuser und Stellungen. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
 niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
 
 Jeder Trupp hat einen Führer, der mit dem auskommt, was sein Trupp weiß: Er lässt sprungweise
@@ -17,6 +17,17 @@ anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt so
 „Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
 Freiraum „Eng“ läuft er weiter.
 
+Häuser lassen sich betreten: Ein Trupp, der in ein Haus geschickt wird, geht durch die Tür hinein,
+besetzt die Fenster zur Feindseite und hält dort deutlich länger als auf freiem Feld. Sitzt der Gegner
+im Haus, wirft der Trupp erst eine Handgranate durch Tür oder Fenster und säubert dann Raum für Raum.
+Handgranaten fliegen auch auf Befehl; wer eine neben sich landen sieht, springt weg oder wirft sich hin.
+
+Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
+Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
+Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
+niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen. Der Gegner kennt
+eine Stellung erst, wenn einer seiner Männer sie gesehen hat.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
@@ -28,6 +39,23 @@ trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht d
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+## Tutorial
+
+„Tutorial“ im Hauptmenü erklärt das Spiel in acht kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
+
+Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
+mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht über `Stage.cs`. Dabei gilt:
+
+- Die Kennungen von Abschnitten und Schritten bleiben für immer gleich, Spielstände und Sprachaufnahmen hängen daran.
+- Tasten stehen nie fest im Text, sondern als `{key:pause}` mit der Kennung aus `Controls.cs`.
+- `TutorialTests.cs` spielt jeden Abschnitt durch. Neue Schritte brauchen dort eine Zeile, die tut, was der Text verlangt.
+- Liegt eine Aufnahme unter `game/audio/guide/de/<Abschnitt>/<Schritt>.ogg`, wird sie zum Text abgespielt, am Ende
+  `won.ogg` oder `lost.ogg`. Fehlt sie, steht der Text nur da. Was gesprochen wird, steht in `tools/audio/tutorial/texte.json`;
+  `tools/audio/build_tutorial.py` schneidet die Aufnahmen und meldet Texte, die seitdem geändert wurden.
+
+Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
+
 ## Steuerung
 
 | Eingabe | Wirkung |
@@ -36,6 +64,8 @@ trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht d
 | Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
+| 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
+| 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
@@ -47,9 +77,14 @@ trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht d
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
+| M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| L, B, G oder „Auftrag“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
+| Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
+| Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
+| R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
@@ -58,6 +93,22 @@ bleibt, bekommt ihn erklärt.
 
 Für neue Tasten und Knöpfe im Code: Tasten stehen nur in `game/scripts/Controls.cs`, dann erscheinen sie von selbst in den
 Einstellungen. Knöpfe und Regler bekommen ihre Erklärung mit `.Explain(…)` aus `game/scripts/menu/Hints.cs`.
+
+### Aufträge
+
+Ein Auftrag gilt nicht einem einzelnen Trupp, sondern allen freien Trupps in der Nähe. Sie teilen sich selbst ein und melden
+unter dem Namen des Auftrags, wie es läuft.
+
+- **Linie halten:** Linie mit gedrückter Maustaste ziehen, oder Punkt für Punkt anklicken und mit Doppelklick, Rechtsklick oder
+  Eingabetaste beenden. Die Trupps verteilen sich entlang der Linie, MG-Trupps dorthin, wo sie am weitesten sehen, Sanitäter
+  dahinter. Die kurzen Striche zeigen, wohin die Front schaut. Fällt ein Trupp aus, rückt ein anderer nach.
+- **Bereich sichern:** auf die Mitte klicken, mit gedrückter Maustaste den Kreis aufziehen. Die Trupps sichern nach allen Seiten.
+  Sitzt ein Gegner im Bereich, wird er zuerst hinausgeworfen.
+- **Ziel angreifen:** auf das Ziel klicken. MG-Trupps geben Feuerschutz, die anderen gehen vor, wenn möglich gedeckt von der
+  Seite. Gestürmt wird erst mit klarer Übermacht. Danach sichern die Trupps das Ziel.
+
+Ein direkter Befehl (Gehen, Anhalten, Stürmen, Zurückziehen) nimmt einen Trupp aus seinem Auftrag heraus. Er kommt erst
+wieder dazu, wenn du ihn mit einem Rechtsklick auf die Raute zuteilst. Esc bricht das Zeichnen ab.
 
 ## Spielstände
 
@@ -70,12 +121,35 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 ## Karten erzeugen
 
 „Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
-wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
+Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
-Karte; nur der Host gibt ihn an.
+Startparameter `--map=gen3-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
+erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
+Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
-Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
+Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
+(200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
+
+## Operation
+
+„Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
+oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern und bauen lässt.
+
+- Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
+  hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
+  Rechtsklick auf die Baustelle wieder an die Arbeit.
+- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
+  Pioniere aus dem Hauptstützpunkt.
+- Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
+  Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
+- Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
+  Rückhalt sinkt bei dem, der weniger Orte hält.
+
+Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
+Sanitätsstelle, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
+Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+`src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 ## Mehrspieler ausprobieren
 
@@ -104,17 +178,26 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter |
+| Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
+| Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
+| Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |
+| Gestrichelte rote Raute mit roter Fläche | Hier werden nur Gegner vermutet. Leer heißt: Art unbekannt |
+| Blaues Sechseck | Einzelner Mann eines ausgewählten Trupps, nur in der 3D-Ansicht |
 | Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
-| `?` mit roter Fläche | Hier wird ein Gegner vermutet |
 | `!` | Liegt unter Feuer fest |
 | `!!` | In Panik, flieht |
 | `+` | Schwer verwundet oder bewusstlos |
-| Zeile unter dem Truppnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
+| Zeile unter dem Rufnamen | Was der Trupp gerade als Ganzes tut: Rückt sprungweise vor, Gibt Feuerschutz, Umgeht den Gegner, Stürmt, Zieht sich zurück, Sammelt sich |
 | Gestrichelte Linie mit Ring | Der Weg des ausgewählten Trupps und sein Ziel, die Spitze am Ring zeigt die Blickrichtung. Mit gedrückter Taste V erscheinen alle eigenen Trupps |
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
-| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute |
+| Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
+| Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
+| Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
+
+Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
 
 Ist genau ein Trupp ausgewählt, zeigen die Figuren unten jeden Mann in seiner Haltung, der Balken ist
 seine Ausdauer. Die Zeile darunter beschreibt den Mann unter der Maus, sonst den, der am dringendsten
@@ -133,10 +216,21 @@ Hilfe braucht.
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
+  Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
+- `src/Sim/Missions.cs`: Aufträge auf der Karte, eine Ebene über dem Trupp. `LineMission.cs` hält eine Linie, `AreaMission.cs` sichert einen
+  Bereich oder nimmt ein Ziel, `AttackPlan.cs` führt den Angriff in Schritten. Ein Auftrag führt Trupps nur mit Befehlen, die auch der
+  Spieler geben kann, und weiß nur, was ihre Führer wissen. Er kommt über `SetMissionCommand` mit einer Nummer, die der Absender wählt.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
-- `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanOverlay.cs` zeichnet sie.
+- `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
+  `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
+- `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
+- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und auf der Karte und nimmt die Maus dafür entgegen. `MissionPlans.cs` fügt
+  Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
+- `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
+- `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude und Nachschubwege im Gelände und auf der Lagekarte. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
@@ -152,4 +246,10 @@ Hilfe braucht.
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
 Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
+Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie graben oder Sandsäcke stapeln.
 Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
+
+Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`
+in `src/Sim`). Das Modell des Hauses in `game/scripts/world/HouseModel.cs` liest Öffnungen und Innenwände von dort, hat aber
+keinen Einfluss auf das Gefecht. Gegrabenes ist eine Tiefe je Zelle (`GameMap.DugAt`), sodass sich Stellungen später
+verbinden und ausbauen lassen; die Anzeige bekommt bekannte Stellungen über `Snapshot.Works`.

@@ -176,6 +176,7 @@ internal sealed class Perception(World world)
             // Of a man in a hole no more shows than of one who lies flat.
             * Rules.Stance[world.Map.DugAt((int)target.Position.X, (int)target.Position.Y) >= 0.5f ? Stance.Prone : target.Stance]
             * Rules.Pressure[observer.Condition.Pressure]
+            * Balance.Default.Experience[observer.Experience].Attention
             * target.Activity switch
             {
                 Activity.Running or Activity.Climbing => Rules.Running,

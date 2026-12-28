@@ -20,7 +20,8 @@ public enum SkirmishKind : byte
 /// </summary>
 public sealed class Skirmish
 {
-    private const float MapMargin = 48;
+    private const float MapMargin = 116;
+
     /// <summary>A piece of land with a house this near is more to look at than bare fields.</summary>
     private const float NearHouse = 30;
     private const int PlacesToTry = 12;
@@ -87,10 +88,15 @@ public sealed class Skirmish
         if (_decidedAt < 0 && IsDecided()) _decidedAt = Simulation.Tick;
     }
 
-    /// <summary>Always a small map, because only a piece of it is seen. A river would keep the sides apart.</summary>
-    private static GameMap CreateMap(RandomStream random) => MapGenerator.Create(new MapSettings(
-        MapSize.Small, (Settlement)Pick(random, 4), (Waters)Pick(random, 2), (Relief)Pick(random, 3),
-        (Amount)Pick(random, 3), (Amount)Pick(random, 3), (uint)Pick(random, int.MaxValue)));
+    /// <summary>A map so large that the piece around the battle never reaches beyond its border. A river would keep the sides apart.</summary>
+    private static GameMap CreateMap(RandomStream random)
+    {
+        var (towns, villages) = Pick(random, 4) switch { 0 => (0, 0), 1 => (0, 1), 2 => (0, 3), _ => (1, 0) };
+        // Six places in all: what is no town or village is a farm.
+        return MapGenerator.Create(new MapSettings(
+            MapSize.Medium, (Relief)Pick(random, 3), towns, villages, Farms: 6 - towns - villages, Rivers: 0, Streams: Pick(random, 3),
+            Woods: 3 + Pick(random, 8), WoodSize.Medium, (Amount)(1 + Pick(random, 3)), (Amount)(1 + Pick(random, 3)), (uint)Pick(random, int.MaxValue)));
+    }
 
     private static int Pick(RandomStream random, int count) => Math.Min((int)(random.Next() * count), count - 1);
 

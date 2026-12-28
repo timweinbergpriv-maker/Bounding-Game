@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Bounding.Net;
@@ -8,16 +9,18 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Sets up a match: which map, what the land is like, and a drawing of what comes out.</summary>
-public partial class MatchScreen(Action close) : Control
+/// <param name="mode">A battle with all squads from the start, or an operation with bases and supply.</param>
+public partial class MatchScreen(Action close, GameMode mode = GameMode.Battle) : Control
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
-    private const float LowestRow = 44;
+    private const float LowestRow = 38;
     private const float SheetTop = 96;
 
     private readonly RowList _rows = new();
     private readonly HBoxContainer _actions = new();
     private readonly MapSheet _sheet = new();
+    private readonly List<Action> _refresh = [];
     private LineEdit? _number;
 
     public override void _Ready()
@@ -26,7 +29,8 @@ public partial class MatchScreen(Action close) : Control
         var haze = new ColorRect { Color = new Color(MenuStyle.Paper, 0.96f) };
         AddChild(haze);
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading("Gefecht", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
+        var isOperation = mode == GameMode.Operation;
+        AddChild(new Heading(isOperation ? "Operation" : "Gefecht", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
         AddChild(_rows);
         _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
@@ -60,7 +64,10 @@ public partial class MatchScreen(Action close) : Control
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain("Startet das Gefecht auf der gezeigten Karte.");
+        var start = isOperation
+            ? new MenuEntry("Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(
+                "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.")
+            : new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain("Startet das Gefecht auf der gezeigten Karte.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;
@@ -81,10 +88,11 @@ public partial class MatchScreen(Action close) : Control
     private void ShowLandscape()
     {
         _rows.KeepFirst(1);
+        _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
         if (!isGenerated) return;
-        foreach (var setting in GameSettings.Landscape) AddChoice(setting);
+        foreach (var setting in GameSettings.Landscape) AddLandscape(setting);
 
         _number = new LineEdit
         {
@@ -104,6 +112,28 @@ public partial class MatchScreen(Action close) : Control
         _number.TextSubmitted += _ => _number.ReleaseFocus();
         _number.FocusExited += TakeNumber;
         _rows.Add("Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number, RowHeight, LowestRow);
+    }
+
+    private void AddLandscape(Setting setting)
+    {
+        if (GameSettings.MostOf(setting) is null)
+        {
+            var row = new ChoiceRow(setting, 18, choice => ChangeLandscape(setting, choice));
+            _refresh.Add(row.MarkChoice);
+            _rows.Add(setting.Label, setting.Help, row, RowHeight, LowestRow);
+            return;
+        }
+        var number = new DashRow(setting, choice => ChangeLandscape(setting, choice), most: () => GameSettings.MostOf(setting) ?? 0, nothing: "Keine");
+        _refresh.Add(number.QueueRedraw);
+        _rows.Add(setting.Label, setting.Help, number, RowHeight, LowestRow);
+    }
+
+    private void ChangeLandscape(Setting setting, int choice)
+    {
+        GameSettings.ChangeLandscape(GetWindow(), setting, choice);
+        // One number may have changed another, because both share the room on the map.
+        foreach (var refresh in _refresh) refresh();
+        Refresh();
     }
 
     private void AddChoice(Setting setting) =>
@@ -130,7 +160,13 @@ public partial class MatchScreen(Action close) : Control
     {
         // The size decides how long a match takes, so it stays the player's choice.
         foreach (var setting in GameSettings.Landscape.Where(setting => setting != GameSettings.MapLength))
-            GameSettings.Change(GetWindow(), setting, Random.Shared.Next(setting.Options.Count));
+        {
+            // Fewer towns and rivers are more likely than many, or every map would be full of them.
+            var choice = GameSettings.MostOf(setting) is { } most
+                ? Math.Min(Random.Shared.Next(most + 1), Random.Shared.Next(most + 1))
+                : Random.Shared.Next(setting.Options.Count);
+            GameSettings.ChangeLandscape(GetWindow(), setting, choice);
+        }
         GameSettings.ChangeMap((uint)Random.Shared.NextInt64(1, 1_000_000));
         ShowLandscape();
         Refresh();
@@ -151,7 +187,7 @@ public partial class MatchScreen(Action close) : Control
     private void Start()
     {
         TakeNumber();
-        MatchLaunch.Next = MatchLaunch.Next with { Map = Code };
+        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Mode = mode, Scenario = null };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 }
