@@ -22,10 +22,12 @@ public enum MatchKind
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
+/// <param name="Loaded">A saved match to go on with instead of a new one.</param>
 public sealed record MatchLaunch(
-    MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false)
+    MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
+    LoadedMatch? Loaded = null)
 {
-    /// <summary>What the next match will be. A lobby may set this before it changes to the match.</summary>
+    /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
 
     public bool IsNetwork => Kind != MatchKind.Local;

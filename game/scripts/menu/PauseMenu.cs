@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace Bounding.Game;
@@ -6,11 +7,20 @@ namespace Bounding.Game;
 /// Menu over a running match. While it is open the whole match stands still, unless others
 /// play in it: then only this player's view waits and the match goes on.
 /// </summary>
-public partial class PauseMenu(bool matchGoesOn = false) : CanvasLayer
+/// <param name="save">Saves the match under a name, in place of an older one if given. Without it there is no saving.</param>
+public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGame?>? save = null) : CanvasLayer
 {
     private readonly Control _front = new();
     private MenuEntry _continue = null!;
+    private MenuEntry _save = null!;
+    private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
+
+    /// <summary>True from saving until the match goes on: then nothing is lost by leaving it.</summary>
+    private bool _isSaved;
+
+    private Control? _screen;
+    private MenuEntry? _openedFrom;
 
     public override void _Ready()
     {
@@ -31,6 +41,13 @@ public partial class PauseMenu(bool matchGoesOn = false) : CanvasLayer
         _continue = Entry("Weiter", Close);
         _settings = Entry("Einstellungen", OpenSettings);
         menu.AddChild(_continue);
+        if (save is not null)
+        {
+            _save = Entry("Speichern", OpenSaving);
+            _load = Entry("Laden", OpenLoading);
+            menu.AddChild(_save);
+            menu.AddChild(_load);
+        }
         menu.AddChild(_settings);
         if (!matchGoesOn) menu.AddChild(EndsMatch("Neu beginnen", () => GetTree().ReloadCurrentScene()));
         menu.AddChild(EndsMatch("Zum Titelbildschirm", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
@@ -61,45 +78,52 @@ public partial class PauseMenu(bool matchGoesOn = false) : CanvasLayer
     {
         Visible = false;
         GetTree().Paused = false;
+        _isSaved = false;
+        if (save is not null) _save.Text = "Speichern";
     }
 
-    private static MenuEntry Entry(string text, System.Action pressed) =>
+    private static MenuEntry Entry(string text, Action pressed) =>
         new(text, MenuStyle.Light, MenuStyle.FaintLight, pressed);
 
-    /// <summary>Matches cannot be saved yet, so ending one takes a second click.</summary>
-    private MenuEntry EndsMatch(string text, System.Action end)
+    /// <summary>Takes a second click, unless the match has just been saved.</summary>
+    private MenuEntry EndsMatch(string text, Action end)
     {
         MenuEntry entry = null!;
-        var asked = false;
-        entry = Entry(text, () =>
+        var ask = new SecondClick(() => entry, () => _isSaved ? null : save is null
+            ? $"{text}? Das Gefecht geht verloren."
+            : $"{text}? Was nicht gespeichert ist, geht verloren.");
+        entry = Entry(text, () => ask.Press(() =>
         {
-            if (!asked)
-            {
-                asked = true;
-                entry.Text = $"{text}? Das Gefecht geht verloren.";
-                return;
-            }
             GetTree().Paused = false;
             end();
-        });
-        entry.FocusExited += () =>
-        {
-            asked = false;
-            entry.Text = text;
-        };
+        }));
+        ask.Watch();
         return entry;
     }
 
-    private void OpenSettings()
+    private void OpenSaving() => Open(SavesScreen.ToSave((name, replaced) =>
     {
+        save!(name, replaced);
+        _isSaved = true;
+        _save.Text = "Gespeichert";
+    }, CloseScreen), _save);
+
+    private void OpenLoading() => Open(SavesScreen.ToLoad(CloseScreen, () => !_isSaved), _load);
+
+    private void OpenSettings() => Open(new SettingsScreen(CloseScreen), _settings);
+
+    private void Open(Control screen, MenuEntry from)
+    {
+        (_screen, _openedFrom) = (screen, from);
         _front.Hide();
-        SettingsScreen screen = null!;
-        screen = new SettingsScreen(() =>
-        {
-            screen.QueueFree();
-            _front.Show();
-            _settings.GrabFocus();
-        });
         AddChild(screen);
+    }
+
+    private void CloseScreen()
+    {
+        _screen?.QueueFree();
+        _screen = null;
+        _front.Show();
+        _openedFrom?.GrabFocus();
     }
 }

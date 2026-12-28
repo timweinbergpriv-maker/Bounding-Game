@@ -23,7 +23,7 @@ public partial class SettingsScreen(Action close) : Control
         ("Kamera verschieben", "WASD oder Mausrad gedrückt halten"),
         ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
         ("Anhalten und Befehle planen", "Leertaste"),
-        ("Menü", "Esc"),
+        ("Menü, Speichern und Laden", "Esc"),
     ];
 
     private readonly VBoxContainer _tabs = new();

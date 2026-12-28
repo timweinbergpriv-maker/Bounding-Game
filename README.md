@@ -37,7 +37,15 @@ MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp 
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | Leertaste oder P | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
+| Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Titelbildschirm |
+
+## Spielstände
+
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Gefecht beginnt
+angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
+`%APPDATA%\Godot\app_userdata\Bounding\saves`.
+
+Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
 
 ## Mehrspieler ausprobieren
 
@@ -83,6 +91,9 @@ Hilfe braucht.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/StateSchema.cs`: legt fest, was zu einem Spielstand gehört, nämlich jedes Feld der laufenden Partie. Neue Felder sind
+  von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
+  sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
