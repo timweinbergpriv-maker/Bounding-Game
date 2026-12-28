@@ -83,6 +83,19 @@ internal sealed class Table : IDisposable
         AssertSameSquads(expected.Squads, actual.Squads);
         Assert.Equal(expected.Suspicions, actual.Suspicions);
         Assert.Equal(expected.Smoke, actual.Smoke);
+        AssertSameMissions(expected.Missions, actual.Missions);
+    }
+
+    public static void AssertSameMissions(MissionState[] expected, MissionState[] actual)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        foreach (var (wanted, found) in expected.Zip(actual))
+        {
+            Assert.Equal(wanted with { Points = found.Points, Tasks = found.Tasks, Facing = 0 }, found with { Facing = 0 });
+            Assert.Equal(wanted.Facing, found.Facing, 0.0002f);
+            Assert.Equal(wanted.Points, found.Points);
+            Assert.Equal(wanted.Tasks, found.Tasks);
+        }
     }
 
     /// <summary>Records compare their arrays by identity, so the ways are compared apart.</summary>

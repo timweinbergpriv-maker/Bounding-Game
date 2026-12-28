@@ -38,7 +38,8 @@ internal static class Reporter
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
-        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], events)
+        var missions = world.Missions.All.Where(mission => mission.Player == player).Select(mission => mission.Report()).ToArray();
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], missions, events)
         {
             Operation = world.Operation?.Report(player),
         };

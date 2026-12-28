@@ -238,6 +238,9 @@ public sealed class Squad
     /// <summary>The last order, or null before the first one.</summary>
     public Order? Order { get; internal set; }
 
+    /// <summary>The mission the squad takes part in, which then gives it its orders.</summary>
+    internal DrawnMission? Mission { get; set; }
+
     /// <summary>Middle and facing of the last order, to return to after a fight.</summary>
     internal Vector2 OrderCentre { get; private set; }
     internal float OrderFacing { get; private set; }

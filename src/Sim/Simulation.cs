@@ -87,6 +87,7 @@ public sealed class Simulation
         _world.Perception.Update();
         _world.Smoke.Update();
         _world.Detours.Update();
+        _world.Missions.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
@@ -149,17 +150,26 @@ public sealed class Simulation
         var squads = command.SquadIds.Distinct()
             .Where(id => id >= 0 && id < _world.Squads.Count && _world.Squads[id].Player == player)
             .Select(id => _world.Squads[id]).Where(squad => squad.Leader is not null).ToList();
-        if (squads.Count == 0) return;
-
         switch (command)
         {
-            case MoveCommand { Order.IsValid: true } move:
+            case SetMissionCommand { IsValid: true } set:
+                if (!_world.Missions.Set(player, set, squads)) return;
+                break;
+            case JoinMissionCommand join when squads.Count > 0:
+                if (!_world.Missions.Join(player, join.Key, squads)) return;
+                break;
+            case RemoveMissionCommand remove:
+                if (!_world.Missions.Remove(player, remove.Key)) return;
+                break;
+            case MoveCommand { Order.IsValid: true } move when squads.Count > 0:
+                foreach (var squad in squads) _world.Missions.Release(squad);
                 Move(squads, move.Order);
                 break;
-            case ActCommand act when act.IsValid:
+            case ActCommand act when act.IsValid && squads.Count > 0:
                 foreach (var squad in squads) Act(squad, act);
                 break;
-            case StopCommand:
+            case StopCommand when squads.Count > 0:
+                foreach (var squad in squads) _world.Missions.Release(squad);
                 Stop(squads);
                 break;
             default:
@@ -199,12 +209,14 @@ public sealed class Simulation
                 squad.Tactics.LaySmoke(target);
                 break;
             case Deed.Storm:
+                _world.Missions.Release(squad);
                 squad.Tactics.Storm(target);
                 break;
             case Deed.Recover:
                 squad.Tactics.Recover();
                 break;
             case Deed.BreakAway:
+                _world.Missions.Release(squad);
                 squad.Tactics.BreakAway();
                 break;
         }
