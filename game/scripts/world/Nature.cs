@@ -4,6 +4,17 @@ using Godot;
 
 namespace Bounding.Game;
 
+/// <summary>How much of a plant is drawn, from close up to the horizon.</summary>
+public enum Fineness
+{
+    Fine,
+    Coarse,
+
+    /// <summary>Only the boughs, a little thicker to make up for the missing twigs.</summary>
+    Sparse,
+    Outline,
+}
+
 /// <summary>Bare trees, thorny bushes and dry grass, grown from a seed. The coarse shapes are for afar.</summary>
 public static class Nature
 {
@@ -11,7 +22,7 @@ public static class Nature
     private static readonly Color Twig = new("7b6a57");
     private static readonly Color DryLeaf = new("74553a");
 
-    public static ArrayMesh Tree(int seed, bool isCoarse = false)
+    public static ArrayMesh Tree(int seed, Fineness fineness = Fineness.Fine)
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
@@ -32,8 +43,11 @@ public static class Nature
                 radii.Add(Mathf.Lerp(radius, radius * 0.55f, (float)i / steps));
             }
             sketch.Paint = Bark.Lerp(Twig, 1 - levels / 5f).Darkened(random.NextSingle() * 0.1f);
-            if (!isCoarse) sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
-            else if (levels > 0) sketch.Tube([points[0], points[^1]], [radii[0], radii[^1]], levels > 3 ? 5 : 3);            if (levels == 0) return;
+            // Whatever is left out still takes its random numbers, so the boughs are the same from near and far.
+            var (least, thicker) = fineness switch { Fineness.Coarse => (1, 1f), Fineness.Sparse => (2, 1.35f), _ => (3, 1.8f) };
+            if (fineness == Fineness.Fine) sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
+            else if (levels >= least) sketch.Tube([points[0], points[^1]], [radii[0] * thicker, radii[^1] * thicker], fineness == Fineness.Coarse && levels > 3 ? 5 : 3);
+            if (levels == 0) return;
 
             var turn = random.NextSingle() * Mathf.Tau;
             var children = levels switch { 5 => 4, 4 => 4, 3 => 4, _ => 3 };
@@ -49,14 +63,15 @@ public static class Nature
         }
     }
 
-    public static ArrayMesh Bush(int seed, bool isCoarse = false)
+    public static ArrayMesh Bush(int seed, Fineness fineness = Fineness.Fine)
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
-        for (var i = 0; i < 34; i++)
+        var (stems, forks, thicker) = fineness switch { Fineness.Sparse => (16, 1, 1.9f), Fineness.Outline => (13, 0, 3.2f), _ => (34, 2, 1f) };
+        for (var i = 0; i < stems; i++)
         {
             var foot = new Vector3(Spread(random) * 0.35f, 0, Spread(random) * 0.3f);
-            Grow(foot, new Vector3(Spread(random) * 0.8f, 0.9f, Spread(random) * 0.7f).Normalized(), 0.85f + random.NextSingle() * 0.4f, 0.017f, 2);
+            Grow(foot, new Vector3(Spread(random) * 0.8f, 0.9f, Spread(random) * 0.7f).Normalized(), 0.85f + random.NextSingle() * 0.4f, 0.017f * thicker, forks);
         }
         return sketch.Build(WorldMaterials.Surface(0.3f, 0.5f));
 
@@ -66,10 +81,11 @@ public static class Nature
             var middle = foot + direction * length / 2;
             var tip = middle + bend * length / 2;
             sketch.Paint = Twig.Darkened(random.NextSingle() * 0.35f);
-            if (!isCoarse) sketch.Tube([foot, middle, tip], [radius, radius * 0.75f, radius * 0.3f], 3);
-            else if (levels > 0 || random.Next(3) == 0) sketch.Tube([foot, tip], [radius * 1.3f, radius * 0.8f], 3);            if (levels == 0)
+            if (fineness == Fineness.Fine) sketch.Tube([foot, middle, tip], [radius, radius * 0.75f, radius * 0.3f], 3);
+            else if (levels > 0 || fineness != Fineness.Coarse || random.Next(3) == 0) sketch.Tube([foot, tip], [radius * 1.3f, radius * 0.8f], 3);
+            if (levels == 0)
             {
-                if (!isCoarse && random.NextSingle() < 0.35f) Leaf(tip);
+                if (fineness == Fineness.Fine && random.NextSingle() < 0.35f) Leaf(tip);
                 return;
             }
             for (var i = 0; i < 3; i++)

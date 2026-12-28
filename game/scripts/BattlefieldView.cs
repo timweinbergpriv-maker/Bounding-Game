@@ -8,7 +8,8 @@ namespace Bounding.Game;
 /// <summary>Builds the 3D battlefield from the map: ground, houses, walls, plants and light.</summary>
 public partial class BattlefieldView(GameMap map) : Node3D
 {
-    private const float PlantTile = 20;
+    /// <summary>Plants are drawn in squares of this size. On large maps they are larger, or there would be too many of them.</summary>
+    private float PlantTile => map.Width <= 400 ? 20 : 32;
 
     private static readonly Color[] PlasterColors = [new("d8cfba"), new("d3c8ae"), new("cbbfa6")];
 
@@ -22,8 +23,9 @@ public partial class BattlefieldView(GameMap map) : Node3D
         AddWalls();
         AddHedges();
         AddTrees();
-        AddMeadow();
-        AddFields();
+        AddChild(new Undergrowth(map));
+        if (WaterModel.Create(map) is { } water) AddChild(water);
+        foreach (var bridge in map.Bridges) AddChild(BridgeModel.Create(map, bridge));
         foreach (var point in map.CapturePoints) AddFlag(map.ToWorld(point));
     }
 
@@ -48,7 +50,8 @@ public partial class BattlefieldView(GameMap map) : Node3D
 
     private void AddWalls()
     {
-        var walls = new StoneWalls(Ground);
+        // The parapet of a bridge stands on its deck, not on the bed below.
+        var walls = new StoneWalls(place => map.HeightAt(place.ToSim()));
         for (var z = 0; z < map.Depth; z++)
         {
             for (var x = 0; x < map.Width; x++)
@@ -81,7 +84,10 @@ public partial class BattlefieldView(GameMap map) : Node3D
             for (var i = 0; i < 2; i++) bushes[_random.Next(3)].Add(Upright(Within(cell, 0.35f), 1.2f, 1.6f));
         });
         for (var i = 0; i < bushes.Length; i++)
-            Scatter.InTiles(this, bushes[i], null, PlantTile, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, isCoarse: true), float.PositiveInfinity));
+        {
+            Scatter.InTiles(this, bushes[i], null, PlantTile, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
+                new Detail(Nature.Bush(i + 5, Fineness.Sparse), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline), float.PositiveInfinity, false));
+        }
     }
 
     private void AddTrees()
@@ -91,53 +97,31 @@ public partial class BattlefieldView(GameMap map) : Node3D
         for (var i = 0; i < trees.Length; i++) trees[i] = [];
         ForEach(Terrain.Tree, cell => trees[_random.Next(trees.Length)].Add(Upright(cell, 0.85f, 1.15f)));
         // Groups of trees outside of the map, so that it does not lie in a desert.
-        for (var group = 0; group < 34; group++)
+        for (var group = map.Width * map.Depth / 1200 / 4 + 26; group > 0; group--)
         {
             var middle = new Vector3(Mathf.Lerp(-around, map.Width + around, _random.NextSingle()), 0, Mathf.Lerp(-around, map.Depth + around, _random.NextSingle()));
             for (var i = _random.Next(3, 9); i > 0; i--)
             {
                 var place = Within(middle, 14);
                 var isOnMap = place.X > -8 && place.Z > -8 && place.X < map.Width + 8 && place.Z < map.Depth + 8;
-                var isOnRoad = Mathf.Abs(place.X - map.Width / 2f) < 7 || Mathf.Abs(place.Z - map.Depth / 2f) < 7;
-                if (!isOnMap && !isOnRoad) trees[_random.Next(trees.Length)].Add(Upright(place, 0.85f, 1.2f));
+                if (!isOnMap && !IsWayOut(place)) trees[_random.Next(trees.Length)].Add(Upright(place, 0.85f, 1.2f));
             }
         }
         for (var i = 0; i < trees.Length; i++)
-            Scatter.InTiles(this, trees[i], null, PlantTile, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, isCoarse: true), float.PositiveInfinity));
+        {
+            Scatter.InTiles(this, trees[i], null, PlantTile, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
+                new Detail(Nature.Tree(i + 1, Fineness.Sparse), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false));
+        }
     }
 
-    /// <summary>Low, loose tufts. They hide nobody, so they stay well below the grass of the fields.</summary>
-    private void AddMeadow()
+    /// <summary>Roads and rivers go on beyond the border of the map.</summary>
+    private bool IsWayOut(Vector3 place)
     {
-        var meadow = new FastNoiseLite { Seed = 5, Frequency = 0.12f, FractalOctaves = 2 };
-        var tufts = new List<Transform3D>[3];
-        for (var i = 0; i < tufts.Length; i++) tufts[i] = [];
-        ForEach(Terrain.Grass, cell =>
-        {
-            int x = (int)cell.X, z = (int)cell.Z;
-            var isAtFoot = IsBarrier(x - 1, z) || IsBarrier(x + 1, z) || IsBarrier(x, z - 1) || IsBarrier(x, z + 1);
-            var share = isAtFoot ? 0.7f : Mathf.SmoothStep(0.1f, 0.42f, meadow.GetNoise2D(cell.X, cell.Z)) * 0.6f;
-            for (var i = 0; i < 4; i++)
-                if (_random.NextSingle() < share) tufts[_random.Next(3)].Add(Upright(Within(cell, 0.5f), 0.55f, 1.2f));
-        });
-        for (var i = 0; i < tufts.Length; i++)
-            Scatter.InTiles(this, tufts[i], null, PlantTile, new Detail(Nature.Tuft(i + 1), 36, false), new Detail(Nature.Tuft(i + 1, 7, thickness: 0.016f), 75, false));
-
-        bool IsBarrier(int x, int z) => Is(x, z, Terrain.LowWall) || Is(x, z, Terrain.Hedge) || Is(x, z, Terrain.Building);
-    }
-
-    /// <summary>Dense, tall grass in rows, where it hides whoever lies in it.</summary>
-    private void AddFields()
-    {
-        var tufts = new List<Transform3D>[3];
-        for (var i = 0; i < tufts.Length; i++) tufts[i] = [];
-        ForEach(Terrain.Field, cell =>
-        {
-            for (var i = 0; i < 12; i++) tufts[_random.Next(3)].Add(Upright(Within(cell, 0.5f), 0.85f, 1.25f));
-        });
-        for (var i = 0; i < tufts.Length; i++)
-            Scatter.InTiles(this, tufts[i], null, PlantTile,
-                new Detail(Nature.Tuft(i + 11, 16, 0.5f, isStraw: true), 34, false), new Detail(Nature.Tuft(i + 11, 5, 0.5f, 0.022f, isStraw: true), 120, false));
+        int x = Math.Clamp((int)place.X, 0, map.Width - 1), z = Math.Clamp((int)place.Z, 0, map.Depth - 1);
+        for (var dz = -4; dz <= 4; dz++)
+            for (var dx = -4; dx <= 4; dx++)
+                if (Is(x + dx, z + dz, Terrain.Road) || Is(x + dx, z + dz, Terrain.Water) || Is(x + dx, z + dz, Terrain.Shallows)) return true;
+        return false;
     }
 
     private void AddFlag(Vector3 position)

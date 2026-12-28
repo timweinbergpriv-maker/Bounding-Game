@@ -44,6 +44,7 @@
     "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
     "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3
   },
+  "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
     "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
     "decay": 2, "fastDecay": 8, "fastDecayAfterSeconds": 3,
@@ -86,6 +87,8 @@
     "LowWall": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Stone", "concealment": 1 },
     "Hedge": { "passable": true, "pathCost": 60, "speed": 0.2, "height": 1.7, "material": "Foliage", "concealment": 1 },
     "Tree": { "passable": false, "pathCost": 0, "speed": 0, "height": 5, "material": "Wood", "concealment": 0.7 },
-    "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 }
+    "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 },
+    "Water": { "passable": false, "pathCost": 0, "speed": 0, "height": 0, "material": "None", "concealment": 0 },
+    "Shallows": { "passable": true, "pathCost": 24, "speed": 0.45, "height": 0, "material": "None", "concealment": 0 }
   }
 }

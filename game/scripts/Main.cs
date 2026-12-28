@@ -43,15 +43,14 @@ public partial class Main : Node3D
                     Restore(loaded.View);
                     break;
                 }
-                var simulation = VillageMatch.Create(seed: 1);
+                var simulation = NewSetup().CreateSimulation();
                 Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
                 try
                 {
-                    var setup = new MatchSetup(MatchSetup.Village, (uint)Random.Shared.Next());
-                    Open(new HostSession(setup, Line(UdpTransport.Host(_launch.Port))));
+                    Open(new HostSession(NewSetup(), Line(UdpTransport.Host(_launch.Port))));
                 }
                 catch (InvalidOperationException)
                 {
@@ -103,6 +102,8 @@ public partial class Main : Node3D
         ProcessMode = ProcessModeEnum.Always;
         AddChild(_status);
     }
+
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next());
 
     private void Open(IGameSession session)
     {
