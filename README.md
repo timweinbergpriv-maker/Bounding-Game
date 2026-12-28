@@ -31,7 +31,8 @@ kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenk
 
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
-trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
+trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
+nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
 
 ## Starten
 
