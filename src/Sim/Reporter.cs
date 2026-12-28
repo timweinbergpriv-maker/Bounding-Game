@@ -33,7 +33,7 @@ internal static class Reporter
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
             .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation,
                 s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(s) : null,
-                s.Player == player ? [.. s.Tactics.Route ?? []] : [])).ToArray();
+                s.Player == player ? s.Tactics.Plan : null)).ToArray();
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
@@ -55,11 +55,11 @@ internal static class Reporter
     private static string? Trouble(Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
-        if (fit.Count == 0) return "Ausgefallen";
-        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Weicht aus";
-        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Niedergehalten";
+        if (fit.Count == 0) return "Alle ausgefallen";
+        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
+        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
-        if (squad.IsLeaderless) return "Ohne Führung";
+        if (squad.IsLeaderless) return "Truppführer ausgefallen";
         return squad.Tactics.Report ?? (squad.IsUnderFire(5) ? "Unter Beschuss" : null);
     }
 

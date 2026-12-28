@@ -17,8 +17,11 @@ internal sealed class Perception(World world)
     private const float SecondsBetweenCalls = 5;
     private const float FaintestSight = 0.05f;
     private const float SecondsBetweenShouts = 6;
+    private const float SecondsBetweenReports = 45;
+    private const float SecondsBetweenDirections = 15;
 
     private static readonly PerceptionValues Rules = Balance.Default.Perception;
+    private static readonly TrackingValues Tracking = Balance.Default.Tracking;
 
     private readonly Dictionary<(int Observer, int Target), float> _attention = [];
     private readonly Dictionary<(int Caller, int Target), int> _lastCall = [];
@@ -26,6 +29,7 @@ internal sealed class Perception(World world)
     private readonly Queue<(int Tick, Soldier Caller, Contact Contact)> _radio = new();
     private readonly HashSet<(int Squad, int Target)> _shouted = [];
     private readonly Dictionary<int, int> _lastShout = [];
+    private readonly Dictionary<int, (int Tick, string Text)> _lastReport = [];
 
     public void Update()
     {
@@ -38,16 +42,27 @@ internal sealed class Perception(World world)
         }
     }
 
-    /// <summary>Everyone on the other side hears a shot and gets a rough idea of where it came from.</summary>
+    /// <summary>
+    /// Everyone on the other side hears a shot and gets a rough idea of where it came from. Whoever
+    /// remembers an enemy at that very place takes it that he is still there.
+    /// </summary>
     public void HearShot(Soldier shooter)
     {
         foreach (var listener in world.Soldiers)
         {
             if (listener.Squad.Player == shooter.Squad.Player || !listener.Condition.IsConscious) continue;
             var known = listener.Knowledge.About(shooter.Id);
+            if (known is { IsVisible: true }) continue;
+            if (known is not null && Vector2.Distance(known.Position, shooter.Position) <= Tracking.ShotConfirmsWithin)
+            {
+                known.Uncertainty = MathF.Min(known.Uncertainty, Tracking.ShotConfirmsWithin);
+                known.Tick = world.Tick;
+                continue;
+            }
+
             var offset = shooter.Position - listener.Position;
             var error = offset.Length() * Rules.ShotDistanceError;
-            if (known is not null && (known.IsVisible || known.Uncertainty <= error)) continue;
+            if (known is not null && known.Uncertainty <= error) continue;
 
             var bearing = Formations.Facing(offset)
                 + float.DegreesToRadians(Rules.ShotBearingDegrees) * (2 * listener.Random.Next() - 1);
@@ -87,6 +102,9 @@ internal sealed class Perception(World world)
             if (((world.Tick + soldier.Id) / LookInterval + enemy.Id) % glances != 0) continue;
 
             var rate = distance > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
+            // Whoever knows where to look finds a man again much sooner than a new one.
+            if (known is { IsVisible: false } && Vector2.Distance(known.Position, enemy.Position) <= known.Uncertainty + 2)
+                rate *= Tracking.LookingAtHisPlace;
             var key = (soldier.Id, enemy.Id);
             var attention = _attention.GetValueOrDefault(key);
             attention = rate > 0
@@ -131,8 +149,12 @@ internal sealed class Perception(World world)
         contact.Height = enemy.TopHeight;
         contact.Uncertainty = 0;
         contact.Tick = world.Tick;
+        contact.Drift = IsSettled(enemy) ? Tracking.SettledGrowth : Rules.UncertaintyGrowth;
         Call(soldier, contact);
     }
+
+    /// <summary>A man who is down in a position and not going anywhere is likely to be there a while.</summary>
+    private static bool IsSettled(Soldier enemy) => enemy.Activity == Activity.Idle && enemy.Stance != Stance.Standing;
 
     /// <summary>Share of the noticing done per second. 0 when he cannot be seen at all.</summary>
     internal float NoticeRate(Soldier observer, Soldier target, float distance)
@@ -175,7 +197,21 @@ internal sealed class Perception(World world)
         if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
         _lastShout[caller.Squad.Id] = world.Tick;
         world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
-        world.Report(caller.Squad, contact.Kind == ContactKind.MachineGun ? "Feindliches MG." : "Feindkontakt.");
+        ReportContact(caller, contact);
+    }
+
+    /// <summary>
+    /// Over the radio only what is new counts: the first contact in a while, one from another
+    /// direction or a machine gun, and not what a neighbour has just said.
+    /// </summary>
+    private void ReportContact(Soldier caller, Contact contact)
+    {
+        var text = (contact.Kind == ContactKind.MachineGun ? "Feindliches MG. " : "Feindkontakt. ")
+            + Compass.NameOf(contact.Position - caller.Position) + ".";
+        var squad = caller.Squad.Id;
+        if (_lastReport.TryGetValue(squad, out var last) && world.Tick - last.Tick < World.Ticks(SecondsBetweenReports)
+            && (last.Text == text || contact.Kind != ContactKind.MachineGun && world.Tick - last.Tick < World.Ticks(SecondsBetweenDirections))) return;
+        if (world.ReportOnce(caller.Squad, text)) _lastReport[squad] = (world.Tick, text);
     }
 
     /// <summary>Passes a contact on: by voice, by hand signal and, for leaders, by radio.</summary>
@@ -219,6 +255,8 @@ internal sealed class Perception(World world)
     private void Tell(Soldier listener, Contact contact, float error)
     {
         if (!listener.Knowledge.Learn(contact.EnemyId, contact.Kind, contact.Position, contact.Uncertainty + error, contact.Tick)) return;
-        Call(listener, listener.Knowledge.About(contact.EnemyId)!);
+        var told = listener.Knowledge.About(contact.EnemyId)!;
+        told.Drift = contact.Drift;
+        Call(listener, told);
     }
 }

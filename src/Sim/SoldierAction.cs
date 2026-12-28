@@ -54,7 +54,7 @@ public abstract class SoldierAction(ActionKind kind, string reason)
 }
 
 /// <summary>Lies flat and does nothing until the fire lets up.</summary>
-internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "Kann sich nicht rühren")
+internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "Kommt nicht mehr hoch")
 {
     internal override ActionStatus Step(Soldier soldier)
     {

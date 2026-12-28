@@ -155,11 +155,13 @@ public sealed class Simulation
         var facing = order.Facing ?? Formations.TravelFacing(places, target, squads[0].Leader!.Facing);
         foreach (var place in Formations.Spread(order.Formation, places, target, facing))
             _world.Squads[place.Id].Follow(order, place.Centre, facing);
+        _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
 
-    private static void Stop(List<Squad> squads)
+    private void Stop(List<Squad> squads)
     {
         foreach (var squad in squads) squad.Halt();
+        _world.Acknowledge(squads[0], "Verstanden. Halten Stellung.");
     }
 
     private void Act(Squad squad, ActCommand command)
@@ -180,7 +182,7 @@ public sealed class Simulation
                 squad.Tactics.Recover();
                 break;
             case Deed.BreakAway:
-                squad.Tactics.BreakAway("Löst sich auf Befehl");
+                squad.Tactics.BreakAway();
                 break;
             case Deed.Grenade:
                 squad.Tactics.ThrowGrenade(target);

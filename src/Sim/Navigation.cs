@@ -42,11 +42,13 @@ internal sealed class Navigation(GameMap map)
             if (Shared(soldier) is { } shared)
             {
                 request.Action.SetPath(shared);
+                Note(request.Action, soldier, shared);
                 continue;
             }
             var path = _pathfinder.FindPath(soldier.Position, soldier.Destination);
             if (path is not null) _trunks[soldier.Squad.Id] = (soldier.Position, soldier.Destination, path);
             request.Action.SetPath(path);
+            if (path is not null) Note(request.Action, soldier, path);
         }
 
         foreach (var list in _nearby.Values) list.Clear();
@@ -56,6 +58,16 @@ internal sealed class Navigation(GameMap map)
             if (!_nearby.TryGetValue(cell, out var list)) _nearby[cell] = list = [];
             list.Add(soldier);
         }
+    }
+
+    /// <summary>Keeps the first way to an ordered place as that of the squad, ending in the middle of its places.</summary>
+    private void Note(MoveAction action, Soldier soldier, List<Vector2> path)
+    {
+        var squad = soldier.Squad;
+        if (action.Kind != ActionKind.FollowOrder || squad.Way is not null) return;
+        List<Vector2> way = [soldier.Position, .. path];
+        if (_pathfinder.IsLineClear(way[^2], squad.WayEnd)) way[^1] = squad.WayEnd;
+        squad.NoteWay(way);
     }
 
     /// <summary>

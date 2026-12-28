@@ -91,7 +91,8 @@ public class SimulationTests
         var centre = simulation.Squads[0].Centre;
         simulation.Submit(0, new StopCommand([0]));
         Run(simulation, 5);
-        Assert.All(simulation.Squads[0].Members, m => Assert.Equal(Activity.Idle, m.Activity));
+        // The enemy is in view by then, so a man may still be on his way to cover. Nobody marches on.
+        Assert.All(simulation.Squads[0].Members, m => Assert.NotEqual(ActionKind.FollowOrder, m.Action?.Kind));
         Assert.True(Vector2.Distance(centre, simulation.Squads[0].Centre) < 3);
     }
 
@@ -131,7 +132,7 @@ public class SimulationTests
         var squad = simulation.Squads[0];
         Assert.Equal(order, squad.Order);
         Assert.All(squad.Members, m => Assert.Equal(Stance.Kneeling, m.Stance));
-        Assert.All(squad.Members, m => Assert.Equal("Befehl: Bewegen", m.Action?.Reason));
+        Assert.All(squad.Members, m => Assert.Equal("Rückt vor", m.Action?.Reason));
         Assert.Equal([0, 0, 0, 0, 1, 1, 1, 1], squad.Members.Select(m => m.Fireteam));
         var replayed = Replay.FromJson(simulation.TakeReplay().ToJson());
         Assert.Equal(order, Assert.IsType<MoveCommand>(replayed.Commands[0].Command).Order);

@@ -37,7 +37,15 @@ public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0);
 
-public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, Vector2[] Route);
+/// <summary>
+/// What an own squad is about to do. Way holds the corners of the way it is taking, from where it
+/// set out; it stays the same while the squad walks along it and is empty when nobody has to go anywhere. Aim is the
+/// place the deed is meant for. Goal is the ordered place, until the squad has reached it.
+/// </summary>
+public sealed record SquadPlan(Vector2[] Way, Deed? Deed, Vector2? Aim, Vector2? Goal, float Facing, Approach Approach);
+
+/// <summary>The plan is null for enemies.</summary>
+public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan);
 
 /// <summary>An enemy who is not in view, where the own soldiers last suspected him.</summary>
 public readonly record struct Suspicion(ContactKind Kind, Vector2 Position, float Uncertainty);
