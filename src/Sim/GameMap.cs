@@ -57,18 +57,25 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     /// <summary>1 or 2.</summary>
     public int Storeys { get; init; } = 1;
 
-    public IReadOnlyList<Opening> Openings { get; init; } = [];
+    public Opening[] Openings { get; init; } = [];
 
     /// <summary>Cells of walls between rooms, the same on every storey. Their doors are openings.</summary>
-    public IReadOnlyList<(int X, int Z)> InnerWalls { get; init; } = [];
+    public (int X, int Z)[] InnerWalls { get; init; } = [];
 
     /// <summary>Height of the ground floor. The ground under an enterable house is level.</summary>
     public float Floor { get; internal set; }
 
     /// <summary>The cells of every room on the ground floor.</summary>
-    public IReadOnlyList<IReadOnlyList<(int X, int Z)>> Rooms { get; internal set; } = [];
+    public (int X, int Z)[][] Rooms { get; internal set; } = [];
 
-    public bool IsEnterable => Openings.Count > 0;
+    public bool IsEnterable => Openings.Length > 0;
+
+    /// <summary>Two houses are the same when they are built the same, not when they are the same object.</summary>
+    public bool Equals(Building? other) =>
+        other is not null && (X, Z, Width, Depth, Height, Storeys) == (other.X, other.Z, other.Width, other.Depth, other.Height, other.Storeys)
+        && Openings.SequenceEqual(other.Openings) && InnerWalls.SequenceEqual(other.InnerWalls);
+
+    public override int GetHashCode() => HashCode.Combine(X, Z, Width, Depth, Height, Storeys, Openings.Length);
     public bool Contains(int x, int z) => x >= X && z >= Z && x < X + Width && z < Z + Depth;
     public bool Contains(Vector2 p) => Contains((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
 
@@ -288,9 +295,9 @@ public sealed class GameMap
         building.Rooms = FindRooms(building);
     }
 
-    private List<IReadOnlyList<(int X, int Z)>> FindRooms(Building building)
+    private (int X, int Z)[][] FindRooms(Building building)
     {
-        var rooms = new List<IReadOnlyList<(int X, int Z)>>();
+        var rooms = new List<(int X, int Z)[]>();
         var seen = new HashSet<(int, int)>();
         for (var z = building.Z; z < building.Z + building.Depth; z++)
         {
@@ -305,10 +312,10 @@ public sealed class GameMap
                     foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                         if (IsRoom(cell.X + dx, cell.Z + dz) && seen.Add((cell.X + dx, cell.Z + dz))) open.Enqueue((cell.X + dx, cell.Z + dz));
                 }
-                rooms.Add(room);
+                rooms.Add([.. room]);
             }
         }
-        return rooms;
+        return [.. rooms];
     }
 
     /// <summary>Makes the ground under a house level, at its mean height.</summary>

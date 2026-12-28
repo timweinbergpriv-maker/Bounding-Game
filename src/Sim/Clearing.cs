@@ -50,7 +50,7 @@ internal sealed class Clearing(World world, Squad squad)
         _team = team;
         _cleared.Clear();
         _roomOf.Clear();
-        for (var i = 0; i < house.Rooms.Count; i++)
+        for (var i = 0; i < house.Rooms.Length; i++)
             foreach (var cell in house.Rooms[i]) _roomOf[cell] = i;
 
         var middle = team.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / team.Count;

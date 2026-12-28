@@ -47,7 +47,7 @@ public static class Houses
             Window(x, z + i, i);
             Window(right, z + i, i);
         }
-        return new Building(x, z, width, depth, height) { Storeys = storeys, Openings = openings, InnerWalls = innerWalls };
+        return new Building(x, z, width, depth, height) { Storeys = storeys, Openings = [.. openings], InnerWalls = [.. innerWalls] };
 
         // A door never opens onto the end of the inner wall.
         (int X, int Z) Clear((int X, int Z) door)
