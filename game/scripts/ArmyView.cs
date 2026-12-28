@@ -6,22 +6,32 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>Shows all soldiers and squad signs, smoothly between two simulation ticks.</summary>
+/// <summary>
+/// Shows the own men, the enemies in view and the places where enemies are suspected, smoothly
+/// between two simulation ticks.
+/// </summary>
 public partial class ArmyView(IGameSession session) : Node3D
 {
-    private static readonly Color OwnColor = new("5fa8e8");
-    private static readonly Color EnemyColor = new("d8604f");
+    private static readonly Color OwnColor = new("4f94cf");
+    private static readonly Color EnemyColor = new("b5483c");
 
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly Dictionary<int, Label3D> _signs = [];
+    private readonly List<(Label3D Mark, MeshInstance3D Area)> _suspicions = [];
     private readonly HashSet<int> _selected = [];
+    private readonly Material _ownRing = WorldSpace.Marker(new Color(OwnColor, 0.75f));
+    private readonly Material _selectedRing = WorldSpace.Marker(new Color("1f6fb5"));
+    private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
+    private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
+    private readonly Material[] _uniforms = [WorldSpace.Paint(new Color("4a4f38")), WorldSpace.Paint(new Color("4c4439"))];
+    private readonly Material[] _gear = [WorldSpace.Paint(new Color("3a4030")), WorldSpace.Paint(new Color("3b342c"))];
     private readonly MultiMesh _destinations = new()
     {
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
         Mesh = new CylinderMesh
         {
-            TopRadius = 0.28f,
-            BottomRadius = 0.28f,
+            TopRadius = 0.22f,
+            BottomRadius = 0.22f,
             Height = 0.05f,
             Material = WorldSpace.Marker(new Color(OwnColor, 0.7f)),
         },
@@ -40,72 +50,38 @@ public partial class ArmyView(IGameSession session) : Node3D
         _ => type.ToString(),
     };
 
-    public override void _Ready()
+    public override void _Ready() => AddChild(new MultiMeshInstance3D
     {
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _destinations,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
-        });
-
-        var ring = WorldSpace.Marker(OwnColor);
-        var uniforms = new[] { WorldSpace.Paint(new Color("5d6650")), WorldSpace.Paint(new Color("85755a")) };
-        var gear = new[] { WorldSpace.Paint(new Color("3f4f5c")), WorldSpace.Paint(new Color("6b4238")) };
-        var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
-        var squadsWithGunner = new HashSet<int>();
-        foreach (var soldier in session.Current.Soldiers)
-        {
-            var type = squads[soldier.SquadId].Type;
-            var isGunner = type == SquadType.MachineGun && squadsWithGunner.Add(soldier.SquadId);
-            var side = soldier.Player == session.Player ? 0 : 1;
-            var view = new SoldierView(type, isGunner, uniforms[side], gear[side], ring);
-            _soldiers[soldier.Id] = view;
-            AddChild(view);
-        }
-        foreach (var squad in session.Current.Squads)
-        {
-            var sign = new Label3D
-            {
-                Text = TypeName(squad.Type),
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-                FixedSize = true,
-                NoDepthTest = true,
-                PixelSize = 0.00075f,
-                FontSize = 22,
-                OutlineSize = 8,
-                Modulate = squad.Player == session.Player ? OwnColor : EnemyColor,
-            };
-            _signs[squad.Id] = sign;
-            AddChild(sign);
-        }
-    }
+        Multimesh = _destinations,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
+    });
 
     public override void _Process(double delta)
     {
-        var before = session.Previous.Soldiers;
-        var now = session.Current.Soldiers;
-        var centres = new Dictionary<int, (Vector3 Sum, int Count)>();
+        var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
+        var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
         var destinations = 0;
-        for (var i = 0; i < now.Length; i++)
+        foreach (var view in _soldiers.Values) view.Visible = false;
+        foreach (var now in session.Current.Soldiers)
         {
-            var position = SimVector.Lerp(before[i].Position, now[i].Position, session.Blend);
-            var facing = Mathf.LerpAngle(before[i].Facing, now[i].Facing, session.Blend);
-            var world = session.Map.ToWorld(position);
-            var view = _soldiers[now[i].Id];
+            // An enemy who comes into view has no earlier place to blend from.
+            var last = before.GetValueOrDefault(now.Id, now);
+            var position = SimVector.Lerp(last.Position, now.Position, session.Blend);
+            var facing = Mathf.LerpAngle(last.Facing, now.Facing, session.Blend);
+            var view = ViewOf(now, squads[now.SquadId].Type);
+            view.Visible = true;
             var moved = SimVector.Distance(view.Position.ToSim(), position);
-            view.Show(world, facing, now[i].Stance, now[i].Activity, Mathf.Min(moved, 0.5f));
+            view.Show(session.Map.ToWorld(position), facing, now, Mathf.Min(moved, 0.5f), (float)delta);
 
-            var (sum, count) = centres.GetValueOrDefault(now[i].SquadId);
-            centres[now[i].SquadId] = (sum + world, count + 1);
-
-            if (!_selected.Contains(now[i].SquadId) || SimVector.Distance(position, now[i].Destination) < 0.8f) continue;
-            if (destinations == _destinations.InstanceCount) continue;
+            if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
+            if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
             _destinations.SetInstanceTransform(destinations++,
-                new Transform3D(Basis.Identity, session.Map.ToWorld(now[i].Destination) + Vector3.Up * 0.08f));
+                new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * 0.08f));
         }
         _destinations.VisibleInstanceCount = destinations;
-        foreach (var (squad, (sum, count)) in centres) _signs[squad].Position = sum / count + Vector3.Up * 3.2f;
+        ShowSigns(squads);
+        ShowSuspicions();
     }
 
     public void Select(IEnumerable<int> squads)
@@ -113,12 +89,78 @@ public partial class ArmyView(IGameSession session) : Node3D
         _selected.Clear();
         _selected.UnionWith(squads);
         foreach (var soldier in session.Current.Soldiers)
-            _soldiers[soldier.Id].Selected = _selected.Contains(soldier.SquadId);
-        foreach (var (squad, sign) in _signs) sign.OutlineModulate = _selected.Contains(squad) ? new Color("1d4f7c") : Colors.Black;
+            if (_soldiers.TryGetValue(soldier.Id, out var view)) view.Selected = _selected.Contains(soldier.SquadId);
     }
 
-    /// <summary>Own soldiers with the point that selection tests against: the chest.</summary>
+    /// <summary>Own men who can still act, with the point that selection tests against: the chest.</summary>
     public IEnumerable<(int SquadId, Vector3 Chest)> OwnSoldiers() =>
-        session.Current.Soldiers.Where(soldier => soldier.Player == session.Player)
-            .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * 1.1f));
+        session.Current.Soldiers.Where(soldier => soldier.Player == session.Player && soldier.Wound < Wound.Critical)
+            .Where(soldier => _soldiers.ContainsKey(soldier.Id))
+            .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
+
+    private SoldierView ViewOf(in SoldierState soldier, SquadType type)
+    {
+        if (_soldiers.TryGetValue(soldier.Id, out var view)) return view;
+        var isOwn = soldier.Player == session.Player;
+        var side = isOwn ? 0 : 1;
+        view = new SoldierView(type == SquadType.Medic, soldier.Weapon, _uniforms[side], _gear[side],
+            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing);
+        _soldiers[soldier.Id] = view;
+        AddChild(view);
+        return view;
+    }
+
+    private void ShowSigns(Dictionary<int, SquadState> squads)
+    {
+        var fit = session.Current.Soldiers
+            .Where(soldier => soldier.Player == session.Player && soldier.Wound < Wound.Critical)
+            .GroupBy(soldier => soldier.SquadId).ToDictionary(squad => squad.Key, squad => squad.ToList());
+        foreach (var squad in squads.Values.Where(squad => squad.Player == session.Player))
+        {
+            if (!_signs.TryGetValue(squad.Id, out var sign))
+            {
+                sign = _signs[squad.Id] = WorldSpace.Sign(20);
+                AddChild(sign);
+            }
+            sign.Visible = fit.ContainsKey(squad.Id);
+            if (!sign.Visible) continue;
+            var men = fit[squad.Id];
+            var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
+            sign.Position = centre + Vector3.Up * 3;
+            sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
+            sign.Modulate = squad.Trouble is null ? new Color("1d4f7c") : new Color("a0362a");
+            sign.OutlineModulate = _selected.Contains(squad.Id) ? Colors.White : new Color("f1ede3", 0.75f);
+        }
+    }
+
+    private void ShowSuspicions()
+    {
+        var suspicions = session.Current.Suspicions;
+        while (_suspicions.Count < suspicions.Length)
+        {
+            var mark = WorldSpace.Sign(26);
+            mark.Modulate = EnemyColor;
+            var area = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 1, BottomRadius = 1, Height = 0.05f, RadialSegments = 40 },
+                MaterialOverride = _suspectedArea,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(mark);
+            AddChild(area);
+            _suspicions.Add((mark, area));
+        }
+        for (var i = 0; i < _suspicions.Count; i++)
+        {
+            var (mark, area) = _suspicions[i];
+            mark.Visible = area.Visible = i < suspicions.Length;
+            if (!mark.Visible) continue;
+            var ground = session.Map.ToWorld(suspicions[i].Position);
+            mark.Text = suspicions[i].Kind == ContactKind.MachineGun ? "MG?" : "?";
+            mark.Position = ground + Vector3.Up * 1.5f;
+            var radius = Mathf.Max(1, suspicions[i].Uncertainty);
+            area.Position = ground + Vector3.Up * 0.12f;
+            area.Scale = new Vector3(radius, 1, radius);
+        }
+    }
 }

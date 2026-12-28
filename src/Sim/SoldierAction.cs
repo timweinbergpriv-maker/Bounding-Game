@@ -1,4 +1,20 @@
+using System.Numerics;
+
 namespace Bounding.Sim;
+
+public enum ActionKind : byte
+{
+    HugGround,
+    TakeCover,
+    SelfAid,
+    FallBack,
+    AimedFire,
+    SuppressiveFire,
+    Reload,
+    FollowOrder,
+    Rest,
+    Guard,
+}
 
 public enum ActionStatus : byte
 {
@@ -11,14 +27,94 @@ public enum ActionStatus : byte
 /// One thing a soldier does, from start to end. It steers the body of its soldier only
 /// through <see cref="Soldier.WantedVelocity"/>, stance and facing.
 /// </summary>
-public abstract class SoldierAction(string reason)
+public abstract class SoldierAction(ActionKind kind, string reason)
 {
+    public ActionKind Kind { get; } = kind;
+
     /// <summary>Why the soldier does this, in words the player may read.</summary>
     public string Reason { get; } = reason;
 
-    internal abstract void Start(Soldier soldier);
+    /// <summary>False while something else may only take over in an emergency.</summary>
+    internal virtual bool IsInterruptible => true;
+
+    internal virtual void Start(Soldier soldier)
+    {
+    }
+
     internal abstract ActionStatus Step(Soldier soldier);
 
-    /// <summary>Called when another action takes over before this one has ended.</summary>
-    internal virtual void Cancel(Soldier soldier) => soldier.WantedVelocity = default;
+    /// <summary>Cleans up, whether the action is finished or something else takes over.</summary>
+    internal virtual void End(Soldier soldier) => soldier.WantedVelocity = Vector2.Zero;
+}
+
+/// <summary>Lies flat and does nothing until the fire lets up.</summary>
+internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "Kann sich nicht rühren")
+{
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        soldier.Stance = Stance.Prone;
+        return soldier.Condition.Pressure == Pressure.Paralysed ? ActionStatus.Running : ActionStatus.Done;
+    }
+}
+
+/// <summary>Keeps something up for a while in a low stance, then takes effect.</summary>
+internal sealed class TimedAction(
+    ActionKind kind, string reason, float seconds, Stance stance, Action<Soldier> effect) : SoldierAction(kind, reason)
+{
+    private int _ticksLeft = World.Ticks(seconds);
+
+    internal override bool IsInterruptible => false;
+
+    internal override void Start(Soldier soldier)
+    {
+        if (soldier.Stance != Stance.Prone) soldier.Stance = stance;
+    }
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        if (--_ticksLeft > 0) return ActionStatus.Running;
+        effect(soldier);
+        return ActionStatus.Done;
+    }
+}
+
+/// <summary>Watches: the most dangerous known contact, or else the ordered direction.</summary>
+internal sealed class GuardAction(World world, ActionKind kind, string reason) : SoldierAction(kind, reason)
+{
+    private const float ViewDistance = 60;
+    private const float SecondsUntilKneeling = 3;
+
+    private int _ticks;
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        if (soldier.Condition.Wound == Wound.Severe || soldier.Condition.Pressure >= Pressure.Pinned)
+        {
+            soldier.Stance = Stance.Prone;
+            soldier.RaisedTo = null;
+            return ActionStatus.Running;
+        }
+
+        // Every second is enough to look for the lowest stance that still sees something.
+        if (_ticks++ % Simulation.TicksPerSecond != 0) return ActionStatus.Running;
+        var contact = Mind.MostUrgent(soldier.Knowledge.Contacts, soldier.Position);
+        if (contact is not null) soldier.WantedFacing = Formations.Facing(contact.Position - soldier.Position);
+        else if (_ticks < SecondsUntilKneeling * Simulation.TicksPerSecond) return ActionStatus.Running;
+
+        var isThreatened = contact is not null;
+        soldier.Stance = isThreatened || soldier.Weapon.Type == WeaponType.MachineGun ? Stance.Prone : Stance.Kneeling;
+        soldier.RaisedTo = null;
+        var direction = Formations.Direction(soldier.WantedFacing);
+        var away = contact is null ? ViewDistance : MathF.Min(ViewDistance, Vector2.Distance(contact.Position, soldier.Position));
+        var spot = soldier.Position + direction * away;
+        var target = new Vector3(spot.X, world.Map.HeightAt(spot) + 1, spot.Y);
+        foreach (var height in Balance.Default.Postures.EyeHeights)
+        {
+            if (height < soldier.EyeHeight) continue;
+            if (Trace.Visibility(world.Map, soldier.Above(height), target) < 0.3f) continue;
+            soldier.RaiseTo(height);
+            break;
+        }
+        return ActionStatus.Running;
+    }
 }

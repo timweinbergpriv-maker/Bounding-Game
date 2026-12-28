@@ -10,8 +10,8 @@ public partial class BattlefieldView(GameMap map) : Node3D
 {
     private const int PixelsPerCell = 6;
 
-    private static readonly Color[] RoofColors = [new("7a4636"), new("6b4a3c"), new("5c5350")];
-    private static readonly Color[] PlasterColors = [new("b9ad96"), new("a8a08f"), new("c2b28c")];
+    private static readonly Color[] RoofColors = [new("a5593f"), new("985240"), new("8d6350")];
+    private static readonly Color[] PlasterColors = [new("cfc6b2"), new("c4bcaa"), new("d3c7a8")];
 
     public override void _Ready()
     {
@@ -19,7 +19,9 @@ public partial class BattlefieldView(GameMap map) : Node3D
         AddGround();
         for (var i = 0; i < map.Buildings.Count; i++) AddBuilding(map.Buildings[i], i / 2);
         AddWalls();
+        AddHedges();
         AddTrees();
+        AddTallGrass();
         foreach (var point in map.CapturePoints) AddCapturePoint(map.ToWorld(point));
     }
 
@@ -29,7 +31,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
         {
             RotationDegrees = new Vector3(-42, -125, 0),
             LightColor = new Color("fff0d8"),
-            LightEnergy = 1.0f,
+            LightEnergy = 0.8f,
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 220,
         });
@@ -47,7 +49,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = sky },
                 AmbientLightSource = Godot.Environment.AmbientSource.Sky,
-                AmbientLightEnergy = 0.4f,
+                AmbientLightEnergy = 0.35f,
                 TonemapMode = Godot.Environment.ToneMapper.Filmic,
                 SsaoEnabled = true,
                 FogEnabled = true,
@@ -117,12 +119,12 @@ public partial class BattlefieldView(GameMap map) : Node3D
                 var cz = Math.Clamp((int)(z + patch * 0.6f), 0, map.Depth - 1);
                 var color = map[cx, cz] switch
                 {
-                    Terrain.Road => new Color("85796a"),
-                    Terrain.Field => new Color("8a7a4c").Lerp(new Color("6f6440"), Mathf.PosMod(z, 1.5f) < 0.6f ? 0.8f : 0),
-                    Terrain.Building => new Color("6d665a"),
-                    _ => new Color("66703f").Lerp(new Color("7d7a49"), Mathf.Clamp(patch + 0.4f, 0, 1)),
+                    Terrain.Road => new Color("b39a78"),
+                    Terrain.Field => new Color("b3a066").Lerp(new Color("a08c58"), Mathf.PosMod(z, 1.5f) < 0.6f ? 0.8f : 0),
+                    Terrain.Building => new Color("a08e74"),
+                    _ => new Color("98a06a").Lerp(new Color("b8a078"), Mathf.Clamp(patch * 1.6f + 0.35f, 0, 1)),
                 };
-                color *= 1 + fine * 0.13f + patch * 0.1f;
+                color *= 1 + fine * 0.06f + patch * 0.05f;
                 var i = (py * width + px) * 3;
                 pixels[i] = (byte)Mathf.Clamp(color.R * 255, 0, 255);
                 pixels[i + 1] = (byte)Mathf.Clamp(color.G * 255, 0, 255);
@@ -167,9 +169,9 @@ public partial class BattlefieldView(GameMap map) : Node3D
     {
         var places = new List<Transform3D>();
         ForEach(Terrain.LowWall, (x, z) => places.Add(new Transform3D(Basis.Identity, Ground(x, z) + Vector3.Up * 0.35f)));
-        AddMany(new BoxMesh { Size = new Vector3(1, 1.3f, 1) * new Vector3(1.01f, 1, 0.5f) }, new Color("8d877b"),
+        AddMany(new BoxMesh { Size = new Vector3(1, 1.3f, 1) * new Vector3(1.01f, 1, 0.5f) }, new Color("aaa598"),
             places.FindAll(place => RunsAlongX(place.Origin)));
-        AddMany(new BoxMesh { Size = new Vector3(0.5f, 1.3f, 1.01f) }, new Color("8d877b"),
+        AddMany(new BoxMesh { Size = new Vector3(0.5f, 1.3f, 1.01f) }, new Color("aaa598"),
             places.FindAll(place => !RunsAlongX(place.Origin)));
 
         bool RunsAlongX(Vector3 p) => IsWall((int)p.X - 1, (int)p.Z) || IsWall((int)p.X + 1, (int)p.Z);
@@ -179,23 +181,65 @@ public partial class BattlefieldView(GameMap map) : Node3D
     private void AddTrees()
     {
         var random = new Random(4);
-        var trunks = new List<Transform3D>();
-        var crowns = new List<Transform3D>();
+        var branches = new List<Transform3D>();
         ForEach(Terrain.Tree, (x, z) =>
+            Grow(Ground(x, z) + Vector3.Down * 0.1f, Vector3.Up, 2.2f + random.NextSingle() * 0.7f, 0.17f, 5));
+        AddMany(new CylinderMesh { TopRadius = 0.75f, BottomRadius = 1, Height = 1, RadialSegments = 6, Rings = 1 }, new Color("6a5644"), branches);
+
+        void Grow(Vector3 foot, Vector3 direction, float length, float radius, int levels)
         {
-            var size = 0.8f + random.NextSingle() * 0.5f;
-            var foot = Ground(x, z);
-            trunks.Add(new Transform3D(Basis.Identity.Scaled(Vector3.One * size), foot + Vector3.Up * 1.6f * size));
-            for (var i = 0; i < 4; i++)
+            branches.Add(Branch(foot, direction, length, radius));
+            if (levels == 0) return;
+            var tip = foot + direction * length;
+            var count = levels > 3 ? 3 : 2;
+            for (var i = 0; i < count; i++)
             {
-                var offset = new Vector3(random.NextSingle() - 0.5f, random.NextSingle() * 0.9f, random.NextSingle() - 0.5f) * 2.2f;
-                var basis = Basis.FromEuler(new Vector3(0, random.NextSingle() * 6, 0))
-                    .Scaled(new Vector3(1, 0.85f, 1) * size * (0.7f + random.NextSingle() * 0.5f));
-                crowns.Add(new Transform3D(basis, foot + (Vector3.Up * 3.9f + offset) * size));
+                var bend = new Vector3(random.NextSingle() - 0.5f, random.NextSingle() * 0.35f, random.NextSingle() - 0.5f) * 2;
+                Grow(tip, (direction + bend).Normalized(), length * (0.62f + random.NextSingle() * 0.2f), radius * 0.62f, levels - 1);
+            }
+        }
+    }
+
+    private void AddHedges()
+    {
+        var random = new Random(9);
+        var twigs = new List<Transform3D>();
+        ForEach(Terrain.Hedge, (x, z) =>
+        {
+            for (var i = 0; i < 45; i++)
+            {
+                var foot = Ground(x, z) + new Vector3(random.NextSingle() - 0.5f, random.NextSingle() * 0.8f, random.NextSingle() - 0.5f);
+                var direction = new Vector3(random.NextSingle() - 0.5f, 0.35f + random.NextSingle() * 0.5f, random.NextSingle() - 0.5f).Normalized();
+                twigs.Add(Branch(foot, direction, 0.7f + random.NextSingle() * 0.5f, 0.025f));
             }
         });
-        AddMany(new CylinderMesh { TopRadius = 0.13f, BottomRadius = 0.24f, Height = 3.8f, RadialSegments = 7 }, new Color("4d4032"), trunks);
-        AddMany(new SphereMesh { Radius = 1.35f, Height = 2.7f, RadialSegments = 9, Rings = 5 }, new Color("4a5a30"), crowns);
+        AddMany(new CylinderMesh { TopRadius = 0.5f, BottomRadius = 1, Height = 1, RadialSegments = 4, Rings = 1 }, new Color("6f5a3e"), twigs);
+    }
+
+    /// <summary>Stands on the fields, where it hides whoever lies in it.</summary>
+    private void AddTallGrass()
+    {
+        var random = new Random(2);
+        var blades = new List<Transform3D>();
+        ForEach(Terrain.Field, (x, z) =>
+        {
+            for (var i = 0; i < 9; i++)
+            {
+                var foot = Ground(x, z) + new Vector3(random.NextSingle() - 0.5f, 0, random.NextSingle() - 0.5f);
+                var direction = new Vector3(random.NextSingle() - 0.5f, 1.6f, random.NextSingle() - 0.5f).Normalized();
+                blades.Add(Branch(foot, direction, 0.25f + random.NextSingle() * 0.2f, 0.025f));
+            }
+        });
+        AddMany(new CylinderMesh { TopRadius = 0, BottomRadius = 1, Height = 1, RadialSegments = 3, Rings = 1 }, new Color("b9a767"), blades)
+            .CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    }
+
+    /// <summary>Places a cylinder of unit size as a branch.</summary>
+    private static Transform3D Branch(Vector3 foot, Vector3 direction, float length, float radius)
+    {
+        var side = direction.Cross(Mathf.Abs(direction.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
+        return new Transform3D(
+            new Basis(side * radius, direction * length, side.Cross(direction) * radius), foot + direction * length / 2);
     }
 
     private void AddCapturePoint(Vector3 position)
@@ -221,7 +265,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
         return instance;
     }
 
-    private void AddMany(PrimitiveMesh mesh, Color color, List<Transform3D> places)
+    private MultiMeshInstance3D AddMany(PrimitiveMesh mesh, Color color, List<Transform3D> places)
     {
         mesh.Material = WorldSpace.Paint(color);
         var many = new MultiMesh
@@ -231,6 +275,8 @@ public partial class BattlefieldView(GameMap map) : Node3D
             InstanceCount = places.Count,
         };
         for (var i = 0; i < places.Count; i++) many.SetInstanceTransform(i, places[i]);
-        AddChild(new MultiMeshInstance3D { Multimesh = many });
+        var instance = new MultiMeshInstance3D { Multimesh = many };
+        AddChild(instance);
+        return instance;
     }
 }

@@ -1,0 +1,174 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>Fills the knowledge of the soldiers: seeing, hearing and calling out contacts.</summary>
+internal sealed class Perception(World world)
+{
+    /// <summary>Everyone looks around four times a second, a fifth of all soldiers per tick.</summary>
+    private const int LookInterval = 5;
+    private const float LookSeconds = LookInterval * Simulation.TickSeconds;
+
+    /// <summary>Seconds after which a half noticed or lost enemy has to be noticed anew.</summary>
+    private const float AttentionSeconds = 5;
+
+    private const float SecondsBetweenCalls = 5;
+
+    private static readonly PerceptionValues Rules = Balance.Default.Perception;
+
+    private readonly Dictionary<(int Observer, int Target), float> _attention = [];
+    private readonly Dictionary<(int Caller, int Target), int> _lastCall = [];
+    private readonly Queue<(int Tick, Soldier Caller, Contact Contact)> _calls = new();
+
+    public void Update()
+    {
+        DeliverCalls();
+        foreach (var soldier in world.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious) continue;
+            Follow(soldier);
+            if ((world.Tick + soldier.Id) % LookInterval == 0) LookAround(soldier);
+        }
+    }
+
+    /// <summary>Everyone on the other side hears a shot and gets a rough idea of where it came from.</summary>
+    public void HearShot(Soldier shooter)
+    {
+        foreach (var listener in world.Soldiers)
+        {
+            if (listener.Squad.Player == shooter.Squad.Player || !listener.Condition.IsConscious) continue;
+            var known = listener.Knowledge.About(shooter.Id);
+            var offset = shooter.Position - listener.Position;
+            var error = offset.Length() * Rules.ShotDistanceError;
+            if (known is not null && (known.IsVisible || known.Uncertainty <= error)) continue;
+
+            var bearing = Formations.Facing(offset)
+                + float.DegreesToRadians(Rules.ShotBearingDegrees) * (2 * listener.Random.Next() - 1);
+            var distance = offset.Length() + error * (2 * listener.Random.Next() - 1);
+            listener.Knowledge.Learn(shooter.Id, ContactKind.Unknown,
+                listener.Position + Formations.Direction(bearing) * distance, error, world.Tick);
+        }
+    }
+
+    /// <summary>Keeps the eyes on enemies already in view.</summary>
+    private void Follow(Soldier soldier)
+    {
+        foreach (var contact in soldier.Knowledge.Contacts)
+        {
+            if (!contact.IsVisible) continue;
+            var enemy = world.Soldiers[contact.EnemyId];
+            contact.Position = enemy.Position;
+            contact.Height = enemy.TopHeight;
+            contact.Tick = world.Tick;
+        }
+    }
+
+    private void LookAround(Soldier soldier)
+    {
+        soldier.Knowledge.Age(world.Tick, LookSeconds);
+        foreach (var enemy in world.Soldiers)
+        {
+            if (enemy.Squad.Player == soldier.Squad.Player) continue;
+            var known = soldier.Knowledge.About(enemy.Id);
+            if (!enemy.Condition.IsConscious && known is null) continue;
+
+            var distance = Vector2.Distance(soldier.Position, enemy.Position);
+            Listen(soldier, enemy, distance);
+            var rate = distance > Rules.Range ? 0 : NoticeRate(soldier, enemy, distance);
+            var key = (soldier.Id, enemy.Id);
+            var attention = _attention.GetValueOrDefault(key);
+            attention = rate > 0
+                ? MathF.Min(1, attention + rate * LookSeconds)
+                : MathF.Max(0, attention - LookSeconds / AttentionSeconds);
+            if (attention > 0) _attention[key] = attention;
+            else _attention.Remove(key);
+
+            if (rate > 0 && attention >= 1) See(soldier, enemy);
+            else if (known is not null) known.IsVisible = false;
+        }
+    }
+
+    private void Listen(Soldier soldier, Soldier enemy, float distance)
+    {
+        var (range, error) = enemy.Activity switch
+        {
+            Activity.Running or Activity.Climbing => (Rules.HearRunning, 5f),
+            Activity.Walking when enemy.Stance == Stance.Standing => (Rules.HearWalking, 3f),
+            _ => (0f, 0f),
+        };
+        if (soldier.Squad.IsInCombat) range /= 2;
+        if (distance >= range) return;
+        var angle = soldier.Random.Next() * MathF.Tau;
+        soldier.Knowledge.Learn(enemy.Id, ContactKind.Unknown,
+            enemy.Position + Formations.Direction(angle) * error * soldier.Random.Next(), error, world.Tick);
+    }
+
+    private void See(Soldier soldier, Soldier enemy)
+    {
+        if (!enemy.Condition.IsConscious)
+        {
+            soldier.Knowledge.Forget(enemy.Id);
+            return;
+        }
+        var kind = enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
+        soldier.Knowledge.Learn(enemy.Id, kind, enemy.Position, 0, world.Tick);
+        var contact = soldier.Knowledge.About(enemy.Id)!;
+        contact.IsVisible = true;
+        contact.Kind = kind;
+        contact.Position = enemy.Position;
+        contact.Height = enemy.TopHeight;
+        contact.Uncertainty = 0;
+        contact.Tick = world.Tick;
+        Call(soldier, contact);
+    }
+
+    /// <summary>Share of the noticing done per second. 0 when he cannot be seen at all.</summary>
+    internal float NoticeRate(Soldier observer, Soldier target, float distance)
+    {
+        var offset = target.Position - observer.Position;
+        var angle = MathF.Abs(MathF.IEEERemainder(Formations.Facing(offset) - observer.Facing, MathF.Tau));
+        if (angle > MathF.PI / 2) return 0;
+        var visibility = Trace.Visibility(world.Map, observer.Eyes, target.Top);
+        if (visibility <= 0) return 0;
+
+        var factor = visibility
+            * (angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
+            * Rules.Stance[target.Stance]
+            * Rules.Pressure[observer.Condition.Pressure]
+            * target.Activity switch
+            {
+                Activity.Running or Activity.Climbing => Rules.Running,
+                Activity.Walking => Rules.Walking,
+                _ => Rules.Still,
+            };
+        if (world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds)) factor *= Rules.MuzzleFlash;
+        var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance, 1) / 100, Rules.DistanceExponent);
+        return factor / seconds;
+    }
+
+    private void Call(Soldier caller, Contact contact)
+    {
+        var key = (caller.Id, contact.EnemyId);
+        if (_lastCall.TryGetValue(key, out var last) && world.Tick - last < World.Ticks(SecondsBetweenCalls)) return;
+        _lastCall[key] = world.Tick;
+        _calls.Enqueue((world.Tick + World.Ticks(Rules.CallSeconds), caller, contact));
+    }
+
+    private void DeliverCalls()
+    {
+        while (_calls.TryPeek(out var call) && call.Tick <= world.Tick)
+        {
+            _calls.Dequeue();
+            if (!call.Caller.Condition.IsConscious) continue;
+            var range = call.Caller.Squad.IsInCombat ? Rules.CallRangeInCombat : Rules.CallRange;
+            foreach (var member in call.Caller.Squad.Members)
+            {
+                if (member == call.Caller || !member.Condition.IsConscious) continue;
+                if (Vector2.Distance(member.Position, call.Caller.Position) > range) continue;
+                // A spoken place is less exact than a seen one.
+                member.Knowledge.Learn(call.Contact.EnemyId, call.Contact.Kind, call.Contact.Position,
+                    call.Contact.Uncertainty + 3, world.Tick);
+            }
+        }
+    }
+}

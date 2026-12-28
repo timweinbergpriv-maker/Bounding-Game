@@ -146,5 +146,5 @@ public sealed class Pathfinder
         return true;
     }
 
-    private bool IsClear(Vector2 p) => _map.IsPassable(p) && _map.TerrainAt(p) != Terrain.LowWall;
+    private bool IsClear(Vector2 p) => _map.IsPassable(p) && !_map.IsBarrier(p);
 }

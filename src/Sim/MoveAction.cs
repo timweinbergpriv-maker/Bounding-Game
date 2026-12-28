@@ -2,33 +2,33 @@ using System.Numerics;
 
 namespace Bounding.Sim;
 
-/// <summary>Walks to the reserved destination of the soldier and then looks the ordered way.</summary>
+/// <summary>Walks to the reserved destination of the soldier and then looks the given way.</summary>
 internal sealed class MoveAction(
-    Navigation navigation, Squad squad, Approach approach, float finalFacing, string reason) : SoldierAction(reason)
+    World world, ActionKind kind, Approach approach, float finalFacing, string reason) : SoldierAction(kind, reason)
 {
     private const float ArrivalDistance = 0.12f;
     private const float WaypointDistance = 0.45f;
+
+    private static readonly MovementValues Values = Balance.Default.Movement;
 
     private List<Vector2>? _path;
     private int _step;
     private int _stuckTicks;
     private Vector2 _lastPosition;
 
-    public bool IsCancelled { get; private set; }
+    internal override bool IsInterruptible => Kind == ActionKind.FollowOrder;
+
+    public bool IsEnded { get; private set; }
 
     /// <summary>Metres left to walk, or null while the way is not known yet.</summary>
     public float? RemainingDistance { get; private set; }
 
-    internal override void Start(Soldier soldier)
-    {
-        soldier.Stance = approach == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
-        navigation.Request(soldier, this);
-    }
+    internal override void Start(Soldier soldier) => world.Navigation.Request(soldier, this);
 
-    internal override void Cancel(Soldier soldier)
+    internal override void End(Soldier soldier)
     {
-        base.Cancel(soldier);
-        IsCancelled = true;
+        base.End(soldier);
+        IsEnded = true;
     }
 
     /// <summary>Answer to the request. No path means that the destination cannot be reached.</summary>
@@ -59,6 +59,7 @@ internal sealed class MoveAction(
         if (_step == _path.Count)
         {
             soldier.WantedFacing = finalFacing;
+            if (Kind == ActionKind.FollowOrder) soldier.OrderedPlace = null;
             return ActionStatus.Done;
         }
 
@@ -67,10 +68,10 @@ internal sealed class MoveAction(
         var distance = offset.Length();
         if (distance < 0.001f) return ActionStatus.Running;
 
-        var speed = Speed(soldier);
+        var speed = TakeStanceAndPace(soldier);
         if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + distance * 3f);
         var ahead = offset / distance;
-        soldier.WantedVelocity = ahead * speed + navigation.Avoid(soldier, ahead, speed);
+        soldier.WantedVelocity = ahead * speed + world.Navigation.Avoid(soldier, ahead, speed);
         soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
         return ActionStatus.Running;
     }
@@ -81,14 +82,29 @@ internal sealed class MoveAction(
         _lastPosition = soldier.Position;
         if (_stuckTicks != Simulation.TicksPerSecond) return;
         _stuckTicks = 0;
-        navigation.Request(soldier, this);
+        world.Navigation.Request(soldier, this);
     }
 
-    private float Speed(Soldier soldier)
+    private float TakeStanceAndPace(Soldier soldier)
     {
-        var speed = Balance.Default.Movement.Speeds[approach] * soldier.Pace * navigation.SpeedAt(soldier.Position);
+        var condition = soldier.Condition;
+        var ground = world.Navigation.SpeedAt(soldier.Position) * soldier.Pace;
+        if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
+        {
+            soldier.Stance = Stance.Prone;
+            return Values.CrawlSpeed * ground;
+        }
+
+        // In contact nobody strolls: short, fast bounds instead.
+        var pace = approach == Approach.Careful && soldier.Squad.IsInCombat ? Approach.Fast : approach;
+        soldier.Stance = pace == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
+        var speed = pace == Approach.Fast && condition.IsTired ? Values.TiredSpeed : Values.Speeds[pace];
+        if (condition.Wound == Wound.Light) speed *= Balance.Default.Wounds.LightSpeed;
+        if (Kind != ActionKind.FollowOrder || soldier.Squad.IsInCombat) return speed * ground;
+
         // The point man slows down and stragglers hurry, so the squad stays together.
-        var lead = squad.AverageRemaining - (RemainingDistance ?? squad.AverageRemaining);
-        return speed * Math.Clamp(1f - lead * 0.04f, 0.6f, 1.25f);
+        var average = soldier.Squad.AverageRemaining;
+        var lead = average - (RemainingDistance ?? average);
+        return speed * ground * Math.Clamp(1f - lead * 0.04f, 0.6f, 1.25f);
     }
 }

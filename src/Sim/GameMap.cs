@@ -8,6 +8,7 @@ public enum Terrain : byte
     Field,
     Road,
     LowWall,
+    Hedge,
     Tree,
     Building,
 }
@@ -26,6 +27,7 @@ public sealed class GameMap
 
     private readonly Terrain[] _terrain;
     private readonly float[] _heights;
+    private readonly float[] _obstacleHeights;
     private int[]? _regions;
 
     public GameMap(int width, int depth)
@@ -34,6 +36,7 @@ public sealed class GameMap
         Depth = depth;
         _terrain = new Terrain[width * depth];
         _heights = new float[(width + 1) * (depth + 1)];
+        _obstacleHeights = new float[width * depth];
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
@@ -51,15 +54,26 @@ public sealed class GameMap
     public static TerrainValues Values(Terrain terrain) => TerrainTable[(int)terrain];
     public bool IsPassable(int x, int z) => Contains(x, z) && Values(this[x, z]).Passable;
     public bool IsPassable(Vector2 p) => IsPassable((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
+
+    /// <summary>True for what can be climbed over but is no place to stand or run through.</summary>
+    public bool IsBarrier(int x, int z) => Values(this[x, z]) is { Passable: true, Height: > 0.5f };
+
+    public bool IsBarrier(Vector2 p) => IsBarrier(Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1));
     public Vector2 Centre(int index) => new(index % Width + 0.5f, index / Width + 0.5f);
 
     public int CellOf(Vector2 p) =>
         Index(Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1));
 
-    public void Set(int x, int z, Terrain terrain)
+    /// <summary>Height of what stands on the cell, above the ground.</summary>
+    public float ObstacleHeight(int x, int z) => _obstacleHeights[Index(x, z)];
+
+    public void Set(int x, int z, Terrain terrain) => Set(x, z, terrain, Values(terrain).Height);
+
+    private void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
         _terrain[Index(x, z)] = terrain;
+        _obstacleHeights[Index(x, z)] = height;
         _regions = null;
         Changed?.Invoke(x, z);
     }
@@ -74,7 +88,9 @@ public sealed class GameMap
     public void AddBuilding(Building building)
     {
         Buildings.Add(building);
-        Fill(building.X, building.Z, building.Width, building.Depth, Terrain.Building);
+        for (var z = building.Z; z < building.Z + building.Depth; z++)
+            for (var x = building.X; x < building.X + building.Width; x++)
+                Set(x, z, Terrain.Building, building.Height);
     }
 
     public void SetVertexHeight(int x, int z, float height) => _heights[z * (Width + 1) + x] = height;

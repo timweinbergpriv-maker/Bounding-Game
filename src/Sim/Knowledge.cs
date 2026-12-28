@@ -1,0 +1,83 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+public enum ContactKind : byte
+{
+    Unknown,
+    Infantry,
+    MachineGun,
+}
+
+/// <summary>An enemy as one soldier knows him. It may be old, vague or wrong.</summary>
+public sealed class Contact
+{
+    public required int EnemyId { get; init; }
+    public required ContactKind Kind { get; set; }
+    public required Vector2 Position { get; set; }
+
+    /// <summary>Radius in metres in which the enemy may be.</summary>
+    public required float Uncertainty { get; set; }
+
+    public required int Tick { get; set; }
+
+    /// <summary>Height above the ground of what can be seen of him.</summary>
+    public float Height { get; set; } = 1;
+
+    public bool IsVisible { get; set; }
+    public float Danger => Kind == ContactKind.MachineGun ? 4 : 1;
+}
+
+/// <summary>
+/// Everything a soldier knows about the enemy. <see cref="Perception"/> writes it, decisions
+/// read only this and never the true state of the enemy.
+/// </summary>
+public sealed class Knowledge
+{
+    private readonly SortedDictionary<int, Contact> _contacts = [];
+
+    public IReadOnlyCollection<Contact> Contacts => _contacts.Values;
+
+    public Contact? About(int enemyId) => _contacts.GetValueOrDefault(enemyId);
+
+    internal void Forget(int enemyId) => _contacts.Remove(enemyId);
+
+    /// <summary>Takes in a report, unless he knows better already.</summary>
+    internal bool Learn(int enemyId, ContactKind kind, Vector2 position, float uncertainty, int tick)
+    {
+        if (_contacts.TryGetValue(enemyId, out var known))
+        {
+            if (known.IsVisible || known.Uncertainty <= uncertainty) return false;
+            known.Position = position;
+            known.Uncertainty = uncertainty;
+            known.Tick = tick;
+            if (kind != ContactKind.Unknown) known.Kind = kind;
+            return true;
+        }
+        _contacts[enemyId] = new Contact
+        {
+            EnemyId = enemyId,
+            Kind = kind,
+            Position = position,
+            Uncertainty = uncertainty,
+            Tick = tick,
+        };
+        return true;
+    }
+
+    internal void Age(int tick, float seconds)
+    {
+        var rules = Balance.Default.Perception;
+        List<int>? expired = null;
+        foreach (var contact in _contacts.Values)
+        {
+            if (contact.IsVisible) continue;
+            contact.Uncertainty = MathF.Max(contact.Uncertainty,
+                MathF.Min(rules.MaxUncertainty, contact.Uncertainty + rules.UncertaintyGrowth * seconds));
+            var limit = contact.Kind == ContactKind.MachineGun ? rules.ForgetMachineGunSeconds : rules.ForgetSeconds;
+            if ((tick - contact.Tick) * Simulation.TickSeconds > limit) (expired ??= []).Add(contact.EnemyId);
+        }
+        if (expired is null) return;
+        foreach (var id in expired) _contacts.Remove(id);
+    }
+}

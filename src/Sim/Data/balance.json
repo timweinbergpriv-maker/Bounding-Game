@@ -1,6 +1,8 @@
 {
   "movement": {
     "speeds": { "Fast": 4.0, "Careful": 1.6, "Stealthy": 0.9 },
+    "crawlSpeed": 0.5,
+    "tiredSpeed": 2.0,
     "paceSpread": 0.05,
     "acceleration": 8.0,
     "turnRate": 8.0,
@@ -13,11 +15,70 @@
     "Engineer": { "size": 4, "fireteams": 1 },
     "Medic": { "size": 2, "fireteams": 1 }
   },
+  "postures": {
+    "eyeHeights": [0.3, 0.95, 1.25, 1.55],
+    "stanceEyeHeights": { "Prone": 0.3, "Kneeling": 0.95, "Standing": 1.55 },
+    "headroom": 0.12,
+    "bodyRadius": 0.24,
+    "dispersion": { "Prone": 1.0, "Kneeling": 1.3, "Standing": 1.8 }
+  },
+  "weapons": {
+    "Rifle": {
+      "magazine": 30, "spareMagazines": 6, "reloadSeconds": 3, "roundsPerBurst": 1, "secondsPerRound": 0.1,
+      "secondsBetweenBursts": 2, "dispersion": 10.0, "range": 300, "suppression": 8, "halfDistance": 2
+    },
+    "MachineGun": {
+      "magazine": 100, "spareMagazines": 5, "reloadSeconds": 8, "roundsPerBurst": 6, "secondsPerRound": 0.1,
+      "secondsBetweenBursts": 3, "dispersion": 5.0, "range": 400, "suppression": 12, "halfDistance": 6
+    }
+  },
+  "perception": {
+    "secondsAt100Metres": 1, "distanceExponent": 1.5, "range": 250,
+    "stance": { "Standing": 1.0, "Kneeling": 0.6, "Prone": 0.3 },
+    "running": 2.0, "walking": 1.0, "still": 0.4,
+    "sectorDegrees": 60, "outsideSector": 0.3,
+    "pressure": { "Calm": 1.0, "Pressed": 0.6, "Pinned": 0.2, "Paralysed": 0.1 },
+    "muzzleFlash": 10, "muzzleFlashSeconds": 1,
+    "hearRunning": 25, "hearWalking": 10,
+    "shotBearingDegrees": 20, "shotDistanceError": 0.4,
+    "uncertaintyGrowth": 1.5, "maxUncertainty": 30, "forgetSeconds": 120, "forgetMachineGunSeconds": 300,
+    "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1
+  },
+  "suppression": {
+    "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
+    "decay": 2, "fastDecay": 8, "fastDecayAfterSeconds": 3,
+    "dispersion": { "Calm": 1.0, "Pressed": 1.5, "Pinned": 3.0, "Paralysed": 3.0 }
+  },
+  "morale": {
+    "start": 70, "comradeWounded": -8, "comradeKilled": -12, "leaderLost": -15, "flanked": -12, "flankedSeconds": 20,
+    "alonePerSecond": -0.5, "helplessPerSecond": -0.5, "helplessAfterSeconds": 20, "enemyDown": 5,
+    "recoveryPerSecond": 0.5, "recoveryAfterSeconds": 10, "capPerDead": 5, "lowestCap": 35,
+    "wavering": 50, "broken": 25, "hysteresis": 10
+  },
+  "stamina": { "run": -5, "crawl": -1, "rest": 3, "tired": 30, "tiredDispersion": 1.5 },
+  "wounds": {
+    "chances": {
+      "Head": { "Light": 0.1, "Severe": 0.1, "Critical": 0.3, "Dead": 0.5 },
+      "Torso": { "Light": 0.25, "Severe": 0.3, "Critical": 0.25, "Dead": 0.2 },
+      "Limbs": { "Light": 0.45, "Severe": 0.4, "Critical": 0.12, "Dead": 0.03 }
+    },
+    "severeDeathSeconds": [600, 1200], "criticalDeathSeconds": [120, 300], "selfAidSeconds": 25,
+    "lightSpeed": 0.7, "lightDispersion": 1.3, "severeDispersion": 2.0
+  },
+  "decisions": {
+    "roleBonus": 30, "runningBonus": 10, "tieMargin": 5, "coverAdvantage": 15,
+    "coverRadius": { "Tight": 5, "Normal": 15, "Free": 25 }, "coverRadiusUnderFire": 8, "boundSeconds": 5,
+    "scores": {
+      "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
+      "Reload": 30, "FollowOrder": 20, "Rest": 20, "Guard": 15
+    }
+  },
   "terrain": {
     "Grass": { "passable": true, "pathCost": 10, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },
-    "Field": { "passable": true, "pathCost": 12, "speed": 0.85, "height": 0.3, "material": "Foliage", "concealment": 0.2 },
+    "Field": { "passable": true, "pathCost": 12, "speed": 0.85, "height": 0.3, "material": "Foliage", "concealment": 0.08 },
     "Road": { "passable": true, "pathCost": 9, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },
     "LowWall": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Stone", "concealment": 1 },
+    "Hedge": { "passable": true, "pathCost": 60, "speed": 0.2, "height": 1.7, "material": "Foliage", "concealment": 1 },
     "Tree": { "passable": false, "pathCost": 0, "speed": 0, "height": 5, "material": "Wood", "concealment": 0.7 },
     "Building": { "passable": false, "pathCost": 0, "speed": 0, "height": 4, "material": "Brick", "concealment": 1 }
   }

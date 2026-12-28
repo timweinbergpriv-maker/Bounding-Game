@@ -1,7 +1,8 @@
 # Bounding
 
 Ein realistisches Taktik-RTS mit selbstständig handelnder Infanterie, gebaut mit Godot 4.8 und C#.
-Stand: Etappe 1, Trupps auswählen und bewegen.
+Stand: Etappe 2, Feuerkampf. Die Soldaten sehen, hören, gehen in Deckung, schießen, werden
+niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn jemand sie sieht.
 
 ## Starten
 
@@ -27,12 +28,25 @@ Stand: Etappe 1, Trupps auswählen und bewegen.
 | Mausrad | Zoomen |
 | P | Pause |
 
+## Anzeige
+
+| Zeichen | Bedeutung |
+| --- | --- |
+| Blauer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
+| `?` mit roter Fläche | Hier wird ein Gegner vermutet |
+| `!` | Niedergehalten oder gelähmt |
+| `!!` | Gebrochen, weicht aus |
+| `+` | Schwer verwundet oder bewusstlos |
+
+Ist genau ein Trupp ausgewählt, zeigt die Liste unten links jeden Mann mit Zustand, Munition und
+dem Grund für das, was er gerade tut.
+
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
-- `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests`.
+- `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler braucht später nur eine weitere `IGameSession`.

@@ -1,0 +1,76 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>Writes the snapshot for one player and leaves out what his men do not know.</summary>
+internal static class Reporter
+{
+    /// <summary>Of a shot by an unseen enemy, only this last stretch of the way is shown.</summary>
+    private const float VisibleFlight = 30;
+
+    private const float VaguestSuspicion = 15;
+
+    public static Snapshot Report(World world, int player)
+    {
+        var seen = new HashSet<int>();
+        var suspected = new Dictionary<int, Contact>();
+        foreach (var soldier in world.Soldiers)
+        {
+            if (soldier.Squad.Player != player || !soldier.Condition.IsConscious) continue;
+            foreach (var contact in soldier.Knowledge.Contacts)
+            {
+                if (contact.IsVisible) seen.Add(contact.EnemyId);
+                else if (contact.Uncertainty <= VaguestSuspicion
+                    && (!suspected.TryGetValue(contact.EnemyId, out var other) || contact.Uncertainty < other.Uncertainty))
+                    suspected[contact.EnemyId] = contact;
+            }
+        }
+
+        var soldiers = world.Soldiers
+            .Where(s => s.Squad.Player == player || seen.Contains(s.Id) || (s.WasSeenFalling && !s.Condition.IsConscious))
+            .Select(s => Describe(s, isOwn: s.Squad.Player == player)).ToArray();
+        var shown = soldiers.Select(s => s.SquadId).ToHashSet();
+        var squads = world.Squads.Where(s => shown.Contains(s.Id))
+            .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation, s.Player == player ? Trouble(s) : null)).ToArray();
+        var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
+            .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
+        var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, events);
+    }
+
+    private static SoldierState Describe(Soldier soldier, bool isOwn)
+    {
+        var condition = soldier.Condition;
+        var details = isOwn
+            ? new SoldierDetails(soldier.Destination, condition.Pressure, condition.Spirit, condition.Stamina,
+                condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason)
+            : null;
+        return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
+            soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details);
+    }
+
+    private static string? Trouble(Squad squad)
+    {
+        var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
+        if (fit.Count == 0) return "Ausgefallen";
+        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Weicht aus";
+        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Niedergehalten";
+        if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
+        return squad.IsUnderFire(5) ? "Unter Beschuss" : null;
+    }
+
+    private static SimEvent? Filter(World world, SimEvent simEvent, int player, HashSet<int> seen)
+    {
+        switch (simEvent)
+        {
+            case ShotEvent shot when world.Soldiers[shot.SoldierId].Squad.Player != player && !seen.Contains(shot.SoldierId):
+                var length = Vector3.Distance(shot.From, shot.To);
+                var from = Vector3.Lerp(shot.To, shot.From, MathF.Min(1, VisibleFlight / length));
+                return shot with { SoldierId = -1, From = from };
+            case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
+                return null;
+            default:
+                return simEvent;
+        }
+    }
+}
