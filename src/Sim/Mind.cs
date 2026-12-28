@@ -17,6 +17,10 @@ internal sealed partial class Mind(World world, Soldier self)
     private const float SecondsBetweenSearches = 1.5f;
     private const float SecondsWithoutSpade = 20;
     private const float FallBackDistance = 35;
+    private const float SecondsBeforeBandage = 25;
+
+    /// <summary>More than keeping watch, less than any order.</summary>
+    private const float LightWoundUrgency = 0.45f;
 
     /// <summary>Nobody fires blindly at a place this close to his own side. Less at short range, where the shots lie closer together.</summary>
     private const float OwnMenClearance = 12;
@@ -146,11 +150,14 @@ internal sealed partial class Mind(World world, Soldier self)
     private void ConsiderOrder(Contact? threat)
     {
         if (self.OrderedPlace is not { } place) return;
+        // Whoever is being bandaged holds still.
+        if (self.Rescuer is not null) return;
         // Whoever has lost his nerve only follows when the squad falls back anyway.
         if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway) return;
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
-        if (self.Squad.Tactics.AdvanceOf(self) is not { } advance) return;
-        var approach = Order?.Approach ?? self.Squad.Conduct.Approach;
+        var isReturning = self.IsAway;
+        if ((isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self)) is not { } advance) return;
+        var approach = isReturning ? Approach.Careful : Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself.
         if (!advance.IsExact && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
@@ -173,7 +180,7 @@ internal sealed partial class Mind(World world, Soldier self)
     {
         if (self.Duty is not { } duty || Condition.Spirit == Spirit.Broken) return;
         // Under heavy fire nobody sets out to fetch a man. Whoever is out there already crawls on.
-        if (duty.Kind == ActionKind.Rescue && duty.Action is null && Condition.Pressure >= Pressure.Pinned) return;
+        if (duty.Kind is ActionKind.Rescue or ActionKind.CarryStretcher && duty.Action is null && Condition.Pressure >= Pressure.Pinned) return;
         Offer(duty.Kind, 1, () => duty.Action ?? duty.Begin(),
             duty.IsDirect ? Rules.DirectBonus : Rules.RoleBonus);
     }
@@ -367,8 +374,15 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderSelfAid()
     {
-        if (!Condition.IsBleeding) return;
-        Offer(ActionKind.SelfAid, 1, () => new SelfAidAction());
+        if (Condition.IsBleeding)
+        {
+            Offer(ActionKind.SelfAid, 1, () => new SelfAidAction(isLight: false));
+            return;
+        }
+        // A light wound waits until things have quietened down and nobody else has seen to it.
+        if (Condition is not { Wound: Wound.Light, IsTended: false, Pressure: Pressure.Calm } || self.Rescuer is not null) return;
+        if (Condition.SecondsSinceFire < SecondsBeforeBandage || self.Squad.IsInCombat) return;
+        Offer(ActionKind.SelfAid, LightWoundUrgency, () => new SelfAidAction(isLight: true));
     }
 
     private void ConsiderFire()

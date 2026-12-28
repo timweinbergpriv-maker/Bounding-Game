@@ -12,10 +12,13 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
     public ActionKind Kind { get; } = kind;
 
     /// <summary>True for an order of the player, which counts for more than one of the leader.</summary>
-    public bool IsDirect { get; } = isDirect;
+    public bool IsDirect { get; set; } = isDirect;
 
     /// <summary>What it is for, to show the player, and where. Null for what is not worth showing.</summary>
     public virtual (Deed Deed, Vector2 Place)? Purpose => null;
+
+    /// <summary>The wounded man it is for, or null.</summary>
+    public virtual Soldier? Patient => null;
 
     /// <summary>The action that fulfils the duty, while it runs.</summary>
     public SoldierAction? Action { get; set; }
@@ -25,11 +28,24 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
     protected abstract SoldierAction Create();
 }
 
-internal sealed class RescueDuty(World world, Soldier victim, Vector2 safePlace, bool isDirect) : Duty(ActionKind.Rescue, isDirect)
+internal enum RescueKind : byte
+{
+    /// <summary>Drags him to safety and puts on a bandage.</summary>
+    Bandage,
+
+    /// <summary>What only medics can do: treats a severe wound where he lies.</summary>
+    Treat,
+
+    /// <summary>Drags him all the way to the aid station.</summary>
+    Haul,
+}
+
+internal sealed class RescueDuty(World world, Soldier victim, Vector2 safePlace, RescueKind kind, bool isDirect) : Duty(ActionKind.Rescue, isDirect)
 {
     public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Recover, victim.Position);
+    public override Soldier? Patient => victim;
 
-    protected override SoldierAction Create() => new RescueAction(world, victim, safePlace);
+    protected override SoldierAction Create() => new RescueAction(world, victim, safePlace, kind);
 }
 
 internal sealed class ThrowSmokeDuty(World world, Vector2 target, bool isDirect) : Duty(ActionKind.ThrowSmoke, isDirect)
@@ -96,9 +112,10 @@ internal sealed class ThrowSmokeAction(World world, Vector2 target) : SoldierAct
     }
 }
 
-/// <summary>Runs to a man who is down, drags him to safety and stops the bleeding.</summary>
-internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlace)
-    : SoldierAction(ActionKind.Rescue, "Birgt einen Verwundeten")
+/// <summary>Goes to a wounded man, drags him to where he can be looked after, and does that.</summary>
+internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlace, RescueKind kind)
+    : SoldierAction(ActionKind.Rescue, kind == RescueKind.Haul ? "Zieht einen Verwundeten zum Sanitätszelt"
+        : victim.Condition.IsConscious ? "Versorgt einen Verwundeten" : "Birgt einen Verwundeten")
 {
     private static readonly WoundValues Rules = Balance.Default.Wounds;
 
@@ -116,7 +133,8 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
     internal override void End(Soldier soldier)
     {
         base.End(soldier);
-        victim.Rescuer = null;
+        if (victim.Rescuer == soldier) victim.Rescuer = null;
+        if (kind == RescueKind.Haul) victim.IsCarried = false;
     }
 
     internal override ActionStatus Step(Soldier soldier)
@@ -131,6 +149,9 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
             soldier.Stance = isDown ? Stance.Prone : Stance.Standing;
             var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[Approach.Fast];
             if (!_approach.Step(pace) && Vector2.Distance(soldier.Position, victim.Position) > 1) return ActionStatus.Running;
+            if (kind == RescueKind.Haul) victim.TakeAway();
+            // Whoever is still conscious is looked after right where he is.
+            if (kind != RescueKind.Haul && victim.Condition.IsConscious) safePlace = victim.Position;
             _retreat = new Walk(world, soldier, safePlace);
         }
 
@@ -139,7 +160,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
             // Pinned down he stays flat and pulls the man along, which is slow.
             var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
             soldier.Stance = isPinned ? Stance.Prone : Stance.Kneeling;
-            if (!_retreat.Step(Rules.DragSpeed * (isPinned ? CrawlShare : 1)))
+            if (!_retreat.Step((kind == RescueKind.Haul ? Balance.Default.Medical.HaulSpeed : Rules.DragSpeed) * (isPinned ? CrawlShare : 1)))
             {
                 // The victim is pulled along behind the rescuer.
                 var offset = victim.Position - soldier.Position;
@@ -159,10 +180,14 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
             return ActionStatus.Running;
         }
         soldier.WantedFacing = Formations.Facing(victim.Position - soldier.Position + new Vector2(0.001f, 0));
-        var seconds = soldier.Squad.Type == SquadType.Medic ? Rules.MedicAidSeconds : Rules.ComradeAidSeconds;
+        if (kind == RescueKind.Haul) return ActionStatus.Done;
+        var isMedic = soldier.Squad.Type == SquadType.Medic;
+        var isLight = victim.Condition.Wound == Wound.Light;
+        var seconds = kind == RescueKind.Treat ? Rules.MedicTreatSeconds : isMedic ? Rules.MedicAidSeconds : isLight ? Rules.LightAidSeconds : Rules.ComradeAidSeconds;
         if (++_treatedTicks < World.Ticks(seconds)) return ActionStatus.Running;
-        victim.Condition.StopBleeding();
-        world.Report(soldier.Squad, "Verwundeter geborgen.");
+        if (kind == RescueKind.Treat) victim.Treat();
+        else victim.Condition.Bandage();
+        if (!isLight) world.Report(soldier.Squad, "Verwundeter geborgen.");
         return ActionStatus.Done;
     }
 }

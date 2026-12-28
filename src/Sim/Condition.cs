@@ -18,8 +18,14 @@ public enum Spirit : byte
 public enum Wound : byte
 {
     None,
+
+    /// <summary>He is slower and aims worse until he or a comrade has bandaged it.</summary>
     Light,
+
+    /// <summary>He can neither walk nor stand up. A medic can treat him where he lies.</summary>
     Severe,
+
+    /// <summary>Unconscious. A bandage keeps him alive, but only an aid station gets him back on his feet.</summary>
     Critical,
     Dead,
 }
@@ -64,6 +70,15 @@ public sealed class Condition
     /// <summary>True while a wound kills him if nobody stops the bleeding.</summary>
     public bool IsBleeding { get; private set; }
 
+    /// <summary>True once a light wound is bandaged, or a worse one was treated. It no longer hinders him.</summary>
+    public bool IsTended { get; private set; }
+
+    /// <summary>
+    /// True as long as somebody can still do something for him: a light wound wants a bandage, a severe
+    /// one a medic, and with a critical one he has to get to an aid station.
+    /// </summary>
+    public bool NeedsCare => IsAlive && Wound != Wound.None && !IsTended;
+
     public Pressure Pressure => Suppression switch
     {
         < 25 => Pressure.Calm,
@@ -84,7 +99,7 @@ public sealed class Condition
         SuppressionRules.Dispersion[Pressure]
         * _experience.Dispersion
         * (IsTired ? StaminaRules.TiredDispersion : 1)
-        * (Wound == Wound.Light ? WoundRules.LightDispersion : Wound == Wound.Severe ? WoundRules.SevereDispersion : 1);
+        * (Wound == Wound.Light && !IsTended ? WoundRules.LightDispersion : Wound == Wound.Severe ? WoundRules.SevereDispersion : 1);
 
     /// <summary>A bullet or fragment came near. The amount already includes distance and cover.</summary>
     internal void Suppress(float amount, bool fromFlank)
@@ -130,6 +145,7 @@ public sealed class Condition
     internal Wound Suffer(Wound wound, RandomStream random)
     {
         Wound = wound;
+        IsTended = false;
         IsBleeding = Wound is Wound.Severe or Wound.Critical;
         if (IsBleeding)
         {
@@ -139,7 +155,24 @@ public sealed class Condition
         return Wound;
     }
 
+    /// <summary>What anyone can do for a comrade or himself: it saves his life, and is enough for a light wound.</summary>
+    internal void Bandage()
+    {
+        IsBleeding = false;
+        IsTended = Wound == Wound.Light;
+    }
+
     internal void StopBleeding() => IsBleeding = false;
+
+    /// <summary>Some quiet at an aid station does him good. He comes back as he set out, as far as his losses allow.</summary>
+    internal void Rest() => ChangeMorale(MathF.Max(0, MoraleRules.Start - Morale) / _courage);
+
+    /// <summary>What a medic does for a severe wound, and an aid station for any: he can fight again.</summary>
+    internal void Treat()
+    {
+        if (!IsAlive || Wound == Wound.None) return;
+        (Wound, IsBleeding, IsTended) = (Wound.Light, false, true);
+    }
 
     internal void Evacuate() => IsEvacuated = true;
 

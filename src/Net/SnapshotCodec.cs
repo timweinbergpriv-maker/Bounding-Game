@@ -333,7 +333,7 @@ internal static class SnapshotCodec
             || now.Gesture != before.Gesture) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
-        if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding) parts |= SoldierPart.Mood;
+        if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended) parts |= SoldierPart.Mood;
         if (now.Stamina != before.Stamina) parts |= SoldierPart.Stamina;
         if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines || now.GearLeft != before.GearLeft) parts |= SoldierPart.Ammunition;
         if (now.Doing != before.Doing || now.Action != before.Action) parts |= SoldierPart.Doing;
@@ -375,6 +375,7 @@ internal static class SnapshotCodec
             writer.Byte(now.Pressure);
             writer.Byte(now.Spirit);
             writer.Flag(now.IsBleeding);
+            writer.Flag(now.IsTended);
         }
         if (parts.HasFlag(SoldierPart.Stamina)) writer.Byte(now.Stamina);
         if (parts.HasFlag(SoldierPart.Ammunition))
@@ -411,7 +412,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Destination))
             soldier = soldier with { DestinationX = Step(ref reader, before.DestinationX), DestinationY = Step(ref reader, before.DestinationY) };
         if (parts.HasFlag(SoldierPart.Mood))
-            soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag() };
+            soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag(), IsTended = reader.Flag() };
         if (parts.HasFlag(SoldierPart.Stamina)) soldier = soldier with { Stamina = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Ammunition))
             soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines), GearLeft = Count(ref reader, before.GearLeft) };

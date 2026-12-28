@@ -27,6 +27,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
     private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
+    private const float AtTheEnd = 0.9f;
+
     private readonly MultiMesh _destinations = new()
     {
         TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
@@ -85,6 +87,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
         var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
         var destinations = 0;
+        var bearings = Bearings();
         foreach (var view in _soldiers.Values) view.Visible = false;
         foreach (var now in session.Current.Soldiers)
         {
@@ -99,12 +102,15 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
+            var bearing = bearings.GetValueOrDefault(now.Id);
+            // On a stretcher he is as high as those hold it who carry him.
+            var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + (bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0);
             view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
             view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(position, facing) : 0;
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
             if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
-            view.Show(place, facing, shown, isOnWall ? 0.95f : earthworks.OffsetAt(place), (float)delta, PauseAt(place));
+            view.Show(place, facing, shown, lift, (float)delta, PauseAt(place), bearing.Bearing);
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
@@ -114,6 +120,25 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
         ShowSuspicions();
+    }
+
+    /// <summary>Who lies on a stretcher and how high it is held, and who is carrying one: the two men at its ends.</summary>
+    private Dictionary<int, (SoldierView.Bearing Bearing, float Lift)> Bearings()
+    {
+        var bearings = new Dictionary<int, (SoldierView.Bearing Bearing, float Lift)>();
+        foreach (var stretcher in session.Current.Operation?.Stretchers ?? [])
+        {
+            if (stretcher.PatientId >= 0) bearings[stretcher.PatientId] = (SoldierView.Bearing.LiesOn, stretcher.IsCarried ? StretcherModel.CarriedHeight : 0);
+            if (!stretcher.IsCarried) continue;
+            foreach (var side in new[] { -1, 1 })
+            {
+                var end = stretcher.Position + Formations.Direction(stretcher.Facing) * side * StretcherModel.Length / 2;
+                var bearer = session.Current.Soldiers.Where(man => man.Player == stretcher.Player && man.Id != stretcher.PatientId && man.Wound < Wound.Severe
+                    && man.Stance == Stance.Standing && SimVector.Distance(man.Position, end) < AtTheEnd).OrderBy(man => SimVector.Distance(man.Position, end)).Take(1).ToArray();
+                if (bearer is [var man]) bearings[man.Id] = (SoldierView.Bearing.Carries, 0);
+            }
+        }
+        return bearings;
     }
 
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>

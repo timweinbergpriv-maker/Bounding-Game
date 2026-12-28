@@ -14,6 +14,9 @@ public partial class VoiceTests
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
     private static readonly string[] Missing =
     [
+        // The aid station got a new name; its old recordings still say "Sanitätsstelle".
+        "Sanitätszelt steht.",
+        "Sanitätszelt ist repariert.",
         "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
         "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
         "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
@@ -24,9 +27,9 @@ public partial class VoiceTests
     private static readonly Dictionary<string, string[]> Composed = new()
     {
         ["{NameOf(site.Kind)} gesichert."] = ["Hof gesichert.", "Dorf gesichert.", "Stadt gesichert."],
-        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätsstelle steht."],
+        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätszelt steht."],
         ["{NameOf(structure.Kind)} ist repariert."] =
-            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätsstelle ist repariert.", "Stützpunkt ist repariert."],
+            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätszelt ist repariert.", "Stützpunkt ist repariert."],
     };
 
     private static readonly string Root = FindRoot();
