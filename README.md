@@ -46,8 +46,9 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
+| Rechtsklick | Gehen, so wie es für den Trupp eingestellt ist |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
+| Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
@@ -66,9 +67,13 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
+| T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
+
+Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
+unter „Einstellungen, Befehle“.
 
 Alle Tasten lassen sich unter „Einstellungen“, „Steuerung“ ansehen und ändern. Wer mit der Maus auf einem Knopf stehen
 bleibt, bekommt ihn erklärt.
@@ -120,7 +125,7 @@ Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. J
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
-oben stehen Nachschub, Mannstärke und Rückhalt, darunter, was sich anfordern und bauen lässt.
+oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) darunter klappen die Listen auf.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem

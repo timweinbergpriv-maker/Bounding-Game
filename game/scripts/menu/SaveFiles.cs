@@ -11,7 +11,7 @@ namespace Bounding.Game;
 public readonly record struct CameraPlace(float X, float Z, float Yaw, float Distance);
 
 /// <summary>What the player left on the screen and finds again after loading.</summary>
-public sealed record ViewState(CameraPlace Camera, Formation Formation, int[] Selected, Dictionary<int, int[]> Groups);
+public sealed record ViewState(CameraPlace Camera, int[] Selected, Dictionary<int, int[]> Groups);
 
 /// <summary>A match that has been read and is ready to go on.</summary>
 public sealed record LoadedMatch(LocalSession Session, ViewState? View);

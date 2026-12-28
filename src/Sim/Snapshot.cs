@@ -35,8 +35,8 @@ public readonly record struct SoldierState(
 /// </summary>
 public sealed record SquadPlan(Vector2[] Way, Deed? Deed, Vector2? Aim, Vector2? Goal, float Facing, Approach Approach);
 
-/// <summary>The plan is null for enemies.</summary>
-public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan);
+/// <summary>The plan and the conduct are null for enemies.</summary>
+public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan, Conduct? Conduct = null);
 
 /// <summary>What one squad is to do for a mission, and where.</summary>
 public readonly record struct MissionTask(int SquadId, MissionRole Role, Vector2 Place);
