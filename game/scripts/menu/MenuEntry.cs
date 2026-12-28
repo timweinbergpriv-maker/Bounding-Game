@@ -28,6 +28,13 @@ public partial class MenuEntry : Button
         FocusExited += () => AddThemeFontOverride("font", MenuStyle.Regular);
     }
 
+    public int TextSize
+    {
+        set => AddThemeFontSizeOverride("font_size", value);
+    }
+
+    public static float HeightWith(int textSize) => Mathf.Ceil(MenuStyle.Regular.GetHeight(textSize)) + DashSpace;
+
     public override void _Draw()
     {
         if (HasFocus()) MenuStyle.DrawDashes(this, new Vector2(0, Size.Y - 7), 110, drop: 5, thickness: 2.5f, _color);
