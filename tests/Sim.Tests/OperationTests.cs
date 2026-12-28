@@ -232,13 +232,59 @@ public class OperationTests
         Assert.True(Vector2.Distance(fresh.Centre, new(60, 100)) < 6, $"New squad at {fresh.Centre}.");
     }
 
+    [Theory]
+    [InlineData("village")]
+    [InlineData("gen3-200-flat-0.1.2-0.0-4.medium-little-little-7")]
+    [InlineData("gen3-200-hilly-0.2.1-0.1-6.small-little-much-3")]
+    [InlineData("gen3-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
+    [InlineData("gen3-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    public void Where_the_land_gives_cover_the_bases_stand_out_of_sight_of_each_other(string code)
+    {
+        var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
+        for (uint seed = 1; seed <= 3; seed++)
+        {
+            var simulation = new Simulation(map, seed);
+            simulation.BeginOperation();
+            for (var tick = 0; tick < 30 * Simulation.TicksPerSecond; tick++)
+            {
+                simulation.Step();
+                Assert.Empty(simulation.Events.OfType<ShotEvent>());
+            }
+            Assert.All(simulation.Squads, squad => Assert.False(squad.IsInCombat));
+
+            // Each base still lies at its road, where the lorries arrive.
+            var operation = simulation.World.Operation!;
+            Assert.All(operation.Sides, side => Assert.InRange(side.Base.DistanceTo(SupplyRoads.Of(map).Points[side.BasePoint]), 0, 40));
+        }
+    }
+
+    [Fact]
+    public void In_the_village_an_idle_player_is_not_shot_to_pieces_at_his_base()
+    {
+        // With the bases at their roads an idle player lost 2.3 of his twelve men in two minutes, now 0.8.
+        var lost = 0;
+        for (uint seed = 1; seed <= 6; seed++)
+        {
+            var simulation = Village(seed);
+            var bot = new OperationBot(1, simulation.Map);
+            for (var tick = 0; tick < 120 * Simulation.TicksPerSecond; tick++)
+            {
+                foreach (var command in bot.Think(simulation.TakeSnapshot(1))) simulation.Submit(1, command);
+                simulation.Step();
+            }
+            lost += simulation.TakeSnapshot(0).Soldiers.Count(soldier => soldier.Player == 0 && soldier.Wound >= Wound.Severe);
+        }
+        Assert.InRange(lost, 0, 9);
+    }
+
     [Fact]
     public void Nothing_is_built_without_engineers_or_under_fire()
     {
         var simulation = Village();
         var engineers = SquadOf(simulation, 0, SquadType.Engineer);
-        Put(engineers, new(20, 60));
         var place = RoomFor(simulation, 0, StructureKind.Armoury);
+        // Out of reach of the work, and away from the road, where the enemy could see them.
+        Put(engineers, place + new Vector2(0, place.Y < simulation.Map.Depth / 2f ? -32 : 32));
         simulation.Submit(0, new BuildCommand([SquadOf(simulation, 0, SquadType.Rifle).Id], StructureKind.Armoury, place));
         Run(simulation, 30);
         Assert.Equal(0, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Armoury).Built);
