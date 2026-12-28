@@ -64,6 +64,20 @@ public class DroneTests
         Assert.True(isHome);
     }
 
+    [Fact]
+    public void An_enemy_who_sees_the_pilot_sees_him_steer()
+    {
+        var simulation = new Simulation(new GameMap(160, 80), 1);
+        var team = Team(simulation, 0, new(40, 40));
+        var watchers = simulation.AddSquad(1, SquadType.Rifle, new(90, 40), MathF.PI);
+        Quiet(simulation, team);
+        Quiet(simulation, watchers);
+        simulation.Submit(0, new ActCommand([team.Id], Deed.Scout, new(40, 70)));
+        var seenFlying = 0;
+        Run(simulation, 20, () => seenFlying += simulation.TakeSnapshot(1).Soldiers.Count(man => man is { Player: 0, Details: null, Gesture: Gesture.Flying }));
+        Assert.True(seenFlying > 0);
+    }
+
     [Theory]
     [InlineData(Terrain.Grass, true)]
     [InlineData(Terrain.Tree, false)]
@@ -195,7 +209,8 @@ public class DroneTests
             Interlocked.Add(ref strikes, sent.Count);
             if (isJammed) Interlocked.Increment(ref matchesWithJammer);
         });
-        Assert.True(strikes >= 50, $"Only {strikes} strike drones in eight matches.");
+        // Supply also goes to mortars and rockets, so there are fewer than when drones were the only choice.
+        Assert.True(strikes >= 30, $"Only {strikes} strike drones in eight matches.");
         Assert.True(matchesWithJammer >= 2, $"A jammer ran in {matchesWithJammer} of eight matches.");
     }
 }

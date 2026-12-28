@@ -9,6 +9,10 @@ public enum Tool : byte
     Spade,
     Sandbag,
     Hammer,
+    Drone,
+    Controller,
+    Antenna,
+    Launcher,
 }
 
 /// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it.</summary>
@@ -46,6 +50,9 @@ public readonly record struct BodyPose
     public Tool Tool { get; init; }
     public Vector3 ToolAt { get; init; }
     public Quaternion ToolTurn { get; init; }
+
+    /// <summary>Set while there is a rocket with the launcher: how far it is from its place in the tube, seen from the launcher.</summary>
+    public Vector3? Rocket { get; init; }
 
     private const float Ankle = 0.1f;
 
@@ -239,8 +246,8 @@ public readonly record struct BodyPose
         Hips = Turned(16),
         Chest = Turned(44, 4),
         Head = Turned(46, 6),
-        WeaponAt = new(-0.02f, -0.1f, -0.36f),
-        Weapon = Turned(72, 0, 40),
+        WeaponAt = OnBack,
+        Weapon = Turned(44, 4) * SlungAcross,
         LeftHandFree = new(new(0.12f, -0.1f, 0.42f), new(-0.35f, -0.3f, 1), new(-0.5f, 0.8f, 0)),
         RightHandFree = new(new(-0.12f, -0.16f, 0.42f), new(0.3f, -0.4f, 1), new(0.5f, 0.8f, 0)),
         LeftElbow = new(1, -0.5f, -0.2f),
@@ -341,6 +348,172 @@ public readonly record struct BodyPose
             RightElbow = new(-0.9f, -0.4f, -0.3f),
         };
     }
+
+    /// <summary>
+    /// One moment of starting a drone on one knee: he looks it over in his hands, lifts it above his head and lets go at the end.
+    /// </summary>
+    public static BodyPose Launching(float share)
+    {
+        var raised = Mathf.SmoothStep(0.6f, 0.88f, share);
+        var tilt = Mathf.Sin(share * 11) * (1 - Mathf.SmoothStep(0.45f, 0.6f, share));
+        var chest = Turned(16 - 14 * raised, -6 - 8 * raised);
+        var drone = Turned(-14 * (1 - raised) + 7 * tilt, 0, 9 * tilt);
+        var inChest = chest.Inverse() * drone;
+        var at = new Vector3(-0.02f, -0.1f, 0.44f).Lerp(new Vector3(-0.17f, 0.6f, 0.26f), raised);
+        return Unarmed(chest) with
+        {
+            Head = Turned(30 - 52 * raised, -4),
+            Tool = Tool.Drone,
+            ToolAt = at,
+            ToolTurn = drone,
+            RightHandFree = new(at + new Vector3(-0.13f, -0.07f, -0.1f).Lerp(new Vector3(-0.01f, -0.17f, -0.05f), raised),
+                (inChest * new Vector3(0.4f, 0.1f, 1)).Lerp(new Vector3(0.05f, 1, 0.35f), raised), new(-0.4f, 0.8f, 0)),
+            LeftHandFree = new((at + new Vector3(0.13f, -0.07f, -0.1f)).Lerp(new Vector3(0.14f, -0.26f, 0.34f), raised),
+                new Vector3(-0.4f, 0.1f, 1).Lerp(new Vector3(-0.2f, -0.35f, 1), raised), new(0.4f, 0.8f, 0)),
+        };
+    }
+
+    /// <summary>One moment of flying a drone: on one knee, bent over the screen in his hands.</summary>
+    public static BodyPose Steering(float phase)
+    {
+        var sway = Mathf.Sin(phase * Mathf.Tau);
+        var chest = Turned(20, -6 + 2 * sway);
+        var board = Turned(-34 + 2 * sway, 0, 5 * Mathf.Sin(phase * Mathf.Tau * 1.7f));
+        var inChest = chest.Inverse() * board;
+        Vector3 at = new(0, -0.1f, 0.34f);
+        return Unarmed(chest) with
+        {
+            Head = Turned(36, 3 * sway),
+            Tool = Tool.Controller,
+            ToolAt = at,
+            ToolTurn = board,
+            RightHandFree = new(at + inChest * new Vector3(-0.135f, -0.03f, -0.12f), inChest * new Vector3(0.15f, 0.05f, 1), inChest * new Vector3(0.5f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.135f, -0.03f, -0.12f), inChest * new Vector3(-0.15f, 0.05f, 1), inChest * new Vector3(-0.5f, 1, 0.2f)),
+        };
+    }
+
+    /// <summary>The same flat on the ground: the antenna lies where otherwise the weapon would.</summary>
+    public static BodyPose JammingProne(float phase)
+    {
+        var sweep = 6 * Mathf.Sin(phase * Mathf.Tau);
+        var chest = ProneAim.Chest;
+        var antenna = Turned(-20, sweep);
+        var inChest = chest.Inverse() * antenna;
+        var at = ProneAim.WeaponAt + chest.Inverse() * new Vector3(0, 0.03f, 0);
+        return ProneAim with
+        {
+            Head = Turned(-6, sweep),
+            WeaponAt = Treating.WeaponAt,
+            Weapon = chest * Treating.Chest.Inverse() * Treating.Weapon,
+            Tool = Tool.Antenna,
+            ToolAt = at,
+            ToolTurn = antenna,
+            RightHandFree = new(at + inChest * new Vector3(-0.03f, -0.045f, -0.1f), inChest * new Vector3(0.22f, -0.3f, 0.9f), inChest * new Vector3(0.2f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.055f, -0.01f, 0.04f), inChest * new Vector3(-0.5f, 0.1f, 0.85f), inChest * new Vector3(0.35f, 0.9f, 0.1f)),
+        };
+    }
+
+    /// <summary>One moment of jamming on one knee: he points an antenna at the sky and slowly sweeps it.</summary>
+    public static BodyPose Jamming(float phase)
+    {
+        var sweep = 9 * Mathf.Sin(phase * Mathf.Tau);
+        var chest = Turned(4, -26 + sweep);
+        var antenna = Turned(-36, sweep);
+        var inChest = chest.Inverse() * antenna;
+        Vector3 at = new(-0.1f, 0.05f, 0.3f);
+        return Unarmed(chest) with
+        {
+            Head = Turned(-14, sweep),
+            Tool = Tool.Antenna,
+            ToolAt = at,
+            ToolTurn = antenna,
+            RightHandFree = new(at + inChest * new Vector3(-0.03f, -0.045f, -0.1f), inChest * new Vector3(0.22f, -0.3f, 0.9f), inChest * new Vector3(0.2f, 1, 0.2f)),
+            LeftHandFree = new(at + inChest * new Vector3(0.055f, -0.01f, 0.04f), inChest * new Vector3(-0.5f, 0.1f, 0.85f), inChest * new Vector3(0.35f, 0.9f, 0.1f)),
+        };
+    }
+
+    /// <summary>How the launcher hangs on his back, seen from the chest: outside of the backpack, the rocket over his right shoulder.</summary>
+    public static readonly Transform3D SlungLauncher = new(new Basis(Vector3.Forward, new Vector3(-0.86f, -0.51f, 0), new Vector3(-0.51f, 0.86f, 0)).Orthonormalized(), new Vector3(0.063f, 0.198f, -0.46f));
+
+    private static readonly HandHold LauncherGrip = new(new(-0.03f, -0.045f, -0.1f), new(0.22f, -0.3f, 0.9f), new(0.2f, 1, 0.2f));
+    private static readonly HandHold LauncherFront = new(new(0.045f, -0.05f, 0.14f), new(-0.4f, 0.1f, 0.9f), new(0.35f, 0.9f, 0.1f));
+    private static readonly HandHold LauncherTube = new(new(-0.06f, 0.02f, 0.26f), new(0.6f, 0.5f, 0.6f), new(-0.2f, 0.2f, 1));
+    private static readonly HandHold AtKnee = new(new(0.14f, -0.24f, 0.36f), new(-0.2f, -0.5f, 1), new(-0.7f, 0.6f, 0));
+
+    /// <summary>The launcher on the right shoulder, the eye at its sight.</summary>
+    public static BodyPose AimingRocket(in BodyPose stance) => WithLauncher(stance, Turned(6, -20), Turned(4, -3, 9),
+        new(-0.2f, 0.15f, 0.12f), Quaternion.Identity, LauncherGrip, LauncherFront) with { Rocket = Vector3.Zero };
+
+    /// <summary>One moment of taking the launcher from the back over the right shoulder, until he aims with it.</summary>
+    public static BodyPose Shouldering(in BodyPose stance, float share)
+    {
+        var swung = Mathf.SmoothStep(0.12f, 0.9f, share);
+        var aim = AimingRocket(stance);
+        var chest = Turned(14, -24).Slerp(aim.Chest, swung);
+        var at = SlungLauncher.Origin.Lerp(aim.ToolAt, swung) + new Vector3(-0.14f, 0.24f, 0) * Mathf.Sin(swung * Mathf.Pi);
+        var turn = (chest * SlungLauncher.Basis.GetRotationQuaternion()).Slerp(aim.ToolTurn, swung);
+        var pose = WithLauncher(stance, chest, Turned(12, -4).Slerp(aim.Head, swung), at, turn,
+            Blend(LauncherTube, LauncherGrip, Mathf.SmoothStep(0.55f, 0.85f, share))!.Value, LauncherFront);
+        return pose with { LeftHandFree = Blend(AtKnee, pose.LeftHandFree, Mathf.SmoothStep(0.5f, 0.85f, share)), Rocket = Vector3.Zero };
+    }
+
+    /// <summary>One moment of pushing a new rocket into the launcher, which lies across his lap. Before the first and after the last he only holds it.</summary>
+    public static BodyPose LoadingRocket(in BodyPose stance, float share) =>
+        LoadingRocket(stance, Turned(20, -14), Turned(34, 8), new(-0.12f, -0.2f, 0.1f), Turned(-34, 22), share);
+
+    /// <summary>The same flat on the ground, with the launcher in front of him.</summary>
+    public static BodyPose LoadingRocketProne(float share) => LoadingRocket(ProneAim, ProneAim.Chest, Turned(14, 14),
+        ProneAim.WeaponAt + ProneAim.Chest.Inverse() * new Vector3(-0.17f, -0.12f, -0.2f), Turned(-5, 40, -50), share);
+
+    private static BodyPose LoadingRocket(in BodyPose stance, Quaternion chest, Quaternion head, Vector3 at, Quaternion turn, float share)
+    {
+        var inChest = chest.Inverse() * turn;
+        Vector3 pouch = new(0.27f, -0.2f, 0.02f);
+        var ahead = new Vector3(0, 0, 0.13f);
+        var inPouch = inChest.Inverse() * (pouch - at) - WeaponModel.RocketAt - ahead;
+        Vector3? rocket = share switch
+        {
+            < 0.25f => null,
+            < 0.62f => inPouch.Lerp(ahead, Mathf.SmoothStep(0.28f, 0.6f, share)),
+            _ => ahead.Lerp(Vector3.Zero, Mathf.SmoothStep(0.64f, 0.78f, share)),
+        };
+        var warhead = new HandHold(WeaponModel.RocketAt + (rocket ?? inPouch) + new Vector3(0.06f, -0.04f, -0.02f), new(-0.35f, 0.2f, 0.9f), new(0.3f, 0.9f, 0.1f));
+        var hand = share < 0.25f ? Blend(LauncherFront, warhead, Mathf.SmoothStep(0, 0.22f, share)) : Blend(warhead, LauncherFront, Mathf.SmoothStep(0.82f, 1, share));
+        return WithLauncher(stance, chest, head, at, turn, LauncherGrip, hand!.Value) with { Rocket = rocket };
+    }
+
+    /// <summary>The launcher in his hands, which hold it as seen from the launcher, and the weapon on his back.</summary>
+    private static BodyPose WithLauncher(in BodyPose stance, Quaternion chest, Quaternion head, Vector3 at, Quaternion turn, HandHold right, HandHold left)
+    {
+        var inChest = chest.Inverse() * turn;
+        return stance with
+        {
+            Chest = chest,
+            Head = head,
+            WeaponAt = OnBack,
+            Weapon = chest * SlungAcross,
+            Tool = Tool.Launcher,
+            ToolAt = at,
+            ToolTurn = turn,
+            RightHandFree = Held(right),
+            LeftHandFree = Held(left),
+            LeftElbow = new(0.45f, -1, 0.1f),
+            RightElbow = new(-0.8f, -0.8f, -0.1f),
+        };
+
+        HandHold Held(HandHold hold) => new(at + inChest * hold.Wrist, inChest * hold.Fingers, inChest * hold.Thumb);
+    }
+
+    /// <summary>On one knee with both hands free, the weapon on his back.</summary>
+    private static BodyPose Unarmed(Quaternion chest) => KneelingAim with
+    {
+        Hips = Turned(4, -10),
+        Chest = chest,
+        WeaponAt = Treating.WeaponAt,
+        Weapon = chest * Treating.Chest.Inverse() * Treating.Weapon,
+        LeftElbow = new(0.8f, -0.8f, -0.1f),
+        RightElbow = new(-0.8f, -0.8f, -0.1f),
+    };
 
     /// <summary>Waiting beside a door, close to the wall, the muzzle up so that it is out of the way of the others.</summary>
     public static BodyPose AtDoor(bool isKneeling)
@@ -492,6 +665,13 @@ public readonly record struct BodyPose
         };
     }
 
+    /// <summary>Where a slung weapon hangs, outside of the backpack.</summary>
+    private static readonly Vector3 OnBack = new(-0.05f, 0.02f, -0.42f);
+    private static readonly Quaternion SlungAcross = Turned(0, 0, 24) * Turned(90, 0, 90);
+
+    /// <summary>The same with a slung weapon so much farther out, for a man who has more than his backpack to carry.</summary>
+    public BodyPose OverGear(float depth) => WeaponAt.Z > OnBack.Z + 0.01f ? this : this with { WeaponAt = WeaponAt + Vector3.Forward * depth };
+
     /// <summary>Stretched out on the back with the hands on the belly. The weapon lies beside him.</summary>
     public static BodyPose OnStretcher => FallenOnBack with
     {
@@ -517,8 +697,8 @@ public readonly record struct BodyPose
     {
         Hips = Turned(4),
         Chest = Turned(8),
-        WeaponAt = new(-0.02f, -0.08f, -0.24f),
-        Weapon = Turned(72, 0, 40),
+        WeaponAt = OnBack,
+        Weapon = Turned(8) * SlungAcross,
         LeftHandFree = new(new(0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
         RightHandFree = new(new(-0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
         LeftElbow = new(0.6f, -0.2f, -1),
@@ -632,6 +812,7 @@ public readonly record struct BodyPose
         HasMagazineInHand = share < 0.5f ? a.HasMagazineInHand : b.HasMagazineInHand,
         Tool = share < 0.5f ? a.Tool : b.Tool,
         ToolAt = a.Tool == Tool.None ? b.ToolAt : b.Tool == Tool.None ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
+        Rocket = a.Rocket is { } old && b.Rocket is { } next ? old.Lerp(next, share) : share < 0.5f ? a.Rocket : b.Rocket,
         ToolTurn = a.Tool == Tool.None ? b.ToolTurn : b.Tool == Tool.None ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
     };
 

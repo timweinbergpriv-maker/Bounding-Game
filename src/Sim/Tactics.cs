@@ -56,6 +56,14 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>An enemy last known this close to where own men stand now is taken for gone.</summary>
     private const float TakenMetres = 12;
+    /// <summary>So far beside the straight way to where it was sent a squad goes after an enemy on its own.</summary>
+    private const float StrayMetres = 60;
+
+    /// <summary>An enemy this much further to walk to than the ordered place lies behind it. The place comes first.</summary>
+    private const float BeyondMetres = 30;
+
+    /// <summary>So much further than the straight way a squad walks to go round an enemy and on to where it was sent.</summary>
+    private const float ExtraMetres = 80;
     private const float MissionRadius = 30;
     private const float PartnerRange = 80;
     private const float FallBackMetres = 40;
@@ -343,9 +351,27 @@ internal sealed partial class Tactics(World world, Squad squad)
         thrower.Reconsider();
     }
 
-    /// <summary>A rocket at a place named by the player. Squads without a launcher do nothing.</summary>
+    private void Shell(Soldier gunner, Vector2 target)
+    {
+        if (gunner.Gear!.Left == 0) world.Say(gunner, "Keine Granaten mehr!");
+        else if (!Mortars.IsInRange(gunner.Position, target) || !world.Mortars.CanFireFrom(gunner.Position)) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+        else if (world.Mortars.EndangersOwnMen(squad.Player, target)) world.Say(gunner, "Da sind eigene Leute!");
+        else
+        {
+            gunner.Duty = new FireMissionDuty(world, target);
+            gunner.Reconsider();
+            world.Acknowledge(squad, "Verstanden.");
+        }
+    }
+
+    /// <summary>With the heavy weapon of the squad at a place named by the player. Squads without one do nothing.</summary>
     public void Bombard(Vector2 target)
     {
+        if (squad.Fit.FirstOrDefault(m => m.Gear?.Type == GearType.Mortar) is { } mortar)
+        {
+            Shell(mortar, target);
+            return;
+        }
         var gunners = squad.Fit.Where(m => m.Gear?.Type == GearType.Launcher).ToList();
         if (gunners.Count == 0) return;
         if (gunners.All(m => m.Gear!.Left == 0))
@@ -824,7 +850,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (fit.Any(m => m.Weapon.Type == WeaponType.MachineGun)) return false;
         if (friends.Any(friend => friend.Tactics.Drill is Drill.Flank or Drill.Assault)) return false;
 
-        var target = Mind.MostUrgent(threats, squad.Centre)!;
+        // The order comes first: an enemy off the way to where the squad was sent, or beyond it, is fought from here and not gone after.
+        if (Mind.MostUrgent(threats.Where(c => IsInTheWay(c.Position)), squad.Centre) is not { } target) return false;
         var helpers = world.Net.Able(squad, Need.CoveringFire, Occasion.Flank, target.Position);
         var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
         // With help the whole squad goes, alone one fireteam stays behind to fire.
@@ -833,6 +860,11 @@ internal sealed partial class Tactics(World world, Squad squad)
 
         // Round the flank and in among more enemies than men who go: that is no plan.
         if (FindFlank(movers, target.Position, threats) is not { } route) return false;
+        if (!IsWorthTheWay(route))
+        {
+            _noFlankUntil = world.Tick + World.Ticks(SecondsAfterFailedFlank);
+            return false;
+        }
 
         Enter(Drill.Flank);
         Report = null;
@@ -847,6 +879,39 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (helpers.Count == 0) world.Say(squad.Leader!, "Zweiter Halbtrupp umgeht!");
         world.Net.Ask(squad, Need.CoveringFire, Occasion.Flank, _objective, "Umgehen jetzt, erbitten Feuerschutz.", helpers);
         return true;
+    }
+
+
+    /// <summary>
+    /// True for an enemy the squad may go after on its own while it has a place to go to: he
+    /// stands in its way or close beside it, and not behind where it was sent. What counts is how
+    /// far it is to walk, so that an enemy across a river is not taken for one next door.
+    /// </summary>
+    private bool IsInTheWay(Vector2 enemy)
+    {
+        if (!squad.HasDestination) return true;
+        Vector2 from = squad.Centre, way = squad.OrderCentre - from;
+        var share = Math.Clamp(Vector2.Dot(enemy - from, way) / MathF.Max(way.LengthSquared(), 0.01f), 0, 1);
+        if (Vector2.Distance(enemy, from + way * share) > Leeway * StrayMetres) return false;
+        return Walk(from, enemy) <= Walk(from, squad.OrderCentre) + BeyondMetres;
+    }
+
+    /// <summary>True when going round and on to where the squad was sent is not much further than going there straight.</summary>
+    private bool IsWorthTheWay(List<Vector2> route)
+    {
+        if (!squad.HasDestination) return true;
+        var round = Vector2.Distance(squad.Centre, route[0]) + route.Zip(route.Skip(1), Vector2.Distance).Sum();
+        return round + Walk(route[^1], squad.OrderCentre) <= Walk(squad.Centre, squad.OrderCentre) + Leeway * ExtraMetres;
+    }
+
+    /// <summary>Told to decide for himself, a leader allows himself half as much again.</summary>
+    private float Leeway => Freedom == Freedom.Free ? 1.5f : 1;
+
+    /// <summary>Metres to walk from one place to the other. Where no way is found, somewhat more than the straight line.</summary>
+    private float Walk(Vector2 from, Vector2 to)
+    {
+        if (world.Navigation.FindNow(from, to) is not { Count: > 0 } path) return Vector2.Distance(from, to) * 1.5f;
+        return Vector2.Distance(from, path[0]) + path.Zip(path.Skip(1), Vector2.Distance).Sum();
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>
@@ -1029,7 +1094,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         var centre = squad.Centre;
         var isFarFromStart = Vector2.Distance(centre, squad.Start) > FallBackMetres / 2;
-        if (Nearest(threats) is not { } enemy) return isFarFromStart ? squad.Start : centre;
+        // Back the way it came, but only a stretch of it: the squad is to take up its order again from there.
+        var back = centre + Vector2.Normalize(squad.Start - centre + new Vector2(0.01f, 0)) * MathF.Min(FallBackMetres, Vector2.Distance(squad.Start, centre));
+        if (Nearest(threats) is not { } enemy) return isFarFromStart ? back : centre;
 
         var map = world.Map;
         var spots = threats.OrderBy(c => Vector2.DistanceSquared(c.Position, centre))
@@ -1054,7 +1121,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         if (cover is not null) return cover.Value;
-        if (isFarFromStart && Vector2.Distance(squad.Start, enemy.Position) > gap + 10) return squad.Start;
+        if (isFarFromStart && Vector2.Distance(back, enemy.Position) > gap + 10) return back;
         var away = Vector2.Normalize(centre - enemy.Position + new Vector2(0.01f, 0));
         return Vector2.Clamp(centre + away * FallBackMetres, Vector2.One, new Vector2(map.Width - 1, map.Depth - 1));
     }

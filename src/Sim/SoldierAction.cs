@@ -25,6 +25,7 @@ public enum ActionKind : byte
     EvadeDrone,
     LaunchRocket,
     CarryStretcher,
+    FireMission,
 }
 
 /// <summary>
@@ -48,8 +49,12 @@ public enum Gesture : byte
     PickingUp,
     /// <summary>Has a launcher on his shoulder.</summary>
     Launching,
+    /// <summary>Kneels at a mortar and drops bombs into the tube.</summary>
+    ServingMortar,
     /// <summary>Gets his breath back, the weapon down.</summary>
     Resting,
+    /// <summary>Steers a drone, his eyes on the controller in his hands.</summary>
+    Flying,
 }
 
 public enum ActionStatus : byte
