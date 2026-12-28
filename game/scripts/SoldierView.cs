@@ -26,9 +26,10 @@ public partial class SoldierView : Node3D
     private const float ReadySeconds = 5;
 
     private static readonly Mesh MedicBag = CreateMedicBag();
-    private static readonly Mesh Launcher = CreateLauncher();
     private static readonly Mesh DroneCase = CreateDroneCase();
     private static readonly Mesh JammerPack = CreateJammerPack();
+    private static readonly Mesh Launcher = CreateLauncher(new Vector3(0.26f, -0.3f, -0.27f), new Vector3(-0.24f, 0.55f, -0.27f));
+    private static readonly Mesh ShoulderedLauncher = CreateLauncher(new Vector3(-0.2f, 0.22f, -0.55f), new Vector3(-0.2f, 0.22f, 0.45f));
 
     private readonly SoldierRig _rig;
     private readonly int _number;
@@ -39,6 +40,9 @@ public partial class SoldierView : Node3D
 
     private BodyTurn _turn = new();
     private float _glance;
+    private readonly MeshInstance3D? _slung;
+    private readonly MeshInstance3D? _shouldered;
+
     private Posture? _posture;
     private BodyPose _from;
     private float _change = 1;
@@ -101,7 +105,12 @@ public partial class SoldierView : Node3D
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
         if (type == SquadType.Drone) _rig.Wear(DroneCase);
         if (type == SquadType.Jammer) _rig.Wear(JammerPack);
-        if (gear == GearType.Launcher) _rig.Wear(Launcher);
+        if (gear == GearType.Launcher) 
+        {
+            _slung = _rig.Wear(Launcher);
+            _shouldered = _rig.Wear(ShoulderedLauncher);
+            _shouldered.Visible = false;
+        }
         AddChild(_rig);
         _ring = new MeshInstance3D
         {
@@ -166,6 +175,7 @@ public partial class SoldierView : Node3D
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
         ShowAlert(state);
+        if (_slung is not null) (_slung.Visible, _shouldered!.Visible) = (state.Gesture != Gesture.Launching, state.Gesture == Gesture.Launching);
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;
@@ -380,11 +390,10 @@ public partial class SoldierView : Node3D
         _ => ("", Colors.White),
     };
 
-    /// <summary>A long tube slung across the back, with a rocket sticking out at the front.</summary>
-    private static ArrayMesh CreateLauncher()
+    /// <summary>A long tube with a rocket sticking out at the front, slung across the back or on the shoulder.</summary>
+    private static ArrayMesh CreateLauncher(Vector3 low, Vector3 high)
     {
         var sketch = new MeshSketch { Paint = new Color("4b5236") };
-        Vector3 low = new(0.26f, -0.3f, -0.27f), high = new(-0.24f, 0.55f, -0.27f);
         var way = (high - low).Normalized();
         sketch.Tube([low - way * 0.06f, low, low + way * 0.02f, high], [0.065f, 0.065f, 0.045f, 0.045f], 10);
         sketch.Paint = new Color("6d6a3f");

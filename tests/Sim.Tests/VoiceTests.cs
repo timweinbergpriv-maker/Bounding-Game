@@ -20,7 +20,7 @@ public partial class VoiceTests
         "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
         "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
         "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
-        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.",
+        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.", "Keine Raketen mehr!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

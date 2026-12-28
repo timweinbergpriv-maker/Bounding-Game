@@ -32,6 +32,14 @@ public sealed record SquadValues(
 /// <summary>Supply is how often a full load can be used, such as the number of rockets.</summary>
 public sealed record GearValues(int Supply);
 
+/// <summary>
+/// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
+/// how far own men have to be from the target. He fires only at what is known this closely.
+/// </summary>
+public sealed record LauncherValues(
+    float ShortestRange, float Range, float Speed, float Dispersion, float AimSeconds, float ReloadSeconds, float AimHeight,
+    float OwnMenClearance, float MostUncertain);
+
 /// <summary>What stands on a cell. Concealment hides (0 to 1), height and material stop bullets.</summary>
 public sealed record TerrainValues(
     bool Passable, int PathCost, float Speed, float Height, ObstacleMaterial Material, float Concealment);
@@ -108,7 +116,7 @@ public sealed record WorkValues(
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
 /// which a hand grenade hits, stuns and suppresses men.
 /// </summary>
-public sealed record ChargeValues(float Power, float Radius, float Reach);
+public sealed record ChargeValues(float Power, float Radius, float Reach, float WrecksLorry);
 
 /// <summary>
 /// Toughness is the power that breaks one cell, summed up over all hits. What is not listed
@@ -188,6 +196,7 @@ public sealed record Balance(
     SmokeValues Smoke,
     MovingFireValues MovingFire,
     GrenadeValues Grenades,
+    LauncherValues Launcher,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,

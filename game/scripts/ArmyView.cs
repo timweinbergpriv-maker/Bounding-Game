@@ -181,6 +181,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (_soldiers.TryGetValue(soldier.Id, out var view)) view.Selected = _selected.Contains(soldier.SquadId);
     }
 
+    /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
+    public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
+        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher });
+
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>
         _soldiers.TryGetValue(man.Id, out var view) ? view.Position : session.Map.ToWorld(man.Position);

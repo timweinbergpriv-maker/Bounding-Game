@@ -121,6 +121,11 @@ public class SaveTests
         // And a third loses its machine gunner, so that another man takes the gun over.
         var gunners = simulation.AddSquad(0, SquadType.MachineGun, new(15, 20), 0);
         simulation.World.Combat.Strike(gunners.Members.First(man => man.Weapon.Type == WeaponType.MachineGun), Wound.Critical);
+        // One launcher fires, another loses its gunner.
+        var launchers = simulation.AddSquad(0, SquadType.AntiTank, new(70, 35), 0);
+        original.Send(new ActCommand([launchers.Id], Deed.Bombard, new(112, 36)));
+        var others = simulation.AddSquad(0, SquadType.AntiTank, new(65, 6), 0);
+        simulation.World.Combat.Strike(others.Members.First(man => man.Gear is not null), Wound.Critical);
 
         var kinds = new HashSet<string>();
         var copies = new List<(LocalSession Loaded, int Until)>();
@@ -138,6 +143,8 @@ public class SaveTests
         }
         Assert.Contains(nameof(DigAction), kinds);
         Assert.Contains(nameof(TakeWeaponAction), kinds);
+        Assert.Contains(nameof(LaunchAction), kinds);
+        Assert.Contains(nameof(TakeGearAction), kinds);
         Assert.Contains(original.Current.Works, work => work.Progress > 0);
         return kinds;
     }
