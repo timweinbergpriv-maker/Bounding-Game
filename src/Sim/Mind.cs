@@ -383,18 +383,22 @@ internal sealed partial class Mind(World world, Soldier self)
         var mayDefend = FireRule != FireRule.Hold || isUnderFire;
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
-        // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot would ever fall.
-        if (self.Action is FireAction aiming && aiming.IsTakingAim && (mayFire || aiming.Kind == ActionKind.AimedFire)
-            && self.Knowledge.About(aiming.TargetId) is { } aimedAt
-            && !self.Knowledge.Contacts.Any(c => c != aimedAt && c.IsVisible && IsAtHand(c)))
-        {
-            Offer(aiming.Kind, calm * OwnProtection(aimedAt), () => aiming, FireBonus);
-            return;
-        }
         var contacts = self.Knowledge.Contacts
             .Where(c => Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
             .OrderByDescending(Worth).Take(4).ToList();
+        // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot
+        // would ever fall. Only an enemy a few steps away is reason enough to swing round.
+        if (self.Action is FireAction { IsTakingAim: true } aiming && self.Knowledge.About(aiming.TargetId) is { } aimedAt
+            && (mayFire || aiming.Kind == ActionKind.AimedFire) && !isCowed
+            && !contacts.Exists(c => c != aimedAt && c.IsVisible && IsAtHand(c)))
+        {
+            var worth = aiming.Kind == ActionKind.AimedFire ? HitChance(aimedAt)
+                : 1 - (world.Tick - aimedAt.Tick) * Simulation.TickSeconds / SuppressSeconds * 0.5f;
+            Offer(aiming.Kind, worth * calm * OwnProtection(aimedAt), () => aiming, FireBonus);
+            return;
+        }
 
+        Func<SoldierAction>? aimed = null;
         foreach (var contact in contacts.Where(c => c.IsVisible))
         {
             var isAtHand = IsAtHand(contact);
@@ -402,8 +406,8 @@ internal sealed partial class Mind(World world, Soldier self)
             if (!mayFire && !(isAtHand && mayDefend)) continue;
             if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f, mustSee: true) is not { } height) continue;
             _inSight = contact;
-            Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt"),
+            aimed = () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt");
+            Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact), aimed,
                 FireBonus + (isAtHand ? Rules.CloseFightBonus : 0));
             break;
         }
@@ -413,15 +417,16 @@ internal sealed partial class Mind(World world, Soldier self)
         var weapon = self.Weapon;
         var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
         if (FireRule == FireRule.OnSight || isLow) return;
-        // An enemy in plain view comes before one who is only suspected somewhere.
-        if (_inSight is not null) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;
             if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, 1) is not { } height) continue;
             if (IsNearOwnMen(contact.Position)) continue;
-            Offer(ActionKind.SuppressiveFire, (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält den Gegner nieder"), FireBonus);
+            var worth = (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact);
+            // An enemy in plain view comes before one who is only suspected somewhere: the fire
+            // that would have gone over there goes at the man he sees.
+            if (aimed is not null) Offer(ActionKind.AimedFire, worth * Rules.Scores[ActionKind.SuppressiveFire] / Rules.Scores[ActionKind.AimedFire], aimed, FireBonus);
+            else Offer(ActionKind.SuppressiveFire, worth, () => Fire(contact, height, ActionKind.SuppressiveFire, "Hält den Gegner nieder"), FireBonus);
             break;
         }
     }

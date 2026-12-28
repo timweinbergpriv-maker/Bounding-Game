@@ -76,7 +76,8 @@ internal sealed class Combat(World world)
             if (height < lowest) continue;
             if (shooter.Condition.Wound == Wound.Severe && height > Postures.StanceEyeHeights[Stance.Prone]) return null;
             if (Trace.Reach(world.Map, shooter.Above(height), target, () => true) <= 0.97f) continue;
-            if (mustSee && world.Visibility(shooter.Above(height), target) < Perception.FaintestSight) continue;
+            // Smoke is not asked about here: what he sees through it, his eyes have decided already.
+            if (mustSee && Trace.Visibility(world.Map, shooter.Above(height), target) < Perception.FaintestSight) continue;
             return height;
         }
         return null;
