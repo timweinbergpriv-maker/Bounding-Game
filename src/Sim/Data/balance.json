@@ -96,6 +96,18 @@
     "foxholeDepth": 0.8, "foxholeSeconds": 40, "trenchDepth": 1.4, "trenchSeconds": 60, "sandbagSeconds": 30, "engineerSpeed": 2,
     "restSeconds": 30, "longestLine": 30
   },
+  "destruction": {
+    "toughness": {
+      "LowWall": 6, "Hedge": 8, "Tree": 12, "Sandbags": 8,
+      "Building": 10, "Door": 10, "Window": 10
+    },
+    "houseStrength": 26,
+    "charges": {
+      "HandGrenade": { "power": 1.5, "radius": 3, "reach": 1 },
+      "Shell": { "power": 40, "radius": 9, "reach": 3 }
+    },
+    "buried": { "Dead": 0.3, "Critical": 0.25, "Severe": 0.25, "Light": 0.15 }
+  },
   "tactics": {
     "certainContact": 12, "contactRange": 180, "breakAwayMorale": 40, "stalledSeconds": 45, "seenMetres": 25,
     "detourShare": { "Tight": 1.0, "Normal": 1.5, "Free": 2.5 },
@@ -137,6 +149,10 @@
     "Floor": { "passable": true, "pathCost": 11, "speed": 0.9, "height": 0, "material": "None", "concealment": 0 },
     "Door": { "passable": true, "pathCost": 14, "speed": 0.8, "height": 0, "material": "Brick", "concealment": 1 },
     "Window": { "passable": true, "pathCost": 30, "speed": 0.6, "height": 0, "material": "Brick", "concealment": 1 },
-    "Sandbags": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Earth", "concealment": 1 }
+    "Sandbags": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.0, "material": "Earth", "concealment": 1 },
+    "Breach": { "passable": true, "pathCost": 24, "speed": 0.5, "height": 0, "material": "Brick", "concealment": 1 },
+    "Rubble": { "passable": true, "pathCost": 26, "speed": 0.45, "height": 0.45, "material": "Brick", "concealment": 1 },
+    "Stump": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.1, "material": "Brick", "concealment": 1 },
+    "FallenTree": { "passable": true, "pathCost": 30, "speed": 0.4, "height": 0.5, "material": "Wood", "concealment": 0.8 }
   }
 }

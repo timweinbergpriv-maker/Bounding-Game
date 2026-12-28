@@ -50,6 +50,29 @@ public static class Scatter
         }
     }
 
+    /// <summary>Takes away everything below the parent that stands inside the area, seen from above. Returns how many there were.</summary>
+    public static int Remove(Node3D parent, Rect2 area)
+    {
+        var removed = 0;
+        foreach (var child in parent.GetChildren())
+        {
+            if (child is not MultiMeshInstance3D { Multimesh: { } many }) continue;
+            var buffer = many.Buffer;
+            var size = many.UseColors ? 16 : 12;
+            var isChanged = false;
+            for (var i = 0; i < buffer.Length; i += size)
+            {
+                // The origin is the last value of each row. Without a size there is nothing to see.
+                if (buffer[i + 5] == 0 || !area.HasPoint(new Vector2(buffer[i + 3], buffer[i + 11]))) continue;
+                for (var row = 0; row < 3; row++) buffer.AsSpan(i + row * 4, 3).Clear();
+                isChanged = true;
+                removed++;
+            }
+            if (isChanged) many.Buffer = buffer;
+        }
+        return removed;
+    }
+
     /// <summary>The memory layout of a MultiMesh: three rows of the transform, then the colour.</summary>
     private static float[] Write(IReadOnlyList<int> tile, IReadOnlyList<Transform3D> places, IReadOnlyList<Color>? colors)
     {
