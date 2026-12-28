@@ -19,6 +19,7 @@ internal static class SnapshotCodec
     private const byte SameSmoke = 1;
     private const byte SameWorks = 2;
     private const byte SameWrecks = 4;
+    private const byte SameAir = 8;
 
     [Flags]
     private enum SoldierPart : uint
@@ -76,7 +77,8 @@ internal static class SnapshotCodec
         var isSameSmoke = baseline is not null && snapshot.Smoke.AsSpan().SequenceEqual(baseline.Smoke);
         var isSameWorks = baseline is not null && snapshot.Works.AsSpan().SequenceEqual(baseline.Works);
         var isSameWrecks = baseline is not null && snapshot.Wrecks.AsSpan().SequenceEqual(baseline.Wrecks);
-        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)));
+        var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
+        writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0) | (isSameAir ? SameAir : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -115,7 +117,7 @@ internal static class SnapshotCodec
         // Missions change when the player marks something or their state turns, which is rare.
         WriteChanges(writer, snapshot.Missions, baseline?.Missions ?? [], mission => mission.Id, WriteMission);
         WireOperation.Write(writer, snapshot.Operation, baseline?.Operation);
-        WireAir.Write(writer, snapshot.Air);
+        if (!isSameAir) WireAir.Write(writer, snapshot.Air);
 
         writer.UInt(events.Count);
         foreach (var simEvent in events)
@@ -169,7 +171,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -195,7 +197,7 @@ internal static class SnapshotCodec
 
         var missions = ReadChanges(ref reader, baseline?.Missions ?? [], MostMissions, mission => mission.Id, ReadMission);
         var operation = WireOperation.Read(ref reader, baseline?.Operation);
-        var air = WireAir.Read(ref reader);
+        var air = (same & SameAir) != 0 ? baseline!.Air : WireAir.Read(ref reader);
 
         var count = reader.UInt(MostEvents);
         for (var i = 0; i < count; i++)

@@ -141,7 +141,10 @@ public class SaveTests
     /// <summary>Drones watch and attack a squad with a jammer behind it. Saved and gone on with like the grenade above.</summary>
     private static HashSet<string> DronesOverASquad()
     {
-        var simulation = new Simulation(new GameMap(200, 60), 3);
+        var map = new GameMap(200, 60);
+        // A wall keeps the pilots out of the fight.
+        for (var z = 0; z < map.Depth; z++) map.Set(60, z, Terrain.Building);
+        var simulation = new Simulation(map, 3);
         var pilots = simulation.AddSquad(0, SquadType.Drone, new(20, 30), 0);
         simulation.AddSquad(1, SquadType.Rifle, new(110, 30), MathF.PI);
         // Its field ends short of the riflemen, so that some drones get through and some do not.

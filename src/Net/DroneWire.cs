@@ -11,7 +11,7 @@ internal readonly record struct WireJammer(int Squad, ushort X, ushort Y, ushort
 
 internal readonly record struct WireDroneTeam(int Squad, byte Scouts, byte Strikes);
 
-/// <summary>Drones, jammers and what the teams have left. There are few, and what flies changes all the time, so all is sent.</summary>
+/// <summary>Drones, jammers and what the teams have left. There are few, so all are sent as soon as one has changed.</summary>
 internal sealed record WireAir(WireDrone[] Drones, WireJammer[] Jammers, WireDroneTeam[] Teams)
 {
     public const int MostDrones = 1024;

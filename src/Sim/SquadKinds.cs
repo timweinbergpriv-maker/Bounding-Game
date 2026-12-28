@@ -57,7 +57,7 @@ public static class SquadKinds
 /// <summary>The squads a building has been asked for, the first one in training. Two are equal when their squads are.</summary>
 public readonly struct SquadQueue(params SquadType[] types) : IEquatable<SquadQueue>
 {
-    public ReadOnlySpan<SquadType> Types => types;
+    [System.Text.Json.Serialization.JsonIgnore] public ReadOnlySpan<SquadType> Types => types;
 
     public int Count => Types.Length;
 

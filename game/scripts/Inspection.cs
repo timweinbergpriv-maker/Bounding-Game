@@ -119,6 +119,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
         }
+    }
+
+    /// <summary>Only once the scene has been drawn, so that what is destroyed has been there to see.</summary>
+    private void LandShells()
+    {
         if (wishes.TryGetValue("--shells", out var shells))
         {
             foreach (var shell in shells.Split('/').Select(place => place.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray()))
@@ -201,6 +206,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
         if (wishes.TryGetValue("--shot", out var file))
         {
+            if (_frames == 1) LandShells();
             // The first frames still lack shadows and occlusion. A computer without graphics card may take fewer.
             if (++_frames == int.Parse(wishes.GetValueOrDefault("--frames", "60"), CultureInfo.InvariantCulture)) TakePicture(file);
             return;

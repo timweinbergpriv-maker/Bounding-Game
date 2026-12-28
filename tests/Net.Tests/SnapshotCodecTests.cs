@@ -256,7 +256,7 @@ public class SnapshotCodecTests
     public void An_enemy_out_of_sight_leaves_nothing_behind_in_the_bytes()
     {
         // The reporter leaves him out; here it is the bytes that must not remember him.
-        var seen = Colourful() with { Operation = null, Air = AirState.Empty };
+        var seen = Colourful() with { Operation = null };
         var gone = seen with { Tick = seen.Tick + 1, Soldiers = [seen.Soldiers[0]], Squads = [seen.Squads[0]], Suspicions = [], Events = [] };
         var texts = new TextTable();
         var before = Wire(seen, texts).Wire;
@@ -270,7 +270,7 @@ public class SnapshotCodecTests
     [Fact]
     public void Smoke_plans_and_missions_cost_nothing_while_they_stay_as_they_are()
     {
-        var first = Colourful() with { Operation = null, Air = AirState.Empty };
+        var first = Colourful() with { Operation = null };
         var texts = new TextTable();
         var before = Wire(first, texts).Wire;
         var (same, _, _) = Wire(first with { Tick = first.Tick + 1, Events = [] }, texts);
