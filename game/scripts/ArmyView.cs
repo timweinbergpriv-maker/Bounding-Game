@@ -19,7 +19,7 @@ public partial class ArmyView(IGameSession session) : Node3D
     private readonly Dictionary<int, Label3D> _signs = [];
     private readonly List<(Label3D Mark, MeshInstance3D Area)> _suspicions = [];
     private readonly HashSet<int> _selected = [];
-    private readonly Material _ownRing = WorldSpace.Marker(new Color(OwnColor, 0.7f));
+    private readonly Material _ownRing = WorldSpace.Marker(WorldSpace.Bright(new Color(OwnColor, 0.6f)));
     private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
@@ -128,7 +128,7 @@ public partial class ArmyView(IGameSession session) : Node3D
             var centre = men.Aggregate(Vector3.Zero, (sum, man) => sum + _soldiers[man.Id].Position) / men.Count;
             sign.Position = centre + Vector3.Up * 3;
             sign.Text = $"{TypeName(squad.Type)} {men.Count}" + (squad.Trouble is null ? "" : $"\n{squad.Trouble}");
-            sign.Modulate = squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm;
+            sign.Modulate = WorldSpace.Bright(squad.Trouble is null ? MenuStyle.Light : MenuStyle.Alarm);
             sign.OutlineModulate = new Color(MenuStyle.Night, _selected.Contains(squad.Id) ? 1 : 0.85f);
         }
     }

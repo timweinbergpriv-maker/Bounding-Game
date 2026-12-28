@@ -29,10 +29,13 @@ public static class WorldSpace
         OutlineModulate = new Color("0f120d", 0.7f),
     };
 
+    /// <summary>The tone mapping of the battlefield dims plain colours; signs shall keep theirs.</summary>
+    public static Color Bright(Color color) => new(color.R * 1.8f, color.G * 1.8f, color.B * 1.8f, color.A);
+
     /// <summary>A marker with a dark edge, to be seen on bright and on dark ground.</summary>
     public static StandardMaterial3D OutlinedMarker(Color color) => new()
     {
-        AlbedoColor = color,
+        AlbedoColor = Bright(color),
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         NextPass = new StandardMaterial3D
         {
