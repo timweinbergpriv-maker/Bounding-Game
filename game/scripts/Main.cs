@@ -39,14 +39,14 @@ public partial class Main : Node3D
                 if (_launch.Loaded is { } loaded)
                 {
                     // Beginning anew from the menu then starts a fresh match.
-                    MatchLaunch.Next = _launch with { Loaded = null, Scenario = loaded.Session.Script?.Scenario };
+                    MatchLaunch.Next = _launch with { Loaded = null, Scenario = loaded.Session.Script?.Scenario, Platoon = loaded.Session.Script?.Platoon };
                     Open(loaded.Session);
                     Restore(loaded.View);
                     break;
                 }
                 if (_launch.Scenario is { } scenario)
                 {
-                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next()));
+                    Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next(), platoon: _launch.Platoon));
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
@@ -136,11 +136,13 @@ public partial class Main : Node3D
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
         _stands = inspection is { HoldsMatch: true };
-        if (session is LocalSession { Script: { } script })
+        var script = (session as LocalSession)?.Script;
+        if (script is { Scenario.Mission: null })
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views, _hud) : _guide;
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, .. _guide is null ? Array.Empty<Node>() : [_guide],
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)

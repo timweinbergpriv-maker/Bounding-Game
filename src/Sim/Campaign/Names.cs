@@ -20,17 +20,19 @@ internal sealed class Names(uint seed, IEnumerable<string> taken)
 
     private readonly RandomStream _random = new(seed, 0);
     private readonly HashSet<string> _taken = [.. taken];
+    private readonly HashSet<string> _firstNames = [.. taken.Select(name => name[..name.IndexOf(' ')])];
     private readonly HashSet<string> _surnames = [.. taken.Select(name => name[(name.LastIndexOf(' ') + 1)..])];
 
     public string Next()
     {
-        // On the radio everyone goes by the surname, so nobody shares one as long as there are enough.
+        // On the radio everyone goes by the surname, so nobody shares one as long as there are enough. Nor a first name, to tell them apart in a list.
         for (var tries = 0; ; tries++)
         {
-            var surname = Pick(Last);
-            var name = $"{Pick(First)} {surname}";
-            if (_taken.Contains(name) || tries < 500 && _surnames.Contains(surname)) continue;
+            var (first, surname) = (Pick(First), Pick(Last));
+            var name = $"{first} {surname}";
+            if (_taken.Contains(name) || tries < 500 && (_surnames.Contains(surname) || _firstNames.Contains(first))) continue;
             _taken.Add(name);
+            _firstNames.Add(first);
             _surnames.Add(surname);
             return name;
         }

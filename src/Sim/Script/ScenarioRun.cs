@@ -38,10 +38,11 @@ public sealed class ScenarioRun
     }
 
     /// <summary>Sets up the match of a scenario and starts its script.</summary>
-    public static LocalSession Start(Scenario scenario, uint seed, int player = 0)
+    /// <param name="platoon">Who goes into a mission of the campaign.</param>
+    public static LocalSession Start(Scenario scenario, uint seed, int player = 0, Platoon? platoon = null)
     {
         var simulation = new Simulation(scenario.CreateMap(), seed);
-        var stage = new Stage(simulation, player);
+        var stage = new Stage(simulation, player, platoon ?? (scenario.Mission is null ? null : Platoon.Create()));
         scenario.Deploy(stage);
         var run = new ScenarioRun(scenario, stage);
         run.Enter(scenario.Steps[0]);
@@ -68,6 +69,18 @@ public sealed class ScenarioRun
     public bool ShowsHint => Outcome == Outcome.Open && Step.Hint is not null && _stage.Seconds >= Step.HintAfter && _secondsDone == 0;
     public IEnumerable<Mark> Marks => Outcome == Outcome.Open ? Step.Marks?.Invoke(_stage) ?? [] : [];
 
+    /// <summary>What has been said over the radio so far, by whomever.</summary>
+    public IReadOnlyList<SpokenLine> Lines => _stage.Lines;
+
+    /// <summary>The platoon as it went into this mission.</summary>
+    public Platoon? Platoon => _stage.Platoon;
+
+    public string Status => Scenario.Mission?.Status?.Invoke(_stage) ?? "";
+    public bool CanLeave => Outcome == Outcome.Open && Scenario.Mission?.CanLeave(_stage) == true;
+
+    /// <summary>What has become of a mission, once it is over.</summary>
+    public Ending? Ending => Outcome == Outcome.Open ? null : Scenario.Mission?.End(_stage);
+
     internal Stage Stage => _stage;
 
     /// <summary>Looks at what has happened. To be called with every picture, also while the match is held.</summary>
@@ -76,6 +89,7 @@ public sealed class ScenarioRun
         _stage.View = view;
         if (Outcome != Outcome.Open) return;
         _stage.Seconds += seconds;
+        Scenario.Meanwhile?.Invoke(_stage);
         if (Scenario.IsLost(_stage))
         {
             Decide(Outcome.Lost);
@@ -88,11 +102,13 @@ public sealed class ScenarioRun
             if (_goals[i] != GoalState.Open) continue;
             if (goals[i].IsMet(_stage)) _goals[i] = GoalState.Met;
             else if (goals[i].IsFailed?.Invoke(_stage) == true) _goals[i] = GoalState.Failed;
-            if (_goals[i] != GoalState.Failed || goals[i].IsOptional) continue;
+            if (_goals[i] != GoalState.Failed || goals[i].IsOptional || Step.Ends is not null) continue;
             Decide(Outcome.Lost);
             return;
         }
-        if (goals.Length == 0 || goals.Zip(_goals).Any(goal => !goal.First.IsOptional && goal.Second != GoalState.Met)) return;
+        var hasEnded = Step.Ends?.Invoke(_stage)
+            ?? goals.Length > 0 && !goals.Zip(_goals).Any(goal => !goal.First.IsOptional && goal.Second != GoalState.Met);
+        if (!hasEnded) return;
         _secondsDone += seconds;
         if (_secondsDone >= SecondsToSeeSuccess) GoOn();
     }

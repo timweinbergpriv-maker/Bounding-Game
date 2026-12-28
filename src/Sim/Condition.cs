@@ -72,7 +72,10 @@ public sealed class Condition
         _ => Pressure.Paralysed,
     };
 
-    public bool IsConscious => Wound < Wound.Critical;
+    /// <summary>True once he has been carried off the battlefield. From then on he takes no part in the match.</summary>
+    public bool IsEvacuated { get; private set; }
+
+    public bool IsConscious => Wound < Wound.Critical && !IsEvacuated;
     public bool IsAlive => Wound < Wound.Dead;
     public bool IsTired => Stamina < StaminaRules.Tired;
     public float SecondsSinceFire => _secondsSinceFire;
@@ -137,6 +140,8 @@ public sealed class Condition
     }
 
     internal void StopBleeding() => IsBleeding = false;
+
+    internal void Evacuate() => IsEvacuated = true;
 
     /// <summary>Returns true in the moment in which he bleeds to death.</summary>
     internal bool Pass(float seconds, float speed, bool isCrawling, bool isAlone, bool squadFiresBack)

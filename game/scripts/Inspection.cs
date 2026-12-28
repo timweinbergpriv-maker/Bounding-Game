@@ -18,7 +18,7 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, and
 /// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
-/// "--lesson=tutorial_camera" shows a lesson of the tutorial, "--step=turn" at that step. Nobody marches off there by himself.
+/// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -50,7 +50,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var until = double.Parse(wishes.GetValueOrDefault("--at", "0"), CultureInfo.InvariantCulture);
         var started = Time.GetTicksMsec();
-        for (var time = 0d; time < until; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        for (var time = 0d; time < until; time += Simulation.TickSeconds)
+        {
+            session.Advance(Simulation.TickSeconds);
+            // The enemies of a mission come because its script sends them.
+            if (script is { Scenario.Mission: not null }) script.Update(new PlayerView(), Simulation.TickSeconds);
+        }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view");
         if (wishes.ContainsKey("--measure"))
         {

@@ -1,0 +1,164 @@
+using System.Numerics;
+using Bounding.Sim;
+
+namespace Bounding.Tests;
+
+/// <summary>Plays the missions of the campaign, well and badly, to see that they can be won, lost and saved.</summary>
+public class MissionTests
+{
+    private static readonly Scenario Oberlauve = Campaign.Missions[0];
+
+    /// <summary>Holds the village, goes back when enough trucks are out, and ends it at the sawmill.</summary>
+    private sealed class Commander(uint seed, int trucks)
+    {
+        private const float LongestWait = 240;
+
+        private bool _isLeaving;
+        private float _since;
+
+        public LocalSession Session { get; private set; } = ScenarioRun.Start(Oberlauve, seed);
+        public ScenarioRun Run => Session.Script!;
+
+        public void Play(float seconds)
+        {
+            for (var tick = 0; tick < seconds * Simulation.TicksPerSecond && Run.Outcome == Outcome.Open; tick++)
+            {
+                if (tick % Simulation.TicksPerSecond == 0) Act();
+                Session.Advance(Simulation.TickSeconds);
+                Run.Update(new PlayerView(), Simulation.TickSeconds);
+            }
+        }
+
+        private void Act()
+        {
+            var clock = Run.Stage.Clock;
+            if (trucks == 0) return;
+            if (clock == 1)
+            {
+                Send("Alfa", new(286, 172), Freedom.Normal);
+                Send("Bravo", new(292, 226), Freedom.Normal);
+                Send("Charlie", new(275, 206), Freedom.Normal);
+                Send("Delta", new(232, 208), Freedom.Tight);
+            }
+            if (clock == 300) Send("Alfa", new(232, 160), Freedom.Normal);
+            var isTime = Run.Stage.Note("Wagen") >= trucks || Run.Stage.Note("Straße zu") != 0;
+            if (!isTime) return;
+            _since = _isLeaving ? _since : clock;
+            var walkers = Run.Stage.Squads.SelectMany(squad => squad.Fit).Where(man => man.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
+            var areThere = walkers.All(man => Vector2.Distance(man.Position, OberlauveGround.Sawmill) < 38);
+            if (Run.CanLeave && clock > _since + 20 && (areThere || clock > _since + LongestWait)) Run.GoOn();
+            if ((int)(clock - _since) % 60 != 0) return;
+            foreach (var name in new[] { "Delta", "Alfa", "Bravo", "Charlie" }) Send(name, OberlauveGround.Sawmill, Freedom.Tight, Approach.Fast);
+            _isLeaving = true;
+        }
+
+        private void Send(string name, Vector2 place, Freedom freedom, Approach approach = Approach.Careful) =>
+            Session.Send(new MoveCommand([Run.Stage[name].Id], new Order(place, Approach: approach, Freedom: freedom)));
+
+        public void SaveAndLoad()
+        {
+            using var file = new MemoryStream();
+            Session.Save(file, "Test", new DateTime(2026, 12, 28));
+            file.Position = 0;
+            Session = LocalSession.Load(file).Session;
+        }
+    }
+
+    /// <summary>Plays the mission with many seeds and returns how each ended.</summary>
+    private static List<Commander> PlayMany(int trucks, int runs)
+    {
+        var played = new System.Collections.Concurrent.ConcurrentBag<Commander>();
+        Parallel.For(1, runs + 1, seed =>
+        {
+            var commander = new Commander((uint)seed, trucks);
+            commander.Play(1100);
+            played.Add(commander);
+        });
+        var men = played.Select(commander => commander.Run.Stage.Squads.SelectMany(squad => squad.Members).ToList()).ToList();
+        Console.WriteLine($"Oberlauve, {trucks} Wagen: {played.Count(IsWon)} von {runs} gewonnen, im Mittel "
+            + $"{men.Average(own => own.Count(man => !man.Condition.IsAlive)):0.0} gefallen, {men.Average(own => own.Count(man => man.Condition.IsEvacuated)):0.0} ausgefahren");
+        return [.. played];
+    }
+
+    private static bool IsWon(Commander commander) => commander.Run.Outcome == Outcome.Won;
+
+    [Fact]
+    public void Whoever_leaves_in_time_mostly_brings_the_platoon_home()
+    {
+        var played = PlayMany(trucks: 4, runs: 16);
+        Assert.InRange(played.Count(IsWon), 11, 16);
+        foreach (var run in played.Where(IsWon).Select(commander => commander.Run))
+        {
+            Assert.NotEqual(Success.Failed, run.Ending!.Success);
+            Assert.True(run.Ending.Platoon!.Strength >= Platoon.Least);
+            Assert.NotEmpty(run.Ending.Scene);
+        }
+    }
+
+    [Fact]
+    public void Whoever_stays_for_all_trucks_risks_much_more() => Assert.InRange(PlayMany(trucks: 6, runs: 16).Count(IsWon), 1, 9);
+
+    [Fact]
+    public void Nobody_wins_without_giving_an_order() => Assert.DoesNotContain(PlayMany(trucks: 0, runs: 6), IsWon);
+
+    [Fact]
+    public void A_mission_goes_on_the_same_after_loading()
+    {
+        Commander whole = new(5, 4), halved = new(5, 4);
+        whole.Play(420);
+        halved.Play(300);
+        halved.SaveAndLoad();
+        halved.Play(120);
+        Assert.Equal(whole.Session.Current.Soldiers.Select(man => (man.Id, man.Position)), halved.Session.Current.Soldiers.Select(man => (man.Id, man.Position)));
+        Assert.Equal(whole.Run.Lines, halved.Run.Lines);
+        Assert.Equal(whole.Run.Platoon!.Members, halved.Run.Platoon!.Members);
+        Assert.Contains(whole.Run.Lines, line => line.Id == "truck_1");
+    }
+
+    [Fact]
+    public void Trucks_take_only_the_bandaged_along()
+    {
+        var run = ScenarioRun.Start(Oberlauve, 1);
+        var men = run.Script!.Stage["Alfa"].Members;
+        run.Script.Stage.Wound(men[0], Wound.Severe);
+        run.Script.Stage.Wound(men[1], Wound.Critical);
+        men[0].Condition.StopBleeding();
+        for (var tick = 0; tick < 241 * Simulation.TicksPerSecond && !men[0].Condition.IsEvacuated; tick++)
+        {
+            run.Advance(Simulation.TickSeconds);
+            run.Script.Update(new PlayerView(), Simulation.TickSeconds);
+        }
+        Assert.True(men[0].Condition.IsEvacuated);
+        // The picture of the last step still shows him being loaded.
+        run.Advance(Simulation.TickSeconds);
+        Assert.NotEqual(men[0], run.Script.Stage["Alfa"].Leader);
+        Assert.DoesNotContain(run.Current.Soldiers, soldier => soldier.Id == men[0].Id);
+        var after = run.Script.Platoon!.After(men, _ => false, "hier").Squads[0].Members[0];
+        Assert.Equal((Fate.Serving, 2), (after.Fate, after.Away));
+    }
+
+    [Fact]
+    public void The_campaign_goes_on_from_the_mission_played_last()
+    {
+        var campaign = Campaign.Begin();
+        Assert.Equal(0, campaign.Next);
+        var before = campaign.Stations[0];
+        var after = before with { Supplies = new Supplies(2, 2) };
+        campaign = campaign.After(0, before, after);
+        Assert.Equal(1, campaign.Next);
+        var read = Campaign.FromJson(campaign.ToJson())!;
+        Assert.Equal(campaign.Stations[1].Supplies, read.Stations[1].Supplies);
+        Assert.Equal(campaign.Stations[1].Members, read.Stations[1].Members);
+        Assert.Equal(1, read.After(0, before, before).Next);
+        Assert.Null(Campaign.FromJson("{}"));
+        Assert.Null(Campaign.FromJson("kaputt"));
+    }
+
+    [Fact]
+    public void Every_way_through_the_village_is_open()
+    {
+        var map = OberlauveGround.Create();
+        Vector2[] places = [.. OberlauveGround.Road.Skip(1).SkipLast(1), .. OberlauveGround.Track, OberlauveGround.Sawmill, OberlauveGround.TrackEnd];
+        Assert.All(places, place => Assert.True(map.AreConnected(map.CellOf(places[0]), map.CellOf(place)), place.ToString()));
+    }
+}

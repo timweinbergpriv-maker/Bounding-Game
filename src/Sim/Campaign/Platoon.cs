@@ -40,7 +40,8 @@ public sealed record Supplies(int Smoke, int Dressings);
 
 /// <summary>
 /// The player's platoon between two missions. It never changes itself: a mission makes the next
-/// one out of it. The order of the squads is the order of their call signs.
+/// one out of it. The order of the squads is the order of their call signs. Its lists are plain arrays
+/// or lists, because it is part of saved matches.
 /// </summary>
 public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
 {
@@ -67,7 +68,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     public Platoon After(IEnumerable<Soldier> soldiers, Func<Soldier, bool> isBroughtOut, string place)
     {
         var deployed = soldiers.Where(soldier => soldier.Name is not null).ToDictionary(soldier => soldier.Name!);
-        return this with { Squads = [.. Squads.Select(squad => squad with { Members = [.. squad.Members.Select(Next)] })] };
+        return this with { Squads = Squads.Select(squad => squad with { Members = squad.Members.Select(Next).ToArray() }).ToArray() };
 
         Fighter Next(Fighter member)
         {
@@ -76,7 +77,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
             var condition = soldier.Condition;
             // Nobody who lies unconscious and bleeding lives until the next morning.
             if (!condition.IsAlive || condition is { IsConscious: false, IsBleeding: true }) return member with { Fate = Fate.Fallen, LastPlace = place };
-            if (!isBroughtOut(soldier)) return member with { Fate = Fate.Missing, LastPlace = place };
+            if (!condition.IsEvacuated && !isBroughtOut(soldier)) return member with { Fate = Fate.Missing, LastPlace = place };
             return member with
             {
                 Fights = member.Fights + 1,
@@ -99,7 +100,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
         for (var strength = Strength; strength < Least; strength++)
         {
             var weakest = squads.MinBy(squad => (float)squad.Ready.Count() / Balance.Default.Squads[squad.Type].Size)!;
-            squads[squads.IndexOf(weakest)] = weakest with { Members = [.. weakest.Members, new Fighter(names.Next(), Fights: 0)] };
+            squads[squads.IndexOf(weakest)] = weakest with { Members = weakest.Members.Append(new Fighter(names.Next(), Fights: 0)).ToArray() };
         }
         return this with { Squads = squads };
     }
@@ -108,8 +109,8 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     public static Platoon Create()
     {
         var names = new Names(seed: 14, [Cast.Wiebe, Cast.Ahlers, Cast.Kolb, Cast.Thaler]);
-        return new Platoon(
-        [
+        return new Platoon(new[]
+        {
             Squad(SquadType.Rifle, Cast.Wiebe),
             Squad(SquadType.Rifle, Cast.Ahlers),
             Squad(SquadType.MachineGun),
@@ -117,7 +118,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
             Squad(SquadType.Rifle),
             Squad(SquadType.Rifle),
             Squad(SquadType.Engineer, Cast.Thaler),
-        ], new Supplies(Smoke: 1, Dressings: 1));
+        }, new Supplies(Smoke: 1, Dressings: 1));
 
         SquadRoll Squad(SquadType type, string? leader = null)
         {

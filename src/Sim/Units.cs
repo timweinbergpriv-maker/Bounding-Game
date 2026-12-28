@@ -26,8 +26,8 @@ public enum Experience : byte
     Veteran,
 }
 
-/// <summary>A certain man to be put into a squad, instead of just anyone.</summary>
-public sealed record Recruit(string Name, Experience Experience);
+/// <summary>A certain man to be put into a squad, instead of just anyone. Nobody needs to know the name of an enemy.</summary>
+public sealed record Recruit(string? Name, Experience Experience);
 
 public enum Activity : byte
 {
@@ -183,6 +183,14 @@ public sealed class Soldier
         Duty = null;
         WasSeenFalling = _world.Soldiers.Any(other =>
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
+    }
+
+    /// <summary>Others carry him away. Whoever follows him in the squad takes over the lead.</summary>
+    internal void Evacuate()
+    {
+        Condition.Evacuate();
+        FallDown();
+        Squad.LosesLeader(this);
     }
 
     private void Drop()
