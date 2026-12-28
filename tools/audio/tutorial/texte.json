@@ -226,8 +226,8 @@
  },
  {
   "name": "tutorial_wounded/won",
-  "shown": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht.",
-  "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist. Fehlt nur noch ein richtiges Gefecht."
+  "shown": "Du kannst deine Leute retten und weißt, wann es genug ist.",
+  "spoken": "Du kannst deine Leute retten und weißt, wann es genug ist."
  },
  {
   "name": "tutorial_missions/mission_line",
@@ -253,6 +253,46 @@
   "name": "tutorial_missions/won",
   "shown": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit.",
   "spoken": "Der Hof gehört dir, und du hast keinen Trupp einzeln geführt. Aufträge nehmen dir die Kleinarbeit ab. Eingreifen kannst du trotzdem jederzeit."
+ },
+ {
+  "name": "tutorial_operation/op_base",
+  "shown": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.",
+  "spoken": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst."
+ },
+ {
+  "name": "tutorial_operation/op_build",
+  "shown": "Neue Schützen kommen aus einer Baracke, und die bauen deine Pioniere. Drück {key:build}, nimm „Baracke“ und klick auf einen freien Platz neben dem Stützpunkt. Die Pioniere gehen dann von selbst hin.",
+  "spoken": "Neue Schützen kommen aus einer Baracke, und die bauen deine Pioniere. Drück die Taste, die hier steht, nimm Baracke und klick auf einen freien Platz neben dem Stützpunkt. Die Pioniere gehen dann von selbst hin."
+ },
+ {
+  "name": "tutorial_operation/op_take",
+  "shown": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke.",
+  "spoken": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke."
+ },
+ {
+  "name": "tutorial_operation/op_recruit",
+  "shown": "Gebaut wird nur, solange Pioniere an der Baustelle stehen und niemand auf sie schießt. Sobald die Baracke fertig ist, drück {key:recruit} und fordere Schützen an.",
+  "spoken": "Gebaut wird nur, solange Pioniere an der Baustelle stehen und niemand auf sie schießt. Sobald die Baracke fertig ist, drück die Taste, die hier steht, und fordere Schützen an."
+ },
+ {
+  "name": "tutorial_operation/op_trucks",
+  "shown": "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. Er zählt erst, wenn sie am Stützpunkt ankommen. Steht der Gegner an der Straße, kommen sie nicht durch, und er kann ihre Ladung erbeuten. Umgekehrt kannst du das auch.",
+  "spoken": "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. Er zählt erst, wenn sie am Stützpunkt ankommen. Steht der Gegner an der Straße, kommen sie nicht durch, und er kann ihre Ladung erbeuten. Umgekehrt kannst du das auch."
+ },
+ {
+  "name": "tutorial_operation/op_road",
+  "shown": "Genau das passiert jetzt: Ein gegnerischer Trupp will die Straße zwischen Hof und Stützpunkt sperren. Schalte ihn aus, damit die Lastwagen weiter fahren können.",
+  "spoken": "Genau das passiert jetzt: Ein gegnerischer Trupp will die Straße zwischen Hof und Stützpunkt sperren. Schalte ihn aus, damit die Lastwagen weiter fahren können."
+ },
+ {
+  "name": "tutorial_operation/op_win",
+  "shown": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.",
+  "spoken": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe."
+ },
+ {
+  "name": "tutorial_operation/won",
+  "shown": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
+  "spoken": "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen."
  },
  {
   "name": "tutorial_battle/briefing",

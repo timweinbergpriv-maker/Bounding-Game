@@ -26,6 +26,19 @@ internal static class PracticeGround
     /// <summary>Behind the wall of the farm, looking at the open land.</summary>
     public static readonly Vector2 FarmWall = new(121, 64);
 
+    /// <summary>The small farm on the road that can be taken in the lesson about operations.</summary>
+    public static readonly Vector2 Roadside = new(94, 73);
+
+    /// <summary>The same land with a farm on the road, half way between the two sides.</summary>
+    public static GameMap CreateWithRoadside()
+    {
+        var map = Create();
+        map.AddBuilding(new Building(86, 58, 9, 7, 5));
+        map.AddBuilding(new Building(100, 59, 7, 8, 4.5f));
+        map.CapturePoints.Add(Roadside);
+        return map;
+    }
+
     public static GameMap Create()
     {
         var map = new GameMap(Width, Depth);

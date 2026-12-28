@@ -30,7 +30,7 @@ public partial class Guide(
 
         var overlay = new CanvasLayer { Layer = 1 };
         AddChild(overlay);
-        _panel = new GuidePanel(run, views);
+        _panel = new GuidePanel(run, views, hud);
         views.RoomForText = GuidePanel.Width;
         overlay.AddChild(_panel);
         _frame = new GuideFrame(hud) { MouseFilter = Control.MouseFilterEnum.Ignore };

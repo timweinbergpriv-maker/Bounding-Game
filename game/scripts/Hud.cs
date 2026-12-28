@@ -137,6 +137,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
             (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
+        if (_operation is not null) _parts[ScreenPart.Operation] = _operation;
         Refresh();
     }
 
@@ -146,6 +147,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
+
+    /// <summary>How far down the upper right corner is taken by the supply of an operation.</summary>
+    public float CornerHeight => _operation?.GetGlobalRect().End.Y ?? 0;
 
     /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
     public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
