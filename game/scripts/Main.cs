@@ -143,6 +143,7 @@ public partial class Main : Node3D
         var missions = new MissionTool(session, views, _army, _hud, _planning);
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
+        views.Marks.Taken = plans.Taken = () => missions.Labels;
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
