@@ -77,6 +77,9 @@ public static class GameSettings
     public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem.");
     public static readonly Setting RadioText = new("radio_text", "Funk mitlesen", ["An", "Aus"], 0, "Zeigt die Funkmeldungen im Gefecht unten links als Text.");
 
+    /// <summary>Whether the buttons for missions are folded away. Chosen in the battle, not in the settings.</summary>
+    public static readonly Setting MissionMenu = new("mission_menu", "Aufträge", ["Offen", "Eingeklappt"], 0);
+
     public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
@@ -108,7 +111,7 @@ public static class GameSettings
     /// <summary>Two maps with the same choices differ by this number.</summary>
     public static uint MapNumber { get; private set; } = 1;
 
-    private static IEnumerable<Setting> Stored => All.Append(MapKind).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 
