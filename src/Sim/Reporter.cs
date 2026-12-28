@@ -56,7 +56,8 @@ internal static class Reporter
             : null;
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
-            -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), soldier.Gear?.Type ?? GearType.None);
+            -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), soldier.Action?.Gesture ?? Gesture.None,
+            soldier.Gear?.Type ?? GearType.None);
     }
 
     private static string? Trouble(World world, Squad squad)
