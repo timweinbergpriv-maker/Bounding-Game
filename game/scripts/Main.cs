@@ -138,7 +138,7 @@ public partial class Main : Node3D
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
         var blasts = new GrenadeEffects(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session)];
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);

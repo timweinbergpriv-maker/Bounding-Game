@@ -91,6 +91,10 @@ enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
 dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
 
+### Drohnen
+
+`drone_rotors.ogg` berechnet `tools/audio/build_drone.py`, braucht also keine Lizenz.
+
 ### Tutorial
 
 Die Texte in `guide/` spricht ebenfalls Holden, erzeugt am 28.12.2026 mit Eleven v4 über Higgsfield. Es gelten dieselben

@@ -21,6 +21,7 @@ internal sealed class World
         Destruction = new Destruction(this);
         Exposure = new Exposure(map);
         Missions = new Missions(this);
+        Drones = new Drones(this);
     }
 
     public GameMap Map { get; }
@@ -39,6 +40,7 @@ internal sealed class World
     [field: NotSaved]
     public Exposure Exposure { get; }
     public Missions Missions { get; }
+    public Drones Drones { get; }
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

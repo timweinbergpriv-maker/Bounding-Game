@@ -34,14 +34,15 @@ public partial class SquadEntry : Control
     }
 
     /// <param name="shortcut">The key that selects the squad, if there is one.</param>
-    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected)
+    /// <param name="stock">What a drone team has left, said while nothing else is to be told.</param>
+    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null)
     {
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         TooltipText = (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
             + Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut);
         _name.Text = men == 0 ? ArmyView.TypeName(_type) : $"{ArmyView.TypeName(_type)} {men}";
         _callSign.LabelSettings.Font = _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
-        _state.Text = trouble ?? TacticsView.DrillName(drill) ?? "";
+        _state.Text = trouble ?? TacticsView.DrillName(drill) ?? stock ?? "";
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : 1);
         if (selected == _selected) return;

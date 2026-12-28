@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Bounding.Sim;
 using Godot;
 
@@ -25,6 +26,13 @@ public partial class OrderCard : PanelContainer
         (Controls.Bombard, Deed.Bombard),
     ];
 
+    /// <summary>What only a drone team can do, always at a target.</summary>
+    private static readonly (Shortcut Shortcut, Deed Deed)[] Flights =
+    [
+        (Controls.Scout, Deed.Scout),
+        (Controls.DroneStrike, Deed.DroneStrike),
+    ];
+
     /// <summary>What a squad can build at the target.</summary>
     private static readonly (Shortcut Shortcut, WorkKind Kind)[] Works =
     [
@@ -37,6 +45,7 @@ public partial class OrderCard : PanelContainer
     private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.FaintLight);
     private Action<Command>? _send;
     private int[] _squads = [];
+    private int[] _fliers = [];
     private System.Numerics.Vector2? _target;
     private bool _canBombard;
 
@@ -59,10 +68,13 @@ public partial class OrderCard : PanelContainer
 
     public bool IsOpen => Visible;
 
+    /// <summary>Picks the drone teams out of the selected squads.</summary>
+    public Func<int[], int[]> FliersAmong { get; set; } = _ => [];
+
     /// <summary>True while the card stands open for a place on the ground.</summary>
     public bool HasTarget => Visible && _target is not null;
 
-    public static string NameOf(Deed deed) => Array.Find(Deeds, entry => entry.Deed == deed).Shortcut.Label;
+    public static string NameOf(Deed deed) => Array.Find([.. Deeds, .. Flights], entry => entry.Deed == deed).Shortcut.Label;
 
     public static string NameOf(WorkKind kind) => Array.Find(Works, entry => entry.Kind == kind).Shortcut.Label;
 
@@ -90,6 +102,7 @@ public partial class OrderCard : PanelContainer
     private void Fill(System.Numerics.Vector2? target, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
     {
         (_target, _squads, _send) = (target, squads, send);
+        _fliers = target is null ? [] : FliersAmong(squads);
         var whom = squads.Length == 1 ? "einen Trupp" : $"{squads.Length} Trupps";
         _title.Text = target is null ? $"Einstellungen für {whom}" : $"Befehl für {whom}";
         foreach (var row in _rows.GetChildren())
@@ -117,6 +130,7 @@ public partial class OrderCard : PanelContainer
         else if (Controls.OpenCard.IsPressed(input)) Close();
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
+        else if (_fliers.Length > 0 && Array.FindIndex(Flights, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var flight) Fly(Flights[flight].Deed);
         else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(Works[work].Kind);
         else return;
         GetViewport().SetInputAsHandled();
@@ -126,6 +140,8 @@ public partial class OrderCard : PanelContainer
     private bool IsPossible(Deed deed) => _target is null ? deed is Deed.Recover or Deed.BreakAway : deed != Deed.Bombard || _canBombard;
 
     private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target ?? default));
+
+    private void Fly(Deed deed) => Send(new ActCommand(_fliers, deed, _target ?? default));
 
     private void Move()
     {
@@ -156,17 +172,20 @@ public partial class OrderCard : PanelContainer
         _rows.AddChild(WithoutFocus(row));
 
         // A position is built at a place, so this row needs a target.
-        if (_target is not null)
-        {
-            var building = new HBoxContainer();
-            building.AddThemeConstantOverride("separation", 20);
-            var name = MenuStyle.Text("Stellung bauen", 16, MenuStyle.FaintLight);
-            name.CustomMinimumSize = new Vector2(150, 0);
-            building.AddChild(name);
-            foreach (var (shortcut, kind) in Works) building.AddChild(Entry(shortcut, () => Build(kind)));
-            _rows.AddChild(WithoutFocus(building));
-        }
+        if (_target is not null) AddNamed("Stellung bauen", Works.Select(entry => Entry(entry.Shortcut, () => Build(entry.Kind))));
+        if (_fliers.Length > 0) AddNamed("Drohnen", Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed))));
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
+    }
+
+    private void AddNamed(string title, IEnumerable<Control> entries)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 20);
+        var name = MenuStyle.Text(title, 16, MenuStyle.FaintLight);
+        name.CustomMinimumSize = new Vector2(150, 0);
+        row.AddChild(name);
+        foreach (var entry in entries) row.AddChild(entry);
+        _rows.AddChild(WithoutFocus(row));
     }
 
     private static Control Entry(Shortcut shortcut, Action press)

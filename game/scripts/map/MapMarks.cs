@@ -88,6 +88,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         else Operation.DrawOnMap(this, _view);
         var plans = Plans();
         _pen.Draw(plans, _stack.Areas.Concat(Taken()));
+        DroneView.DrawOn(this, session, army, OnScreen, _scale, 9);
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 

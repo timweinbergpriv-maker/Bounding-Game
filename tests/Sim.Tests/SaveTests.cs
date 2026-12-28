@@ -98,7 +98,7 @@ public class SaveTests
             }
         });
         // A grenade is thrown and dodged within seconds, and a gun changes hands only now and then: no save above is sure to catch either.
-        foreach (var kind in GrenadeAmongTheOwnMen()) kinds[kind] = true;
+        foreach (var kind in GrenadeAmongTheOwnMen().Union(DronesOverASquad())) kinds[kind] = true;
 
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
@@ -146,6 +146,39 @@ public class SaveTests
         Assert.Contains(nameof(LaunchAction), kinds);
         Assert.Contains(nameof(TakeGearAction), kinds);
         Assert.Contains(original.Current.Works, work => work.Progress > 0);
+        return kinds;
+    }
+
+    /// <summary>Drones watch and attack a squad with a jammer behind it. Saved and gone on with like the grenade above.</summary>
+    private static HashSet<string> DronesOverASquad()
+    {
+        var map = new GameMap(200, 60);
+        // A wall keeps the pilots out of the fight.
+        for (var z = 0; z < map.Depth; z++) map.Set(60, z, Terrain.Building);
+        var simulation = new Simulation(map, 3);
+        var pilots = simulation.AddSquad(0, SquadType.Drone, new(20, 30), 0);
+        simulation.AddSquad(1, SquadType.Rifle, new(110, 30), MathF.PI);
+        // Its field ends short of the riflemen, so that some drones get through and some do not.
+        simulation.AddSquad(1, SquadType.Jammer, new(190, 30), MathF.PI);
+        var original = new LocalSession(simulation, 0);
+        original.Send(new ActCommand([pilots.Id], Deed.Scout, new(110, 30)));
+
+        var kinds = new HashSet<string>();
+        var copies = new List<(LocalSession Loaded, int Until)>();
+        for (var tick = 0; tick < 60 * Simulation.TicksPerSecond; tick++)
+        {
+            // A copy does not get this order, so none is compared beyond it.
+            if (tick == 100) original.Send(new ActCommand([pilots.Id], Deed.DroneStrike, new(110, 30)));
+            Run(original, 1);
+            foreach (var (loaded, until) in copies)
+            {
+                if (tick >= until) continue;
+                Run(loaded, 1);
+                Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Drones: different at tick {original.Current.Tick}.");
+            }
+            var doing = simulation.Soldiers.SelectMany(soldier => new object?[] { soldier.Action, soldier.Duty }).OfType<object>().Select(o => o.GetType().Name);
+            if (doing.Count(kinds.Add) > 0) copies.Add((Load(Save(original)), tick < 100 ? Math.Min(tick + 80, 100) : tick + 80));
+        }
         return kinds;
     }
 

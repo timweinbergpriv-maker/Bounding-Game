@@ -113,6 +113,12 @@ public enum Deed : byte
     BreakAway,
     Grenade,
 
+    /// <summary>Has a drone team watch the place from above.</summary>
+    Scout,
+
+    /// <summary>Has a drone team fly a strike drone at the place.</summary>
+    DroneStrike,
+
     /// <summary>With the heavy weapon the squad carries for it, such as rockets.</summary>
     Bombard,
 }

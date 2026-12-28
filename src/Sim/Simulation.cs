@@ -60,6 +60,7 @@ public sealed class Simulation
             squad.Add(soldier);
         }
         squad.Start = squad.Centre;
+        _world.Drones.Enlist(squad);
         return squad;
     }
 
@@ -97,6 +98,7 @@ public sealed class Simulation
         _world.Destruction.Update();
         _world.Detours.Update();
         _world.Missions.Update();
+        _world.Drones.Update();
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
@@ -124,6 +126,12 @@ public sealed class Simulation
             Mix(soldier.Condition.Morale);
             Mix((float)soldier.Condition.Wound);
             Mix(soldier.Weapon.Rounds);
+        }
+        foreach (var drone in _world.Drones.Flying)
+        {
+            Mix(drone.Position.X);
+            Mix(drone.Position.Y);
+            Mix(drone.Position.Z);
         }
         foreach (var side in _world.Operation?.Sides ?? [])
         {
@@ -223,6 +231,7 @@ public sealed class Simulation
             var squad = _world.Squads[place.Id];
             squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
             _world.Operation?.Resume(squad, target);
+            _world.Drones.TeamOf(squad)?.Forget();
         }
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
     }
@@ -285,6 +294,12 @@ public sealed class Simulation
                 break;
             case Deed.Grenade:
                 squad.Tactics.ThrowGrenade(target);
+                break;
+            case Deed.Scout:
+                _world.Drones.TeamOf(squad)?.Watch(target);
+                break;
+            case Deed.DroneStrike:
+                _world.Drones.TeamOf(squad)?.StrikeAt(target);
                 break;
             case Deed.Bombard:
                 squad.Tactics.Bombard(target);
