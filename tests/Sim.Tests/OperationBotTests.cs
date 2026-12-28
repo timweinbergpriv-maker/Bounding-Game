@@ -100,6 +100,38 @@ public class OperationBotTests
     }
 
     [Fact]
+    public void With_supply_to_spare_it_sends_for_vehicles()
+    {
+        var simulation = Operation(Generated, 1);
+        IBot[] bots = [new OperationBot(1, simulation.Map)];
+        for (var i = 0; i < 12; i++)
+        {
+            simulation.World.Operation!.Sides[1].Supply = 1000;
+            Play(simulation, 60, bots);
+        }
+        Assert.Contains(simulation.Squads, squad => squad.Player == 1 && squad.Type.Part() == SquadPart.Armour);
+    }
+
+    [Fact]
+    public void A_damaged_vehicle_goes_home_and_is_mended()
+    {
+        var simulation = Operation("village", 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var side = simulation.World.Operation!.Sides[1];
+        var vehicle = simulation.AddSquad(1, SquadType.Carrier, side.Base.Centre + new Vector2(-90, 0), 0).Vehicle!;
+        vehicle.Damage = 0.5f;
+        IBot[] bots = [new OperationBot(1, simulation.Map)];
+        var least = 1f;
+        for (var i = 0; i < 15; i++)
+        {
+            side.Supply = 500;
+            Play(simulation, 10, bots);
+            least = MathF.Min(least, vehicle.Damage);
+        }
+        Assert.Equal(0, least);
+    }
+
+    [Fact]
     public void Against_nobody_it_wins_the_operation()
     {
         var simulation = Operation("village", 1);

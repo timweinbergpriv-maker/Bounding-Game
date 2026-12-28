@@ -294,6 +294,9 @@ public sealed class Squad
     /// <summary>What the squad is the crew of, as long as that can drive.</summary>
     public Vehicle? Vehicle { get; internal set; }
 
+    /// <summary>The vehicle it rides in or is about to get into, as a passenger.</summary>
+    public Vehicle? Ride { get; internal set; }
+
     /// <summary>The first man who can still lead, or null when all are out of action.</summary>
     public Soldier? Leader => _leader;
 
@@ -382,6 +385,11 @@ public sealed class Squad
 
     internal void Follow(Order order, Vector2 centre, float facing)
     {
+        if (Ride is not null)
+        {
+            _world.Vehicles.LetOut(this, order, centre, facing);
+            return;
+        }
         Order = order;
         Formation = order.Formation ?? Conduct.Formation;
         Start = Centre;
@@ -399,6 +407,7 @@ public sealed class Squad
 
     internal void Halt()
     {
+        if (Ride is not null && !_world.Vehicles.StopBoarding(this)) return;
         HasDestination = false;
         Way = null;
         Tactics.Reset();

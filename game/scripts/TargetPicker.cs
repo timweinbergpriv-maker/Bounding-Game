@@ -18,6 +18,8 @@ public sealed class TargetPicker(IGameSession session, BattleViews views, ArmyVi
     private const float ManPixelsOnMap = 14;
     private const float FlagPixels = 14;
     private const float FlagPixelsOnMap = 24;
+    private const float VehiclePixels = 30;
+    private const float VehicleMetres = 3;
 
     /// <summary>Where an enemy is only suspected, his area can be large. Most of it is still open to walk into.</summary>
     private const float LeastSuspected = 2;
@@ -27,6 +29,7 @@ public sealed class TargetPicker(IGameSession session, BattleViews views, ArmyVi
     {
         if (WoundedAt(screen) is { } man) return new OrderTarget(TargetKind.Wounded, man);
         if (EnemyAt(screen) is { } enemy) return new OrderTarget(TargetKind.Enemy, enemy);
+        if (VehicleAt(screen) is { } vehicle) return new OrderTarget(TargetKind.Vehicle, vehicle, session.Player);
         if (FlagAt(screen) is { } flag) return flag;
         var ground = views.GroundAt(screen);
         if (views.RayAt(screen) is { } ray && BuildingAt(ray, ground) is { } building) return building;
@@ -62,6 +65,18 @@ public sealed class TargetPicker(IGameSession session, BattleViews views, ArmyVi
         .Select(man => (man.Place, Distance: views.ToScreen(man.Body).DistanceTo(screen)))
         .Where(man => man.Distance <= (views.IsMap ? ManPixelsOnMap : ManPixels))
         .OrderBy(man => man.Distance).Select(man => (SimVector?)man.Place).FirstOrDefault();
+
+    /// <summary>An own vehicle with room, when one of the selected squads could get in.</summary>
+    private SimVector? VehicleAt(Vector2 screen)
+    {
+        if (!session.Current.Vehicles.Any(vehicle => TargetOrders.HasRoom(vehicle, session.Player)) || !army.IsAnyOnFoot) return null;
+        var pixels = views.IsMap ? FlagPixelsOnMap : VehiclePixels;
+        return session.Current.Vehicles.Where(vehicle => TargetOrders.HasRoom(vehicle, session.Player))
+            .Select(vehicle => (vehicle.Position, Body: session.Map.ToWorld(vehicle.Position) + Vector3.Up))
+            .Where(vehicle => !views.IsBehind(vehicle.Body) && (views.ToScreen(vehicle.Body).DistanceTo(screen) <= pixels
+                || (views.GroundAt(screen)?.ToSim() is { } ground && SimVector.Distance(ground, vehicle.Position) <= VehicleMetres)))
+            .OrderBy(vehicle => views.ToScreen(vehicle.Body).DistanceTo(screen)).Select(vehicle => (SimVector?)vehicle.Position).FirstOrDefault();
+    }
 
     /// <summary>The whole pole counts, up to the name above it.</summary>
     private OrderTarget? FlagAt(Vector2 screen)

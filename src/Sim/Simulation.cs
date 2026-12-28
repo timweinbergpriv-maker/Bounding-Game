@@ -200,10 +200,12 @@ public sealed class Simulation
                 if (!_world.Missions.Remove(player, remove.Key)) return;
                 break;
             case MoveCommand { Order.IsValid: true } move when squads.Count > 0:
+                StayAboard(squads);
                 foreach (var squad in squads) _world.Missions.Release(squad);
                 Move(squads, move.Order);
                 break;
             case AttackCommand { Order.IsValid: true } attack when squads.Count > 0:
+                StayAboard(squads);
                 foreach (var squad in squads) _world.Missions.Release(squad);
                 Attack(squads, attack.Order);
                 break;
@@ -212,7 +214,7 @@ public sealed class Simulation
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                foreach (var squad in squads.Where(squad => squad.Vehicle is null))
+                foreach (var squad in squads.Where(squad => squad.Vehicle is null && squad.Ride is null))
                 {
                     _world.Missions.Release(squad);
                     squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
@@ -230,6 +232,9 @@ public sealed class Simulation
         }
         _history.Add(new IssuedCommand(Tick, player, command));
     }
+
+    /// <summary>Sent off together with the vehicle it sits in, a squad drives along and does not get out.</summary>
+    private static void StayAboard(List<Squad> squads) => squads.RemoveAll(squad => squad.Ride is { } ride && squads.Contains(ride.Squad));
 
     private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
 
@@ -289,6 +294,18 @@ public sealed class Simulation
         {
             if (command.Deed is Deed.Storm or Deed.BreakAway) _world.Missions.Release(squad);
             _world.Vehicles.Act(vehicle, command.Deed, target);
+            return;
+        }
+        if (command.Deed == Deed.Board)
+        {
+            _world.Missions.Release(squad);
+            _world.Vehicles.Board(squad, target);
+            return;
+        }
+        // From inside a vehicle nobody does anything but get out.
+        if (squad.Ride is { } ride)
+        {
+            if (command.Deed == Deed.Dismount) _world.Vehicles.LetOut(ride);
             return;
         }
         switch (command.Deed)

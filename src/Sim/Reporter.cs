@@ -91,6 +91,9 @@ internal static class Reporter
             case RocketEvent rocket when world.Soldiers[rocket.SoldierId].Squad.Player != player && !seen.Contains(rocket.SoldierId):
                 var share = MathF.Min(1, VisibleFlight / Vector3.Distance(rocket.From, rocket.To));
                 return rocket with { SoldierId = -1, From = Vector3.Lerp(rocket.To, rocket.From, share), Seconds = rocket.Seconds * share };
+            case CannonEvent shell when world.Soldiers[shell.SoldierId].Squad.Player != player && !seen.Contains(shell.SoldierId):
+                var part = MathF.Min(1, VisibleFlight / Vector3.Distance(shell.From, shell.To));
+                return shell with { SoldierId = -1, From = Vector3.Lerp(shell.To, shell.From, part), Seconds = shell.Seconds * part };
             // Nobody sees a bomb coming, and a tube out of sight only gives itself away by its thump.
             case MortarEvent bomb when world.Soldiers[bomb.SoldierId].Squad.Player != player && !seen.Contains(bomb.SoldierId):
                 return null;

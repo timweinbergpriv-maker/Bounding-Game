@@ -27,6 +27,9 @@ public enum TargetKind : byte
 
     /// <summary>A mission the squads can join. Whoever draws the missions knows where they are and sends the command.</summary>
     Mission,
+
+    /// <summary>One of the own vehicles with room for a squad.</summary>
+    Vehicle,
 }
 
 /// <summary>What can be done for a wounded man.</summary>
@@ -133,6 +136,13 @@ public static class TargetOrders
             case TargetKind.Base or TargetKind.Site:
                 return [new MoveCommand(all, there)];
 
+            case TargetKind.Vehicle:
+                // One squad fills it. The others stay at what they are doing.
+                var seats = snapshot.Vehicles.Where(vehicle => HasRoom(vehicle, player)).OrderBy(vehicle => Vector2.Distance(vehicle.Position, target.Place))
+                    .Select(vehicle => Balance.Default.Vehicles[vehicle.Type].Seats).FirstOrDefault();
+                var rider = squads.FirstOrDefault(squad => squad.Type.Part() != SquadPart.Armour && squad.Place.Size <= seats && !men[squad.Place.Id].Any(man => man.IsAboard));
+                return rider == default ? [] : [new ActCommand([rider.Place.Id], Deed.Board, target.Place)];
+
             case TargetKind.House:
                 return Occupy(map, snapshot, player, squads, there);
 
@@ -143,6 +153,10 @@ public static class TargetOrders
                 return [];
         }
     }
+
+    /// <summary>Whether a squad can get into this vehicle.</summary>
+    public static bool HasRoom(in VehicleState vehicle, int player) =>
+        vehicle is { IsWreck: false, Aboard: 0 } && vehicle.Player == player && Balance.Default.Vehicles[vehicle.Type].Seats > 0;
 
     /// <summary>
     /// As many squads as there is room for go into the house, the others into the nearest houses
