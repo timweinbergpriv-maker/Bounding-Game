@@ -30,6 +30,8 @@ public enum SignContent
     MachineGun,
     Bandage,
     AntiTank,
+    Drone,
+    Jammer,
 }
 
 /// <summary>
@@ -50,6 +52,12 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
     private static readonly Vector2[][] RifleLines = [[new(0, -40), new(0, 40)], [new(-15, -25), new(0, -40), new(15, -25)]];
     private static readonly Vector2[][] MachineGunLines = [.. RifleLines, [new(-20, 40), new(20, 40)], [new(-15, 0), new(15, 0)]];
     private static readonly Vector2[][] LauncherLines = [[new(-18, 34), new(0, -34), new(18, 34)]];
+    /// <summary>The wing that stands for aircraft without a crew.</summary>
+    private static readonly Vector2[] WingShape = [new(-52, -20), new(0, 4), new(52, -20), new(52, -8), new(0, 26), new(-52, -8)];
+
+    /// <summary>The letters EW for electronic warfare.</summary>
+    private static readonly Vector2[][] JammerLines =
+        [[new(-10, -24), new(-42, -24), new(-42, 24), new(-10, 24)], [new(-42, 0), new(-16, 0)], [new(4, -24), new(14, 24), new(24, -12), new(34, 24), new(44, -24)]];
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
@@ -69,6 +77,8 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.Engineer => SignContent.Engineer,
         SquadType.Medic => SignContent.Medic,
         SquadType.AntiTank => SignContent.AntiTank,
+        SquadType.Drone => SignContent.Drone,
+        SquadType.Jammer => SignContent.Jammer,
         _ => SignContent.Infantry,
     };
 
@@ -143,6 +153,12 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     // From the lower corners to the middle of the upper edge. In a diamond the lines end on its lower sides.
                     var (foot, low, top) = sign.IsOwn ? (75, 50, -50) : (36, 36, -72);
                     Lines([[new(-foot, low), new(0, top), new(foot, low)]]);
+                    break;
+                case SignContent.Drone:
+                    canvas.DrawColoredPolygon(Move(WingShape), ink);
+                    break;
+                case SignContent.Jammer:
+                    Lines(JammerLines);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);

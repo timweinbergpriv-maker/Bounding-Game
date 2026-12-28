@@ -49,6 +49,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>So close to a door a man waits to go in and not for something else.</summary>
     private const float DoorRange = 2;
 
+    /// <summary>So far a man lying down reaches forward with his weapon and back with his feet.</summary>
+    private const float ProneReach = 1.25f;
+    private const float LegReach = 0.95f;
+
     public static string TypeName(SquadType type) => type switch
     {
         SquadType.Rifle => "Schützen",
@@ -56,6 +60,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.Engineer => "Pioniere",
         SquadType.Medic => "Sanitäter",
         SquadType.AntiTank => "Panzerabwehr",
+        SquadType.Drone => "Drohnen",
+        SquadType.Jammer => "Störtrupp",
         _ => type.ToString(),
     };
 
@@ -94,6 +100,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
             view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
+            view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(position, facing) : 0;
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
             if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
@@ -111,6 +118,27 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
     public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+
+    /// <summary>How far a man lying here has to move back so that his weapon does not stick in a wall.</summary>
+    private float CrowdedBy(SimVector position, float facing)
+    {
+        var yaw = WorldSpace.ToYaw(facing) + Mathf.Pi;
+        var ahead = new SimVector(Mathf.Sin(yaw), Mathf.Cos(yaw));
+        var missing = ProneReach - FreeAlong(ahead, ProneReach);
+        // His legs need room as well.
+        return missing <= 0 ? 0 : Mathf.Min(missing, FreeAlong(-ahead, ProneReach + missing) - LegReach) is var back and > 0 ? back : 0;
+
+        float FreeAlong(SimVector way, float farthest)
+        {
+            for (var gone = 0.1f; gone < farthest; gone += 0.1f)
+            {
+                var place = position + way * gone;
+                int x = Mathf.FloorToInt(place.X), z = Mathf.FloorToInt(place.Y);
+                if (!session.Map.IsPassable(x, z) || session.Map.IsPost(x, z) || session.Map.IsBarrier(x, z)) return gone - 0.1f;
+            }
+            return farthest;
+        }
+    }
 
     private bool IsAtDoor(SimVector position) => session.Map.Buildings.Any(house => house.IsEnterable && house.Openings.Any(opening =>
         opening is { Kind: OpeningKind.Door, Storey: 0 } && SimVector.Distance(position, new SimVector(opening.X + 0.5f, opening.Z + 0.5f)) < DoorRange));

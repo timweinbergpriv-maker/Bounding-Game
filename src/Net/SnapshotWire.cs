@@ -88,17 +88,21 @@ internal enum WireEventKind : byte
 /// Soldier is -1 for a shooter or thrower out of sight, and for a blast. Detail is the weapon of
 /// a shot, the wound of a casualty or the flight of a grenade in tenths of a second, Text the
 /// number of what was called or reported. A blast has its place in From. News carries the player
-/// as Soldier, what happened as Detail and where as FromX and FromY.
+/// as Soldier, what happened as Detail and where as FromX and FromY. ToSquad is one more than the number of the
+/// squad a radio message is meant for, or 0 when it goes to all.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
-    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0);
+    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0, int ToSquad = 0);
 
 /// <summary>Soldiers, squads and missions are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
     int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireWreck[] Wrecks,
     WireMission[] Missions,
-    WireOperation? Operation = null);
+    WireOperation? Operation = null)
+{
+    public WireAir Air { get; init; } = WireAir.Empty;
+}
 
 /// <summary>
 /// Texts such as "Geht in Deckung" travel once, after that only their number does. The host
@@ -208,7 +212,10 @@ internal static class WireForm
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(missions, mission => mission.Id)) Array.Sort(missions, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation));
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation))
+        {
+            Air = WireAir.ToWire(snapshot.Air),
+        };
     }
 
     /// <summary>All four settings fit into one byte, with two bits each. The highest value, which no formation has, stands for an enemy.</summary>
@@ -238,7 +245,7 @@ internal static class WireForm
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Call, call.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(call.Text)));
                     break;
                 case RadioEvent report:
-                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text)));
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Radio, report.SoldierId, 0, false, 0, 0, 0, 0, 0, 0, texts.NumberOf(report.Text), (report.ToSquad ?? -1) + 1));
                     break;
                 case NewsEvent news:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.News, news.Player, (byte)news.News, false,
@@ -311,6 +318,7 @@ internal static class WireForm
         return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
         {
             Operation = wire.Operation?.ToState(),
+            Air = wire.Air.ToState(),
         };
     }
 
@@ -396,7 +404,7 @@ internal static class WireForm
             new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Hit),
         WireEventKind.Casualty => new CasualtyEvent(wire.Soldier, Known<Wound>(wire.Detail)),
         WireEventKind.Call => new CallEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
-        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? ""),
+        WireEventKind.Radio => new RadioEvent(wire.Soldier, texts.TextOf(wire.Text) ?? "", wire.ToSquad == 0 ? null : wire.ToSquad - 1),
         WireEventKind.Grenade => new GrenadeEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),

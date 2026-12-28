@@ -11,10 +11,10 @@ public sealed record ShotEvent(int SoldierId, WeaponType Weapon, Vector3 From, V
 public sealed record CallEvent(int SoldierId, string Text) : SimEvent;
 
 /// <summary>
-/// What a squad reports to the player over the radio, without its name. The words are spoken
-/// exactly as they are written here, one or more sentences.
+/// What a squad says over the radio, without its name. The words are spoken exactly as they are
+/// written here, one or more sentences. ToSquad is the squad it answers, or null when it speaks to all.
 /// </summary>
-public sealed record RadioEvent(int SoldierId, string Text) : SimEvent;
+public sealed record RadioEvent(int SoldierId, string Text, int? ToSquad = null) : SimEvent;
 
 public sealed record CasualtyEvent(int SoldierId, Wound Wound) : SimEvent;
 
@@ -75,4 +75,7 @@ public sealed record Snapshot(
 {
     /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
     public OperationState? Operation { get; init; }
+
+    /// <summary>Drones and jammers as far as the player knows of them.</summary>
+    public AirState Air { get; init; } = AirState.Empty;
 }
