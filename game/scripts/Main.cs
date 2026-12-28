@@ -39,7 +39,13 @@ public partial class Main : Node3D
                 if (_launch.Loaded is { } loaded)
                 {
                     // Beginning anew from the menu then starts a fresh match.
-                    MatchLaunch.Next = _launch with { Loaded = null, Scenario = loaded.Session.Script?.Scenario, Platoon = loaded.Session.Script?.Platoon };
+                    MatchLaunch.Next = _launch with
+                    {
+                        Loaded = null,
+                        Scenario = loaded.Session.Script?.Scenario,
+                        Platoon = loaded.Session.Script?.Platoon,
+                        Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
+                    };
                     Open(loaded.Session);
                     Restore(loaded.View);
                     break;
@@ -109,7 +115,7 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next());
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode);
 
     private void Open(IGameSession session)
     {
@@ -124,7 +130,8 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
         var situation = new Situation(session, _army);
-        var views = new BattleViews(_camera, new SignLayer(session, _army, situation, _camera), new TacticalMap(session, _army, situation));
+        var signs = new SignLayer(session, _army, situation, _camera);
+        var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
         Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
@@ -145,10 +152,25 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        // In an operation squads, buildings and flags come and change while it runs.
+        var isOperation = session.Current.Operation is not null;
+        Node[] operation = [];
+        if (isOperation)
+        {
+            // It hears clicks before the selection and Escape before the menu, so it comes last.
+            var placement = new BuildPlacement(session, views, _army, _planning);
+            var marks = new OperationMarks(session, () => placement.Sketch);
+            (signs.Operation, views.Marks.Operation) = (marks, marks);
+            _hud.BuildWanted += placement.Start;
+            _hud.Send = _planning.Send;
+            operation = [new StructureView(session), new SiteView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+        }
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, .. leads is null ? Array.Empty<Node>() : [leads],
+            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
+            .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            .. operation,
         ];
         foreach (var part in parts)
         {

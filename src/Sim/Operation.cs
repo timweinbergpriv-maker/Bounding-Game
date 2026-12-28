@@ -119,8 +119,6 @@ internal sealed class Operation
 {
     private const int RoadInterval = Simulation.TicksPerSecond / 2;
     private const float Step = Simulation.TickSeconds;
-    private const float Margin = 1;
-    private const float MostSlope = 1.5f;
     private const float RallyDistance = 6;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
@@ -176,7 +174,7 @@ internal sealed class Operation
     public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned)
     {
         if (kind == StructureKind.Base || !Rules.Structures.ContainsKey(kind)) return false;
-        var (x, z, width, depth) = Footprint(kind, centre, isTurned);
+        var (x, z, width, depth) = BuildRules.Footprint(kind, centre, isTurned);
         var middle = new Vector2(x + width / 2f, z + depth / 2f);
         return Vector2.Distance(middle, Sides[player].Base.Centre) <= Rules.BuildRadius && IsFree(x, z, width, depth);
     }
@@ -264,7 +262,7 @@ internal sealed class Operation
         if (side.Supply < values.Cost) return false;
 
         side.Supply -= values.Cost;
-        var (x, z, width, depth) = Footprint(command.Kind, command.Position, command.IsTurned);
+        var (x, z, width, depth) = BuildRules.Footprint(command.Kind, command.Position, command.IsTurned);
         var structure = Raise(player, command.Kind, x, z, width, depth);
         Shape(structure);
         foreach (var id in command.SquadIds.Distinct())
@@ -315,31 +313,15 @@ internal sealed class Operation
                 _world.Map.Set(x, z, Terrain.Building, height);
     }
 
-    private static (int X, int Z, int Width, int Depth) Footprint(StructureKind kind, Vector2 centre, bool isTurned)
-    {
-        var values = Rules.Structures[kind];
-        var (width, depth) = isTurned ? (values.Depth, values.Width) : (values.Width, values.Depth);
-        return ((int)MathF.Round(centre.X - width / 2f), (int)MathF.Round(centre.Y - depth / 2f), width, depth);
-    }
-
     /// <summary>Open, fairly level ground with a path left around it, and nobody standing or about to stand there.</summary>
     private bool IsFree(int x, int z, int width, int depth)
     {
         var map = _world.Map;
-        float lowest = float.MaxValue, highest = float.MinValue;
-        for (var cz = z - (int)Margin; cz < z + depth + Margin; cz++)
-        {
-            for (var cx = x - (int)Margin; cx < x + width + Margin; cx++)
-            {
-                if (!map.Contains(cx, cz) || map[cx, cz] is not (Terrain.Grass or Terrain.Field)) return false;
+        if (BuildRules.CheckGround(map, x, z, width, depth) != BuildProblem.None) return false;
+        for (var cz = z - BuildRules.Margin; cz < z + depth + BuildRules.Margin; cz++)
+            for (var cx = x - BuildRules.Margin; cx < x + width + BuildRules.Margin; cx++)
                 if (_world.Places.IsTaken(map.Index(cx, cz))) return false;
-                lowest = MathF.Min(lowest, map.VertexHeight(cx, cz));
-                highest = MathF.Max(highest, map.VertexHeight(cx, cz));
-            }
-        }
-        if (highest - lowest > MostSlope) return false;
-        Vector2 from = new(x - Margin, z - Margin), to = new(x + width + Margin, z + depth + Margin);
-        return !_world.Soldiers.Any(soldier => soldier.Condition.IsAlive && soldier.Position == Vector2.Clamp(soldier.Position, from, to));
+        return !_world.Soldiers.Any(soldier => soldier.Condition.IsAlive && BuildRules.IsWithin(soldier.Position, x, z, width, depth));
     }
 
     /// <summary>The free place for a building closest to the wish, searched in growing rings.</summary>
@@ -412,7 +394,8 @@ internal sealed class Operation
             (site.Owner, site.IsLinked) = (-1, false);
             return;
         }
-        (site.Owner, site.Taker) = (present, -1);
+        // Taken as reachable until the roads are looked at, so that only a way that is really closed makes news.
+        (site.Owner, site.Taker, site.IsLinked) = (present, -1, true);
         site.KnownOwner[present] = present;
         Tell(present, News.SiteTaken, site.Position);
         var squad = _world.Squads.FirstOrDefault(squad => squad.Player == present
