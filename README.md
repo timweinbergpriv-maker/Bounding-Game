@@ -57,7 +57,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
+| Rechtsklick ins Gelände | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
@@ -193,6 +194,8 @@ Hilfe braucht.
 - `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
   Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
+- `src/Sim/TargetOrders.cs`: was ein Rechtsklick auf etwas bedeutet und welche Befehle daraus werden. `Pursuit.cs` lässt einen Trupp
+  dem angegriffenen Gegner folgen. Was unter der Maus liegt, findet `game/scripts/TargetPicker.cs`, den Text daneben zeigt `TargetHint.cs`.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.

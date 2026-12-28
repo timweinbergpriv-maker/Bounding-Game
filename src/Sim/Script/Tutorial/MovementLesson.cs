@@ -37,6 +37,14 @@ internal static class MovementLesson
             Hint = "Wähle zuerst nur Alfa aus und klick dann rechts in den markierten Ring an der Mauer.",
         },
 
+        new Step("target", "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. "
+            + "Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe.",
+            new Goal("Bravo hinter der Mauer in Deckung schicken", stage => stage.HasSentTo(Bravo, PracticeGround.SouthWall, order => order.Facing is not null)))
+        {
+            Marks = _ => [new Mark(PracticeGround.SouthWall, 5, "Mauer")],
+            Hint = "Bravo auswählen und mit der Maus genau auf die Mauer im Ring zeigen. Steht dort „In Deckung gehen“, klick rechts.",
+        },
+
         new Step("facing", "Du kannst auch bestimmen, wohin ein Trupp am Ziel schaut: rechts klicken, festhalten und in die Richtung ziehen. "
             + "Kleine Pfeile zeigen, wo sich jeder Mann hinstellt.",
             new Goal("Einen Trupp mit Blickrichtung losschicken", stage => stage.Heard<MoveCommand>().Any(command => command.Order.Facing is not null)))
