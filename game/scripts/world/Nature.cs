@@ -16,7 +16,7 @@ public static class Nature
         var random = new Random(seed);
         var sketch = new MeshSketch();
         Grow(Vector3.Down * 0.2f, new Vector3(Spread(random) * 0.1f, 1, Spread(random) * 0.1f).Normalized(), 2.6f + random.NextSingle() * 0.7f, 0.2f, 5);
-        return sketch.Build(WorldMaterials.Surface(0.5f, 0.5f));
+        return sketch.Build(WorldMaterials.Branches());
 
         void Grow(Vector3 foot, Vector3 direction, float length, float radius, int levels)
         {

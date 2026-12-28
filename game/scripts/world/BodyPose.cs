@@ -208,6 +208,33 @@ public readonly record struct BodyPose
         RightElbow = new(-1, -0.5f, -0.2f),
     };
 
+    /// <summary>One moment of throwing on one knee: the right arm swings from behind the head to the front.</summary>
+    public static BodyPose Throwing(float share)
+    {
+        var swing = Mathf.SmoothStep(0.45f, 0.75f, share);
+        var behind = new Vector3(-0.42f, 0.2f, -0.28f);
+        var ahead = new Vector3(-0.2f, 0.2f, 0.5f);
+        return KneelingAim with
+        {
+            Chest = Turned(Mathf.Lerp(-6, 30, swing), Mathf.Lerp(-44, 14, swing)),
+            Head = Turned(4),
+            WeaponAt = new(0.12f, -0.24f, 0.24f),
+            Weapon = Turned(50, 20),
+            LeftElbow = new(0.8f, -0.8f, -0.2f),
+            RightHandFree = new(behind.Lerp(ahead, swing) + Vector3.Up * 0.3f * Mathf.Sin(swing * Mathf.Pi), new(0, 1, swing - 0.4f), new(1, 0, 0)),
+            RightElbow = new(-1, 0.2f, 0.2f - swing),
+        };
+    }
+
+    /// <summary>One moment of pulling a wounded man along behind him, bent low.</summary>
+    public static BodyPose Dragging(float phase) => Moving(phase, isRunning: false, crouch: 0.26f) with
+    {
+        WeaponAt = new(0.1f, -0.18f, 0.26f),
+        Weapon = Turned(30, 20),
+        RightHandFree = new(new(-0.3f, -0.42f, -0.22f), new(-0.1f, -1, -0.5f), new(1, 0, 0)),
+        RightElbow = new(-1, 0, -0.6f),
+    };
+
     /// <summary>
     /// One moment of walking or running. The phase runs from 0 to 1 over two steps and must grow with
     /// the ground covered, one <see cref="Stride"/> per cycle, then the feet do not slide.

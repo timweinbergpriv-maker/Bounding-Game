@@ -30,7 +30,9 @@ public partial class Main : Node3D
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
         // The pause menu would stop the match as soon as the window is in the background.
-        AddChild(Inspection.FromCommandLine(_session, camera) as Node ?? new PauseMenu());
+        var inspection = Inspection.FromCommandLine(_session, camera);
+        AddChild(inspection as Node ?? new PauseMenu());
+        _paused = inspection is { HoldsMatch: true };
     }
 
     public override void _Process(double delta)

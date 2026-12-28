@@ -12,8 +12,8 @@ namespace Bounding.Game;
 /// Takes pictures of a match and measures its speed without a player. Start the scene Main.tscn with
 /// "-- --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village, and after that many seconds of the match the camera shows
-/// x, z, distance and yaw. The view "fight,40,0" looks at the last shots; enemy, climbing, crawling or fallen instead of fight looks
-/// at a soldier like that.
+/// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
+/// climbing, crawling, fallen, throwing, dragging, treating or smoke instead of fight the match goes on until there is one.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, Dictionary<string, string> wishes) : Node
 {
@@ -31,6 +31,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
             .Select(argument => argument.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts.Length > 1 ? parts[1] : "");
         return wishes.ContainsKey("--shot") || wishes.ContainsKey("--measure") ? new Inspection(session, camera, wishes) : null;
     }
+
+    /// <summary>For a picture the match stands still at the wanted moment.</summary>
+    public bool HoldsMatch => wishes.ContainsKey("--shot");
 
     public override void _Ready()
     {
@@ -52,7 +55,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
         var isPlace = char.IsAsciiDigit(view[0][0]);
         var numbers = view.Skip(isPlace ? 0 : 1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var focus = isPlace ? new Vector3(numbers[0], 0, numbers[1])
-            : WaitForSoldier(view[0]) is { } soldier ? session.Map.ToWorld(soldier.Position)
+            : WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
         camera.Show(focus, numbers[^2], numbers[^1]);
@@ -65,7 +68,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
         if (wishes.TryGetValue("--shot", out var file))
         {
             // The first frames still lack shadows and occlusion.
-            if (++_frames == int.Parse(wishes.GetValueOrDefault("--frames", "30"))) TakePicture(file);
+            if (++_frames == 60) TakePicture(file);
             return;
         }
         _clock += delta;
@@ -78,8 +81,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
         GetTree().Quit();
     }
 
-    /// <summary>Lets the match go on, for a minute at most, until a soldier does what the view asks for.</summary>
-    private SoldierState? WaitForSoldier(string kind)
+    /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
+    private SimVector? WaitFor(string kind)
     {
         Func<SoldierState, bool>? isMeant = kind switch
         {
@@ -87,17 +90,24 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
             "climbing" => soldier => soldier.Activity == Activity.Climbing && session.Map.TerrainAt(soldier.Position) == Terrain.LowWall,
             "crawling" => soldier => soldier.Activity != Activity.Idle && soldier.Stance == Stance.Prone,
             "fallen" => soldier => soldier.Wound >= Wound.Critical,
+            "throwing" => soldier => soldier.Details?.Action == ActionKind.ThrowSmoke,
+            "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
+            "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
             _ => null,
         };
-        for (var time = 0d; isMeant is not null && time < 60; time += Simulation.TickSeconds)
+        if (isMeant is null && kind != "smoke") return null;
+        for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
-            var found = session.Current.Soldiers.Where(isMeant).ToArray();
-            if (found.Length > 0) return found[0];
+            if (isMeant is null)
+            {
+                if (session.Current.Smoke.FirstOrDefault(cloud => cloud.Radius > 6.5f) is { Radius: > 0 } cloud) return new SimVector(cloud.Centre.X, cloud.Centre.Z);
+            }
+            else if (session.Current.Soldiers.Where(isMeant).ToArray() is [var first, ..]) return first.Position;
             session.Advance(Simulation.TickSeconds);
         }
+        GD.Print($"No {kind} within three minutes");
         return null;
     }
-
     private void Remember(Snapshot snapshot)
     {
         foreach (var shot in snapshot.Events.OfType<ShotEvent>().Where(shot => shot.SoldierId >= 0))

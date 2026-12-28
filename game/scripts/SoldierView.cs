@@ -9,6 +9,9 @@ public partial class SoldierView : Node3D
     private const float StandingHeight = 1.67f;
     private const float KneelingHeight = 1.07f;
 
+    /// <summary>So long the simulation takes to throw a grenade.</summary>
+    private const float ThrowSeconds = 1.5f;
+
     /// <summary>So long he keeps the weapon in the shoulder after a shot.</summary>
     private const float ReadySeconds = 5;
 
@@ -31,11 +34,14 @@ public partial class SoldierView : Node3D
     private float _clock;
     private float _sinceShot = 1000;
     private float _waiting;
+    private float _throwing;
 
     private enum Posture
     {
         Relaxed,
         Aiming,
+        Treating,
+        Throwing,
         Prone,
         Hugging,
         Fallen,
@@ -111,6 +117,7 @@ public partial class SoldierView : Node3D
             _change = isFirst ? 1 : 0;
             _posture = posture;
         }
+        _throwing = posture == Posture.Throwing ? _throwing + seconds : 0;
         _change = Mathf.Min(1, _change + seconds / (posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture != Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
@@ -127,6 +134,11 @@ public partial class SoldierView : Node3D
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
         if (state.Stance == Stance.Prone)
             return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
+        switch (state.Details?.Action)
+        {
+            case ActionKind.ThrowSmoke: return Posture.Throwing;
+            case ActionKind.Rescue or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
+        }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
     }
 
@@ -138,6 +150,8 @@ public partial class SoldierView : Node3D
             Posture.Relaxed => BodyPose.Ready,
             Posture.Aiming => BodyPose.Blend(BodyPose.KneelingAim, BodyPose.Aim,
                 Mathf.Clamp((_height - KneelingHeight) / (StandingHeight - KneelingHeight), 0, 1)),
+            Posture.Treating => BodyPose.Treating,
+            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _throwing / ThrowSeconds)),
             Posture.Prone => BodyPose.ProneAim,
             Posture.Hugging => BodyPose.Hugging,
             _ => _number % 2 == 0 ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
@@ -153,6 +167,7 @@ public partial class SoldierView : Node3D
     private BodyPose Moving(in SoldierState state)
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
+        if (state is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue }) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
         var isRunning = state.Activity == Activity.Running;
         var crouch = state.Activity == Activity.Climbing ? 0.2f : Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
         return BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);

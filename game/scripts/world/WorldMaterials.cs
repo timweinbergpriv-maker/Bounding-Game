@@ -9,9 +9,15 @@ public static class WorldMaterials
 
     private static ImageTexture Noise => _noise ??= CreateNoise();
 
-    public static ShaderMaterial Surface(float grain = 0.25f, float grainMetres = 1.5f, float roughness = 0.92f)
+    public static ShaderMaterial Surface(float grain = 0.25f, float grainMetres = 1.5f, float roughness = 0.92f) =>
+        Surface("surface", grain, grainMetres, roughness);
+
+    /// <summary>For trees, which give way in front of the camera.</summary>
+    public static ShaderMaterial Branches() => Surface("branches", 0.5f, 0.5f, 0.92f);
+
+    private static ShaderMaterial Surface(string shader, float grain, float grainMetres, float roughness)
     {
-        var material = Load("surface");
+        var material = Load(shader);
         material.SetShaderParameter("grain", grain);
         material.SetShaderParameter("grain_metres", grainMetres);
         material.SetShaderParameter("roughness", roughness);
@@ -28,6 +34,8 @@ public static class WorldMaterials
     }
 
     public static ShaderMaterial Grass() => Load("grass");
+
+    public static ShaderMaterial Smoke() => Load("smoke");
 
     public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
     {
