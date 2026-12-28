@@ -46,6 +46,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
+    /// <summary>So close to a door a man waits to go in and not for something else.</summary>
+    private const float DoorRange = 2;
+
     public static string TypeName(SquadType type) => type switch
     {
         SquadType.Rifle => "Schützen",
@@ -90,7 +93,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
             view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
-            if (now.Details is { Action: ActionKind.Dig }) view.StacksSandbags = IsBySandbags(now.Position);
+            view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
+            view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
+            if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
             view.Show(place, facing, shown, isOnWall ? 0.95f : earthworks.OffsetAt(place), (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
@@ -105,6 +110,17 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
     public Vector3? MuzzleOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : null;
+
+    private bool IsAtDoor(SimVector position) => session.Map.Buildings.Any(house => house.IsEnterable && house.Openings.Any(opening =>
+        opening is { Kind: OpeningKind.Door, Storey: 0 } && SimVector.Distance(position, new SimVector(opening.X + 0.5f, opening.Z + 0.5f)) < DoorRange));
+
+    /// <summary>He stands at an unfinished building of his side, as near as the simulation wants him to.</summary>
+    private bool IsBuilding(SoldierState man) => session.Current.Operation is { } operation && operation.Structures.Any(structure =>
+    {
+        if (structure.Built >= 1 || structure.Player != man.Player) return false;
+        var nearest = new SimVector(Mathf.Clamp(man.Position.X, structure.X, structure.X + structure.Width), Mathf.Clamp(man.Position.Y, structure.Z, structure.Z + structure.Depth));
+        return SimVector.Distance(man.Position, nearest) <= Balance.Default.Operation.WorkRange;
+    });
 
     /// <summary>The piece of work closest to him is a wall of sandbags that is not finished yet.</summary>
     private bool IsBySandbags(SimVector position)

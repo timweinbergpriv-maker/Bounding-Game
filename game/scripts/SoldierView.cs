@@ -53,7 +53,7 @@ public partial class SoldierView : Node3D
     private float? _lie;
     private Vector2 _way;
     private Wound _wound;
-    private ActionKind? _action;
+    private Gesture _gesture;
 
     private enum Posture
     {
@@ -65,6 +65,9 @@ public partial class SoldierView : Node3D
         Stacking,
         Reloading,
         Resting,
+        PickingUp,
+        Building,
+        AtDoor,
         Prone,
         Hugging,
         SelfAid,
@@ -110,6 +113,12 @@ public partial class SoldierView : Node3D
 
     /// <summary>He is inside a house, where the enemy may stand behind the next door.</summary>
     public bool IsIndoors { get; set; }
+
+    /// <summary>He is at work on a building of the base.</summary>
+    public bool Builds { get; set; }
+
+    /// <summary>He waits outside right beside the door of a house.</summary>
+    public bool IsAtDoor { get; set; }
 
     /// <summary>His work are sandbags and not a hole.</summary>
     public bool StacksSandbags { get; set; }
@@ -176,7 +185,7 @@ public partial class SoldierView : Node3D
         }
         else _since += seconds;
         _isProne = state.Stance == Stance.Prone || posture == Posture.Fallen;
-        _action = ActionOf(state);
+        _gesture = state.Gesture;
         if (!isFirst && state.Wound > _wound) _sinceHit = 0;
         else _sinceHit += seconds;
         _wound = state.Wound;
@@ -213,23 +222,29 @@ public partial class SoldierView : Node3D
         };
     }
 
-    /// <summary>What he is seen to be doing. Of an enemy the simulation only tells how he stands and moves.</summary>
-    private static ActionKind? ActionOf(in SoldierState state) => state.Details?.Action;
-
     private Posture PostureOf(in SoldierState state)
     {
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
-        var action = ActionOf(state);
-        if (action == ActionKind.Reload && state.Activity == Activity.Idle) return Posture.Reloading;
-        if (state.Stance == Stance.Prone && action == ActionKind.SelfAid) return Posture.SelfAid;
+        var isIdle = state.Activity == Activity.Idle;
+        if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
         if (state.Stance == Stance.Prone)
-            return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
-        switch (action)
         {
-            case ActionKind.ThrowSmoke or ActionKind.ThrowGrenade: return Posture.Throwing;
-            case ActionKind.Dig when state.Activity == Activity.Idle: return StacksSandbags ? Posture.Stacking : Posture.Digging;
-            case ActionKind.Rest when state is { Stance: Stance.Kneeling, Activity: Activity.Idle }: return Posture.Resting;
-            case ActionKind.Rescue or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
+            if (state.Gesture == Gesture.Bandaging) return Posture.SelfAid;
+            var hidesHead = state.Details is { Pressure: Pressure.Paralysed } or { Action: ActionKind.Dodge };
+            return hidesHead && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
+        }
+        switch (state.Gesture)
+        {
+            case Gesture.ThrowingSmoke or Gesture.ThrowingGrenade: return Posture.Throwing;
+            case Gesture.Digging when isIdle: return StacksSandbags ? Posture.Stacking : Posture.Digging;
+            case Gesture.Resting when isIdle && state.Stance == Stance.Kneeling: return Posture.Resting;
+            case Gesture.Treating or Gesture.Dragging: return Posture.Treating;
+            case Gesture.PickingUp: return Posture.PickingUp;
+        }
+        if (isIdle && _sinceShot > ReadySeconds)
+        {
+            if (Builds) return Posture.Building;
+            if (IsAtDoor) return Posture.AtDoor;
         }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
     }
@@ -242,10 +257,14 @@ public partial class SoldierView : Node3D
             Posture.Relaxed => BodyPose.Ready,
             Posture.Aiming => Upright(),
             Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
-            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_action == ActionKind.ThrowSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
+            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_gesture == Gesture.ThrowingSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
             Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Stacking => BodyPose.Stacking(_clock * 0.3f),
             Posture.Resting => BodyPose.Resting,
+            Posture.PickingUp => BodyPose.Treating,
+            // Some work high on the wall and some low, each in his own time.
+            Posture.Building => BodyPose.Hammering(_clock * 0.9f + _number * 0.37f, isKneeling: _number % 3 == 0),
+            Posture.AtDoor => BodyPose.AtDoor(_height < (KneelingHeight + StandingHeight) / 2),
             Posture.SelfAid => BodyPose.SelfAid(_clock * 0.6f),
             Posture.Digging => BodyPose.Digging(_clock * 0.55f),
             Posture.Prone => BodyPose.ProneAim,
@@ -283,7 +302,7 @@ public partial class SoldierView : Node3D
     private BodyPose Moving(in SoldierState state)
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
-        if (state is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue }) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
+        if (state.Gesture == Gesture.Dragging) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
         if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
         if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 1.7f + _number));
         var isRunning = state.Activity == Activity.Running;
