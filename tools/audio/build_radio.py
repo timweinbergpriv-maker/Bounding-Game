@@ -1,13 +1,17 @@
 """Builds the radio traffic in game/audio/funk from the originals next to this script.
 
     pip install numpy scipy soundfile
-    python tools/audio/build_radio.py tools/audio/funk
+    python tools/audio/build_radio.py tools/audio/funk [group ...]
+
+With groups only these are built and everything else stays as it is.
 
 An original holds the sentences of one group with a pause between them, spoken by one speaker in
 one mood: <language>/<speaker>/<mood>/<group>.mp3. Every sentence becomes a file of its own that
 already sounds like it came out of a small loudspeaker. The game strings them together and adds
 what belongs to the whole message: the click of the key, the hiss, and the shots around the sender.
 """
+
+import sys
 
 from build_sounds import SOURCES, TARGET, RATE, fade, gain, level, mono, resample_poly
 from build_voices import split
@@ -27,6 +31,13 @@ MESSAGES = {
     "verluste": ["ein_mann_verwundet", "mehrere_verwundete", "verwundeter_geborgen", "niemand_zu_bergen", "ein_mann_gefallen"],
     "mangel": ["truppfuehrer_ausgefallen", "kein_rauch_mehr", "rauch_nicht_moeglich"],
     "befehl": ["ruecken_vor", "halten_stellung", "kein_feind_in_sicht"],
+    "rufnamen_3": ["lima", "mike", "november", "oscar", "papa", "quebec", "romeo", "sierra"],
+    "rufnamen_4": ["tango", "uniform", "victor", "whiskey", "x-ray", "yankee", "zulu"],
+    "stuetzpunkt": ["hof_gesichert", "dorf_gesichert", "stadt_gesichert", "baracke_steht", "waffenkammer_steht", "sanitaetsstelle_steht"],
+    "repariert": ["baracke_repariert", "waffenkammer_repariert", "sanitaetsstelle_repariert", "stuetzpunkt_repariert"],
+    "haus": ["haus_eingestuerzt", "haus_haelt_nicht_mehr"],
+    "verstaerkung": ["erbitten_rauch", "rauch_kommt", "erbitten_verstaerkung", "verstaerkung_kommt", "verstaerkung_bricht_ab",
+                     "schon_als_verstaerkung_unterwegs"],
 }
 # Nobody loses his leader calmly, and nobody storms that way.
 CALM = {"mangel": ["umgehen_jetzt", "weichen_aus", "munition_knapp", "kein_rauch_mehr", "rauch_nicht_moeglich"]}
@@ -83,14 +94,17 @@ def save(path, sound):
     soundfile.write(path, sound * min(1, 0.9 / np.abs(sound).max()), RADIO_RATE, subtype="PCM_16")
 
 
-def build_messages(speaker):
+def build_messages(speaker, groups):
     for mood in sorted(speaker.iterdir()):
         push, loudness = MOODS[mood.name]
         target = TARGET / "funk" / mood.relative_to(SOURCES)
         target.mkdir(parents=True, exist_ok=True)
-        for old in target.glob("*.wav"):
-            old.unlink()
+        if not groups:
+            for old in target.glob("*.wav"):
+                old.unlink()
         for original in sorted(mood.glob("*.mp3")):
+            if groups and original.stem not in groups:
+                continue
             names = MESSAGES[original.stem]
             if mood.name == "ruhig":
                 names = CALM.get(original.stem, names)
@@ -144,5 +158,6 @@ def build_noises():
 
 if __name__ == "__main__":
     for folder in sorted(SOURCES.glob("*/*/")):
-        build_messages(folder)
-    build_noises()
+        build_messages(folder, sys.argv[2:])
+    if not sys.argv[2:]:
+        build_noises()

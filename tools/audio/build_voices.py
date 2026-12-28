@@ -27,14 +27,18 @@ SHOUTS = {
     "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", None, None],
     "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", None, "zweiter_halbtrupp_umgeht"],
     "front": ["front_nach_rechts", "front_nach_links", "kehrt"],
+    "handgranate": ["handgranate", "handgranate", "kein_wurf_moeglich", "keine_handgranaten_mehr"],
+    "haus": ["wir_nehmen_das_haus", "rein", "rein", "raum_sauber", "haus_sauber"],
+    "stellung": ["eingraben", "sandsaecke_stapeln", "stellung_fertig", "nichts_zu_bauen"],
+    "feuer": ["schanzen_einstellen", "feuerschutz_steht", "feuer_einstellen"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.
 VOICE_RATE = 32000
 LOUDNESS = -12
 PAUSE = 0.3
-# After "Kehrt" the speakers wait longer than that, although the shout goes on.
-LONGER_PAUSES = {"front": 0.5}
+# After "Kehrt", "Handgranate" and "Feuer" the speakers wait longer than that, although the shout goes on.
+LONGER_PAUSES = {"front": 0.5, "handgranate": 0.5, "feuer": 0.5}
 
 
 def split(sound, pause=PAUSE):
