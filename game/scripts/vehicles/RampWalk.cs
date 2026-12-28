@@ -21,6 +21,9 @@ public sealed class RampWalk(VehicleModel vehicle, bool goesIn, Vector3 outside)
     public Vector3 Ahead { get; private set; } = vehicle.GlobalBasis.X * (goesIn ? 1 : -1);
     public bool IsMoving { get; private set; }
 
+    /// <summary>Beyond the foot of the ramp, on the way in or not yet out.</summary>
+    public bool IsOnRamp => goesIn ? _next > 0 : _next < 2;
+
     /// <summary>He is still inside and waits for the ramp.</summary>
     public bool IsHidden => !goesIn && _next == 0 && !IsMoving && !vehicle.IsRampDown;
 

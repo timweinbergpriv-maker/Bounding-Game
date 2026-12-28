@@ -34,6 +34,7 @@ namespace Bounding.Game;
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
 /// "--again=3" gives the order again after so many seconds, over and over.
+/// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--alone" leaves the enemy without orders.
@@ -232,6 +233,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 if (walk.Step(seconds, outside))
                 {
+                    man.IsOnRamp = walk.IsOnRamp;
                     (place, facing) = (walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X));
                     state = state with { Height = 1.1f, Activity = walk.IsMoving ? Activity.Running : Activity.Idle };
                 }
@@ -485,6 +487,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
     }
 
+    private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+
+    private bool _hasActedLater;
+
     public override void _Process(double delta)
     {
         MoveActors(delta);
@@ -497,6 +503,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             camera.Show(session.Map.ToWorld(SimVector.Lerp(before.Position, man.Position, session.Blend)), numbers[0], numbers[1]);
         }
         _sinceOrder += delta;
+        if (!_hasActedLater && wishes.TryGetValue("--later", out var later) && later.Split(',') is [var pauseFirst, var next, var x, var z] && _sinceOrder >= Number(pauseFirst))
+        {
+            _hasActedLater = true;
+            session.Send(new ActCommand([.. army.Selected], Enum.Parse<Deed>(next), new SimVector(Number(x), Number(z))));
+        }
         if (_order is not null && wishes.TryGetValue("--again", out var pause) && _sinceOrder >= double.Parse(pause, CultureInfo.InvariantCulture))
         {
             session.Send(_order);

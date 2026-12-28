@@ -20,6 +20,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
 
     private readonly List<Flight> _flights = [];
     private MultiMesh _rockets = null!;
+    private MultiMesh _shells = null!;
     private MultiMesh _glow = null!;
     private MultiMesh _smoke = null!;
 
@@ -28,11 +29,15 @@ public partial class RocketEffects(IGameSession session) : Node3D
     {
         public float Age { get; set; }
         public bool HasJet { get; init; } = true;
+
+        /// <summary>The shell of a tank burns no fuel: only a bright streak is seen of it.</summary>
+        public bool IsShell { get; init; }
     }
 
     public override void _Ready()
     {
         _rockets = AddMany(new BoxMesh { Size = new Vector3(0.09f, 0.09f, 0.7f), Material = WorldSpace.Paint(new Color("4b5236"), 0.6f) }, 16);
+        _shells = AddMany(new BoxMesh { Size = new Vector3(0.1f, 0.1f, 6), Material = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(3, 1.9f, 0.9f) } }, 16);
         _glow = AddMany(FireEffects.Puff(isGlowing: true), 64);
         _smoke = AddMany(FireEffects.Puff(isGlowing: false), MostPuffs);
         session.Ticked += Collect;
@@ -42,12 +47,17 @@ public partial class RocketEffects(IGameSession session) : Node3D
 
     public override void _Process(double delta)
     {
-        int rockets = 0, glow = 0, smoke = 0;
+        int rockets = 0, shells = 0, glow = 0, smoke = 0;
         foreach (var flight in _flights)
         {
             var way = flight.To - flight.From;
             var ahead = way.Normalized();
             var share = Mathf.Min(1, flight.Age / flight.Seconds);
+            if (flight.IsShell)
+            {
+                if (share < 1) Put(_shells, ref shells, new Transform3D(Basis.LookingAt(way, Mathf.Abs(ahead.Y) > 0.99f ? Vector3.Right : Vector3.Up), flight.From + way * share), Colors.White);
+                continue;
+            }
             if (share < 1)
             {
                 var place = flight.From + way * share;
@@ -72,6 +82,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
         foreach (var flight in _flights) flight.Age += (float)delta;
         _flights.RemoveAll(flight => flight.Age > flight.Seconds + TrailSeconds);
         _rockets.VisibleInstanceCount = rockets;
+        _shells.VisibleInstanceCount = shells;
         _glow.VisibleInstanceCount = glow;
         _smoke.VisibleInstanceCount = smoke;
     }
@@ -101,7 +112,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
                 _flights.Add(new Flight(tube, tube + Vector3.Up * 7 + level * 2, 0.08f, true) { HasJet = false });
             }
             if (simEvent is CannonEvent shell && shell.From != shell.To)
-                _flights.Add(new Flight(new(shell.From.X, shell.From.Y, shell.From.Z), new(shell.To.X, shell.To.Y, shell.To.Z), Mathf.Max(0.05f, shell.Seconds), true) { HasJet = false });
+                _flights.Add(new Flight(new(shell.From.X, shell.From.Y, shell.From.Z), new(shell.To.X, shell.To.Y, shell.To.Z), Mathf.Max(0.05f, shell.Seconds), false) { IsShell = true });
             if (simEvent is RocketEvent rocket && rocket.From != rocket.To)
                 _flights.Add(new Flight(new(rocket.From.X, rocket.From.Y, rocket.From.Z), new(rocket.To.X, rocket.To.Y, rocket.To.Z), Mathf.Max(0.05f, rocket.Seconds), rocket.SoldierId >= 0));
         }

@@ -120,10 +120,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 {
                     view.Visible = !walk.IsHidden;
                     var ducked = now with { IsAboard = false, Stance = Stance.Standing, Height = CrouchedHeight, Activity = walk.IsMoving ? Activity.Running : Activity.Idle, Gesture = Gesture.None };
+                    view.IsOnRamp = walk.IsOnRamp;
                     view.Show(walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X), ducked, 0, (float)delta, 0);
                     continue;
                 }
                 _walks.Remove(now.Id);
+                view.IsOnRamp = false;
                 view.Visible = !now.IsAboard;
             }
             if (now.IsAboard)
