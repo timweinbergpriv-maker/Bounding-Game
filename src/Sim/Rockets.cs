@@ -45,20 +45,21 @@ internal sealed class Rockets(World world)
             {
                 if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
                 var from = gunner.Above(height);
-                if (GetsThere(from, aim, house)) return (height, aim);
+                if (GetsThere(from, aim, house) && world.Vehicles.IsLineFree(gunner, from, aim)) return (height, aim);
             }
         }
         return null;
     }
 
     /// <summary>The same for a gun on a vehicle, which cannot choose its height.</summary>
-    public Vector3? AimFrom(Vector3 from, Vector2 target, float above)
+    public Vector3? AimFrom(Soldier gunner, Vector2 target, float above)
     {
+        var from = gunner.Eyes;
         var house = world.Map.HouseAt(target);
         foreach (var higher in house is null ? [0] : (float[])[0, HigherUp])
         {
             var aim = new Vector3(target.X, world.Map.HeightAt(target) + above + higher, target.Y);
-            if (GetsThere(from, aim, house)) return aim;
+            if (GetsThere(from, aim, house) && world.Vehicles.IsLineFree(gunner, from, aim)) return aim;
         }
         return null;
     }

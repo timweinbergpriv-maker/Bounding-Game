@@ -381,6 +381,13 @@ internal sealed class Vehicles(World world)
         return first;
     }
 
+    /// <summary>True when no vehicle of the own side stands in the way of a rocket or a shell.</summary>
+    public bool IsLineFree(Soldier gunner, Vector3 from, Vector3 to)
+    {
+        var reach = 1f;
+        return FirstInLine(from, to, ref reach, gunner.Vehicle) is not { IsWreck: false } vehicle || vehicle.Squad.Player != gunner.Squad.Player;
+    }
+
     public VehicleState[] Report(int player, HashSet<int> seen) => [.. _all
         .Where(vehicle => vehicle.Squad.Player == player || (vehicle.IsWreck ? world.IsNearAnyOf(player, vehicle.Position) : seen.Contains(vehicle.Commander.Id)))
         .Select(vehicle => new VehicleState(vehicle.Id, vehicle.Squad.Id, vehicle.Squad.Player, vehicle.Type, vehicle.Position,
@@ -569,7 +576,7 @@ internal sealed class Vehicles(World world)
         if (distance < values.ShortestRange || distance > values.Range || !world.Combat.IsLineFree(commander, target)) return false;
         if (world.Soldiers.Any(man => man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle
             && Vector2.Distance(man.Position, target) < values.OwnMenClearance)) return false;
-        if (world.Rockets.AimFrom(commander.Eyes, target, height) is not { } aim) return false;
+        if (world.Rockets.AimFrom(commander, target, height) is not { } aim) return false;
         world.Rockets.Fire(commander, aim, MathF.Abs(vehicle.Speed) > 1 ? vehicle.Values.MovingDispersion : 1);
         return true;
     }

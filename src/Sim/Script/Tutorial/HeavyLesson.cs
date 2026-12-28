@@ -10,7 +10,7 @@ internal static class HeavyLesson
     private const string BehindHouse = "Dahinter";
 
     /// <summary>In the house across the meadow, right behind the wall that faces the start.</summary>
-    private static readonly Vector2 Room = new(94, 60);
+    internal static readonly Vector2 Room = new(94, 60);
 
     /// <summary>Behind the same house, where no rocket gets to.</summary>
     private static readonly Vector2 Hidden = new(112, 60);
@@ -65,7 +65,8 @@ internal static class HeavyLesson
             WhenWon = "Raketen gegen Häuser und Maschinengewehre, der Mörser gegen alles, was sich dahinter versteckt. Damit kommst du auch an Gegner, die sich eingegraben haben.",
         };
 
-    private static GameMap CreateMap()
+    /// <summary>The practice ground with a house across the meadow.</summary>
+    internal static GameMap CreateMap()
     {
         var map = PracticeGround.Create();
         // A house stands on level ground.
