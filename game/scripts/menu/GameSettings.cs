@@ -84,14 +84,23 @@ public static class GameSettings
 
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf großen Karten dauert ein Gefecht länger.");
-    public static readonly Setting MapSettlement = new("map_settlement", "Siedlung", ["Höfe", "Dorf", "Dörfer", "Stadt"], 1, "Wie viele Häuser auf der Karte stehen.");
-    public static readonly Setting MapWaters = new("map_waters", "Gewässer", ["Keine", "Bach", "Fluss"], 1, "Durch einen Bach können Soldaten waten. Über einen Fluss kommen sie nur an Brücken und Furten.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
-    public static readonly Setting MapWoods = new("map_woods", "Wald", ["Wenig", "Mittel", "Viel"], 1, "Wie viel Wald auf der Karte steht. Wald gibt Sichtschutz.");
-    public static readonly Setting MapFields = new("map_fields", "Felder und Hecken", ["Wenig", "Mittel", "Viel"], 1, "Wie viele Felder und Hecken es gibt. Hecken verdecken die Sicht.");
+    public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
+    public static readonly Setting MapVillages = Count("map_villages", "Dörfer", MapSettings.Default.Villages, limits => limits.Places, "Jedes Dorf ist ein Punkt zum Einnehmen. Ist die Karte voll, weichen dafür Höfe.");
+    public static readonly Setting MapFarms = Count("map_farms", "Höfe", MapSettings.Default.Farms, limits => limits.Places, "Einzelne Höfe mit wenigen Gebäuden. Jeder ist ein Punkt zum Einnehmen.");
+    public static readonly Setting MapRivers = Count("map_rivers", "Flüsse", MapSettings.Default.Rivers, limits => limits.Rivers, "Über einen Fluss kommen Soldaten nur an Brücken und Furten. Weitere Flüsse münden in den ersten.");
+    public static readonly Setting MapStreams = Count("map_streams", "Bäche", MapSettings.Default.Streams, limits => limits.Streams, "Durch einen Bach können Soldaten überall waten.");
+    public static readonly Setting MapWoods = Count("map_wood_count", "Wälder", MapSettings.Default.Woods, limits => limits.Woods, "Wie viele Wälder es gibt. Wald gibt Sichtschutz. Stehen sie dicht, wachsen sie zusammen.");
+    public static readonly Setting MapWoodSize = new("map_wood_size", "Größe der Wälder", ["Klein", "Mittel", "Groß"], 1, "Wie weit sich ein einzelner Wald ausdehnt.");
+    public static readonly Setting MapFields = new("map_crops", "Felder", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Wie viele Getreidefelder es gibt. Wer darin liegt, ist schwer zu sehen.");
+    public static readonly Setting MapHedges = new("map_hedges", "Hecken und Baumreihen", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Sie säumen Felder und Wiesen und verdecken die Sicht.");
 
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
-    public static readonly IReadOnlyList<Setting> Landscape = [MapLength, MapSettlement, MapWaters, MapRelief, MapWoods, MapFields];
+    public static readonly IReadOnlyList<Setting> Landscape =
+        [MapLength, MapRelief, MapTowns, MapVillages, MapFarms, MapRivers, MapStreams, MapWoods, MapWoodSize, MapFields, MapHedges];
+
+    /// <summary>The map as it was last put together. Another size starts from it, so trying out sizes changes nothing for good.</summary>
+    private static MapSettings _wish = MapSettings.Default;
 
     private const string MapNumberKey = "map_number";
 
@@ -117,6 +126,7 @@ public static class GameSettings
             }
             MapNumber = (uint)Mathf.Clamp(file.GetValue(Section, MapNumberKey, 1).AsInt64(), 0, uint.MaxValue);
         }
+        Map = _wish = Map.Fitted();
         Controls.Load(file);
         Hints.Style();
         Apply(window);
@@ -129,9 +139,50 @@ public static class GameSettings
     }
 
     /// <summary>What the landscape choices and the number stand for.</summary>
-    public static MapSettings Map => new(
-        MapLength.Pick(MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge), (Settlement)MapSettlement.Choice, (Waters)MapWaters.Choice,
-        (Relief)MapRelief.Choice, (Amount)MapWoods.Choice, (Amount)MapFields.Choice, MapNumber);
+    public static MapSettings Map
+    {
+        get => new(
+            MapLength.Pick(MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge), (Relief)MapRelief.Choice,
+            MapTowns.Choice, MapVillages.Choice, MapFarms.Choice, MapRivers.Choice, MapStreams.Choice,
+            MapWoods.Choice, (WoodSize)MapWoodSize.Choice, (Amount)MapFields.Choice, (Amount)MapHedges.Choice, MapNumber);
+        private set
+        {
+            (MapTowns.Choice, MapVillages.Choice, MapFarms.Choice) = (value.Towns, value.Villages, value.Farms);
+            (MapRivers.Choice, MapStreams.Choice, MapWoods.Choice) = (value.Rivers, value.Streams, value.Woods);
+        }
+    }
+
+    /// <summary>The highest choice of a number that the size of the map and the other places leave room for. Null for other settings.</summary>
+    public static int? MostOf(Setting setting)
+    {
+        var limits = MapLimits.Of(Map.Size);
+        return setting == MapTowns ? limits.Towns
+            : setting == MapVillages ? limits.Places - MapTowns.Choice
+            : setting == MapFarms ? limits.Places - MapTowns.Choice - MapVillages.Choice
+            : setting == MapRivers ? limits.Rivers
+            : setting == MapStreams ? limits.Streams
+            : setting == MapWoods ? limits.Woods
+            : null;
+    }
+
+    /// <summary>Changes the landscape and adjusts what no longer finds room.</summary>
+    public static void ChangeLandscape(Window window, Setting setting, int choice)
+    {
+        setting.Choice = choice;
+        if (setting == MapLength)
+        {
+            Map = _wish.On(Map.Size);
+        }
+        else
+        {
+            Map = Map.Fitted();
+            _wish = Map;
+        }
+        Change(window, setting, setting.Choice);
+    }
+
+    private static Setting Count(string key, string label, int standard, Func<MapLimits, int> most, string help) =>
+        new(key, label, [.. Enumerable.Range(0, most(MapLimits.Of(MapSize.Huge)) + 1).Select(number => number.ToString())], standard, help);
 
     public static void Change(Window window, Setting setting, int choice)
     {

@@ -10,33 +10,65 @@ internal sealed class Countryside(Draft draft)
     private readonly Dice _dice = new(draft.Seed, 3);
     private readonly Noise _woods = new(draft.Seed ^ 0x81u);
     private readonly Noise _thickets = new(draft.Seed ^ 0x82u);
-    private float _woodsFrom;
+    private readonly float[] _woodDepth = new float[draft.Size * draft.Size];
 
     public void Grow()
     {
-        MeasureWoods();
+        PlaceWoods();
         PlantFields();
         PlantWoods();
         PlantBanks();
         PlantAvenues();
     }
 
-    /// <summary>Finds the level of the noise above which just the wanted share of the map is wooded.</summary>
-    private void MeasureWoods()
+    /// <summary>
+    /// Spreads the woods over the map, as many on one half as on the other. Each looks for the place
+    /// with the most room between the woods and settlements that are already there.
+    /// </summary>
+    private void PlaceWoods()
     {
-        var share = draft.Settings.Woods switch { Amount.Little => 0.06f, Amount.Medium => 0.2f, _ => 0.42f };
-        var values = new List<float>();
-        for (var z = 0; z < draft.Size; z += 4)
-            for (var x = 0; x < draft.Size; x += 4)
-                values.Add(WoodAt(x, z));
-        values.Sort();
-        _woodsFrom = values[(int)(values.Count * (1 - share))];
+        var usual = draft.Settings.WoodSize switch { WoodSize.Small => 19f, WoodSize.Medium => 34f, _ => 58f };
+        // A small map has no room for a large wood.
+        usual = MathF.Min(usual, draft.Size * 0.17f);
+        var woods = new List<(Vector2 Centre, float Radius)>();
+        var isWest = _dice.Chance(0.5f);
+        for (var i = 0; i < draft.Settings.Woods; i++, isWest = !isWest)
+        {
+            var radius = usual * _dice.Between(0.75f, 1.25f);
+            var best = Vector2.Zero;
+            var most = float.MinValue;
+            for (var attempt = 0; attempt < 24; attempt++)
+            {
+                var place = new Vector2(_dice.Between(0.02f, 0.5f), _dice.Between(0.02f, 0.98f)) * draft.Size;
+                if (!isWest) place.X = draft.Size - place.X;
+                var room = MathF.Min(1.5f * usual, draft.WaterDistanceAt(place));
+                foreach (var site in draft.Sites) room = MathF.Min(room, Vector2.Distance(site.Centre, place) - site.Radius - radius * 0.7f);
+                foreach (var wood in woods) room = MathF.Min(room, Vector2.Distance(wood.Centre, place) - wood.Radius - radius);
+                if (room <= most) continue;
+                (best, most) = (place, room);
+            }
+            woods.Add((best, radius));
+        }
+        foreach (var (centre, radius) in woods)
+        {
+            var reach = radius * 1.5f;
+            for (var z = Math.Max(0, (int)(centre.Y - reach)); z < Math.Min(draft.Size, centre.Y + reach); z++)
+            {
+                for (var x = Math.Max(0, (int)(centre.X - reach)); x < Math.Min(draft.Size, centre.X + reach); x++)
+                {
+                    var depth = 1 - Vector2.Distance(centre, new Vector2(x, z)) / radius + 0.55f * _woods.Layered(x / 30f, z / 30f, 3);
+                    ref var known = ref _woodDepth[z * draft.Size + x];
+                    known = MathF.Max(known, depth);
+                }
+            }
+        }
     }
 
-    private float WoodAt(float x, float z) => _woods.Layered(x / 62, z / 62, 3);
+    /// <summary>More than 0 in a wood, and growing towards its middle.</summary>
+    private float WoodAt(int x, int z) => _woodDepth[z * draft.Size + x];
 
     /// <summary>Woods leave room around houses and gardens.</summary>
-    private bool IsWood(int x, int z) => WoodAt(x, z) > _woodsFrom && IsOutside(x, z, 0.15f);
+    private bool IsWood(int x, int z) => WoodAt(x, z) > 0 && IsOutside(x, z, 0.15f);
 
     /// <summary>True beyond the last gardens of a settlement, whose border is ragged.</summary>
     private bool IsOutside(int x, int z, float further = 0) =>
@@ -58,7 +90,7 @@ internal sealed class Countryside(Draft draft)
             {
                 if (!IsWood(x, z)) continue;
                 // The edge of a wood gets light and is overgrown, inside there are thickets.
-                var isEdge = WoodAt(x, z) < _woodsFrom + 0.05f;
+                var isEdge = WoodAt(x, z) < 0.12f;
                 if (_thickets.At(x / 5f, z / 5f) > (isEdge ? 0.35f : 0.6f) && _dice.Chance(0.4f)) Plant(x, z, Terrain.Hedge);
                 else if (draft[x, z] == Terrain.Field) draft[x, z] = Terrain.Grass;
             }
@@ -68,12 +100,8 @@ internal sealed class Countryside(Draft draft)
     /// <summary>Parcels as they are inherited: halved again and again, along lines that follow the lie of the land.</summary>
     private void PlantFields()
     {
-        var (cropShare, borderShare) = draft.Settings.Fields switch
-        {
-            Amount.Little => (0.2f, 0.3f),
-            Amount.Medium => (0.45f, 0.55f),
-            _ => (0.75f, 0.8f),
-        };
+        var cropShare = draft.Settings.Fields switch { Amount.None => 0, Amount.Little => 0.2f, Amount.Medium => 0.45f, _ => 0.75f };
+        var borderShare = draft.Settings.Hedges switch { Amount.None => 0, Amount.Little => 0.25f, Amount.Medium => 0.55f, _ => 0.85f };
         var turn = _dice.SlightTurn();
         var middle = new Vector2(draft.Size / 2f);
         var reach = draft.Size * 0.75f;
@@ -171,7 +199,7 @@ internal sealed class Countryside(Draft draft)
 
     private void PlantBanks()
     {
-        if (draft.Settings.Waters == Waters.None) return;
+        if (draft.Settings.Rivers + draft.Settings.Streams == 0) return;
         for (var z = 0; z < draft.Size; z++)
         {
             for (var x = 0; x < draft.Size; x++)

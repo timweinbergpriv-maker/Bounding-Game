@@ -37,7 +37,7 @@ public static class MapGenerator
     {
         var draft = new Draft(settings, seed);
         Landform.RaiseHills(draft);
-        var crossings = Landform.CutRiver(draft);
+        var crossings = Landform.CutWaters(draft);
         var settlements = new Settlements(draft);
         settlements.ChooseSites();
         settlements.LevelGround();
@@ -57,7 +57,7 @@ public static class MapGenerator
         var dice = new Dice(draft.Seed, 4);
         var size = draft.Size;
         var centre = draft.Sites[0].Centre;
-        // Two roads cross the map and meet in the middle; the first sites lie north and south.
+        // Two roads cross the map and meet in the middle; the first places lie north and south.
         Vector2[] borders =
         [
             new(0, size * dice.Between(0.38f, 0.62f)), new(size - 0.1f, size * dice.Between(0.38f, 0.62f)),
@@ -65,17 +65,19 @@ public static class MapGenerator
         ];
         roads.Connect(borders[0], centre, MainRoad);
         roads.Connect(centre, borders[1], MainRoad);
-        for (var i = 1; i < draft.Sites.Count; i++)
+        foreach (var (direction, border) in new[] { (PlaceSide.North, borders[2]), (PlaceSide.South, borders[3]) })
         {
-            var site = draft.Sites[i];
-            roads.Connect(site.Centre, centre, i <= 2 ? MainRoad : Track);
-            if (i <= 2) roads.Connect(site.Centre, borders[i + 1], MainRoad);
+            // Through the place on the way, if there is one.
+            var place = draft.Sites.Find(site => site.Side == direction)?.Centre ?? centre;
+            if (place != centre) roads.Connect(place, centre, MainRoad);
+            roads.Connect(place, border, MainRoad);
         }
-        if (draft.Settings.Waters != Waters.River) return;
+        foreach (var site in draft.Sites.Skip(1).Where(site => site.Side == PlaceSide.Elsewhere)) roads.Connect(site.Centre, centre, Track);
+        if (draft.Settings.Rivers == 0) return;
 
         // A single bridge would decide the whole match. A town has more of them, close together.
-        var isTown = draft.Settings.Settlement == Settlement.Town;
-        var further = size switch { <= 200 => 0, <= 400 => 1, _ => 2 } + (isTown && size > 200 ? 1 : 0);
+        var isTown = draft.Settings.Towns > 0;
+        var further = size switch { <= 200 => 0, <= 400 => 1, _ => 2 } + (isTown && size > 200 ? 1 : 0) + draft.Settings.Rivers - 1;
         var side = dice.Chance(0.5f) ? 1 : -1;
         for (var i = 0; i < further; i++, side = -side)
         {

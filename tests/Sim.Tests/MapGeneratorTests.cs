@@ -10,19 +10,22 @@ public class MapGeneratorTests
     {
         var codes = new TheoryData<string>();
         uint seed = 100;
-        foreach (var settlement in Enum.GetValues<Settlement>())
+        foreach (var size in (MapSize[])[MapSize.Small, MapSize.Medium])
         {
-            foreach (var waters in Enum.GetValues<Waters>())
+            var limits = MapLimits.Of(size);
+            foreach (var (towns, villages, farms) in ((int, int, int)[])[(0, 0, 1), (0, 1, 1), (0, 1, 2), (0, 3, 99), (1, 0, 99)])
             {
-                foreach (var size in (MapSize[])[MapSize.Small, MapSize.Medium])
+                for (var waters = 0; waters <= limits.Rivers + limits.Streams; waters += size == MapSize.Small ? 1 : 2)
                 {
                     seed++;
-                    codes.Add(new MapSettings(size, settlement, waters, (Relief)(seed % 3), (Amount)(seed / 2 % 3), (Amount)(seed / 3 % 3), seed).ToCode());
+                    var rivers = Math.Min(waters, limits.Rivers);
+                    codes.Add(new MapSettings(size, (Relief)(seed % 3), towns, villages, farms, rivers, waters - rivers,
+                        (int)(seed * 5 % (limits.Woods + 1)), (WoodSize)(seed / 2 % 3), (Amount)(seed / 3 % 4), (Amount)(seed / 4 % 4), seed).Fitted().ToCode());
                 }
             }
         }
-        codes.Add("gen1-600-villages-river-hilly-medium-much-7");
-        codes.Add("gen1-800-town-river-steep-much-medium-8");
+        codes.Add("gen2-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
+        codes.Add("gen2-800-steep-3.4.4-3.5-30.large-medium-much-8");
         return codes;
     }
 
@@ -34,7 +37,7 @@ public class MapGeneratorTests
     {
         var map = Make(code);
 
-        Assert.InRange(map.CapturePoints.Count, 3, 7);
+        Assert.Equal(MapSettings.FromCode(code)!.Places, map.CapturePoints.Count);
         Assert.NotEmpty(map.Buildings);
         // Null would mean that a point or an army is cut off.
         Assert.InRange(Fairness.Difference(map) ?? 1, 0, 0.1f);
@@ -81,19 +84,19 @@ public class MapGeneratorTests
     [Fact]
     public void A_code_gives_exactly_the_same_map_everywhere()
     {
-        Assert.Equal(Fingerprint(Make("gen1-200-villages-river-hilly-medium-medium-42")), Fingerprint(Make("gen1-200-villages-river-hilly-medium-medium-42")));
-        Assert.NotEqual(Fingerprint(Make("gen1-200-villages-river-hilly-medium-medium-42")), Fingerprint(Make("gen1-200-villages-river-hilly-medium-medium-43")));
+        Assert.Equal(Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.NotEqual(Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
 
         // Players of different versions and computers rely on this number. When the generator is changed
         // on purpose, raise the version in MapSettings and put the new number here.
-        Assert.Equal(11289613098772071238UL, Fingerprint(Make("gen1-200-villages-river-hilly-medium-medium-42")));
+        Assert.Equal(13201756319350112115UL, Fingerprint(Make("gen2-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
     }
 
     [Fact]
     public void The_choices_show_on_the_map()
     {
-        var plain = MapSettings.Default with { Waters = Waters.None, Settlement = Settlement.Farms, Woods = Amount.Little, Relief = Relief.Flat };
-        var rich = plain with { Waters = Waters.River, Settlement = Settlement.Town, Woods = Amount.Much, Relief = Relief.Steep };
+        var plain = MapSettings.Default with { Streams = 0, Villages = 0, Farms = 5, Woods = 2, Relief = Relief.Flat, Fields = Amount.None };
+        var rich = plain with { Rivers = 1, Towns = 1, Farms = 4, Woods = 10, Relief = Relief.Steep, Fields = Amount.Much };
         GameMap few = MapGenerator.Create(plain), many = MapGenerator.Create(rich);
 
         Assert.Equal(0, Count(few, Terrain.Water) + Count(few, Terrain.Shallows));
@@ -101,6 +104,8 @@ public class MapGeneratorTests
         Assert.True(Count(many, Terrain.Shallows) > 0);
         Assert.True(many.Bridges.Count > 1);
         Assert.True(many.Buildings.Count > 2 * few.Buildings.Count);
+        Assert.Equal(0, Count(few, Terrain.Field));
+        Assert.True(Count(many, Terrain.Field) > 10_000);
         Assert.True(Count(many, Terrain.Tree) > 2 * Count(few, Terrain.Tree));
         Assert.True(HeightRange(many) > 2 * HeightRange(few));
     }
@@ -108,19 +113,47 @@ public class MapGeneratorTests
     [Fact]
     public void Codes_survive_the_way_there_and_back_and_nonsense_is_refused()
     {
-        var settings = new MapSettings(MapSize.Huge, Settlement.Villages, Waters.Stream, Relief.Steep, Amount.Medium, Amount.Little, uint.MaxValue);
+        var settings = new MapSettings(MapSize.Huge, Relief.Hilly, 1, 0, 10, 3, 5, 30, WoodSize.Medium, Amount.Medium, Amount.Medium, uint.MaxValue);
         Assert.Equal(settings, MapSettings.FromCode(settings.ToCode()));
         Assert.True(settings.ToCode().Length <= 64, "The host announces the map in a field of 64 characters.");
 
-        foreach (var code in (string[])["", "village", "gen0-400-town-river-flat-much-much-1", "gen1-500-town-river-flat-much-much-1",
-            "gen1-400-1-river-flat-much-much-1", "gen1-400-town-river-flat-much-much--1", "gen1-400-town-river-flat-much-much-99999999999"])
+        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen2-500-flat-0.1.4-0.1-8.medium-much-much-1",
+            "gen2-400-1-0.1.4-0.1-8.medium-much-much-1", "gen2-400-flat-0.1-0.1-8.medium-much-much-1", "gen2-400-flat-0.1.4-0.1-8.medium-much-much--1",
+            "gen2-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen2-400-flat-0.0.0-0.1-8.medium-much-much-1",
+            "gen2-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen2-400-flat-0.1.4-0.1-999.medium-much-much-1"])
             Assert.Null(MapSettings.FromCode(code));
+    }
+
+    [Fact]
+    public void Every_further_water_and_wood_shows_on_the_map()
+    {
+        var dry = MapSettings.Default with { Size = MapSize.Large, Streams = 0, Woods = 0, Hedges = Amount.None, Seed = 3 };
+        var (water, trees) = (-1, -1);
+        for (var count = 0; count <= 2; count++)
+        {
+            var map = MapGenerator.Create(dry with { Rivers = count, Woods = count * 5 });
+            Assert.True(Count(map, Terrain.Water) > water + count * 500, $"{count} rivers");
+            Assert.True(Count(map, Terrain.Tree) > trees + count * 100, $"{count * 5} woods");
+            (water, trees) = (Count(map, Terrain.Water), Count(map, Terrain.Tree));
+        }
+    }
+
+    [Fact]
+    public void Wishes_are_cut_to_the_room_and_grow_with_the_map()
+    {
+        var greedy = (MapSettings.Default with { Towns = 9, Villages = 4, Farms = 9, Rivers = 9, Streams = 9, Woods = 99 }).Fitted();
+        Assert.Equal((1, 4, 2, 2, 3, 12), (greedy.Towns, greedy.Villages, greedy.Farms, greedy.Rivers, greedy.Streams, greedy.Woods));
+        Assert.Equal(1, (MapSettings.Default with { Villages = 0, Farms = 0 }).Fitted().Farms);
+
+        Assert.Equal(20, MapSettings.Default.On(MapSize.Huge).Woods);
+        Assert.Equal((0, 1, 2), (MapSettings.Default.On(MapSize.Small).Towns, MapSettings.Default.On(MapSize.Small).Villages, MapSettings.Default.On(MapSize.Small).Farms));
+        foreach (var size in Enum.GetValues<MapSize>()) Assert.NotNull(MapSettings.FromCode(MapSettings.Default.On(size).ToCode()));
     }
 
     [Fact]
     public void An_army_crosses_the_river()
     {
-        var map = Make("gen1-200-village-river-flat-little-little-5");
+        var map = Make("gen2-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var simulation = new Simulation(map, 1);
         Armies.Deploy(simulation);
         var target = Armies.Start(map, 1) - new Vector2(20, 0);
