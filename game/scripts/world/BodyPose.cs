@@ -492,6 +492,39 @@ public readonly record struct BodyPose
         };
     }
 
+    /// <summary>Stretched out on the back with the hands on the belly. The weapon lies beside him.</summary>
+    public static BodyPose OnStretcher => FallenOnBack with
+    {
+        Hips = Turned(-90),
+        Chest = Turned(-88),
+        Head = Turned(-82, 0, 8),
+        LeftFoot = new(0.13f, 0.09f, 0.92f),
+        RightFoot = new(-0.13f, 0.09f, 0.92f),
+        LeftFootTurn = Turned(-60, 14),
+        RightFootTurn = Turned(-60, -14),
+        LeftKnee = new(0.1f, 1, 0),
+        RightKnee = new(-0.1f, 1, 0),
+        WeaponAt = new(-0.24f, -0.35f, 0.03f),
+        Weapon = Turned(0, 0, 88),
+        LeftHandFree = new(new(0.09f, -0.22f, 0.2f), new(-1, -0.3f, 0), new(0, 1, 0.2f)),
+        RightHandFree = new(new(-0.09f, -0.3f, 0.2f), new(1, -0.3f, 0), new(0, 1, 0.2f)),
+        LeftElbow = new(1, -0.2f, 0),
+        RightElbow = new(-1, -0.2f, 0),
+    };
+
+    /// <summary>One moment of carrying a stretcher, a handle in each hand and the weapon on the back.</summary>
+    public static BodyPose Carrying(float phase) => Moving(phase, isRunning: false, crouch: 0.03f) with
+    {
+        Hips = Turned(4),
+        Chest = Turned(8),
+        WeaponAt = new(-0.02f, -0.08f, -0.24f),
+        Weapon = Turned(72, 0, 40),
+        LeftHandFree = new(new(0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
+        RightHandFree = new(new(-0.27f, -0.5f, 0.06f), new(0, -1, 0.35f), new(0, 0.2f, 1)),
+        LeftElbow = new(0.6f, -0.2f, -1),
+        RightElbow = new(-0.6f, -0.2f, -1),
+    };
+
     /// <summary>One moment of pulling a wounded man along behind him, bent low.</summary>
     public static BodyPose Dragging(float phase) => Moving(phase, isRunning: false, crouch: 0.26f) with
     {

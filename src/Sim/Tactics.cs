@@ -59,7 +59,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     private readonly Clearing _clearing = new(world, squad);
     private readonly Pursuit _pursuit = new(world, squad);
 
-    /// <summary>The man the player wants fetched while the squad is still on its way to him.</summary>
+    /// <summary>The man the player wants fetched, until nobody can do more for him.</summary>
     private Soldier? _awaited;
     private Building? _taken;
     private readonly Dictionary<int, int> _work = [];
@@ -426,11 +426,18 @@ internal sealed partial class Tactics(World world, Squad squad)
     public void Recover(Vector2 target)
     {
         if (squad.Leader is not { } leader) return;
+        if (_casualties.Urge(target) is { } known)
+        {
+            _awaited = known;
+            world.Acknowledge(squad, "Verstanden.");
+            return;
+        }
         var threats = Certain(leader);
         if (_casualties.LyingAt(target) is { } wanted)
         {
             if (_casualties.IsInReach(wanted))
             {
+                _awaited = wanted;
                 if (_casualties.Care(threats, Freedom, isDirect: true, wanted)) world.Acknowledge(squad, "Verstanden.");
                 else world.Report(squad, "Niemand zu bergen.");
                 return;
@@ -454,8 +461,10 @@ internal sealed partial class Tactics(World world, Squad squad)
     private void FetchAwaited(List<Contact> threats)
     {
         if (_awaited is not { } wanted) return;
-        if (!Casualties.NeedsHelp(wanted)) _awaited = null;
-        else if (_casualties.IsInReach(wanted) && _casualties.Care(threats, Freedom, isDirect: true, wanted)) _awaited = null;
+        // Somebody is with him already. When that is done he may still have to be brought to the aid station.
+        if (Medical.IsSeenTo(wanted, world) && Medical.NeedsCare(wanted)) return;
+        if (_casualties.CareFor(wanted) == Care.None) _awaited = null;
+        else if (_casualties.IsInReach(wanted)) _casualties.Care(threats, Freedom, isDirect: true, wanted);
     }
 
     /// <summary>One man at a time is reported by himself, but after the second it is simply several.</summary>

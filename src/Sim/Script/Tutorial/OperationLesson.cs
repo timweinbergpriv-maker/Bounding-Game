@@ -68,6 +68,10 @@ internal static class OperationLesson
                 Hint = "Greif von zwei Seiten an: mit den Schützen am Hof und mit den neuen aus der Baracke.",
             },
 
+            new Step("op_aid", "Je länger es dauert, desto mehr Verwundete hast du. Lass deine Pioniere deshalb ein Sanitätszelt bauen. "
+                + "Dort forderst du Sanitäter an, und dort werden Bewusstlose behandelt und kommen wieder zu ihrem Trupp. "
+                + "Das Zelt stellt auch Tragen bereit, mit denen zwei Mann einen Verwundeten schnell herbringen."),
+
             new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
                 + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
             {

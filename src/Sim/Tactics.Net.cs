@@ -171,7 +171,7 @@ internal sealed partial class Tactics
             Occasion.BreakAway => Drill == Drill.BreakAway,
             Occasion.Outnumbered => seconds < LongestJoinSeconds && squad.IsInCombat,
             _ => seconds < LongestMedicHelpSeconds
-                && squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true }),
+                && squad.Members.Any(NeedsMedic),
         };
     }
 
@@ -191,8 +191,8 @@ internal sealed partial class Tactics
     private void Liaise()
     {
         ConfirmSupport();
-        // A man who lies bleeding is reason enough to call again, also when nobody reported him.
-        if (squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true })) AskForMedic("Erbitten Sanitäter.");
+        // Such a man is reason enough to call again, also when nobody reported him.
+        if (squad.Members.Any(NeedsMedic)) AskForMedic("Erbitten Sanitäter.");
         AskForReinforcement();
     }
 
@@ -269,6 +269,10 @@ internal sealed partial class Tactics
         if (squad.Type == SquadType.Medic || Mind.MostUrgent(Certain(squad.Leader), squad.Centre) is not { } enemy) return false;
         return world.Net.Ask(squad, Need.CoveringFire, occasion, enemy.Position, words) is not null;
     }
+
+    /// <summary>He bleeds to death without help, or can only fight again once a medic has treated him.</summary>
+    private static bool NeedsMedic(Soldier man) =>
+        Medical.NeedsCare(man) && (man.Condition.Wound == Wound.Severe || man.Condition is { IsConscious: false, IsBleeding: true });
 
     /// <summary>Calls for the medics unless they are with the squad anyway. False when the squad says nothing.</summary>
     private bool AskForMedic(string words)
