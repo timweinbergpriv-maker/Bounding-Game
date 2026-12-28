@@ -152,7 +152,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
     }
 
-    /// <summary>Six moments of one movement side by side.</summary>
+    private readonly List<SoldierRig> _actors = [];
+    private double _time;
+
+    /// <summary>Six moments of one movement side by side, or with "all" six movements that go on and on.</summary>
     private void ShowPoses(Vector3 focus, string name)
     {
         for (var i = 0; i < 6; i++)
@@ -162,6 +165,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().AddChild(rig);
             rig.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 2.5f) * 1.5f }).ToSim());
             rig.RotationDegrees = new Vector3(0, 60, 0);
+            if (name == "all") _actors.Add(rig);
             rig.Take(name switch
             {
                 "reload" => BodyPose.Reloading(BodyPose.KneelingAim, 0.05f + share * 0.8f, false),
@@ -176,6 +180,24 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 _ => BodyPose.Resting,
             });
         }
+    }
+
+    private void MoveActors(double delta)
+    {
+        if (_actors.Count == 0) return;
+        _time += delta;
+        foreach (var layer in GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).Cast<CanvasLayer>()) layer.Hide();
+        var time = (float)_time;
+        _actors[0].Take(BodyPose.Reloading(BodyPose.KneelingAim, Mathf.Clamp(time % 4 / 3, 0, 1), false));
+        _actors[1].Take(BodyPose.Digging(time * 0.45f));
+        _actors[2].Take(Through(BodyPose.Moving(time * 1.3f, true), BodyPose.Diving, BodyPose.ProneAim, (time % 3 - 1) / 0.75f));
+        _actors[3].Take(BodyPose.Throwing(Mathf.Clamp((time % 3 - 0.4f) / 1.5f, 0, 1)));
+        _actors[4].Take(Through(BodyPose.Aim, BodyPose.Buckling(true), BodyPose.FallenOnBack, (time % 4 - 1) / 0.95f));
+        _actors[5].Take(BodyPose.SelfAid(time * 0.6f));
+
+        static BodyPose Through(in BodyPose from, in BodyPose middle, in BodyPose end, float share) => Mathf.Clamp(share, 0, 1) is var at && at < 0.45f
+            ? BodyPose.Blend(from, middle, Mathf.Sin(at / 0.45f * Mathf.Pi / 2))
+            : BodyPose.Blend(middle, end, 1 - Mathf.Cos((at - 0.45f) / 0.55f * Mathf.Pi / 2));
     }
 
     private IEnumerable<T> Wished<T>(string wish) where T : struct, Enum =>
@@ -246,6 +268,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     public override void _Process(double delta)
     {
+        MoveActors(delta);
         if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
         if (wishes.TryGetValue("--shot", out var file))
         {
