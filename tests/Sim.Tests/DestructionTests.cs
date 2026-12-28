@@ -152,6 +152,15 @@ public class DestructionTests
     }
 
     [Fact]
+    public void Whoever_tries_out_a_shell_sees_what_it_did()
+    {
+        var (simulation, house) = Meadow();
+        Shell(simulation, Middle(house));
+        Assert.NotEmpty(simulation.TakeSnapshot(0).Wrecks);
+        Assert.Empty(simulation.TakeSnapshot(1).Wrecks);
+    }
+
+    [Fact]
     public void The_map_of_a_guest_ends_up_the_same()
     {
         var simulation = VillageMatch.Create(1);

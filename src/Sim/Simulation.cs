@@ -128,6 +128,8 @@ public sealed class Simulation
         {
             if (!AllowsTrials || !shell.IsValid) return;
             _world.Grenades.Burst(Clamp(shell.Target), Explosive.Shell, player);
+            // Whoever tries it out wants to see what it does, wherever the own men are.
+            _world.Destruction.Reveal(player);
             _history.Add(new IssuedCommand(Tick, player, command));
             return;
         }

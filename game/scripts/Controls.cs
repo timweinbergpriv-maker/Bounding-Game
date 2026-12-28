@@ -52,6 +52,9 @@ public static class Controls
     public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die nächsten Befehle zwischen Keil, Linie und Reihe.", Key.F);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
+    public static readonly Shortcut TrialShell = new("trial_shell", "Testeinschlag",
+        "Lässt eine schwere Granate dort einschlagen, wo die Maus ist. Nur zum Ausprobieren und nur im Einzelspiel.", Key.K);
+
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -79,6 +82,7 @@ public static class Controls
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
+        ("Ausprobieren", [TrialShell]),
     ];
 
     private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);

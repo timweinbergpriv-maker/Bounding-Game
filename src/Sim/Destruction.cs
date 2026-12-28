@@ -129,6 +129,12 @@ internal sealed class Destruction(World world)
         }
     }
 
+    /// <summary>From now on the side knows the present state of everything that is damaged.</summary>
+    public void Reveal(int player)
+    {
+        foreach (var wreck in _houses.Values.Concat(_cells.Values)) wreck.KnownTo[player] = wreck.Damage;
+    }
+
     public WreckState[] KnownTo(int player)
     {
         var known = new List<WreckState>();

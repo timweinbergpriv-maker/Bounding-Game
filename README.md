@@ -17,6 +17,10 @@ anderen: Man nimmt ihn auch im Rücken und im dichten Rauch wahr und schießt so
 „Schnell“ vorgehen soll, läuft, bis er beschossen wird, und nimmt dann das Gefecht auf. Nur mit dem
 Freiraum „Eng“ läuft er weiter.
 
+Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
+und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
+trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Jeder sieht den Zustand, den die eigenen Leute zuletzt gesehen haben.
+
 ## Starten
 
 1. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) installieren.
@@ -45,6 +49,7 @@ Freiraum „Eng“ läuft er weiter.
 | Mausrad | Zoomen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
+| K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
@@ -124,6 +129,8 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` birgt Verwundete, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `src/Sim/Destruction.cs`: was Explosionen an Häusern und Hindernissen anrichten und welche Seite davon weiß. Neue Waffen rufen `Grenades.Burst`
+  auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.

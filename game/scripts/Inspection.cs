@@ -16,6 +16,7 @@ namespace Bounding.Game;
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, and
+/// "--shells=100,80/104,80" lets heavy shells land there, two seconds before the picture or "--after=6", and
 /// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, ArmyView army, Dictionary<string, string> wishes) : Node
@@ -66,12 +67,23 @@ public partial class Inspection(IGameSession session, CameraRig camera, ArmyView
         if (wishes.TryGetValue("--select", out var chosen)) army.Select(chosen.Split(',').Select(number => own[int.Parse(number, CultureInfo.InvariantCulture)]));
         foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
-        if (!wishes.TryGetValue("--order", out var target)) return;
-        var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
-        var there = new SimVector(ordered[0], ordered[1]);
-        session.Send(wishes.TryGetValue("--deed", out var deed)
-            ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
-            : new MoveCommand([.. army.Selected], new Order(there)));
+        if (wishes.TryGetValue("--order", out var target))
+        {
+            var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            var there = new SimVector(ordered[0], ordered[1]);
+            session.Send(wishes.TryGetValue("--deed", out var deed)
+                ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+                : new MoveCommand([.. army.Selected], new Order(there)));
+        }
+        if (wishes.TryGetValue("--shells", out var shells))
+        {
+            foreach (var shell in shells.Split('/').Select(place => place.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray()))
+                session.Send(new TrialShellCommand(new SimVector(shell[0], shell[1])));
+            // The match stands still for the picture, but its dust is to settle when a time is given.
+            if (wishes.ContainsKey("--after")) Engine.TimeScale = 10;
+            var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
+            for (var time = 0d; time < pause; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        }
     }
 
     public override void _ExitTree() => session.Ticked -= Remember;

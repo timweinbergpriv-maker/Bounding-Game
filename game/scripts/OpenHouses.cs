@@ -12,12 +12,13 @@ public partial class OpenHouses(IGameSession session, BattlefieldView field) : N
     public override void _Process(double delta)
     {
         var soldiers = session.Current.Soldiers;
-        foreach (var (building, model) in field.Houses)
+        foreach (var house in field.Houses)
         {
+            if (house is not { Layout: not null, Model: { } model }) continue;
             var isUsed = false;
             foreach (var soldier in soldiers)
             {
-                if (!building.Contains(soldier.Position)) continue;
+                if (!house.Building.Contains(soldier.Position)) continue;
                 isUsed = true;
                 break;
             }

@@ -14,16 +14,28 @@ public partial class BattlefieldView(GameMap map) : Node3D
     private static readonly Color[] PlasterColors = [new("d8cfba"), new("d3c8ae"), new("cbbfa6")];
 
     private readonly Random _random = new(21);
-    private readonly List<(Building Building, HouseModel Model)> _houses = [];
+    private readonly List<House> _houses = [];
+    private readonly Node3D _walls = new();
+    private readonly Node3D _hedges = new();
+    private readonly Node3D _trees = new();
 
-    /// <summary>The houses that can be entered, with what is drawn for them.</summary>
-    public IReadOnlyList<(Building Building, HouseModel Model)> Houses => _houses;
+    /// <summary>A house of the map. The model is null once it has fallen in.</summary>
+    public sealed record House(Building Building, int Number, Transform3D Place, HouseModel.Layout? Layout)
+    {
+        public HouseModel? Model { get; internal set; }
+        internal Node3D? Drawn { get; set; }
+    }
+
+    public IReadOnlyList<House> Houses => _houses;
 
     public override void _Ready()
     {
         AddChild(new WorldLight());
         AddChild(GroundModel.Create(map));
         for (var i = 0; i < map.Buildings.Count; i++) AddBuilding(map.Buildings[i], i);
+        AddChild(_walls);
+        AddChild(_hedges);
+        AddChild(_trees);
         AddWalls();
         AddHedges();
         AddTrees();
@@ -36,9 +48,6 @@ public partial class BattlefieldView(GameMap map) : Node3D
     private void AddBuilding(Building building, int number)
     {
         var alongX = building.Width >= building.Depth;
-        float length = Math.Max(building.Width, building.Depth), span = Math.Min(building.Width, building.Depth);
-        // Bullets stop at the height of the building, which is a little above the eaves.
-        var walls = Mathf.Max(2.7f, building.Height - HouseModel.RidgeOver(span) * 0.35f);
         var middle = new Vector3(building.X + building.Width / 2f, 0, building.Z + building.Depth / 2f);
         // The door looks to the middle of the map.
         var yaw = alongX
@@ -46,28 +55,117 @@ public partial class BattlefieldView(GameMap map) : Node3D
             : middle.X < map.Width / 2f ? Mathf.Pi / 2 : -Mathf.Pi / 2;
         var turn = new Basis(Vector3.Up, yaw);
         // A house that can be entered stands on level ground, and its floor lies where the men stand.
-        middle.Y = building.IsEnterable ? Ground(middle) - 0.08f : Ground(middle + turn * new Vector3(0, 0, span / 2 + 0.5f)) + 0.05f;
+        var hasRooms = building.Openings.Length > 0;
+        middle.Y = hasRooms ? Ground(middle) - 0.08f : Ground(middle + turn * new Vector3(0, 0, SpanOf(building) / 2 + 0.5f)) + 0.05f;
         var place = new Transform3D(turn, middle);
-        var house = new HouseModel(length - 0.1f, span - 0.1f, walls, number + 1, PlasterColors[number % PlasterColors.Length],
-            beside => Ground(place * beside) - middle.Y, building.IsEnterable ? LayoutOf(building, place) : null)
-        { Transform = place };
-        AddChild(house);
-        if (building.IsEnterable) _houses.Add((building, house));
+        var house = new House(building, number, place, hasRooms ? LayoutOf(building, place) : null);
+        _houses.Add(house);
+        Draw(house, 0);
+    }
+
+    /// <summary>
+    /// Shows a house as it is now: how much it has suffered, from 0 to 1, and the cells of its
+    /// walls that have been blown open.
+    /// </summary>
+    public void ShowDamage(Building building, float damage, IReadOnlyCollection<(int X, int Z)> breaches)
+    {
+        if (_houses.Find(house => house.Building == building) is { } house) Draw(house, damage, breaches);
+    }
+
+    private void Draw(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null)
+    {
+        var (building, place) = (house.Building, house.Place);
+        var plaster = PlasterColors[house.Number % PlasterColors.Length];
+        var wasOpen = house.Model is { IsOpen: true };
+        house.Drawn?.QueueFree();
+        if (damage >= 1)
+        {
+            house.Model = null;
+            house.Drawn = new RuinModel(building, house.Number + 1, plaster, Ground);
+        }
+        else
+        {
+            float length = Math.Max(building.Width, building.Depth), span = SpanOf(building);
+            // Bullets stop at the height of the building, which is a little above the eaves.
+            var walls = Mathf.Max(2.7f, building.Height - HouseModel.RidgeOver(span) * 0.35f);
+            var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
+            house.Drawn = house.Model = new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, plaster,
+                beside => Ground(place * beside) - place.Origin.Y, layout, damage)
+            { Transform = place, IsOpen = wasOpen };
+        }
+        AddChild(house.Drawn);
+    }
+
+    private static float SpanOf(Building building) => Math.Min(building.Width, building.Depth);
+
+    private static HouseModel.Layout WithBreaches(
+        HouseModel.Layout sound, Building building, Transform3D place, IReadOnlyCollection<(int X, int Z)> breaches)
+    {
+        var holes = new List<HouseModel.Hole>(sound.Holes);
+        foreach (var (x, z) in breaches)
+        {
+            var centre = LocalTo(place, x, z);
+            holes.RemoveAll(hole => !hole.IsUpstairs && hole.Centre.DistanceTo(centre) < 0.5f);
+            holes.Add(new HouseModel.Hole(centre, false, false, building.Outward(x, z) == (0, 0), IsBreach: true));
+        }
+        return sound with { Holes = holes };
+    }
+
+    private static Vector3 LocalTo(Transform3D place, int x, int z) => place.AffineInverse() * new Vector3(x + 0.5f, place.Origin.Y, z + 0.5f);
+
+    /// <summary>Takes away what was drawn on a cell and shows what an explosion has left of it.</summary>
+    public void ShowWreck(int x, int z)
+    {
+        var cell = new Rect2(x, z, 1, 1);
+        if (Scatter.Remove(_trees, cell) > 0 || Is(x, z, Terrain.FallenTree)) AddFallenTree(x, z);
+        Scatter.Remove(_hedges, cell);
+        if (Scatter.Remove(_walls, cell) == 0 && !Is(x, z, Terrain.Rubble)) return;
+        var sketch = new MeshSketch();
+        var random = new Random(x * 1009 + z);
+        for (var i = 0; i < 26; i++)
+        {
+            var at = new Vector3(x + 0.5f + (random.NextSingle() + random.NextSingle() - 1) * 0.9f, 0, z + 0.5f + (random.NextSingle() + random.NextSingle() - 1) * 0.9f);
+            at.Y = Ground(at) + random.NextSingle() * 0.16f;
+            sketch.Paint = new Color("b5ae9d").Lerp(new Color("877f6f"), random.NextSingle());
+            sketch.Place = new Transform3D(new Basis(Vector3.Up, random.NextSingle() * 6) * Basis.FromScale(Vector3.One * (0.14f + random.NextSingle() * 0.2f)), at);
+            sketch.Stone(random, 1);
+        }
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.4f, 0.8f)) });
+    }
+
+    /// <summary>The trunk lies beside its splintered stump.</summary>
+    private void AddFallenTree(int x, int z)
+    {
+        var random = new Random(x * 1009 + z);
+        var foot = new Vector3(x + 0.5f, 0, z + 0.5f);
+        foot.Y = Ground(foot);
+        var turn = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, Mathf.DegToRad(84));
+        AddChild(new MeshInstance3D { Mesh = Nature.Tree(random.Next(1, 5), Fineness.Coarse), Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
+        var sketch = new MeshSketch { Paint = new Color("6b5d4e"), Place = new Transform3D(Basis.Identity, foot) };
+        sketch.Rod(Vector3.Down * 0.2f, Vector3.Up * 0.4f, 0.24f, 9);
+        sketch.Paint = new Color("b39a74");
+        for (var i = 0; i < 9; i++)
+        {
+            var angle = i * Mathf.Tau / 9;
+            var at = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * 0.16f;
+            sketch.Beam(at + Vector3.Up * 0.35f, at * 1.15f + Vector3.Up * (0.5f + random.NextSingle() * 0.3f), 0.07f, 0.05f);
+        }
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.5f, 0.5f)) });
     }
 
     /// <summary>Doors, windows and inner walls of the simulation, as the model of the house sees them.</summary>
     private static HouseModel.Layout LayoutOf(Building building, Transform3D place)
     {
-        var inwards = place.AffineInverse();
-        Vector3 Local(int x, int z) => inwards * new Vector3(x + 0.5f, place.Origin.Y, z + 0.5f);
         var holes = new List<HouseModel.Hole>();
         foreach (var opening in building.Openings)
         {
+            // Holes are only shown once the player knows of them.
+            if (opening.Kind == OpeningKind.Breach) continue;
             var isInside = Array.IndexOf(building.InnerWalls, (opening.X, opening.Z)) >= 0;
-            holes.Add(new HouseModel.Hole(Local(opening.X, opening.Z), opening.Kind == OpeningKind.Door, opening.Storey > 0, isInside));
+            holes.Add(new HouseModel.Hole(LocalTo(place, opening.X, opening.Z), opening.Kind == OpeningKind.Door, opening.Storey > 0, isInside));
         }
         var innerWalls = new List<Vector3>();
-        foreach (var (x, z) in building.InnerWalls) innerWalls.Add(Local(x, z));
+        foreach (var (x, z) in building.InnerWalls) innerWalls.Add(LocalTo(place, x, z));
         return new HouseModel.Layout(holes, innerWalls);
     }
 
@@ -93,7 +191,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
                 }
             }
         }
-        walls.BuildInto(this);
+        walls.BuildInto(_walls);
 
         bool IsWall(int x, int z) => Is(x, z, Terrain.LowWall);
     }
@@ -108,7 +206,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
         });
         for (var i = 0; i < bushes.Length; i++)
         {
-            Scatter.InTiles(this, bushes[i], null, PlantTile, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
+            Scatter.InTiles(_hedges, bushes[i], null, PlantTile, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
                 new Detail(Nature.Bush(i + 5, Fineness.Sparse), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline), float.PositiveInfinity, false));
         }
     }
@@ -132,7 +230,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            Scatter.InTiles(this, trees[i], null, PlantTile, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
+            Scatter.InTiles(_trees, trees[i], null, PlantTile, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
                 new Detail(Nature.Tree(i + 1, Fineness.Sparse), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false));
         }
     }

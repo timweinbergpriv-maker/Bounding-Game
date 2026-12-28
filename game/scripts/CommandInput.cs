@@ -175,6 +175,10 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         {
             planning.Send(new StopCommand([.. army.Selected]));
         }
+        else if (Controls.TrialShell.IsPressed(key) && camera.GroundAt(GetViewport().GetMousePosition()) is { } place)
+        {
+            planning.Send(new TrialShellCommand(place.ToSim()));
+        }
         for (var i = 0; i < Controls.Squads.Count; i++)
         {
             if (!Controls.Squads[i].IsPressed(key)) continue;

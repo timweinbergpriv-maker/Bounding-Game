@@ -16,6 +16,8 @@ public sealed class MeshSketch
 
     public Color Paint { get; set; } = Colors.White;
 
+    public bool HasShapes => _indices.Count > 0;
+
     public ArrayMesh Build(Material material)
     {
         var arrays = new Godot.Collections.Array();

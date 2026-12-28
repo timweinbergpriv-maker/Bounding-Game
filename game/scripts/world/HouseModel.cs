@@ -5,17 +5,20 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// A plastered brick house with a tiled roof that has taken hits. The ridge runs along X, the
+/// A plastered brick house with a tiled roof. The ridge runs along X, the
 /// front with the door looks along +Z. The origin is the middle of the floor. The ground says how
 /// high the land is at a place next to the house, measured from there. With a layout the doors,
 /// windows and inner walls are where the simulation has them, and the house can be opened: then
 /// everything above the height of a man's chest is hidden and the rooms lie open to the eye.
+/// Damage goes from 0 for a house that people could still live in to almost 1 for one that is
+/// about to fall in. The ruin itself is a <see cref="RuinModel"/>.
 /// </summary>
 public partial class HouseModel(
-    float length, float span, float wallHeight, int seed, Color plaster, Func<Vector3, float> ground, HouseModel.Layout? layout = null) : Node3D
+    float length, float span, float wallHeight, int seed, Color plaster, Func<Vector3, float> ground, HouseModel.Layout? layout = null,
+    float damage = 0) : Node3D
 {
-    /// <summary>A door or a window of the simulation: the middle of its cell on the floor, as seen from the house.</summary>
-    public readonly record struct Hole(Vector3 Centre, bool IsDoor, bool IsUpstairs, bool IsInside);
+    /// <summary>A door, a window or a hole blown into the wall, as the simulation has it: the middle of its cell on the floor, as seen from the house.</summary>
+    public readonly record struct Hole(Vector3 Centre, bool IsDoor, bool IsUpstairs, bool IsInside, bool IsBreach = false);
 
     /// <summary>Where the openings are, and the cells of the walls between the rooms.</summary>
     public sealed record Layout(IReadOnlyList<Hole> Holes, IReadOnlyList<Vector3> InnerWalls);
@@ -31,11 +34,13 @@ public partial class HouseModel(
     private const float Storey = 2.4f;
     private const float TileWidth = 0.24f;
     private const float TileStep = 0.31f;
+    private const float BreachHeight = 2.4f;
 
     private static readonly Color Timber = new("6d5a45");
     private static readonly Color OldTimber = new("51443a");
     private static readonly Color Dark = new("2a2622");
     private static readonly Color Metal = new("6f7272");
+    private static readonly Color Glass = new("35424a");
 
     private readonly Random _random = new(seed);
     // Walls and wood are drawn into the lower part or into the top, whichever is set at the time.
@@ -44,6 +49,10 @@ public partial class HouseModel(
     private readonly MeshSketch _topWalls = new();
     private readonly MeshSketch _topWood = new();
     private readonly MeshSketch _cut = new();
+    private readonly MeshSketch _glass = new() { Paint = Glass };
+    // Bare brick, where a wall is broken.
+    private readonly MeshSketch _lowBrick = new();
+    private readonly MeshSketch _topBrick = new();
     private readonly Node3D _top = new();
     private MeshSketch _walls = null!;
     private MeshSketch _wood = null!;
@@ -52,14 +61,14 @@ public partial class HouseModel(
     private readonly FastNoiseLite _hits = new() { Seed = seed, Frequency = 0.17f, FractalOctaves = 3 };
 
     /// <summary>An opening in a wall, measured from its lower left corner.</summary>
-    private readonly record struct Opening(float Left, float Bottom, float Width, float Height, bool IsDoor = false)
+    private readonly record struct Opening(float Left, float Bottom, float Width, float Height, bool IsDoor = false, bool IsBreach = false)
     {
         public float Right => Left + Width;
         public float Top => Bottom + Height;
     }
 
-    /// <summary>Some roofs have hardly been hit, others are half gone.</summary>
-    private readonly float _ruin = (seed * 5 % 7) switch { 0 or 1 => 0.12f, 2 or 3 => 0, _ => -0.14f };
+    /// <summary>Added to the noise that says where the roof is open. Far below zero no tile is missing.</summary>
+    private readonly float _ruin = damage <= 0 ? -10 : Mathf.Lerp(-0.4f, 0.32f, damage);
 
     private float RidgeHeight => RidgeOver(span);
 
@@ -86,12 +95,19 @@ public partial class HouseModel(
         AddRoofTimber();
         AddTiles();
         AddChimney();
-        var plasterMaterial = WorldMaterials.Plaster(0.3f + 0.12f * (seed % 3), seed * 1.7f);
+        var plasterMaterial = WorldMaterials.Plaster(-0.3f + 0.07f * (seed % 3) + 0.95f * damage, seed * 1.7f);
         var woodMaterial = WorldMaterials.Surface(0.45f, 0.7f);
         AddChild(new MeshInstance3D { Mesh = _lowWalls.Build(plasterMaterial) });
         AddChild(new MeshInstance3D { Mesh = _lowWood.Build(woodMaterial) });
         _top.AddChild(new MeshInstance3D { Mesh = _topWalls.Build(plasterMaterial) });
         _top.AddChild(new MeshInstance3D { Mesh = _topWood.Build(woodMaterial) });
+        if (_glass.HasShapes) _top.AddChild(new MeshInstance3D { Mesh = _glass.Build(WorldMaterials.Surface(0.1f, 2, 0.12f)) });
+        if (_lowBrick.HasShapes)
+        {
+            var brick = WorldMaterials.Plaster(1.6f, seed);
+            AddChild(new MeshInstance3D { Mesh = _lowBrick.Build(brick) });
+            _top.AddChild(new MeshInstance3D { Mesh = _topBrick.Build(brick) });
+        }
         if (layout is not null)
         {
             // Bare brick where the wall is cut.
@@ -130,7 +146,7 @@ public partial class HouseModel(
         AddGable(-length / 2, -1);
         for (var x = -length / 2 + 0.3f; x < length / 2 - 0.3f; x += 0.23f)
         {
-            if (_random.NextSingle() < 0.12f) continue;
+            if (_random.NextSingle() < 0.4f * damage) continue;
             _wood.Paint = OldTimber.Darkened(0.25f + _random.NextSingle() * 0.25f);
             _wood.Box(new Vector3(x, wallHeight - 0.12f, 0), new Vector3(0.21f, 0.04f, span - Thickness));
         }
@@ -147,13 +163,28 @@ public partial class HouseModel(
     private Opening[] Planned(float width, Func<Vector3, bool> isInWall, Func<Vector3, float> along)
     {
         var openings = new List<Opening>();
+        var breaches = new List<float>();
         foreach (var hole in layout!.Holes)
         {
             if (hole.IsInside || !isInWall(hole.Centre)) continue;
+            if (hole.IsBreach)
+            {
+                breaches.Add(along(hole.Centre));
+                continue;
+            }
             var middle = Mathf.Clamp(along(hole.Centre), 1, width - 1);
             if (hole.IsDoor) openings.Add(new Opening(middle - 0.55f, 0.1f, 1.1f, 2.1f, true));
             else if (!hole.IsUpstairs) openings.Add(new Opening(middle - 0.45f, 0.95f, 0.9f, 1.25f));
             else if (0.95f + 1.25f + Storey <= wallHeight - 0.1f) openings.Add(new Opening(middle - 0.45f, 0.95f + Storey, 0.9f, 1.25f));
+        }
+        // Holes next to each other are one wide hole. A corner belongs to both of its walls.
+        breaches.Sort();
+        for (var i = 0; i < breaches.Count; i++)
+        {
+            var first = i;
+            while (i + 1 < breaches.Count && breaches[i + 1] - breaches[i] < 1.2f) i++;
+            float left = Mathf.Max(0, breaches[first] - 0.5f), right = Mathf.Min(width, breaches[i] + 0.5f);
+            openings.Add(new Opening(left, 0, right - left, BreachHeight, IsBreach: true));
         }
         return [.. openings];
     }
@@ -164,9 +195,14 @@ public partial class HouseModel(
         _lowWalls.Paint = _topWalls.Paint = plaster.Darkened(0.06f);
         foreach (var cell in rooms.InnerWalls)
         {
-            var isDoor = false;
-            foreach (var hole in rooms.Holes) isDoor |= hole.IsInside && hole.Centre.DistanceTo(cell) < 0.5f;
-            var from = isDoor ? 2.1f : CutHeight;
+            bool isDoor = false, isBreach = false;
+            foreach (var hole in rooms.Holes)
+            {
+                if (!hole.IsInside || hole.Centre.DistanceTo(cell) > 0.5f) continue;
+                isDoor = true;
+                isBreach |= hole.IsBreach;
+            }
+            var from = isBreach ? BreachHeight : isDoor ? 2.1f : CutHeight;
             if (!isDoor) _lowWalls.Box(new Vector3(cell.X, CutHeight / 2, cell.Z), new Vector3(InnerThickness, CutHeight, 1));
             _topWalls.Box(new Vector3(cell.X, (from + wallHeight) / 2, cell.Z), new Vector3(InnerThickness, wallHeight - from, 1));
         }
@@ -176,7 +212,7 @@ public partial class HouseModel(
     private void AddWall(float width, Vector3 corner, float yaw, Opening[] openings)
     {
         var place = new Transform3D(new Basis(Vector3.Up, yaw), corner);
-        _lowWalls.Place = _lowWood.Place = _topWalls.Place = _topWood.Place = _cut.Place = place;
+        _lowWalls.Place = _lowWood.Place = _topWalls.Place = _topWood.Place = _cut.Place = _glass.Place = _lowBrick.Place = _topBrick.Place = place;
         _lowWalls.Paint = _topWalls.Paint = _cut.Paint = plaster;
 
         var columns = new SortedSet<float> { 0, width };
@@ -205,7 +241,7 @@ public partial class HouseModel(
             }
         }
         foreach (var opening in openings) AddOpening(opening);
-        _lowWalls.Place = _lowWood.Place = _topWalls.Place = _topWood.Place = _cut.Place = Transform3D.Identity;
+        _lowWalls.Place = _lowWood.Place = _topWalls.Place = _topWood.Place = _cut.Place = _glass.Place = _lowBrick.Place = _topBrick.Place = Transform3D.Identity;
     }
 
     private void AddOpening(Opening o)
@@ -221,6 +257,12 @@ public partial class HouseModel(
         }
         _topWalls.Quad(new(o.Left, o.Top, 0), new(o.Right, o.Top, 0), new(o.Right, o.Top, back), new(o.Left, o.Top, back));
         _lowWalls.Quad(new(o.Left, o.Bottom, back), new(o.Right, o.Bottom, back), new(o.Right, o.Bottom, 0), new(o.Left, o.Bottom, 0));
+
+        if (o.IsBreach)
+        {
+            AddBrokenEdge(o);
+            return;
+        }
 
         var middle = o.Left + o.Width / 2;
         // Frames, shutters and the door go with the top. Only the step in front of the door stays.
@@ -246,21 +288,16 @@ public partial class HouseModel(
         _wood.Box(new Vector3(middle, o.Bottom + 0.03f, 0.04f), new Vector3(o.Width + 0.16f, 0.06f, 0.24f));
         _wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
         _wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
-        switch (_random.Next(4))
+        // Glass breaks long before a wall does.
+        if (_random.NextSingle() >= damage * 4)
+            _glass.Quad(new(o.Left, o.Top, depth), new(o.Right, o.Top, depth), new(o.Right, o.Bottom, depth), new(o.Left, o.Bottom, depth));
+        // Every window keeps its own fate, so that a shutter hangs until it is torn off for good.
+        var wall = _wood.Place.Origin;
+        var fate = new Random(seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10));
+        if (fate.Next(4) < 3)
         {
-            case 0:
-                AddShutter(o.Left - 0.27f);
-                if (_random.Next(2) == 0) AddShutter(o.Right + 0.27f);
-                break;
-            case 1:
-                _wood.Paint = Timber.Lightened(0.08f);
-                for (var i = 0; i < 2; i++)
-                {
-                    var height = o.Bottom + 0.35f + i * 0.45f;
-                    var tilt = (_random.NextSingle() - 0.5f) * 0.4f;
-                    _wood.Beam(new Vector3(o.Left - 0.14f, height - tilt, 0.05f), new Vector3(o.Right + 0.14f, height + tilt, 0.05f), 0.035f, 0.17f);
-                }
-                break;
+            if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Left - 0.27f);
+            if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Right + 0.27f);
         }
 
         void AddShutter(float x)
@@ -269,6 +306,43 @@ public partial class HouseModel(
             _wood.Box(new Vector3(x, o.Bottom + o.Height / 2, 0.045f), new Vector3(0.48f, o.Height, 0.04f));
             _wood.Paint = new Color("515b46");
             for (var y = o.Bottom + 0.12f; y < o.Top - 0.08f; y += 0.11f) _wood.Box(new Vector3(x, y, 0.07f), new Vector3(0.36f, 0.05f, 0.03f));
+        }
+    }
+
+    /// <summary>Broken bricks along the sides and the top of a hole, and a heap of them below it.</summary>
+    private void AddBrokenEdge(Opening o)
+    {
+        const float brick = 0.077f;
+        _lowBrick.Paint = _topBrick.Paint = plaster;
+        for (var y = 0f; y < o.Top; y += brick * 2)
+        {
+            var part = y < CutHeight ? _lowBrick : _topBrick;
+            // Wider at the foot, where the rest of the wall leans on it.
+            var longest = Mathf.Lerp(0.42f, 0.2f, y / o.Top);
+            Tooth(part, o.Left, 1);
+            Tooth(part, o.Right, -1);
+
+            void Tooth(MeshSketch sketch, float x, int inwards)
+            {
+                var reach = 0.05f + _random.NextSingle() * longest;
+                sketch.Box(new Vector3(x + inwards * reach / 2, y + brick, -Thickness / 2), new Vector3(reach, brick * 2, Thickness - 0.03f - _random.NextSingle() * 0.08f));
+            }
+        }
+        for (var x = o.Left; x < o.Right - 0.05f; x += 0.25f)
+        {
+            var drop = 0.04f + _random.NextSingle() * 0.3f;
+            _topBrick.Box(new Vector3(x + 0.12f, o.Top - drop / 2, -Thickness / 2), new Vector3(0.25f, drop, Thickness - 0.03f - _random.NextSingle() * 0.08f));
+        }
+        for (var i = (int)(o.Width * 38); i > 0; i--)
+        {
+            var out_ = (_random.NextSingle() + _random.NextSingle() - 1) * 1.1f;
+            var size = 0.09f + _random.NextSingle() * 0.17f;
+            var turn = Basis.FromEuler(new Vector3(_random.NextSingle(), _random.NextSingle() * 6, _random.NextSingle()));
+            var before = _lowBrick.Place;
+            var height = 0.02f + Mathf.Max(0, 0.22f - Mathf.Abs(out_) * 0.2f) * _random.NextSingle();
+            _lowBrick.Place = before * new Transform3D(turn, new Vector3(o.Left + _random.NextSingle() * o.Width, height, -Thickness / 2 + out_));
+            _lowBrick.Box(Vector3.Zero, new Vector3(size * 1.5f, size * 0.6f, size));
+            _lowBrick.Place = before;
         }
     }
 
@@ -362,7 +436,7 @@ public partial class HouseModel(
                 for (var x = -reach + TileWidth / 2; x < reach; x += TileWidth)
                 {
                     var hit = Hit(x, at, side) + (_random.NextSingle() - 0.5f) * 0.12f;
-                    if (hit > 0.36f || _random.NextSingle() < 0.006f) continue;
+                    if (hit > 0.36f || _random.NextSingle() < 0.01f * damage) continue;
                     // Next to a hole the tiles have slipped.
                     var loose = Mathf.Max(0, hit - 0.24f) * 8;
                     var turn = (_random.NextSingle() - 0.5f) * (0.03f + loose * 0.5f);
@@ -391,7 +465,7 @@ public partial class HouseModel(
     /// <summary>What fell off the roof lies along the walls.</summary>
     private void AddShards(List<Transform3D> places, List<Color> colors, Color color)
     {
-        for (var i = 0; i < 110; i++)
+        for (var i = (int)(160 * damage); i > 0; i--)
         {
             var side = _random.Next(3) == 0 ? -1 : 1;
             var heap = length * (seed % 2 == 0 ? -0.24f : 0.2f);
@@ -406,7 +480,7 @@ public partial class HouseModel(
     }
 
     /// <summary>A curved pantile. It lies with its length along Z and starts at the origin.</summary>
-    private static ArrayMesh Tile(int cuts)
+    internal static ArrayMesh Tile(int cuts)
     {
         const float height = 0.035f;
         const float tileLength = TileStep + 0.07f;
