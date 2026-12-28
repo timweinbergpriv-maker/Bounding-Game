@@ -16,7 +16,12 @@ internal readonly record struct WireSoldier(
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action);
 
-internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WireRoute Route);
+internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan);
+
+/// <summary>Exists is false for enemies. Deed is one more than its number, 0 stands for none.</summary>
+internal readonly record struct WirePlan(
+    bool Exists, byte Deed, bool HasAim, ushort AimX, ushort AimY, bool HasGoal, ushort GoalX, ushort GoalY,
+    ushort Facing, byte Approach, WireRoute Way);
 
 /// <summary>The way a squad means to take, as X and Y by turns. Two routes are equal when their points are.</summary>
 internal readonly struct WireRoute(ushort[]? points) : IEquatable<WireRoute>
@@ -119,7 +124,7 @@ internal static class WireForm
         {
             var squad = snapshot.Squads[i];
             squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, (byte)squad.Drill,
-                texts.NumberOf(squad.Trouble), ToWire(squad.Route));
+                texts.NumberOf(squad.Trouble), ToWire(squad.Plan));
         }
         var suspicions = new WireSuspicion[snapshot.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -173,7 +178,7 @@ internal static class WireForm
         {
             var squad = wire.Squads[i];
             squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation),
-                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToRoute(squad.Route));
+                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan));
         }
         var suspicions = new Suspicion[wire.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -235,6 +240,18 @@ internal static class WireForm
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
             Known<Wound>(soldier.Wound), details);
     }
+
+    private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
+        true, plan.Deed is { } deed ? (byte)(deed + 1) : (byte)0,
+        plan.Aim is not null, Place(plan.Aim?.X ?? 0), Place(plan.Aim?.Y ?? 0),
+        plan.Goal is not null, Place(plan.Goal?.X ?? 0), Place(plan.Goal?.Y ?? 0),
+        Angle(plan.Facing), (byte)plan.Approach, ToWire(plan.Way));
+
+    private static SquadPlan? ToPlan(in WirePlan wire) => !wire.Exists ? null : new SquadPlan(
+        ToRoute(wire.Way), wire.Deed == 0 ? null : Known<Deed>((byte)(wire.Deed - 1)),
+        wire.HasAim ? new Vector2(wire.AimX, wire.AimY) / PlaceSteps : null,
+        wire.HasGoal ? new Vector2(wire.GoalX, wire.GoalY) / PlaceSteps : null,
+        (short)wire.Facing / AngleSteps, Known<Approach>(wire.Approach));
 
     private static WireRoute ToWire(Vector2[] route)
     {

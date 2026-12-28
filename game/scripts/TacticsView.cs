@@ -97,7 +97,8 @@ public partial class TacticsView(IGameSession session) : Node3D
     }
 
     /// <summary>The way a squad takes round the enemy, as a dashed line on the ground.</summary>
-    private void ShowRoutes() => _routes.Show(session.Current.Squads.Select(squad => squad.Route));
+    private void ShowRoutes() => 
+        _routes.Show(session.Current.Squads.Where(squad => squad.Drill == Drill.Flank).Select(squad => squad.Plan?.Way ?? []));
 
     private void ShowCalls(float seconds)
     {

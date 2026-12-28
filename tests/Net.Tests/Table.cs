@@ -85,14 +85,17 @@ internal sealed class Table : IDisposable
         Assert.Equal(expected.Smoke, actual.Smoke);
     }
 
-    /// <summary>Records compare their arrays by identity, so the routes are compared apart.</summary>
+    /// <summary>Records compare their arrays by identity, so the ways are compared apart.</summary>
     public static void AssertSameSquads(SquadState[] expected, SquadState[] actual)
     {
         Assert.Equal(expected.Length, actual.Length);
         foreach (var (wanted, found) in expected.Zip(actual))
         {
-            Assert.Equal(wanted with { Route = found.Route }, found);
-            Assert.Equal(wanted.Route, found.Route);
+            Assert.Equal(wanted with { Plan = null }, found with { Plan = null });
+            Assert.Equal(wanted.Plan is null, found.Plan is null);
+            if (wanted.Plan is null || found.Plan is null) continue;
+            Assert.Equal(wanted.Plan.Way, found.Plan.Way);
+            Assert.Equal(wanted.Plan with { Way = found.Plan.Way }, found.Plan);
         }
     }
 

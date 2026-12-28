@@ -66,8 +66,33 @@ internal sealed class Tactics(World world, Squad squad)
 
     public Drill Drill { get; private set; }
 
-    /// <summary>The way around the enemy while the squad flanks.</summary>
-    public IReadOnlyList<Vector2>? Route => Drill == Drill.Flank ? _route : null;
+    /// <summary>What the squad is about to do, for its player.</summary>
+    public SquadPlan Plan
+    {
+        get
+        {
+            var isUnderWay = squad.Fit.Any(HasWayToGo);
+            var way = !isUnderWay ? null : Drill == Drill.Flank ? _route : squad.Way;
+            var (deed, aim) = Purpose;
+            var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March);
+            return new SquadPlan([.. way ?? []], deed, aim, hasGoal ? squad.OrderCentre : null,
+                squad.OrderFacing, squad.Order?.Approach ?? Approach.Careful);
+        }
+    }
+
+    /// <summary>The deed the squad as a whole is at, or else the most telling one of its men.</summary>
+    private (Deed? Deed, Vector2? Aim) Purpose
+    {
+        get
+        {
+            if (Drill is Drill.Flank or Drill.Assault) return (Deed.Storm, _objective);
+            if (Drill == Drill.BreakAway) return (Deed.BreakAway, null);
+            var purposes = squad.Fit.Select(man => man.Duty?.Purpose).OfType<(Deed Deed, Vector2 Place)>().ToList();
+            if (purposes.Count == 0) return (null, null);
+            var (deed, place) = purposes.MinBy(purpose => purpose.Deed);
+            return (deed, place);
+        }
+    }
 
     /// <summary>What the player should know, such as why the squad does not get on.</summary>
     public string? Report { get; private set; }
