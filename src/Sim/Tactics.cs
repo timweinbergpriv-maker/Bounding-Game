@@ -691,8 +691,11 @@ internal sealed partial class Tactics(World world, Squad squad)
                 return;
         }
 
-        // Thrown back from a house, nobody is sent to its windows.
-        if (Drill == Drill.March) squad.Reman();
+        // Thrown back from a house, nobody is sent to its windows. Into a house the enemy holds
+        // nobody goes alone either: that is for the whole squad to clear.
+        var isHeld = squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is { } aim
+            && threats.Any(c => world.Map.HouseAt(c.Position) == aim);
+        if (Drill == Drill.March && !isHeld) squad.Reman();
         // Whoever lost his place in the ordered house, to a wound or to his nerves, is sent in again.
         var isItsHouse = squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } own
             && !threats.Any(c => world.Map.HouseAt(c.Position) == own);
