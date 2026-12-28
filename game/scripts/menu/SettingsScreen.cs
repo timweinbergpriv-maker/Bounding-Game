@@ -12,7 +12,8 @@ public partial class SettingsScreen(Action close) : Control
         ("Trupps auswählen", "Linksklick oder Rahmen"),
         ("Dazunehmen", "Umschalt + Linksklick"),
         ("Befehl mit Voreinstellungen", "Rechtsklick"),
-        ("Befehl einstellen", "Rechte Maustaste halten"),
+        ("Karte am Ziel öffnen", "Rechte Maustaste halten"),
+        ("Direkter Befehl auf der Karte", "1 bis 5"),
         ("Laufen", "Rechts-Doppelklick"),
         ("Geduckt schleichen", "Alt + Rechtsklick"),
         ("Blickrichtung am Ziel", "Rechts klicken und ziehen"),
@@ -27,7 +28,7 @@ public partial class SettingsScreen(Action close) : Control
 
     private readonly VBoxContainer _tabs = new();
     private readonly VBoxContainer _rows = new();
-    private readonly List<ChoiceRow> _shown = [];
+    private readonly List<Action> _refresh = [];
 
     public override void _Ready()
     {
@@ -44,6 +45,7 @@ public partial class SettingsScreen(Action close) : Control
         AddTab("Spiel", () => ShowSettings(GameSettings.Play));
         AddTab("Befehle", () => ShowSettings(GameSettings.Orders));
         AddTab("Grafik", () => ShowSettings(GameSettings.Graphics));
+        AddTab("Ton", ShowVolumes);
         AddTab("Steuerung", ShowControls);
 
         _rows.AddThemeConstantOverride("separation", 0);
@@ -75,7 +77,7 @@ public partial class SettingsScreen(Action close) : Control
         {
             foreach (var other in _tabs.GetChildren()) ((ChoiceEntry)other).Chosen = other == tab;
             foreach (var row in _rows.GetChildren()) row.QueueFree();
-            _shown.Clear();
+            _refresh.Clear();
             show();
         });
         _tabs.AddChild(tab);
@@ -95,8 +97,18 @@ public partial class SettingsScreen(Action close) : Control
         foreach (var setting in settings)
         {
             var options = new ChoiceRow(setting, 18, choice => GameSettings.Change(GetWindow(), setting, choice));
-            _shown.Add(options);
+            _refresh.Add(options.MarkChoice);
             AddRow(setting.Label, options, height: 68);
+        }
+    }
+
+    private void ShowVolumes()
+    {
+        foreach (var setting in GameSettings.Sound)
+        {
+            var volume = new VolumeRow(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
+            _refresh.Add(volume.QueueRedraw);
+            AddRow(setting.Label, volume, height: 68);
         }
     }
 
@@ -119,6 +131,6 @@ public partial class SettingsScreen(Action close) : Control
     private void ResetAll()
     {
         GameSettings.Reset(GetWindow());
-        foreach (var row in _shown) row.MarkChoice();
+        foreach (var refresh in _refresh) refresh();
     }
 }

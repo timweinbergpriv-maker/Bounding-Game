@@ -4,7 +4,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>One line of the squad list: key, map symbol, name and what is wrong. A click selects the squad.</summary>
+/// <summary>One line of the squad list: key, map symbol, name and what is wrong or, if all is well, what it is up to. A click selects the squad.</summary>
 public partial class SquadEntry : Control
 {
     private static readonly Vector2 SymbolSize = new(24, 17);
@@ -12,7 +12,7 @@ public partial class SquadEntry : Control
     private readonly SquadType _type;
     private readonly Label _key = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
     private readonly Label _name = MenuStyle.BattleText("", 15, MenuStyle.Light);
-    private readonly Label _trouble = MenuStyle.BattleText("", 13, MenuStyle.Alarm);
+    private readonly Label _state = MenuStyle.BattleText("", 13, MenuStyle.Alarm);
     private readonly Action<bool> _pick;
     private bool _selected;
 
@@ -23,18 +23,19 @@ public partial class SquadEntry : Control
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddChild(_key);
         AddChild(_name);
-        AddChild(_trouble);
+        AddChild(_state);
         _key.Position = new Vector2(12, 6);
         _name.Position = new Vector2(66, 5);
-        _trouble.Position = new Vector2(150, 7);
+        _state.Position = new Vector2(150, 7);
     }
 
-    public void Show(string? key, int men, string? trouble, bool selected)
+    public void Show(string? key, int men, string? trouble, string? drill, bool selected)
     {
         _key.Text = key ?? "";
         _name.Text = men == 0 ? ArmyView.TypeName(_type) : $"{ArmyView.TypeName(_type)} {men}";
         _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
-        _trouble.Text = trouble ?? "";
+        _state.Text = trouble ?? drill ?? "";
+        _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : 1);
         if (selected == _selected) return;
         _selected = selected;

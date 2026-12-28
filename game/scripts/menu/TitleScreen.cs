@@ -13,6 +13,7 @@ public partial class TitleScreen : Control
     public override void _Ready()
     {
         GameSettings.Load(GetWindow());
+        MenuSound.Start(GetTree());
 
         var backdrop = new MapBackdrop();
         AddChild(backdrop);

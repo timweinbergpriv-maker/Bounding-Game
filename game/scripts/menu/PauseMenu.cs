@@ -2,8 +2,11 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Menu over a running match. While it is open the whole match stands still.</summary>
-public partial class PauseMenu : CanvasLayer
+/// <summary>
+/// Menu over a running match. While it is open the whole match stands still, unless others
+/// play in it: then only this player's view waits and the match goes on.
+/// </summary>
+public partial class PauseMenu(bool matchGoesOn = false) : CanvasLayer
 {
     private readonly Control _front = new();
     private MenuEntry _continue = null!;
@@ -21,7 +24,7 @@ public partial class PauseMenu : CanvasLayer
         _front.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        _front.AddChild(new Heading("Pause", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
+        _front.AddChild(new Heading(matchGoesOn ? "Menü" : "Pause", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
@@ -29,13 +32,14 @@ public partial class PauseMenu : CanvasLayer
         _settings = Entry("Einstellungen", OpenSettings);
         menu.AddChild(_continue);
         menu.AddChild(_settings);
-        menu.AddChild(EndsMatch("Neu beginnen", () => GetTree().ReloadCurrentScene()));
+        if (!matchGoesOn) menu.AddChild(EndsMatch("Neu beginnen", () => GetTree().ReloadCurrentScene()));
         menu.AddChild(EndsMatch("Zum Titelbildschirm", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut && IsNodeReady() && !Visible && GameSettings.PauseInBackground.Pick(true, false)) Open();
+        // Leaving the window would stop nothing in a match with others, so the menu stays away.
+        if (what == NotificationApplicationFocusOut && IsNodeReady() && !Visible && !matchGoesOn && GameSettings.PauseInBackground.Pick(true, false)) Open();
     }
 
     public override void _UnhandledInput(InputEvent input)
