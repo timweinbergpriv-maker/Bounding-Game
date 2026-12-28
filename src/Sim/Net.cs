@@ -7,6 +7,8 @@ internal enum Need : byte
 {
     CoveringFire,
     Medic,
+    Smoke,
+    Reinforcement,
 }
 
 /// <summary>What the asking squad is up to. It decides how long the help is needed.</summary>
@@ -17,11 +19,16 @@ internal enum Occasion : byte
     Stalled,
     BreakAway,
     Wounded,
+    Hidden,
+    Outnumbered,
 }
 
 /// <summary>One squad asked for something, and these are the squads that said yes.</summary>
-internal sealed class Request(Squad asker, Need need, Occasion occasion, Vector2 place, int tick)
+internal sealed class Request(Squad asker, Need need, Occasion occasion, Vector2 place, int tick, Vector2? enemy = null)
 {
+    /// <summary>For smoke: the enemy it is to stand against, or null for one cloud right at the place.</summary>
+    public Vector2? Enemy => enemy;
+
     public Squad Asker => asker;
     public Need Need => need;
     public Occasion Occasion => occasion;
@@ -56,6 +63,7 @@ internal sealed class Net(World world)
     private const float SecondsBetweenRequests = 40;
     private const float SecondsAfterRefusal = 90;
     private const float ShiftSeconds = 2;
+    private const float SecondsAfterSilence = 10;
     private const int MostHelpers = 2;
 
     private static readonly PerceptionValues Rules = Balance.Default.Perception;
@@ -78,27 +86,35 @@ internal sealed class Net(World world)
 
     /// <summary>The squads that would take the request on right now, the best placed first.</summary>
     public List<Squad> Able(Squad asker, Need need, Occasion occasion, Vector2 place) =>
-        [.. Offers(new Request(asker, need, occasion, place, world.Tick))
-            .Where(offer => offer.Refusal is null)
+        Able(Offers(new Request(asker, need, occasion, place, world.Tick)), need);
+
+    private static List<Squad> Able(List<(Squad Squad, float Worth, string? Refusal)> offers, Need need) =>
+        [.. offers.Where(offer => offer.Refusal is null)
             .OrderByDescending(offer => offer.Worth).ThenBy(offer => offer.Squad.Id)
-            .Take(need == Need.Medic ? 1 : MostHelpers).Select(offer => offer.Squad)];
+            .Take(need == Need.CoveringFire ? MostHelpers : 1).Select(offer => offer.Squad)];
 
     /// <summary>
     /// Calls for help with the given words. Returns null when the squad stays silent: nobody is
     /// there to hear it, it has help already, or it asked only a moment ago.
     /// </summary>
     /// <param name="chosen">The helpers the asker has planned with, from <see cref="Able"/>.</param>
-    public Request? Ask(Squad asker, Need need, Occasion occasion, Vector2 place, string words, List<Squad>? chosen = null)
+    /// <param name="towards">For smoke: the enemy to hide from.</param>
+    public Request? Ask(Squad asker, Need need, Occasion occasion, Vector2 place, string words, List<Squad>? chosen = null, Vector2? towards = null)
     {
         // Help that stands is kept. Only a planned move, for which the asker has picked his helpers, starts anew.
         var hasHelp = _requests.Exists(request => request.Asker == asker && request.Need == need && request.Helpers.Count > 0);
         if (chosen is null && (hasHelp || world.Tick < _mayAskFrom.GetValueOrDefault((asker.Id, need)))) return null;
-        var request = new Request(asker, need, occasion, place, world.Tick);
+        var request = new Request(asker, need, occasion, place, world.Tick, towards);
         var offers = Offers(request);
         // Nobody who could even answer: then there is no point in calling.
-        if (!offers.Exists(offer => offer.Refusal is not "")) return null;
+        if (!offers.Exists(offer => offer.Refusal is not ""))
+        {
+            _mayAskFrom[(asker.Id, need)] = world.Tick + World.Ticks(SecondsAfterSilence);
+            return null;
+        }
 
-        var helpers = chosen ?? Able(asker, need, occasion, place);
+        var helpers = chosen ?? Able(offers, need);
+        if (need == Need.Smoke) return AskForSmoke(request, words, helpers, offers);
         foreach (var old in _requests.Where(old => old.Asker == asker && old.Need == need).ToList())
         {
             _requests.Remove(old);
@@ -120,6 +136,23 @@ internal sealed class Net(World world)
             .OrderBy(offer => Vector2.Distance(offer.Squad.Centre, asker.Centre)).FirstOrDefault();
         if (refusal.Squad is not null)
             _answers.Add(new Answer(world.Tick + World.Ticks(Rules.RadioSeconds), refusal.Squad, asker, "Negativ. " + refusal.Refusal));
+        return request;
+    }
+
+    /// <summary>Smoke is thrown and done with: nothing stands, nothing has to end.</summary>
+    private Request AskForSmoke(Request request, string words, List<Squad> helpers, List<(Squad Squad, float Worth, string? Refusal)> offers)
+    {
+        var asker = request.Asker;
+        world.Report(asker, words);
+        _mayAskFrom[(asker.Id, Need.Smoke)] = world.Tick + World.Ticks(helpers.Count > 0 ? SecondsBetweenRequests : SecondsAfterRefusal);
+        foreach (var helper in helpers)
+        {
+            helper.Tactics.Help(request);
+            _answers.Add(new Answer(world.Tick + World.Ticks(ShiftSeconds), helper, asker, "Rauch kommt."));
+        }
+        if (helpers.Count == 0 && offers.Where(offer => offer.Refusal!.Length > 0)
+                .OrderBy(offer => Vector2.Distance(offer.Squad.Centre, asker.Centre)).FirstOrDefault() is { Squad: not null } refusal)
+            _answers.Add(new Answer(world.Tick + World.Ticks(ShiftSeconds), refusal.Squad, asker, "Negativ. " + refusal.Refusal));
         return request;
     }
 
@@ -172,7 +205,12 @@ internal sealed class Net(World world)
                 request.Helpers.Remove(helper);
                 helper.Tactics.EndHelp(request);
                 if (request.Standing.Remove(helper) && request.Asker.Tactics.StillNeeds(request))
-                    world.Report(helper, request.Need == Need.Medic ? "Sanitäter bricht ab." : "Stellen Feuerschutz ein.", request.Asker);
+                    world.Report(helper, request.Need switch
+                    {
+                        Need.Medic => "Sanitäter bricht ab.",
+                        Need.Reinforcement => "Verstärkung bricht ab.",
+                        _ => "Stellen Feuerschutz ein.",
+                    }, request.Asker);
             }
             if (request.Helpers.Count > 0 && request.Asker.Tactics.StillNeeds(request)) continue;
             _requests.Remove(request);
@@ -190,7 +228,11 @@ internal sealed class Net(World world)
         {
             if (other == asker || other.Player != asker.Player || other.Leader is null) continue;
             if (request.Need == Need.Medic != (other.Type == SquadType.Medic)) continue;
+            if (request.Need == Need.Reinforcement && other.Type is not (SquadType.Rifle or SquadType.MachineGun)) continue;
             if (Vector2.Distance(other.Centre, asker.Centre) > HelpRange) continue;
+            // Nobody asks the squad he came to help, nor one that is calling for the same thing.
+            if (HelpedBy(asker)?.Asker == other) continue;
+            if (request.Need != Need.CoveringFire && _requests.Exists(own => own.Asker == other && own.Need == request.Need)) continue;
             // Whoever is calling for cover because he is in trouble himself is in no state to give it.
             if (request.Need == Need.CoveringFire && _requests.Exists(own => own.Asker == other
                 && own.Occasion is Occasion.Pinned or Occasion.BreakAway)) continue;

@@ -211,7 +211,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         var goal = FallBackPlace(threats);
         var facing = enemy is null ? squad.OrderFacing : Formations.Facing(enemy.Position - goal);
         squad.Assign(fit, goal, facing, Formation.Line);
-        if (enemy is not null && Freedom != Freedom.Tight) _casualties.LaySmoke(squad.Centre, enemy.Position);
+        if (enemy is not null && Freedom != Freedom.Tight && !_casualties.LaySmoke(squad.Centre, enemy.Position))
+            world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, squad.Centre, "Erbitten Rauch.", towards: enemy.Position);
         if (squad.Leader is { } leader) world.Say(leader, "Zurück, sprungweise!");
         if (!AskForCover(Occasion.BreakAway, "Weichen aus. Erbitten Feuerschutz.")) world.Report(squad, "Weichen aus.");
     }
@@ -254,7 +255,12 @@ internal sealed partial class Tactics(World world, Squad squad)
     public void LaySmoke(Vector2 target)
     {
         if (_casualties.LaySmoke(target, target, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
-        else world.Report(squad, squad.Fit.Any(m => m.SmokeGrenades > 0) ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.");
+        else
+        {
+            // What the squad cannot do itself, a neighbour may.
+            var words = _casualties.HasSmoke ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.";
+            if (world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, target, words + " Erbitten Rauch.") is null) world.Report(squad, words);
+        }
     }
 
     public void Recover()

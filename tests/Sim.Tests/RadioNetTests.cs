@@ -185,6 +185,76 @@ public class RadioNetTests
     }
 
     [Fact]
+    public void A_squad_without_smoke_asks_and_the_neighbour_throws_it()
+    {
+        var thrown = Count(seed =>
+        {
+            var map = new GameMap(160, 60);
+            map.Fill(30, 10, 1, 40, Terrain.LowWall);
+            var simulation = new Simulation(map, (uint)seed);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(26, 24), 0);
+            var neighbour = simulation.AddSquad(0, SquadType.Rifle, new(26, 40), 0);
+            simulation.AddSquad(1, SquadType.MachineGun, new(130, 30), MathF.PI);
+            foreach (var member in squad.Members) member.SmokeGrenades = 0;
+            Run(simulation, 10);
+            var victim = squad.Members[^1];
+            victim.Position = new Vector2(36, 26);
+            simulation.World.Combat.Strike(victim, Wound.Critical);
+
+            var heard = Run(simulation, 40);
+            var request = heard.Find(h => h.Squad == squad.Id && h.Text.EndsWith("Erbitten Rauch."));
+            var answer = heard.Find(h => h.Squad == neighbour.Id && h.To == squad.Id && h.Text == "Rauch kommt.");
+            var isHidden = simulation.TakeSnapshot(0).Smoke.Any(cloud => Vector2.Distance(new(cloud.Centre.X, cloud.Centre.Z), victim.Position) < 20);
+            return request is not null && answer is not null && isHidden && neighbour.Members.Sum(m => m.SmokeGrenades) < neighbour.Members.Count;
+        });
+        Assert.True(thrown >= 0.8 * Runs, $"The neighbour threw smoke in {thrown} of {Runs} battles.");
+    }
+
+    [Fact]
+    public void A_squad_that_is_outnumbered_calls_for_another_which_comes_up_beside_it()
+    {
+        var joined = Count(seed =>
+        {
+            var map = new GameMap(260, 100);
+            map.Fill(100, 30, 1, 40, Terrain.LowWall);
+            map.AddBuilding(new Building(50, 10, 6, 80, 6));
+            var simulation = new Simulation(map, (uint)seed);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(96, 50), 0);
+            var reserve = simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
+            var enemies = new[] { 35, 50, 65 }.Select(z => simulation.AddSquad(1, SquadType.Rifle, new(220, z), MathF.PI).Id).ToArray();
+            simulation.Submit(1, new MoveCommand(enemies, new Order(new(120, 50), null, Formation.Line)));
+
+            var nearest = float.MaxValue;
+            var heard = Run(simulation, 150, () => nearest = MathF.Min(nearest, Vector2.Distance(reserve.Centre, squad.Centre)));
+            return heard.Exists(h => h.Squad == squad.Id && h.Text == "Erbitten Verstärkung.")
+                && heard.Exists(h => h.Squad == reserve.Id && h.To == squad.Id && h.Text == "Verstärkung kommt.") && nearest < 35;
+        });
+        Assert.True(joined >= 0.8 * Runs, $"The reserve came in {joined} of {Runs} battles.");
+    }
+
+    [Fact]
+    public void A_reserve_that_was_told_to_do_exactly_as_ordered_stays_where_it_is()
+    {
+        var stayed = Count(seed =>
+        {
+            var map = new GameMap(260, 100);
+            map.Fill(100, 30, 1, 40, Terrain.LowWall);
+            map.AddBuilding(new Building(50, 10, 6, 80, 6));
+            var simulation = new Simulation(map, (uint)seed);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(96, 50), 0);
+            var reserve = simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
+            simulation.Submit(0, new MoveCommand([reserve.Id], new Order(new(20, 50), 0, Freedom: Freedom.Tight)));
+            var enemies = new[] { 35, 50, 65 }.Select(z => simulation.AddSquad(1, SquadType.Rifle, new(220, z), MathF.PI).Id).ToArray();
+            simulation.Submit(1, new MoveCommand(enemies, new Order(new(120, 50), null, Formation.Line)));
+
+            var heard = Run(simulation, 150);
+            return Vector2.Distance(reserve.Centre, new(20, 50)) < 10 && !heard.Exists(h => h.Text == "Verstärkung kommt.")
+                && (!heard.Exists(h => h.Text == "Erbitten Verstärkung.") || heard.Exists(h => h.Squad == reserve.Id && h.Text == "Negativ. Eigener Auftrag geht vor."));
+        });
+        Assert.Equal(Runs, stayed);
+    }
+
+    [Fact]
     public void Nobody_calls_when_nobody_could_answer()
     {
         var map = new GameMap(220, 100);

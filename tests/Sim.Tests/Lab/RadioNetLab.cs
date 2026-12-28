@@ -19,6 +19,8 @@ public class RadioNetLab(ITestOutputHelper output)
         ("Zwei Trupps und MG mit demselben Ziel", 300, seed => Attack(seed, true)),
         ("Zwei Trupps umgehen MG hinter Hecke", 300, Hedge),
         ("Zug greift Stellung an, MG und Sanitäter hinten", 420, Platoon),
+        ("Trupp hält Mauer gegen drei, Reserve hinter Haus", 300, seed => Defence(seed, 3)),
+        ("Trupp hält Mauer gegen zwei, Reserve hinter Haus", 300, seed => Defence(seed, 2)),
     ];
 
     [Fact]
@@ -46,7 +48,22 @@ public class RadioNetLab(ITestOutputHelper output)
     }
 
     /// <summary>The defenders have no order and so behave as they did before there was a net.</summary>
-    private static void Quiet(Simulation simulation) => simulation.World.Net.QuietPlayer = 1;
+    private static void Quiet(Simulation simulation) =>
+        simulation.World.Net.QuietPlayer = Environment.GetEnvironmentVariable("BOUNDING_QUIET") == "0" ? 0 : 1;
+
+    /// <summary>Here side 0 defends, so it is compared with itself: once more with BOUNDING_QUIET=0.</summary>
+    private static Simulation Defence(uint seed, int attackers)
+    {
+        var map = new GameMap(260, 100);
+        map.Fill(100, 30, 1, 40, Terrain.LowWall);
+        map.AddBuilding(new Building(50, 10, 6, 80, 6));
+        var simulation = new Simulation(map, seed);
+        simulation.AddSquad(0, SquadType.Rifle, new(96, 50), 0);
+        simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
+        var enemies = new[] { 35, 65, 50 }.Take(attackers).Select(z => simulation.AddSquad(1, SquadType.Rifle, new(220, z), MathF.PI).Id).ToArray();
+        simulation.Submit(1, new MoveCommand(enemies, new Order(new(120, 50), null, Formation.Line)));
+        return simulation;
+    }
 
     private static bool IsBeaten(Simulation simulation, int player) => simulation.Squads.Where(squad => squad.Player == player)
         .All(squad => squad.Fit.All(m => m.Condition.Spirit == Spirit.Broken));

@@ -12,11 +12,15 @@ internal sealed partial class Tactics
     private const float LongestPinnedHelpSeconds = 60;
     private const float LongestStalledHelpSeconds = 120;
     private const float LongestMedicHelpSeconds = 240;
+    private const float LongestJoinSeconds = 300;
+    private const float BesideMetres = 20;
+    private const int LeastToJoin = 4;
     private const int LeastShooters = 2;
 
     private Request? _helping;
     private int _helpingFrom;
     private Vector2 _cameFrom;
+    private Vector2 _goingTo;
 
     /// <summary>
     /// What this squad says to a request: how much it could do, or why it cannot. An empty reason
@@ -28,7 +32,16 @@ internal sealed partial class Tactics
         var fit = squad.Fit.ToList();
         var isSameMatter = _helping is { } current && current.Asker == request.Asker && current.Need == request.Need;
         if (!isSameMatter && (_helping is not null || _supported is not null))
-            return (0, _helping?.Need == Need.Medic ? "Versorgen noch Verwundete." : "Geben schon Feuerschutz.");
+        {
+            // Already at work for the very squad that calls, there is nothing to explain.
+            if (_helping?.Asker == request.Asker) return (0, "");
+            return (0, _helping?.Need switch
+            {
+                Need.Medic => "Versorgen noch Verwundete.",
+                Need.Reinforcement => "Sind schon als Verstärkung unterwegs.",
+                _ => "Geben schon Feuerschutz.",
+            });
+        }
         if (Drill is Drill.Flank or Drill.Assault) return (0, "Greifen selbst an.");
         if (Drill is Drill.BreakAway or Drill.Regroup) return (0, "");
         var isPinned = fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count;
@@ -41,7 +54,25 @@ internal sealed partial class Tactics
         // Whoever attacks alongside does not stop because the other one is stuck. His own advance helps more.
         if (isOnTheWay && request.Occasion == Occasion.Stalled) return (0, SharesOrderWith(request.Asker) ? "" : "Eigener Auftrag geht vor.");
 
-        return request.Need == Need.Medic ? ConsiderTending(request, isSameMatter) : ConsiderCovering(request, fit, isSameMatter);
+        return request.Need switch
+        {
+            Need.Medic => ConsiderTending(request, isSameMatter),
+            Need.Smoke => _casualties.CanLay(request.Place, request.Enemy ?? request.Place) ? (1000 - Vector2.Distance(squad.Centre, request.Place), null)
+                : (0, _casualties.HasSmoke ? "" : "Kein Rauch mehr."),
+            Need.Reinforcement => ConsiderJoining(request, fit, isOnTheWay),
+            _ => ConsiderCovering(request, fit, isSameMatter),
+        };
+    }
+
+    private (float Worth, string? Refusal) ConsiderJoining(Request request, List<Soldier> fit, bool isOnTheWay)
+    {
+        if (squad.IsInCombat) return (0, "Stehen unter Feuer.");
+        // Whoever was told to go somewhere or to do exactly as ordered stays with that.
+        if (isOnTheWay || Freedom == Freedom.Tight) return (0, "Eigener Auftrag geht vor.");
+        var map = world.Map;
+        var isReachable = map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Asker.Centre));
+        if (Strength(fit) < LeastToJoin || !isReachable) return (0, "");
+        return (1000 - Vector2.Distance(squad.Centre, request.Asker.Centre), null);
     }
 
     private (float Worth, string? Refusal) ConsiderCovering(Request request, List<Soldier> fit, bool isSameMatter)
@@ -81,6 +112,11 @@ internal sealed partial class Tactics
             _helping = request;
             return;
         }
+        if (request.Need == Need.Smoke)
+        {
+            _casualties.LaySmoke(request.Place, request.Enemy ?? request.Place, isDirect: true);
+            return;
+        }
         _helpingFrom = world.Tick;
         if (request.Need == Need.CoveringFire)
         {
@@ -93,7 +129,8 @@ internal sealed partial class Tactics
         else
         {
             _cameFrom = squad.Centre;
-            GoTo(request.Place);
+            _goingTo = request.Need == Need.Medic ? request.Place : Beside(request);
+            GoTo(_goingTo, request.Need == Need.Medic ? null : request.Place);
         }
         _helping = request;
     }
@@ -131,6 +168,7 @@ internal sealed partial class Tactics
             Occasion.Pinned => seconds < LongestPinnedHelpSeconds && squad.IsUnderFire(10),
             Occasion.Stalled => seconds < LongestStalledHelpSeconds && _supported is null && Drill is Drill.Support or Drill.Bounding,
             Occasion.BreakAway => Drill == Drill.BreakAway,
+            Occasion.Outnumbered => seconds < LongestJoinSeconds && squad.IsInCombat,
             _ => seconds < LongestMedicHelpSeconds
                 && squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true }),
         };
@@ -154,18 +192,51 @@ internal sealed partial class Tactics
         ConfirmSupport();
         // A man who lies bleeding is reason enough to call again, also when nobody reported him.
         if (squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true })) AskForMedic("Erbitten Sanitäter.");
+        AskForReinforcement();
+    }
+
+    /// <summary>
+    /// Holding a place under fire against more than the squad can deal with, or with half of it
+    /// down, the leader calls for another squad to come up beside him.
+    /// </summary>
+    private void AskForReinforcement()
+    {
+        if (squad.Type == SquadType.Medic || !squad.IsUnderFire(10) || Drill is Drill.Flank or Drill.Assault or Drill.BreakAway or Drill.Regroup) return;
+        var fit = squad.Fit.ToList();
+        if (squad.HasDestination && !_hasGivenUp && fit.Any(HasWayToGo)) return;
+        var threats = Certain(squad.Leader);
+        if (Mind.MostUrgent(threats, squad.Centre) is not { } enemy) return;
+        var strength = threats.Sum(c => c.Kind == ContactKind.MachineGun ? 4 : 1);
+        if (strength <= Strength(fit) && fit.Count * 2 > squad.Members.Count) return;
+        world.Net.Ask(squad, Need.Reinforcement, Occasion.Outnumbered, enemy.Position, "Erbitten Verstärkung.");
+    }
+
+    /// <summary>The place next to the squad that asked, on the side this squad comes from.</summary>
+    private Vector2 Beside(Request request)
+    {
+        var centre = request.Asker.Centre;
+        var ahead = Vector2.Normalize(request.Place - centre + new Vector2(0.01f, 0));
+        var aside = new Vector2(-ahead.Y, ahead.X) * BesideMetres;
+        var place = Vector2.Distance(centre + aside, squad.Centre) < Vector2.Distance(centre - aside, squad.Centre) ? centre + aside : centre - aside;
+        return Vector2.Clamp(place, new Vector2(2, 2), new Vector2(world.Map.Width - 2, world.Map.Depth - 2));
     }
 
     /// <summary>Says on the radio that the help stands, once the call has been heard and taken in.</summary>
     private void ConfirmSupport()
     {
         if (_helping is not { } request || !Helps(request)) return;
-        if (request.Need == Need.Medic && Drill == Drill.March && Vector2.Distance(squad.WayEnd, request.Place) > BackAtPlaceMetres
-            && Vector2.Distance(squad.Centre, request.Place) > BackAtPlaceMetres) GoTo(request.Place);
+        // Whatever the squad got into on its way, it goes on to where it is needed.
+        if (request.Need != Need.CoveringFire && Drill == Drill.March && Vector2.Distance(squad.WayEnd, _goingTo) > BackAtPlaceMetres
+            && Vector2.Distance(squad.Centre, _goingTo) > BackAtPlaceMetres) GoTo(_goingTo, request.Need == Need.Medic ? null : request.Place);
         if (request.Standing.Contains(squad) || world.Tick - _helpingFrom < World.Ticks(Balance.Default.Perception.RadioSeconds)) return;
         request.Standing.Add(squad);
         _hasConfirmed = true;
-        world.ReportOnce(squad, request.Need == Need.Medic ? "Sanitäter kommt." : "Feuerschutz steht.", request.Asker);
+        world.ReportOnce(squad, request.Need switch
+        {
+            Need.Medic => "Sanitäter kommt.",
+            Need.Reinforcement => "Verstärkung kommt.",
+            _ => "Feuerschutz steht.",
+        }, request.Asker);
     }
 
     /// <summary>
@@ -209,9 +280,12 @@ internal sealed partial class Tactics
     }
 
     /// <summary>Walks the squad to a place without changing what the player ordered.</summary>
-    private void GoTo(Vector2 place)
+    /// <param name="front">What the men are to face there, or null for the way they came.</param>
+    private void GoTo(Vector2 place, Vector2? front = null)
     {
         var fit = squad.Fit.ToList();
-        if (fit.Count > 0) squad.Assign(fit, place, Formations.Facing(place - squad.Centre + new Vector2(0.01f, 0)), squad.Formation);
+        if (fit.Count == 0) return;
+        var facing = Formations.Facing((front ?? place) - (front is null ? squad.Centre : place) + new Vector2(0.01f, 0));
+        squad.Assign(fit, place, facing, front is null ? squad.Formation : Formation.Line);
     }
 }
