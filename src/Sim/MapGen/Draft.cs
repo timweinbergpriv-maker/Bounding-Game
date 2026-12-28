@@ -3,7 +3,22 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>A place where people live, with the radius its houses keep to.</summary>
-internal sealed record Site(Vector2 Centre, float Radius, Settlement Kind);
+internal sealed record Site(Vector2 Centre, float Radius, PlaceKind Kind, PlaceSide Side);
+
+internal enum PlaceKind
+{
+    Farm,
+    Village,
+    Town,
+}
+
+/// <summary>Whether a place lies on the main road to the north or south border.</summary>
+internal enum PlaceSide
+{
+    Elsewhere,
+    North,
+    South,
+}
 
 /// <summary>A map in the making: what the steps of the generator pass on to each other.</summary>
 internal sealed class Draft
@@ -13,6 +28,7 @@ internal sealed class Draft
     private readonly Terrain[] _ground;
     private readonly float[] _roadDistance;
     private readonly float[] _waterDistance;
+    private readonly bool[] _isStream;
 
     public Draft(MapSettings settings, uint seed)
     {
@@ -23,6 +39,7 @@ internal sealed class Draft
         Heights = new float[(Size + 1) * (Size + 1)];
         _roadDistance = new float[Size * Size];
         _waterDistance = new float[(Size + 1) * (Size + 1)];
+        _isStream = new bool[Size * Size];
         Array.Fill(_roadDistance, FarAway);
         Array.Fill(_waterDistance, FarAway);
     }
@@ -56,7 +73,10 @@ internal sealed class Draft
     /// <summary>Metres to the edge of the nearest road, 0 on it. Exact up to about 12 m.</summary>
     public ref float RoadDistance(int x, int z) => ref _roadDistance[z * Size + x];
 
-    /// <summary>Metres from the corner of a cell to the middle of the river or stream.</summary>
+    /// <summary>True where a stream flows, which a road simply crosses. A ford in a river does not count.</summary>
+    public ref bool IsStream(int x, int z) => ref _isStream[z * Size + x];
+
+    /// <summary>Metres from the corner of a cell to the middle of the nearest river or stream.</summary>
     public ref float WaterDistance(int x, int z) => ref _waterDistance[z * (Size + 1) + x];
 
     /// <summary>The same for places between the corners and outside of the map.</summary>

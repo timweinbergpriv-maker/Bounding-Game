@@ -21,16 +21,24 @@ internal sealed class Settlements(Draft draft)
     {
         var skew = _dice.Between(-0.08f, 0.08f);
         var tilt = _dice.Chance(0.5f) ? 1 : -1;
-        List<Vector2> places = [new(0.5f, 0.5f), new(0.5f + skew, 0.18f), new(0.5f - skew, 0.82f)];
-        if (draft.Size > 200) places.AddRange([new(0.29f, 0.5f - tilt * 0.15f), new(0.71f, 0.5f + tilt * 0.15f)]);
-        if (draft.Size > 400) places.AddRange([new(0.31f, 0.5f + tilt * 0.22f), new(0.69f, 0.5f - tilt * 0.22f)]);
+        List<(Vector2 At, PlaceSide Side)> places =
+        [
+            (new(0.5f, 0.5f), PlaceSide.Elsewhere), (new(0.5f + skew, 0.18f), PlaceSide.North), (new(0.5f - skew, 0.82f), PlaceSide.South),
+            .. Pair(0.29f, -0.15f), .. Pair(0.31f, 0.22f), .. Pair(0.17f, -0.34f), .. Pair(0.17f, 0.36f),
+        ];
+        var count = draft.Settings.Places;
+        // An even number leaves one out on the line between the two sides, where nobody misses it.
+        if (count % 2 == 0) places.RemoveAt(count == 2 || _dice.Chance(0.5f) ? 2 : 1);
 
-        for (var i = 0; i < places.Count; i++)
+        for (var i = 0; i < count; i++)
         {
             var (kind, radius) = KindOf(i);
-            var wish = (places[i] + new Vector2(_dice.Between(-0.025f, 0.025f), _dice.Between(-0.025f, 0.025f))) * draft.Size;
-            draft.Sites.Add(new Site(FindBuildingGround(wish, kind == Settlement.Farms ? 24 : 18), radius, kind));
+            var wish = (places[i].At + new Vector2(_dice.Between(-0.025f, 0.025f), _dice.Between(-0.025f, 0.025f))) * draft.Size;
+            draft.Sites.Add(new Site(FindBuildingGround(wish, kind == PlaceKind.Farm ? 24 : 18), radius, kind, places[i].Side));
         }
+
+        (Vector2, PlaceSide)[] Pair(float x, float z) =>
+            [(new(x, 0.5f + tilt * z), PlaceSide.Elsewhere), (new(1 - x, 0.5f - tilt * z), PlaceSide.Elsewhere)];
     }
 
     /// <summary>Takes the edge off the hills where people build.</summary>
@@ -58,8 +66,8 @@ internal sealed class Settlements(Draft draft)
     {
         foreach (var site in draft.Sites)
         {
-            if (site.Kind == Settlement.Town) LayTown(site, roads);
-            else if (site.Kind != Settlement.Farms) LayLanes(site, roads);
+            if (site.Kind == PlaceKind.Town) LayTown(site, roads);
+            else if (site.Kind != PlaceKind.Farm) LayLanes(site, roads);
         }
     }
 
@@ -69,14 +77,14 @@ internal sealed class Settlements(Draft draft)
         {
             var first = draft.Buildings.Count;
             var streets = StreetsOf(site);
-            if (site.Kind is Settlement.Town or Settlement.Village && site.Radius > 30) PlaceAlong(site, streets, 1, _ => (9, _dice.Whole(16, 18), 8, 5));
+            if (site.Kind is PlaceKind.Town or PlaceKind.Village && site.Radius > 30) PlaceAlong(site, streets, 1, _ => (9, _dice.Whole(16, 18), 8, 5));
             switch (site.Kind)
             {
-                case Settlement.Farms:
+                case PlaceKind.Farm:
                     PlaceAlong(site, streets, 1, _ => (_dice.Whole(9, 12), _dice.Whole(7, 9), 2 * StoreyHeight, _dice.Whole(3, 5)));
                     PlaceAlong(site, streets, _dice.Whole(2, 3), _ => (_dice.Whole(10, 16), _dice.Whole(7, 9), 4.5f, _dice.Whole(3, 7)));
                     break;
-                case Settlement.Town:
+                case PlaceKind.Town:
                     PlaceAlong(site, streets, (int)(site.Radius * site.Radius * 3.14f / 300), TownHouse);
                     break;
                 default:
@@ -95,17 +103,15 @@ internal sealed class Settlements(Draft draft)
             : (_dice.Whole(7, 11), _dice.Whole(7, 9), _dice.Chance(0.4f) ? 2 * StoreyHeight : 4, _dice.Whole(2, 5));
     }
 
-    private (Settlement Kind, float Radius) KindOf(int number)
+    /// <summary>The largest places come first: in the middle and on the line between the two sides.</summary>
+    private (PlaceKind Kind, float Radius) KindOf(int number)
     {
-        var size = draft.Size;
-        return draft.Settings.Settlement switch
-        {
-            Settlement.Village when number == 0 => (Settlement.Village, size <= 200 ? 40 : 55),
-            Settlement.Villages when number == 0 => (Settlement.Village, size <= 200 ? 31 : 50),
-            Settlement.Villages when number <= (size <= 400 ? 2 : 4) => (Settlement.Village, size <= 200 ? 26 : 40),
-            Settlement.Town when number == 0 => (Settlement.Town, size switch { <= 200 => 50, <= 400 => 90, <= 600 => 125, _ => 160 }),
-            _ => (Settlement.Farms, FarmRadius),
-        };
+        var (size, settings) = (draft.Size, draft.Settings);
+        if (number < settings.Towns)
+            return (PlaceKind.Town, number == 0 ? size switch { <= 200 => 50, <= 400 => 90, <= 600 => 125, _ => 160 } : size <= 600 ? 65 : 85);
+        if (number >= settings.Towns + settings.Villages) return (PlaceKind.Farm, FarmRadius);
+        if (number > 0) return (PlaceKind.Village, size <= 200 ? 26 : 40);
+        return (PlaceKind.Village, settings.Villages == 1 ? size <= 200 ? 40 : 55 : size <= 200 ? 31 : 50);
     }
 
     /// <summary>The flattest dry place near the wish.</summary>
@@ -278,7 +284,7 @@ internal sealed class Settlements(Draft draft)
     /// <summary>Gives many houses a yard or garden with a wall or a hedge around it.</summary>
     private void Enclose(Building house, Site site)
     {
-        if (!_dice.Chance(site.Kind == Settlement.Town ? 0.4f : 0.65f)) return;
+        if (!_dice.Chance(site.Kind == PlaceKind.Town ? 0.4f : 0.65f)) return;
         int west = _dice.Whole(3, 9), north = _dice.Whole(3, 9), east = _dice.Whole(3, 9), south = _dice.Whole(3, 9);
         int left = house.X - west, top = house.Z - north;
         int right = house.X + house.Width + east - 1, bottom = house.Z + house.Depth + south - 1;

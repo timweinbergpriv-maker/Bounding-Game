@@ -7,7 +7,7 @@ public class GeneratedMapTests
     [Fact]
     public void Host_and_guest_make_the_same_map_from_its_code()
     {
-        using var table = new Table(map: "gen1-200-villages-river-steep-much-much-4294967295");
+        using var table = new Table(map: "gen2-200-steep-0.3.0-1.1-6.medium-much-much-4294967295");
         var (host, client) = (table.Host, table.Join());
         table.Run(2);
 
@@ -20,5 +20,5 @@ public class GeneratedMapTests
     }
 
     [Fact]
-    public void An_unknown_map_is_refused() => Assert.False(MatchSetup.Knows("gen1-400-castle-river-flat-much-much-1"));
+    public void An_unknown_map_is_refused() => Assert.False(MatchSetup.Knows("gen2-400-flat-castle-0.1-8.medium-much-much-1"));
 }
