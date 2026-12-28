@@ -1,0 +1,123 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+public enum Terrain : byte
+{
+    Grass,
+    Field,
+    Road,
+    LowWall,
+    Tree,
+    Building,
+}
+
+/// <summary>Axis-aligned building footprint in cells.</summary>
+public readonly record struct Building(int X, int Z, int Width, int Depth, float Height);
+
+/// <summary>
+/// The battlefield as a grid of 1 m cells. Positions are metres: X runs east, Y of a
+/// <see cref="Vector2"/> runs south (the view maps it to the 3D Z axis).
+/// </summary>
+public sealed class GameMap
+{
+    private readonly Terrain[] _terrain;
+    private readonly float[] _heights;
+    private int[]? _regions;
+
+    public GameMap(int width, int depth)
+    {
+        Width = width;
+        Depth = depth;
+        _terrain = new Terrain[width * depth];
+        _heights = new float[(width + 1) * (depth + 1)];
+    }
+
+    public int Width { get; }
+    public int Depth { get; }
+    public List<Building> Buildings { get; } = [];
+    public List<Vector2> CapturePoints { get; } = [];
+
+    public int Index(int x, int z) => z * Width + x;
+    public bool Contains(int x, int z) => x >= 0 && z >= 0 && x < Width && z < Depth;
+    public Terrain this[int x, int z] => _terrain[Index(x, z)];
+    public Terrain TerrainAt(Vector2 p) => this[Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1)];
+    public static bool Blocks(Terrain terrain) => terrain is Terrain.Tree or Terrain.Building;
+    public bool IsPassable(int x, int z) => Contains(x, z) && !Blocks(this[x, z]);
+    public bool IsPassable(Vector2 p) => IsPassable((int)MathF.Floor(p.X), (int)MathF.Floor(p.Y));
+    public Vector2 Centre(int index) => new(index % Width + 0.5f, index / Width + 0.5f);
+
+    public int CellOf(Vector2 p) =>
+        Index(Math.Clamp((int)p.X, 0, Width - 1), Math.Clamp((int)p.Y, 0, Depth - 1));
+
+    public void Set(int x, int z, Terrain terrain)
+    {
+        if (!Contains(x, z)) return;
+        _terrain[Index(x, z)] = terrain;
+        _regions = null;
+    }
+
+    public void Fill(int x, int z, int width, int depth, Terrain terrain)
+    {
+        for (var cz = z; cz < z + depth; cz++)
+            for (var cx = x; cx < x + width; cx++)
+                Set(cx, cz, terrain);
+    }
+
+    public void AddBuilding(Building building)
+    {
+        Buildings.Add(building);
+        Fill(building.X, building.Z, building.Width, building.Depth, Terrain.Building);
+    }
+
+    public void SetVertexHeight(int x, int z, float height) => _heights[z * (Width + 1) + x] = height;
+    public float VertexHeight(int x, int z) => _heights[z * (Width + 1) + x];
+
+    /// <summary>Ground height, interpolated between the corners of the cell.</summary>
+    public float HeightAt(Vector2 p)
+    {
+        var x = Math.Clamp(p.X, 0, Width - 0.001f);
+        var z = Math.Clamp(p.Y, 0, Depth - 0.001f);
+        int ix = (int)x, iz = (int)z;
+        float fx = x - ix, fz = z - iz;
+        var north = VertexHeight(ix, iz) * (1 - fx) + VertexHeight(ix + 1, iz) * fx;
+        var south = VertexHeight(ix, iz + 1) * (1 - fx) + VertexHeight(ix + 1, iz + 1) * fx;
+        return north * (1 - fz) + south * fz;
+    }
+
+    /// <summary>True when a soldier can walk from one cell to the other at all.</summary>
+    public bool AreConnected(int cellA, int cellB)
+    {
+        var regions = _regions ??= BuildRegions();
+        return regions[cellA] != 0 && regions[cellA] == regions[cellB];
+    }
+
+    private int[] BuildRegions()
+    {
+        var regions = new int[_terrain.Length];
+        var open = new Queue<int>();
+        var next = 0;
+        for (var start = 0; start < regions.Length; start++)
+        {
+            if (regions[start] != 0 || Blocks(_terrain[start])) continue;
+            regions[start] = ++next;
+            open.Enqueue(start);
+            while (open.TryDequeue(out var cell))
+            {
+                int x = cell % Width, z = cell / Width;
+                Visit(x - 1, z);
+                Visit(x + 1, z);
+                Visit(x, z - 1);
+                Visit(x, z + 1);
+            }
+        }
+        return regions;
+
+        void Visit(int x, int z)
+        {
+            if (!IsPassable(x, z) || regions[Index(x, z)] != 0) return;
+            regions[Index(x, z)] = next;
+            open.Enqueue(Index(x, z));
+        }
+    }
+}

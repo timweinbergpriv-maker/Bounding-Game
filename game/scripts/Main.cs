@@ -1,0 +1,39 @@
+using Bounding.Sim;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>Starts a match and connects its session to the view and the input.</summary>
+public partial class Main : Node3D
+{
+    private IGameSession _session = null!;
+    private Hud _hud = null!;
+    private bool _paused;
+
+    public override void _Ready()
+    {
+        var simulation = VillageMatch.Create(seed: 1);
+        _session = new LocalSession(simulation, player: 0, new PatrolBot(1, simulation.Map));
+
+        var camera = new CameraRig(_session.Map, new Vector3(34, 0, 100));
+        var army = new ArmyView(_session);
+        _hud = new Hud();
+        AddChild(new BattlefieldView(_session.Map));
+        AddChild(camera);
+        AddChild(army);
+        AddChild(_hud);
+        AddChild(new CommandInput(_session, camera, army, _hud));
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_paused) _session.Advance(delta);
+    }
+
+    public override void _UnhandledKeyInput(InputEvent input)
+    {
+        if (input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.P }) return;
+        _paused = !_paused;
+        _hud.ShowPaused(_paused);
+    }
+}
