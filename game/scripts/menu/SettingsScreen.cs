@@ -28,7 +28,7 @@ public partial class SettingsScreen(Action close) : Control
     ];
 
     private readonly VBoxContainer _tabs = new();
-    private readonly VBoxContainer _rows = new();
+    private readonly RowList _rows = new();
     private readonly List<Action> _refresh = [];
 
     public override void _Ready()
@@ -49,12 +49,12 @@ public partial class SettingsScreen(Action close) : Control
         AddTab("Ton", ShowVolumes);
         AddTab("Steuerung", ShowControls);
 
-        _rows.AddThemeConstantOverride("separation", 0);
         AddChild(_rows);
-        _rows.SetAnchorsPreset(LayoutPreset.TopWide);
+        _rows.SetAnchorsPreset(LayoutPreset.FullRect);
         _rows.OffsetLeft = 480;
         _rows.OffsetRight = -80;
         _rows.OffsetTop = 252;
+        _rows.OffsetBottom = -120;
 
         AddFooter(new ChoiceEntry("Zurück", 20, close), LayoutPreset.BottomLeft);
         AddFooter(new ChoiceEntry("Zurücksetzen", 18, ResetAll), LayoutPreset.BottomRight);
@@ -77,7 +77,7 @@ public partial class SettingsScreen(Action close) : Control
         tab = new ChoiceEntry(name, 25, () =>
         {
             foreach (var other in _tabs.GetChildren()) ((ChoiceEntry)other).Chosen = other == tab;
-            foreach (var row in _rows.GetChildren()) row.QueueFree();
+            _rows.Clear();
             _refresh.Clear();
             show();
         });
@@ -99,7 +99,7 @@ public partial class SettingsScreen(Action close) : Control
         {
             var options = new ChoiceRow(setting, 18, choice => GameSettings.Change(GetWindow(), setting, choice));
             _refresh.Add(options.MarkChoice);
-            AddRow(setting.Label, options, height: 68);
+            _rows.Add(setting.Label, options, height: 68, lowest: 46);
         }
     }
 
@@ -109,25 +109,14 @@ public partial class SettingsScreen(Action close) : Control
         {
             var volume = new VolumeRow(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
             _refresh.Add(volume.QueueRedraw);
-            AddRow(setting.Label, volume, height: 68);
+            _rows.Add(setting.Label, volume, height: 68, lowest: 46);
         }
         ShowSettings(GameSettings.Radio);
     }
 
     private void ShowControls()
     {
-        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 29);
-    }
-
-    private void AddRow(string label, Control content, int height)
-    {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, height) };
-        var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(name);
-        row.AddChild(content);
-        _rows.AddChild(row);
-        _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
+        foreach (var (action, keys) in Controls) _rows.Add(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 29, lowest: 27);
     }
 
     private void ResetAll()

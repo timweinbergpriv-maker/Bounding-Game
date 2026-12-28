@@ -15,6 +15,10 @@ public partial class WorldLight : Node3D
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
     };
 
+    private const float Haze = 0.0007f;
+
+    private Environment _air = null!;
+
     public override void _Ready()
     {
         AddChild(_sun);
@@ -25,34 +29,35 @@ public partial class WorldLight : Node3D
             GroundHorizonColor = new Color("dcd8cb"),
             GroundBottomColor = new Color("8c8266"),
         };
-        AddChild(new WorldEnvironment
+        _air = new Environment
         {
-            Environment = new Environment
-            {
-                BackgroundMode = Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = sky },
-                AmbientLightSource = Environment.AmbientSource.Sky,
-                AmbientLightEnergy = 0.7f,
-                TonemapMode = Environment.ToneMapper.Agx,
-                TonemapExposure = 1.05f,
-                AdjustmentEnabled = true,
-                AdjustmentContrast = 1.12f,
-                AdjustmentSaturation = 0.94f,
-                SsaoEnabled = true,
-                SsaoRadius = 0.9f,
-                SsaoIntensity = 2.2f,
-                FogEnabled = true,
-                FogLightColor = new Color("d9d3c2"),
-                FogDensity = 0.0007f,
-                FogSkyAffect = 0,
-            },
-        });
+            BackgroundMode = Environment.BGMode.Sky,
+            Sky = new Sky { SkyMaterial = sky },
+            AmbientLightSource = Environment.AmbientSource.Sky,
+            AmbientLightEnergy = 0.7f,
+            TonemapMode = Environment.ToneMapper.Agx,
+            TonemapExposure = 1.05f,
+            AdjustmentEnabled = true,
+            AdjustmentContrast = 1.12f,
+            AdjustmentSaturation = 0.94f,
+            SsaoEnabled = true,
+            SsaoRadius = 0.9f,
+            SsaoIntensity = 2.2f,
+            FogEnabled = true,
+            FogLightColor = new Color("d9d3c2"),
+            FogDensity = Haze,
+            FogSkyAffect = 0,
+        };
+        AddChild(new WorldEnvironment { Environment = _air });
     }
 
     /// <summary>Close up the shadows are sharp, from high above they reach as far as one can see.</summary>
     public override void _Process(double delta)
     {
-        if (GetViewport().GetCamera3D() is { } camera)
-            _sun.DirectionalShadowMaxDistance = Mathf.Clamp(camera.GlobalPosition.Y * 2.4f, 70, 240);
+        if (GetViewport().GetCamera3D() is not { } camera) return;
+        var height = camera.GlobalPosition.Y;
+        _sun.DirectionalShadowMaxDistance = Mathf.Max(Mathf.Clamp(height * 2.4f, 70, 240), height * 1.5f);
+        // Seen from high above, the haze would cover the whole land.
+        _air.FogDensity = Haze * Mathf.Min(1, 130 / Mathf.Max(height, 1));
     }
 }
