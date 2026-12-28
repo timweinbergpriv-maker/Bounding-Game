@@ -159,7 +159,9 @@ public class SessionTests(ITestOutputHelper output)
         });
         output.WriteLine($"Shown {shown.Count} of {table.Host.Current.Tick} ticks, {stalled} of {frames} frames stalled, speed up to {fastest:0.00}, delay up to {longestDelay * 1000:0} ms.");
 
-        Assert.True(shown.Count > 0.9 * table.Host.Current.Tick, $"Only {shown.Count} snapshots of {table.Host.Current.Tick} arrived.");
+        // A snapshot in two pieces gets through nine times in ten on this line, one in three pieces
+        // less often. How many pieces it takes depends on how much is going on in the battle.
+        Assert.True(shown.Count > 0.85 * table.Host.Current.Tick, $"Only {shown.Count} snapshots of {table.Host.Current.Tick} arrived.");
         foreach (var snapshot in shown) Table.AssertSameState(table.Truth[snapshot.Tick], snapshot);
         Assert.Equal(TruthEvents(table, shown[^1].Tick), shown.SelectMany(snapshot => snapshot.Events));
         Assert.True(shown.Sum(snapshot => snapshot.Events.Length) > 200);
