@@ -19,9 +19,9 @@ public sealed class DugGround(GameMap map)
     private const float BankHeight = 0.2f;
     private const int CutsPerMetre = 8;
 
-    private static readonly Color Floor = new("4d3f2f");
-    private static readonly Color Side = new("6c593f");
-    private static readonly Color Bank = new("8a7252");
+    private static readonly Color Floor = new("4a4033");
+    private static readonly Color Side = new("695a45");
+    private static readonly Color Bank = new("877759");
 
     private readonly Dictionary<(int X, int Z), float> _depths = [];
     private readonly FastNoiseLite _bumps = new() { Seed = 3, Frequency = 0.7f, FractalOctaves = 3 };
@@ -54,11 +54,11 @@ public sealed class DugGround(GameMap map)
         distance += rough * 0.1f + crumbs * 0.04f;
         // Deep work throws up more earth, but even a scratch is seen.
         var heap = BankHeight * Mathf.Clamp(0.45f + depth, 0, 1.15f) * (1 + 1.3f * _bumps.GetNoise2D(x + 50, z) + 0.5f * crumbs);
-        var bank = Mathf.SmoothStep(HalfWidth + Slope * 0.6f, HalfWidth + Slope + 0.16f, distance) * (1 - Mathf.SmoothStep(0.8f, Reach, distance + 0.5f * crumbs + 0.3f * rough));
+        var bank = Mathf.SmoothStep(HalfWidth + Slope * 0.6f, HalfWidth + Slope + 0.16f, distance) * (1 - Mathf.SmoothStep(0.8f, Reach, distance + 0.2f * crumbs + 0.35f * rough));
         var hole = 1 - Mathf.SmoothStep(HalfWidth - 0.03f, HalfWidth + Slope, distance);
         var trodden = 0.05f * _bumps.GetNoise2D(x * 2, z * 2);
         // It ends in crumbs that lie on the grass, not in a line around it.
-        return heap * bank - (depth + trodden) * hole - 0.07f * Mathf.SmoothStep(0.95f, Reach, distance);
+        return heap * bank - (depth + trodden) * hole - 0.07f * Mathf.SmoothStep(1.05f, Reach, distance);
     }
 
     /// <summary>Distance to the middle line of the nearest trench, and how deep that is.</summary>
@@ -113,7 +113,6 @@ public sealed class DugGround(GameMap map)
             for (var x = left; x < left + size; x++)
             {
                 if (!IsNear(x, z)) continue;
-                isEmpty = false;
                 for (var i = 0; i < offsets.Length; i++)
                     offsets[i] = HeightAt(x + (i % wide - 1f) / CutsPerMetre, z + (i / wide - 1f) / CutsPerMetre, out distances[i]);
                 var first = 0;
@@ -132,6 +131,7 @@ public sealed class DugGround(GameMap map)
                     int column = i % CutsPerMetre, line = i / CutsPerMetre;
                     var at = (line + 1) * wide + column + 1;
                     if (distances[at] > Reach && distances[at + 1] > Reach && distances[at + wide] > Reach && distances[at + wide + 1] > Reach) continue;
+                    isEmpty = false;
                     var corner = first + line * row + column;
                     sketch.Triangle(corner, corner + 1, corner + row);
                     sketch.Triangle(corner + 1, corner + row + 1, corner + row);
