@@ -221,6 +221,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         _casualties.Care(threats, Freedom);
         FetchAwaited(threats);
         TakeOverMachineGun(threats);
+        TakeOverGear(threats);
         Decide(threats);
         _pursuit.Update(isFree: Drill is Drill.March or Drill.Bounding || Drill == Drill.Support && _supported is null);
     }
@@ -332,6 +333,27 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         thrower.Duty = new ThrowGrenadeDuty(world, target, isDirect: true);
         thrower.Reconsider();
+    }
+
+    /// <summary>A rocket at a place named by the player. Squads without a launcher do nothing.</summary>
+    public void Bombard(Vector2 target)
+    {
+        var gunners = squad.Fit.Where(m => m.Gear?.Type == GearType.Launcher).ToList();
+        if (gunners.Count == 0) return;
+        if (gunners.All(m => m.Gear!.Left == 0))
+        {
+            world.Say(gunners[0], "Keine Raketen mehr!");
+            return;
+        }
+        var gunner = gunners.FirstOrDefault(m => m.Gear!.Left > 0 && world.Rockets.FiringHeight(m, target) is not null);
+        if (gunner is null)
+        {
+            world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+            return;
+        }
+        gunner.Duty = new LaunchDuty(world, target);
+        gunner.Reconsider();
+        world.Acknowledge(squad, "Verstanden.");
     }
 
     /// <summary>
@@ -1088,6 +1110,24 @@ internal sealed partial class Tactics(World world, Squad squad)
         foreach (var man in shaken) man.Condition.ChangeMorale(Balance.Default.Morale.Rallied);
     }
 
+    /// <summary>What a man carried who is down is picked up by the next one, as long as there is something left to use.</summary>
+    private void TakeOverGear(List<Contact> threats)
+    {
+        if (squad.Members.Any(m => m.Duty?.Kind == ActionKind.TakeWeapon)) return;
+        var fallen = squad.Members.FirstOrDefault(m => !m.Condition.IsConscious && m.Gear is { Left: > 0 });
+        if (fallen is null) return;
+        var heir = squad.Fit
+            .Where(m => m.Duty is null && m.Gear is null && m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
+            .MinBy(m => Vector2.Distance(m.Position, fallen.Position));
+        if (heir is null || !IsWorthFetching(heir, fallen, threats)) return;
+        heir.Duty = new TakeGearDuty(world, fallen);
+    }
+
+    /// <summary>Across open ground under the eyes of the enemy a weapon stays where it is.</summary>
+    private bool IsWorthFetching(Soldier heir, Soldier fallen, List<Contact> threats) =>
+        Vector2.Distance(heir.Position, fallen.Position) is var distance
+        && distance <= 40 && (distance <= 6 || !world.IsSeenByAny(fallen.Position, threats));
+
     private void TakeOverMachineGun(List<Contact> threats)
     {
         if (squad.Members.Any(m => m.Duty?.Kind == ActionKind.TakeWeapon)) return;
@@ -1096,10 +1136,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         var heir = squad.Fit
             .Where(m => m.Duty is null && m.Weapon.Type != WeaponType.MachineGun && m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken })
             .MinBy(m => Vector2.Distance(m.Position, fallen.Position));
-        if (heir is null) return;
-        // Across open ground under the eyes of the enemy the gun stays where it is.
-        var distance = Vector2.Distance(heir.Position, fallen.Position);
-        if (distance > 40 || (distance > 6 && world.IsSeenByAny(fallen.Position, threats))) return;
+        if (heir is null || !IsWorthFetching(heir, fallen, threats)) return;
         heir.Duty = new TakeWeaponDuty(world, fallen);
         world.Say(heir, "Übernehme das MG!");
     }

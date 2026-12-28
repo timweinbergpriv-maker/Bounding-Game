@@ -38,6 +38,9 @@ MESSAGES = {
     "haus": ["haus_eingestuerzt", "haus_haelt_nicht_mehr"],
     "verstaerkung": ["erbitten_rauch", "rauch_kommt", "erbitten_verstaerkung", "verstaerkung_kommt", "verstaerkung_bricht_ab",
                      "schon_als_verstaerkung_unterwegs"],
+    "bitte": ["erbitten_feuerschutz", "kommen_nicht_weiter", "erbitten_sanitaeter", "sanitaeter_kommt", "sanitaeter_bricht_ab"],
+    "absage": ["negativ", "liegen_selbst_fest", "haben_feuerverbot", "greifen_selbst_an", "geben_schon_feuerschutz"],
+    "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
 }
 # Nobody loses his leader calmly, and nobody storms that way.
 CALM = {"mangel": ["umgehen_jetzt", "weichen_aus", "munition_knapp", "kein_rauch_mehr", "rauch_nicht_moeglich"]}

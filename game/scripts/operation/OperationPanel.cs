@@ -53,7 +53,7 @@ public partial class OperationPanel : VBoxContainer
         AddChild(_recruitList);
         AddChild(_buildList);
 
-        foreach (var (type, values) in Rules.Squads.OrderBy(pair => pair.Key))
+        foreach (var (type, values) in Rules.Squads)
         {
             var row = new PanelRow(ArmyView.TypeName(type), () => Recruit(type)).Explain(
                 $"{OperationText.HelpOf(type)} Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“.");

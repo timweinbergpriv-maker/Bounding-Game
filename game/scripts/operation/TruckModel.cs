@@ -12,10 +12,26 @@ public partial class TruckModel : Node3D
     private static readonly Color Frame = new("3a3b37");
     private static readonly Color Glass = new("20262a");
 
+    private readonly MeshInstance3D _body;
+
     public TruckModel(bool isOwn)
     {
-        var paint = isOwn ? new Color("4c5347") : new Color("5a5046");
-        var canvas = isOwn ? new Color("5d6048") : new Color("6a5a48");
+        _body = new MeshInstance3D { Mesh = isOwn
+            ? Build(new Color("4c5347"), new Color("5d6048"), Glass, isBurnt: false)
+            : Build(new Color("5a5046"), new Color("6a5a48"), Glass, isBurnt: false) };
+        AddChild(_body);
+    }
+
+    /// <summary>What is left after a hit: black metal on flat tyres, without the cover of the load.</summary>
+    public void BurnOut()
+    {
+        _body.Mesh = Build(new Color("4a4139"), default, new Color("1a1714"), isBurnt: true);
+        _body.RotationDegrees = new Vector3(4, 0, 0);
+        _body.Position = new Vector3(0, -0.2f, 0);
+    }
+
+    private static ArrayMesh Build(Color paint, Color canvas, Color glass, bool isBurnt)
+    {
         const float half = Length / 2, width = 2.4f, wheel = 0.52f;
 
         var body = new MeshSketch { Paint = Frame };
@@ -28,10 +44,13 @@ public partial class TruckModel : Node3D
         foreach (var side in new[] { -1, 1 })
             body.Box(new Vector3(-0.95f, 1.5f, side * (width / 2 - 0.04f)), new Vector3(4.7f, 0.55f, 0.08f));
 
-        body.Paint = canvas;
-        body.Box(new Vector3(-0.95f, 2.25f, 0), new Vector3(4.6f, 1.2f, width - 0.1f), 0.86f);
+        if (!isBurnt)
+        {
+            body.Paint = canvas;
+            body.Box(new Vector3(-0.95f, 2.25f, 0), new Vector3(4.6f, 1.2f, width - 0.1f), 0.86f);
+        }
 
-        body.Paint = Glass;
+        body.Paint = glass;
         body.Box(new Vector3(half - 0.07f, 2.05f, 0), new Vector3(0.05f, 0.6f, width - 0.5f));
         foreach (var side in new[] { -1, 1 })
             body.Box(new Vector3(half - 0.85f, 2.05f, side * (width / 2 - 0.05f)), new Vector3(0.9f, 0.55f, 0.05f));
@@ -43,6 +62,6 @@ public partial class TruckModel : Node3D
                 var z = side * (width / 2 - 0.2f);
                 body.Rod(new Vector3(x, wheel, z - 0.17f), new Vector3(x, wheel, z + 0.17f), wheel, 12);
             }
-        AddChild(new MeshInstance3D { Mesh = body.Build(WorldMaterials.Surface(0.2f, 0.9f)) });
+        return body.Build(WorldMaterials.Surface(0.2f, 0.9f));
     }
 }

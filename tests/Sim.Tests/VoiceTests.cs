@@ -14,13 +14,10 @@ public partial class VoiceTests
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
     private static readonly string[] Missing =
     [
-        "Erbitten Feuerschutz.", "Kommen nicht weiter.", "Erbitten Sanitäter.", "Sanitäter kommt.", "Sanitäter bricht ab.",
-        "Negativ.", "Liegen selbst fest.", "Haben Feuerverbot.", "Greifen selbst an.", "Geben schon Feuerschutz.",
-        "Eigener Auftrag geht vor.", "Versorgen noch Verwundete.", "Verlegen Feuer.", "Stellen Feuerschutz ein.",
         "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
         "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
         "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
-        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.",
+        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.", "Keine Raketen mehr!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
