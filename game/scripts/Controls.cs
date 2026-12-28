@@ -88,6 +88,9 @@ public static class Controls
 
     private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
 
+    /// <summary>The shortcut with that name in the settings file, for texts that mention its key.</summary>
+    public static Shortcut? Find(string id) => All.FirstOrDefault(shortcut => shortcut.Id == id);
+
     /// <summary>Whether a key is free to be chosen. The others have a fixed meaning in menus, for the camera or together with other keys.</summary>
     public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter
         or Key.Up or Key.Down or Key.Left or Key.Right or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Print);

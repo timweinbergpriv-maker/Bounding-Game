@@ -21,6 +21,7 @@ namespace Bounding.Game;
 /// In an operation ("--mode=operation") the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
+/// "--lesson=tutorial_camera" shows a lesson of the tutorial, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -46,8 +47,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         session.Ticked += Remember;
         int[] own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
-        var isOperation = session.Current.Operation is not null;
-        for (var i = 0; i < own.Length && !isOperation; i++)
+        var script = (session as LocalSession)?.Script;
+        while (script is not null && wishes.TryGetValue("--step", out var step) && script.Outcome == Outcome.Open && script.Step.Id != step) script.GoOn();
+        var staysPut = script is not null || session.Current.Operation is not null;
+        for (var i = 0; i < own.Length && !staysPut; i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var toBuild = new Queue<StructureKind>(Wished<StructureKind>("--build"));
         var toRecruit = Wished<SquadType>("--recruit").ToList();
@@ -55,7 +58,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         var started = Time.GetTicksMsec();
         for (var time = 0d; time < until; time += Simulation.TickSeconds)
         {
-            if (isOperation && session.Current.Tick % Simulation.TicksPerSecond == 0) Operate(toBuild, toRecruit);
+            if (session.Current.Operation is not null && session.Current.Tick % Simulation.TicksPerSecond == 0) Operate(toBuild, toRecruit);
             session.Advance(Simulation.TickSeconds);
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view");

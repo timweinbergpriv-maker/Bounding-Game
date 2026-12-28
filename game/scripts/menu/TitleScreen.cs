@@ -11,6 +11,7 @@ public partial class TitleScreen : Control
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
     private MenuEntry _battle = null!;
     private MenuEntry _operation = null!;
+    private MenuEntry _tutorial = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
@@ -36,17 +37,20 @@ public partial class TitleScreen : Control
         _front.AddChild(menu);
         _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen. Beide Seiten haben von Anfang an alle Trupps.", () => OpenMatch(GameMode.Battle));
         _operation = Entry("Operation", "Mit einem Stützpunkt und zwei Trupps beginnen, Gebäude bauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.", () => OpenMatch(GameMode.Operation));
+        _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.AddChild(_battle);
         menu.AddChild(_operation);
+        menu.AddChild(_tutorial);
         menu.AddChild(_load);
         menu.AddChild(Entry("Mehrspieler", "Gegen andere spielen. Das kommt später.", null));
         menu.AddChild(Entry("Übungsplatz", "Befehle in Ruhe ausprobieren. Das kommt später.", null));
         menu.AddChild(Entry("Aufzeichnungen", "Vergangene Gefechte noch einmal ansehen. Das kommt später.", null));
         menu.AddChild(_settings);
         menu.AddChild(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
-        _battle.GrabFocus();
+        // Whoever has never played finds the way in here.
+        (LessonProgress.IsNew ? _tutorial : _battle).GrabFocus();
     }
 
     /// <summary>Lays haze over the upper left corner; without a height it reaches the lower edge.</summary>
@@ -71,6 +75,19 @@ public partial class TitleScreen : Control
             _front.Show();
             (mode == GameMode.Operation ? _operation : _battle).GrabFocus();
         }, mode);
+        AddChild(screen);
+    }
+
+    private void OpenTutorial()
+    {
+        _front.Hide();
+        TutorialScreen screen = null!;
+        screen = new TutorialScreen(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _tutorial.GrabFocus();
+        });
         AddChild(screen);
     }
 

@@ -43,6 +43,9 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     /// <summary>Set once the player has looked for a place on the map himself.</summary>
     public bool WasMoved { get; private set; }
 
+    /// <summary>The width at the right that a text over the map needs in addition.</summary>
+    public float RoomForText { get; set; }
+
     public Vector2 Centre => _centre;
 
     public MapMarks Marks => _marks;
@@ -58,7 +61,7 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
         get
         {
             var (before, after) = session.Current.Operation is null ? (RoomBefore, RoomAfter) : (RoomBeforeInOperation, RoomAfterInOperation);
-            return new(before, Size - before - after);
+            return new(before, Size - before - after - new Vector2(RoomForText, 0));
         }
     }
 

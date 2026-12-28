@@ -187,7 +187,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Battle) 
     private void Start()
     {
         TakeNumber();
-        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Mode = mode };
+        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Mode = mode, Scenario = null };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 }

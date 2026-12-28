@@ -437,11 +437,11 @@ internal sealed class Tactics(World world, Squad squad)
         return shooters >= 2 && squad.IncomingLately <= squad.IncomingPeak * share;
     }
 
-    /// <summary>Squads close by with the same destination. They talk over the radio.</summary>
-    private IEnumerable<Squad> Partners() => world.Squads.Where(other =>
+    /// <summary>Squads close by with the same destination. They talk over the radio. A squad that was only ever told to storm has none.</summary>
+    private IEnumerable<Squad> Partners() => squad.Order is not { } order ? [] : world.Squads.Where(other =>
         other != squad && other.Player == squad.Player && other.Type != SquadType.Medic
         && other.Leader is not null && other.Order is not null
-        && Vector2.Distance(other.Order.Target, squad.Order!.Target) < MissionRadius
+        && Vector2.Distance(other.Order.Target, order.Target) < MissionRadius
         && Vector2.Distance(other.Centre, squad.Centre) < PartnerRange);
 
     private bool CanSupport => HasLeader && !_hasGivenUp && Drill is Drill.March or Drill.Bounding or Drill.Support && _supported is null;

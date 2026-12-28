@@ -38,7 +38,7 @@ internal sealed class StateSchema
     }
 
     /// <summary>The schema of a match with everything in it.</summary>
-    public static StateSchema Match { get; } = new(typeof(GameMap), typeof(Simulation), typeof(IBot[]));
+    public static StateSchema Match { get; } = new(typeof(GameMap), typeof(Simulation), typeof(IBot[]), typeof(ScenarioRun));
 
     /// <summary>Changes whenever the types do, so that a file from another version of the game is recognised.</summary>
     public string Fingerprint { get; }
