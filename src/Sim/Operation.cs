@@ -881,6 +881,27 @@ internal sealed class Operation
         }
     }
 
+    /// <summary>A lorry this close to an explosion is gone with its load.</summary>
+    public void HitLorries(Vector2 place, Explosive explosive)
+    {
+        var within = Balance.Default.Destruction.Charges[explosive].WrecksLorry;
+        foreach (var truck in Trucks.Where(truck => Vector2.Distance(truck.Position, place) < within).ToArray())
+        {
+            Trucks.Remove(truck);
+            Tell(truck.Player, News.TruckWrecked, truck.Position);
+        }
+    }
+
+    /// <summary>
+    /// Where the lorries of the enemy that the player has in view will be when something fired at
+    /// them from the place arrives. The nearest comes first.
+    /// </summary>
+    public IEnumerable<Vector2> LorriesSeenBy(int player, float secondsPerMetre, Vector2 from, float delay) =>
+        Trucks.Where(truck => truck.Player != player && IsSeen(truck, player))
+            .OrderBy(truck => Vector2.Distance(truck.Position, from))
+            .Select(truck => truck.IsHeld || truck.Next < 0 ? truck.Position : truck.Position
+                + Formations.Direction(truck.Facing) * Rules.TruckSpeed * (delay + secondsPerMetre * Vector2.Distance(truck.Position, from)));
+
     private void Judge()
     {
         foreach (var side in Sides)

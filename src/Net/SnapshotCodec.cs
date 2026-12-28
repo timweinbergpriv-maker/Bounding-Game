@@ -215,7 +215,7 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
-                WireEventKind.Grenade => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Grenade or WireEventKind.Rocket => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast => new WireEvent(tick - age, kind, soldier, detail, false,

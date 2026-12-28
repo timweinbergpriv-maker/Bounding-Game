@@ -20,6 +20,7 @@ public enum ActionKind : byte
     ThrowGrenade,
     Dodge,
     Dig,
+    LaunchRocket,
 }
 
 /// <summary>
@@ -41,6 +42,8 @@ public enum Gesture : byte
     Bandaging,
     /// <summary>Takes up a weapon that lies on the ground.</summary>
     PickingUp,
+    /// <summary>Has a launcher on his shoulder.</summary>
+    Launching,
     /// <summary>Gets his breath back, the weapon down.</summary>
     Resting,
 }

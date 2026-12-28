@@ -42,6 +42,9 @@ public sealed class Gear(GearType type)
 
     /// <summary>How often it can still be used.</summary>
     public int Left { get; internal set; } = Balance.Default.Gear[type].Supply;
+
+    /// <summary>From this tick on it can be used again.</summary>
+    internal int ReadyFrom { get; set; }
 }
 
 public static class SquadKinds

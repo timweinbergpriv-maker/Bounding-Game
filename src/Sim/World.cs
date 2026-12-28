@@ -16,6 +16,7 @@ internal sealed class World
         Combat = new Combat(this);
         Smoke = new Smoke(this);
         Grenades = new Grenades(this);
+        Rockets = new Rockets(this);
         Works = new Works(this);
         Destruction = new Destruction(this);
         Exposure = new Exposure(map);
@@ -32,6 +33,7 @@ internal sealed class World
     public Combat Combat { get; }
     public Smoke Smoke { get; }
     public Grenades Grenades { get; }
+    public Rockets Rockets { get; }
     public Works Works { get; }
     public Destruction Destruction { get; }
     [field: NotSaved]

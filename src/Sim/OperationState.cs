@@ -56,6 +56,9 @@ public enum News : byte
     TruckLost,
     TruckTaken,
 
+    /// <summary>One of the own lorries has been shot to pieces with its load.</summary>
+    TruckWrecked,
+
     /// <summary>An explosion has damaged a building of the player. It serves again once engineers have mended it.</summary>
     StructureHit,
     StructureLost,

@@ -22,6 +22,7 @@ public partial class OrderCard : PanelContainer
         (Controls.Recover, Deed.Recover),
         (Controls.BreakAway, Deed.BreakAway),
         (Controls.Grenade, Deed.Grenade),
+        (Controls.Bombard, Deed.Bombard),
     ];
 
     /// <summary>What a squad can build at the target.</summary>
@@ -37,6 +38,7 @@ public partial class OrderCard : PanelContainer
     private Action<Command>? _send;
     private int[] _squads = [];
     private System.Numerics.Vector2? _target;
+    private bool _canBombard;
 
     public OrderCard()
     {
@@ -64,9 +66,10 @@ public partial class OrderCard : PanelContainer
 
     public static string NameOf(WorkKind kind) => Array.Find(Works, entry => entry.Kind == kind).Shortcut.Label;
 
-    /// <summary>Opens the card beside a target, which stands at this point of the screen.</summary>
-    public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, Action<Command> send)
+    /// <summary>Opens the card beside a target, which stands at this point of the screen. Only squads with a heavy weapon can bombard it.</summary>
+    public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, bool canBombard, Action<Command> send)
     {
+        _canBombard = canBombard;
         Fill(target, squads, conducts, send);
         // Beside the target, not on it: to the left when there is no room on the right.
         var x = screen.X + DistanceToTarget > Room.X ? screen.X - DistanceToTarget - Size.X : screen.X + DistanceToTarget;
@@ -120,7 +123,7 @@ public partial class OrderCard : PanelContainer
     }
 
     /// <summary>Without a target only what a squad does where it is.</summary>
-    private bool IsPossible(Deed deed) => _target is not null || deed is Deed.Recover or Deed.BreakAway;
+    private bool IsPossible(Deed deed) => _target is null ? deed is Deed.Recover or Deed.BreakAway : deed != Deed.Bombard || _canBombard;
 
     private void Send(Deed deed) => Send(new ActCommand(_squads, deed, _target ?? default));
 

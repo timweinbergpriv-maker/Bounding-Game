@@ -112,6 +112,9 @@ public enum Deed : byte
     Recover,
     BreakAway,
     Grenade,
+
+    /// <summary>With the heavy weapon the squad carries for it, such as rockets.</summary>
+    Bombard,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>

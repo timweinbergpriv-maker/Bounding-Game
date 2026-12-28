@@ -178,7 +178,7 @@ internal sealed class Combat(World world)
         else victim.Squad.Tactics.ReportWounded();
     }
 
-    private static float Normal(RandomStream random)
+    internal static float Normal(RandomStream random)
     {
         var radius = MathF.Sqrt(-2 * MathF.Log(1 - random.Next()));
         return radius * MathF.Cos(MathF.Tau * random.Next());

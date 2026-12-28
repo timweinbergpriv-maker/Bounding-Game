@@ -84,6 +84,7 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderSelfAid();
         ConsiderFire();
         ConsiderGrenade();
+        ConsiderRocket();
         ConsiderDigging(threat);
         ConsiderFieldOfFire();
         ConsiderReload(threat);
