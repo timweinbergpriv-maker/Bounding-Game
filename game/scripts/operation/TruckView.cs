@@ -10,6 +10,7 @@ namespace Bounding.Game;
 public partial class TruckView(IGameSession session) : Node3D
 {
     private readonly Dictionary<int, TruckModel> _models = [];
+    private readonly Dictionary<int, EngineSound> _engines = [];
 
     public override void _Process(double delta)
     {
@@ -27,6 +28,9 @@ public partial class TruckView(IGameSession session) : Node3D
                 model = new TruckModel(now.Player == session.Player);
                 _models[now.Id] = model;
                 AddChild(model);
+                _engines[now.Id] = new EngineSound { Position = Vector3.Up };
+                model.AddChild(_engines[now.Id]);
+                model.Position = session.Map.ToWorld(position);
             }
             seen.Add(now.Id);
 
@@ -35,10 +39,14 @@ public partial class TruckView(IGameSession session) : Node3D
             Vector3 front = session.Map.ToWorld(position + ahead), back = session.Map.ToWorld(position - ahead);
             var along = (front - back).Normalized();
             var side = Vector3.Up.Cross(along).Normalized();
+            // Taken from the picture, so that the engine idles as well while the battle is held.
+            if (delta > 0) _engines[now.Id].Speed = model.Position.DistanceTo((front + back) / 2) / (float)delta;
             model.Transform = new Transform3D(new Basis(along, side.Cross(along) * -1, side * -1).Orthonormalized(), (front + back) / 2);
         }
         foreach (var id in _models.Keys.Where(id => !seen.Contains(id)).ToList())
         {
+            _engines[id].FadeOut(this);
+            _engines.Remove(id);
             _models[id].QueueFree();
             _models.Remove(id);
         }
