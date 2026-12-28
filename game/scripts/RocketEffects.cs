@@ -56,7 +56,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
             }
             if (flight.HasFlash && flight.Age < FlashSeconds)
             {
-                Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.1f), flight.From + ahead * 0.8f), new Color(4, 2.8f, 1.4f));
+                Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.1f), flight.From + ahead * (flight.HasJet ? 0.8f : 0.2f)), new Color(4, 2.8f, 1.4f));
                 if (flight.HasJet) Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 1.8f), flight.From - ahead * 1.4f), new Color(4, 2.8f, 1.4f));
             }
             if (flight is { HasFlash: true, HasJet: true }) ShowJet(flight, ahead, ref smoke);
@@ -96,8 +96,8 @@ public partial class RocketEffects(IGameSession session) : Node3D
             if (simEvent is MortarEvent bomb)
             {
                 // Out of the tube it is too fast to be followed, so it ends a few metres above it.
-                var tube = new Vector3(bomb.From.X, bomb.From.Y, bomb.From.Z);
                 var level = new Vector3(bomb.To.X - bomb.From.X, 0, bomb.To.Z - bomb.From.Z).Normalized();
+                var tube = new Vector3(bomb.From.X, bomb.From.Y - 0.1f, bomb.From.Z) + level * 0.7f;
                 _flights.Add(new Flight(tube, tube + Vector3.Up * 7 + level * 2, 0.08f, true) { HasJet = false });
             }
             if (simEvent is RocketEvent rocket && rocket.From != rocket.To)

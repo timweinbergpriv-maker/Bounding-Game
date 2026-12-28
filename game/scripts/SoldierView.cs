@@ -31,14 +31,17 @@ public partial class SoldierView : Node3D
     private const float LowerSeconds = 0.8f;
     private const float LoadSeconds = 4;
 
+    /// <summary>How long he stays at the mortar after the last bomb, and how long he then takes to fold it up. Before the first one he lifts it over the tube.</summary>
+    private const float WatchSeconds = 0.9f;
+    private const float FoldSeconds = 1.6f;
+    private const float FirstBombSeconds = 2;
+
     private static readonly LauncherValues LauncherRules = Balance.Default.Launcher;
+    private static readonly MortarValues MortarRules = Balance.Default.Mortar;
 
     private static readonly Mesh MedicBag = CreateMedicBag();
     private static readonly Mesh DroneCase = CreateDroneCase();
     private static readonly Mesh JammerPack = CreateJammerPack();
-
-    private static readonly Mesh SlungMortar = CreateMortar(new Vector3(0.2f, -0.2f, -0.27f), new Vector3(-0.2f, 0.45f, -0.27f), stands: false);
-    private static readonly Mesh MortarInPlace = CreateMortar(new Vector3(0, 0.05f, 0), new Vector3(0, 0.75f, 0.35f), stands: true);
 
     private readonly SoldierRig _rig;
     private readonly int _number;
@@ -51,7 +54,6 @@ public partial class SoldierView : Node3D
 
     private readonly MeshInstance3D? _slung;
     private readonly MeshInstance3D? _slungRocket;
-    private readonly MeshInstance3D? _standing;
 
     private BodyTurn _turn = new();
     private float _glance;
@@ -65,6 +67,7 @@ public partial class SoldierView : Node3D
     private float _clock;
     private float _sinceShot = 1000;
     private float _sinceRocket = 1000;
+    private float _sinceBomb = 1000;
     private bool _hadLauncherInHand;
     private float _waiting;
     private float _since;
@@ -107,6 +110,7 @@ public partial class SoldierView : Node3D
         Launching,
         Steering,
         Rocketing,
+        ServingMortar,
         Jamming,
         Prone,
         Hugging,
@@ -126,7 +130,7 @@ public partial class SoldierView : Node3D
     {
         (_number, _ringMaterial, _selectedMaterial) = (number, ring, selected);
         (Weapon, Gear) = (weapon, gear);
-        _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic || gear == GearType.Launcher ? 0.11f : 0;
+        _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic || gear != GearType.None ? 0.11f : 0;
         _clock = number * 1.7f;
         _rig = new SoldierRig(weapon switch { WeaponType.MachineGun => WeaponModel.MachineGun, WeaponType.Marksman => WeaponModel.Marksman, _ => WeaponModel.Rifle }, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
@@ -140,10 +144,9 @@ public partial class SoldierView : Node3D
         }
         if (gear == GearType.Mortar)
         {
-            _slung = _rig.Wear(SlungMortar);
-            // It stands on the ground in front of him, not in his hands.
-            _standing = new MeshInstance3D { Mesh = MortarInPlace, Visible = false };
-            AddChild(_standing);
+            _slung = _rig.Wear(WeaponModel.Mortar);
+            _slung.Transform = BodyPose.SlungMortar;
+            _slung.AddChild(new MeshInstance3D { Mesh = WeaponModel.MortarLegs, Transform = WeaponModel.LegsAt(0) });
         }
         AddChild(_rig);
         _ring = new MeshInstance3D
@@ -170,6 +173,8 @@ public partial class SoldierView : Node3D
     public void Fired() => _sinceShot = 0;
 
     public void FiredRocket() => _sinceRocket = 0;
+
+    public void FiredMortar() => _sinceBomb = 0;
 
     /// <summary>Where the bullets leave his weapon.</summary>
     public Vector3 Muzzle => _rig.Muzzle;
@@ -223,22 +228,12 @@ public partial class SoldierView : Node3D
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
         ShowAlert(state);
-        if (_slung is not null && Gear == GearType.Mortar)
-        {
-            var isInUse = state.Gesture == Gesture.ServingMortar;
-            (_slung.Visible, _standing!.Visible) = (!isInUse, isInUse);
-            if (isInUse)
-            {
-                var yaw = WorldSpace.ToYaw(facing) + Mathf.Pi;
-                _standing.Transform = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * 0.75f);
-            }
-        }
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;
         var step = _waiting;
         _waiting = 0;
-        var isHasty = state.Activity != Activity.Idle || _sinceShot < 1 || state.Gesture is Gesture.ThrowingGrenade or Gesture.ThrowingSmoke or Gesture.Launching
+        var isHasty = state.Activity != Activity.Idle || _sinceShot < 1 || state.Gesture is Gesture.ThrowingGrenade or Gesture.ThrowingSmoke or Gesture.Launching or Gesture.ServingMortar
             || state.Details?.Action is ActionKind.AimedFire or ActionKind.SuppressiveFire or ActionKind.ShootDrone;
         _turn.Follow(WorldSpace.ToYaw(facing) + Mathf.Pi, isHasty, step);
         BeDragged(state, _turn.Yaw, step);
@@ -269,6 +264,7 @@ public partial class SoldierView : Node3D
         _clock += seconds;
         _sinceShot += seconds;
         _sinceRocket += seconds;
+        _sinceBomb += seconds;
         _height = isFirst ? state.Height : Mathf.Lerp(_height, state.Height, 1 - Mathf.Exp(-9 * seconds));
         if (posture != _posture)
         {
@@ -283,7 +279,8 @@ public partial class SoldierView : Node3D
             _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
             _wasUpright = !isFirst && !_isProne;
             _change = isFirst ? 1 : 0;
-            _since = 0;
+            // Whoever comes into view at his mortar has set it up long ago.
+            _since = isFirst && posture == Posture.ServingMortar ? MortarRules.SetUpSeconds : 0;
             _hadLauncherInHand = _posture is Posture.LoadingRocket or Posture.Rocketing;
             _posture = posture;
         }
@@ -308,8 +305,9 @@ public partial class SoldierView : Node3D
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
-        if (_slung is null || _slungRocket is null) return;
-        _slung.Visible = pose.Tool != Tool.Launcher;
+        if (_slung is null) return;
+        _slung.Visible = pose.Tool is not (Tool.Launcher or Tool.Mortar);
+        if (_slungRocket is null) return;
         // Nobody can see how many rockets an enemy has left.
         _slungRocket.Visible = _sinceRocket >= LauncherRules.ReloadSeconds && state.Details is null or { GearLeft: > 0 };
     }
@@ -370,6 +368,7 @@ public partial class SoldierView : Node3D
             case Gesture.PickingUp: return Posture.PickingUp;
         }
         if (isIdle && Gear == GearType.Launcher && (state.Gesture == Gesture.Launching || _sinceRocket < FollowSeconds + SwingSeconds)) return Posture.Rocketing;
+        if (isIdle && Gear == GearType.Mortar && (state.Gesture == Gesture.ServingMortar || _sinceBomb < WatchSeconds + FoldSeconds)) return Posture.ServingMortar;
         if (isIdle && state.Gesture == Gesture.Flying)
         {
             // Whoever comes into view while he does it has started it long ago.
@@ -403,6 +402,7 @@ public partial class SoldierView : Node3D
             Posture.Launching => BodyPose.Launching(Mathf.Min(1, _since / Balance.Default.Drones.LaunchSeconds)),
             Posture.Steering => BodyPose.Steering(_clock * 0.16f),
             Posture.Rocketing => Rocketing(),
+            Posture.ServingMortar => ServingMortar(),
             Posture.LoadingRocket => BodyPose.LoadingRocketProne(Loaded),
             Posture.Jamming => _isProne ? BodyPose.JammingProne(_clock * 0.07f) : BodyPose.Jamming(_clock * 0.07f),
             Posture.SelfAid => BodyPose.SelfAid(_clock * 0.6f),
@@ -412,7 +412,7 @@ public partial class SoldierView : Node3D
             Posture.OnStretcher => BodyPose.OnStretcher,
             _ => FallsBackwards ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
         };
-        if (posture is not (Posture.Rocketing or Posture.LoadingRocket)) pose = pose.OverGear(_gearDepth);
+        if (posture is not (Posture.Rocketing or Posture.LoadingRocket or Posture.ServingMortar)) pose = pose.OverGear(_gearDepth);
         if (posture < Posture.Prone)
         {
             var breath = Mathf.Sin(_clock * 1.7f);
@@ -434,6 +434,17 @@ public partial class SoldierView : Node3D
     /// <summary>In the shoulder, as high on his legs as the simulation has him.</summary>
     private BodyPose Upright() => BodyPose.Blend(BodyPose.KneelingAim, BodyPose.Aim,
         Mathf.Clamp((_height - KneelingHeight) / (StandingHeight - KneelingHeight), 0, 1));
+
+    /// <summary>Sets up the mortar and drops one bomb after the other into it. After the last he folds it up again.</summary>
+    private BodyPose ServingMortar()
+    {
+        if (_gesture != Gesture.ServingMortar && _sinceBomb > WatchSeconds) return BodyPose.SettingUpMortar(BodyPose.MortarStands * (1 - Mathf.Min(1, (_sinceBomb - WatchSeconds) / FoldSeconds)));
+        if (_sinceBomb < _since) return BodyPose.DroppingBombs(Mathf.Min(1, _sinceBomb / MortarRules.SecondsBetweenBombs));
+        var left = MortarRules.SetUpSeconds - _since;
+        if (left > FirstBombSeconds) return BodyPose.SettingUpMortar(_since / (MortarRules.SetUpSeconds - FirstBombSeconds));
+        var share = 1 - Mathf.Max(0, left) / FirstBombSeconds;
+        return BodyPose.Blend(BodyPose.SettingUpMortar(1), BodyPose.DroppingBombs(Mathf.Lerp(0.3f, 1, share)), Mathf.SmoothStep(0, 0.2f, share));
+    }
 
     /// <summary>He loads in the last seconds before he aims again, or as soon as he has got to it.</summary>
     private float Loaded
@@ -496,21 +507,6 @@ public partial class SoldierView : Node3D
         { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
         _ => ("", Colors.White),
     };
-
-    /// <summary>A short tube with its base plate. In place it leans on two legs and points up.</summary>
-    private static ArrayMesh CreateMortar(Vector3 low, Vector3 high, bool stands)
-    {
-        var sketch = new MeshSketch { Paint = new Color("3f4438") };
-        sketch.Rod(low, high, 0.05f, 10);
-        sketch.Box(low, stands ? new Vector3(0.34f, 0.05f, 0.34f) : new Vector3(0.24f, 0.24f, 0.04f));
-        if (stands)
-        {
-            var joint = low.Lerp(high, 0.65f);
-            sketch.Rod(joint, new Vector3(-0.28f, 0, 0.6f), 0.018f, 6);
-            sketch.Rod(joint, new Vector3(0.28f, 0, 0.6f), 0.018f, 6);
-        }
-        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
-    }
 
     /// <summary>A flat hard case for the drones.</summary>
     private static ArrayMesh CreateDroneCase()
