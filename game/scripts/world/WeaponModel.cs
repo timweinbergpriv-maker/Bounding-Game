@@ -19,12 +19,16 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     /// <summary>The middle of the magazine, seen from the weapon.</summary>
     public static readonly Vector3 MagazineAt = new(0, -0.13f, 0.115f);
 
+    /// <summary>Where the rocket sits in the launcher. The meshes below are built with it, so it stands before them.</summary>
+    public static readonly Vector3 RocketAt = new(0, 0.085f, 0.42f);
+
     private static readonly Color Canvas = new("565b43");
 
     /// <summary>A short spade with its handle at the origin and its blade along +Z.</summary>
     public static Mesh Spade { get; } = CreateSpade();
 
     public static WeaponModel Rifle { get; } = CreateRifle();
+    public static WeaponModel Marksman { get; } = CreateRifle(isLong: true);
     public static WeaponModel MachineGun { get; } = CreateMachineGun();
 
     /// <summary>A hammer with its handle at the origin and its head along +Z, which strikes towards -Y.</summary>
@@ -35,6 +39,47 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
 
     /// <summary>A directional antenna on a pistol grip, which stands at the origin. It points along +Z.</summary>
     public static Mesh Antenna { get; } = CreateAntenna();
+
+    /// <summary>A tube for rockets, fired from the shoulder, without a rocket. Its grip is at the origin and its muzzle towards +Z.</summary>
+    public static Mesh Launcher { get; } = CreateLauncher();
+
+    /// <summary>What sticks out of the tube at the front, from the muzzle on.</summary>
+    public static Mesh Rocket { get; } = CreateRocket();
+
+    private static ArrayMesh CreateLauncher()
+    {
+        var axis = Vector3.Up * RocketAt.Y;
+        var sketch = new MeshSketch { Paint = new Color("474d36") };
+        sketch.Tube([axis + Along(-0.56f), axis + Along(-0.49f), axis + Along(-0.45f), axis + Along(0.4f), axis + Along(0.4f), axis + Along(0.42f)],
+            [0.064f, 0.058f, 0.041f, 0.041f, 0.048f, 0.048f], 14);
+        // The rear is open, so its inside is dark.
+        sketch.Paint = new Color("161716");
+        sketch.Rod(axis + Along(-0.563f), axis + Along(-0.55f), 0.055f, 14);
+        sketch.Rod(axis + Along(0.41f), axis + Along(0.423f), 0.036f, 14);
+        sketch.Paint = Polymer;
+        sketch.Tube([axis + Along(-0.27f), axis + Along(-0.26f), axis + Along(-0.08f), axis + Along(-0.07f)], [0.041f, 0.05f, 0.05f, 0.041f], 14);
+        sketch.Beam(new(0, 0.05f, 0), new(0, -0.085f, -0.035f), 0.03f, 0.042f);
+        sketch.Box(new(0, 0.035f, 0.03f), new(0.03f, 0.03f, 0.12f));
+        sketch.Beam(new(0, 0.05f, 0.2f), new(0, -0.07f, 0.2f), 0.032f, 0.038f);
+        // The sight stands out to the side where his head is.
+        foreach (var z in new[] { 0.02f, 0.11f }) sketch.Rod(new(0.02f, 0.095f, z), new(0.08f, 0.145f, z), 0.013f);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0.08f, 0.145f, -0.02f), new(0.08f, 0.145f, 0.15f), 0.021f, 10);
+        sketch.Rod(new(0.08f, 0.145f, -0.04f), new(0.08f, 0.145f, -0.015f), 0.026f, 10);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+
+        static Vector3 Along(float z) => new(0, 0, z);
+    }
+
+    private static ArrayMesh CreateRocket()
+    {
+        var sketch = new MeshSketch { Paint = new Color("5d5c3c") };
+        sketch.Rod(new(0, 0, -0.1f), new(0, 0, 0.09f), 0.03f, 14);
+        sketch.Tube([new(0, 0, -0.02f), new(0, 0, 0.03f), new(0, 0, 0.07f), new(0, 0, 0.15f), new(0, 0, 0.255f)], [0.028f, 0.028f, 0.056f, 0.056f, 0.016f], 14);
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0, 0.25f), new(0, 0, 0.285f), 0.013f);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
 
     private static ArrayMesh CreateController()
     {
@@ -97,17 +142,29 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
         sketch.Beam(new(0, -0.08f, 0.098f), new(0, -0.17f, 0.13f), 0.026f, 0.062f);
     }
 
-    private static WeaponModel CreateRifle()
+    private static WeaponModel CreateRifle(bool isLong = false)
     {
         var material = WorldMaterials.Surface(0.15f, 0.3f, 0.5f);
         MeshSketch whole = new(), bare = new(), magazine = new();
         DrawRifle(whole);
+        if (isLong) DrawLongBarrel(whole);
         DrawMagazine(whole);
         DrawRifle(bare);
+        if (isLong) DrawLongBarrel(bare);
         DrawMagazine(magazine);
         return new WeaponModel(whole.Build(material),
             new WeaponGrip(PistolGrip, new(new(0.055f, -0.015f, 0.2f), new(-0.5f, 0.1f, 0.85f), new(0.35f, 0.9f, 0.1f))),
-            new(0, 0.05f, 0.62f), bare.Build(material), magazine.Build(material));
+            new(0, 0.05f, isLong ? 0.86f : 0.62f), bare.Build(material), magazine.Build(material));
+    }
+
+    /// <summary>What a marksman has more than the others: a long barrel and a large scope.</summary>
+    private static void DrawLongBarrel(MeshSketch sketch)
+    {
+        sketch.Paint = Steel;
+        sketch.Rod(new(0, 0.05f, 0.57f), new(0, 0.05f, 0.8f), 0.012f);
+        sketch.Rod(new(0, 0.05f, 0.78f), new(0, 0.05f, 0.85f), 0.017f, 10);
+        sketch.Rod(new(0, 0.125f, -0.08f), new(0, 0.125f, 0.2f), 0.018f, 10);
+        sketch.Rod(new(0, 0.125f, 0.16f), new(0, 0.125f, 0.26f), 0.03f, 10);
     }
 
     private static void DrawRifle(MeshSketch sketch)

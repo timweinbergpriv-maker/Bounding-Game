@@ -166,9 +166,7 @@ internal sealed class DroneTeam(World world, Squad squad)
         if (!isScoutMissing && Strikes >= kinds[DroneKind.Strike].Stock) return;
         var side = operation.Sides[squad.Player];
         var kind = isScoutMissing ? DroneKind.Scout : DroneKind.Strike;
-        var isSupplied = side.Base.DistanceTo(squad.Centre) <= Rules.RefillRange || operation.Sites.Exists(site =>
-            site.Owner == squad.Player && site.IsLinked && Vector2.Distance(site.Position, squad.Centre) <= site.Radius + Rules.RefillRange);
-        if (!isSupplied || side.Supply < kinds[kind].Cost) return;
+        if (!operation.IsSupplied(squad.Player, squad.Centre) || side.Supply < kinds[kind].Cost) return;
         side.Supply -= kinds[kind].Cost;
         if (kind == DroneKind.Scout) Scouts++;
         else Strikes++;

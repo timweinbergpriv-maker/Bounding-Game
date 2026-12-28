@@ -22,6 +22,7 @@ public partial class VoiceTests
         "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
         "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.", "Keine Raketen mehr!",
         "Erbitten Munition.", "Munition kommt.", "Munition übergeben.", "Munition kommt nicht.", "Bringen schon Munition.",
+        "Keine Granaten mehr!", "Da sind eigene Leute!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

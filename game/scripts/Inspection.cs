@@ -14,7 +14,7 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
-/// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station.
+/// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station, launcher at an own man with rockets.
 /// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
 /// "--poses=reload" shows six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
@@ -22,7 +22,7 @@ namespace Bounding.Game;
 /// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
-/// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
+/// first man of the squads, and the view "works,12,0" looks at what they have built, "selected,12,0" at their heavy weapon after the order; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
@@ -33,6 +33,7 @@ namespace Bounding.Game;
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
+/// "--again=3" gives the order again after so many seconds, over and over.
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
@@ -153,11 +154,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
             }
             var there = new SimVector(ordered[0], ordered[1]);
-            session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+            _order = wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
                 : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
-                : new MoveCommand([.. army.Selected], new Order(there)));
+                : new MoveCommand([.. army.Selected], new Order(there));
+            session.Send(_order);
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "selected") camera.Show(session.Map.ToWorld(session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId)).MaxBy(soldier => soldier.Gear)!.Position), numbers[^2], numbers[^1]);
             if (view[0] == "piloting" && WaitFor(view[0]) is { } pilot) camera.Show(session.Map.ToWorld(pilot), numbers[^2], numbers[^1]);
             if (view[0] == "works" && session.Current.Works is [_, ..] works)
                 camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
@@ -179,6 +182,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     }
 
     private int? _followed;
+    private Command? _order;
+    private double _sinceOrder;
     private readonly List<SoldierRig> _actors = [];
     private double _time;
 
@@ -219,6 +224,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "build" => BodyPose.Hammering(share * 0.75f, isKneeling: i > 3),
                 "stretcher" => i switch { < 2 => BodyPose.Carrying(0.15f), 2 or 5 => BodyPose.OnStretcher, _ => BodyPose.Bandaging(0.3f) },
                 "launch" => BodyPose.Launching(share),
+                "rocket" => i < 3 ? BodyPose.Shouldering(i == 1 ? BodyPose.KneelingAim : BodyPose.Aim, i / 2f) : i == 3 ? BodyPose.AimingRocket(BodyPose.KneelingAim) : BodyPose.LoadingRocket(BodyPose.KneelingAim, i == 4 ? 0.45f : 0.62f),
+                "rocketprone" => BodyPose.LoadingRocketProne(share),
                 "steer" => i < 2 ? BodyPose.Steering(share) : i < 4 ? BodyPose.Jamming(share) : BodyPose.JammingProne(share),
                 "door" => BodyPose.AtDoor(isKneeling: i % 2 == 1),
                 "clear" => BodyPose.Clearing(share, share * 2 - 1),
@@ -350,6 +357,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var numbers = wishes["--view"].Split(',')[1..].Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
             camera.Show(session.Map.ToWorld(SimVector.Lerp(before.Position, man.Position, session.Blend)), numbers[0], numbers[1]);
         }
+        _sinceOrder += delta;
+        if (_order is not null && wishes.TryGetValue("--again", out var pause) && _sinceOrder >= double.Parse(pause, CultureInfo.InvariantCulture))
+        {
+            session.Send(_order);
+            _sinceOrder = 0;
+        }
         if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
         if (wishes.TryGetValue("--shot", out var file))
         {
@@ -381,6 +394,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "carrying" => soldier => session.Current.Operation is { } field && field.Stretchers.Any(one => one.IsCarried && one.PatientId == soldier.Id),
             "loading" => soldier => soldier is { Gesture: Gesture.Treating, Details.Action: ActionKind.CarryStretcher },
             "medics" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Medic),
+            "launcher" => soldier => soldier.Player == session.Player && soldier.Gear == GearType.Launcher && soldier.Activity == Activity.Idle,
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },

@@ -10,7 +10,8 @@ public static class ManText
         var name = man.Gear switch
         {
             GearType.Launcher => "Panzerabwehrschütze",
-            _ => man.Weapon == WeaponType.MachineGun ? "MG-Schütze" : "Schütze",
+            GearType.Mortar => "Mörserschütze",
+            _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
         if (man.Wound == Wound.Dead) return $"{name}. Gefallen.";
         if (man.Details is not { } details) return $"{name}. {(man.Wound == Wound.Critical ? "Bewusstlos." : "")}".TrimEnd();
@@ -31,14 +32,21 @@ public static class ManText
             _ => "",
         };
         var doing = details.Doing is null ? "" : $"{details.Doing}. ";
-        var gear = man.Gear == GearType.Launcher ? details.GearLeft switch
+        var gear = man.Gear switch
         {
-            0 => ", keine Raketen mehr",
-            1 => ", 1 Rakete",
-            _ => $", {details.GearLeft} Raketen",
-        } : "";
+            GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),
+            GearType.Mortar => Left(details.GearLeft, "Mörsergranate", "Mörsergranaten"),
+            _ => "",
+        };
         return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.";
     }
+
+    private static string Left(int count, string one, string many) => count switch
+    {
+        0 => $", keine {many} mehr",
+        1 => $", 1 {one}",
+        _ => $", {count} {many}",
+    };
 
     /// <summary>How much a man needs attention, to pick whom to show first.</summary>
     public static int Urgency(in SoldierState man) => man switch
