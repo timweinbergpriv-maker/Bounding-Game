@@ -14,6 +14,9 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
     /// <summary>True for an order of the player, which counts for more than one of the leader.</summary>
     public bool IsDirect { get; } = isDirect;
 
+    /// <summary>What it is for, to show the player, and where. Null for what is not worth showing.</summary>
+    public virtual (Deed Deed, Vector2 Place)? Purpose => null;
+
     /// <summary>The action that fulfils the duty, while it runs.</summary>
     public SoldierAction? Action { get; set; }
 
@@ -24,11 +27,15 @@ internal abstract class Duty(ActionKind kind, bool isDirect = false)
 
 internal sealed class RescueDuty(World world, Soldier victim, Vector2 safePlace, bool isDirect) : Duty(ActionKind.Rescue, isDirect)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Recover, victim.Position);
+
     protected override SoldierAction Create() => new RescueAction(world, victim, safePlace);
 }
 
 internal sealed class ThrowSmokeDuty(World world, Vector2 target, bool isDirect) : Duty(ActionKind.ThrowSmoke, isDirect)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Smoke, target);
+
     protected override SoldierAction Create() => new ThrowSmokeAction(world, target);
 }
 
@@ -40,6 +47,8 @@ internal sealed class TakeWeaponDuty(World world, Soldier owner) : Duty(ActionKi
 /// <summary>Only the player orders this, so it is always direct.</summary>
 internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target) : Duty(ActionKind.SuppressiveFire, isDirect: true)
 {
+    public override (Deed Deed, Vector2 Place)? Purpose => (Deed.Suppress, target);
+
     protected override SoldierAction Create() => new SuppressPlaceAction(world, shooter, target);
 }
 
