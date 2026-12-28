@@ -20,6 +20,9 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
     /// <summary>The plans as they were last worked out.</summary>
     public IReadOnlyList<PlanSketch> Current => _sheet.Plans;
 
+    /// <summary>Places on the screen that notes keep clear of.</summary>
+    public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
+
     public override void _Ready()
     {
         // Below the overlay with the squad list and the map.
@@ -36,6 +39,7 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
             _untilSketch = SecondsBetweenSketches;
             _sheet.Plans = plans.Sketch(showsAll());
         }
+        _sheet.Taken = Taken();
         Visible = views.Share < 0.5f;
         if (Visible) _sheet.QueueRedraw();
     }
@@ -48,7 +52,8 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
             _pen = new PlanPen(this, map, point => camera.IsBehind(point) ? null : camera.ToScreen(point), PlanLook.Battlefield);
 
         public List<PlanSketch> Plans { get; set; } = [];
+        public IReadOnlyList<Rect2> Taken { get; set; } = [];
 
-        public override void _Draw() => _pen.Draw(Plans, []);
+        public override void _Draw() => _pen.Draw(Plans, Taken);
     }
 }
