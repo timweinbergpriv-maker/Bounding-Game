@@ -1,0 +1,78 @@
+namespace Bounding.Sim;
+
+public enum SquadType : byte
+{
+    Rifle,
+    MachineGun,
+    Engineer,
+    Medic,
+    AntiTank,
+}
+
+/// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>
+public enum SquadPart : byte
+{
+    /// <summary>Goes in and takes places.</summary>
+    Assault,
+
+    /// <summary>Fights from where it overlooks the enemy, and does not storm.</summary>
+    Support,
+
+    /// <summary>Works from behind the others and keeps out of the fight, such as a crew with equipment.</summary>
+    Rear,
+
+    /// <summary>Looks after the wounded.</summary>
+    Aid,
+}
+
+/// <summary>What a man carries besides his weapon. What it can do is written where it is used.</summary>
+public enum GearType : byte
+{
+    None,
+
+    /// <summary>A shoulder launcher with rockets against vehicles, houses and positions.</summary>
+    Launcher,
+}
+
+/// <summary>A piece of equipment with what is left to use up.</summary>
+public sealed class Gear(GearType type)
+{
+    public GearType Type { get; } = type;
+    public GearValues Values => Balance.Default.Gear[Type];
+
+    /// <summary>How often it can still be used.</summary>
+    public int Left { get; internal set; } = Balance.Default.Gear[type].Supply;
+}
+
+public static class SquadKinds
+{
+    public static SquadPart Part(this SquadType type) => Balance.Default.Squads[type].Part;
+
+    /// <summary>True for squads that go where the enemy is. The others stay behind them.</summary>
+    public static bool IsFighting(this SquadType type) => type.Part() is SquadPart.Assault or SquadPart.Support;
+}
+
+/// <summary>The squads a building has been asked for, the first one in training. Two are equal when their squads are.</summary>
+public readonly struct SquadQueue(params SquadType[] types) : IEquatable<SquadQueue>
+{
+    public ReadOnlySpan<SquadType> Types => types;
+
+    public int Count => Types.Length;
+
+    /// <summary>The one in training, or null.</summary>
+    public SquadType? First => Count == 0 ? null : Types[0];
+
+    public int CountOf(SquadType type) => Types.Count(type);
+
+    public bool Equals(SquadQueue other) => Types.SequenceEqual(other.Types);
+    public override bool Equals(object? other) => other is SquadQueue queue && Equals(queue);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var type in Types) hash.Add(type);
+        return hash.ToHashCode();
+    }
+
+    public override string ToString() => string.Join(", ", Types.ToArray());
+}

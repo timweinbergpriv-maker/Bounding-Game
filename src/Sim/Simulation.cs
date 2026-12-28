@@ -48,9 +48,8 @@ public sealed class Simulation
         foreach (var slot in Formations.Slots(squad.Formation, size, centre, facing))
         {
             var number = squad.Members.Count;
-            // The leader has his hands free, the second man of a gun team carries the gun.
-            var weapon = type == SquadType.MachineGun && number == Math.Min(1, size - 1) ? WeaponType.MachineGun : WeaponType.Rifle;
-            var soldier = new Soldier(_world, squad, number * values.Fireteams / size, weapon, _seed, men?[number])
+            var (weapon, gear) = values.IsCarrier(number, size) ? (values.Weapon, values.Gear) : (WeaponType.Rifle, GearType.None);
+            var soldier = new Soldier(_world, squad, number * values.Fireteams / size, weapon, _seed, men?[number], gear)
             {
                 Facing = facing,
                 WantedFacing = facing,
@@ -226,27 +225,27 @@ public sealed class Simulation
 
     private void Attack(List<Squad> squads, Order order)
     {
-        const float medicsBehind = 30;
+        const float metresBehind = 30;
         var enemy = Clamp(order.Target);
         // The nearest squad goes into the house he is in. There is no room for the others.
         var isInHouse = Map.HouseAt(enemy) is not null;
-        var first = squads.Where(squad => squad.Type is SquadType.Rifle or SquadType.Engineer)
+        var first = squads.Where(squad => squad.Type.Part() == SquadPart.Assault)
             .MinBy(squad => Vector2.Distance(squad.Centre, enemy));
         foreach (var kind in squads.GroupBy(squad => (squad.Type, IsFirst: isInHouse && squad == first)))
         {
             var places = kind.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count(), squad.Conduct.Formation)).ToList();
             var facing = order.Facing ?? Formations.TravelFacing(places, enemy, kind.First().Leader!.Facing);
-            var target = kind.Key.Type switch
+            var target = kind.Key.Type.Part() switch
             {
-                SquadType.MachineGun => Pursuit.FirePlace(_world, kind.First(), enemy),
-                SquadType.Medic => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * medicsBehind),
+                SquadPart.Support => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind),
                 _ => enemy,
             };
             foreach (var place in Formations.Spread(order.Formation, places, target, facing))
             {
                 var squad = _world.Squads[place.Id];
                 squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
-                if (squad.Type != SquadType.Medic) squad.Tactics.Pursue(enemy);
+                if (squad.Type.IsFighting()) squad.Tactics.Pursue(enemy);
             }
         }
         _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
