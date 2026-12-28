@@ -1,0 +1,78 @@
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>The few materials the world is made of. All share one noise texture.</summary>
+public static class WorldMaterials
+{
+    private static ImageTexture? _noise;
+
+    private static ImageTexture Noise => _noise ??= CreateNoise();
+
+    public static ShaderMaterial Surface(float grain = 0.25f, float grainMetres = 1.5f, float roughness = 0.92f) =>
+        Surface("surface", grain, grainMetres, roughness);
+
+    /// <summary>For trees, which give way in front of the camera.</summary>
+    public static ShaderMaterial Branches() => Surface("branches", 0.5f, 0.5f, 0.92f);
+
+    private static ShaderMaterial Surface(string shader, float grain, float grainMetres, float roughness)
+    {
+        var material = Load(shader);
+        material.SetShaderParameter("grain", grain);
+        material.SetShaderParameter("grain_metres", grainMetres);
+        material.SetShaderParameter("roughness", roughness);
+        return material;
+    }
+
+    /// <summary>Damage is the share of the wall where the bricks show, from 0 to 1.</summary>
+    public static ShaderMaterial Plaster(float damage, float seed)
+    {
+        var material = Load("plaster");
+        material.SetShaderParameter("damage", 0.2f + damage * 0.5f);
+        material.SetShaderParameter("seed", seed);
+        return material;
+    }
+
+    public static ShaderMaterial Grass() => Load("grass");
+
+    public static ShaderMaterial Smoke() => Load("smoke");
+
+    public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
+    {
+        var material = Load("ground");
+        material.SetShaderParameter("cover", cover);
+        material.SetShaderParameter("map_size", mapSize);
+        return material;
+    }
+
+    /// <summary>Cloth and gear of a soldier in the colour of his side.</summary>
+    public static ShaderMaterial Uniform(Color cloth)
+    {
+        var material = Load("uniform");
+        material.SetShaderParameter("base", GD.Load<Texture2D>("res://models/soldier_Image_0.jpg"));
+        material.SetShaderParameter("bumps", GD.Load<Texture2D>("res://models/soldier_Image_2.png"));
+        material.SetShaderParameter("cloth", cloth);
+        return material;
+    }
+
+    private static ShaderMaterial Load(string name)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://world/{name}.gdshader") };
+        material.SetShaderParameter("noise", Noise);
+        return material;
+    }
+
+    private static ImageTexture CreateNoise()
+    {
+        var source = new FastNoiseLite
+        {
+            Seed = 11,
+            NoiseType = FastNoiseLite.NoiseTypeEnum.SimplexSmooth,
+            Frequency = 0.012f,
+            FractalOctaves = 5,
+        };
+        var image = source.GetSeamlessImage(512, 512);
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+}

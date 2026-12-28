@@ -64,6 +64,15 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
         }
     }
 
+    /// <summary>Jumps to another view.</summary>
+    public void Show(Vector3 focus, float distance, float yaw)
+    {
+        _focus = focus;
+        _distance = _wantedDistance = distance;
+        _yaw = _wantedYaw = yaw;
+        Place();
+    }
+
     public bool IsBehind(Vector3 point) => _camera.IsPositionBehind(point);
     public Vector2 ToScreen(Vector3 point) => _camera.UnprojectPosition(point);
 
