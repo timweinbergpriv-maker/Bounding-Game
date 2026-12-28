@@ -68,6 +68,10 @@ public partial class SoldierView : Node3D
     private float _sinceShot = 1000;
     private float _sinceRocket = 1000;
     private float _sinceBomb = 1000;
+
+    /// <summary>Since he last worked at his mortar, and how far it was set up then.</summary>
+    private float _sinceServed = 1000;
+    private float _setUp;
     private bool _hadLauncherInHand;
     private float _waiting;
     private float _since;
@@ -265,6 +269,7 @@ public partial class SoldierView : Node3D
         _sinceShot += seconds;
         _sinceRocket += seconds;
         _sinceBomb += seconds;
+        _sinceServed = state.Gesture == Gesture.ServingMortar ? 0 : _sinceServed + seconds;
         _height = isFirst ? state.Height : Mathf.Lerp(_height, state.Height, 1 - Mathf.Exp(-9 * seconds));
         if (posture != _posture)
         {
@@ -368,7 +373,7 @@ public partial class SoldierView : Node3D
             case Gesture.PickingUp: return Posture.PickingUp;
         }
         if (isIdle && Gear == GearType.Launcher && (state.Gesture == Gesture.Launching || _sinceRocket < FollowSeconds + SwingSeconds)) return Posture.Rocketing;
-        if (isIdle && Gear == GearType.Mortar && (state.Gesture == Gesture.ServingMortar || _sinceBomb < WatchSeconds + FoldSeconds)) return Posture.ServingMortar;
+        if (isIdle && Gear == GearType.Mortar && (state.Gesture == Gesture.ServingMortar || _posture == Posture.ServingMortar && _sinceServed < (_sinceBomb < _since ? WatchSeconds : 0) + FoldSeconds)) return Posture.ServingMortar;
         if (isIdle && state.Gesture == Gesture.Flying)
         {
             // Whoever comes into view while he does it has started it long ago.
@@ -438,7 +443,10 @@ public partial class SoldierView : Node3D
     /// <summary>Sets up the mortar and drops one bomb after the other into it. After the last he folds it up again.</summary>
     private BodyPose ServingMortar()
     {
-        if (_gesture != Gesture.ServingMortar && _sinceBomb > WatchSeconds) return BodyPose.SettingUpMortar(BodyPose.MortarStands * (1 - Mathf.Min(1, (_sinceBomb - WatchSeconds) / FoldSeconds)));
+        // Whoever is called away before the first bomb folds it up from where he has got to.
+        var folding = _sinceServed - (_sinceBomb < _since ? WatchSeconds : 0);
+        if (_gesture != Gesture.ServingMortar && folding > 0) return BodyPose.SettingUpMortar(Mathf.Min(_setUp, BodyPose.MortarStands) * (1 - Mathf.Min(1, folding / FoldSeconds)));
+        _setUp = Mathf.Min(1, _since / (MortarRules.SetUpSeconds - FirstBombSeconds));
         if (_sinceBomb < _since) return BodyPose.DroppingBombs(Mathf.Min(1, _sinceBomb / MortarRules.SecondsBetweenBombs));
         var left = MortarRules.SetUpSeconds - _since;
         if (left > FirstBombSeconds) return BodyPose.SettingUpMortar(_since / (MortarRules.SetUpSeconds - FirstBombSeconds));
