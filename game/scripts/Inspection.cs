@@ -14,6 +14,7 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast or indoors instead of fight the match goes on until there is one.
+/// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
 /// "--burst" shows a hand grenade going off at four moments side by side; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
@@ -50,7 +51,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     }
 
     /// <summary>For a picture the match stands still at the wanted moment.</summary>
-    public bool HoldsMatch => wishes.ContainsKey("--shot");
+    public bool HoldsMatch => !wishes.ContainsKey("--runs") && (wishes.ContainsKey("--shot"));
 
     public override void _Ready()
     {
@@ -165,11 +166,24 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().AddChild(rig);
             rig.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 2.5f) * 1.5f }).ToSim());
             rig.RotationDegrees = new Vector3(0, 60, 0);
+            if (name == "drag" && i % 2 == 1)
+            {
+                // Behind the man before him in the row, as the simulation and the view place him.
+                rig.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 3.5f) * 1.5f }).ToSim()) - rig.Basis.Z * 1.15f;
+                rig.RotationDegrees = new Vector3(0, 240, 0);
+            }
             if (name == "all") _actors.Add(rig);
+            if (name == "fire" && GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault() is { } fire)
+            {
+                Callable.From(() => fire.ShowShot(rig.Muzzle, rig.Muzzle + new Vector3(Mathf.Sin(Mathf.Pi / 3), 0, Mathf.Cos(Mathf.Pi / 3)) * 60)).CallDeferred();
+            }
             rig.Take(name switch
             {
                 "reload" => BodyPose.Reloading(BodyPose.KneelingAim, 0.05f + share * 0.8f, false),
                 "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
+                "drag" => i % 2 == 0 ? BodyPose.Dragging(share) : BodyPose.Dragged(share),
+                "clear" => BodyPose.Clearing(share, share * 2 - 1),
+                "stack" => BodyPose.Stacking(0.05f + share * 0.8f),
                 "dig" => BodyPose.Digging(share * 0.85f),
                 "aid" => BodyPose.SelfAid(share),
                 "fall" => share < 0.5f ? BodyPose.Blend(BodyPose.Aim, BodyPose.Buckling(false), share * 2) : BodyPose.Blend(BodyPose.Buckling(false), BodyPose.FallenOnFace, share * 2 - 1),
@@ -177,6 +191,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "dive" => share < 0.5f ? BodyPose.Blend(BodyPose.Moving(0.1f, true), BodyPose.Diving, share * 2) : BodyPose.Blend(BodyPose.Diving, BodyPose.ProneAim, share * 2 - 1),
                 "vault" => BodyPose.Vaulting(share),
                 "throw" => BodyPose.Throwing(share),
+                "fire" => BodyPose.Aim,
                 _ => BodyPose.Resting,
             });
         }

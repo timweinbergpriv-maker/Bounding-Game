@@ -26,7 +26,7 @@ public partial class SoldierRig : Node3D
     private readonly MeshInstance3D _weaponMesh;
     // Only made for a man who needs them.
     private MeshInstance3D? _magazine;
-    private MeshInstance3D? _spade;
+    private MeshInstance3D? _tool;
 
     /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
     private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
@@ -63,6 +63,9 @@ public partial class SoldierRig : Node3D
     /// <summary>Adds something to his gear, placed relative to the chest.</summary>
     public void Wear(Mesh gear) => _back.AddChild(new MeshInstance3D { Mesh = gear });
 
+    /// <summary>Where the bullets leave the weapon, in the world.</summary>
+    public Vector3 Muzzle => _weapon.GlobalTransform * _model3D.Muzzle;
+
     public void Take(in BodyPose pose)
     {
         var hips = new Basis(pose.Hips);
@@ -91,10 +94,12 @@ public partial class SoldierRig : Node3D
         Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, chest, pose.RightElbow);
         Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, chest, pose.LeftElbow);
         ShowMagazine(pose.HasMagazineInHand && _model3D.Magazine is not null, weapon.Basis);
-        if (pose.HasSpade && _spade is null) _skeleton.AddChild(_spade = new MeshInstance3D { Mesh = WeaponModel.Spade });
-        if (_spade is null) return;
-        _spade.Visible = pose.HasSpade;
-        if (pose.HasSpade) _spade.Transform = new Transform3D(new Basis(pose.Spade), chest * pose.SpadeAt);
+        if (pose.Tool != Tool.None && _tool is null) _skeleton.AddChild(_tool = new MeshInstance3D());
+        if (_tool is null) return;
+        _tool.Visible = pose.Tool != Tool.None;
+        if (!_tool.Visible) return;
+        _tool.Mesh = pose.Tool == Tool.Spade ? WeaponModel.Spade : Sandbags.Full;
+        _tool.Transform = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
     }
 
     private void ShowMagazine(bool isInHand, Basis turn)
