@@ -31,7 +31,7 @@ public class PlanTests
         Assert.Equal(new Vector2(95, 40), plan.Goal);
         Assert.Equal(new Vector2(95, 40), plan.Way[^1]);
         Assert.Equal(Approach.Stealthy, plan.Approach);
-        Assert.True(plan.Way.Length > 1);
+        Assert.True(plan.Way.Length > 2);
         for (var i = 1; i < plan.Way.Length; i++)
             for (var share = 0f; share < 1; share += 0.02f)
                 Assert.True(map.IsPassable(Vector2.Lerp(plan.Way[i - 1], plan.Way[i], share)));
@@ -43,6 +43,37 @@ public class PlanTests
         Run(simulation, 200);
         Assert.Empty(PlanOf(simulation, squad).Way);
         Assert.Null(PlanOf(simulation, squad).Goal);
+    }
+
+    [Fact]
+    public void A_squad_on_its_way_round_shows_that_way_and_what_it_is_after()
+    {
+        var shown = 0;
+        Parallel.For(1, 21, seed =>
+        {
+            var map = new GameMap(220, 140);
+            map.Fill(167, 52, 1, 16, Terrain.LowWall);
+            map.Fill(30, 82, 175, 1, Terrain.Hedge);
+            var simulation = new Simulation(map, (uint)seed);
+            var first = simulation.AddSquad(0, SquadType.Rifle, new(40, 54), 0);
+            var second = simulation.AddSquad(0, SquadType.Rifle, new(40, 70), 0);
+            simulation.AddSquad(1, SquadType.MachineGun, new(170, 60), MathF.PI);
+            simulation.Submit(0, new MoveCommand([first.Id, second.Id], new Order(new(170, 60), 0, Formation.Line)));
+            for (var time = 0; time < 120; time++)
+            {
+                Run(simulation, 1);
+                if (simulation.Squads.FirstOrDefault(squad => squad.Tactics.Drill == Drill.Flank) is not { } flanking) continue;
+                var plan = PlanOf(simulation, flanking);
+                if (plan.Way.Length == 0) continue;
+                Assert.Equal(Deed.Storm, plan.Deed);
+                Assert.InRange(Vector2.Distance(plan.Aim!.Value, new(170, 60)), 0, 25);
+                Assert.InRange(Vector2.Distance(plan.Way[^1], plan.Aim!.Value), 10, 40);
+                Assert.NotNull(plan.Goal);
+                Interlocked.Increment(ref shown);
+                return;
+            }
+        });
+        Assert.True(shown > 5, $"Only {shown} of 20 squads went round.");
     }
 
     [Fact]

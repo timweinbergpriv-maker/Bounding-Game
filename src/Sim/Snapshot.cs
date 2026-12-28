@@ -29,8 +29,8 @@ public readonly record struct SoldierState(
     Activity Activity, Wound Wound, SoldierDetails? Details);
 
 /// <summary>
-/// What an own squad is about to do. Way holds the corners of the way it is taking; it keeps its
-/// beginning while the squad walks along it and is empty when nobody has to go anywhere. Aim is the
+/// What an own squad is about to do. Way holds the corners of the way it is taking, from where it
+/// set out; it stays the same while the squad walks along it and is empty when nobody has to go anywhere. Aim is the
 /// place the deed is meant for. Goal is the ordered place, until the squad has reached it.
 /// </summary>
 public sealed record SquadPlan(Vector2[] Way, Deed? Deed, Vector2? Aim, Vector2? Goal, float Facing, Approach Approach);

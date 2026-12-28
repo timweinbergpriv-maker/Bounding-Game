@@ -72,10 +72,9 @@ internal sealed class Tactics(World world, Squad squad)
         get
         {
             var isUnderWay = squad.Fit.Any(HasWayToGo);
-            var way = !isUnderWay ? null : Drill == Drill.Flank ? _route : squad.Way;
             var (deed, aim) = Purpose;
             var hasGoal = squad.HasDestination && !_hasGivenUp && (isUnderWay || Drill != Drill.March);
-            return new SquadPlan([.. way ?? []], deed, aim, hasGoal ? squad.OrderCentre : null,
+            return new SquadPlan(isUnderWay ? [.. squad.Way ?? []] : [], deed, aim, hasGoal ? squad.OrderCentre : null,
                 squad.OrderFacing, squad.Order?.Approach ?? Approach.Careful);
         }
     }
@@ -430,6 +429,7 @@ internal sealed class Tactics(World world, Squad squad)
         // Wait for the others to answer on the radio before setting off.
         _goFrom = world.Tick + World.Ticks(helpers.Count > 0 ? Balance.Default.Perception.RadioSeconds : 1);
         squad.Assign(movers, route[^1], Formations.Facing(_objective - route[^1]), Formation.Line);
+        squad.NoteWay([squad.Centre, .. route]);
         world.Say(squad.Leader!, helpers.Count > 0 ? "Wir umgehen, gebt Feuerschutz!" : "Zweiter Halbtrupp umgeht!");
         if (helpers.Count > 0) world.Report(squad, "Umgehen jetzt, erbitten Feuerschutz.");
         return true;
