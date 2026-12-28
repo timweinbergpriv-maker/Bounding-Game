@@ -6,13 +6,16 @@ namespace Bounding.Game;
 
 /// <summary>
 /// A plastered brick house with a tiled roof that has taken hits. The ridge runs along X, the
-/// front with the door looks along +Z. The origin is the middle of the floor.
+/// front with the door looks along +Z. The origin is the middle of the floor. The ground says how
+/// high the land is at a place next to the house, measured from there.
 /// </summary>
-public partial class HouseModel(float length, float span, float wallHeight, int seed, Color plaster) : Node3D
+public partial class HouseModel(float length, float span, float wallHeight, int seed, Color plaster, Func<Vector3, float> ground) : Node3D
 {
     private const float Thickness = 0.36f;
     private const float Pitch = 0.84f;
     private const float Overhang = 0.35f;
+    private const float Foundation = 2.5f;
+    private const float Storey = 2.4f;
     private const float TileWidth = 0.24f;
     private const float TileStep = 0.31f;
 
@@ -33,7 +36,12 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
         public float Top => Bottom + Height;
     }
 
-    private float RidgeHeight => span / 2 * Pitch;
+    /// <summary>Some roofs have hardly been hit, others are half gone.</summary>
+    private readonly float _ruin = (seed * 5 % 7) switch { 0 or 1 => 0.12f, 2 or 3 => 0, _ => -0.14f };
+
+    private float RidgeHeight => RidgeOver(span);
+
+    public static float RidgeOver(float span) => span / 2 * Pitch;
 
     public override void _Ready()
     {
@@ -49,10 +57,10 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
     {
         var door = length * 0.5f - 0.55f;
         AddWall(length, new Vector3(-length / 2, 0, span / 2), 0,
-            [new(1.3f, 0.95f, 1, 1.25f), new(door, 0.1f, 1.1f, 2.1f, true), new(length - 2.3f, 0.95f, 1, 1.25f)]);
-        AddWall(length, new Vector3(length / 2, 0, -span / 2), Mathf.Pi, [new(1.6f, 0.95f, 1, 1.25f), new(length - 2.6f, 0.95f, 1, 1.25f)]);
-        AddWall(span, new Vector3(length / 2, 0, span / 2), Mathf.Pi / 2, [new(span / 2 - 0.5f, 0.95f, 1, 1.25f)]);
-        AddWall(span, new Vector3(-length / 2, 0, -span / 2), -Mathf.Pi / 2, [new(span / 2 + 0.6f, 0.95f, 1, 1.25f)]);
+            [new(door, 0.1f, 1.1f, 2.1f, true), .. Windows(1.3f), .. Windows(length - 2.3f)]);
+        AddWall(length, new Vector3(length / 2, 0, -span / 2), Mathf.Pi, [.. Windows(1.6f), .. Windows(length - 2.6f)]);
+        AddWall(span, new Vector3(length / 2, 0, span / 2), Mathf.Pi / 2, Windows(span / 2 - 0.5f));
+        AddWall(span, new Vector3(-length / 2, 0, -span / 2), -Mathf.Pi / 2, Windows(span / 2 + 0.6f));
         AddGable(length / 2, 1);
         AddGable(-length / 2, -1);
 
@@ -67,6 +75,13 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
         }
     }
 
+    /// <summary>A window on every floor, one above the other.</summary>
+    private Opening[] Windows(float left)
+    {
+        var lower = new Opening(left, 0.95f, 1, 1.25f);
+        return lower.Top + Storey > wallHeight - 0.1f ? [lower] : [lower, lower with { Bottom = lower.Bottom + Storey }];
+    }
+
     /// <summary>A wall that runs to the right of its lower left corner, as seen from outside.</summary>
     private void AddWall(float width, Vector3 corner, float yaw, Opening[] openings)
     {
@@ -75,7 +90,7 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
         _walls.Paint = plaster;
 
         var columns = new SortedSet<float> { 0, width };
-        var rows = new SortedSet<float> { -1.2f, wallHeight };
+        var rows = new SortedSet<float> { -Foundation, wallHeight };
         foreach (var opening in openings)
         {
             columns.UnionWith([opening.Left, opening.Right]);
@@ -224,7 +239,7 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
         }
     }
 
-    private float Hit(float x, float down, float side) => _hits.GetNoise2D(x * 1.25f + 40 * side, down * 1.5f) * 1.6f + 0.12f;
+    private float Hit(float x, float down, float side) => _hits.GetNoise2D(x * 1.25f + 40 * side, down * 1.5f) * 1.6f + _ruin;
 
     private void AddTiles()
     {
@@ -263,7 +278,7 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
             colors.Add(warm.Darkened(_random.NextSingle() * 0.15f));
         }
         AddShards(places, colors, warm);
-        AddChild(Scatter.Many(Tile(), places, colors));
+        Scatter.InTiles(this, places, colors, 100, new Detail(Tile(5), 75), new Detail(Tile(2), float.PositiveInfinity));
     }
 
     /// <summary>What fell off the roof lies along the walls.</summary>
@@ -276,15 +291,16 @@ public partial class HouseModel(float length, float span, float wallHeight, int 
             var x = heap + (_random.NextSingle() + _random.NextSingle() - 1) * 2.3f;
             var z = side * (span / 2 + 0.15f + _random.NextSingle() * _random.NextSingle() * 2);
             var turn = Basis.FromEuler(new Vector3(_random.NextSingle() - 0.5f, _random.NextSingle() * Mathf.Tau, _random.NextSingle() - 0.5f));
-            places.Add(new Transform3D(turn.Scaled(Vector3.One * (0.35f + _random.NextSingle() * 0.6f)), new Vector3(x, 0.05f + _random.NextSingle() * 0.08f, z)));
+            places.Add(new Transform3D(turn.Scaled(Vector3.One * (0.35f + _random.NextSingle() * 0.6f)), OnGround(x, z)));
             colors.Add(color.Darkened(_random.NextSingle() * 0.25f));
         }
+
+        Vector3 OnGround(float x, float z) => new(x, ground(new Vector3(x, 0, z)) + 0.05f + _random.NextSingle() * 0.08f, z);
     }
 
     /// <summary>A curved pantile. It lies with its length along Z and starts at the origin.</summary>
-    private static ArrayMesh Tile()
+    private static ArrayMesh Tile(int cuts)
     {
-        const int cuts = 5;
         const float height = 0.035f;
         const float tileLength = TileStep + 0.07f;
         var sketch = new MeshSketch();

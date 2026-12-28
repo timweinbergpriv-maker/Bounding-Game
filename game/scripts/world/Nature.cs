@@ -4,14 +4,14 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Bare trees, thorny bushes and dry grass, grown from a seed.</summary>
+/// <summary>Bare trees, thorny bushes and dry grass, grown from a seed. The coarse shapes are for afar.</summary>
 public static class Nature
 {
     private static readonly Color Bark = new("6b5d4e");
     private static readonly Color Twig = new("7b6a57");
     private static readonly Color DryLeaf = new("74553a");
 
-    public static ArrayMesh Tree(int seed)
+    public static ArrayMesh Tree(int seed, bool isCoarse = false)
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
@@ -32,8 +32,8 @@ public static class Nature
                 radii.Add(Mathf.Lerp(radius, radius * 0.55f, (float)i / steps));
             }
             sketch.Paint = Bark.Lerp(Twig, 1 - levels / 5f).Darkened(random.NextSingle() * 0.1f);
-            sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
-            if (levels == 0) return;
+            if (!isCoarse) sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
+            else if (levels > 0) sketch.Tube([points[0], points[^1]], [radii[0], radii[^1]], levels > 3 ? 5 : 3);            if (levels == 0) return;
 
             var turn = random.NextSingle() * Mathf.Tau;
             var children = levels switch { 5 => 4, 4 => 4, 3 => 4, _ => 3 };
@@ -49,7 +49,7 @@ public static class Nature
         }
     }
 
-    public static ArrayMesh Bush(int seed)
+    public static ArrayMesh Bush(int seed, bool isCoarse = false)
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
@@ -66,10 +66,10 @@ public static class Nature
             var middle = foot + direction * length / 2;
             var tip = middle + bend * length / 2;
             sketch.Paint = Twig.Darkened(random.NextSingle() * 0.35f);
-            sketch.Tube([foot, middle, tip], [radius, radius * 0.75f, radius * 0.3f], 3);
-            if (levels == 0)
+            if (!isCoarse) sketch.Tube([foot, middle, tip], [radius, radius * 0.75f, radius * 0.3f], 3);
+            else if (levels > 0 || random.Next(3) == 0) sketch.Tube([foot, tip], [radius * 1.3f, radius * 0.8f], 3);            if (levels == 0)
             {
-                if (random.NextSingle() < 0.35f) Leaf(tip);
+                if (!isCoarse && random.NextSingle() < 0.35f) Leaf(tip);
                 return;
             }
             for (var i = 0; i < 3; i++)
@@ -90,12 +90,12 @@ public static class Nature
     }
 
     /// <summary>A tuft of bent blades, dark at the root and pale at the tip.</summary>
-    public static ArrayMesh Tuft(int seed, int blades = 22, float height = 0.42f)
+    public static ArrayMesh Tuft(int seed, int blades = 22, float height = 0.42f, float thickness = 0.008f, bool isStraw = false)
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
-        var root = new Color("756c44");
-        var tip = new Color("c6b482");
+        var root = new Color(isStraw ? "a08a52" : "756c44");
+        var tip = new Color(isStraw ? "dcc78c" : "c6b482");
         for (var i = 0; i < blades; i++)
         {
             var turn = random.NextSingle() * Mathf.Tau;
@@ -112,7 +112,7 @@ public static class Nature
                 var share = (float)cut / cuts;
                 var point = foot + Vector3.Up * length * share * (1 - 0.25f * lean * share) + outwards * length * lean * share * share;
                 sketch.Paint = root.Lerp(tip, share).Darkened(shade);
-                var width = 0.008f * (1 - share * 0.85f);
+                var width = thickness * (1 - share * 0.85f);
                 var left = sketch.Vertex(point - across * width, outwards);
                 var right = sketch.Vertex(point + across * width, outwards);
                 if (cut > 0)

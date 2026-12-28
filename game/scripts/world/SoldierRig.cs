@@ -15,6 +15,7 @@ public partial class SoldierRig : Node3D
 
     private readonly Skeleton3D _skeleton;
     private readonly Node3D _weapon = new();
+    private readonly Node3D _back = new();
     private readonly int[] _spine;
     private readonly int _hips, _neck, _head;
     private readonly Limb _leftLeg, _rightLeg, _leftArm, _rightArm;
@@ -36,6 +37,7 @@ public partial class SoldierRig : Node3D
         foreach (var node in model.FindChildren("*", nameof(MeshInstance3D), owned: false))
             if (uniform is not null) ((MeshInstance3D)node).MaterialOverride = uniform;
         _skeleton.AddChild(_weapon);
+        _skeleton.AddChild(_back);
         _weapon.AddChild(new MeshInstance3D { Mesh = weapon.Mesh });
         _grip = weapon.Grip;
 
@@ -51,6 +53,9 @@ public partial class SoldierRig : Node3D
         _leftArm = LimbOf(Bone("LeftShoulder"), "LeftArm", "LeftForeArm", "LeftHand", "LeftHandMiddle4");
         _rightArm = LimbOf(Bone("RightShoulder"), "RightArm", "RightForeArm", "RightHand", "RightHandMiddle4");
     }
+
+    /// <summary>Adds something to his gear, placed relative to the chest.</summary>
+    public void Wear(Mesh gear) => _back.AddChild(new MeshInstance3D { Mesh = gear });
 
     public void Take(in BodyPose pose)
     {
@@ -72,6 +77,7 @@ public partial class SoldierRig : Node3D
         Turn(_rightLeg.End, _rightLeg.Lower, new Basis(pose.RightFootTurn));
 
         var chest = new Transform3D(new Basis(pose.Chest), _now[_spine[^1]].Origin);
+        _back.Transform = chest;
         Turn(_leftArm.Root, _spine[^1], chest.Basis);
         Turn(_rightArm.Root, _spine[^1], chest.Basis);
         var weapon = new Transform3D(new Basis(pose.Weapon), chest * pose.WeaponAt);

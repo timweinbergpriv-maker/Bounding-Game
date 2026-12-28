@@ -26,7 +26,8 @@ public partial class Main : Node3D
         AddChild(new FireEffects(_session));
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
-        AddChild(new PauseMenu());
+        // The pause menu would stop the match as soon as the window is in the background.
+        AddChild(Inspection.FromCommandLine(_session, camera) as Node ?? new PauseMenu());
     }
 
     public override void _Process(double delta)

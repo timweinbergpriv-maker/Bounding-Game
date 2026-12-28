@@ -103,6 +103,75 @@ public readonly record struct BodyPose
         RightElbow = new(-0.8f, -0.9f, 0),
     };
 
+    /// <summary>Pressed to the ground under heavy fire, face down.</summary>
+    public static BodyPose Hugging => ProneAim with
+    {
+        HipsAt = new(0.04f, 0.15f, -0.42f),
+        Chest = Turned(84, -6),
+        Head = Turned(74, 24),
+        WeaponAt = new(-0.09f, 0.36f, 0.09f),
+        Weapon = Turned(0, 10, 80),
+    };
+
+    /// <summary>Lying on the back, unconscious or dead, the weapon next to him.</summary>
+    public static BodyPose FallenOnBack => Ready with
+    {
+        HipsAt = new(0, 0.13f, 0.05f),
+        Hips = Turned(-88, 0, 4),
+        Chest = Turned(-87, 6),
+        Head = Turned(-80, 0, 24),
+        LeftFoot = new(0.24f, 0.09f, 0.93f),
+        RightFoot = new(-0.2f, 0.09f, 0.72f),
+        LeftFootTurn = Turned(-62, 30),
+        RightFootTurn = Turned(-40, -40),
+        LeftKnee = new(0.4f, 1, 0),
+        RightKnee = new(-0.9f, 0.7f, 0),
+        WeaponAt = new(-0.75f, -0.05f, -0.07f),
+        Weapon = Turned(0, 35, 88),
+        LeftHandFree = new(new(0.5f, -0.02f, -0.05f), new(1, -0.3f, 0), new(0, 1, 0.3f)),
+        RightHandFree = new(new(-0.42f, 0.3f, -0.05f), new(-0.6f, 1, 0), new(0.3f, 0.6f, 0.4f)),
+        LeftElbow = new(1, 0, 0.3f),
+        RightElbow = new(-1, 0, 0.2f),
+    };
+
+    /// <summary>Lying as he fell forward.</summary>
+    public static BodyPose FallenOnFace => Hugging with
+    {
+        Hips = Turned(87, -14),
+        Chest = Turned(87, -4),
+        Head = Turned(80, 0, 40),
+        RightFoot = new(-0.42f, 0.09f, -0.95f),
+        RightKnee = new(-1, -0.2f, 0),
+        WeaponAt = new(-0.62f, 0.42f, 0.09f),
+        Weapon = Turned(0, -40, 88),
+        LeftHandFree = new(new(0.34f, 0.4f, 0.09f), new(-0.1f, 1, 0), new(-1, 0, 0)),
+        RightHandFree = new(new(-0.42f, -0.18f, 0.09f), new(-0.3f, -1, 0), new(1, 0, 0)),
+        LeftElbow = new(1, 0, 0.2f),
+        RightElbow = new(-1, 0, 0),
+    };
+
+    /// <summary>Metres covered with one pull of each leg while crawling.</summary>
+    public const float CrawlStride = 0.9f;
+
+    /// <summary>One moment of crawling, with a phase like in <see cref="Moving"/>.</summary>
+    public static BodyPose Crawling(float phase)
+    {
+        var swing = Mathf.Sin(phase * Mathf.Tau);
+        float left = Mathf.Max(0, swing), right = Mathf.Max(0, -swing);
+        return ProneAim with
+        {
+            HipsAt = new(0.04f + 0.04f * swing, 0.19f, -0.42f),
+            Hips = Turned(84, 9 * swing),
+            Chest = Turned(72, -7 * swing),
+            LeftFoot = new(0.3f + 0.16f * left, 0.09f, -1.2f + 0.34f * left),
+            RightFoot = new(-0.26f - 0.16f * right, 0.09f, -1.2f + 0.34f * right),
+            LeftKnee = new(1, -0.2f, 0),
+            RightKnee = new(-1, -0.2f, 0),
+            WeaponAt = new(-0.05f, 0.38f + 0.06f * swing, 0.17f),
+            Weapon = Turned(-4, 24, 30),
+        };
+    }
+
     /// <summary>Badly wounded, sitting against a wall behind him.</summary>
     public static BodyPose SittingWounded => Ready with
     {

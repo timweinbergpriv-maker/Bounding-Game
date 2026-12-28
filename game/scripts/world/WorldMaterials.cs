@@ -29,7 +29,13 @@ public static class WorldMaterials
 
     public static ShaderMaterial Grass() => Load("grass");
 
-    public static ShaderMaterial Ground() => Load("ground");
+    public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
+    {
+        var material = Load("ground");
+        material.SetShaderParameter("cover", cover);
+        material.SetShaderParameter("map_size", mapSize);
+        return material;
+    }
 
     /// <summary>Cloth and gear of a soldier in the colour of his side.</summary>
     public static ShaderMaterial Uniform(Color cloth)
