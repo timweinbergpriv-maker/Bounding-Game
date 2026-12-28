@@ -1,0 +1,82 @@
+using Bounding.Sim;
+using SimVector = System.Numerics.Vector2;
+
+namespace Bounding.Game;
+
+/// <summary>The words of an operation: what buildings and sites are called, and what the player is told.</summary>
+public static class OperationText
+{
+    public static string NameOf(StructureKind kind) => kind switch
+    {
+        StructureKind.Base => "Hauptstützpunkt",
+        StructureKind.Barracks => "Baracke",
+        StructureKind.Armoury => "Waffenkammer",
+        _ => "Sanitätsstelle",
+    };
+
+    public static string HelpOf(StructureKind kind) => kind switch
+    {
+        StructureKind.Base => "Hier kommt dein Nachschub an. Verlierst du ihn, ist die Operation verloren.",
+        StructureKind.Barracks => "Aus der Baracke kommen neue Schützentrupps.",
+        StructureKind.Armoury => "Aus der Waffenkammer kommen MG-Trupps.",
+        _ => "Aus der Sanitätsstelle kommen Sanitäter.",
+    };
+
+    public static string NameOf(SiteKind kind) => kind switch
+    {
+        SiteKind.Farm => "Hof",
+        SiteKind.Village => "Dorf",
+        _ => "Stadt",
+    };
+
+    /// <summary>With the article that "zum" and "zur" bring along.</summary>
+    private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : $"zum {NameOf(kind)}";
+
+    private static string A(SiteKind kind) => kind == SiteKind.Town ? "eine Stadt" : kind == SiteKind.Village ? "ein Dorf" : "einen Hof";
+
+    public static string Explain(BuildProblem problem) => problem switch
+    {
+        BuildProblem.TooFar => "Das ist zu weit weg von deinem Stützpunkt.",
+        BuildProblem.Steep => "Hier ist das Gelände zu steil.",
+        BuildProblem.Blocked => "Hier ist kein Platz.",
+        _ => "",
+    };
+
+    /// <summary>One line for something that has happened, in the words of the player's staff.</summary>
+    public static string Of(NewsEvent news, OperationState operation)
+    {
+        var site = SiteAt(operation, news.Place);
+        var structure = StructureAt(operation, news.Place);
+        return news.News switch
+        {
+            News.SiteTaken => $"{NameOf(site ?? SiteKind.Village)} eingenommen.",
+            News.SiteLost => $"Du hast {A(site ?? SiteKind.Village)} verloren.",
+            News.Built => $"{NameOf(structure ?? StructureKind.Barracks)} ist fertig.",
+            News.SquadReady => "Ein neuer Trupp ist da.",
+            News.RoadCut when site is { } cut => $"Der Weg {WayTo(cut)} ist gesperrt. Von dort kommt kein Nachschub mehr.",
+            News.RoadCut => "Dein Stützpunkt ist abgeschnitten. Es kommen kein Nachschub und keine neuen Trupps mehr.",
+            News.RoadFree when site is { } free => $"Der Weg {WayTo(free)} ist wieder frei.",
+            News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
+            _ => "Der Gegner steht in deinem Stützpunkt!",
+        };
+    }
+
+    /// <summary>Bad news stand out.</summary>
+    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked;
+
+    private static SiteKind? SiteAt(OperationState operation, SimVector place)
+    {
+        foreach (var site in operation.Sites)
+            if (SimVector.Distance(site.Position, place) < 1) return site.Kind;
+        return null;
+    }
+
+    private static StructureKind? StructureAt(OperationState operation, SimVector place)
+    {
+        foreach (var structure in operation.Structures)
+            if (SimVector.Distance(Middle(structure), place) < 1) return structure.Kind;
+        return null;
+    }
+
+    public static SimVector Middle(in StructureState structure) => new(structure.X + structure.Width / 2f, structure.Z + structure.Depth / 2f);
+}

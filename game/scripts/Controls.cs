@@ -54,6 +54,8 @@ public static class Controls
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
+
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -78,6 +80,7 @@ public static class Controls
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
         ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
+        ("Operation", [TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),

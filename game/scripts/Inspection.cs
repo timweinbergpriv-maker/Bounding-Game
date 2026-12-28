@@ -18,6 +18,9 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, and
 /// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
+/// In an operation ("--mode=operation") the squads stay at the base instead. "--build=Barracks,Armoury" has the
+/// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
+/// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, BattleViews views, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -43,11 +46,18 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         session.Ticked += Remember;
         int[] own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
-        for (var i = 0; i < own.Length; i++)
+        var isOperation = session.Current.Operation is not null;
+        for (var i = 0; i < own.Length && !isOperation; i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
+        var toBuild = new Queue<StructureKind>(Wished<StructureKind>("--build"));
+        var toRecruit = Wished<SquadType>("--recruit").ToList();
         var until = double.Parse(wishes.GetValueOrDefault("--at", "0"), CultureInfo.InvariantCulture);
         var started = Time.GetTicksMsec();
-        for (var time = 0d; time < until; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        for (var time = 0d; time < until; time += Simulation.TickSeconds)
+        {
+            if (isOperation && session.Current.Tick % Simulation.TicksPerSecond == 0) Operate(toBuild, toRecruit);
+            session.Advance(Simulation.TickSeconds);
+        }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view");
         if (wishes.ContainsKey("--measure"))
         {
@@ -70,12 +80,55 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             views.OpenMap(new Vector2(x, z), zoom);
         foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
+        // What places buildings joins the scene after this node.
+        if (wishes.TryGetValue("--place", out var placed)) Callable.From(() =>
+        {
+            GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
+            GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
+        }).CallDeferred();
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var there = new SimVector(ordered[0], ordered[1]);
         session.Send(wishes.TryGetValue("--deed", out var deed)
             ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
             : new MoveCommand([.. army.Selected], new Order(there)));
+        var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
+        for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+    }
+
+    private IEnumerable<T> Wished<T>(string wish) where T : struct, Enum =>
+        wishes.GetValueOrDefault(wish, "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<T>);
+
+    /// <summary>Builds and sends for squads as a player would, one thing at a time.</summary>
+    private void Operate(Queue<StructureKind> toBuild, List<SquadType> toRecruit)
+    {
+        if (session.Current.Operation is not { } operation) return;
+        var rules = Balance.Default.Operation;
+        var home = operation.Structures.First(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base);
+        if (toBuild.TryPeek(out var kind) && operation.Supply >= rules.Structures[kind].Cost
+            && operation.Structures.All(structure => structure.Player != session.Player || structure.Built >= 1))
+        {
+            var places = from x in Enumerable.Range(-15, 31) from z in Enumerable.Range(-15, 31)
+                         let place = OperationText.Middle(home) + new SimVector(x * 2, z * 2)
+                         where BuildRules.Check(session.Map, session.Current, session.Player, kind, place, false) == BuildProblem.None
+                         orderby SimVector.Distance(place, OperationText.Middle(home))
+                         select place;
+            int[] engineers = [.. session.Current.Squads.Where(squad => squad.Player == session.Player && squad.Type == SquadType.Engineer).Select(squad => squad.Id)];
+            if (places.Take(1).ToArray() is [var free])
+            {
+                session.Send(new BuildCommand(engineers, toBuild.Dequeue(), free));
+                return;
+            }
+        }
+        for (var i = 0; i < toRecruit.Count; i++)
+        {
+            var values = rules.Squads[toRecruit[i]];
+            var from = operation.Structures.Where(structure => structure.Player == session.Player && structure.Kind == values.From && structure.Built >= 1).ToArray();
+            if (from.Length == 0 || operation.Supply < values.Cost) continue;
+            session.Send(new RecruitCommand(from[0].Id, toRecruit[i]));
+            toRecruit.RemoveAt(i);
+            return;
+        }
     }
 
     public override void _ExitTree() => session.Ticked -= Remember;

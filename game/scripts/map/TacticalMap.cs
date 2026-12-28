@@ -18,6 +18,10 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private static readonly Vector2 RoomBefore = new(290, 80);
     private static readonly Vector2 RoomAfter = new(44, 104);
 
+    /// <summary>In an operation the right edge belongs to supply, squads and buildings, and news stand below the clock.</summary>
+    private static readonly Vector2 RoomBeforeInOperation = new(290, 108);
+    private static readonly Vector2 RoomAfterInOperation = new(390, 104);
+
     private static readonly Color Table = new("2c3029");
 
     private readonly MapLand _land = new(session.Map, showsFields: true);
@@ -49,7 +53,14 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
     private float FitScale => Mathf.Max(0.1f, Mathf.Min(FreePart.Size.X / Land.X, FreePart.Size.Y / Land.Y));
 
     /// <summary>The part of the window that the overlay leaves free.</summary>
-    private Rect2 FreePart => new(RoomBefore, Size - RoomBefore - RoomAfter);
+    private Rect2 FreePart
+    {
+        get
+        {
+            var (before, after) = session.Current.Operation is null ? (RoomBefore, RoomAfter) : (RoomBeforeInOperation, RoomAfterInOperation);
+            return new(before, Size - before - after);
+        }
+    }
 
     public override void _Ready()
     {

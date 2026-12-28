@@ -1,3 +1,4 @@
+using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
@@ -9,6 +10,7 @@ public partial class TitleScreen : Control
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
     private MenuEntry _battle = null!;
+    private MenuEntry _operation = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
 
@@ -32,10 +34,12 @@ public partial class TitleScreen : Control
         var menu = new VBoxContainer { Position = new Vector2(83, 350) };
         menu.AddThemeConstantOverride("separation", 8);
         _front.AddChild(menu);
-        _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen.", OpenMatch);
+        _battle = Entry("Gefecht", "Karte aussuchen und ein neues Gefecht gegen den Computer beginnen. Beide Seiten haben von Anfang an alle Trupps.", () => OpenMatch(GameMode.Battle));
+        _operation = Entry("Operation", "Mit einem Stützpunkt und zwei Trupps beginnen, Gebäude bauen, Trupps anfordern, Orte einnehmen und den Nachschub sichern.", () => OpenMatch(GameMode.Operation));
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Gefecht fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.AddChild(_battle);
+        menu.AddChild(_operation);
         menu.AddChild(_load);
         menu.AddChild(Entry("Mehrspieler", "Gegen andere spielen. Das kommt später.", null));
         menu.AddChild(Entry("Übungsplatz", "Befehle in Ruhe ausprobieren. Das kommt später.", null));
@@ -57,7 +61,7 @@ public partial class TitleScreen : Control
     private static MenuEntry Entry(string text, string help, System.Action? pressed) =>
         new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
 
-    private void OpenMatch()
+    private void OpenMatch(GameMode mode)
     {
         _front.Hide();
         MatchScreen screen = null!;
@@ -65,8 +69,8 @@ public partial class TitleScreen : Control
         {
             screen.QueueFree();
             _front.Show();
-            _battle.GrabFocus();
-        });
+            (mode == GameMode.Operation ? _operation : _battle).GrabFocus();
+        }, mode);
         AddChild(screen);
     }
 

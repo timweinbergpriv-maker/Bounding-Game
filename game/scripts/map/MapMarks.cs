@@ -36,6 +36,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>Where the men of the order that is being given will stand and look.</summary>
     public IReadOnlyList<(SimVector Place, float Facing)> Preview { get; set; } = [];
 
+    /// <summary>What an operation shows on the map. It then also draws the flags of the sites.</summary>
+    public OperationMarks? Operation { get; set; }
+
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
     public override void _Ready()
@@ -72,7 +75,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
             DrawCircle(middle, cloud.Radius * _scale, new Color("8d9089", 0.5f * cloud.Strength), true, -1, true);
             DrawArc(middle, cloud.Radius * _scale, 0, Mathf.Tau, 40, new Color(MenuStyle.Ink, 0.4f * cloud.Strength), 1.2f, true);
         }
-        foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        if (Operation is null)
+            foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+        else Operation.DrawOnMap(this, _view);
         var plans = Plans();
         _pen.Draw(plans, _stack.Areas);
         DrawOrder();
