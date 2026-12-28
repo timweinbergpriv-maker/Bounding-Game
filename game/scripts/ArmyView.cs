@@ -55,6 +55,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.Engineer => "Pioniere",
         SquadType.Medic => "Sanitäter",
         SquadType.AntiTank => "Panzerabwehr",
+        SquadType.Drone => "Drohnen",
+        SquadType.Jammer => "Störtrupp",
         _ => type.ToString(),
     };
 

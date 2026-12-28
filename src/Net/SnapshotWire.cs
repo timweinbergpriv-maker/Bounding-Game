@@ -98,7 +98,10 @@ internal readonly record struct WireEvent(
 internal sealed record WireSnapshot(
     int Tick, WireSoldier[] Soldiers, WireSquad[] Squads, WireSuspicion[] Suspicions, WireSmoke[] Smoke, WireWork[] Works, WireWreck[] Wrecks,
     WireMission[] Missions,
-    WireOperation? Operation = null);
+    WireOperation? Operation = null)
+{
+    public WireAir Air { get; init; } = WireAir.Empty;
+}
 
 /// <summary>
 /// Texts such as "Geht in Deckung" travel once, after that only their number does. The host
@@ -208,7 +211,10 @@ internal static class WireForm
         if (!IsRising(soldiers, soldier => soldier.Id)) Array.Sort(soldiers, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(squads, squad => squad.Id)) Array.Sort(squads, (a, b) => a.Id.CompareTo(b.Id));
         if (!IsRising(missions, mission => mission.Id)) Array.Sort(missions, (a, b) => a.Id.CompareTo(b.Id));
-        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation));
+        return new WireSnapshot(snapshot.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, WireOperation.ToWire(snapshot.Operation))
+        {
+            Air = WireAir.ToWire(snapshot.Air),
+        };
     }
 
     /// <summary>All four settings fit into one byte, with two bits each. The highest value, which no formation has, stands for an enemy.</summary>
@@ -311,6 +317,7 @@ internal static class WireForm
         return new Snapshot(wire.Tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, [.. events.Select(simEvent => ToEvent(simEvent, texts))])
         {
             Operation = wire.Operation?.ToState(),
+            Air = wire.Air.ToState(),
         };
     }
 

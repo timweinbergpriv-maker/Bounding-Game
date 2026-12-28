@@ -17,6 +17,10 @@ public partial class VoiceTests
         // The aid station got a new name; its old recordings still say "Sanitätsstelle".
         "Sanitätszelt steht.",
         "Sanitätszelt ist repariert.",
+        "Drohne ist unten!", "Drohne, Deckung!", "Drohne über uns!", "Angriffsdrohne im Anflug!",
+        "Drohne ist in der Luft.", "Angriffsdrohne unterwegs.", "Drohne über uns.", "Drohne verloren.",
+        "Drohne gestört, kein Bild mehr.", "Drohne gestört, kommt zurück.", "Störsender läuft.",
+        "Keine Aufklärungsdrohne mehr.", "Keine Angriffsdrohnen mehr.",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

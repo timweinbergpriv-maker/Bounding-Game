@@ -113,7 +113,10 @@ public static class TargetOrders
         switch (target.Kind)
         {
             case TargetKind.Enemy:
-                return !squads.Exists(squad => squad.Type.IsFighting()) ? [] : [new AttackCommand(all, there)];
+                // Drone teams strike from where they are, the others go for him.
+                int[] fliers = [.. squads.Where(squad => squad.Type == SquadType.Drone).Select(squad => squad.Place.Id)];
+                Command[] strikes = fliers.Length == 0 ? [] : [new ActCommand(fliers, Deed.DroneStrike, target.Place)];
+                return !squads.Exists(squad => squad.Type.IsFighting()) ? strikes : [new AttackCommand([.. all.Except(fliers)], there), .. strikes];
 
             case TargetKind.Wounded:
                 // One squad is enough, and medics do it best. The others stay at what they are doing.

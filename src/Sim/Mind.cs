@@ -81,6 +81,7 @@ internal sealed partial class Mind(World world, Soldier self)
         _inSight = null;
         var threat = MostUrgent(self.Knowledge.Contacts, self.Position);
         ConsiderGrenadeNearby();
+        ConsiderDrones(threat);
         ConsiderOrder(threat);
         ConsiderDuty();
         ConsiderFallingBack(threat);
