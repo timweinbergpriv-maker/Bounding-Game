@@ -133,7 +133,7 @@
     "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
     "blockRange": 20, "blockSeconds": 20,
     "truckSeconds": 30, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
-    "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10,
+    "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10, "unloadSeconds": 4,
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "terrain": {

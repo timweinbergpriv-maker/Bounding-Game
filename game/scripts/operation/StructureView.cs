@@ -9,6 +9,8 @@ namespace Bounding.Game;
 public partial class StructureView(IGameSession session) : Node3D
 {
     private readonly Dictionary<int, StructureModel> _models = [];
+    private readonly List<(StructureModel Model, Rect2I Place)> _remains = [];
+    private readonly Dictionary<int, Rect2I> _places = [];
     private readonly List<FootprintGhost> _planned = [];
 
     public override void _Process(double delta)
@@ -22,13 +24,19 @@ public partial class StructureView(IGameSession session) : Node3D
                     structure.Player == session.Player) { Position = GroundOf(session.Map, structure.X, structure.Z, structure.Width, structure.Depth) };
                 _models[structure.Id] = model;
                 AddChild(model);
+                // Whoever builds there again has cleared the ground.
+                var place = _places[structure.Id] = new Rect2I(structure.X, structure.Z, structure.Width, structure.Depth);
+                foreach (var old in _remains.Where(old => old.Place.Intersects(place))) old.Model.QueueFree();
+                _remains.RemoveAll(old => old.Place.Intersects(place));
             }
-            model.Built = structure.Built;
+            model.Show(structure.Built, structure.IsDamaged);
         }
-        // What an explosion has destroyed is gone.
+        // Of what an explosion has destroyed only the remains lie there.
         foreach (var id in _models.Keys.Where(id => !operation.Structures.Any(structure => structure.Id == id)).ToList())
         {
-            _models[id].QueueFree();
+            var middle = _models[id].Position;
+            _models[id].Destroy(middle.Y - session.Map.ToWorld(middle.ToSim()).Y);
+            _remains.Add((_models[id], _places[id]));
             _models.Remove(id);
         }
 

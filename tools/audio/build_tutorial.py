@@ -49,7 +49,7 @@ def steps_now():
     """The names of all recordings the tutorial can play."""
     for file in sorted((SCRIPTS / "Tutorial").glob("*.cs")):
         code = file.read_text("utf-8")
-        lesson = re.search(r'Lesson\("(\w+)"', code)
+        lesson = re.search(r'(?:Lesson\("|new\("tutorial_)(\w+)"', code)
         if lesson:
             for step in [*re.findall(r'new Step\("(\w+)"', code), "won"]:
                 yield f"tutorial_{lesson[1]}/{step}"

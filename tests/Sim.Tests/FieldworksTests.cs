@@ -134,6 +134,49 @@ public class FieldworksTests
         Assert.NotEqual(Drill.Build, squad.Tactics.Drill);
     }
 
+    [Fact]
+    public void Told_to_dig_right_after_a_fight_the_squad_does_it()
+    {
+        var simulation = new Simulation(new GameMap(160, 60), 4);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        // The last shots have just fallen, and a man has gone off to cover.
+        squad.NoteIncoming();
+        Run(simulation, 1);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Foxhole, new(60, 30), new(60, 30)));
+        Run(simulation, 5);
+        Assert.Equal(Drill.Build, squad.Tactics.Drill);
+        var stray = squad.Members[^1];
+        stray.Receive(new(45, 45), 0);
+        Run(simulation, 120);
+        Assert.Equal(squad.Members.Count, Dug(simulation.Map).Count);
+        Assert.All(squad.Members, man => Assert.True(simulation.Map.DugAt((int)MathF.Floor(man.Position.X), (int)MathF.Floor(man.Position.Y)) > 0));
+    }
+
+    [Fact]
+    public void An_enemy_in_view_is_seen_digging_and_nothing_more_is_told_of_him()
+    {
+        var simulation = new Simulation(new GameMap(160, 60), 4);
+        var diggers = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        var watchers = simulation.AddSquad(1, SquadType.Rifle, new(100, 30), MathF.PI);
+        // Nobody fires, so that the spades stay in the hands.
+        simulation.Submit(0, new ConductCommand([diggers.Id], FireRule: FireRule.Hold));
+        simulation.Submit(1, new ConductCommand([watchers.Id], FireRule: FireRule.Hold));
+        simulation.Submit(0, new FortifyCommand([diggers.Id], WorkKind.Foxhole, new(40, 30), new(40, 30)));
+        var seenDigging = 0;
+        Run(simulation, 40, () =>
+        {
+            foreach (var man in simulation.TakeSnapshot(1).Soldiers.Where(man => man.Player == 0))
+            {
+                Assert.Null(man.Details);
+                if (man.Gesture == Gesture.Digging) seenDigging++;
+            }
+        });
+        Assert.True(seenDigging > 0);
+        // His own side sees the same of him.
+        Assert.All(simulation.TakeSnapshot(0).Soldiers.Where(man => man.Player == 0),
+            man => Assert.Equal(man.Details!.Action == ActionKind.Dig, man.Gesture == Gesture.Digging));
+    }
+
     /// <summary>
     /// A rifle squad that two squads attack across open ground. It has had two and a half minutes
     /// before, to dig what it is told, or nothing.

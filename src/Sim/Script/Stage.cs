@@ -117,7 +117,29 @@ public sealed class Stage
         return true;
     }
 
+    /// <summary>The middle of the player's base in an operation.</summary>
+    public Vector2 Base => Own(StructureKind.Base).First().Centre;
+
+    /// <summary>Whether the player has ordered a building of this kind in an operation, finished or not.</summary>
+    public bool HasBegun(StructureKind kind) => Own(kind).Any();
+
+    public bool HasBuilt(StructureKind kind) => Own(kind).Any(structure => structure.IsDone);
+
+    /// <summary>Whether the player holds the place that can be taken there.</summary>
+    public bool Holds(Vector2 site) => _simulation.World.Operation!.Sites.MinBy(place => Vector2.Distance(place.Position, site))!.Owner == Player;
+
+    private IEnumerable<Structure> Own(StructureKind kind) =>
+        _simulation.World.Operation!.Structures.Where(structure => structure.Player == Player && structure.Kind == kind);
+
     // What a script does.
+
+    /// <summary>Turns the match into an operation without an opponent and names the two squads the player begins with.</summary>
+    public void BeginOperation(string riflemen, string engineers)
+    {
+        _simulation.BeginLesson();
+        _names.Add(riflemen, Squads.First(squad => squad.Type == SquadType.Rifle).Id);
+        _names.Add(engineers, Squads.First(squad => squad.Type == SquadType.Engineer).Id);
+    }
 
     /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
     public Squad Add(string name, int player, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit>? men = null)
