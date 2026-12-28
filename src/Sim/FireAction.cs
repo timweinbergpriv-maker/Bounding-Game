@@ -26,11 +26,20 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
 
     internal override void Start(Soldier soldier)
     {
-        var values = soldier.Weapon.Values;
         // Changing the target does not make anyone shoot faster.
-        var pause = World.Ticks(values.SecondsBetweenBursts * (0.85f + 0.3f * soldier.Random.Next()));
-        _nextBurst = Math.Max(world.Tick + World.Ticks(AimSeconds), soldier.LastShotTick + pause);
+        var isAtHand = IsAtHand(soldier, target);
+        var aim = isAtHand ? Balance.Default.MovingFire.SnapSeconds : AimSeconds;
+        _nextBurst = Math.Max(world.Tick + World.Ticks(aim), soldier.LastShotTick + Pause(soldier, isAtHand));
     }
+
+    /// <summary>True for an enemy so close that there is no time to aim and none needed.</summary>
+    internal static bool IsAtHand(Soldier soldier, Contact contact) =>
+        contact.EnemyId >= 0 && Vector2.Distance(contact.Position, soldier.Position) <= Balance.Default.Decisions.CloseFightRange;
+
+    /// <summary>Ticks between two bursts. At a few steps shot follows shot.</summary>
+    internal static int Pause(Soldier soldier, bool isAtHand) =>
+        World.Ticks(soldier.Weapon.Values.SecondsBetweenBursts * (0.85f + 0.3f * soldier.Random.Next())
+            * (isAtHand ? Balance.Default.Decisions.CloseFightPause : 1));
 
     internal override ActionStatus Step(Soldier soldier)
     {
@@ -61,28 +70,31 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         }
 
         Shoot(soldier, contact);
-        if (--_roundsLeft == 0)
-            _nextBurst = world.Tick + World.Ticks(soldier.Weapon.Values.SecondsBetweenBursts * (0.85f + 0.3f * soldier.Random.Next()));
+        if (--_roundsLeft == 0) _nextBurst = world.Tick + Pause(soldier, IsAtHand(soldier, contact));
         return ActionStatus.Running;
     }
 
-    private void Shoot(Soldier soldier, Contact contact)
+    /// <summary>Where to aim at an enemy in view: his middle, or what shows of him above cover.</summary>
+    internal static Vector3 AimPoint(World world, Soldier soldier, Contact contact)
     {
-        var place = contact.Position;
-        var height = contact.Height / 2;
-        if (Kind == ActionKind.SuppressiveFire)
-        {
-            var spread = MathF.Min(contact.Uncertainty, WidestSpread);
-            place += Formations.Direction(soldier.Random.Next() * MathF.Tau) * spread * soldier.Random.Next();
-            height = 0.6f;
-        }
-        // Behind something, only the upper part of the enemy is worth aiming at.
-        else if (Trace.Reach(world.Map, soldier.Eyes, OnGround(place, height), () => true) < 0.97f)
-        {
-            height = contact.Height - 0.12f;
-        }
-        world.Combat.Fire(soldier, OnGround(place, height), Kind == ActionKind.SuppressiveFire ? 1.3f : 1);
+        var middle = OnGround(world, contact.Position, contact.Height / 2);
+        return Trace.Reach(world.Map, soldier.Eyes, middle, () => true) < 0.97f
+            ? OnGround(world, contact.Position, contact.Height - 0.12f)
+            : middle;
     }
 
-    private Vector3 OnGround(Vector2 place, float height) => new(place.X, world.Map.HeightAt(place) + height, place.Y);
+    private static Vector3 OnGround(World world, Vector2 place, float height) =>
+        new(place.X, world.Map.HeightAt(place) + height, place.Y);
+
+    private void Shoot(Soldier soldier, Contact contact)
+    {
+        if (Kind != ActionKind.SuppressiveFire)
+        {
+            world.Combat.Fire(soldier, AimPoint(world, soldier, contact), 1);
+            return;
+        }
+        var spread = MathF.Min(contact.Uncertainty, WidestSpread);
+        var place = contact.Position + Formations.Direction(soldier.Random.Next() * MathF.Tau) * spread * soldier.Random.Next();
+        world.Combat.Fire(soldier, OnGround(world, place, 0.6f), 1.3f);
+    }
 }

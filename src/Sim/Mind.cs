@@ -26,6 +26,7 @@ internal sealed class Mind(World world, Soldier self)
     private static readonly DecisionValues Rules = Balance.Default.Decisions;
 
     private readonly List<Option> _options = [];
+    private Contact? _inSight;
     private int _nextSearch;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
@@ -60,9 +61,11 @@ internal sealed class Mind(World world, Soldier self)
             if (self.Action is not HugGroundAction) self.Begin(new HugGroundAction());
             return;
         }
-        if (self.Action is { IsInterruptible: false }) return;
+        // Nothing is finished first while an enemy stands a few steps away.
+        if (self.Action is { IsInterruptible: false } busy && !(busy is MoveAction && IsFaceToFace())) return;
 
         _options.Clear();
+        _inSight = null;
         var threat = MostUrgent(self.Knowledge.Contacts, self.Position);
         ConsiderOrder(threat);
         ConsiderDuty();
@@ -74,6 +77,17 @@ internal sealed class Mind(World world, Soldier self)
         ConsiderWatching(threat);
         Choose();
     }
+
+    /// <summary>True when he sees an enemy so close that only the fight with him counts.</summary>
+    private bool IsFaceToFace()
+    {
+        if (Condition.Spirit == Spirit.Broken) return false;
+        foreach (var contact in self.Knowledge.Contacts)
+            if (contact.IsVisible && IsAtHand(contact)) return true;
+        return false;
+    }
+
+    private bool IsAtHand(Contact contact) => Vector2.Distance(contact.Position, self.Position) <= Rules.CloseFightRange;
 
     private static float Urgency(Contact contact, Vector2 position)
     {
@@ -96,6 +110,8 @@ internal sealed class Mind(World world, Soldier self)
 
         var action = best.Begin();
         if (action != self.Action) self.Begin(action);
+        // Whoever goes on although he has an enemy before his rifle may shoot on the way.
+        if (_inSight is not null && self.Action is MoveAction move) move.Engage(self, _inSight);
     }
 
     private void Offer(ActionKind kind, float factors, Func<SoldierAction> begin, float bonus = 0)
@@ -147,7 +163,9 @@ internal sealed class Mind(World world, Soldier self)
     {
         if (Condition.Spirit != Spirit.Broken || threat is null) return;
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
-        if (Condition.SecondsSinceFire > 10 || world.Tick < _nextSearch) return;
+        // He runs from fire, and from an enemy he sees coming close.
+        var isChased = threat.IsVisible && Vector2.Distance(threat.Position, self.Position) <= Rules.FleeRange;
+        if ((Condition.SecondsSinceFire > 10 && !isChased) || world.Tick < _nextSearch) return;
         Offer(ActionKind.FallBack, 1, () =>
         {
             _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
@@ -249,9 +267,12 @@ internal sealed class Mind(World world, Soldier self)
 
     private void ConsiderFire()
     {
-        if (self.Weapon.Rounds == 0 || FireRule == FireRule.Hold) return;
-        if (FireRule == FireRule.ReturnFire && !self.Squad.IsUnderFire(10)) return;
+        if (self.Weapon.Rounds == 0) return;
         if (Condition.Spirit == Spirit.Broken && Condition.SecondsSinceFire > 5) return;
+        var isUnderFire = self.Squad.IsUnderFire(10);
+        var mayFire = FireRule != FireRule.Hold && (FireRule != FireRule.ReturnFire || isUnderFire);
+        // An enemy a few steps away is fought in any case, except where fire is forbidden and he has not shot yet.
+        var mayDefend = FireRule != FireRule.Hold || isUnderFire;
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
         var contacts = self.Knowledge.Contacts
@@ -260,11 +281,16 @@ internal sealed class Mind(World world, Soldier self)
 
         foreach (var contact in contacts.Where(c => c.IsVisible))
         {
+            var isAtHand = IsAtHand(contact);
+            if (!mayFire && !(isAtHand && mayDefend)) continue;
             if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f) is not { } height) continue;
+            _inSight = contact;
             Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact),
-                () => Fire(contact, height, ActionKind.AimedFire, "Schießt gezielt"), FireBonus);
+                () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt"),
+                FireBonus + (isAtHand ? Rules.CloseFightBonus : 0));
             break;
         }
+        if (!mayFire) return;
 
         // The last quarter of the ammunition is kept for enemies in plain view.
         var weapon = self.Weapon;
@@ -287,7 +313,8 @@ internal sealed class Mind(World world, Soldier self)
     /// </summary>
     private float Worth(Contact contact)
     {
-        var worth = Urgency(contact, self.Position) * (contact.Height > UprightHeight ? 2 : 1);
+        var worth = Urgency(contact, self.Position) * (contact.Height > UprightHeight ? 2 : 1)
+            * (contact.IsVisible && IsAtHand(contact) ? 3 : 1);
         if (self.Action is FireAction mine && mine.TargetId == contact.EnemyId) return worth * 1.3f;
         if (IsGunner) return worth;
         var others = self.Squad.Members.Count(m => m != self && m.Action is FireAction theirs && theirs.TargetId == contact.EnemyId);
