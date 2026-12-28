@@ -102,7 +102,7 @@ public class DroneTests
     /// <summary>Six strike drones on ordered targets among eight men. Returns drones sent and men hit.</summary>
     private static (int Sent, int Hit) Strikes(uint seed, GameMap map, bool mayFire, bool hasJammer = false)
     {
-        var simulation = new Simulation(map, seed);
+        var simulation = new Simulation(VillageMatch.CreateMap(), seed);
         var team = Team(simulation, 0, new(40, 40));
         var enemy = simulation.AddSquad(1, SquadType.Rifle, new(150, 40), MathF.PI);
         simulation.Submit(1, new ConductCommand([enemy.Id], Freedom: Freedom.Tight));
@@ -158,5 +158,44 @@ public class DroneTests
             }
         });
         Assert.InRange(down, flights * 0.25f, flights * 0.6f);
+    }
+
+    [Fact]
+    public void Right_click_on_an_enemy_sends_a_drone_and_the_riflemen_on_foot()
+    {
+        var simulation = new Simulation(Divided(), 1);
+        var team = Team(simulation, 0, new(40, 40));
+        var rifles = simulation.AddSquad(0, SquadType.Rifle, new(40, 60), 0);
+        var commands = TargetOrders.For(simulation.Map, simulation.TakeSnapshot(0), 0, [team.Id, rifles.Id], new OrderTarget(TargetKind.Enemy, new(150, 40)), new Order(default));
+        Assert.Equal([rifles.Id], Assert.Single(commands.OfType<AttackCommand>()).SquadIds);
+        var strike = Assert.Single(commands.OfType<ActCommand>());
+        Assert.Equal(Deed.DroneStrike, strike.Deed);
+        Assert.Equal([team.Id], strike.SquadIds);
+    }
+
+    [Fact]
+    public void Computer_players_send_drones_and_answer_them_with_jammers()
+    {
+        int strikes = 0, matchesWithJammer = 0;
+        Parallel.For(1, 9, seed =>
+        {
+            var simulation = new Simulation(VillageMatch.CreateMap(), (uint)seed);
+            simulation.BeginOperation();
+            IBot[] bots = [new OperationBot(0, simulation.Map), new OperationBot(1, simulation.Map)];
+            var sent = new HashSet<int>();
+            var isJammed = false;
+            for (var tick = 0; tick < 1200 * Simulation.TicksPerSecond && simulation.World.Operation!.Winner < 0; tick++)
+            {
+                foreach (var bot in bots)
+                    foreach (var command in bot.Think(simulation.TakeSnapshot(bot.Player))) simulation.Submit(bot.Player, command);
+                simulation.Step();
+                sent.UnionWith(simulation.World.Drones.Flying.Where(drone => drone.Kind == DroneKind.Strike).Select(drone => drone.Id));
+                isJammed |= tick % 20 == 0 && bots.Any(bot => simulation.TakeSnapshot(bot.Player).Air.Jammers.Length > 0);
+            }
+            Interlocked.Add(ref strikes, sent.Count);
+            if (isJammed) Interlocked.Increment(ref matchesWithJammer);
+        });
+        Assert.True(strikes >= 50, $"Only {strikes} strike drones in eight matches.");
+        Assert.True(matchesWithJammer >= 2, $"A jammer ran in {matchesWithJammer} of eight matches.");
     }
 }

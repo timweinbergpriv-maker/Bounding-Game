@@ -33,12 +33,16 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     /// <summary>How far crews with equipment stay behind the foremost place.</summary>
     private const float RearMetres = 40;
 
+    /// <summary>A jammer has to cover the squads in front, so it keeps close to them.</summary>
+    private const float JammerMetres = 12;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
     private int _buildings;
     private bool _attacks;
+    private bool _hasMetDrones;
     [NotSaved] private SupplyRoads? _roads;
 
     public int Player => player;
@@ -65,6 +69,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         var units = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any())
             .Select(squad => new Unit(squad.Id, squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
 
+        _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         var commands = new List<Command>();
         Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
@@ -93,6 +98,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             (Has(StructureKind.Barracks) ? null : StructureKind.Barracks, null),
             (null, fighters < 2 ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
+            (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
             (null, fighters < 4 ? Fighter() : null),
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
@@ -176,9 +182,10 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
 
         // Crews with equipment work from behind the foremost place, on the side of the own base.
-        var behind = Vector2.Distance(front, home) <= RearMetres ? home : front + Vector2.Normalize(home - front) * RearMetres;
         foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear))
-            Send(snapshot, crew, new Order(Place(crew, behind)), commands);
+            Send(snapshot, crew, new Order(Place(crew, Behind(crew.Type == SquadType.Jammer ? JammerMetres : RearMetres))), commands);
+
+        Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
 
     private void Send(Snapshot snapshot, Unit squad, Order order, List<Command> commands, int repeatAfter = TicksUntilRepeat, float within = Arrived)

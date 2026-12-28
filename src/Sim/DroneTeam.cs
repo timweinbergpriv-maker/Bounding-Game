@@ -157,7 +157,7 @@ internal sealed class DroneTeam(World world, Squad squad)
     /// <summary>New order to march: the area it watched no longer counts.</summary>
     public void Forget() => (_area, _strikeAt) = (null, null);
 
-    /// <summary>At the own base the team gets new drones for supply, one after the other.</summary>
+    /// <summary>At the own base and in own places with an open road to it the team gets new drones for supply, one after the other.</summary>
     private void Refill()
     {
         if (world.Operation is not { } operation || world.Tick < _refillFrom) return;
@@ -166,7 +166,9 @@ internal sealed class DroneTeam(World world, Squad squad)
         if (!isScoutMissing && Strikes >= kinds[DroneKind.Strike].Stock) return;
         var side = operation.Sides[squad.Player];
         var kind = isScoutMissing ? DroneKind.Scout : DroneKind.Strike;
-        if (side.Base.DistanceTo(squad.Centre) > Rules.RefillRange || side.Supply < kinds[kind].Cost) return;
+        var isSupplied = side.Base.DistanceTo(squad.Centre) <= Rules.RefillRange || operation.Sites.Exists(site =>
+            site.Owner == squad.Player && site.IsLinked && Vector2.Distance(site.Position, squad.Centre) <= site.Radius + Rules.RefillRange);
+        if (!isSupplied || side.Supply < kinds[kind].Cost) return;
         side.Supply -= kinds[kind].Cost;
         if (kind == DroneKind.Scout) Scouts++;
         else Strikes++;
