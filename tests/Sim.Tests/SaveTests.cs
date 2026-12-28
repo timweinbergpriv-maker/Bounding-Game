@@ -50,7 +50,7 @@ public class SaveTests
     [Fact]
     public void A_match_on_a_generated_map_can_be_saved()
     {
-        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Waters = Waters.River, Seed = 4 });
+        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Villages = 1, Farms = 2, Rivers = 1, Woods = 4, Seed = 4 });
         Assert.NotEmpty(map.Bridges);
         var simulation = new Simulation(map, seed: 4);
         Armies.Deploy(simulation);
