@@ -24,6 +24,7 @@ internal sealed class World
         Net = new Net(this);
         Missions = new Missions(this);
         Drones = new Drones(this);
+        Vehicles = new Vehicles(this);
     }
 
     public GameMap Map { get; }
@@ -45,6 +46,7 @@ internal sealed class World
     public Net Net { get; }
     public Missions Missions { get; }
     public Drones Drones { get; }
+    public Vehicles Vehicles { get; }
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }
@@ -93,6 +95,10 @@ internal sealed class World
         int stepX = MathF.Abs(step.X) > 0.38f ? MathF.Sign(step.X) : 0, stepZ = MathF.Abs(step.Y) > 0.38f ? MathF.Sign(step.Y) : 0;
         return Map.Contains(x + stepX, z + stepZ) && Map[x + stepX, z + stepZ] == Terrain.Sandbags;
     }
+
+    /// <summary>True when a man of the player is close enough to the place to see what lies there.</summary>
+    public bool IsNearAnyOf(int player, Vector2 place) => Soldiers.Any(man => man.Squad.Player == player && man.Condition.IsConscious
+        && Vector2.Distance(man.Position, place) <= Balance.Default.Operation.KnowRange);
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)

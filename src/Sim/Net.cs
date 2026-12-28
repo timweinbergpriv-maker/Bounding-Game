@@ -233,6 +233,8 @@ internal sealed class Net(World world)
         foreach (var other in world.Squads)
         {
             if (other == asker || other.Player != asker.Player || other.Leader is null) continue;
+            // A vehicle goes where the player sends it.
+            if (other.Vehicle is not null) continue;
             if (request.Need == Need.Medic != (other.Type == SquadType.Medic)) continue;
             if (request.Need == Need.Reinforcement && other.Type is not (SquadType.Rifle or SquadType.MachineGun)) continue;
             if (Vector2.Distance(other.Centre, asker.Centre) > HelpRange) continue;

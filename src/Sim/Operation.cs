@@ -264,6 +264,7 @@ internal sealed class Operation
         Haul();
         Medical.Update();
         Refill();
+        Service();
         if (!IsLesson) Judge();
     }
 
@@ -925,6 +926,30 @@ internal sealed class Operation
             side.Supply -= gear.Values.Cost;
             gear.Left++;
             gear.RefillFrom = _world.Tick + World.Ticks(gear.Values.RefillSeconds);
+        }
+    }
+
+    /// <summary>A vehicle that stands at a supplied place gets new magazines, and its hull is mended bit by bit.</summary>
+    private void Service()
+    {
+        foreach (var vehicle in _world.Vehicles.All)
+        {
+            var weapon = vehicle.Commander.Weapon;
+            var needsRounds = weapon.SpareMagazines < vehicle.Values.SpareMagazines && _world.Tick >= vehicle.RefillFrom;
+            if (vehicle.IsWreck || vehicle.Speed != 0 || (!needsRounds && vehicle.Damage <= 0)) continue;
+            var side = Sides[vehicle.Squad.Player];
+            if (!IsSupplied(side.Player, vehicle.Position)) continue;
+            if (needsRounds && side.Supply >= vehicle.Values.MagazineCost)
+            {
+                side.Supply -= vehicle.Values.MagazineCost;
+                weapon.SpareMagazines++;
+                vehicle.RefillFrom = _world.Tick + World.Ticks(vehicle.Values.MagazineSeconds);
+            }
+            // Nobody works on it while it is shot at.
+            var share = MathF.Min(vehicle.Damage, 1 / (vehicle.Values.RepairSeconds * Simulation.TicksPerSecond));
+            if (share <= 0 || vehicle.Squad.IsUnderFire(5) || side.Supply < share * vehicle.Values.RepairCost) continue;
+            side.Supply -= share * vehicle.Values.RepairCost;
+            vehicle.Damage -= share;
         }
     }
 

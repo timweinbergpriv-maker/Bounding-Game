@@ -35,6 +35,13 @@ und unter einem Dach lässt sich der Mörser nicht aufbauen (`src/Sim/Mortars.cs
 Scharfschützen kommen zu zweit, ein Schütze und ein Beobachter. Solange sie sich nicht bewegen, erkennen sie Gegner bis auf
 400 Meter statt 250 und melden sie. Der Schütze schießt nur auf Gegner, die er sieht, selten, aber genau.
 
+Der Transportpanzer hat drei Mann Besatzung und ein Maschinengewehr auf dem Dach. Er ist schnell, sieht weit und fällt auf:
+Man hört ihn auf 120 Meter. Gewehre und Maschinengewehre richten nichts gegen ihn aus, deshalb schießt auch niemand damit auf
+ihn. Raketen, schwere Granaten und Angriffsdrohnen beschädigen ihn, vorn weniger als an der Seite und hinten. Ab der Hälfte
+fährt er langsamer und weicht zurück, bei 100 Prozent brennt er aus. Etwa jeder zweite Mann kommt dann heraus und kämpft zu Fuß
+weiter, das Wrack bleibt liegen. Am Stützpunkt und in verbundenen Orten wird er gegen Nachschub repariert und bekommt neue
+Munition (`src/Sim/Vehicles.cs`, Anzeige in `game/scripts/vehicles`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -182,7 +189,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
   Rechtsklick auf die Baustelle wieder an die Arbeit.
-- Anfordern: Schützen und Scharfschützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Mörser, Drohnentrupps und Störtrupps aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
+- Anfordern: Schützen und Scharfschützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Mörser, Drohnentrupps, Störtrupps und Transportpanzer aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
   Pioniere aus dem Hauptstützpunkt.
 - Verwundete: Leichte Wunden verbinden die Männer sich selbst oder gegenseitig, danach hindern sie nicht mehr. Schwer
   Verwundeten stillen Kameraden nur die Blutung, ein Sanitäter behandelt sie an Ort und Stelle. Bewusstlose kommen nur
@@ -244,7 +251,7 @@ Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitri
 
 | Zeichen | Bedeutung |
 | --- | --- |
-| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter, Winkel nach oben: Panzerabwehr, Pfeil mit Kreis: Mörser, T mit Lücken: Scharfschützen |
+| Blaues Rechteck | Eigener Trupp. Es steht dort, wo die meisten kampffähigen Männer beieinander sind. Gekreuzte Linien: Schützen, Pfeil mit Querstrichen: MG-Trupp, liegendes E: Pioniere, Kreuz: Sanitäter, Winkel nach oben: Panzerabwehr, Pfeil mit Kreis: Mörser, T mit Lücken: Scharfschützen, gekreuzte Linien mit Oval: Transportpanzer |
 | Punkt oder durchgestrichener Kreis darüber | Größe: Gruppe oder kleiner Trupp |
 | Balken darunter | Der Trupp hat Ausfälle: grün über drei Viertel einsatzfähig, gelb über 40 Prozent, rot darunter |
 | Rote Raute | Gruppe von Gegnern, mindestens einer ist in Sicht. Gegner nah beieinander haben ein gemeinsames Zeichen |

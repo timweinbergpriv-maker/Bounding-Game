@@ -140,6 +140,30 @@ public class SaveTests
         return kinds;
     }
 
+    [Fact]
+    public void A_match_with_vehicles_goes_on_like_the_original()
+    {
+        var simulation = new Simulation(new GameMap(300, 120), 4);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(30, 60), 0);
+        simulation.AddSquad(0, SquadType.Rifle, new(20, 40), 0);
+        simulation.AddSquad(1, SquadType.AntiTank, new(200, 60), MathF.PI);
+        simulation.AddSquad(1, SquadType.Carrier, new(270, 90), MathF.PI);
+        var original = new LocalSession(simulation, 0);
+        original.Send(new MoveCommand([carrier.Id], new Order(new Vector2(120, 60)) { Approach = Approach.Fast }));
+        for (var part = 0; part < 20; part++)
+        {
+            Run(original, 53);
+            var loaded = Load(Save(original));
+            for (var tick = 0; tick < 40; tick++)
+            {
+                Run(original, 1);
+                Run(loaded, 1);
+                Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Vehicles: different at tick {original.Current.Tick}.");
+            }
+        }
+        Assert.Contains(original.Current.Vehicles, vehicle => vehicle.Damage > 0);
+    }
+
     /// <summary>
     /// A grenade falls short among the own men while others dig and a third squad loses its machine gunner. Saved at every tick at which a man begins something
     /// new, and each loaded match then has to go on like the original. Returns what was caught.

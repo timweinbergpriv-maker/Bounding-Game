@@ -69,6 +69,7 @@ internal sealed class Rockets(World world)
         way = Vector3.Normalize(aim - from);
         var end = from + way * Rules.Range * 1.5f;
         var reach = Trace.Reach(world.Map, from, end, () => false);
+        world.Vehicles.FirstInLine(from, end, ref reach, speed: Rules.Speed);
         var hit = Vector3.Lerp(from, end, reach);
         var seconds = Vector3.Distance(from, hit) / Rules.Speed;
         world.Events.Add(new RocketEvent(gunner.Id, from, hit, seconds));
@@ -103,10 +104,11 @@ internal sealed class Rockets(World world)
     }
 }
 
-/// <summary>Gets up on one knee, aims and fires a rocket at a place.</summary>
-internal sealed class LaunchAction(World world, Vector2 target) : SoldierAction(ActionKind.LaunchRocket, "Zielt mit der Panzerfaust")
+/// <summary>Gets up on one knee, aims and fires a rocket at a place, or at an enemy whom he then follows and leads by as much as he moves.</summary>
+internal sealed class LaunchAction(World world, Vector2 target, int enemy = -1) : SoldierAction(ActionKind.LaunchRocket, "Zielt mit der Panzerfaust")
 {
     private int _ticksLeft = World.Ticks(Balance.Default.Launcher.AimSeconds);
+    private Vector2 _target = target;
 
     public override Gesture Gesture => Gesture.Launching;
 
@@ -115,17 +117,19 @@ internal sealed class LaunchAction(World world, Vector2 target) : SoldierAction(
     internal override ActionStatus Step(Soldier soldier)
     {
         if (soldier.Gear is not { Type: GearType.Launcher, Left: > 0 } gear || soldier.Condition.Pressure >= Pressure.Pinned) return ActionStatus.Failed;
-        soldier.WantedFacing = Formations.Facing(target - soldier.Position);
+        if (enemy >= 0 && soldier.Knowledge.About(enemy) is { IsVisible: true } seen)
+            _target = seen.Position + seen.Velocity * (Vector2.Distance(seen.Position, soldier.Position) / Balance.Default.Launcher.Speed);
+        soldier.WantedFacing = Formations.Facing(_target - soldier.Position);
         // He loads with his head down.
         if (world.Tick + _ticksLeft < gear.ReadyFrom)
         {
             soldier.LowerTo(soldier.EyeHeight);
             return ActionStatus.Running;
         }
-        if (world.Rockets.FiringHeight(soldier, target) is not { } height) return ActionStatus.Failed;
+        if (world.Rockets.FiringHeight(soldier, _target) is not { } height) return ActionStatus.Failed;
         soldier.RaiseTo(height);
         if (--_ticksLeft > 0) return ActionStatus.Running;
-        world.Rockets.Launch(soldier, target);
+        world.Rockets.Launch(soldier, _target);
         return ActionStatus.Done;
     }
 }

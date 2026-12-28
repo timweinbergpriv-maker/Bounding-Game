@@ -15,16 +15,43 @@ internal sealed class Navigation(GameMap map)
     private const float SharedWithin = 16;
 
     [NotSaved] private readonly Pathfinder _pathfinder = new(map);
+    /// <summary>Only made once there is a vehicle.</summary>
+    [NotSaved] private Pathfinder? _vehicleWays;
     private readonly Queue<(Soldier Soldier, MoveAction Action)> _requests = new();
     [NotSaved] private readonly Dictionary<int, List<Soldier>> _nearby = [];
     private readonly Dictionary<int, (Vector2 Start, Vector2 Goal, List<Vector2> Path)> _trunks = [];
     [NotSaved] private bool _watchesMap;
+
+    private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 1);
 
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 
     /// <summary>Finds a way at once, for the few plans that cannot wait.</summary>
     public List<Vector2>? FindNow(Vector2 from, Vector2 to, Func<int, int>? extraCost = null) =>
         _pathfinder.FindPath(from, to, extraCost);
+
+    /// <summary>A way for a vehicle, to the place or as near to it as it gets. Null when it cannot move at all.</summary>
+    public List<Vector2>? FindForVehicle(Vector2 from, Vector2 to) => VehicleWays.FindPath(from, to);
+
+    /// <summary>The nearest place where there is room for a vehicle.</summary>
+    public Vector2 NearestDrivable(Vector2 wish)
+    {
+        const int widest = 30;
+        for (var radius = 0; radius <= widest; radius++)
+            for (var step = 0; step < 16; step++)
+            {
+                var place = wish + Formations.Direction(step * MathF.Tau / 16) * radius;
+                if (VehicleWays.IsRoomy(place)) return place;
+            }
+        return wish;
+    }
+
+    /// <summary>Whether the middle of a vehicle may go from one place to the other.</summary>
+    public bool CanDrive(Vector2 from, Vector2 to)
+    {
+        int x = (int)MathF.Floor(to.X), z = (int)MathF.Floor(to.Y);
+        return Pathfinder.IsDrivable(map, x, z) || !Pathfinder.IsDrivable(map, (int)MathF.Floor(from.X), (int)MathF.Floor(from.Y));
+    }
 
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>
     public void Update(List<Soldier> soldiers)
