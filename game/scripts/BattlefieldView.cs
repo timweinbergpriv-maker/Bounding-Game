@@ -46,7 +46,7 @@ public partial class BattlefieldView(GameMap map) : Node3D
             : middle.X < map.Width / 2f ? Mathf.Pi / 2 : -Mathf.Pi / 2;
         var turn = new Basis(Vector3.Up, yaw);
         // A house that can be entered stands on level ground, and its floor lies where the men stand.
-        middle.Y = building.IsEnterable ? Ground(middle) - 0.08f : Ground(middle + turn * new Vector3(0, 0, span / 2 + 0.5f)) + 0.05f;
+        middle.Y = building.IsEnterable ? Ground(middle) - 0.03f : Ground(middle + turn * new Vector3(0, 0, span / 2 + 0.5f)) + 0.05f;
         var place = new Transform3D(turn, middle);
         var house = new HouseModel(length - 0.1f, span - 0.1f, walls, number + 1, PlasterColors[number % PlasterColors.Length],
             beside => Ground(place * beside) - middle.Y, building.IsEnterable ? LayoutOf(building, place) : null)

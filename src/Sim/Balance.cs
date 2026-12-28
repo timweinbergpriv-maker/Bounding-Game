@@ -52,7 +52,7 @@ public sealed record PerceptionValues(
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
 
 public sealed record SuppressionValues(
-    float Exponent, float BehindCover, float Alone, float NearLeader,
+    float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
     float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
 
 public sealed record MoraleValues(

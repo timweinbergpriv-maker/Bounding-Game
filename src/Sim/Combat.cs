@@ -139,7 +139,10 @@ internal sealed class Combat(World world)
 
             var amount = values.Suppression / (1 + MathF.Pow(distance / values.HalfDistance, rules.Exponent));
             var towardsShooter = shooter.Position - other.Position;
-            if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
+            // In a room, what strikes the wall outside is heard but hardly felt. A round that comes in through a window is.
+            var isBehindWalls = world.Map.TerrainAt(other.Position) == Terrain.Floor && world.Map.TerrainAt(new Vector2(to.X, to.Z)) != Terrain.Floor;
+            if (isBehindWalls) amount *= rules.BehindWalls;
+            else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
             var comrades = other.Squad.Members.Where(m => m != other && m.Condition.IsConscious);
             if (!comrades.Any(m => Vector2.Distance(m.Position, other.Position) < ComradeRange)) amount *= rules.Alone;
             var leader = other.Squad.Leader;

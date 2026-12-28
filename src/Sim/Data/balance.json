@@ -47,7 +47,7 @@
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
-    "exponent": 1.2, "behindCover": 0.6, "alone": 1.4, "nearLeader": 0.85,
+    "exponent": 1.2, "behindCover": 0.6, "behindWalls": 0.25, "alone": 1.4, "nearLeader": 0.85,
     "decay": 2, "fastDecay": 8, "fastDecayAfterSeconds": 3,
     "dispersion": { "Calm": 1.0, "Pressed": 1.5, "Pinned": 3.0, "Paralysed": 3.0 }
   },

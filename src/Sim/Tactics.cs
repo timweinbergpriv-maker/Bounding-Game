@@ -463,6 +463,8 @@ internal sealed class Tactics(World world, Squad squad)
                 return;
         }
 
+        if (Drill == Drill.March) squad.Reman();
+
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
         if (squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
             && threats.Any(c => world.Map.HouseAt(c.Position) == house)

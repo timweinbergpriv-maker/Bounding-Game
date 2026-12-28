@@ -11,12 +11,12 @@ namespace Bounding.Game;
 /// <summary>
 /// Takes pictures of a match and measures its speed without a player. Start the scene Main.tscn with
 /// "-- --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
-/// own squads then advance on the village, and after that many seconds of the match the camera shows
+/// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
-/// with "--deed=Storm", has them do that there, and
-/// "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
+/// with "--deed=Storm", has them do that there, or with "--build=Trench" build that there; "--then=40" lets the match go on
+/// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// </summary>
 public partial class Inspection(IGameSession session, CameraRig camera, ArmyView army, Dictionary<string, string> wishes) : Node
 {
@@ -42,7 +42,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, ArmyView
     {
         session.Ticked += Remember;
         int[] own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
-        for (var i = 0; i < own.Length; i++)
+        for (var i = 0; i < own.Length && !wishes.ContainsKey("--stay"); i++)
             session.Send(new MoveCommand([own[i]], new Order(new SimVector(66 + i % 3 * 7, 70 + i * 6), 0, Formation.Wedge, Approach.Fast)));
         var until = double.Parse(wishes.GetValueOrDefault("--at", "0"), CultureInfo.InvariantCulture);
         var started = Time.GetTicksMsec();
@@ -69,9 +69,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, ArmyView
         if (!wishes.TryGetValue("--order", out var target)) return;
         var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
         var there = new SimVector(ordered[0], ordered[1]);
-        session.Send(wishes.TryGetValue("--deed", out var deed)
-            ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+        session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
+            : wishes.TryGetValue("--build", out var work) ? new BuildCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, there)
             : new MoveCommand([.. army.Selected], new Order(there)));
+        var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
+        for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
     }
 
     public override void _ExitTree() => session.Ticked -= Remember;

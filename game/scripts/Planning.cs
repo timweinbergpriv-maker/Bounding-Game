@@ -26,6 +26,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     {
         MoveCommand move => NameOf(move.Order.Approach),
         ActCommand act => OrderCard.NameOf(act.Deed),
+        BuildCommand build => OrderCard.NameOf(build.Kind),
         _ => "Anhalten",
     };
 

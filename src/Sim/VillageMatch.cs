@@ -72,8 +72,15 @@ public static class VillageMatch
     private static void House(GameMap map, int x, int z, int width, int depth, float height, int frontX, int frontZ)
     {
         var house = Houses.Plan(x, z, width, depth, height, frontX, frontZ);
-        map.AddBuilding(house);
-        map.AddBuilding(Houses.Turned(house, Size, Size));
+        foreach (var built in new[] { house, Houses.Turned(house, Size, Size) })
+        {
+            // A house stands on level ground: the floor is as high as the land in its middle.
+            var level = map.SurfaceAt(new Vector2(built.X + built.Width / 2f, built.Z + built.Depth / 2f));
+            for (var cz = built.Z; cz <= built.Z + built.Depth; cz++)
+                for (var cx = built.X; cx <= built.X + built.Width; cx++)
+                    map.SetVertexHeight(cx, cz, level);
+            map.AddBuilding(built);
+        }
     }
 
     /// <summary>A low wall with a gate every 12 m. Roads stay open.</summary>
