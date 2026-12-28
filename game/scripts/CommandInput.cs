@@ -59,9 +59,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
-        int[] squads = [.. army.Selected];
-        var title = squads.Length == 1 ? "Befehl für einen Trupp" : $"Befehl für {squads.Length} Trupps";
-        hud.OrderCard.Open(_orderFrom, target.ToSim(), title, hud.Formation, order => session.Send(new MoveCommand(squads, order)));
+        hud.OrderCard.Open(_orderFrom, target.ToSim(), [.. army.Selected], hud.Formation, session.Send);
     }
 
     public override void _UnhandledInput(InputEvent input)

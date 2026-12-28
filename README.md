@@ -23,7 +23,8 @@ MG-Schütze, nimmt ein anderer das MG. Mit dem Freiraum „Eng“ tut der Trupp 
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
-| Rechte Maustaste halten | Karte am Ziel: diesen einen Befehl genau einstellen |
+| Rechte Maustaste halten | Karte am Ziel: einen direkten Befehl geben oder das Vorrücken genau einstellen |
+| 1 bis 5 auf der Karte am Ziel | Niederhalten, Rauch, Sturm, Bergen, Lösen |
 | Rechts-Doppelklick | Laufen |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
@@ -73,5 +74,5 @@ Hilfe braucht.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler braucht später nur eine weitere `IGameSession`. Neben `MoveCommand` und `StopCommand`
-gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Sturm, Bergen, Lösen. Knöpfe dafür
-kommen auf die Karte am Ziel.
+gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Sturm, Bergen, Lösen. Sie stehen
+oben auf der Karte am Ziel (`OrderCard.cs`).

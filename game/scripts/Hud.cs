@@ -111,7 +111,7 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => $"{group.Key}").FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, army.Selected.Contains(squad.Id));
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, TacticsView.DrillName(squad.Drill), army.Selected.Contains(squad.Id));
         }
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }
