@@ -13,6 +13,7 @@ public partial class RadioLine : HBoxContainer
         _pick = pick;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddThemeConstantOverride("separation", 10);
+        this.Explain("Klicken wählt den Trupp aus, der sich gemeldet hat.");
         Add(time, 14, MenuStyle.FaintLight, width: 34);
         Add(sender, 15, MenuStyle.Light, width: 66, bold: true);
         Add(text, 15, MenuStyle.Light);

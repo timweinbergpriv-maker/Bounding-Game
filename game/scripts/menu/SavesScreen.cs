@@ -104,7 +104,7 @@ public partial class SavesScreen : Control
 
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, RowHeight + 8) };
         row.AddChild(name);
-        row.AddChild(new ChoiceEntry("Neu speichern", 20, () => SaveAs(name.Text, null), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        row.AddChild(new ChoiceEntry("Neu speichern", 20, () => SaveAs(name.Text, null), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter }.Explain("Speichert das Gefecht unter dem Namen links."));
         content.AddChild(row);
         content.AddChild(new ColorRect { Color = MenuStyle.Ink, CustomMinimumSize = new Vector2(0, 2) });
         name.GrabFocus();
@@ -120,7 +120,8 @@ public partial class SavesScreen : Control
         ChoiceEntry entry = null!;
         var ask = new SecondClick(() => entry, () => _save is not null ? $"„{game.Name}“ überschreiben?"
             : _losesMatch() ? "Laden? Was nicht gespeichert ist, geht verloren." : null);
-        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter }
+            .Explain(_save is not null ? "Überschreibt diesen Spielstand mit dem jetzigen Gefecht." : isUsable ? "Lädt dieses Gefecht. Es beginnt in der Pause." : "Dieser Spielstand lässt sich nicht mehr laden.");
         ask.Watch();
         if (isUsable)
         {
@@ -143,7 +144,7 @@ public partial class SavesScreen : Control
         delete = new ChoiceEntry("Löschen", 18, () => askDelete.Press(() => Delete(game)))
         {
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
-        };
+        }.Explain("Löscht diesen Spielstand für immer.");
         askDelete.Watch();
         // As wide as the question, so that asking it moves nothing.
         var last = new HBoxContainer { CustomMinimumSize = new Vector2(150, 0) };

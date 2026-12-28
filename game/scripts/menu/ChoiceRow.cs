@@ -19,7 +19,7 @@ public partial class ChoiceRow : HBoxContainer
             {
                 pick(choice);
                 MarkChoice();
-            }, isLight) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+            }, isLight) { SizeFlagsVertical = SizeFlags.ShrinkCenter }.Explain(setting.HelpFor(choice)));
         }
         MarkChoice();
     }
