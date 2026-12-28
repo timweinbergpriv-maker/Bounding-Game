@@ -208,6 +208,20 @@ public readonly record struct BodyPose
         RightElbow = new(-1, -0.5f, -0.2f),
     };
 
+    /// <summary>One moment of digging or stacking on his knees: both hands reach down in front of him and come up again.</summary>
+    public static BodyPose Digging(float phase)
+    {
+        var up = 0.5f + 0.5f * Mathf.Sin(phase * Mathf.Tau);
+        return Treating with
+        {
+            HipsAt = new(0, 0.46f + 0.05f * up, -0.05f),
+            Chest = Turned(50 - 22 * up, 14 * up),
+            Head = Turned(34),
+            LeftHandFree = new(new(0.1f, -0.2f + 0.12f * up, 0.44f), new(-0.35f, -0.5f, 1), new(-0.5f, 0.8f, 0)),
+            RightHandFree = new(new(-0.14f, -0.24f + 0.16f * up, 0.4f), new(0.3f, -0.5f, 1), new(0.5f, 0.8f, 0)),
+        };
+    }
+
     /// <summary>One moment of throwing on one knee: the right arm swings from behind the head to the front.</summary>
     public static BodyPose Throwing(float share)
     {

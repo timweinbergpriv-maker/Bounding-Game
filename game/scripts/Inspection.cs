@@ -13,9 +13,12 @@ namespace Bounding.Game;
 /// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
-/// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
+/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast or indoors instead of fight the match goes on until there is one.
+/// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
+/// "--burst" shows a hand grenade going off at four moments side by side; "--open" takes the top off every house.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
-/// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--then=40" lets the match go on
+/// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
+/// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
@@ -81,6 +84,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view, "
             + $"the first own one at {session.Current.Soldiers.First(soldier => soldier.Player == session.Player).Position}");
+        if (wishes.TryGetValue("--slow", out var slow)) Engine.TimeScale = double.Parse(slow, CultureInfo.InvariantCulture);
         if (wishes.ContainsKey("--measure"))
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -109,15 +113,32 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
+        if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
+        if (wishes.ContainsKey("--burst"))
+        {
+            float[] ages = [0.03f, 0.25f, 0.8f, 2.2f];
+            for (var i = 0; i < ages.Length; i++)
+            {
+                var middle = focus with { X = focus.X + (i - 1.5f) * 6 };
+                GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(session.Map.ToWorld(middle.ToSim()), ages[i]);
+            }
+        }
         if (wishes.TryGetValue("--order", out var target))
         {
             var ordered = target.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            if (wishes.ContainsKey("--near"))
+            {
+                var home = session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position;
+                for (var i = 0; i < ordered.Length; i++) ordered[i] += i % 2 == 0 ? home.X : home.Y;
+            }
             var there = new SimVector(ordered[0], ordered[1]);
             session.Send(wishes.TryGetValue("--deed", out var deed) ? new ActCommand([.. army.Selected], Enum.Parse<Deed>(deed), there)
                 : wishes.TryGetValue("--dig", out var work) ? new FortifyCommand([.. army.Selected], Enum.Parse<WorkKind>(work), there, ordered.Length > 3 ? new SimVector(ordered[2], ordered[3]) : there)
                 : new MoveCommand([.. army.Selected], new Order(there)));
             var more = double.Parse(wishes.GetValueOrDefault("--then", "0"), CultureInfo.InvariantCulture);
             for (var time = 0d; time < more; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+            if (view[0] == "works" && session.Current.Works is [_, ..] works)
+                camera.Show(session.Map.ToWorld(new SimVector((float)works.Average(work => work.X) + 0.5f, (float)works.Average(work => work.Z) + 0.5f)), numbers[^2], numbers[^1]);
         }
     }
 
@@ -236,10 +257,18 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
-        if (isMeant is null && kind != "smoke") return null;
+        if (isMeant is null && kind is not ("smoke" or "blast" or "indoors")) return null;
         for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
-            if (isMeant is null)
+            if (kind == "blast")
+            {
+                if (session.Current.Events.OfType<BlastEvent>().FirstOrDefault() is { } blast) return new SimVector(blast.Position.X, blast.Position.Z);
+            }
+            else if (kind == "indoors")
+            {
+                if (session.Current.Soldiers.FirstOrDefault(man => session.Map.Buildings.Any(house => house.Contains(man.Position))) is { } guest) return guest.Position;
+            }
+            else if (isMeant is null)
             {
                 if (session.Current.Smoke.FirstOrDefault(cloud => cloud.Radius > 6.5f) is { Radius: > 0 } cloud) return new SimVector(cloud.Centre.X, cloud.Centre.Z);
             }

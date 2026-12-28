@@ -51,6 +51,7 @@ public partial class SoldierView : Node3D
         Aiming,
         Treating,
         Throwing,
+        Digging,
         Prone,
         Hugging,
         Fallen,
@@ -150,7 +151,8 @@ public partial class SoldierView : Node3D
             return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
         switch (state.Details?.Action)
         {
-            case ActionKind.ThrowSmoke: return Posture.Throwing;
+            case ActionKind.ThrowSmoke or ActionKind.ThrowGrenade: return Posture.Throwing;
+            case ActionKind.Dig when state.Activity == Activity.Idle: return Posture.Digging;
             case ActionKind.Rescue or ActionKind.CarryStretcher or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
         }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
@@ -166,6 +168,7 @@ public partial class SoldierView : Node3D
                 Mathf.Clamp((_height - KneelingHeight) / (StandingHeight - KneelingHeight), 0, 1)),
             Posture.Treating => BodyPose.Treating,
             Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _throwing / ThrowSeconds)),
+            Posture.Digging => BodyPose.Digging(_clock * 0.55f),
             Posture.Prone => BodyPose.ProneAim,
             Posture.Hugging => BodyPose.Hugging,
             Posture.OnStretcher => BodyPose.OnStretcher,
