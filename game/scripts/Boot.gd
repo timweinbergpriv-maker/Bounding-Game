@@ -12,7 +12,7 @@ Bounding braucht Godot 4.8 in der .NET-Ausgabe:
 
 func _ready() -> void:
 	if ClassDB.class_exists("CSharpScript"):
-		get_tree().change_scene_to_file.call_deferred("res://scenes/Main.tscn")
+		get_tree().change_scene_to_file.call_deferred("res://scenes/Title.tscn")
 		return
 	var label := Label.new()
 	label.text = MESSAGE

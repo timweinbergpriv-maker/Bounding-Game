@@ -23,9 +23,28 @@ public static class WorldSpace
         FixedSize = true,
         NoDepthTest = true,
         PixelSize = 0.00075f,
+        Font = MenuStyle.Bold,
         FontSize = fontSize,
         OutlineSize = 8,
-        OutlineModulate = new Color("f1ede3", 0.85f),
+        OutlineModulate = new Color("0f120d", 0.7f),
+    };
+
+    /// <summary>The tone mapping of the battlefield dims plain colours; signs shall keep theirs.</summary>
+    public static Color Bright(Color color) => new(color.R * 1.8f, color.G * 1.8f, color.B * 1.8f, color.A);
+
+    /// <summary>A marker with a dark edge, to be seen on bright and on dark ground.</summary>
+    public static StandardMaterial3D OutlinedMarker(Color color) => new()
+    {
+        AlbedoColor = Bright(color),
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        NextPass = new StandardMaterial3D
+        {
+            AlbedoColor = new Color("1b1e18"),
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            CullMode = BaseMaterial3D.CullModeEnum.Front,
+            Grow = true,
+            GrowAmount = 0.045f,
+        },
     };
 
     public static StandardMaterial3D Marker(Color color) => new()

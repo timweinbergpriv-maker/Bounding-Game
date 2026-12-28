@@ -1,0 +1,60 @@
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>First screen of the game: map, name and main menu.</summary>
+public partial class TitleScreen : Control
+{
+    public const string Scene = "res://scenes/Title.tscn";
+
+    private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private MenuEntry _settings = null!;
+
+    public override void _Ready()
+    {
+        GameSettings.Load(GetWindow());
+
+        var backdrop = new MapBackdrop();
+        AddChild(backdrop);
+        backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        AddChild(_front);
+        _front.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // Haze on the left keeps the text readable without a box.
+        var haze = MenuStyle.Fade(MenuStyle.Paper, [0, 0.6f, 1], [0.9f, 0.85f, 0], Vector2.Zero, Vector2.Right);
+        _front.AddChild(haze);
+        haze.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        haze.OffsetRight = 1000;
+
+        _front.AddChild(new Heading("BOUNDING", 208, MenuStyle.Ink) { Position = new Vector2(80, 54) });
+
+        var menu = new VBoxContainer { Position = new Vector2(83, 350) };
+        menu.AddThemeConstantOverride("separation", 8);
+        _front.AddChild(menu);
+        var battle = Entry("Gefecht", () => GetTree().ChangeSceneToFile(Main.Scene));
+        _settings = Entry("Einstellungen", OpenSettings);
+        menu.AddChild(battle);
+        menu.AddChild(Entry("Mehrspieler", null));
+        menu.AddChild(Entry("Übungsplatz", null));
+        menu.AddChild(Entry("Aufzeichnungen", null));
+        menu.AddChild(_settings);
+        menu.AddChild(Entry("Beenden", () => GetTree().Quit()));
+        battle.GrabFocus();
+    }
+
+    private static MenuEntry Entry(string text, System.Action? pressed) =>
+        new(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed);
+
+    private void OpenSettings()
+    {
+        _front.Hide();
+        SettingsScreen screen = null!;
+        screen = new SettingsScreen(() =>
+        {
+            screen.QueueFree();
+            _front.Show();
+            _settings.GrabFocus();
+        });
+        AddChild(screen);
+    }
+}

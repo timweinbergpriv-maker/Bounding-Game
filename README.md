@@ -16,37 +16,43 @@ niedergehalten, verwundet und verbinden sich selbst. Gegner erscheinen nur, wenn
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen |
+| Rechtsklick | Gehen, mit den Voreinstellungen aus „Einstellungen, Befehle“ |
+| Rechte Maustaste halten | Karte am Ziel: diesen einen Befehl genau einstellen |
 | Rechts-Doppelklick | Laufen |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
 | F | Formation wechseln: Keil, Linie, Reihe |
 | X | Halt |
-| Strg+1 bis 9, dann 1 bis 9 | Gruppe speichern und abrufen |
+| 1 bis 9 | Trupp oder gespeicherte Gruppe auswählen |
+| Strg+1 bis 9 | Auswahl als Gruppe speichern |
 | WASD oder Pfeiltasten, Mausrad drücken und ziehen | Kamera verschieben |
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| P | Pause |
+| P | Anhalten, Befehle bleiben möglich |
+| Esc | Menü mit Einstellungen, Neustart und Titelbildschirm |
 
 ## Anzeige
 
 | Zeichen | Bedeutung |
 | --- | --- |
-| Blauer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
+| Weißer Ring, roter Ring | Eigener Mann, Gegner in Sicht |
 | `?` mit roter Fläche | Hier wird ein Gegner vermutet |
 | `!` | Niedergehalten oder gelähmt |
 | `!!` | Gebrochen, weicht aus |
 | `+` | Schwer verwundet oder bewusstlos |
 
-Ist genau ein Trupp ausgewählt, zeigt die Liste unten links jeden Mann mit Zustand, Munition und
-dem Grund für das, was er gerade tut.
+Ist genau ein Trupp ausgewählt, zeigen die Figuren unten jeden Mann in seiner Haltung, der Balken ist
+seine Ausdauer. Die Zeile darunter beschreibt den Mann unter der Maus, sonst den, der am dringendsten
+Hilfe braucht.
 
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
+- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Karte am Ziel.
+- `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und

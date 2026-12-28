@@ -3,3 +3,5 @@
 *.glb binary
 *.wav binary
 *.ogg binary
+*.ttf binary
+*.jpg binary
