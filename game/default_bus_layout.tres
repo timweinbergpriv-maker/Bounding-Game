@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=10 format=3]
+[gd_resource type="AudioBusLayout" load_steps=7 format=3]
 
 [sub_resource type="AudioEffectHardLimiter" id="limiter"]
 ceiling_db = -0.5
@@ -26,39 +26,9 @@ attack_us = 5000.0
 release_ms = 1400.0
 sidechain = &"Battle"
 
-[sub_resource type="AudioEffectReverb" id="field_near"]
-predelay_msec = 90.0
-predelay_feedback = 0.15
-room_size = 0.55
-damping = 0.8
-hipass = 0.25
-dry = 1.0
-wet = 0.07
-
 [sub_resource type="AudioEffectLowPassFilter" id="air"]
 cutoff_hz = 3400.0
 resonance = 0.5
-
-[sub_resource type="AudioEffectDelay" id="treeline"]
-dry = 1.0
-tap1/active = true
-tap1/delay_ms = 190.0
-tap1/level_db = -13.0
-tap1/pan = 0.4
-tap2/active = true
-tap2/delay_ms = 330.0
-tap2/level_db = -17.0
-tap2/pan = -0.5
-feedback/active = false
-
-[sub_resource type="AudioEffectReverb" id="field_far"]
-predelay_msec = 120.0
-predelay_feedback = 0.2
-room_size = 0.75
-damping = 0.85
-hipass = 0.3
-dry = 0.85
-wet = 0.2
 
 [sub_resource type="AudioEffectCompressor" id="calls_under_close"]
 threshold = -18.0
@@ -130,10 +100,8 @@ bus/8/mute = false
 bus/8/bypass_fx = false
 bus/8/volume_db = 0.0
 bus/8/send = &"Battle"
-bus/8/effect/0/effect = SubResource("field_near")
+bus/8/effect/0/effect = SubResource("calls_under_close")
 bus/8/effect/0/enabled = true
-bus/8/effect/1/effect = SubResource("calls_under_close")
-bus/8/effect/1/enabled = true
 bus/9/name = &"FarCalls"
 bus/9/solo = false
 bus/9/mute = false
@@ -142,9 +110,5 @@ bus/9/volume_db = 0.0
 bus/9/send = &"Battle"
 bus/9/effect/0/effect = SubResource("air")
 bus/9/effect/0/enabled = true
-bus/9/effect/1/effect = SubResource("treeline")
+bus/9/effect/1/effect = SubResource("calls_under_close")
 bus/9/effect/1/enabled = true
-bus/9/effect/2/effect = SubResource("field_far")
-bus/9/effect/2/enabled = true
-bus/9/effect/3/effect = SubResource("calls_under_close")
-bus/9/effect/3/enabled = true
