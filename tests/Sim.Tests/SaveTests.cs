@@ -111,7 +111,7 @@ public class SaveTests
     /// </summary>
     private static HashSet<string> GrenadeAmongTheOwnMen()
     {
-        var simulation = new Simulation(new GameMap(120, 40), 5);
+        var simulation = new Simulation(new GameMap(240, 40), 5);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 20), 0);
         var original = new LocalSession(simulation, 0);
         original.Send(new ActCommand([squad.Id], Deed.Grenade, squad.Members[^1].Position + new Vector2(2, 0)));
@@ -124,6 +124,8 @@ public class SaveTests
         // One launcher fires, another loses its gunner.
         var launchers = simulation.AddSquad(0, SquadType.AntiTank, new(70, 35), 0);
         original.Send(new ActCommand([launchers.Id], Deed.Bombard, new(112, 36)));
+        var mortar = simulation.AddSquad(0, SquadType.Mortar, new(235, 20), MathF.PI);
+        original.Send(new ActCommand([mortar.Id], Deed.Bombard, new(165, 20)));
         var others = simulation.AddSquad(0, SquadType.AntiTank, new(65, 6), 0);
         simulation.World.Combat.Strike(others.Members.First(man => man.Gear is not null), Wound.Critical);
 
@@ -144,6 +146,7 @@ public class SaveTests
         Assert.Contains(nameof(DigAction), kinds);
         Assert.Contains(nameof(TakeWeaponAction), kinds);
         Assert.Contains(nameof(LaunchAction), kinds);
+        Assert.Contains(nameof(FireMissionAction), kinds);
         Assert.Contains(nameof(TakeGearAction), kinds);
         Assert.Contains(original.Current.Works, work => work.Progress > 0);
         return kinds;

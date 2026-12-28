@@ -26,6 +26,9 @@ public partial class SoldierView : Node3D
     private static readonly Mesh Launcher = CreateLauncher(new Vector3(0.26f, -0.3f, -0.27f), new Vector3(-0.24f, 0.55f, -0.27f));
     private static readonly Mesh ShoulderedLauncher = CreateLauncher(new Vector3(-0.2f, 0.22f, -0.55f), new Vector3(-0.2f, 0.22f, 0.45f));
 
+    private static readonly Mesh SlungMortar = CreateMortar(new Vector3(0.2f, -0.2f, -0.27f), new Vector3(-0.2f, 0.45f, -0.27f), stands: false);
+    private static readonly Mesh MortarInPlace = CreateMortar(new Vector3(0, 0.05f, 0), new Vector3(0, 0.75f, 0.35f), stands: true);
+
     private readonly SoldierRig _rig;
     private readonly int _number;
     private readonly MeshInstance3D _ring;
@@ -99,6 +102,13 @@ public partial class SoldierView : Node3D
             _shouldered = _rig.Wear(ShoulderedLauncher);
             _shouldered.Visible = false;
         }
+        if (gear == GearType.Mortar)
+        {
+            _slung = _rig.Wear(SlungMortar);
+            // It stands on the ground in front of him, not in his hands.
+            _shouldered = new MeshInstance3D { Mesh = MortarInPlace, Visible = false };
+            AddChild(_shouldered);
+        }
         AddChild(_rig);
         _ring = new MeshInstance3D
         {
@@ -155,7 +165,16 @@ public partial class SoldierView : Node3D
         Position = position;
         _ring.Visible = state.Wound < Wound.Critical;
         ShowAlert(state);
-        if (_slung is not null) (_slung.Visible, _shouldered!.Visible) = (state.Gesture != Gesture.Launching, state.Gesture == Gesture.Launching);
+        if (_slung is not null)
+        {
+            var isInUse = state.Gesture is Gesture.Launching or Gesture.ServingMortar;
+            (_slung.Visible, _shouldered!.Visible) = (!isInUse, isInUse);
+            if (Gear == GearType.Mortar && isInUse)
+            {
+                var yaw = WorldSpace.ToYaw(facing) + Mathf.Pi;
+                _shouldered.Transform = new Transform3D(new Basis(Vector3.Up, yaw), new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw)) * 0.75f);
+            }
+        }
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;
@@ -354,6 +373,21 @@ public partial class SoldierView : Node3D
         sketch.Tube([low - way * 0.06f, low, low + way * 0.02f, high], [0.065f, 0.065f, 0.045f, 0.045f], 10);
         sketch.Paint = new Color("6d6a3f");
         sketch.Tube([high, high + way * 0.06f, high + way * 0.17f, high + way * 0.27f], [0.03f, 0.062f, 0.058f, 0.012f], 10);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
+    }
+
+    /// <summary>A short tube with its base plate. In place it leans on two legs and points up.</summary>
+    private static ArrayMesh CreateMortar(Vector3 low, Vector3 high, bool stands)
+    {
+        var sketch = new MeshSketch { Paint = new Color("3f4438") };
+        sketch.Rod(low, high, 0.05f, 10);
+        sketch.Box(low, stands ? new Vector3(0.34f, 0.05f, 0.34f) : new Vector3(0.24f, 0.24f, 0.04f));
+        if (stands)
+        {
+            var joint = low.Lerp(high, 0.65f);
+            sketch.Rod(joint, new Vector3(-0.28f, 0, 0.6f), 0.018f, 6);
+            sketch.Rod(joint, new Vector3(0.28f, 0, 0.6f), 0.018f, 6);
+        }
         return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f));
     }
 

@@ -29,8 +29,19 @@ public sealed record SquadValues(
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
 }
 
-/// <summary>Supply is how often a full load can be used, such as the number of rockets.</summary>
-public sealed record GearValues(int Supply);
+/// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
+public sealed record GearValues(int Supply, float Cost, float RefillSeconds);
+
+/// <summary>
+/// The light mortar. The first bomb falls within the scatter; as long as somebody watches, each
+/// further one within the corrected share of that. By itself the crew fires at what is known this
+/// closely and freshly, and only when all enemies within the group radius are worth it together:
+/// one man counts one, a machine gun two.
+/// </summary>
+public sealed record MortarValues(
+    float ShortestRange, float Range, float FlightSeconds, float LongerSeconds, float SetUpSeconds, float SecondsBetweenBombs,
+    float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
+    float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
@@ -137,7 +148,7 @@ public sealed record DroneValues(
 public sealed record DroneRules(
     Dictionary<DroneKind, DroneValues> Kinds, float LaunchSeconds, float BatterySeconds, float SecondsBetweenStrikes,
     float ViewRadius, float NoticeSeconds, float ReportError, float HitChance, float DudChance, float CrashBurstChance,
-    float AlarmRange, float FireRange, float FireDispersion, int FireRounds, float FirePause, float RefillRange, float RefillSeconds,
+    float AlarmRange, float FireRange, float FireDispersion, int FireRounds, float FirePause, float RefillSeconds,
     float JammerRadius, float JammerSeconds, float BearingError);
 
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
@@ -175,7 +186,7 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
-    float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+    float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
@@ -197,6 +208,7 @@ public sealed record Balance(
     MovingFireValues MovingFire,
     GrenadeValues Grenades,
     LauncherValues Launcher,
+    MortarValues Mortar,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,
