@@ -36,7 +36,7 @@ public partial class Ambience(IGameSession session) : Node
     private void Listen(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
-            if (simEvent is ShotEvent) _secondsSinceShot = 0;
+            if (simEvent is ShotEvent or BlastEvent) _secondsSinceShot = 0;
     }
 
     private static AudioStreamPlayer Loop(string path, float volume)

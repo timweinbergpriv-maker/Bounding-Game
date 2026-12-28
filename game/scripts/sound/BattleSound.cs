@@ -7,8 +7,9 @@ using SimVector = System.Numerics.Vector2;
 namespace Bounding.Game;
 
 /// <summary>
-/// Makes the battle audible: shots, passing bullets, impacts, reloading, steps and shouts. It only
-/// hears what the snapshot tells, so no sound betrays more than the player may know.
+/// Makes the battle audible: shots, passing bullets, impacts, explosions, reloading, steps, digging
+/// and shouts. It only hears what the snapshot tells, so no sound betrays more than the player may
+/// know.
 /// </summary>
 public partial class BattleSound(IGameSession session) : Node3D
 {
@@ -35,6 +36,13 @@ public partial class BattleSound(IGameSession session) : Node3D
 
     private const float CasingDistance = 14;
 
+    /// <summary>So long after the strike the picture may still take to show a house falling in.</summary>
+    private const float SecondsToCollapse = 2.5f;
+    private const float StrikeRange = 30;
+
+    /// <summary>Explosions press everything else down, like shots nearby, but shots never cut them short.</summary>
+    private readonly Voices _blasts = new(12, "CloseShots", direction: 0.6f);
+    private readonly Voices _rubble = new(12, "Bullets", direction: 0.6f);
     private readonly Voices _closeShots = new(24, "CloseShots");
     private readonly Voices _shots = new(40, "Shots");
     private readonly Voices _tails = new(20, "Shots", direction: 0.4f);
@@ -46,6 +54,8 @@ public partial class BattleSound(IGameSession session) : Node3D
     private readonly List<Pending> _pending = [];
     private readonly Dictionary<int, float> _strides = [];
     private readonly Dictionary<Sound, double> _lastCalls = [];
+    private readonly Dictionary<int, double> _strokes = [];
+    private readonly List<(SimVector Place, double Time)> _strikes = [];
     private double _time;
 
     /// <summary>A sound that is still on its way to the ear.</summary>
@@ -56,6 +66,8 @@ public partial class BattleSound(IGameSession session) : Node3D
 
     public override void _Ready()
     {
+        AddChild(_blasts);
+        AddChild(_rubble);
         AddChild(_closeShots);
         AddChild(_shots);
         AddChild(_tails);
@@ -105,6 +117,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             if (!before.TryGetValue(soldier.Id, out var last)) continue;
             HearSteps(last, soldier);
+            if (soldier.Details?.Action == ActionKind.Dig) HearWork(snapshot, soldier);
             if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)
                 Send(_men, soldier.Weapon == WeaponType.MachineGun ? Sounds.MachineGunReload : Sounds.Reload, session.Map.ToWorld(soldier.Position) + Vector3.Up);
         }
@@ -116,24 +129,61 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is ShotEvent shot) HearShot(shot);
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
-            if (simEvent is BlastEvent blast) HearBlast(new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z), blast.Explosive == Explosive.Shell);
+            if (simEvent is BlastEvent blast) HearBlast(blast);
+        }
+        HearHouses(snapshot);
+    }
+
+    private void HearBlast(BlastEvent blast)
+    {
+        var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
+        _strikes.Add((place.ToSim(), _time));
+        var isHeavy = blast.Explosive == Explosive.Shell;
+        var sound = isHeavy ? Sounds.Shell : Sounds.Grenade;
+        var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
+        if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)));
+        if (far > 0) Send(_blasts, sound.Far, place, Mathf.LinearToDb(Mathf.Sqrt(far)));
+        // Earth and stones take their time to come down again, and not all in the same place.
+        for (var i = 0; i < (isHeavy ? 4 : 1); i++)
+        {
+            var angle = GD.Randf() * Mathf.Tau;
+            var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (isHeavy ? 3 + i * 3 : 1);
+            Send(_rubble, sound.Debris, place + spread, -2 * i, wait: (isHeavy ? 0.7f : 0.35f) + i * 0.45f);
         }
     }
 
-    /// <summary>Until it has a recording of its own, a hand grenade is the deep end of the loudest shot.</summary>
-    private void HearBlast(Vector3 place, bool isHeavy)
+    /// <summary>
+    /// A house is heard falling in when that is seen to happen. One that is only found in ruins later
+    /// stays silent, which is why something must have gone off there just before.
+    /// </summary>
+    private void HearHouses(Snapshot snapshot)
     {
-        if (isHeavy)
+        _strikes.RemoveAll(strike => _time - strike.Time > SecondsToCollapse);
+        if (_strikes.Count == 0) return;
+        foreach (var wreck in snapshot.Wrecks)
         {
-            Send(_closeShots, Sounds.MachineGun.Close, place, volume: 12, pitch: 0.22f);
-            Send(_tails, Sounds.MachineGun.Tail, place, volume: 11, pitch: 0.3f);
-            Send(_shots, Sounds.MachineGun.Far, place, volume: 10, pitch: 0.35f);
-            for (var i = 0; i < 5; i++) Send(_bullets, Sounds.HitStone, place, volume: 2, wait: 0.3f + i * 0.22f, pitch: 0.55f);
-            return;
+            if (wreck.Kind != WreckKind.House || wreck.Damage < 1 || session.Previous.Wrecks.Contains(wreck)) continue;
+            if (session.Map.Buildings.Find(house => house.X == wreck.X && house.Z == wreck.Z) is not { } house) continue;
+            var middle = new SimVector(house.X + house.Width / 2f, house.Z + house.Depth / 2f);
+            if (_strikes.Any(strike => SimVector.Distance(strike.Place, middle) < StrikeRange))
+                Send(_rubble, Sounds.Collapse, session.Map.ToWorld(middle) + Vector3.Up * 2);
         }
-        Send(_closeShots, Sounds.MachineGun.Close, place, volume: 6, pitch: 0.4f);
-        Send(_tails, Sounds.MachineGun.Tail, place, volume: 5, pitch: 0.5f);
-        Send(_bullets, Sounds.HitGround, place, volume: 4, pitch: 0.6f);
+    }
+
+    /// <summary>Everyone keeps his own pace, and nobody digs like a machine.</summary>
+    private void HearWork(Snapshot snapshot, in SoldierState soldier)
+    {
+        var place = soldier.Position;
+        if (!_strokes.TryGetValue(soldier.Id, out var next)) next = _time + GD.Randf() * 1.5f;
+        else if (_time >= next)
+        {
+            var site = snapshot.Works.Where(work => work.Progress < 1)
+                .OrderBy(work => SimVector.DistanceSquared(place, new SimVector(work.X + 0.5f, work.Z + 0.5f))).FirstOrDefault();
+            var isStacking = site.Kind == WorkKind.Sandbags;
+            Send(_men, isStacking ? Sounds.Sandbag : Sounds.Dig, session.Map.ToWorld(place));
+            next = _time + (isStacking ? 3.2f : 2.1f) + GD.Randf() * 1.1f;
+        }
+        _strokes[soldier.Id] = next;
     }
 
     private void HearShot(ShotEvent shot)
