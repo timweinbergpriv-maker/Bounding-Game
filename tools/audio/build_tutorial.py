@@ -25,6 +25,7 @@ LOST = "lost"
 TRIM = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.05"
 
 
+# Without bitexact every run gives other files, though they sound the same.
 def ffmpeg(*arguments):
     return subprocess.run(["ffmpeg", "-hide_banner", "-y", *map(str, arguments)], check=True, capture_output=True, text=True).stderr
 
@@ -35,7 +36,7 @@ def build(source, target):
     loudness = float(re.findall(r"I:\s+(-[\d.]+) LUFS", report)[-1])
     target.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg("-i", source, "-af", f"{trim},volume={LOUDNESS - loudness}dB,alimiter=limit=0.8:level=false",
-           "-ac", 1, "-ar", 44100, "-c:a", "libvorbis", "-q:a", 4, target)
+           "-ac", 1, "-ar", 44100, "-c:a", "libvorbis", "-q:a", 4, "-fflags", "+bitexact", target)
 
 
 def shown_now():
