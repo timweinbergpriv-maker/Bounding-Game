@@ -13,6 +13,9 @@ public static class MenuStyle
     public static readonly Color Night = new("0f120d");
     public static readonly Color Alarm = new("ffb39e");
 
+    /// <summary>Points on paper to something that needs the player, such as an action without a key.</summary>
+    public static readonly Color Missing = new("a8321f");
+
     public static readonly Font Regular = Weight("res://ui/fonts/SofiaSans.ttf", 400);
     public static readonly Font Bold = Weight("res://ui/fonts/SofiaSans.ttf", 750);
     public static readonly Font Display = Weight("res://ui/fonts/SofiaSansExtraCondensed.ttf", 800);

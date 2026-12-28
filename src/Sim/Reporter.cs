@@ -54,11 +54,11 @@ internal static class Reporter
     private static string? Trouble(Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
-        if (fit.Count == 0) return "Ausgefallen";
-        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Weicht aus";
-        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Niedergehalten";
+        if (fit.Count == 0) return "Alle ausgefallen";
+        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
+        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
-        if (squad.IsLeaderless) return "Ohne Führung";
+        if (squad.IsLeaderless) return "Truppführer ausgefallen";
         return squad.Tactics.Report ?? (squad.IsUnderFire(5) ? "Unter Beschuss" : null);
     }
 

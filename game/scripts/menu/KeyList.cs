@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>All keys and mouse gestures. A click on a key waits for the new one.</summary>
+/// <param name="say">Shows the player a sentence, such as which shortcut has lost its key.</param>
+public partial class KeyList(Action<string> say) : VBoxContainer
+{
+    /// <summary>What the mouse does is fixed.</summary>
+    private static readonly (string Label, string Gesture)[] Mouse =
+    [
+        ("Trupp auswählen", "Linksklick"),
+        ("Mehrere Trupps auswählen", "Mit links einen Rahmen ziehen"),
+        ("Trupp zur Auswahl hinzufügen", "Umschalt + Linksklick"),
+        ("Vorrücken", "Rechtsklick"),
+        ("Vorrücken und Blickrichtung festlegen", "Mit rechts klicken und ziehen"),
+        ("Schnell vorrücken", "Doppelklick rechts"),
+        ("Schleichen", "Alt + Rechtsklick"),
+        ("Befehlskarte öffnen", "Rechte Maustaste halten"),
+        ("Kamera verschieben", "Mausrad drücken und ziehen"),
+        ("Zoomen", "Mausrad drehen"),
+    ];
+
+    private readonly Dictionary<Shortcut, ChoiceEntry> _keys = [];
+    private Shortcut? _waiting;
+
+    public override void _Ready()
+    {
+        AddThemeConstantOverride("separation", 0);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        foreach (var (name, shortcuts) in Controls.Groups)
+        {
+            AddGroup(name);
+            foreach (var shortcut in shortcuts)
+            {
+                var key = new ChoiceEntry("", 18, () => Wait(shortcut), isAction: true).Explain("Klicken und dann die neue Taste drücken.");
+                // Wide enough to hit, even with a single letter on it.
+                key.CustomMinimumSize = new Vector2(230, 0);
+                key.Alignment = HorizontalAlignment.Right;
+                _keys[shortcut] = key;
+                AddRow(shortcut.Label, key).Explain(shortcut.Help);
+            }
+        }
+        AddGroup("Maus und feste Tasten");
+        foreach (var (label, gesture) in Mouse) AddRow(label, MenuStyle.Text(gesture, 18, MenuStyle.FaintInk));
+        AddRow("Menü öffnen", MenuStyle.Text("Esc", 18, MenuStyle.FaintInk));
+        ShowKeys();
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        if (_waiting is not { } shortcut) return;
+        if (input is InputEventMouseButton { Pressed: true })
+        {
+            _waiting = null;
+            ShowKeys();
+            say("");
+            return;
+        }
+        if (input is not InputEventKey { Pressed: true, Echo: false } press) return;
+        GetViewport().SetInputAsHandled();
+        var key = press.PhysicalKeycode;
+        if (key != Key.Escape && !Controls.IsAllowed(key))
+        {
+            say("Diese Taste ist fest vergeben. Bitte drück eine andere, oder Esc zum Abbrechen.");
+            return;
+        }
+        _waiting = null;
+        say("");
+        if (key != Key.Escape && Controls.Assign(shortcut, key) is { } loser)
+            say($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ hat jetzt keine Taste mehr.");
+        GameSettings.KeysChanged();
+        ShowKeys();
+    }
+
+    public void ShowKeys()
+    {
+        foreach (var (shortcut, entry) in _keys)
+        {
+            entry.Text = shortcut == _waiting ? "Neue Taste drücken …" : shortcut.KeyName;
+            entry.Chosen = shortcut == _waiting;
+            if (shortcut.Key == Key.None && shortcut != _waiting) entry.AddThemeColorOverride("font_color", MenuStyle.Missing);
+        }
+    }
+
+    private void Wait(Shortcut shortcut)
+    {
+        _waiting = shortcut;
+        ShowKeys();
+        say($"Neue Taste für „{shortcut.Label}“ drücken, oder Esc zum Abbrechen.");
+    }
+
+    private void AddGroup(string name)
+    {
+        var title = MenuStyle.Text(name, 20, MenuStyle.Ink);
+        title.LabelSettings.Font = MenuStyle.Bold;
+        title.CustomMinimumSize = new Vector2(0, GetChildCount() == 0 ? 38 : 62);
+        title.VerticalAlignment = VerticalAlignment.Bottom;
+        AddChild(title);
+    }
+
+    private HBoxContainer AddRow(string label, Control content)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 42) };
+        var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        content.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(name);
+        row.AddChild(content);
+        AddChild(row);
+        AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
+        return row;
+    }
+}
