@@ -20,6 +20,7 @@ public enum ActionKind : byte
     ThrowGrenade,
     Dodge,
     Dig,
+    CarryStretcher,
 }
 
 public enum ActionStatus : byte
@@ -85,10 +86,11 @@ internal abstract class TimedAction(ActionKind kind, string reason, float second
     protected abstract void Finish(Soldier soldier);
 }
 
-internal sealed class SelfAidAction()
-    : TimedAction(ActionKind.SelfAid, "Verbindet sich selbst", Balance.Default.Wounds.SelfAidSeconds, Stance.Prone)
+internal sealed class SelfAidAction(bool isLight)
+    : TimedAction(ActionKind.SelfAid, "Verbindet sich selbst",
+        isLight ? Balance.Default.Wounds.LightAidSeconds : Balance.Default.Wounds.SelfAidSeconds, isLight ? Stance.Kneeling : Stance.Prone)
 {
-    protected override void Finish(Soldier soldier) => soldier.Condition.StopBleeding();
+    protected override void Finish(Soldier soldier) => soldier.Condition.Bandage();
 }
 
 internal sealed class ReloadAction(float seconds) : TimedAction(ActionKind.Reload, "Lädt nach", seconds, Stance.Kneeling)

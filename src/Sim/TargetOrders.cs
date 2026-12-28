@@ -8,7 +8,7 @@ public enum TargetKind : byte
     /// <summary>An enemy in view or suspected.</summary>
     Enemy,
 
-    /// <summary>One of the own men who lies there and bleeds.</summary>
+    /// <summary>One of the own men who lies there and for whom somebody can do something.</summary>
     Wounded,
 
     /// <summary>A building of one's own that is not finished.</summary>
@@ -27,6 +27,21 @@ public enum TargetKind : byte
 
     /// <summary>A mission the squads can join. Whoever draws the missions knows where they are and sends the command.</summary>
     Mission,
+}
+
+/// <summary>What can be done for a wounded man.</summary>
+public enum Help : byte
+{
+    None,
+
+    /// <summary>To bring him into cover and stop the bleeding.</summary>
+    Rescue,
+
+    /// <summary>To treat him on the spot, which only medics can.</summary>
+    Treat,
+
+    /// <summary>To bring him to an aid station.</summary>
+    Bring,
 }
 
 /// <summary>What the player points at. Owner is -1 where nobody has it, or where that does not matter.</summary>
@@ -103,6 +118,8 @@ public static class TargetOrders
             case TargetKind.Wounded:
                 // One squad is enough, and medics do it best. The others stay at what they are doing.
                 var helper = squads.OrderBy(squad => squad.Type == SquadType.Medic ? 0 : 1).First();
+                var man = snapshot.Soldiers.Where(man => man.Player == player && man.Wound is Wound.Severe or Wound.Critical).MinBy(man => Vector2.Distance(man.Position, target.Place));
+                if (HelpFor(man, snapshot, helper.Type == SquadType.Medic) == Help.None) return [];
                 return [new ActCommand([helper.Place.Id], Deed.Recover, target.Place)];
 
             case TargetKind.Construction:
@@ -211,8 +228,18 @@ public static class TargetOrders
         return enemies.Count == 0 ? null : Formations.Facing(enemies.MinBy(enemy => Vector2.Distance(enemy, place)) - place);
     }
 
-    /// <summary>True for a man of one's own whom another one can still help. Only his owner knows that.</summary>
-    public static bool NeedsHelp(in SoldierState man) => man is { Wound: Wound.Critical, Details.IsBleeding: true };
+    /// <summary>What a squad, or medics, would do for one of the own men who lies there. Only his owner knows how he is.</summary>
+    public static Help HelpFor(in SoldierState man, Snapshot snapshot, bool byMedics)
+    {
+        if (man is not { Wound: Wound.Severe or Wound.Critical, Details: { } details }) return Help.None;
+        var (place, player) = (man.Position, man.Player);
+        var stations = (snapshot.Operation?.Structures ?? []).Where(s => s is { Kind: StructureKind.AidStation, Built: >= 1 } && s.Player == player).ToList();
+        // At the tent he is in good hands.
+        if (stations.Any(s => s.DistanceTo(place) <= Balance.Default.Medical.TentRange)) return Help.None;
+        if (man.Wound == Wound.Severe && byMedics) return Help.Treat;
+        if (details.IsBleeding) return Help.Rescue;
+        return stations.Count > 0 ? Help.Bring : Help.None;
+    }
 
     private static IEnumerable<Vector2> CellsAround(GameMap map, Vector2 place, float radius)
     {

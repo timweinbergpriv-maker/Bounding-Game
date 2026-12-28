@@ -21,9 +21,13 @@ internal sealed class Casualties(World world, Squad squad)
     private const float FreshSmokeSeconds = 15;
     private const int SafePlaceRange = 30;
 
+    /// <summary>For a light wound nobody goes far.</summary>
+    private const float NeighbourRange = 12;
+
     private readonly Dictionary<int, int> _lockedUntil = [];
     private readonly Dictionary<int, (Soldier Rescuer, Wound Wound)> _rescues = [];
     private int _lastSmoke = -100000;
+    private StretcherRun? _run;
 
     /// <summary>Sends a rescuer to a man who is down, to a certain one if the player asked for him. Returns false when none could be sent.</summary>
     public bool Care(List<Contact> threats, Freedom freedom, bool isDirect = false, Soldier? wanted = null)
@@ -33,8 +37,20 @@ internal sealed class Casualties(World world, Squad squad)
         // At most a third of the squad is busy with the wounded. Medics have no other task.
         if (squad.Type != SquadType.Medic && fit.Count > 2 && (_rescues.Count + 1) * 3 > fit.Count) return false;
 
-        foreach (var victim in wanted is null ? Down() : [wanted])
+        foreach (var victim in wanted is null ? Down().Concat(Hurt(threats, freedom, isDirect)) : [wanted])
         {
+            var care = CareFor(victim);
+            if (care == Sim.Care.Station)
+            {
+                if (Bring(fit, victim, isDirect)) return true;
+                continue;
+            }
+            if (care == Sim.Care.Medic || victim.Condition.IsConscious)
+            {
+                if (Tend(fit, victim, care, isDirect)) return true;
+                continue;
+            }
+            if (care == Sim.Care.None) continue;
             var isSafe = IsSafeToReach(victim, threats);
             if (!isSafe && (isDirect || freedom != Freedom.Tight))
                 LaySmoke(victim.Position, Nearest(victim.Position, threats)?.Position ?? victim.Position);
@@ -42,12 +58,92 @@ internal sealed class Casualties(World world, Squad squad)
             if (Rescuer(fit, victim) is not { } rescuer) return false;
 
             var safePlace = SafePlace(victim, rescuer, threats);
-            rescuer.Duty = new RescueDuty(world, victim, safePlace, isDirect);
+            rescuer.Duty = new RescueDuty(world, victim, safePlace, RescueKind.Bandage, isDirect);
             _rescues[victim.Id] = (rescuer, rescuer.Condition.Wound);
             world.Say(rescuer, "Ich hole ihn!");
             return true;
         }
         return false;
+    }
+
+    /// <summary>What this squad can do for him next. None as well when somebody is already seeing to him.</summary>
+    public Care CareFor(Soldier man)
+    {
+        if (!Medical.NeedsCare(man) || man.Squad.Player != squad.Player || Medical.IsSeenTo(man, world)) return Sim.Care.None;
+        if (world.Operation?.Medical.IsAtStation(man) == true) return Sim.Care.None;
+        var condition = man.Condition;
+        if (condition.Wound == Wound.Light) return Sim.Care.Bandage;
+        if (condition.Wound == Wound.Severe && squad.Type == SquadType.Medic) return Sim.Care.Medic;
+        if (condition.IsBleeding) return man.Action?.Kind == ActionKind.SelfAid ? Sim.Care.None : Sim.Care.Bandage;
+        return world.Operation?.Medical.StationFor(man) is null ? Sim.Care.None : Sim.Care.Station;
+    }
+
+    /// <summary>
+    /// Those whose life is not at stake any more, or who are still on their feet: who comes next once it
+    /// is quiet. Medics bring in whoever has to go to the tent. Others only do so when the player wants it.
+    /// </summary>
+    private IEnumerable<Soldier> Hurt(List<Contact> threats, Freedom freedom, bool isDirect)
+    {
+        var isMedic = squad.Type == SquadType.Medic;
+        if (squad.IsUnderFire(QuietSeconds)) return [];
+        var centre = squad.Centre;
+        var isOnTheWay = squad.Fit.Any(man => man.OrderedPlace is not null);
+        return (isMedic ? world.Soldiers : squad.Members)
+            .Where(man => man.Squad.Player == squad.Player && Medical.NeedsCare(man)
+                && !_rescues.ContainsKey(man.Id) && world.Tick >= _lockedUntil.GetValueOrDefault(man.Id))
+            .Select(man => (Man: man, Care: CareFor(man), Distance: Vector2.Distance(man.Position, centre)))
+            .Where(hurt => hurt.Care switch
+            {
+                Sim.Care.Station => (isMedic || isDirect) && _run is null && (isDirect || (freedom != Freedom.Tight && !isOnTheWay))
+                    && hurt.Distance < Balance.Default.Medical.FetchRange,
+                Sim.Care.Medic => hurt.Distance < MedicRange,
+                Sim.Care.Bandage when hurt.Man.Condition.IsConscious => hurt.Man.Condition.IsBleeding
+                    ? hurt.Distance < SearchRange
+                    : (isDirect || !isOnTheWay) && !hurt.Man.Squad.IsInCombat && hurt.Distance < (isMedic ? SearchRange : NeighbourRange),
+                _ => false,
+            })
+            .Where(hurt => isDirect || threats.Count == 0 || !world.IsSeenByAny(hurt.Man.Position, threats))
+            .OrderByDescending(hurt => hurt.Man.Condition.IsBleeding).ThenBy(hurt => hurt.Care == Sim.Care.Bandage ? 1 : 0)
+            .ThenBy(hurt => hurt.Care == Sim.Care.Station ? 1 : 0).ThenBy(hurt => hurt.Distance).Select(hurt => hurt.Man).ToList();
+    }
+
+    /// <summary>Sends one man to someone who is still conscious: he looks after him right there.</summary>
+    private bool Tend(List<Soldier> fit, Soldier victim, Care care, bool isDirect)
+    {
+        if (care == Sim.Care.None || Rescuer(fit, victim) is not { } helper) return false;
+        helper.Duty = new RescueDuty(world, victim, victim.Position, care == Sim.Care.Medic ? RescueKind.Treat : RescueKind.Bandage, isDirect);
+        _rescues[victim.Id] = (helper, helper.Condition.Wound);
+        return true;
+    }
+
+    /// <summary>
+    /// Has a stable man brought to the aid station: by two with a stretcher, or dragged by one when there is
+    /// no second man or no stretcher that would be sooner there.
+    /// </summary>
+    private bool Bring(List<Soldier> fit, Soldier victim, bool isDirect)
+    {
+        if (world.Operation?.Medical is not { } medical || medical.StationFor(victim) is not { } station) return false;
+        if (Rescuer(fit, victim) is not { } first) return false;
+        if (Rescuer(fit, victim, first) is { } second && medical.StretcherFor(squad, victim) is { } stretcher
+            && Medical.IsWorthFetching(squad, stretcher, victim, station))
+        {
+            // The one who is nearer to the stretcher fetches it.
+            if (Vector2.Distance(second.Position, stretcher.Position) < Vector2.Distance(first.Position, stretcher.Position)) (first, second) = (second, first);
+            _run = new StretcherRun(world, medical, victim, stretcher, station, first, second);
+            foreach (var bearer in new[] { first, second })
+            {
+                bearer.Duty = new StretcherDuty(_run, isDirect);
+                bearer.Reconsider();
+            }
+            world.Say(second, "Ich hole ihn!");
+            return true;
+        }
+        // Dragged all the way he is better off than lying there, but medics rather wait for each other.
+        if (!isDirect && fit.Count > 1) return false;
+        first.Duty = new RescueDuty(world, victim, medical.PlaceAt(station, victim.Position), RescueKind.Haul, isDirect);
+        _rescues[victim.Id] = (first, first.Condition.Wound);
+        world.Say(first, "Ich hole ihn!");
+        return true;
     }
 
     /// <summary>
@@ -85,6 +181,7 @@ internal sealed class Casualties(World world, Squad squad)
     /// <summary>A rescuer who was hit shows that the place is under fire: nobody else goes there for a while.</summary>
     private void Review(List<Contact> threats, Freedom freedom)
     {
+        if (_run is { IsOver: true }) _run = null;
         foreach (var (victim, (rescuer, wound)) in _rescues.ToList())
         {
             var wasHit = rescuer.Condition.Wound > wound;
@@ -100,12 +197,27 @@ internal sealed class Casualties(World world, Squad squad)
         if (world.IsSeenByAny(place, threats, throughSmoke: true)) LaySmoke(place, Nearest(place, threats)?.Position ?? place);
     }
 
-    /// <summary>The man of the own side who lies at a place and still needs someone, or null.</summary>
-    public Soldier? LyingAt(Vector2 place) => world.Soldiers
-        .Where(man => man.Squad.Player == squad.Player && NeedsHelp(man) && Vector2.Distance(man.Position, place) <= SamePlace)
-        .MinBy(man => Vector2.Distance(man.Position, place));
+    /// <summary>
+    /// The player wants a man at that place fetched for whom somebody of the squad has set out anyway: from now
+    /// on that counts as his order. Returns the man, or null when nobody is on the way.
+    /// </summary>
+    public Soldier? Urge(Vector2 place)
+    {
+        Soldier? found = null;
+        foreach (var man in squad.Fit)
+        {
+            if (man.Duty is not { Patient: { } patient } duty || Vector2.Distance(patient.Position, place) > SamePlace) continue;
+            duty.IsDirect = true;
+            man.Reconsider();
+            found = patient;
+        }
+        return found;
+    }
 
-    public static bool NeedsHelp(Soldier man) => man.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true } && man.Rescuer is null;
+    /// <summary>The man of the own side who lies at a place and for whom this squad can do something, or null.</summary>
+    public Soldier? LyingAt(Vector2 place) => world.Soldiers
+        .Where(man => man.Condition.Wound >= Wound.Severe && CareFor(man) != Sim.Care.None && Vector2.Distance(man.Position, place) <= SamePlace)
+        .MinBy(man => Vector2.Distance(man.Position, place));
 
     /// <summary>Whether one man may be sent to him from where the squad is.</summary>
     public bool IsInReach(Soldier victim) =>
@@ -135,7 +247,8 @@ internal sealed class Casualties(World world, Squad squad)
             || world.Tick - _lastSmoke < World.Ticks(FreshSmokeSeconds);
     }
 
-    private Soldier? Rescuer(List<Soldier> fit, Soldier victim) => fit
+    private Soldier? Rescuer(List<Soldier> fit, Soldier victim, Soldier? besides = null) => fit
+        .Where(m => m != victim && m != besides && m.Rescuer is null)
         .Where(m => m.Duty is null && m.Condition is { Wound: < Wound.Severe, Spirit: Spirit.Steady, Pressure: < Pressure.Pinned })
         .Where(m => m != squad.Leader || fit.Count <= 2)
         .Where(m => world.Map.AreConnected(world.Map.CellOf(m.Position), world.Map.CellOf(victim.Position)))

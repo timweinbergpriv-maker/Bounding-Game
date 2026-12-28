@@ -60,6 +60,9 @@ public enum News : byte
     StructureHit,
     StructureLost,
     Repaired,
+
+    /// <summary>An aid station has got a man who was out of action back on his feet.</summary>
+    Healed,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -79,13 +82,23 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadType? Training, float Trained, int Waiting, bool IsDamaged = false);
+    SquadType? Training, float Trained, int Waiting, bool IsDamaged = false)
+{
+    public float DistanceTo(Vector2 place) =>
+        Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
+}
 
 /// <summary>
 /// A lorry on its way to the base of its side with a load of supply. It stands while an enemy is
 /// at it. A player sees those of the enemy only near his own men.
 /// </summary>
 public readonly record struct TruckState(int Id, int Player, Vector2 Position, float Facing, float Load, bool IsHeld);
+
+/// <summary>
+/// A stretcher that stands or lies in the field, or is on its way. PatientId is the man on it, or -1. Folded ones
+/// that medics carry along or that are inside a tent do not show. A player sees those of the enemy only near his own men.
+/// </summary>
+public readonly record struct StretcherState(int Id, int Player, Vector2 Position, float Facing, int PatientId, bool IsCarried);
 
 /// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
@@ -99,4 +112,6 @@ public sealed record OperationState(
 {
     /// <summary>The lorries he can see: all of his own, and those of the enemy near his men.</summary>
     public TruckState[] Trucks { get; init; } = [];
+
+    public StretcherState[] Stretchers { get; init; } = [];
 }

@@ -68,7 +68,16 @@ public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tir
 
 public sealed record WoundValues(
     Dictionary<BodyPart, Dictionary<Wound, float>> Chances, float[] SevereDeathSeconds, float[] CriticalDeathSeconds,
-    float SelfAidSeconds, float ComradeAidSeconds, float MedicAidSeconds, float DragSpeed, float LightSpeed, float LightDispersion, float SevereDispersion);
+    float SelfAidSeconds, float ComradeAidSeconds, float MedicAidSeconds, float LightAidSeconds, float MedicTreatSeconds, float DragSpeed, float LightSpeed, float LightDispersion, float SevereDispersion);
+
+/// <summary>
+/// The aid station of an operation and its stretchers. Tent range is how close to the tent a wounded
+/// man has to lie to be treated, as many at a time as there are beds. Haul speed is that of a
+/// single man who drags another one all the way.
+/// </summary>
+public sealed record MedicalValues(
+    float TentRange, int Beds, Dictionary<Wound, float> TreatSeconds, int StretchersPerStation, float RestockSeconds,
+    float StretcherSpeed, float HaulSpeed, float LoadSeconds, float FetchRange);
 
 public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds, float ThrowRange, int GrenadesPerMan);
 
@@ -157,6 +166,7 @@ public sealed record Balance(
     StaminaValues Stamina,
     WoundValues Wounds,
     DecisionValues Decisions,
+    MedicalValues Medical,
     SmokeValues Smoke,
     MovingFireValues MovingFire,
     GrenadeValues Grenades,

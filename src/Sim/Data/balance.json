@@ -70,8 +70,12 @@
       "Torso": { "Light": 0.25, "Severe": 0.3, "Critical": 0.25, "Dead": 0.2 },
       "Limbs": { "Light": 0.45, "Severe": 0.4, "Critical": 0.12, "Dead": 0.03 }
     },
-    "severeDeathSeconds": [600, 1200], "criticalDeathSeconds": [120, 300], "selfAidSeconds": 25, "comradeAidSeconds": 20, "medicAidSeconds": 10, "dragSpeed": 1.0,
+    "severeDeathSeconds": [600, 1200], "criticalDeathSeconds": [120, 300], "selfAidSeconds": 25, "comradeAidSeconds": 20, "medicAidSeconds": 10, "lightAidSeconds": 12, "medicTreatSeconds": 25, "dragSpeed": 1.0,
     "lightSpeed": 0.7, "lightDispersion": 1.3, "severeDispersion": 2.0
+  },
+  "medical": {
+    "tentRange": 5, "beds": 2, "treatSeconds": { "Light": 10, "Severe": 25, "Critical": 60 },
+    "stretchersPerStation": 2, "restockSeconds": 90, "stretcherSpeed": 2.2, "haulSpeed": 0.5, "loadSeconds": 4, "fetchRange": 150
   },
   "decisions": {
     "roleBonus": 30, "directBonus": 60, "runningBonus": 10, "tieMargin": 5, "coverAdvantage": 15,
@@ -80,7 +84,7 @@
     "scores": {
       "HugGround": 100, "TakeCover": 70, "SelfAid": 55, "FallBack": 50, "AimedFire": 40, "SuppressiveFire": 35,
       "Reload": 30, "Rescue": 45, "ThrowSmoke": 35, "TakeWeapon": 35, "FollowOrder": 20, "Rest": 20, "Guard": 15,
-      "ThrowGrenade": 45, "Dodge": 120, "Dig": 18
+      "ThrowGrenade": 45, "Dodge": 120, "Dig": 18, "CarryStretcher": 45
     }
   },
   "movingFire": {

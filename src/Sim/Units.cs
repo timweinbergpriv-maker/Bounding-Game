@@ -95,6 +95,15 @@ public sealed class Soldier
     /// <summary>The comrade who is taking care of him.</summary>
     internal Soldier? Rescuer { get; set; }
 
+    /// <summary>True while he lies on a stretcher or somebody drags him: then he does nothing himself.</summary>
+    internal bool IsCarried { get; set; }
+
+    /// <summary>
+    /// True from the moment he is brought to an aid station until he is back with his squad. That
+    /// long the squad does not count on him.
+    /// </summary>
+    public bool IsAway { get; internal set; }
+
     internal float OrderedFacing { get; set; }
 
     /// <summary>What he is doing, or null when he has nothing to do.</summary>
@@ -142,6 +151,11 @@ public sealed class Soldier
     internal void Act()
     {
         if (!Condition.IsConscious) return;
+        if (IsCarried)
+        {
+            WantedVelocity = Vector2.Zero;
+            return;
+        }
         _mind.Think();
         if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed)
         {
@@ -198,6 +212,37 @@ public sealed class Soldier
         Squad.LosesLeader(this);
     }
 
+    /// <summary>He is on his way to an aid station. The squad goes on without him.</summary>
+    internal void TakeAway()
+    {
+        IsCarried = true;
+        if (IsAway) return;
+        IsAway = true;
+        var wasSeen = WasSeenFalling;
+        FallDown();
+        WasSeenFalling = wasSeen;
+        _world.Places.Release(this);
+        Squad.LosesLeader(this);
+    }
+
+    /// <summary>A medic or an aid station has done all there is to do for him: he gets up again.</summary>
+    internal void Treat()
+    {
+        var wasOut = !Condition.IsConscious;
+        Condition.Treat();
+        IsCarried = false;
+        if (wasOut || IsAway)
+        {
+            Condition.Rest();
+            WasSeenFalling = false;
+            IsAway = true;
+            Stance = Stance.Kneeling;
+            WantedFacing = Facing;
+            _world.Places.Reserve(this, Position);
+        }
+        Reconsider();
+    }
+
     private void Drop()
     {
         // A duty that was interrupted is taken up again from the start.
@@ -213,6 +258,7 @@ public sealed class Squad
 {
     private const float CombatSeconds = 15;
     private const float IncomingSeconds = 5;
+    private const float RejoinMetres = 30;
 
     private readonly World _world;
     private readonly List<Soldier> _members = [];
@@ -282,7 +328,7 @@ public sealed class Squad
     /// <summary>True after the leader fell, until the next man has taken over.</summary>
     public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;
 
-    public IEnumerable<Soldier> Fit => _members.Where(member => member.Condition.IsConscious);
+    public IEnumerable<Soldier> Fit => _members.Where(member => member.Condition.IsConscious && !member.IsAway);
 
     /// <summary>Middle of all who can still act.</summary>
     public Vector2 Centre
@@ -480,11 +526,24 @@ public sealed class Squad
         var values = Balance.Default.Tactics;
         // The deputy leads the second fireteam. Behind him nobody is prepared for it.
         var deputy = _members.FirstOrDefault(m => m.Fireteam > 0) ?? _members[Math.Min(1, _members.Count - 1)];
-        _leader = deputy.Condition.IsConscious ? deputy : Fit.FirstOrDefault();
+        _leader = deputy.Condition.IsConscious && !deputy.IsAway ? deputy : Fit.FirstOrDefault();
         var seconds = _leader != deputy ? values.NextManSeconds
             : deputy.Condition.Pressure >= Pressure.Pinned ? values.PinnedDeputySeconds : values.DeputySeconds;
         Tactics.LeadsFrom = _world.Tick + World.Ticks(seconds);
         return true;
+    }
+
+    /// <summary>A man comes back from the aid station. If nobody else is left, the squad is there again with him.</summary>
+    internal void Regain(Soldier man)
+    {
+        if (_leader is null)
+        {
+            _leader = man;
+            Tactics.LeadsFrom = _world.Tick;
+            Halt();
+        }
+        if (HasDestination) man.Receive(Vector2.Distance(OrderCentre, Centre) < RejoinMetres ? OrderCentre : Centre, OrderFacing);
+        else man.OrderedPlace = null;
     }
 
     internal void MeasureProgress()
