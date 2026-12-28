@@ -11,10 +11,10 @@ namespace Bounding.Game;
 public partial class Guide(
     ScenarioRun run, GameMap map, CameraRig camera, BattleViews views, ArmyView army, Hud hud, Planning planning, CommandInput input) : CanvasLayer
 {
-    /// <summary>Spoken texts lie here as scenario/step.ogg. A text without a recording is only shown.</summary>
+    /// <summary>Spoken texts lie here as scenario/step.ogg, the last words as won.ogg and lost.ogg. A text without a recording is only shown.</summary>
     private const string Recordings = "res://audio/guide/de";
 
-    private readonly AudioStreamPlayer _voice = new() { Bus = "Interface" };
+    private readonly AudioStreamPlayer _voice = new() { Bus = "Guide" };
     private GuidePanel _panel = null!;
     private GuideMarks _marks = null!;
     private GuideFrame _frame = null!;
@@ -84,8 +84,9 @@ public partial class Guide(
         _panel.ShowStep();
         if (run.Outcome == Outcome.Won) LessonProgress.NoteDone(run.Scenario);
         _voice.Stop();
-        var recording = $"{Recordings}/{run.Scenario.Id}/{run.Step.Id}.ogg";
-        if (run.Outcome != Outcome.Open || !ResourceLoader.Exists(recording)) return;
+        var spoken = run.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => run.Step.Id };
+        var recording = $"{Recordings}/{run.Scenario.Id}/{spoken}.ogg";
+        if (!ResourceLoader.Exists(recording)) return;
         _voice.Stream = GD.Load<AudioStream>(recording);
         _voice.Play();
     }
