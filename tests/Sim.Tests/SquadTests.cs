@@ -243,11 +243,47 @@ public class SquadTests
             Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, e => e is RadioEvent);
         });
 
-        Assert.Contains("Rauch: zu weit!", calls);
-        Assert.Contains("Niemand zu bergen!", calls);
+        Assert.Empty(calls);
         Assert.Equal(["Rauch nicht möglich, zu weit.", "Niemand zu bergen."], reports);
         Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, e => e is CallEvent);
     }
+
+    [Fact]
+    public void One_squad_answers_an_order_and_each_reports_its_arrival()
+    {
+        var simulation = new Simulation(new GameMap(200, 60), 1);
+        var first = simulation.AddSquad(0, SquadType.Rifle, new(20, 20), 0);
+        var second = simulation.AddSquad(0, SquadType.Rifle, new(20, 40), 0);
+        var reports = new List<string>();
+
+        simulation.Submit(0, new MoveCommand([first.Id, second.Id], new Order(new(50, 30))));
+        Run(simulation, 60, () => reports.AddRange(simulation.Events.OfType<RadioEvent>().Select(e => e.Text)));
+
+        Assert.Equal(["Verstanden. Rücken vor.", "Stellung erreicht. Kein Feind in Sicht.", "Stellung erreicht. Kein Feind in Sicht."], reports);
+    }
+
+    [Fact]
+    public void Contact_is_reported_with_its_direction()
+    {
+        var simulation = new Simulation(new GameMap(200, 60), 1);
+        simulation.AddSquad(0, SquadType.Rifle, new(20, 30), 0);
+        simulation.AddSquad(1, SquadType.MachineGun, new(90, 30), MathF.PI);
+        var reports = new List<string>();
+
+        Run(simulation, 20, () => reports.AddRange(simulation.TakeSnapshot(0).Events.OfType<RadioEvent>().Select(e => e.Text)));
+
+        Assert.Contains(reports, text => text is "Feindkontakt. Ost." or "Feindliches MG. Ost.");
+    }
+
+    [Theory]
+    [InlineData(0, -1, "Nord")]
+    [InlineData(1, -1, "Nordost")]
+    [InlineData(1, 0, "Ost")]
+    [InlineData(0, 1, "Süd")]
+    [InlineData(-1, 0.1f, "West")]
+    [InlineData(-1, -0.1f, "West")]
+    [InlineData(-1, 1, "Südwest")]
+    public void Directions_are_named_with_north_at_the_top(float x, float y, string name) => Assert.Equal(name, Compass.NameOf(new(x, y)));
 
     [Fact]
     public void Ordered_to_break_away_a_squad_falls_back_and_stays_there()

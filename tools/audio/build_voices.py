@@ -15,16 +15,17 @@ from build_sounds import SOURCES, TARGET, RATE, bell, drive, fade, gain, high, l
 import numpy as np
 import soundfile
 
-# None is a shout that only leads the voice to the right stress on the next one and is not used.
+# None is a shout that is not used: it only leads the voice to the right stress on the next one, or
+# what it says is now reported over the radio.
 SHOUTS = {
     "kontakt": [None, "kontakt", "kontakt", "kontakt_mg", "kontakt_mg"],
     "feindkontakt": [None, None, "kontakt", "kontakt_mg"],
     "sprung": [None, None, "sprung", "lade_nach"],
-    "rauch": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg"],
-    "sturm": ["rauch", "sturm", "kein_schussfeld", "habe_das_mg", "sprung", "lade_nach"],
-    "bergen": ["ich_hole_ihn", "uebernehme_das_mg", "kein_rauch_mehr", "feuerschutz_steht"],
-    "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", "rauch_zu_weit", "niemand_zu_bergen"],
-    "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", "wir_umgehen", "zweiter_halbtrupp_umgeht"],
+    "rauch": ["rauch", "sturm", None, "habe_das_mg"],
+    "sturm": ["rauch", "sturm", None, "habe_das_mg", "sprung", "lade_nach"],
+    "bergen": ["ich_hole_ihn", "uebernehme_das_mg", None, None],
+    "zurueck": ["zurueck_sprungweise", "abbrechen_zurueck", None, None],
+    "fuehrung": ["reisst_euch_zusammen", "ich_uebernehme_den_trupp", None, "zweiter_halbtrupp_umgeht"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.

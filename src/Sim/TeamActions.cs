@@ -148,6 +148,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         var seconds = soldier.Squad.Type == SquadType.Medic ? Rules.MedicAidSeconds : Rules.ComradeAidSeconds;
         if (++_treatedTicks < World.Ticks(seconds)) return ActionStatus.Running;
         victim.Condition.StopBleeding();
+        world.Report(soldier.Squad, "Verwundeter geborgen.");
         return ActionStatus.Done;
     }
 }
