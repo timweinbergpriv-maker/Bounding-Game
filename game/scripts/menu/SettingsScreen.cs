@@ -108,7 +108,7 @@ public partial class SettingsScreen(Action close) : Control
     {
         foreach (var setting in GameSettings.Sound)
         {
-            var volume = new VolumeRow(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
+            var volume = new DashRow(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
             _refresh.Add(volume.QueueRedraw);
             AddRow(setting, volume);
         }

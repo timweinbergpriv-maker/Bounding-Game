@@ -30,11 +30,12 @@ public partial class Radio(IGameSession session) : Node
 
     /// <summary>As far as the microphone of the sender picks up a shot, in metres.</summary>
     private const float MicrophoneRange = 90;
+    private const float VoiceVolume = 4;
     private const float ShotVolume = -8;
     private const float ImpactVolume = -6;
     private const float SpeedOfSound = 343;
 
-    private readonly AudioStreamPlayer _voice = new() { Bus = "Radio" };
+    private readonly AudioStreamPlayer _voice = new() { Bus = "Radio", VolumeDb = VoiceVolume };
     private readonly AudioStreamPlayer _key = new() { Bus = "Radio" };
     private readonly AudioStreamPlayer _hiss = new() { Bus = "Radio" };
     private readonly AudioStreamPlayer[] _surroundings = new AudioStreamPlayer[10];

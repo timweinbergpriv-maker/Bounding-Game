@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Bounding.Net;
@@ -11,12 +12,15 @@ namespace Bounding.Game;
 public partial class MatchScreen(Action close) : Control
 {
     private const float RowsWidth = 660;
+    private const float RowHeight = 58;
+    private const float LowestRow = 38;
     private const float SheetTop = 96;
 
-    private readonly VBoxContainer _rows = new();
-    private readonly VBoxContainer _landscape = new();
+    private readonly RowList _rows = new();
+    private readonly HBoxContainer _actions = new();
     private readonly MapSheet _sheet = new();
-    private LineEdit _number = null!;
+    private readonly List<Action> _refresh = [];
+    private LineEdit? _number;
 
     public override void _Ready()
     {
@@ -26,13 +30,13 @@ public partial class MatchScreen(Action close) : Control
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(new Heading("Gefecht", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
-        foreach (var box in new[] { _rows, _landscape }) box.AddThemeConstantOverride("separation", 0);
         AddChild(_rows);
-        _rows.Position = new Vector2(83, 236);
-        _rows.CustomMinimumSize = new Vector2(RowsWidth, 0);
-        var kind = new ChoiceRow(GameSettings.MapKind, 18, choice => Change(GameSettings.MapKind, choice));
-        AddRow(_rows, GameSettings.MapKind.Label, GameSettings.MapKind.Help, kind);
-        _rows.AddChild(_landscape);
+        _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
+        _rows.OffsetLeft = 83;
+        _rows.OffsetRight = 83 + RowsWidth;
+        _rows.OffsetTop = 220;
+        _rows.OffsetBottom = -120;
+        AddChoice(GameSettings.MapKind);
         ShowLandscape();
 
         AddChild(_sheet);
@@ -40,7 +44,18 @@ public partial class MatchScreen(Action close) : Control
         _sheet.OffsetLeft = 83 + RowsWidth + 80;
         _sheet.OffsetTop = SheetTop;
         _sheet.OffsetRight = -80;
-        _sheet.OffsetBottom = -96;
+        _sheet.OffsetBottom = -110;
+
+        // Below the drawing, because they change what it shows.
+        _actions.AddThemeConstantOverride("separation", 34);
+        _actions.AddChild(new ChoiceEntry("Andere Karte", 20, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true)
+            .Explain("Erzeugt mit denselben Einstellungen eine neue Karte."));
+        _actions.AddChild(new ChoiceEntry("Alles auslosen", 20, DrawLots, isAction: true).Explain("Wählt alles außer der Größe zufällig aus."));
+        AddChild(_actions);
+        _actions.GrowHorizontal = GrowDirection.Begin;
+        _actions.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, margin: 60);
+        _actions.OffsetLeft -= 20;
+        _actions.OffsetRight -= 20;
 
         var back = new ChoiceEntry("Zurück", 20, close).Explain("Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
         AddChild(back);
@@ -67,9 +82,12 @@ public partial class MatchScreen(Action close) : Control
 
     private void ShowLandscape()
     {
-        foreach (var row in _landscape.GetChildren()) row.QueueFree();
-        foreach (var setting in GameSettings.Landscape)
-            AddRow(_landscape, setting.Label, setting.Help, new ChoiceRow(setting, 18, choice => Change(setting, choice)));
+        _rows.KeepFirst(1);
+        _refresh.Clear();
+        var isGenerated = GameSettings.MapKind.Pick(true, false);
+        _actions.Visible = isGenerated;
+        if (!isGenerated) return;
+        foreach (var setting in GameSettings.Landscape) AddLandscape(setting);
 
         _number = new LineEdit
         {
@@ -88,21 +106,40 @@ public partial class MatchScreen(Action close) : Control
         _number.AddThemeFontSizeOverride("font_size", 18);
         _number.TextSubmitted += _ => _number.ReleaseFocus();
         _number.FocusExited += TakeNumber;
-        AddRow(_landscape, "Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number);
-
-        var actions = new HBoxContainer { CustomMinimumSize = new Vector2(0, 62) };
-        actions.AddThemeConstantOverride("separation", 34);
-        actions.AddChild(new ChoiceEntry("Andere Karte", 18, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd }
-            .Explain("Erzeugt mit denselben Einstellungen eine neue Karte."));
-        actions.AddChild(new ChoiceEntry("Alles auslosen", 18, DrawLots, isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkEnd }
-            .Explain("Wählt alles außer der Größe zufällig aus."));
-        _landscape.AddChild(actions);
+        _rows.Add("Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number, RowHeight, LowestRow);
     }
+
+    private void AddLandscape(Setting setting)
+    {
+        if (GameSettings.MostOf(setting) is null)
+        {
+            var row = new ChoiceRow(setting, 18, choice => ChangeLandscape(setting, choice));
+            _refresh.Add(row.MarkChoice);
+            _rows.Add(setting.Label, setting.Help, row, RowHeight, LowestRow);
+            return;
+        }
+        var number = new DashRow(setting, choice => ChangeLandscape(setting, choice), most: () => GameSettings.MostOf(setting) ?? 0, nothing: "Keine");
+        _refresh.Add(number.QueueRedraw);
+        _rows.Add(setting.Label, setting.Help, number, RowHeight, LowestRow);
+    }
+
+    private void ChangeLandscape(Setting setting, int choice)
+    {
+        GameSettings.ChangeLandscape(GetWindow(), setting, choice);
+        // One number may have changed another, because both share the room on the map.
+        foreach (var refresh in _refresh) refresh();
+        Refresh();
+    }
+
+    private void AddChoice(Setting setting) =>
+        _rows.Add(setting.Label, setting.Help, new ChoiceRow(setting, 18, choice => Change(setting, choice)), RowHeight, LowestRow);
 
     private static string Number(uint number) => number.ToString(CultureInfo.InvariantCulture);
 
     private void TakeNumber()
     {
+        // A list that is being rebuilt drops the focus of a field that no longer counts.
+        if (_number is null || !_number.IsInsideTree()) return;
         if (uint.TryParse(_number.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number != GameSettings.MapNumber) Renumber(number);
         _number.Text = Number(GameSettings.MapNumber);
     }
@@ -110,7 +147,7 @@ public partial class MatchScreen(Action close) : Control
     private void Renumber(uint number)
     {
         GameSettings.ChangeMap(number);
-        _number.Text = Number(number);
+        _number!.Text = Number(number);
         Refresh();
     }
 
@@ -118,7 +155,13 @@ public partial class MatchScreen(Action close) : Control
     {
         // The size decides how long a match takes, so it stays the player's choice.
         foreach (var setting in GameSettings.Landscape.Where(setting => setting != GameSettings.MapLength))
-            GameSettings.Change(GetWindow(), setting, Random.Shared.Next(setting.Options.Count));
+        {
+            // Fewer towns and rivers are more likely than many, or every map would be full of them.
+            var choice = GameSettings.MostOf(setting) is { } most
+                ? Math.Min(Random.Shared.Next(most + 1), Random.Shared.Next(most + 1))
+                : Random.Shared.Next(setting.Options.Count);
+            GameSettings.ChangeLandscape(GetWindow(), setting, choice);
+        }
         GameSettings.ChangeMap((uint)Random.Shared.NextInt64(1, 1_000_000));
         ShowLandscape();
         Refresh();
@@ -127,12 +170,12 @@ public partial class MatchScreen(Action close) : Control
     private void Change(Setting setting, int choice)
     {
         GameSettings.Change(GetWindow(), setting, choice);
+        if (setting == GameSettings.MapKind) ShowLandscape();
         Refresh();
     }
 
     private void Refresh()
     {
-        _landscape.Visible = GameSettings.MapKind.Pick(true, false);
         _sheet.Show(Code);
     }
 
@@ -141,16 +184,5 @@ public partial class MatchScreen(Action close) : Control
         TakeNumber();
         MatchLaunch.Next = MatchLaunch.Next with { Map = Code };
         GetTree().ChangeSceneToFile(Main.Scene);
-    }
-
-    private static void AddRow(VBoxContainer rows, string label, string help, Control content)
-    {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 58) }.Explain(help);
-        var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(name);
-        row.AddChild(content);
-        rows.AddChild(row);
-        rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }
 }
