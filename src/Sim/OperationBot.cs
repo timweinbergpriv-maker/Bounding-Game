@@ -99,7 +99,8 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             (null, fighters < 2 ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
-            (null, fighters < 4 ? Fighter() : null),
+            (null, fighters < 3 ? Fighter() : null),
+            // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
             (null, Fighter()),

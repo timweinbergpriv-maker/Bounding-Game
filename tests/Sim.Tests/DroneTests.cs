@@ -102,7 +102,7 @@ public class DroneTests
     /// <summary>Six strike drones on ordered targets among eight men. Returns drones sent and men hit.</summary>
     private static (int Sent, int Hit) Strikes(uint seed, GameMap map, bool mayFire, bool hasJammer = false)
     {
-        var simulation = new Simulation(VillageMatch.CreateMap(), seed);
+        var simulation = new Simulation(map, seed);
         var team = Team(simulation, 0, new(40, 40));
         var enemy = simulation.AddSquad(1, SquadType.Rifle, new(150, 40), MathF.PI);
         simulation.Submit(1, new ConductCommand([enemy.Id], Freedom: Freedom.Tight));
