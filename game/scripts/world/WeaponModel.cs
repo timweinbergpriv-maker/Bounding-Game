@@ -27,6 +27,18 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
     public static WeaponModel Rifle { get; } = CreateRifle();
     public static WeaponModel MachineGun { get; } = CreateMachineGun();
 
+    /// <summary>A hammer with its handle at the origin and its head along +Z, which strikes towards -Y.</summary>
+    public static Mesh Hammer { get; } = CreateHammer();
+
+    private static ArrayMesh CreateHammer()
+    {
+        var sketch = new MeshSketch { Paint = new Color("8a6f4c") };
+        sketch.Rod(new(0, 0, -0.08f), new(0, 0, 0.27f), 0.014f);
+        sketch.Paint = Steel;
+        sketch.Box(new(0, -0.01f, 0.27f), new(0.035f, 0.13f, 0.035f));
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.3f, 0.6f));
+    }
+
     private static ArrayMesh CreateSpade()
     {
         var sketch = new MeshSketch { Paint = new Color("8a6f4c") };

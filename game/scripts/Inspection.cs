@@ -14,6 +14,8 @@ namespace Bounding.Game;
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
+/// Gesture looks for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
+/// "--poses=reload" shows six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
 /// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
@@ -198,6 +200,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "reload" => BodyPose.Reloading(BodyPose.KneelingAim, 0.05f + share * 0.8f, false),
                 "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
                 "drag" => i % 2 == 0 ? BodyPose.Dragging(share) : BodyPose.Dragged(share),
+                "build" => BodyPose.Hammering(share * 0.75f, isKneeling: i > 3),
+                "door" => BodyPose.AtDoor(isKneeling: i % 2 == 1),
                 "clear" => BodyPose.Clearing(share, share * 2 - 1),
                 "stack" => BodyPose.Stacking(0.05f + share * 0.8f),
                 "dig" => BodyPose.Digging(share * 0.85f),
@@ -330,6 +334,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "throwing" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.ThrowSmoke },
             "dragging" => soldier => soldier is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue } && soldier.Activity != Activity.Idle,
             "treating" => soldier => soldier is { Stance: Stance.Kneeling, Activity: Activity.Idle, Details.Action: ActionKind.Rescue },
+            "gesture" => soldier => soldier.Player != session.Player && soldier.Gesture is not (Gesture.None or Gesture.Resting),
+            "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
+            "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
+                && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)
+                && session.Current.Operation is { } operation && operation.Structures.Any(structure => structure.Player == session.Player && structure.Built is > 0.15f and < 1),
             "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
