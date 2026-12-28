@@ -58,7 +58,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Eingabe | Wirkung |
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
-| Rechtsklick | Gehen, so wie es für den Trupp eingestellt ist |
+| Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
 | Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
@@ -226,6 +227,8 @@ Hilfe braucht.
 - `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
   Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
+- `src/Sim/TargetOrders.cs`: was ein Rechtsklick auf etwas bedeutet und welche Befehle daraus werden. `Pursuit.cs` lässt einen Trupp
+  dem angegriffenen Gegner folgen. Was unter der Maus liegt, findet `game/scripts/TargetPicker.cs`, den Text daneben zeigt `TargetHint.cs`.
 - `src/Sim/Missions.cs`: Aufträge auf der Karte, eine Ebene über dem Trupp. `LineMission.cs` hält eine Linie, `AreaMission.cs` sichert einen
   Bereich oder nimmt ein Ziel, `AttackPlan.cs` führt den Angriff in Schritten. Ein Auftrag führt Trupps nur mit Befehlen, die auch der
   Spieler geben kann, und weiß nur, was ihre Führer wissen. Er kommt über `SetMissionCommand` mit einer Nummer, die der Absender wählt.

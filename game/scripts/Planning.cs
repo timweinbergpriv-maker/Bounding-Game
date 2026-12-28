@@ -25,6 +25,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     public static string NameOf(Command command) => command switch
     {
         MoveCommand move => NameOf(move.Order.Approach),
+        AttackCommand => TargetHint.NameOf(new OrderTarget(TargetKind.Enemy, default), 0),
         ActCommand act => OrderCard.NameOf(act.Deed),
         FortifyCommand build => OrderCard.NameOf(build.Kind),
         SetMissionCommand set => MissionPlans.NameOf(set.Kind),
