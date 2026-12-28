@@ -46,20 +46,21 @@ public partial class MatchScreen(Action close) : Control
 
         // Below the drawing, because they change what it shows.
         _actions.AddThemeConstantOverride("separation", 34);
-        _actions.AddChild(new ChoiceEntry("Andere Karte", 20, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true));
-        _actions.AddChild(new ChoiceEntry("Alles auslosen", 20, DrawLots, isAction: true));
+        _actions.AddChild(new ChoiceEntry("Andere Karte", 20, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true)
+            .Explain("Erzeugt mit denselben Einstellungen eine neue Karte."));
+        _actions.AddChild(new ChoiceEntry("Alles auslosen", 20, DrawLots, isAction: true).Explain("Wählt alles außer der Größe zufällig aus."));
         AddChild(_actions);
         _actions.GrowHorizontal = GrowDirection.Begin;
         _actions.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, margin: 60);
         _actions.OffsetLeft -= 20;
         _actions.OffsetRight -= 20;
 
-        var back = new ChoiceEntry("Zurück", 20, close);
+        var back = new ChoiceEntry("Zurück", 20, close).Explain("Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
         AddChild(back);
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start);
+        var start = new MenuEntry("Gefecht beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain("Startet das Gefecht auf der gezeigten Karte.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;
@@ -102,11 +103,11 @@ public partial class MatchScreen(Action close) : Control
         _number.AddThemeFontSizeOverride("font_size", 18);
         _number.TextSubmitted += _ => _number.ReleaseFocus();
         _number.FocusExited += TakeNumber;
-        _rows.Add("Kartennummer", _number, RowHeight, LowestRow);
+        _rows.Add("Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number, RowHeight, LowestRow);
     }
 
     private void AddChoice(Setting setting) =>
-        _rows.Add(setting.Label, new ChoiceRow(setting, 18, choice => Change(setting, choice)), RowHeight, LowestRow);
+        _rows.Add(setting.Label, setting.Help, new ChoiceRow(setting, 18, choice => Change(setting, choice)), RowHeight, LowestRow);
 
     private static string Number(uint number) => number.ToString(CultureInfo.InvariantCulture);
 

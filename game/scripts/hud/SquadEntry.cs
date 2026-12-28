@@ -20,7 +20,7 @@ public partial class SquadEntry : Control
     public SquadEntry(SquadType type, string callSign, Action<bool> pick)
     {
         (_type, _pick) = (type, pick);
-        CustomMinimumSize = new Vector2(300, 30);
+        CustomMinimumSize = new Vector2(450, 30);
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddChild(_key);
         AddChild(_callSign);
@@ -33,12 +33,15 @@ public partial class SquadEntry : Control
         _state.Position = new Vector2(222, 7);
     }
 
-    public void Show(string? key, int men, string? trouble, string? drill, bool selected)
+    /// <param name="shortcut">The key that selects the squad, if there is one.</param>
+    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected)
     {
-        _key.Text = key ?? "";
+        _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
+        TooltipText = (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
+            + Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut);
         _name.Text = men == 0 ? ArmyView.TypeName(_type) : $"{ArmyView.TypeName(_type)} {men}";
         _callSign.LabelSettings.Font = _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
-        _state.Text = trouble ?? drill ?? "";
+        _state.Text = trouble ?? TacticsView.DrillName(drill) ?? "";
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : 1);
         if (selected == _selected) return;

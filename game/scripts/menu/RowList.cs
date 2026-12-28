@@ -34,11 +34,12 @@ public partial class RowList : ScrollContainer
         Resized += Arrange;
     }
 
+    /// <param name="help">Shown when the mouse rests on the row.</param>
     /// <param name="height">Height with enough room.</param>
     /// <param name="lowest">Height the row may shrink to before the list scrolls.</param>
-    public void Add(string label, Control content, float height, float lowest)
+    public void Add(string label, string help, Control content, float height, float lowest)
     {
-        var row = new HBoxContainer();
+        var row = new HBoxContainer().Explain(help);
         var name = MenuStyle.Text(label, TextSize, MenuStyle.Ink);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(name);

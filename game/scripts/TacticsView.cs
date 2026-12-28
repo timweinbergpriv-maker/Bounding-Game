@@ -30,12 +30,24 @@ public partial class TacticsView(IGameSession session) : Node3D
     /// <summary>What a squad does as a whole, in a word for its sign. Nothing while it simply follows its order.</summary>
     public static string? DrillName(Drill drill) => drill switch
     {
-        Drill.Bounding => "Sprungweise",
-        Drill.Support => "Feuerschutz",
-        Drill.Flank => "Umgeht",
-        Drill.Assault => "Sturm",
-        Drill.BreakAway => "Löst sich",
-        Drill.Regroup => "Sammelt",
+        Drill.Bounding => "Rückt sprungweise vor",
+        Drill.Support => "Gibt Feuerschutz",
+        Drill.Flank => "Umgeht den Gegner",
+        Drill.Assault => "Stürmt",
+        Drill.BreakAway => "Zieht sich zurück",
+        Drill.Regroup => "Sammelt sich",
+        _ => null,
+    };
+
+    /// <summary>What such a doing looks like on the ground, for the player who has not read a field manual.</summary>
+    public static string? DrillHelp(Drill drill) => drill switch
+    {
+        Drill.Bounding => "Einige Soldaten rennen ein Stück vor, die anderen geben ihnen Feuerschutz. Dann wird gewechselt.",
+        Drill.Support => "Der Trupp schießt auf den Gegner, damit ein anderer sich bewegen kann.",
+        Drill.Flank => "Ein Teil hält den Gegner beschäftigt, der andere greift ihn von der Seite an.",
+        Drill.Assault => "Der Trupp nimmt die Stellung des Gegners ein.",
+        Drill.BreakAway => "Der Trupp geht vom Gegner weg. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.",
+        Drill.Regroup => "Der Trupp ordnet sich nach dem Kampf und verteilt die Munition neu.",
         _ => null,
     };
 
@@ -97,7 +109,8 @@ public partial class TacticsView(IGameSession session) : Node3D
     }
 
     /// <summary>The way a squad takes round the enemy, as a dashed line on the ground.</summary>
-    private void ShowRoutes() => _routes.Show(session.Current.Squads.Select(squad => squad.Route));
+    private void ShowRoutes() =>
+        _routes.Show(session.Current.Squads.Where(squad => squad.Drill == Drill.Flank).Select(squad => squad.Plan?.Way ?? []));
 
     private void ShowCalls(float seconds)
     {

@@ -21,6 +21,7 @@ public partial class VolumeRow : Control
         (_color, _faint) = isSmall ? (MenuStyle.Light, MenuStyle.FaintLight) : (MenuStyle.Ink, MenuStyle.FaintInk);
         CustomMinimumSize = new Vector2(Steps * _step + NumberWidth, 2 * _textSize);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        this.Explain(setting.Help);
         FocusMode = isSmall ? FocusModeEnum.None : FocusModeEnum.All;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         FocusEntered += QueueRedraw;
