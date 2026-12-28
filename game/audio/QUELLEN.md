@@ -72,6 +72,13 @@ enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
 dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
 
+### Tutorial
+
+Die Texte in `guide/` spricht ebenfalls Holden, erzeugt am 28.12.2026 mit Eleven v4 über Higgsfield. Es gelten dieselben
+Bedingungen. `tools/audio/build_tutorial.py` schneidet sie aus den Originalen in `tools/audio/tutorial/de/`, der
+gesprochene Wortlaut steht daneben in `texte.json`. Angabe für die Stimme vor jedem Text: `[calm] [German accent]`.
+Tasten werden nicht genannt, weil man sie ändern kann.
+
 ### Funk
 
 `tools/audio/build_radio.py` schneidet die Sätze aus den Originalen in `tools/audio/funk/` und gibt ihnen den Klang eines
