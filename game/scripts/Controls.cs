@@ -60,6 +60,7 @@ public static class Controls
         "Klicke auf die Mitte eines Bereichs. Die freien Trupps in der Nähe gehen hinein und sichern ihn nach allen Seiten.", Key.B);
     public static readonly Shortcut MissionAttack = new("mission_attack", "Auftrag: Ziel angreifen",
         "Klicke auf ein Ziel. Die freien Trupps in der Nähe greifen es an: ein Teil gibt Feuerschutz, die anderen gehen vor.", Key.G);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
 
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
@@ -86,6 +87,7 @@ public static class Controls
     [
         ("Gefecht", [Pause, Stop, NextFormation, ShowPlans, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
+        ("Operation", [TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),

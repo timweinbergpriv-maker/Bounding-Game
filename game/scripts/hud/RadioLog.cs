@@ -18,7 +18,7 @@ public partial class RadioLog : VBoxContainer
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
-    private readonly IReadOnlyDictionary<int, string> _names;
+    private readonly SquadNames _names;
     private readonly Queue<(RadioLine Line, int Tick)> _lines = [];
     private readonly VBoxContainer _list = new();
     private readonly DashRow _volume;
@@ -28,7 +28,7 @@ public partial class RadioLog : VBoxContainer
     public RadioLog(IGameSession session, Action<int> pick)
     {
         (_session, _pick) = (session, pick);
-        _names = CallSigns.Of(session.Current, session.Player);
+        _names = new SquadNames(session);
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 4);
 

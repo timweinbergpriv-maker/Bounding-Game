@@ -15,6 +15,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
 
     private readonly Dictionary<int, int[]> _groups = [];
     private readonly PlaceMarks _preview = new(session.Map);
+    private int _knownSquads = session.Current.Squads.Length;
     private Vector2? _selectFrom;
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
@@ -53,6 +54,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
 
     public override void _Process(double delta)
     {
+        GiveKeys();
         _target.Visible = hud.OrderCard.IsOpen;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;
@@ -188,6 +190,19 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
             if (!Controls.Squads[i].IsPressed(key)) continue;
             if (key.CtrlPressed) _groups[i + 1] = [.. army.Selected];
             else if (_groups.TryGetValue(i + 1, out var group)) Select(group);
+        }
+    }
+
+    /// <summary>A squad that joins during the match gets the lowest number key that selects nothing yet.</summary>
+    private void GiveKeys()
+    {
+        if (session.Current.Squads.Length == _knownSquads) return;
+        _knownSquads = session.Current.Squads.Length;
+        foreach (var squad in session.Current.Squads)
+        {
+            if (squad.Player != session.Player || _groups.Values.Any(group => group.Contains(squad.Id))) continue;
+            var free = Enumerable.Range(1, Controls.Squads.Count).FirstOrDefault(key => !_groups.ContainsKey(key));
+            if (free > 0) _groups[free] = [squad.Id];
         }
     }
 
