@@ -36,6 +36,19 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     /// <summary>A jammer has to cover the squads in front, so it keeps close to them.</summary>
     private const float JammerMetres = 12;
 
+    /// <summary>With this many fighting squads it can afford a vehicle, with so many more a second one.</summary>
+    private const int FightersForVehicle = 3;
+    private const int FightersForSecond = 4;
+
+    /// <summary>After it has sent for a vehicle it spends its supply on other things for so long.</summary>
+    private const int TicksBetweenVehicles = 300 * Simulation.TicksPerSecond;
+
+    /// <summary>How far a vehicle stays behind the place that the squads on foot go for.</summary>
+    private const float VehicleMetres = 25;
+
+    /// <summary>Damaged like this it goes home and stays there until it is mended.</summary>
+    private const float NeedsRepair = 0.35f;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly Dictionary<int, Vector2> _goals = [];
@@ -43,6 +56,8 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
+    private bool _hasMetVehicles;
+    private int _nextVehicle;
 
     /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
     private int _taste = -1;
@@ -73,6 +88,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             .Select(squad => new Unit(squad.Id, squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
 
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
+        _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
         var commands = new List<Command>();
         Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
@@ -102,10 +118,12 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             (null, fighters < 2 ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
+            (null, _hasMetVehicles && Stands(StructureKind.Armoury) && Count(SquadType.AntiTank) == 0 ? SquadType.AntiTank : null),
             (null, fighters < 3 ? Fighter() : null),
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
+            (null, Vehicle()),
             (null, Fighter()),
         ];
         foreach (var (kind, type) in wishes)
@@ -131,7 +149,18 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             if (from.Count == 0) continue;
             if (state.Supply < values.Cost) return;
             commands.Add(new RecruitCommand(from[0].Id, wanted));
+            if (wanted.Part() == SquadPart.Armour) _nextVehicle = snapshot.Tick + TicksBetweenVehicles;
             return;
+        }
+
+        // Vehicles are dear and need men on foot around them, so a machine gun and a drone team come before them. Which kind comes first differs from match to match.
+        SquadType? Vehicle()
+        {
+            var vehicles = Count(SquadType.Carrier) + Count(SquadType.Tank);
+            if (Count(SquadType.MachineGun) == 0 || Count(SquadType.Drone) == 0 || snapshot.Tick < _nextVehicle || fighters < FightersForVehicle + vehicles * FightersForSecond) return null;
+            // In every other match a mortar, a launcher or marksmen come before the first one.
+            if (_taste % 2 == 1 && Count(SquadType.Mortar) + Count(SquadType.AntiTank) + Count(SquadType.Marksman) == 0) return null;
+            return (_taste / 2 + vehicles) % 2 == 0 ? SquadType.Carrier : SquadType.Tank;
         }
 
         // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.
@@ -201,10 +230,22 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             }
         }
 
+        var foremost = targets.Count > 0 ? targets[0].Place : (Vector2?)null;
+
         // The rest attacks, or waits at the own site that lies nearest to the enemy.
         var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
             .MinBy(place => Vector2.Distance(place, enemyHome));
         foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
+
+        // Vehicles go where the squads on foot do, a little behind them. Damaged ones have themselves mended first.
+        foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Armour && !empty.Contains(unit)))
+        {
+            var damage = snapshot.Vehicles.Where(vehicle => vehicle.SquadId == crew.Id).Select(vehicle => vehicle.Damage).FirstOrDefault();
+            var isAtHome = Vector2.Distance(crew.Centre, home) < Rules.RefillRange;
+            var goal = damage > (isAtHome ? 0 : NeedsRepair) ? home : _attacks ? enemyHome : foremost ?? front;
+            var place = goal == home || Vector2.Distance(goal, home) <= VehicleMetres ? home : goal + Vector2.Normalize(home - goal) * VehicleMetres;
+            Send(snapshot, crew, new Order(Place(crew, place)), commands);
+        }
 
         // Crews with equipment work from behind the foremost place, on the side of the own base.
         foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear && !empty.Contains(unit)))

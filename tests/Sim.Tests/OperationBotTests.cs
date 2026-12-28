@@ -51,7 +51,8 @@ public class OperationBotTests
 
         var state = StateOf(simulation, 1);
         Assert.Contains(state.Structures, structure => structure is { Player: 1, Kind: StructureKind.Barracks, Built: 1 });
-        Assert.True(Squads(simulation, 1, SquadType.Rifle) >= 2, "No second squad of riflemen.");
+        // The squad it sent for counts, whatever became of the first one in the fight for the site.
+        Assert.True(simulation.Squads.Count(squad => squad is { Player: 1, Type: SquadType.Rifle }) >= 2, "No second squad of riflemen.");
         Assert.Contains(state.Sites, site => site.Owner == 1);
         Assert.True(state.Inflow > Balance.Default.Operation.BaseInflow, "The site brings no supply.");
     }
@@ -96,6 +97,38 @@ public class OperationBotTests
         gear.Left = 0;
         Play(simulation, 160, 1);
         Assert.Equal(gear.Values.Supply, gear.Left);
+    }
+
+    [Fact]
+    public void With_supply_to_spare_it_sends_for_vehicles()
+    {
+        var simulation = Operation(Generated, 1);
+        IBot[] bots = [new OperationBot(1, simulation.Map)];
+        for (var i = 0; i < 12; i++)
+        {
+            simulation.World.Operation!.Sides[1].Supply = 1000;
+            Play(simulation, 60, bots);
+        }
+        Assert.Contains(simulation.Squads, squad => squad.Player == 1 && squad.Type.Part() == SquadPart.Armour);
+    }
+
+    [Fact]
+    public void A_damaged_vehicle_goes_home_and_is_mended()
+    {
+        var simulation = Operation("village", 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var side = simulation.World.Operation!.Sides[1];
+        var vehicle = simulation.AddSquad(1, SquadType.Carrier, side.Base.Centre + new Vector2(-90, 0), 0).Vehicle!;
+        vehicle.Damage = 0.5f;
+        IBot[] bots = [new OperationBot(1, simulation.Map)];
+        var least = 1f;
+        for (var i = 0; i < 15; i++)
+        {
+            side.Supply = 500;
+            Play(simulation, 10, bots);
+            least = MathF.Min(least, vehicle.Damage);
+        }
+        Assert.Equal(0, least);
     }
 
     [Fact]

@@ -11,12 +11,14 @@ namespace Bounding.Game;
 public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
 {
     private const float MostSteering = 0.5f;
+    private const float RampRange = 9;
 
     /// <summary>Metres between the axles that steer and those that do not.</summary>
     private const float Wheelbase = 3.4f;
 
-    private sealed class Shown(VehicleModel model, VehicleSound? sound, MeshInstance3D ring)
+    private sealed class Shown(VehicleType type, VehicleModel model, VehicleSound? sound, MeshInstance3D ring)
     {
+        public VehicleType Type { get; } = type;
         public VehicleModel Model { get; } = model;
         public VehicleSound? Sound { get; } = sound;
         public MeshInstance3D Ring { get; } = ring;
@@ -31,14 +33,16 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     /// <summary>What to say about the vehicle of a squad in its line of the list, or null when it has none.</summary>
     public static string? StateOf(Snapshot snapshot, int squad) => Of(snapshot, squad) is { Damage: > 0 } vehicle ? $"Beschädigt, {Percent(vehicle)} %" : null;
 
-    /// <summary>The vehicle and its crew in one line, or null when the squad is on foot.</summary>
+    /// <summary>The vehicle and its crew in one line, or null when the squad is on foot. Passengers only hear that they ride along.</summary>
     public static string? Describe(Snapshot snapshot, IReadOnlyList<SoldierState> crew)
     {
-        if (crew.Count == 0 || Of(snapshot, crew[0].SquadId) is not { } vehicle) return null;
+        if (crew.Count == 0) return null;
+        if (Of(snapshot, crew[0].SquadId) is not { } vehicle) return crew.All(man => man.IsAboard) ? "Fährt im Transportpanzer mit." : null;
         var doing = MathF.Abs(vehicle.Speed) > 0.3f ? "Fährt" : "Steht";
         var state = vehicle.Damage > 0 ? $"zu {Percent(vehicle)} % beschädigt" : "unbeschädigt";
-        var rounds = crew[0].Details is { } gunner ? $" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve." : "";
-        return $"{ArmyView.TypeName(SquadType.Carrier)}, {crew.Count} Mann an Bord. {doing}, {state}.{rounds}";
+        var riders = vehicle.Aboard > 0 ? $", {vehicle.Aboard} fahren mit" : "";
+        var rounds = crew[0].Details is { } gunner ? $" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{(crew[0].Gear == GearType.Cannon ? $", {gunner.GearLeft} Panzergranaten" : "")}." : "";
+        return $"{ArmyView.TypeName(vehicle.Type == VehicleType.Tank ? SquadType.Tank : SquadType.Carrier)}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}";
     }
 
     private static int Percent(in VehicleState vehicle) => Mathf.Max(1, Mathf.RoundToInt(vehicle.Damage * 100));
@@ -57,6 +61,10 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     /// <summary>The muzzle of the gun that the man fires who commands the vehicle, or null when he is in none.</summary>
     public Vector3? MuzzleOf(int soldier) => ManOf(soldier)?.Model.Muzzle.GlobalPosition;
 
+    /// <summary>The carrier somebody at this place gets into or out of, or null.</summary>
+    public VehicleModel? CarrierNear(Vector3 place) => _vehicles.Values.Select(shown => shown.Model)
+        .Where(model => model is { IsWreck: false, HasRamp: true } && model.Position.DistanceTo(place) < RampRange).MinBy(model => model.Position.DistanceTo(place));
+
     private Shown? ManOf(int soldier)
     {
         foreach (var man in session.Current.Soldiers)
@@ -70,7 +78,11 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     private void NoticeShots(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
-            if (simEvent is ShotEvent shot) ManOf(shot.SoldierId)?.Model.Fire();
+        {
+            // The machine gun of a tank sits beside the cannon and does not shake it.
+            if (simEvent is ShotEvent shot && ManOf(shot.SoldierId) is { Type: VehicleType.Carrier } carrier) carrier.Model.Fire();
+            if (simEvent is CannonEvent shell) ManOf(shell.SoldierId)?.Model.Fire();
+        }
     }
 
     public override void _Process(double delta)
@@ -91,6 +103,8 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
             if (delta > 0 && shown.Sound is { } sound) sound.TurretSpeed = Mathf.Abs(Mathf.AngleDifference(shown.Aim, aim)) / (float)delta;
             shown.Aim = aim;
             shown.Model.Damage = vehicle.Damage;
+            shown.Model.IsOpen = vehicle.IsOpen;
+            shown.Model.Seated = vehicle.Aboard;
             shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
             if (!vehicle.IsWreck || shown.Model.IsWreck) continue;
             // One that only now comes into view has burnt out long ago.
@@ -124,12 +138,13 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         };
         model.AddChild(ring);
         model.Position = session.Map.ToWorld(vehicle.Position);
-        return new Shown(model, sound, ring) { Facing = facing, Aim = facing - vehicle.TurretFacing };
+        return new Shown(vehicle.Type, model, sound, ring) { Facing = facing, Aim = facing - vehicle.TurretFacing };
     }
 
     private static VehicleKind KindOf(VehicleType type) => type switch
     {
         VehicleType.Carrier => VehicleKind.Carrier,
+        VehicleType.Tank => VehicleKind.Tank,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No model for this vehicle."),
     };
 

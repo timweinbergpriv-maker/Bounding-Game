@@ -138,10 +138,21 @@ public sealed class Soldier
     /// Ducks from a firing position. Whoever fired over a sill or a low wall goes down behind it
     /// altogether; whoever had to stand up for it kneels.
     /// </summary>
-    internal void LowerTo(float eyeHeight)
+    internal void LowerTo(float eyeHeight, bool isIndoors = false)
     {
-        Stance = eyeHeight < Balance.Default.Postures.StanceEyeHeights[Stance.Standing] ? Stance.Prone : Stance.Kneeling;
-        RaisedTo = null;
+        if (eyeHeight >= Balance.Default.Postures.StanceEyeHeights[Stance.Standing]) (Stance, RaisedTo) = (Stance.Kneeling, null);
+        else if (isIndoors) Crouch();
+        else (Stance, RaisedTo) = (Stance.Prone, null);
+    }
+
+    /// <summary>
+    /// Squats so low that nothing of him shows above a window sill. In a house that is as safe
+    /// as lying flat, and he is up again at once.
+    /// </summary>
+    internal void Crouch()
+    {
+        Stance = Stance.Kneeling;
+        RaisedTo = Balance.Default.Postures.CrouchEyeHeight;
     }
 
     internal Vector3 Above(float height) =>
@@ -283,6 +294,9 @@ public sealed class Squad
     /// <summary>What the squad is the crew of, as long as that can drive.</summary>
     public Vehicle? Vehicle { get; internal set; }
 
+    /// <summary>The vehicle it rides in or is about to get into, as a passenger.</summary>
+    public Vehicle? Ride { get; internal set; }
+
     /// <summary>The first man who can still lead, or null when all are out of action.</summary>
     public Soldier? Leader => _leader;
 
@@ -371,6 +385,11 @@ public sealed class Squad
 
     internal void Follow(Order order, Vector2 centre, float facing)
     {
+        if (Ride is not null)
+        {
+            _world.Vehicles.LetOut(this, order, centre, facing);
+            return;
+        }
         Order = order;
         Formation = order.Formation ?? Conduct.Formation;
         Start = Centre;
@@ -388,6 +407,7 @@ public sealed class Squad
 
     internal void Halt()
     {
+        if (Ride is not null && !_world.Vehicles.StopBoarding(this)) return;
         HasDestination = false;
         Way = null;
         Tactics.Reset();
@@ -509,6 +529,7 @@ public sealed class Squad
     /// </summary>
     internal void Reman()
     {
+        const float PostReach = 0.6f;
         if (!HasDestination || _world.Map.HouseAt(OrderCentre) is not { } house) return;
         var posts = HousePosts(house, OrderCentre, OrderFacing);
         var men = Fit.Where(man => man != _leader && man.Condition.Pressure < Pressure.Paralysed).ToList();
@@ -516,13 +537,35 @@ public sealed class Squad
         {
             if (Holder(i) is not null) continue;
             // From the back of the list, and whoever has no place at all goes first.
-            var spare = men.FirstOrDefault(man => !posts.Any(post => post.Place == man.OrderedPlace));
+            var spare = men.FirstOrDefault(man => !posts.Any(post => Holds(man, post.Place)));
             for (var j = posts.Count - 1; j > i && spare is null; j--) spare = Holder(j);
             if (spare is null) return;
             spare.Receive(posts[i].Place, posts[i].Facing);
         }
 
-        Soldier? Holder(int post) => men.FirstOrDefault(man => man.OrderedPlace == posts[post].Place);
+        Soldier? Holder(int post) => men.FirstOrDefault(man => Holds(man, posts[post].Place));
+
+        // A place belongs to the man who is on his way there, and to the one who has arrived:
+        // on arrival his order is done, so only where he stands tells that the place is his.
+        bool Holds(Soldier man, Vector2 place) =>
+            man.OrderedPlace is { } ordered ? ordered == place : Vector2.Distance(man.Position, place) < PostReach;
+    }
+
+    /// <summary>
+    /// Ordered into a house, nobody stays outside for good: whoever has no place any more and
+    /// can walk gets one inside again.
+    /// </summary>
+    internal void CallIn()
+    {
+        if (!HasDestination || _world.Map.HouseAt(OrderCentre) is not { } house) return;
+        var inside = new Vector2(house.X + 1.5f, house.Z + 1.5f);
+        var room = Vector2.Clamp(OrderCentre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3));
+        foreach (var man in Fit)
+        {
+            if (man.OrderedPlace is not null || _world.Map.HouseAt(man.Position) == house) continue;
+            if (man.Condition.Spirit == Spirit.Broken || man.Condition.Pressure >= Pressure.Pinned || man.Duty is not null) continue;
+            man.Receive(room, OrderFacing);
+        }
     }
 
     internal void NoteWay(List<Vector2> way) => Way ??= way;

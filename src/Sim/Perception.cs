@@ -15,7 +15,7 @@ internal sealed class Perception(World world)
     private const float FarAway = 80;
     private const int FarGlances = 4;
     private const float SecondsBetweenCalls = 5;
-    private const float FaintestSight = 0.05f;
+    internal const float FaintestSight = 0.05f;
     private const float SecondsBetweenShouts = 6;
     private const float SecondsBetweenReports = 45;
     private const float SecondsBetweenDirections = 15;

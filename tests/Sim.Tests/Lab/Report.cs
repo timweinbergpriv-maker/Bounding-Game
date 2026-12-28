@@ -26,6 +26,9 @@ public class Report(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("BOUNDING_LAB") is null) return;
         var text = new StringBuilder();
         var reasons = new StringBuilder();
+        var looks = new StringBuilder();
+        looks.AppendLine("Wie es aussieht, Seite 0. Blickwechsel und Kehrtwenden je Mann und Minute.");
+        looks.AppendLine($"{"Gefecht",-28}{"Blickwechsel",12}{"liegt im Haus",14}{"Kehrtwenden",12}{"weit ab",12}   abseits bei (Sekunden je Gefecht)");
         text.AppendLine("Mittel über " + runs + " Gefechte je Zeile, Seite 0. s = Sekunden, m = Meter.");
         text.AppendLine($"{"Gefecht",-28}{"merkt s",8}{"auf m",7}{"erwidert s",11}{"nah: Schuss s",14}{"ahnungslos",11}{"untätig",8}{"sieht,hält",11}{"sieht,geht",11}{"ungedeckt",10}{"Ausfälle",9}{"Gegner",7}{"ms/Schritt",11}");
         foreach (var (name, create) in scenarios)
@@ -54,12 +57,22 @@ public class Report(ITestOutputHelper output)
             text.Append(Share(logs, l => l.Down(1), l => l.Men(1), 7));
             text.AppendLine(time.Average().ToString("0.000", CultureInfo.InvariantCulture).PadLeft(11));
 
+            looks.Append($"{name,-28}");
+            looks.Append((60 * logs.Sum(l => l.Glances[0]) / MathF.Max(1, logs.Sum(l => l.AtRest[0]))).ToString("0.0", CultureInfo.InvariantCulture).PadLeft(12));
+            looks.Append(Share(logs, l => l.ProneIndoors[0], l => l.Indoors[0], 14));
+            looks.Append((60 * logs.Sum(l => l.Reversals[0]) / MathF.Max(1, logs.Sum(l => l.Moving[0]))).ToString("0.0", CultureInfo.InvariantCulture).PadLeft(12));
+            looks.Append(Share(logs, l => l.Astray[0], l => l.Ordered[0], 12));
+            var drills = logs.SelectMany(l => l.AstrayDrills).GroupBy(p => p.Key, p => p.Value)
+                .Select(g => (Drill: g.Key, Seconds: g.Sum())).OrderByDescending(d => d.Seconds).Take(4);
+            looks.AppendLine("   " + string.Join("; ", drills.Select(d => $"{d.Drill} {d.Seconds / runs:0} s")));
+
             var idle = logs.SelectMany(l => l.IdleReasons).GroupBy(p => p.Key, p => p.Value)
                 .Select(g => (Reason: g.Key, Share: 100 * g.Sum() / logs.Sum(l => l.InCombat[0])))
                 .Where(r => r.Share >= 1).OrderByDescending(r => r.Share);
             reasons.AppendLine($"{name}: " + string.Join(", ", idle.Select(r => $"{r.Reason} {r.Share:0} %")));
         }
         output.WriteLine(text.ToString());
+        output.WriteLine(looks.ToString());
         output.WriteLine("Warum untätig (Anteil an der Gefechtszeit):");
         output.WriteLine(reasons.ToString());
     }

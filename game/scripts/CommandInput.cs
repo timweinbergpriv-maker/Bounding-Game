@@ -84,7 +84,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
-        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], ConductsOfSelected(), army.HasHeavyWeapon, planning.Send);
+        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], ConductsOfSelected(), army.HasHeavyWeapon, army.CanDismount, planning.Send);
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -290,7 +290,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         else if (army.Selected.Count > 0) OpenCard();
     }
 
-    private void OpenCard() => hud.OrderCard.OpenAbove(hud.CardCorner, [.. army.Selected], ConductsOfSelected(), planning.Send);
+    private void OpenCard() => hud.OrderCard.OpenAbove(hud.CardCorner, [.. army.Selected], ConductsOfSelected(), army.CanDismount, planning.Send);
 
     /// <summary>The card without a target always shows the squads that are selected now.</summary>
     private void ShowSelectionOnCard()

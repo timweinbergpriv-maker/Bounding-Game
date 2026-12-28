@@ -615,6 +615,8 @@ internal sealed class Operation
     private void Contest(Locality site)
     {
         Span<int> men = stackalloc int[2];
+        // From inside a vehicle one can keep a place from the enemy, but not take it.
+        Span<int> onFoot = stackalloc int[2];
         site.IsWatched[0] = site.IsWatched[1] = false;
         foreach (var soldier in _world.Soldiers)
         {
@@ -622,13 +624,15 @@ internal sealed class Operation
             var distance = Vector2.Distance(soldier.Position, site.Position);
             if (distance > Rules.KnowRange) continue;
             site.IsWatched[soldier.Squad.Player] = true;
-            if (distance <= site.Radius) men[soldier.Squad.Player]++;
+            if (distance > site.Radius) continue;
+            men[soldier.Squad.Player]++;
+            if (soldier.Vehicle is null || site.Owner == soldier.Squad.Player) onFoot[soldier.Squad.Player]++;
         }
         for (var player = 0; player < 2; player++)
             if (site.IsWatched[player]) site.KnownOwner[player] = site.Owner;
 
         if (men[0] > 0 && men[1] > 0) return;
-        var present = men[0] > 0 ? 0 : men[1] > 0 ? 1 : -1;
+        var present = onFoot[0] > 0 ? 0 : onFoot[1] > 0 ? 1 : -1;
         if (present < 0 || present == site.Owner)
         {
             // Left alone, or with its owner back, a half taken site settles down again.
@@ -983,7 +987,7 @@ internal sealed class Operation
             {
                 if (!soldier.Condition.IsConscious || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
                 if (soldier.Squad.Player == side.Player) defenders++;
-                else attackers++;
+                else if (soldier.Vehicle is null) attackers++;
             }
             if (attackers > 0 && defenders == 0)
             {

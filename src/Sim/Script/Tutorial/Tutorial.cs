@@ -33,6 +33,7 @@ public static class Tutorial
         MissionLesson.Create(),
         PositionsLesson.Create(),
         HeavyLesson.Create(),
+        ArmourLesson.Create(),
         DroneLesson.Create(),
         OperationLesson.Create(),
         PracticeBattle.Create(),

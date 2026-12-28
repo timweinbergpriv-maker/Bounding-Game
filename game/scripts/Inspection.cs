@@ -16,7 +16,7 @@ namespace Bounding.Game;
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
 /// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station, launcher at an own man with rockets, mortar and marksman likewise.
 /// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
-/// "--vehicles=Tank" shows one kind of vehicle from several sides and as a wreck, with "--drive" on the move, "--poses=reload" six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
+/// "--vehicles=Tank" shows one kind of vehicle from several sides and as a wreck, with "--drive" on the move, with "--board" men get in and out, "--poses=reload" six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
 /// "--burst" shows a hand grenade going off at four moments side by side, "--rockets" a rocket on its way; "--open" takes the top off every house.
@@ -34,6 +34,7 @@ namespace Bounding.Game;
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
 /// "--again=3" gives the order again after so many seconds, over and over.
+/// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--alone" leaves the enemy without orders.
@@ -198,6 +199,56 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private int? _followed;
     private Command? _order;
     private double _sinceOrder;
+    private VehicleModel? _boarded;
+    private readonly List<(SoldierView Man, RampWalk? Walk)> _boarders = [];
+    private float _boardTime;
+
+    /// <summary>With "--board" five men get into a carrier, and a little later out of it again.</summary>
+    private void BoardVehicle(float seconds)
+    {
+        if (_boarded is not { } model) return;
+        const float inAt = 2, outAt = 10.5f, apart = 0.75f;
+        var before = _boardTime;
+        _boardTime += seconds;
+        model.IsOpen = _boardTime is (> 0.5f and < 7.5f) or > 8.8f;
+        for (var i = 0; i < _boarders.Count; i++)
+        {
+            var (man, walk) = _boarders[i];
+            bool Passes(float moment) => before < moment && _boardTime >= moment;
+            var waits = session.Map.ToWorld((model.Position + new Vector3(-6.4f - i * 0.9f, 0, i % 2 == 0 ? 0.5f : -0.5f)).ToSim());
+            // After getting out they spread to both sides.
+            var spread = Mathf.Clamp(_boardTime - outAt - i * apart - 1.1f, 0, 1.6f) * 3.2f;
+            var outside = session.Map.ToWorld((model.Position + new Vector3(-5.6f - spread * 0.6f, 0, (i % 2 == 0 ? 1 : -1) * spread * 0.8f)).ToSim());
+            if (Passes(inAt + i * apart)) walk = new RampWalk(model, goesIn: true, man.Position);
+            if (Passes(outAt + i * apart))
+            {
+                walk = new RampWalk(model, goesIn: false, outside);
+                model.Seated--;
+            }
+            var isOut = _boardTime > outAt + i * apart;
+            var place = isOut ? outside : waits;
+            var state = session.Current.Soldiers[0] with { Id = -1, Weapon = WeaponType.Rifle, Stance = Stance.Standing, Height = 1.75f, Activity = isOut && spread is > 0 and < 5 ? Activity.Running : Activity.Idle, Details = null, Gesture = Gesture.None };
+            var facing = isOut ? Mathf.Atan2(i % 2 == 0 ? 0.8f : -0.8f, -0.6f) : 0;
+            if (walk is not null)
+            {
+                if (walk.Step(seconds, outside))
+                {
+                    man.IsOnRamp = walk.IsOnRamp;
+                    (place, facing) = (walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X));
+                    state = state with { Height = 1.1f, Activity = walk.IsMoving ? Activity.Running : Activity.Idle };
+                }
+                else
+                {
+                    if (!isOut) model.Seated++;
+                    walk = null;
+                }
+            }
+            _boarders[i] = (man, walk);
+            man.Visible = walk is { IsHidden: false } || isOut && walk is null || _boardTime < inAt + i * apart;
+            if (man.Visible) man.Show(place, facing, state, 0, seconds, 0);
+        }
+    }
+
     private (VehicleModel Model, VehicleKind Kind, Vector3 Start)? _driven;
     private float _way, _heading, _driveTime;
 
@@ -239,6 +290,20 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         {
             _driven = (new VehicleModel(kind, isOwn: true), kind, focus);
             GetParent().AddChild(_driven.Value.Model);
+            return;
+        }
+        if (wishes.ContainsKey("--board"))
+        {
+            _boarded = new VehicleModel(kind, isOwn: true) { Seated = 3 };
+            GetParent().AddChild(_boarded);
+            // The camera looks at the ramp.
+            _boarded.Position = session.Map.ToWorld((focus with { X = focus.X + 4.5f }).ToSim());
+            for (var i = 0; i < 5; i++)
+            {
+                var boarder = new SoldierView(i, SquadType.Rifle, WeaponType.Rifle, GearType.None, WorldMaterials.Uniform(new Color("54553f")), new StandardMaterial3D(), new StandardMaterial3D());
+                GetParent().AddChild(boarder);
+                _boarders.Add((boarder, null));
+            }
             return;
         }
         for (var i = 0; i < 4; i++)
@@ -422,10 +487,15 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
     }
 
+    private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+
+    private bool _hasActedLater;
+
     public override void _Process(double delta)
     {
         MoveActors(delta);
         DriveVehicles((float)delta);
+        BoardVehicle((float)delta);
         if (_followed is { } id && session.Current.Soldiers.Where(man => man.Id == id).ToArray() is [var man])
         {
             var before = session.Previous.Soldiers.Where(other => other.Id == id).Append(man).First();
@@ -433,6 +503,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             camera.Show(session.Map.ToWorld(SimVector.Lerp(before.Position, man.Position, session.Blend)), numbers[0], numbers[1]);
         }
         _sinceOrder += delta;
+        if (!_hasActedLater && wishes.TryGetValue("--later", out var later) && later.Split(',') is [var pauseFirst, var next, var x, var z] && _sinceOrder >= Number(pauseFirst))
+        {
+            _hasActedLater = true;
+            session.Send(new ActCommand([.. army.Selected], Enum.Parse<Deed>(next), new SimVector(Number(x), Number(z))));
+        }
         if (_order is not null && wishes.TryGetValue("--again", out var pause) && _sinceOrder >= double.Parse(pause, CultureInfo.InvariantCulture))
         {
             session.Send(_order);

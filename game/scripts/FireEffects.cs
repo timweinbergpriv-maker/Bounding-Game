@@ -16,6 +16,8 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
     /// <summary>Every so many rounds one burns brightly. The others are only just to be seen.</summary>
     private const int TracerEvery = 4;
 
+    private const float ShortestFlight = 0.1f;
+
     private static readonly Color DustColor = new("b9a27c");
 
     private readonly List<Shot> _shots = [];
@@ -91,7 +93,10 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
             if (simEvent is not ShotEvent shot) continue;
             // Without a number the shooter is out of sight, so his flash is not shown either.
             var eye = new Vector3(shot.From.X, shot.From.Y, shot.From.Z);
-            _shots.Add(new Shot(army.MuzzleOf(shot.SoldierId) ?? eye, new(shot.To.X, shot.To.Y, shot.To.Z), shot.SoldierId >= 0, _fired++ % TracerEvery == 0));
+            Vector3 from = army.MuzzleOf(shot.SoldierId) ?? eye, to = new(shot.To.X, shot.To.Y, shot.To.Z);
+            // Stopped right at the muzzle, such as by the wreck he stands against, it flies nowhere.
+            if (from.DistanceTo(to) < ShortestFlight) continue;
+            _shots.Add(new Shot(from, to, shot.SoldierId >= 0, _fired++ % TracerEvery == 0));
         }
     }
 
