@@ -140,6 +140,9 @@ public partial class Main : Node3D
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        var missions = new MissionTool(session, views, _army, _hud, _planning);
+        _input.IsClickTaken = () => missions.IsBusy;
+        _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
         // Pictures and measurements are taken of the single player match. There the pause menu
@@ -164,14 +167,14 @@ public partial class Main : Node3D
             var marks = new OperationMarks(session, () => placement.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
-            _input.IsClickTaken = () => placement.IsActive;
+            _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
+            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,

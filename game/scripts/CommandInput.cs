@@ -50,6 +50,9 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     /// <summary>True while a click belongs to something else, such as the choice of a place for a building.</summary>
     public Func<bool> IsClickTaken { get; set; } = () => false;
 
+    /// <summary>The place of the mission whose sign is at a point of the screen. A right click there is not heard here.</summary>
+    public Func<Vector2, System.Numerics.Vector2?> MissionAt { get; set; } = _ => null;
+
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups => _groups;
 
@@ -184,6 +187,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         var mouse = GetViewport().GetMousePosition();
         if (_orderTarget is not null) return IsDrag(_orderFrom, mouse) && _orderThing is { Kind: TargetKind.Enemy or TargetKind.Wounded } ? null : _orderThing;
         if (GetViewport().GuiGetHoveredControl() is not null) return null;
+        if (MissionAt(mouse) is { } mission) return new OrderTarget(TargetKind.Mission, mission);
         return _picker.At(mouse) is { } thing && Meaning(thing).Length > 0 ? thing : null;
     }
 

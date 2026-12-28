@@ -18,6 +18,7 @@ internal sealed class World
         Grenades = new Grenades(this);
         Works = new Works(this);
         Exposure = new Exposure(map);
+        Missions = new Missions(this);
     }
 
     public GameMap Map { get; }
@@ -33,6 +34,7 @@ internal sealed class World
     public Works Works { get; }
     [field: NotSaved]
     public Exposure Exposure { get; }
+    public Missions Missions { get; }
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

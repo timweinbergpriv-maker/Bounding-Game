@@ -37,7 +37,7 @@ eine Stellung erst, wenn einer seiner Männer sie gesehen hat.
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in sieben kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in acht kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -75,6 +75,9 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
 | M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| L, B, G oder „Auftrag“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
+| Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
+| Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
@@ -86,6 +89,22 @@ bleibt, bekommt ihn erklärt.
 
 Für neue Tasten und Knöpfe im Code: Tasten stehen nur in `game/scripts/Controls.cs`, dann erscheinen sie von selbst in den
 Einstellungen. Knöpfe und Regler bekommen ihre Erklärung mit `.Explain(…)` aus `game/scripts/menu/Hints.cs`.
+
+### Aufträge
+
+Ein Auftrag gilt nicht einem einzelnen Trupp, sondern allen freien Trupps in der Nähe. Sie teilen sich selbst ein und melden
+unter dem Namen des Auftrags, wie es läuft.
+
+- **Linie halten:** Linie mit gedrückter Maustaste ziehen, oder Punkt für Punkt anklicken und mit Doppelklick, Rechtsklick oder
+  Eingabetaste beenden. Die Trupps verteilen sich entlang der Linie, MG-Trupps dorthin, wo sie am weitesten sehen, Sanitäter
+  dahinter. Die kurzen Striche zeigen, wohin die Front schaut. Fällt ein Trupp aus, rückt ein anderer nach.
+- **Bereich sichern:** auf die Mitte klicken, mit gedrückter Maustaste den Kreis aufziehen. Die Trupps sichern nach allen Seiten.
+  Sitzt ein Gegner im Bereich, wird er zuerst hinausgeworfen.
+- **Ziel angreifen:** auf das Ziel klicken. MG-Trupps geben Feuerschutz, die anderen gehen vor, wenn möglich gedeckt von der
+  Seite. Gestürmt wird erst mit klarer Übermacht. Danach sichern die Trupps das Ziel.
+
+Ein direkter Befehl (Gehen, Anhalten, Stürmen, Zurückziehen) nimmt einen Trupp aus seinem Auftrag heraus. Er kommt erst
+wieder dazu, wenn du ihn mit einem Rechtsklick auf die Raute zuteilst. Esc bricht das Zeichnen ab.
 
 ## Spielstände
 
@@ -196,10 +215,15 @@ Hilfe braucht.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.
 - `src/Sim/TargetOrders.cs`: was ein Rechtsklick auf etwas bedeutet und welche Befehle daraus werden. `Pursuit.cs` lässt einen Trupp
   dem angegriffenen Gegner folgen. Was unter der Maus liegt, findet `game/scripts/TargetPicker.cs`, den Text daneben zeigt `TargetHint.cs`.
+- `src/Sim/Missions.cs`: Aufträge auf der Karte, eine Ebene über dem Trupp. `LineMission.cs` hält eine Linie, `AreaMission.cs` sichert einen
+  Bereich oder nimmt ein Ziel, `AttackPlan.cs` führt den Angriff in Schritten. Ein Auftrag führt Trupps nur mit Befehlen, die auch der
+  Spieler geben kann, und weiß nur, was ihre Führer wissen. Er kommt über `SetMissionCommand` mit einer Nummer, die der Absender wählt.
 - `game`: das Godot-Projekt. Es zeigt nur an und schickt Befehle über `IGameSession`.
 - `game/scripts/map`: taktische Zeichen und Lagekarte. `TacticalSign.cs` zeichnet jedes Zeichen, `Situation.cs` entscheidet, was gezeigt wird,
   `BattleViews.cs` wechselt zwischen 3D und Karte. Wer wissen will, wohin die Maus zeigt, fragt `BattleViews` statt der Kamera.
 - `game/scripts/SquadPlans.cs`: macht aus Momentaufnahme, Auswahl und wartenden Befehlen fertige Linien, Ziele und Texte. `PlanPen.cs` zeichnet sie im Gelände (`PlanOverlay.cs`) und auf der Lagekarte (`MapMarks.cs`).
+- `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und auf der Karte und nimmt die Maus dafür entgegen. `MissionPlans.cs` fügt
+  Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
 - `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude und Nachschubwege im Gelände und auf der Lagekarte. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.

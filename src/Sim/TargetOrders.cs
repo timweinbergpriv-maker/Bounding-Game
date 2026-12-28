@@ -24,6 +24,9 @@ public enum TargetKind : byte
     /// <summary>A finished hole, trench or row of sandbags.</summary>
     Works,
     LowWall,
+
+    /// <summary>A mission the squads can join. Whoever draws the missions knows where they are and sends the command.</summary>
+    Mission,
 }
 
 /// <summary>What the player points at. Owner is -1 where nobody has it, or where that does not matter.</summary>

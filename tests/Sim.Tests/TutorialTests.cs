@@ -101,6 +101,13 @@ public partial class TutorialTests
                     break;
                 case "wounded" when turn == 1: Send(Tutorial.Bravo, new Order(mark!.Value)); break;
                 case "retreat": Do(Tutorial.Alfa, Deed.BreakAway, Vector2.Zero); break;
+                case "mission_line" when turn == 1:
+                    Session.Send(new SetMissionCommand([], 1, MissionKind.HoldLine, [new(60, 54), new(60, 90)]));
+                    break;
+                case "mission_card": Session.Send(new RemoveMissionCommand(1)); break;
+                case "mission_attack" when turn == 1:
+                    Session.Send(new SetMissionCommand([], 2, MissionKind.Attack, [mark!.Value]));
+                    break;
                 case "battle" when turn == 1:
                     Send(Tutorial.Charlie, new Order(PracticeGround.Hedge + new Vector2(6, -14)));
                     Send(Tutorial.Bravo, new Order(PracticeGround.Hedge));
