@@ -408,7 +408,9 @@ internal sealed partial class Mind(World world, Soldier self)
         {
             var worth = aiming.Kind == ActionKind.AimedFire ? HitChance(aimedAt)
                 : 1 - (world.Tick - aimedAt.Tick) * Simulation.TickSeconds / SuppressSeconds * 0.5f;
-            Offer(aiming.Kind, worth * calm * OwnProtection(aimedAt), () => aiming, FireBonus);
+            // An enemy a few steps away counts as much while aiming as it did when he took aim.
+            var isClose = aiming.Kind == ActionKind.AimedFire && IsAtHand(aimedAt);
+            Offer(aiming.Kind, worth * calm * OwnProtection(aimedAt), () => aiming, FireBonus + (isClose ? Rules.CloseFightBonus : 0));
             return;
         }
 
