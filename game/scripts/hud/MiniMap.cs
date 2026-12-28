@@ -57,6 +57,8 @@ public partial class MiniMap(IGameSession session, CameraRig camera) : Control
         Terrain.Building => 0.75f,
         Terrain.Road or Terrain.LowWall => 0.4f,
         Terrain.Hedge or Terrain.Tree => 0.3f,
+        Terrain.Water => 0.22f,
+        Terrain.Shallows => 0.14f,
         Terrain.Field => 0.1f,
         _ => 0,
     };
