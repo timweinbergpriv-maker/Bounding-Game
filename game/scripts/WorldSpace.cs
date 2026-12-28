@@ -7,7 +7,8 @@ namespace Bounding.Game;
 /// <summary>Translates between the flat simulation (X, Y) and the 3D world (X, height, Z).</summary>
 public static class WorldSpace
 {
-    public static Vector3 ToWorld(this GameMap map, SimVector p) => new(p.X, map.HeightAt(p), p.Y);
+    /// <summary>On the ground as it lies. Whoever stands in a hole is drawn that much lower by his view.</summary>
+    public static Vector3 ToWorld(this GameMap map, SimVector p) => new(p.X, map.SurfaceAt(p), p.Y);
     public static SimVector ToSim(this Vector3 p) => new(p.X, p.Z);
 
     /// <summary>Soldiers are modelled looking along -Z, the simulation measures from +X.</summary>

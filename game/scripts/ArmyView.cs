@@ -12,6 +12,9 @@ namespace Bounding.Game;
 /// </summary>
 public partial class ArmyView(IGameSession session) : Node3D
 {
+    /// <summary>So much of a man in a hole stays above the ground, in metres, or he could not be found.</summary>
+    private const float LeastToSee = 0.35f;
+
     private readonly IReadOnlyDictionary<int, string> _callSigns = CallSigns.Of(session.Current, session.Player);
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
@@ -79,7 +82,9 @@ public partial class ArmyView(IGameSession session) : Node3D
             view.Visible = true;
             var place = session.Map.ToWorld(position);
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
-            view.Show(place, facing, now, isOnWall ? 0.95f : 0, (float)delta, PauseAt(place));
+            // In a hole or a trench he stands lower, but never so low that nothing of him is left to see.
+            var inHole = -Mathf.Min(-now.Lift, Mathf.Max(0, now.Height - LeastToSee));
+            view.Show(place, facing, now, isOnWall ? 0.95f : inHole, (float)delta, PauseAt(place));
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;

@@ -118,7 +118,7 @@ public partial class Main : Node3D
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         _army = new ArmyView(session);
         _hud = new Hud(session, _army, _camera);
-        Node[] action = [new FireEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
+        Node[] action = [new FireEffects(session), new GrenadeEffects(session), new BattleSound(session), new Radio(session), new TacticsView(session)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, _camera, _army, _hud, _planning);
@@ -127,9 +127,10 @@ public partial class Main : Node3D
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, _army);
         _stands = inspection is { HoldsMatch: true };
+        var field = new BattlefieldView(session.Map);
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, plans, _hud, _input,
+            field, new OpenHouses(session, field), new Earthworks(session), _camera, _army, .. action, new Ambience(session), _planning, plans, _hud, _input,
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
