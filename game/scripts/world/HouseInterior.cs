@@ -32,8 +32,11 @@ public static class HouseInterior
     /// <summary>One stretch of an outer wall: the point on its inner face, and the way into the room.</summary>
     private readonly record struct Side(Vector3 From, Vector3 Along, Vector3 Inwards, int Cells);
 
-    public static void Furnish(Node3D house, float length, float span, HouseModel.Layout layout, float cutHeight, Color plaster, int seed)
+    /// <summary>Adds the rooms to the house. They are a node of their own, because nobody sees them from afar while the roof is on.</summary>
+    public static Node3D Furnish(Node3D house, float length, float span, HouseModel.Layout layout, float cutHeight, Color plaster, int seed)
     {
+        var inside = new Node3D();
+        house.AddChild(inside);
         var random = new Random(seed * 31 + 7);
         var things = new MeshSketch();
         var walls = new MeshSketch { Paint = plaster.Darkened(0.06f) };
@@ -61,10 +64,12 @@ public static class HouseInterior
         Add(walls, WorldMaterials.Plaster(0.1f, seed));
         Add(brick, WorldMaterials.Surface(0.5f, 0.5f));
 
+        return inside;
+
         void Add(MeshSketch sketch, Material material)
         {
             // A house with a single room has no walls inside.
-            if (sketch.HasShapes) house.AddChild(new MeshInstance3D { Mesh = sketch.Build(material), VisibilityRangeEnd = 140 });
+            if (sketch.HasShapes) inside.AddChild(new MeshInstance3D { Mesh = sketch.Build(material) });
         }
     }
 

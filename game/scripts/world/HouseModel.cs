@@ -51,6 +51,7 @@ public partial class HouseModel(
     private MeshInstance3D? _cutFace;
     private bool _isOpen;
     private Tween? _fading;
+    private Node3D? _inside;
     private readonly FastNoiseLite _hits = new() { Seed = seed, Frequency = 0.17f, FractalOctaves = 3 };
 
     /// <summary>An opening in a wall, measured from its lower left corner.</summary>
@@ -79,6 +80,12 @@ public partial class HouseModel(
             if (IsInsideTree() && wasOpen != _isOpen) FadeTop();
             else _top.Visible = !_isOpen;
         }
+    }
+
+    public override void _Process(double delta)
+    {
+        // Through the windows of a closed house the rooms are only seen from nearby.
+        if (_inside is not null) _inside.Visible = _isOpen || _top.Visible && GetViewport().GetCamera3D() is { } camera && camera.GlobalPosition.DistanceTo(GlobalPosition) < 35;
     }
 
     /// <summary>Lets the roof and the upper walls vanish or come back within a moment.</summary>
@@ -113,7 +120,7 @@ public partial class HouseModel(
             // Bare brick where the wall is cut.
             _cutFace = new MeshInstance3D { Mesh = _cut.Build(WorldMaterials.Surface(0.5f, 0.5f)), Visible = false };
             AddChild(_cutFace);
-            HouseInterior.Furnish(this, length, span, layout, CutHeight, plaster, seed);
+            _inside = HouseInterior.Furnish(this, length, span, layout, CutHeight, plaster, seed);
         }
         IsOpen = _isOpen;
     }
