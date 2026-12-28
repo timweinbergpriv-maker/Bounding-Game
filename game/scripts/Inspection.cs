@@ -67,8 +67,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, Dictiona
     {
         if (wishes.TryGetValue("--shot", out var file))
         {
-            // The first frames still lack shadows and occlusion.
-            if (++_frames == 60) TakePicture(file);
+            // The first frames still lack shadows and occlusion. A computer without graphics card may take fewer.
+            if (++_frames == int.Parse(wishes.GetValueOrDefault("--frames", "60"), CultureInfo.InvariantCulture)) TakePicture(file);
             return;
         }
         _clock += delta;

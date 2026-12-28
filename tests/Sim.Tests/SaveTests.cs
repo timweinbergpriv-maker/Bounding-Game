@@ -48,6 +48,25 @@ public class SaveTests
         Assert.True(StateSchema.Match.Problems.Count == 0, string.Join('\n', StateSchema.Match.Problems));
 
     [Fact]
+    public void A_match_on_a_generated_map_can_be_saved()
+    {
+        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Waters = Waters.River, Seed = 4 });
+        Assert.NotEmpty(map.Bridges);
+        var simulation = new Simulation(map, seed: 4);
+        Armies.Deploy(simulation);
+        var original = new LocalSession(simulation, 0, new GarrisonBot(1, map));
+        Run(original, 200);
+
+        var file = Save(original);
+        var loaded = Load(file);
+        Assert.Equal(map.Bridges, loaded.Map.Bridges);
+        Assert.Equal(map.WaterLevel, loaded.Map.WaterLevel);
+        Run(original, 200);
+        Run(loaded, 200);
+        Assert.Equal(Describe(original.Current), Describe(loaded.Current));
+    }
+
+    [Fact]
     public void A_loaded_match_goes_on_like_the_original()
     {
         // Between them the saves catch every action and drill in the middle of what it does.

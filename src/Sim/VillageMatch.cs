@@ -10,22 +10,10 @@ public static class VillageMatch
 {
     public const int Size = 200;
 
-    private static readonly SquadType[] Roster =
-    [
-        SquadType.Rifle, SquadType.MachineGun, SquadType.Engineer, SquadType.Medic,
-        SquadType.Rifle, SquadType.MachineGun, SquadType.Engineer, SquadType.Medic,
-        SquadType.Rifle, SquadType.MachineGun, SquadType.Engineer,
-    ];
-
     public static Simulation Create(uint seed)
     {
         var simulation = new Simulation(CreateMap(), seed);
-        for (var i = 0; i < Roster.Length; i++)
-        {
-            var west = new Vector2(i % 2 == 0 ? 20 : 11, 40 + i * 12);
-            simulation.AddSquad(0, Roster[i], west, 0);
-            simulation.AddSquad(1, Roster[i], new Vector2(Size, Size) - west, MathF.PI);
-        }
+        Armies.Deploy(simulation);
         return simulation;
     }
 
