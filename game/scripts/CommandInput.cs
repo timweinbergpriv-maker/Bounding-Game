@@ -49,6 +49,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
         hud.Groups = _groups;
         hud.CardWanted += ToggleCard;
+        hud.OrderCard.FliersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Drone && squads.Contains(squad.Id)).Select(squad => squad.Id)];
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
     }
 

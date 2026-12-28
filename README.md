@@ -43,7 +43,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in zehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in elf kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -70,6 +70,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
+| R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
@@ -151,8 +152,13 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
   Rechtsklick auf die Baustelle wieder an die Arbeit.
-- Anfordern: Schützen kommen aus der Baracke, MG-Trupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
+- Anfordern: Schützen kommen aus der Baracke, MG-Trupps, Drohnentrupps und Störtrupps aus der Waffenkammer, Sanitäter aus der Sanitätsstelle,
   Pioniere aus dem Hauptstützpunkt.
+- Drohnen: Ein Drohnentrupp klärt von selbst auf und meldet per Funk, was er sieht. Angriffsdrohnen schickt er auf sicher
+  erkannte Gegner. Beide sehen niemanden unter Bäumen und Dächern. Verlorene Drohnen ersetzt er gegen Nachschub am eigenen
+  Stützpunkt und in verbundenen Orten.
+- Gegen Drohnen: Soldaten hören sie kommen, laufen in Deckung und schießen darauf. Ein Störtrupp schaltet seinen Sender ein,
+  sobald eine Drohne gemeldet ist, und nimmt allen Drohnen im Umkreis den Funk, auch den eigenen. Wer sendet, wird angepeilt.
 - Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
   Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
 - Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
@@ -245,6 +251,9 @@ Hilfe braucht.
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+- `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und
+  Angreifen, `Mind.Drones.cs` lässt den einzelnen Mann ausweichen oder schießen. Die Zahlen stehen in `balance.json` unter `drones`,
+  die Anzeige in `game/scripts/DroneView.cs`.
 - `src/Sim/Script`: geskriptete Gefechte. `ScenarioRun.cs` führt durch die Schritte eines `Scenario`, `ScenarioCatalog` kennt alle.
   Im Spielstand stehen nur Kennungen und Zustand, der Ablauf selbst steht im Code.
 - `src/Sim/RoadNetwork.cs`: liest aus jeder Karte das Straßennetz mit Kreuzungen, Strecken und Anschluss an den Kartenrand.

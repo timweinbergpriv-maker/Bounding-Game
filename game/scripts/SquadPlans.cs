@@ -145,7 +145,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             sketch.Lines.Add(new PlanLine([from, aim], deed switch
             {
                 Deed.Storm => PlanStroke.Storm,
-                Deed.Suppress => PlanStroke.Fire,
+                Deed.Suppress or Deed.DroneStrike => PlanStroke.Fire,
                 _ => PlanStroke.Later,
             }));
         sketch.Notes.Add(new PlanNote(aim, OrderCard.NameOf(deed)));
@@ -218,7 +218,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
     }
 
     /// <summary>Firing, smoke and rescue go along with a movement; everything else starts anew.</summary>
-    private static bool GoesAlong(Command command) => command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Recover };
+    private static bool GoesAlong(Command command) => command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Recover or Deed.Scout or Deed.DroneStrike };
 
     private static bool Replaces(Command next, Command earlier) => !GoesAlong(next)
         || (next is ActCommand act && act.Deed != Deed.Smoke && earlier is ActCommand other && other.Deed == act.Deed);

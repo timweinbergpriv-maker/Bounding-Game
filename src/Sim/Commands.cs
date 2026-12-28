@@ -112,6 +112,12 @@ public enum Deed : byte
     Recover,
     BreakAway,
     Grenade,
+
+    /// <summary>Has a drone team watch the place from above.</summary>
+    Scout,
+
+    /// <summary>Has a drone team fly a strike drone at the place.</summary>
+    DroneStrike,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>
