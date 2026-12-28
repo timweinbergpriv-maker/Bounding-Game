@@ -116,6 +116,8 @@ public static class GameSettings
         DisplayServer.WindowSetVsyncMode(VSync.Pick(DisplayServer.VSyncMode.Enabled, DisplayServer.VSyncMode.Disabled));
         Engine.MaxFps = FrameLimit.Pick(60, 120, 0);
         RenderingServer.DirectionalShadowAtlasSetSize(Shadows.Pick(1024, 2048, 4096), is16Bits: true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(Shadows.Pick(
+            RenderingServer.ShadowQuality.SoftVeryLow, RenderingServer.ShadowQuality.SoftLow, RenderingServer.ShadowQuality.SoftHigh));
 
         ApplyVolume("Master", MasterVolume);
         ApplyVolume("Battle", BattleVolume);

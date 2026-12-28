@@ -1,0 +1,154 @@
+using System;
+using Godot;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// Bends the skeleton of the soldier model into a <see cref="BodyPose"/>. The pose only says where
+/// hips, feet and weapon are; knees, elbows and hands follow from that, so feet stay on the ground
+/// and hands on the weapon in every blend between two poses.
+/// Inside the rig X is the soldier's left, Y is up and Z is where he looks.
+/// </summary>
+public partial class SoldierRig : Node3D
+{
+    private static PackedScene? _model;
+
+    private readonly Skeleton3D _skeleton;
+    private readonly Node3D _weapon = new();
+    private readonly Node3D _back = new();
+    private readonly int[] _spine;
+    private readonly int _hips, _neck, _head;
+    private readonly Limb _leftLeg, _rightLeg, _leftArm, _rightArm;
+    private readonly Transform3D[] _rest;
+    private readonly Transform3D[] _now;
+    private readonly WeaponGrip _grip;
+
+    /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
+    private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
+
+    public SoldierRig(WeaponModel weapon, Material? uniform = null)
+    {
+        _model ??= GD.Load<PackedScene>("res://models/soldier.glb");
+        var model = _model.Instantiate<Node3D>();
+        // The game looks along -Z.
+        RotationDegrees = new Vector3(0, 180, 0);
+        AddChild(model);
+        _skeleton = (Skeleton3D)model.FindChildren("*", nameof(Skeleton3D), owned: false)[0];
+        foreach (var node in model.FindChildren("*", nameof(MeshInstance3D), owned: false))
+            if (uniform is not null) ((MeshInstance3D)node).MaterialOverride = uniform;
+        _skeleton.AddChild(_weapon);
+        _skeleton.AddChild(_back);
+        _weapon.AddChild(new MeshInstance3D { Mesh = weapon.Mesh });
+        _grip = weapon.Grip;
+
+        _rest = new Transform3D[_skeleton.GetBoneCount()];
+        _now = new Transform3D[_rest.Length];
+        for (var bone = 0; bone < _rest.Length; bone++) _rest[bone] = _skeleton.GetBoneGlobalRest(bone);
+        _hips = Bone("Hips");
+        _spine = [Bone("Spine"), Bone("Spine1"), Bone("Spine2")];
+        _neck = Bone("Neck");
+        _head = Bone("Head");
+        _leftLeg = LimbOf(_hips, "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase");
+        _rightLeg = LimbOf(_hips, "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase");
+        _leftArm = LimbOf(Bone("LeftShoulder"), "LeftArm", "LeftForeArm", "LeftHand", "LeftHandMiddle4");
+        _rightArm = LimbOf(Bone("RightShoulder"), "RightArm", "RightForeArm", "RightHand", "RightHandMiddle4");
+    }
+
+    /// <summary>Adds something to his gear, placed relative to the chest.</summary>
+    public void Wear(Mesh gear) => _back.AddChild(new MeshInstance3D { Mesh = gear });
+
+    public void Take(in BodyPose pose)
+    {
+        var hips = new Basis(pose.Hips);
+        Put(_hips, pose.HipsAt, hips);
+        _skeleton.SetBonePosePosition(_hips, pose.HipsAt);
+        var parent = _hips;
+        for (var i = 0; i < _spine.Length; i++)
+        {
+            Turn(_spine[i], parent, new Basis(pose.Hips.Slerp(pose.Chest, (i + 1f) / _spine.Length)));
+            parent = _spine[i];
+        }
+        Turn(_neck, parent, new Basis(pose.Chest.Slerp(pose.Head, 0.5f)));
+        Turn(_head, _neck, new Basis(pose.Head));
+
+        Bend(_leftLeg, pose.LeftFoot, pose.LeftKnee, Vector3.Forward);
+        Bend(_rightLeg, pose.RightFoot, pose.RightKnee, Vector3.Forward);
+        Turn(_leftLeg.End, _leftLeg.Lower, new Basis(pose.LeftFootTurn));
+        Turn(_rightLeg.End, _rightLeg.Lower, new Basis(pose.RightFootTurn));
+
+        var chest = new Transform3D(new Basis(pose.Chest), _now[_spine[^1]].Origin);
+        _back.Transform = chest;
+        Turn(_leftArm.Root, _spine[^1], chest.Basis);
+        Turn(_rightArm.Root, _spine[^1], chest.Basis);
+        var weapon = new Transform3D(new Basis(pose.Weapon), chest * pose.WeaponAt);
+        _weapon.Transform = weapon;
+        Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, chest, pose.RightElbow);
+        Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, chest, pose.LeftElbow);
+    }
+
+    /// <summary>Puts a hand on the weapon, or where the pose wants it when it is free.</summary>
+    private void Hold(Limb arm, in Transform3D weapon, HandHold hold, HandHold? free, in Transform3D chest, Vector3 elbow)
+    {
+        var (frame, at) = free is { } own ? (chest, own) : (weapon, hold);
+        Bend(arm, frame * at.Wrist, elbow, Vector3.Back);
+        var wanted = Frame(frame.Basis * at.Fingers, frame.Basis * at.Thumb);
+        var rest = Frame(_rest[arm.Tip].Origin - _rest[arm.End].Origin, Vector3.Back);
+        Turn(arm.End, arm.Lower, wanted * rest.Transposed());
+    }
+
+    /// <summary>Reaches for a target with two bones. The joint between them points to the pole.</summary>
+    private void Bend(Limb limb, Vector3 target, Vector3 pole, Vector3 foldsTo)
+    {
+        var from = _now[limb.Root] * (_rest[limb.Root].AffineInverse() * _rest[limb.Upper].Origin);
+        var way = target - from;
+        var longest = (limb.UpperLength + limb.LowerLength) * 0.995f;
+        var distance = Mathf.Clamp(way.Length(), Mathf.Abs(limb.UpperLength - limb.LowerLength) + 0.02f, longest);
+        way = way.Normalized();
+        var aside = (pole - way * pole.Dot(way)).Normalized();
+        var cos = (limb.UpperLength * limb.UpperLength + distance * distance - limb.LowerLength * limb.LowerLength) / (2 * limb.UpperLength * distance);
+        var sin = Mathf.Sqrt(Mathf.Max(0, 1 - cos * cos));
+        var joint = from + (way * cos + aside * sin) * limb.UpperLength;
+        var end = from + way * distance;
+
+        var hinge = way.Cross(-aside);
+        var upperRest = _rest[limb.Lower].Origin - _rest[limb.Upper].Origin;
+        var lowerRest = _rest[limb.End].Origin - _rest[limb.Lower].Origin;
+        Turn(limb.Upper, limb.Root, Frame(joint - from, hinge) * Frame(upperRest, upperRest.Cross(foldsTo)).Transposed());
+        Turn(limb.Lower, limb.Upper, Frame(end - joint, hinge) * Frame(lowerRest, lowerRest.Cross(foldsTo)).Transposed());
+    }
+
+    private static Basis Frame(Vector3 along, Vector3 aside)
+    {
+        var y = along.Normalized();
+        var x = (aside - y * aside.Dot(y)).Normalized();
+        return new Basis(x, y, x.Cross(y));
+    }
+
+    /// <summary>Turns a bone away from its rest by the given rotation, measured in the rig.</summary>
+    private void Turn(int bone, int parent, Basis turn)
+    {
+        var at = _now[parent] * (_rest[parent].AffineInverse() * _rest[bone].Origin);
+        Put(bone, at, turn);
+        _skeleton.SetBonePoseRotation(bone, (_now[parent].Basis.Inverse() * _now[bone].Basis).GetRotationQuaternion());
+    }
+
+    private void Put(int bone, Vector3 at, Basis turn)
+    {
+        _now[bone] = new Transform3D(turn * _rest[bone].Basis, at);
+        if (bone == _hips) _skeleton.SetBonePoseRotation(bone, _now[bone].Basis.GetRotationQuaternion());
+    }
+
+    private Limb LimbOf(int root, string upper, string lower, string end, string tip)
+    {
+        int a = Bone(upper), b = Bone(lower), c = Bone(end);
+        return new Limb(root, a, b, c, Bone(tip),
+            _rest[a].Origin.DistanceTo(_rest[b].Origin), _rest[b].Origin.DistanceTo(_rest[c].Origin));
+    }
+
+    private int Bone(string name)
+    {
+        for (var bone = 0; bone < _skeleton.GetBoneCount(); bone++)
+            if (_skeleton.GetBoneName(bone).EndsWith(name, StringComparison.Ordinal)) return bone;
+        throw new InvalidOperationException($"The soldier model has no bone {name}.");
+    }
+}
