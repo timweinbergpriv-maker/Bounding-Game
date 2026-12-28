@@ -65,10 +65,12 @@ angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im
 ## Karten erzeugen
 
 „Gefecht“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
-wählbarer Größe (200 bis 800 m), Siedlung, Gewässer, Gelände, Wald und Feldern. Rechts steht sie als
+wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
+Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen1-400-town-river-hilly-medium-medium-7` spielt auch ein Netzgefecht auf einer erzeugten
-Karte; nur der Host gibt ihn an.
+Startparameter `--map=gen2-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Netzgefecht auf einer
+erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
+Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
 Durch einen Bach kann man waten, durch einen Fluss nur an Furten. Sonst führen Brücken hinüber.
 
