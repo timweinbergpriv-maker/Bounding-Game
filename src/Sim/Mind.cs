@@ -333,7 +333,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self.Grenades == 0 || FireRule == FireRule.Hold || Condition.Spirit == Spirit.Broken) return;
         if (world.Tick - self.Squad.LastGrenadeTick < World.Ticks(rules.FuseSeconds)) return;
         var target = self.Knowledge.Contacts
-            .Where(c => c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
+            .Where(c => !c.IsArmoured && c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
             .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && distance > rules.SafeDistance)
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
@@ -398,7 +398,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
         var contacts = self.Knowledge.Contacts
-            .Where(c => Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
+            .Where(c => !c.IsArmoured && Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
             .OrderByDescending(Worth).Take(4).ToList();
 
         foreach (var contact in contacts.Where(c => c.IsVisible))

@@ -15,6 +15,7 @@ public partial class VoiceTests
     private static readonly string[] Missing =
     [
         "Erbitten Munition.", "Munition kommt.", "Munition übergeben.", "Munition kommt nicht.", "Bringen schon Munition.",
+        "Panzer!", "Feindlicher Panzer.",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

@@ -101,7 +101,8 @@ internal sealed class MoveAction(
         if (_path.Count == 0) return ActionStatus.Failed;
 
         var isLast = _step == _path.Count - 1;
-        if (Vector2.Distance(soldier.Position, _path[_step]) < (isLast ? ArrivalDistance : WaypointDistance)) _step++;
+        var next = world.Vehicles.Around(soldier.Position, _path[_step]);
+        if (next is null || Vector2.Distance(soldier.Position, _path[_step]) < (isLast ? ArrivalDistance : WaypointDistance)) _step++;
         if (_step == _path.Count)
         {
             soldier.WantedFacing = finalFacing;
@@ -111,7 +112,7 @@ internal sealed class MoveAction(
 
         _walked += Vector2.Distance(_lastPosition, soldier.Position);
         if (_walked > limit) return ActionStatus.Done;
-        var offset = _path[_step] - soldier.Position;
+        var offset = (world.Vehicles.Around(soldier.Position, _path[_step]) ?? _path[_step]) - soldier.Position;
         var distance = offset.Length();
         if (distance < 0.001f) return ActionStatus.Running;
 
@@ -128,7 +129,7 @@ internal sealed class MoveAction(
         }
         WatchProgress(soldier);
         if (shooting is { } most) speed = MathF.Min(speed, most);
-        if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + distance * 3f);
+        if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + Vector2.Distance(soldier.Position, _path[_step]) * 3f);
         soldier.WantedVelocity = ahead * speed + world.Navigation.Avoid(soldier, ahead, speed);
         if (shooting is null) soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
         return ActionStatus.Running;

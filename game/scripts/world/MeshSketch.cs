@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Bounding.Game;
@@ -15,6 +16,9 @@ public sealed class MeshSketch
     public Transform3D Place { get; set; } = Transform3D.Identity;
 
     public Color Paint { get; set; } = Colors.White;
+
+    /// <summary>What lies on everything near the ground, thick below the first height and gone above the second.</summary>
+    public (Color Color, float Low, float High)? Dust { get; set; }
 
     public bool HasShapes => _indices.Count > 0;
 
@@ -38,7 +42,7 @@ public sealed class MeshSketch
     {
         _vertices.Add(Place * position);
         _normals.Add((Place.Basis * normal).Normalized());
-        _colors.Add(Paint);
+        _colors.Add(Dust is { } dust ? Paint.Lerp(dust.Color, 0.6f * (1 - Mathf.SmoothStep(dust.Low, dust.High, _vertices[^1].Y))) : Paint);
         return _vertices.Count - 1;
     }
 
@@ -71,6 +75,110 @@ public sealed class MeshSketch
         Quad(B(1, -1), B(-1, -1), A(-1, -1), A(1, -1));
         Quad(B(1, 1), B(1, -1), A(1, -1), A(1, 1));
         Quad(B(-1, -1), B(-1, 1), A(-1, 1), A(-1, -1));
+    }
+
+    /// <summary>Everything that lies behind all of the planes. The edges are cut off by so much and shine a little, as on worn metal.</summary>
+    public void Solid(IReadOnlyList<Plane> sides, float bevel = 0)
+    {
+        var cuts = new List<Plane>();
+        for (var i = 0; bevel > 0 && i < sides.Count; i++)
+        {
+            var face = Face(sides[i], sides);
+            for (var j = i + 1; j < sides.Count; j++)
+            {
+                var dot = sides[i].Normal.Dot(sides[j].Normal);
+                var shared = face.Where(point => Mathf.Abs(sides[j].DistanceTo(point)) < 0.001f).ToList();
+                if (dot > 0.95f || shared.Count < 2) continue;
+                var normal = (sides[i].Normal + sides[j].Normal).Normalized();
+                cuts.Add(new Plane(normal, normal.Dot(shared[0]) - bevel * Mathf.Sqrt((1 - dot) / 2)));
+            }
+        }
+        List<Plane> all = [.. sides, .. cuts];
+        var paint = Paint;
+        for (var i = 0; i < all.Count; i++)
+        {
+            Paint = i < sides.Count ? paint : paint.Lightened(0.07f);
+            var face = Face(all[i], all);
+            for (var corner = 2; corner < face.Count; corner++) Triangle(face[0], face[corner - 1], face[corner]);
+        }
+        Paint = paint;
+    }
+
+    /// <summary>
+    /// A solid with this outline, seen from its right side, and sides that lean from the half width
+    /// at its lowest to the one at its highest point. More planes can cut pieces off.
+    /// </summary>
+    public void Solid(Vector2[] outline, float lowHalf, float highHalf, float bevel, params Plane[] cuts)
+    {
+        var centre = outline.Aggregate((a, b) => a + b) / outline.Length;
+        var sides = new List<Plane>(cuts);
+        for (var i = 0; i < outline.Length; i++)
+        {
+            Vector2 from = outline[i], way = outline[(i + 1) % outline.Length] - from;
+            var normal = new Vector2(way.Y, -way.X).Normalized();
+            if (normal.Dot(from - centre) < 0) normal = -normal;
+            sides.Add(new Plane(new Vector3(normal.X, normal.Y, 0), normal.Dot(from)));
+        }
+        float low = outline.Min(point => point.Y), high = outline.Max(point => point.Y);
+        foreach (var side in new[] { -1, 1 })
+        {
+            var normal = new Vector3(0, lowHalf - highHalf, side * (high - low)).Normalized();
+            sides.Add(new Plane(normal, normal.Dot(new Vector3(0, low, side * lowHalf))));
+        }
+        Solid(sides, bevel);
+    }
+
+    /// <summary>A block with its edges cut off.</summary>
+    public void Block(Vector3 centre, Vector3 size, float bevel = 0.012f)
+    {
+        var (low, high) = (centre - size / 2, centre + size / 2);
+        Solid([new(Vector3.Right, high.X), new(Vector3.Left, -low.X), new(Vector3.Up, high.Y), new(Vector3.Down, -low.Y), new(Vector3.Back, high.Z), new(Vector3.Forward, -low.Z)], bevel);
+    }
+
+    /// <summary>What is left of a plane when all the others have cut off their share.</summary>
+    private static List<Vector3> Face(Plane plane, IReadOnlyList<Plane> others)
+    {
+        var u = plane.Normal.Cross(Mathf.Abs(plane.Normal.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized() * 20;
+        var v = plane.Normal.Cross(u);
+        var middle = plane.Normal * plane.D;
+        List<Vector3> face = [middle - u - v, middle - u + v, middle + u + v, middle + u - v];
+        foreach (var other in others)
+        {
+            if (other.Normal.Dot(plane.Normal) > 0.9999f && Mathf.Abs(other.D - plane.D) < 0.0001f) continue;
+            var left = new List<Vector3>();
+            for (var i = 0; i < face.Count; i++)
+            {
+                Vector3 from = face[i], to = face[(i + 1) % face.Count];
+                float a = other.DistanceTo(from), b = other.DistanceTo(to);
+                if (a <= 0.00001f) left.Add(from);
+                if ((a <= 0.00001f) != (b <= 0.00001f)) left.Add(from.Lerp(to, a / (a - b)));
+            }
+            face = left;
+            if (face.Count < 3) return [];
+        }
+        return face;
+    }
+
+    /// <summary>A turned piece along +X. The points give the place along it and the radius there, and the corners between them stay sharp.</summary>
+    public void Lathe(Vector2[] profile, int sides = 16)
+    {
+        for (var i = 1; i < profile.Length; i++)
+        {
+            Vector2 from = profile[i - 1], to = profile[i], way = (to - from).Normalized();
+            var first = _vertices.Count;
+            for (var s = 0; s <= sides; s++)
+            {
+                var (sin, cos) = Mathf.SinCos(Mathf.Tau * s / sides);
+                var normal = new Vector3(-way.Y, way.X * cos, way.X * sin);
+                Vertex(new Vector3(from.X, from.Y * cos, from.Y * sin), normal);
+                Vertex(new Vector3(to.X, to.Y * cos, to.Y * sin), normal);
+            }
+            for (var s = 0; s < sides; s++)
+            {
+                var at = first + s * 2;
+                _indices.AddRange([at, at + 1, at + 2, at + 2, at + 1, at + 3]);
+            }
+        }
     }
 
     /// <summary>A beam with a rectangular profile between two points.</summary>
