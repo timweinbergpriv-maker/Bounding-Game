@@ -90,6 +90,11 @@
   "spoken": "Mit einem Tastendruck bleiben die ausgewählten Trupps sofort stehen."
  },
  {
+  "name": "tutorial_movement/target",
+  "shown": "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe.",
+  "spoken": "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe."
+ },
+ {
   "name": "tutorial_movement/won",
   "shown": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
   "spoken": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle."
@@ -121,8 +126,8 @@
  },
  {
   "name": "tutorial_order_card/deeds",
-  "shown": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
-  "spoken": "Ganz oben auf der Karte stehen fünf Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen und Zurückziehen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
+  "shown": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
+  "spoken": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
  },
  {
   "name": "tutorial_order_card/smoke",
