@@ -25,7 +25,7 @@ public partial class TruckModel : Node3D
     /// <summary>What is left after a hit: black metal on flat tyres, without the cover of the load.</summary>
     public void BurnOut()
     {
-        _body.Mesh = Build(new Color("2a2420"), default, new Color("14120f"), isBurnt: true);
+        _body.Mesh = Build(new Color("4a4139"), default, new Color("1a1714"), isBurnt: true);
         _body.RotationDegrees = new Vector3(4, 0, 0);
         _body.Position = new Vector3(0, -0.2f, 0);
     }
