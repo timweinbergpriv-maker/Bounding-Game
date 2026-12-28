@@ -42,6 +42,9 @@ public sealed class Sound(string name, float volume, float reach = 10, float pit
 /// </summary>
 public sealed record ShotSound(Sound Close, Sound Mid, Sound Far, Sound Tail);
 
+/// <summary>An explosion as it sounds nearby and from a long way off, and what it throws up coming down again.</summary>
+public sealed record BlastSound(Sound Close, Sound Far, Sound Debris, float From, float To);
+
 /// <summary>All sounds of the game and how loud they are to each other, in decibels.</summary>
 public static class Sounds
 {
@@ -56,6 +59,20 @@ public static class Sounds
         new("mg_mid", -6, reach: 45, pitchSpread: 0.015f),
         new("mg_far", -5, reach: 115, pitchSpread: 0.02f),
         new("mg_tail", -9, reach: 50, pitchSpread: 0.04f));
+
+    /// <summary>Short and dry.</summary>
+    public static readonly BlastSound Grenade = new(
+        new("grenade_close", 6, reach: 28, pitchSpread: 0.06f),
+        new("grenade_far", 0, reach: 95, pitchSpread: 0.06f),
+        new("debris", 2, reach: 9, pitchSpread: 0.12f), From: 45, To: 130);
+
+    /// <summary>Deep and long, heard across the whole map.</summary>
+    public static readonly BlastSound Shell = new(
+        new("shell_close", 11, reach: 50, pitchSpread: 0.05f),
+        new("shell_far", 4, reach: 170, pitchSpread: 0.06f),
+        new("debris", 7, reach: 16, pitchSpread: 0.15f), From: 80, To: 260);
+
+    public static readonly Sound Collapse = new("collapse", 9, reach: 38, pitchSpread: 0.06f);
 
     public static readonly Sound Casing = new("casing", -8, reach: 4);
     public static readonly Sound Reload = new("reload", -2, reach: 6);
@@ -75,6 +92,9 @@ public static class Sounds
     public static readonly Sound StepRoad = new("step_road", -5, reach: 6, pitchSpread: 0.1f);
     public static readonly Sound Rustle = new("rustle", -8, reach: 5, pitchSpread: 0.1f);
     public static readonly Sound Fall = new("fall", -1, reach: 7);
+
+    public static readonly Sound Dig = new("dig", 5, reach: 7, pitchSpread: 0.08f);
+    public static readonly Sound Sandbag = new("sandbag", 2, reach: 7, pitchSpread: 0.08f);
 
     public static readonly Sound MenuMove = new("menu_move", 0, pitchSpread: 0.03f);
     public static readonly Sound MenuPress = new("menu_press", 0, pitchSpread: 0.02f);
