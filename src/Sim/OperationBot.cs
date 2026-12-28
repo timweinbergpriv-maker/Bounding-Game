@@ -1,0 +1,235 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// The computer player of an operation. It builds up its base, sends for squads, takes the sites
+/// from the nearest outwards, clears its roads and goes for the enemy base once it has squads to
+/// spare. Like a player it knows nothing but its snapshot and only sends commands.
+/// </summary>
+public sealed class OperationBot(int player, GameMap map) : IBot
+{
+    private const int TicksBetweenThoughts = 2 * Simulation.TicksPerSecond;
+
+    /// <summary>A squad that has not come near its goal after this long is sent again.</summary>
+    private const int TicksUntilRepeat = 45 * Simulation.TicksPerSecond;
+
+    /// <summary>Engineers who left their building site under fire are sent back sooner.</summary>
+    private const int TicksUntilBackToWork = 15 * Simulation.TicksPerSecond;
+
+    /// <summary>Goals closer together than this are the same goal, so that a squad is not ordered about for nothing.</summary>
+    private const float SameGoal = 6;
+    private const float Arrived = 25;
+
+    /// <summary>An enemy this close to the base calls squads back.</summary>
+    private const float Alarm = 70;
+
+    /// <summary>Squads stand this far from the middle of their goal, each on its own side.</summary>
+    private const float Spread = 9;
+
+    /// <summary>With this many squads beyond those the sites need, the attack on the enemy base begins.</summary>
+    private const int SpareForAttack = 3;
+
+    private static readonly OperationValues Rules = Balance.Default.Operation;
+
+    private readonly Dictionary<int, Vector2> _goals = [];
+    private readonly Dictionary<int, int> _orderedAt = [];
+    private int _buildings;
+    private bool _attacks;
+    [NotSaved] private SupplyRoads? _roads;
+
+    public int Player => player;
+
+    private readonly record struct Unit(int Id, SquadType Type, Vector2 Centre, List<SoldierState> Men)
+    {
+        public int Fit => Men.Count;
+        public bool Fights => Type is SquadType.Rifle or SquadType.MachineGun;
+
+        /// <summary>How far the man who is farthest from the building stands from its walls.</summary>
+        public float Reach(StructureState structure) => Men.Max(man => DistanceTo(structure, man.Position));
+    }
+
+    private readonly record struct Target(Vector2 Place, int Need);
+
+    public IEnumerable<Command> Think(Snapshot snapshot)
+    {
+        if (snapshot.Operation is not { Winner: < 0 } state || snapshot.Tick % TicksBetweenThoughts != 1) return [];
+        var own = state.Structures.Where(structure => structure.Player == player).ToList();
+        if (!own.Exists(structure => structure.Kind == StructureKind.Base)) return [];
+        var home = Middle(own.Find(structure => structure.Kind == StructureKind.Base));
+
+        var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+        var units = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any())
+            .Select(squad => new Unit(squad.Id, squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
+
+        var commands = new List<Command>();
+        Provide(snapshot, state, own, units, home, commands);
+        Lead(snapshot, state, units, home, commands);
+        return commands;
+    }
+
+    /// <summary>One step at a time: what is wanted first is saved for, the rest waits.</summary>
+    private void Provide(Snapshot snapshot, OperationState state, List<StructureState> own, List<Unit> units, Vector2 home, List<Command> commands)
+    {
+        var engineers = units.Where(unit => unit.Type == SquadType.Engineer).ToList();
+        foreach (var site in own.Where(structure => structure.Built < 1))
+        {
+            // Engineers who were driven off or are new go back to work: an order to the building means that.
+            foreach (var squad in engineers.Where(squad => squad.Reach(site) > Rules.WorkRange))
+                Send(snapshot, squad, new Order(Middle(site)), commands, TicksUntilBackToWork, within: 0);
+        }
+
+        int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
+        var fighters = Count(SquadType.Rifle) + Count(SquadType.MachineGun);
+        bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
+        bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
+
+        (StructureKind? Kind, SquadType? Type)[] wishes =
+        [
+            (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
+            (Has(StructureKind.Barracks) ? null : StructureKind.Barracks, null),
+            (null, fighters < 2 ? SquadType.Rifle : null),
+            (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
+            (null, fighters < 4 ? Fighter() : null),
+            (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
+            (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
+            (null, Fighter()),
+        ];
+        foreach (var (kind, type) in wishes)
+        {
+            if (kind is { } building)
+            {
+                // One building at a time, or the engineers would stand between two sites.
+                if (engineers.Count == 0 || own.Exists(structure => structure.Built < 1)) continue;
+                if (state.Supply < Rules.Structures[building].Cost) return;
+                if (RoomFor(snapshot, building, home) is not { } place) continue;
+                commands.Add(new BuildCommand([.. engineers.Select(squad => squad.Id)], building, place));
+                // The command sends them there, so they are left alone on their way.
+                foreach (var squad in engineers) (_goals[squad.Id], _orderedAt[squad.Id]) = (place, snapshot.Tick);
+                _buildings++;
+                return;
+            }
+            if (type is not { } wanted) continue;
+            var values = Rules.Squads[wanted];
+            var waiting = Enum.GetValues<SquadType>().Sum(queued => Queued(own, queued) * Balance.Default.Squads[queued].Size);
+            if (state.Men + waiting + Balance.Default.Squads[wanted].Size > state.MenLimit) continue;
+            var from = own.Where(structure => structure.Kind == values.From && structure.Built >= 1 && Line(structure) < Rules.QueueLength)
+                .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
+            if (from.Count == 0) continue;
+            if (state.Supply < values.Cost) return;
+            commands.Add(new RecruitCommand(from[0].Id, wanted));
+            return;
+        }
+
+        // Two squads of riflemen for every machine gun.
+        SquadType Fighter() =>
+            Stands(StructureKind.Armoury) && Count(SquadType.Rifle) >= 2 * (Count(SquadType.MachineGun) + 1) ? SquadType.MachineGun : SquadType.Rifle;
+    }
+
+    /// <summary>Sends the squads that fight: home when the base is in danger, to a closed road, to the sites and at last against the enemy base.</summary>
+    private void Lead(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 home, List<Command> commands)
+    {
+        var free = units.Where(unit => unit.Fights).ToList();
+        // What is left of a squad that was shot to pieces guards the base.
+        foreach (var worn in free.Where(unit => unit.Fit * 3 <= Balance.Default.Squads[unit.Type].Size).ToList())
+        {
+            Send(snapshot, worn, new Order(Place(worn, home)), commands);
+            free.Remove(worn);
+        }
+
+        var enemyHome = state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
+            .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
+        var targets = new List<Target>();
+        var isNear = snapshot.Soldiers.Any(man => man.Player != player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, home) < Alarm)
+            || snapshot.Suspicions.Any(suspicion => Vector2.Distance(suspicion.Position, home) < Alarm);
+        if (state.BaseFall > 0) targets.Add(new(home, free.Count));
+        else if (isNear) targets.Add(new(home, 2));
+        if (ClosedRoad(state, home) is { } closed) targets.Add(new(closed, 1));
+
+        // An own site that is being taken comes first, then the others from the nearest outwards.
+        var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
+        targets.AddRange(sites.Where(site => site.Owner == player && site.Taker >= 0 && site.Taker != player).Select(site => new Target(site.Position, 2)));
+        targets.AddRange(sites.Where(site => site.Owner != player).Select(site => new Target(site.Position, site.Owner < 0 ? 1 : 2)));
+
+        var spare = free.Count - targets.Sum(target => target.Need);
+        if (free.Count < 2) _attacks = false;
+        else if (spare >= SpareForAttack || (spare > 0 && sites.TrueForAll(site => site.Owner == player))) _attacks = true;
+
+        foreach (var target in targets)
+        {
+            for (var i = 0; i < target.Need && free.Count > 0; i++)
+            {
+                // Whoever is on the way there already keeps the job.
+                var squad = free.MinBy(unit => Vector2.Distance(unit.Centre, target.Place) - (IsGoal(unit, target.Place) ? 40 : 0));
+                Send(snapshot, squad, new Order(Place(squad, target.Place)), commands);
+                free.Remove(squad);
+            }
+        }
+
+        // The rest attacks, or waits at the own site that lies nearest to the enemy.
+        var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
+            .MinBy(place => Vector2.Distance(place, enemyHome));
+        foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
+    }
+
+    private void Send(Snapshot snapshot, Unit squad, Order order, List<Command> commands, int repeatAfter = TicksUntilRepeat, float within = Arrived)
+    {
+        var isKnown = _goals.TryGetValue(squad.Id, out var goal) && Vector2.Distance(goal, order.Target) < SameGoal;
+        var isLate = snapshot.Tick - _orderedAt.GetValueOrDefault(squad.Id, -repeatAfter) >= repeatAfter
+            && Vector2.Distance(squad.Centre, order.Target) > within;
+        if (isKnown && !isLate) return;
+        (_goals[squad.Id], _orderedAt[squad.Id]) = (order.Target, snapshot.Tick);
+        commands.Add(new MoveCommand([squad.Id], order));
+    }
+
+    private bool IsGoal(Unit squad, Vector2 place) => _goals.TryGetValue(squad.Id, out var goal) && Vector2.Distance(goal, place) < Spread + SameGoal;
+
+    /// <summary>Every squad has its own side of a goal, so that several do not stand on one spot.</summary>
+    private static Vector2 Place(Unit squad, Vector2 goal) => goal + Formations.Direction(squad.Id * 2.4f) * Spread;
+
+    /// <summary>The closed point of a road that lies nearest to the base: whoever blocks it stands there.</summary>
+    private Vector2? ClosedRoad(OperationState state, Vector2 home)
+    {
+        _roads ??= SupplyRoads.Of(map);
+        if (state.Roads.Length != _roads.Points.Count) return null;
+        var closed = _roads.NearestOf(Enumerable.Range(0, state.Roads.Length).Where(point => state.Roads[point] == 2), home);
+        return closed < 0 ? null : _roads.Points[closed];
+    }
+
+    /// <summary>A free place near the base, behind it first. A place the simulation refused is not tried twice in a row.</summary>
+    private Vector2? RoomFor(Snapshot snapshot, StructureKind kind, Vector2 home)
+    {
+        var back = Formations.Facing(home - new Vector2(map.Width, map.Depth) / 2);
+        var places = new List<Vector2>();
+        for (var ring = 9f; ring < Rules.BuildRadius - 2; ring += 3)
+        {
+            for (var turn = 0f; turn < MathF.PI; turn += 0.35f)
+            {
+                foreach (var side in (float[])[1, -1])
+                {
+                    var place = home + Formations.Direction(back + side * turn) * ring;
+                    if (BuildRules.Check(map, snapshot, player, kind, place, isTurned: false) == BuildProblem.None) places.Add(place);
+                }
+            }
+        }
+        return places.Count == 0 ? null : places[_buildings % places.Count];
+    }
+
+    /// <summary>How many squads of the type are on their way. Every building trains one type only.</summary>
+    private static int Queued(List<StructureState> own, SquadType type) =>
+        own.Where(structure => structure.Kind == Rules.Squads[type].From).Sum(Line);
+
+    private static int Line(StructureState structure) => (structure.Training is null ? 0 : 1) + structure.Waiting;
+
+    private static Vector2 Middle(StructureState structure) => new(structure.X + structure.Width / 2f, structure.Z + structure.Depth / 2f);
+
+    private static float DistanceTo(StructureState structure, Vector2 place) => Vector2.Distance(place,
+        Vector2.Clamp(place, new Vector2(structure.X, structure.Z), new Vector2(structure.X + structure.Width, structure.Z + structure.Depth)));
+
+    private static Vector2 Centre(IEnumerable<SoldierState> men)
+    {
+        var (sum, count) = (Vector2.Zero, 0);
+        foreach (var man in men) (sum, count) = (sum + man.Position, count + 1);
+        return sum / count;
+    }
+}

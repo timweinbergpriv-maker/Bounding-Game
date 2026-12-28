@@ -8,7 +8,7 @@ namespace Bounding.Game;
 /// <summary>What has just happened in the operation, in a line each below the clock. A line fades after a while.</summary>
 public partial class NewsLines(IGameSession session) : VBoxContainer
 {
-    private const int MostLines = 4;
+    private const int MostLines = 2;
     private const double SecondsShown = 10;
     private const double SecondsFading = 2;
 

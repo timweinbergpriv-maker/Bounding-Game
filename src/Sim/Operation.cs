@@ -28,6 +28,9 @@ internal sealed class Locality(Vector2 position, SiteKind kind, int point)
     /// <summary>For each player whether his men are close enough to see what goes on.</summary>
     public bool[] IsWatched { get; } = [false, false];
 
+    /// <summary>For how many seconds supply has come together here since the last lorry left.</summary>
+    public float Loading { get; set; }
+
     public float Radius => Balance.Default.Operation.SiteRadius[Kind];
 }
 
@@ -76,6 +79,27 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     }
 }
 
+/// <summary>A lorry that carries supply along the roads to the base of its side.</summary>
+internal sealed class Truck(int id, int player, int point, Vector2 position, float load)
+{
+    public int Id { get; } = id;
+    public int Player { get; } = player;
+    public float Load { get; } = load;
+
+    /// <summary>The point of the supply roads it passed last, and the one it is driving to, or -1 while it stands at a point.</summary>
+    public int Point { get; set; } = point;
+
+    public int Next { get; set; } = -1;
+    public Vector2 Position { get; set; } = position;
+    public float Facing { get; set; }
+
+    /// <summary>True while an enemy is close enough to stop it.</summary>
+    public bool IsHeld { get; set; }
+
+    /// <summary>For how many seconds an enemy has stood at it with nobody to defend it.</summary>
+    public float HeldSeconds { get; set; }
+}
+
 /// <summary>One of the two players of an operation.</summary>
 internal sealed class Side(int player)
 {
@@ -107,6 +131,12 @@ internal sealed class Side(int player)
     /// <summary>As in <see cref="OperationState.Roads"/>.</summary>
     public byte[] Roads { get; set; } = [];
 
+    /// <summary>For every point of the supply roads the next one on the free way to the base, or -1 where none leads there.</summary>
+    public int[] ToBase { get; set; } = [];
+
+    /// <summary>For how many seconds supply has come together at the edge of the map since the last lorry left.</summary>
+    public float Loading { get; set; }
+
     /// <summary>For how many seconds the enemy has stood in the base with no defender left.</summary>
     public float FallSeconds { get; set; }
 }
@@ -121,6 +151,9 @@ internal sealed class Operation
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
 
+    /// <summary>A move order that ends this close to an unfinished building means: go on building it.</summary>
+    private const float ResumeRange = 4;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly World _world;
@@ -132,6 +165,10 @@ internal sealed class Operation
     public Side[] Sides { get; } = [new(0), new(1)];
     public List<Locality> Sites { get; } = [];
     public List<Structure> Structures { get; } = [];
+
+    public List<Truck> Trucks { get; } = [];
+
+    private int _trucksSent;
 
     /// <summary>The squads that are building something in this tick.</summary>
     public HashSet<int> Working { get; } = [];
@@ -160,6 +197,7 @@ internal sealed class Operation
         Build();
         Train(simulation);
         foreach (var side in Sides) Provide(side);
+        Haul();
         Judge();
     }
 
@@ -192,10 +230,15 @@ internal sealed class Operation
         }
         var structures = Structures.Where(structure => structure.Player == player || structure.IsKnownTo[player])
             .Select(structure => Describe(structure, isOwn: structure.Player == player)).ToArray();
+        var trucks = Trucks.Where(truck => truck.Player == player || IsSeen(truck, player))
+            .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending);
+            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks };
     }
+
+    private bool IsSeen(Truck truck, int player) => _world.Soldiers.Any(soldier =>
+        soldier.Squad.Player == player && soldier.Condition.IsConscious && Vector2.Distance(soldier.Position, truck.Position) <= Rules.KnowRange);
 
     private static StructureState Describe(Structure structure, bool isOwn)
     {
@@ -285,12 +328,24 @@ internal sealed class Operation
         return true;
     }
 
-    /// <summary>Engineers work standing in a line in front of the wall that is nearest to them.</summary>
+    /// <summary>
+    /// Engineers work standing in a line in front of the wall that is nearest to them. They keep
+    /// to it: with more freedom they would look for cover too far away to work.
+    /// </summary>
     private static void SendToWork(Squad squad, Structure structure)
     {
         var place = structure.Outside(squad.Centre, 2.5f);
         var facing = Formations.Facing(structure.Centre - place);
-        squad.Follow(new Order(place, facing, Formation.Line), place, facing);
+        squad.Follow(new Order(place, facing, Formation.Line, Freedom: Freedom.Tight), place, facing);
+    }
+
+    /// <summary>Engineers who are sent to a building of their side that is not finished go on with it.</summary>
+    public void Resume(Squad squad, Vector2 target)
+    {
+        if (squad.Type != SquadType.Engineer) return;
+        var site = Structures.Where(structure => !structure.IsDone && structure.Player == squad.Player && structure.DistanceTo(target) <= ResumeRange)
+            .MinBy(structure => structure.DistanceTo(target));
+        if (site is not null) SendToWork(squad, site);
     }
 
     private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)
@@ -431,6 +486,7 @@ internal sealed class Operation
             foreach (var site in Sites)
                 if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
 
+            side.ToBase = roads.WaysFrom(side.BasePoint, closed);
             var use = new byte[count];
             var wasLinked = side.IsBaseLinked;
             side.IsBaseLinked = count == 0 || Trace(roads, side.Entry, side.BasePoint, closed, use);
@@ -532,7 +588,99 @@ internal sealed class Operation
         var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
         side.Inflow = (side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]);
         side.MenLimit = Rules.StartMen + Rules.MenPerSite * linked.Count;
-        if (_world.Tick > 0) side.Supply += side.Inflow / 60 * Step;
+    }
+
+    /// <summary>
+    /// Supply comes by lorry: from the edge of the map and from every site that a road links to the
+    /// base. It counts when the lorry has arrived. An enemy who stands at a lorry stops it, and
+    /// takes its load when nobody defends it.
+    /// </summary>
+    private void Haul()
+    {
+        var roads = Roads;
+        foreach (var side in Sides)
+        {
+            if (roads.Points.Count == 0)
+            {
+                // Without roads nothing can drive, so supply simply arrives.
+                side.Supply += side.Inflow / 60 * Step;
+                continue;
+            }
+            side.Loading = side.IsBaseLinked ? side.Loading + Step : 0;
+            if (side.Loading >= Rules.TruckSeconds)
+            {
+                side.Loading -= Rules.TruckSeconds;
+                Send(side, side.Entry, Rules.BaseInflow);
+            }
+            foreach (var site in Sites)
+            {
+                if (site.Owner != side.Player) continue;
+                site.Loading = site.IsLinked ? site.Loading + Step : 0;
+                if (site.Loading < Rules.TruckSeconds) continue;
+                site.Loading -= Rules.TruckSeconds;
+                Send(side, site.Point, Rules.SiteInflow[site.Kind]);
+            }
+        }
+        foreach (var truck in Trucks.ToArray()) Drive(truck, roads);
+    }
+
+    /// <summary>A lorry with what came in at the given rate per minute since the last one.</summary>
+    private void Send(Side side, int from, float perMinute)
+    {
+        var load = perMinute * Rules.TruckSeconds / 60;
+        if (from < 0 || from == side.BasePoint) side.Supply += load;
+        else Trucks.Add(new Truck(_trucksSent++, side.Player, from, Roads.Points[from], load));
+    }
+
+    private void Drive(Truck truck, SupplyRoads roads)
+    {
+        var side = Sides[truck.Player];
+        int foes = 0, guards = 0;
+        foreach (var soldier in _world.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious || Vector2.Distance(soldier.Position, truck.Position) > Rules.AmbushRange) continue;
+            if (soldier.Squad.Player == truck.Player) guards++;
+            else foes++;
+        }
+        truck.IsHeld = foes > 0;
+        truck.HeldSeconds = foes > 0 && guards == 0 ? truck.HeldSeconds + Step : 0;
+        if (truck.HeldSeconds >= Rules.AmbushSeconds)
+        {
+            Sides[1 - truck.Player].Supply += truck.Load;
+            Tell(truck.Player, News.TruckLost, truck.Position);
+            Tell(1 - truck.Player, News.TruckTaken, truck.Position);
+            Trucks.Remove(truck);
+            return;
+        }
+        if (truck.IsHeld) return;
+
+        var left = Rules.TruckSpeed * Step;
+        while (left > 0)
+        {
+            if (truck.Next < 0)
+            {
+                if (truck.Point == side.BasePoint)
+                {
+                    side.Supply += truck.Load;
+                    Trucks.Remove(truck);
+                    return;
+                }
+                // Where the road is closed it waits for it to open again or for another way.
+                var next = truck.Point < side.ToBase.Length ? side.ToBase[truck.Point] : -1;
+                if (next < 0 || next == truck.Point) return;
+                truck.Next = next;
+            }
+            var goal = roads.Points[truck.Next];
+            var distance = Vector2.Distance(truck.Position, goal);
+            if (distance > 0.01f) truck.Facing = Formations.Facing(goal - truck.Position);
+            if (distance > left)
+            {
+                truck.Position += (goal - truck.Position) / distance * left;
+                return;
+            }
+            (truck.Position, truck.Point, truck.Next) = (goal, truck.Next, -1);
+            left -= distance;
+        }
     }
 
     private void Judge()

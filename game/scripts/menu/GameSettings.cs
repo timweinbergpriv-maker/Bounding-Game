@@ -70,6 +70,7 @@ public static class GameSettings
     public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke", "Macht alles zusammen leiser oder lauter.");
     public static readonly Setting BattleVolume = Volume("battle_volume", "Gefecht", "Schüsse, Einschläge und Rufe der Soldaten.");
     public static readonly Setting RadioVolume = Volume("radio_volume", "Funk", "Meldungen, die dir die Truppführer über Funk schicken.");
+    public static readonly Setting GuideVolume = Volume("guide_volume", "Sprecher", "Die Stimme, die dir die Texte im Tutorial vorliest. Bei 0 % ist sie aus.");
     public static readonly Setting AmbienceVolume = Volume("ambience_volume", "Umgebung", "Wind, Vögel und andere Geräusche der Landschaft.");
     public static readonly Setting InterfaceVolume = Volume("interface_volume", "Menüs", "Geräusche beim Klicken in den Menüs.");
 
@@ -79,11 +80,11 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
-    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, AmbienceVolume, InterfaceVolume];
+    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
-    public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf großen Karten dauert ein Gefecht länger.");
+    public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
     public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
     public static readonly Setting MapVillages = Count("map_villages", "Dörfer", MapSettings.Default.Villages, limits => limits.Places, "Jedes Dorf ist ein Punkt zum Einnehmen. Ist die Karte voll, weichen dafür Höfe.");
@@ -236,6 +237,7 @@ public static class GameSettings
         ApplyVolume("Master", MasterVolume);
         ApplyVolume("Battle", BattleVolume);
         ApplyVolume("Radio", RadioVolume, isMuted: RadioSound.Pick(false, true));
+        ApplyVolume("Guide", GuideVolume);
         ApplyVolume("Ambience", AmbienceVolume);
         ApplyVolume("Interface", InterfaceVolume);
     }

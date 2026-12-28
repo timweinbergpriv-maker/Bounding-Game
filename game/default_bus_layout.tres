@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=7 format=3]
+[gd_resource type="AudioBusLayout" load_steps=9 format=3]
 
 [sub_resource type="AudioEffectHardLimiter" id="limiter"]
 ceiling_db = -0.5
@@ -44,6 +44,21 @@ gain = 4.0
 attack_us = 1500.0
 release_ms = 180.0
 
+[sub_resource type="AudioEffectCompressor" id="battle_under_guide"]
+resource_name = "Whoever explains something is heard above the battle"
+threshold = -32.0
+ratio = 2.0
+attack_us = 20000.0
+release_ms = 500.0
+sidechain = &"Guide"
+
+[sub_resource type="AudioEffectCompressor" id="radio_under_guide"]
+threshold = -32.0
+ratio = 2.0
+attack_us = 20000.0
+release_ms = 500.0
+sidechain = &"Guide"
+
 [resource]
 bus/0/name = &"Master"
 bus/0/solo = false
@@ -67,6 +82,8 @@ bus/2/mute = false
 bus/2/bypass_fx = false
 bus/2/volume_db = 0.0
 bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("battle_under_guide")
+bus/2/effect/0/enabled = true
 bus/3/name = &"Men"
 bus/3/solo = false
 bus/3/mute = false
@@ -127,3 +144,11 @@ bus/10/volume_db = 0.0
 bus/10/send = &"Master"
 bus/10/effect/0/effect = SubResource("radio_gain")
 bus/10/effect/0/enabled = true
+bus/10/effect/1/effect = SubResource("radio_under_guide")
+bus/10/effect/1/enabled = true
+bus/11/name = &"Guide"
+bus/11/solo = false
+bus/11/mute = false
+bus/11/bypass_fx = false
+bus/11/volume_db = 0.0
+bus/11/send = &"Master"

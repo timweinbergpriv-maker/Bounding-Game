@@ -56,7 +56,9 @@ public partial class Main : Node3D
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
-                Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
+                // An operation needs an opponent who builds up and takes sites as well.
+                IBot opponent = simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map);
+                Open(new LocalSession(simulation, player: 0, opponent));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
@@ -138,8 +140,10 @@ public partial class Main : Node3D
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        var missions = new MissionTool(session, views, _army, _hud, _planning);
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
+        views.Marks.Taken = plans.Taken = () => missions.Labels;
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
         var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera, views, _army);
@@ -163,11 +167,11 @@ public partial class Main : Node3D
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
         Node[] parts =
         [
-            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input,
+            new BattlefieldView(session.Map, hasFlags: !isOperation), _camera, _army, .. action, new Ambience(session), _planning, plans, views, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,

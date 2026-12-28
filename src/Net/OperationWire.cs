@@ -11,16 +11,21 @@ internal readonly record struct WireStructure(
     int Id, byte Player, byte Kind, ushort X, ushort Z, byte Width, byte Depth, byte Height, byte Built,
     byte Training, byte Trained, byte Waiting);
 
+/// <summary>The load travels in tenths.</summary>
+internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort Y, ushort Facing, ushort Load, bool IsHeld);
+
 /// <summary>
-/// The operation as it travels. The figures change all the time and are always sent; sites,
+/// The operation as it travels. The figures and the lorries change all the time and are always sent; sites,
 /// structures and roads are sent only when they differ from the baseline.
 /// </summary>
 internal sealed record WireOperation(
     ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
     byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending,
-    WireSite[] Sites, WireStructure[] Structures, byte[] Roads)
+    WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks)
 {
     public const int MostSites = 256;
+    public const int MostTrucks = 1024;
+    private const float LoadSteps = 10;
     public const int MostStructures = 1024;
     public const int MostRoadPoints = 1 << 16;
 
@@ -33,7 +38,7 @@ internal sealed record WireOperation(
             == (other.Supply, other.Inflow, other.Men, other.MenLimit, other.Support, other.EnemySupport, other.IsBaseLinked,
                 other.BaseFall, other.EnemyBaseFall, other.Winner, other.Ending)
         && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
-        && Roads.AsSpan().SequenceEqual(other.Roads);
+        && Roads.AsSpan().SequenceEqual(other.Roads) && Trucks.AsSpan().SequenceEqual(other.Trucks);
 
     public override int GetHashCode() => HashCode.Combine(Supply, Men, Sites.Length, Structures.Length, Roads.Length);
 
@@ -57,11 +62,18 @@ internal sealed record WireOperation(
                 Share(structure.Built), structure.Training is { } type ? (byte)(type + 1) : (byte)0, Share(structure.Trained),
                 (byte)Whole(structure.Waiting, 255));
         }
+        var trucks = new WireTruck[state.Trucks.Length];
+        for (var i = 0; i < trucks.Length; i++)
+        {
+            var truck = state.Trucks[i];
+            trucks[i] = new WireTruck(truck.Id, (byte)truck.Player, Place(truck.Position.X), Place(truck.Position.Y),
+                WireForm.Angle(truck.Facing), (ushort)Whole(truck.Load * LoadSteps, ushort.MaxValue), truck.IsHeld);
+        }
         return new WireOperation(
             (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
             (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
-            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, sites, structures, state.Roads);
+            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, sites, structures, state.Roads, trucks);
     }
 
     /// <summary>Back to what the view works with. Fails when the host sent a value no enum knows.</summary>
@@ -83,8 +95,19 @@ internal sealed record WireOperation(
                 structure.Training == 0 ? null : WireForm.Known<SquadType>((byte)(structure.Training - 1)),
                 structure.Trained / ShareSteps, structure.Waiting);
         }
+        var trucks = new TruckState[Trucks.Length];
+        for (var i = 0; i < trucks.Length; i++)
+        {
+            var truck = Trucks[i];
+            // Angles come back between -π and π, as the simulation gives them.
+            trucks[i] = new TruckState(truck.Id, truck.Player, new Vector2(truck.X, truck.Y) / WireForm.PlaceSteps,
+                (short)truck.Facing / WireForm.AngleSteps, truck.Load / LoadSteps, truck.IsHeld);
+        }
         return new OperationState(Supply, Inflow, Men, MenLimit, Support / SupportSteps, EnemySupport / SupportSteps, IsBaseLinked,
-            BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>(Ending));
+            BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>(Ending))
+        {
+            Trucks = trucks,
+        };
     }
 
     public static void Write(ByteWriter writer, WireOperation? now, WireOperation? before)
@@ -102,6 +125,17 @@ internal sealed record WireOperation(
         writer.Byte(now.EnemyBaseFall);
         writer.Byte(now.Winner);
         writer.Byte(now.Ending);
+        writer.UInt(now.Trucks.Length);
+        foreach (var truck in now.Trucks)
+        {
+            writer.UInt(truck.Id);
+            writer.Byte(truck.Player);
+            writer.Fixed16(truck.X);
+            writer.Fixed16(truck.Y);
+            writer.Fixed16(truck.Facing);
+            writer.UInt(truck.Load);
+            writer.Flag(truck.IsHeld);
+        }
 
         var isSame = before is not null && now.Sites.AsSpan().SequenceEqual(before.Sites);
         writer.Flag(isSame);
@@ -164,6 +198,10 @@ internal sealed record WireOperation(
         var enemyBaseFall = reader.Byte();
         var winner = reader.Byte();
         var ending = reader.Byte();
+        var trucks = new WireTruck[reader.UInt(MostTrucks)];
+        for (var i = 0; i < trucks.Length; i++)
+            trucks[i] = new WireTruck(reader.UInt(int.MaxValue), reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16(),
+                (ushort)reader.UInt(ushort.MaxValue), reader.Flag());
 
         var sites = before?.Sites;
         if (!reader.Flag())
@@ -191,7 +229,7 @@ internal sealed record WireOperation(
 
         if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
         return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending,
-            sites, structures, roads);
+            sites, structures, roads, trucks);
     }
 
     private static ushort Place(float metres) => (ushort)Whole(metres * WireForm.PlaceSteps, ushort.MaxValue);

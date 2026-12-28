@@ -34,6 +34,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>What is to be shown of the plans of the own squads.</summary>
     public Func<IReadOnlyList<PlanSketch>> Plans { get; set; } = () => [];
 
+    /// <summary>Places on the screen that the words of the plans keep clear of, besides the signs.</summary>
+    public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
+
     /// <summary>The target of the order that is being given.</summary>
     public SimVector? Target { get; set; }
 
@@ -80,7 +83,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
             foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
         else Operation.DrawOnMap(this, _view);
         var plans = Plans();
-        _pen.Draw(plans, _stack.Areas);
+        _pen.Draw(plans, _stack.Areas.Concat(Taken()));
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
 
@@ -100,7 +103,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         DrawScale();
 
         PlacedSign WithPlan(PlacedSign sign) => sign.SquadId is { } id && staying.TryGetValue(id, out var plan)
-            ? sign with { Note = sign.Note.Length > 0 ? sign.Note : plan ?? "", IsNoteWanted = true } : sign;
+            ? sign with { Note = string.Join("\n", new[] { sign.Note, plan }.Where(text => !string.IsNullOrEmpty(text))), IsNoteWanted = true } : sign;
     }
 
     private void Collect(Snapshot snapshot)
@@ -172,7 +175,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     {
         var metres = new[] { 100, 50, 20, 10 }.FirstOrDefault(metres => metres * _scale < 220, 5);
         var length = metres * _scale;
-        var right = new Vector2(Size.X - 24, Size.Y - 74);
+        var right = new Vector2(Size.X - 24, Size.Y - 114);
         var left = right + Vector2.Left * length;
         var color = Written(left);
         DrawPolyline([left + Vector2.Up * 6, left, right, right + Vector2.Up * 6], color, 1.6f, true);

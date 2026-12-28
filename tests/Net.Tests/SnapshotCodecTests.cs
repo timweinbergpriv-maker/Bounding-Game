@@ -26,6 +26,12 @@ public class SnapshotCodecTests
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
+        Missions:
+        [
+            new MissionState(2, MissionKind.HoldLine, [new Vector2(40.5f, 60), new Vector2(80, 62.25f), new Vector2(110, 90)], 0, 1.5f, "Linie steht",
+                [new MissionTask(1, MissionRole.Hold, new Vector2(50.25f, 61)), new MissionTask(7, MissionRole.Aid, new Vector2(70, 40.5f))]),
+            new MissionState(9, MissionKind.Attack, [new Vector2(150.75f, 33)], 12.5f, -2.25f, null, []),
+        ],
         Events:
         [
             new ShotEvent(3, WeaponType.MachineGun, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(-12.5f, -1.5f, 240), true),
@@ -51,7 +57,10 @@ public class SnapshotCodecTests
                 new StructureState(5, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, null, 0, 0),
             ],
             Roads: [0, 1, 1, 2, 0],
-            Winner: 1, Ending: Ending.SupportLost),
+            Winner: 1, Ending: Ending.SupportLost)
+        {
+            Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true)],
+        },
     };
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -80,6 +89,7 @@ public class SnapshotCodecTests
         Assert.Equal(expected.Squads, actual.Squads);
         Assert.Equal(expected.Suspicions, actual.Suspicions);
         Assert.Equal(expected.Smoke, actual.Smoke);
+        Assert.Equal(expected.Missions, actual.Missions);
         Assert.Equal(expected.Operation, actual.Operation);
     }
 
@@ -98,6 +108,7 @@ public class SnapshotCodecTests
         Table.AssertSameSquads(original.Squads, arrived.Squads);
         Assert.Equal(original.Suspicions, arrived.Suspicions);
         Assert.Equal(original.Smoke, arrived.Smoke);
+        Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
         foreach (var (expected, actual) in original.Soldiers.Zip(arrived.Soldiers))
@@ -109,7 +120,13 @@ public class SnapshotCodecTests
 
     private static void AssertSame(OperationState expected, OperationState actual)
     {
-        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [] }, actual with { Sites = [], Structures = [], Roads = [] });
+        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [] }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [] });
+        Assert.Equal(expected.Trucks.Length, actual.Trucks.Length);
+        foreach (var (truck, arrived) in expected.Trucks.Zip(actual.Trucks))
+        {
+            Assert.Equal(truck with { Facing = 0 }, arrived with { Facing = 0 });
+            Assert.Equal(truck.Facing, arrived.Facing, 0.0002f);
+        }
         Assert.Equal(expected.Sites, actual.Sites);
         Assert.Equal(expected.Structures, actual.Structures);
         Assert.Equal(expected.Roads, actual.Roads);
@@ -228,11 +245,11 @@ public class SnapshotCodecTests
         var (read, _, size) = Trip(now, before, events);
         Assert.Equal([3], read.Soldiers.Select(soldier => soldier.Id));
         Assert.Equal([1], read.Squads.Select(squad => squad.Id));
-        Assert.True(size <= 13, $"Removing one soldier and one squad took {size} bytes.");
+        Assert.True(size <= 15, $"Removing one soldier and one squad took {size} bytes.");
     }
 
     [Fact]
-    public void Smoke_and_plans_cost_nothing_while_they_stay_as_they_are()
+    public void Smoke_plans_and_missions_cost_nothing_while_they_stay_as_they_are()
     {
         var first = Colourful() with { Operation = null };
         var texts = new TextTable();
@@ -241,7 +258,7 @@ public class SnapshotCodecTests
         var (read, _, size) = Trip(same, before, []);
         AssertSame(same, read);
         // The one suspicion is sent whole each time and takes most of this.
-        Assert.True(size <= 18, $"A snapshot without news took {size} bytes.");
+        Assert.True(size <= 20, $"A snapshot without news took {size} bytes.");
 
         // One more point on a route and one cloud less both arrive.
         var plan = first.Squads[0].Plan!;
@@ -250,6 +267,12 @@ public class SnapshotCodecTests
         var arrived = WireForm.ToSnapshot(Trip(changed, before, []).Wire, [], texts);
         Table.AssertSameSquads([squad, first.Squads[1]], arrived.Squads);
         Assert.Equal([first.Smoke[1]], arrived.Smoke);
+
+        // A mission that turns, one that goes and one that is new all arrive as well.
+        var turned = first.Missions[0] with { Status = "Im Gefecht", Tasks = [first.Missions[0].Tasks[1]] };
+        var added = new MissionState(5, MissionKind.SecureArea, [new Vector2(20, 30)], 25, 0.5f, "Auf dem Weg in den Bereich", []);
+        var (moved, _, _) = Wire(first with { Tick = first.Tick + 3, Missions = [turned, added], Events = [] }, texts);
+        Table.AssertSameMissions([turned, added], WireForm.ToSnapshot(Trip(moved, before, []).Wire, [], texts).Missions);
     }
 
     [Fact]
@@ -330,9 +353,12 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Events", "Operation");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Missions", "Events", "Operation");
+        AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
+        AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks");
+        AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Training", "Trained", "Waiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
@@ -374,6 +400,8 @@ public class SnapshotCodecTests
     [InlineData(typeof(Drill))]
     [InlineData(typeof(ActionKind))]
     [InlineData(typeof(ContactKind))]
+    [InlineData(typeof(MissionKind))]
+    [InlineData(typeof(MissionRole))]
     [InlineData(typeof(Deed))]
     [InlineData(typeof(Approach))]
     [InlineData(typeof(SiteKind))]
