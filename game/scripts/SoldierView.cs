@@ -40,11 +40,11 @@ public partial class SoldierView : Node3D
     private readonly Material _selectedMaterial;
     private readonly Label3D _alert = WorldSpace.Sign(30);
 
-    private BodyTurn _turn = new();
-    private float _glance;
     private readonly MeshInstance3D? _slung;
     private readonly MeshInstance3D? _shouldered;
 
+    private BodyTurn _turn = new();
+    private float _glance;
     private Posture? _posture;
     private BodyPose _from;
     private float _change = 1;
