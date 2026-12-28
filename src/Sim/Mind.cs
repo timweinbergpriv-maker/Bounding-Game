@@ -64,8 +64,10 @@ internal sealed class Mind(World world, Soldier self)
             if (self.Action is not HugGroundAction) self.Begin(new HugGroundAction());
             return;
         }
-        // Nothing is finished first while an enemy stands a few steps away.
-        if (self.Action is { IsInterruptible: false } busy && !(busy is MoveAction && IsFaceToFace())) return;
+        // What cannot wait is finished first, except a run when an enemy stands a few steps away:
+        // then he may stop, but only to fight.
+        var isBusy = self.Action is { IsInterruptible: false };
+        if (isBusy && !(self.Action is MoveAction && IsFaceToFace())) return;
 
         _options.Clear();
         _inSight = null;
@@ -78,7 +80,7 @@ internal sealed class Mind(World world, Soldier self)
         ConsiderFire();
         ConsiderReload(threat);
         ConsiderWatching(threat);
-        Choose();
+        Choose(onlyToFight: isBusy);
     }
 
     /// <summary>True when he sees an enemy so close that only the fight with him counts.</summary>
@@ -98,7 +100,7 @@ internal sealed class Mind(World world, Soldier self)
         return contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + distance + 3 * contact.Uncertainty);
     }
 
-    private void Choose()
+    private void Choose(bool onlyToFight)
     {
         var best = _options[0];
         var second = best;
@@ -111,6 +113,7 @@ internal sealed class Mind(World world, Soldier self)
         var isRunning = self.Action?.Kind == best.Kind || self.Action?.Kind == second.Kind;
         if (!isRunning && second.Score > 0 && best.Score - second.Score < Rules.TieMargin && self.Random.Next() < 0.5f) best = second;
 
+        if (onlyToFight && best.Kind != ActionKind.AimedFire) return;
         var action = best.Begin();
         if (action != self.Action) self.Begin(action);
         // Whoever goes on although he has an enemy before his rifle may shoot on the way.
