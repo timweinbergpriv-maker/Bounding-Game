@@ -64,6 +64,10 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>So much further than the straight way a squad walks to go round an enemy and on to where it was sent.</summary>
     private const float ExtraMetres = 80;
+
+    /// <summary>A way round to the ordered place may be this much longer than its share of the straight way.</summary>
+    private const float BypassSlack = 40;
+    private const float SecondsBetweenBypasses = 20;
     private const float MissionRadius = 30;
     private const float PartnerRange = 80;
     private const float FallBackMetres = 40;
@@ -124,6 +128,12 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>The enemy who last threw the squad back, as its leader knew him then.</summary>
     private List<Barrier> _barrier = [];
+
+    /// <summary>The way to the ordered place that leads round whoever threw the squad back, while it takes it.</summary>
+    private List<Vector2>? _bypass;
+    private bool _awaitsBypass;
+    private int _nextBypass;
+    private bool _isSteady;
     private bool _hasConfirmed;
     private bool _isUrgent;
     private bool _isWithoutLeader;
@@ -190,6 +200,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         _isToldToStorm = false;
         _setbacks = 0;
         _barrier = [];
+        (_bypass, _awaitsBypass, _nextBypass) = (null, false, 0);
         _pursuit.End();
         _awaited = null;
         _taken = null;
@@ -244,7 +255,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         switch (Drill)
         {
             case Drill.March:
-                return new Advance(_front.IsTurning ? "Wendet die Front zum Gegner" : "Rückt vor");
+                if (_front.IsTurning) return new Advance("Wendet die Front zum Gegner");
+                return OnBypass ? new Advance("Geht auf einem Umweg zum Ziel", Route: _bypass) : new Advance("Rückt vor");
             case Drill.Clear when HasLeader:
                 return _clearing.AdvanceOf(soldier);
             case Drill.Build:
@@ -296,7 +308,12 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (!_isSetBack) _pursuit.End();
         else (_setbacks, _setBackAt) = (wasStorming ? MostSetbacksAlone : _setbacks + 1, world.Tick);
         if (_isSetBack && squad.Leader is { } head && head.Knowledge.Contacts.Count > 0)
-            _barrier = [.. head.Knowledge.Contacts.Select(c => new Barrier(c.EnemyId, c.Position, c.Danger * (IsInCover(c) ? 2 : 1)))];
+        {
+            // Whoever barred the way before and is out of mind by now has not gone for that.
+            var known = head.Knowledge.Contacts.Select(c => new Barrier(c.EnemyId, c.Position, c.Danger * (IsInCover(c) ? 2 : 1))).ToList();
+            _barrier = [.. known, .. _barrier.Where(old => !known.Exists(enemy => enemy.EnemyId == old.EnemyId))];
+        }
+        _bypass = null;
         _awaited = null;
         _groups = [.. fit.Select((man, index) => (man, index)).GroupBy(p => p.index % 2, p => p.man).Select(g => g.ToList())];
 
@@ -625,7 +642,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // Thrown back on the way, the order stands. The squad takes it up again when it is fit to.
-        if (_isSetBack && Drill == Drill.March && CanGoOn(fit))
+        if (_isSetBack && Drill == Drill.March && (CanGoOn(fit) || CanGoRound(fit)))
         {
             _isSetBack = false;
             Resume();
@@ -732,16 +749,59 @@ internal sealed partial class Tactics(World world, Squad squad)
         var strength = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
         var isBarred = _barrier.Count > 0 && (isWeak || _barrier.Sum(enemy => enemy.Weight) > strength);
         var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0;
+        var isRested = able.Count > 0
+            && (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
+            && !squad.IsUnderFire(QuietBeforeGoingOn)
+            && able.Average(m => m.Condition.Morale) >= Rules.BreakAwayMorale + SteadierBy;
+        // Fit to walk, though not to fight its way through: enough for a way the enemy does not see.
+        _isSteady = isRested && !isWeak;
         if (able.Count == 0 || isBarred || isSpent)
         {
             Report = "Kommt allein nicht ans Ziel, wartet auf Unterstützung";
             return false;
         }
         Report = "Sammelt sich und nimmt das Ziel dann wieder auf";
-        return (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
-            && !squad.IsUnderFire(QuietBeforeGoingOn)
-            && able.Average(m => m.Condition.Morale) >= Rules.BreakAwayMorale + SteadierBy;
+        return isRested;
     }
+
+    /// <summary>
+    /// Thrown back and steady again, but the straight way is still barred: the leader looks for
+    /// one to the ordered place that the enemy who threw him back hardly sees. True once he has it.
+    /// </summary>
+    private bool CanGoRound(List<Soldier> fit)
+    {
+        if (!_isSteady || _barrier.Count == 0 || FindWayRound(fit, [.. _barrier.Select(enemy => enemy.Place)]) is not { } way) return false;
+        _bypass = way;
+        return true;
+    }
+
+    /// <summary>
+    /// A way to where the squad was sent that the given enemies hardly see, or null. Told to do
+    /// exactly as ordered, the leader does not look for one.
+    /// </summary>
+    /// <remarks>As with a way round a flank, the first call asks and a later one brings the answer.</remarks>
+    private List<Vector2>? FindWayRound(List<Soldier> fit, List<Vector2> enemies)
+    {
+        if (Rules.DetourShare[Freedom] <= 1 || enemies.Count == 0 || _awaitsRoute) return null;
+        if (_awaitsBypass && !world.Detours.IsThinkingFor(squad)) _awaitsBypass = false;
+        if (_awaitsBypass)
+        {
+            if (world.Detours.Take(squad) is not { } detour) return null;
+            _awaitsBypass = false;
+            if (detour.Route is { } way && detour.Seen <= Rules.SeenMetres) return way;
+            _nextBypass = world.Tick + World.Ticks(SecondsBetweenBypasses);
+            return null;
+        }
+        if (world.Tick < _nextBypass) return null;
+
+        var start = fit.MinBy(m => Vector2.Distance(m.Position, squad.Centre))!.Position;
+        var longest = Vector2.Distance(start, squad.OrderCentre) * Rules.DetourShare[Freedom] + BypassSlack;
+        _awaitsBypass = world.Detours.Begin(squad, start, squad.OrderCentre, Groups(enemies[0], enemies), longest);
+        return null;
+    }
+
+    /// <summary>True while the squad is on a way round to its ordered place.</summary>
+    internal bool OnBypass => _bypass is not null && squad.HasDestination && !IsOffOrder;
 
     private bool IsCovered(Vector2 place, Vector2 enemy) =>
         world.IsSheltered(place) || world.Cover.Protection(world.Map.CellOf(place), enemy - place, Stance.Kneeling) >= 50;
@@ -760,8 +820,28 @@ internal sealed partial class Tactics(World world, Squad squad)
         var enemy = threats.Sum(c => (c.Kind == ContactKind.MachineGun ? 4 : 1) * (IsInCover(c) ? 2 : 1));
         var own = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
 
+        // A way round is planned in quiet and walked in quiet. Shot at on it, the squad fights like any other.
+        if (OnBypass && squad.IsUnderFire(ContactSeconds)) _bypass = null;
+        if (OnBypass)
+        {
+            if (Drill != Drill.March) Enter(Drill.March);
+            Report = null;
+            return;
+        }
+        // The order comes first: a way to where the squad was sent that the enemy does not see is better than a fight.
+        if (enemy * 4 > own && !squad.IsUnderFire(ContactSeconds))
+        {
+            List<Vector2> places = [.. threats.Select(c => c.Position), .. _barrier.Select(old => old.Place)];
+            if (FindWayRound(fit, places) is { } way)
+            {
+                _bypass = way;
+                Resume();
+                return;
+            }
+        }
+
         // A covered way round is worth taking unless the enemy is hardly worth the detour.
-        if (mayChoose && enemy * 4 > own && (world.Tick >= _nextPlan || _awaitsRoute))
+        if (mayChoose && enemy * 4 > own && !_awaitsBypass && (world.Tick >= _nextPlan || _awaitsRoute))
         {
             _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans);
             if (TryFlank(fit, friends, threats)) return;
@@ -957,12 +1037,14 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// The objective and one place for every group of enemies away from it: always the enemy
     /// furthest from all places chosen so far, until none is left that stands apart.
     /// </summary>
-    internal static List<Vector2> Groups(Vector2 objective, List<Contact> threats)
+    internal static List<Vector2> Groups(Vector2 objective, List<Contact> threats) => Groups(objective, [.. threats.Select(c => c.Position)]);
+
+    private static List<Vector2> Groups(Vector2 objective, List<Vector2> enemies)
     {
         List<Vector2> spots = [objective];
         while (spots.Count < MostEnemyGroups)
         {
-            var apart = threats.MaxBy(c => spots.Min(spot => Vector2.DistanceSquared(spot, c.Position)))!.Position;
+            var apart = enemies.MaxBy(place => spots.Min(spot => Vector2.DistanceSquared(spot, place)));
             if (spots.Min(spot => Vector2.Distance(spot, apart)) < EnemyGroupMetres) break;
             spots.Add(apart);
         }
@@ -1084,6 +1166,22 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (IsOffOrder || !squad.HasDestination) return;
         Report = null;
         squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
+        if (_bypass is { } way) squad.NoteWay([squad.Centre, .. way.Skip(NextOn(way, squad.Centre))]);
+    }
+
+    /// <summary>The corner of the way that comes next for somebody at the given place.</summary>
+    private static int NextOn(List<Vector2> way, Vector2 place)
+    {
+        var next = 0;
+        var least = Vector2.Distance(way[0], place);
+        for (var i = 1; i < way.Count; i++)
+        {
+            var along = way[i] - way[i - 1];
+            var share = Math.Clamp(Vector2.Dot(place - way[i - 1], along) / MathF.Max(along.LengthSquared(), 0.01f), 0, 1);
+            var distance = Vector2.Distance(place, way[i - 1] + along * share);
+            if (distance < least) (least, next) = (distance, i);
+        }
+        return next;
     }
 
     /// <summary>
