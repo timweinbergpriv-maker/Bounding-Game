@@ -108,6 +108,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     private bool _isSetBack;
     private int _setBackAt;
 
+    /// <summary>True while the squad storms because the player told it to. That is one deed, not a place to get to.</summary>
+    private bool _isToldToStorm;
+
     /// <summary>How often the squad fell back on its own since it got its order.</summary>
     private int _setbacks;
 
@@ -176,6 +179,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         Report = null;
         _hasGivenUp = false;
         _isSetBack = false;
+        _isToldToStorm = false;
         _setbacks = 0;
         _barrier = [];
         _pursuit.End();
@@ -273,13 +277,16 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         var fit = squad.Fit.ToList();
         if (fit.Count == 0) return;
+        // Beaten off in the close fight, the squad does not go in a second time on its own.
+        var wasStorming = Drill is Drill.Assault or Drill.Clear;
         Enter(Drill.BreakAway);
         Report = reason;
-        // Without a place to go to there is nothing to take up again.
-        _isSetBack = reason is not null && squad.HasDestination;
+        // Without a place to go to there is nothing to take up again. A storm the player ordered
+        // is over when it fails: whether to try again is his to decide.
+        _isSetBack = reason is not null && squad.HasDestination && !_isToldToStorm;
         _hasGivenUp = !_isSetBack;
         if (!_isSetBack) _pursuit.End();
-        else (_setbacks, _setBackAt) = (_setbacks + 1, world.Tick);
+        else (_setbacks, _setBackAt) = (wasStorming ? MostSetbacksAlone : _setbacks + 1, world.Tick);
         if (_isSetBack && squad.Leader is { } head && head.Knowledge.Contacts.Count > 0)
             _barrier = [.. head.Knowledge.Contacts.Select(c => new Barrier(c.EnemyId, c.Position, c.Danger * (IsInCover(c) ? 2 : 1)))];
         _awaited = null;
@@ -303,6 +310,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (fit.Count == 0) return;
         Reset();
         squad.Head(objective, Formations.Facing(objective - squad.Centre + new Vector2(0.01f, 0)));
+        _isToldToStorm = true;
         BeginAssault(fit.Where(IsAble).ToList() is { Count: > 0 } able ? able : fit, objective);
     }
 
@@ -635,6 +643,7 @@ internal sealed partial class Tactics(World world, Squad squad)
                 return;
         }
 
+        // Thrown back from a house, nobody is sent to its windows.
         if (Drill == Drill.March) squad.Reman();
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
@@ -690,7 +699,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         var own = world.Soldiers.Where(m => m.Squad.Player == squad.Player && m.Condition is { IsConscious: true, Wound: < Wound.Severe })
             .Select(m => m.Position).ToList();
         _barrier.RemoveAll(enemy => fit.Exists(m => m.Knowledge.HasSeenDown(enemy.EnemyId))
-            || own.Exists(place => Vector2.Distance(place, enemy.Place) < TakenMetres));
+            || own.Exists(place => Vector2.Distance(place, enemy.Place) < TakenMetres && world.Map.HouseAt(place) == world.Map.HouseAt(enemy.Place)));
         var friends = Partners().ToList();
         var strength = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
         var isBarred = _barrier.Count > 0 && (isWeak || _barrier.Sum(enemy => enemy.Weight) > strength);
