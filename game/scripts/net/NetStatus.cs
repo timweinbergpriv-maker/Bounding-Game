@@ -34,7 +34,7 @@ public partial class NetStatus : CanvasLayer
     {
         ClientProblem.Unreachable => "Unter dieser Adresse antwortet kein Host.",
         ClientProblem.OtherVersion => "Der Host hat eine andere Version des Spiels.",
-        ClientProblem.Full => "Das Gefecht ist schon voll besetzt.",
+        ClientProblem.Full => "Das Spiel ist schon voll besetzt.",
         _ => "Die Verbindung zum Host ist abgebrochen.",
     };
 }

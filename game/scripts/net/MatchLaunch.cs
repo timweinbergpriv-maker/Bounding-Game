@@ -18,10 +18,13 @@ public enum MatchKind
 
 /// <summary>
 /// How matches of this program are started. Until there is a lobby this comes from the command
-/// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>, and <c>--mode=operation</c>.
+/// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
 /// </summary>
 /// <param name="Map">Which map is played, as in <see cref="MatchSetup"/>. Who joins gets the map of the host.</param>
-/// <param name="Mode">A battle with all squads from the start, or an operation with bases and supply. Who joins plays what the host plays.</param>
+/// <param name="Mode">
+/// The game is the operation, with bases and supply. <c>--mode=battle</c> starts the bare fight with all squads from the
+/// start that lessons, missions and pictures of the developers build on. Who joins plays what the host plays.
+/// </param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
@@ -32,7 +35,7 @@ public sealed record MatchLaunch(
     MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
     string Map = MatchSetup.Village, Scenario? Scenario = null, Platoon? Platoon = null,
     LoadedMatch? Loaded = null,
-    GameMode Mode = GameMode.Battle)
+    GameMode Mode = GameMode.Operation)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));

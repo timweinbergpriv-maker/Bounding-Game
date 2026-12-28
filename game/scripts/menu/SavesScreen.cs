@@ -81,7 +81,7 @@ public partial class SavesScreen : Control
         foreach (var row in _rows.GetChildren()) row.QueueFree();
         foreach (var game in _games) AddRow(game);
         if (_games.Count == 0 && _save is null)
-            _rows.AddChild(MenuStyle.Text("Noch kein Spielstand. Im Gefecht mit Esc das Menü öffnen und „Speichern“ wählen.", 20, MenuStyle.FaintInk));
+            _rows.AddChild(MenuStyle.Text("Noch kein Spielstand. Im Spiel mit Esc das Menü öffnen und „Speichern“ wählen.", 20, MenuStyle.FaintInk));
     }
 
     private void AddNewRow(Container content)
@@ -104,7 +104,7 @@ public partial class SavesScreen : Control
 
         var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, RowHeight + 8) };
         row.AddChild(name);
-        row.AddChild(new ChoiceEntry("Neu speichern", 20, () => SaveAs(name.Text, null), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter }.Explain("Speichert das Gefecht unter dem Namen links."));
+        row.AddChild(new ChoiceEntry("Neu speichern", 20, () => SaveAs(name.Text, null), isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter }.Explain("Speichert das Spiel unter dem Namen links."));
         content.AddChild(row);
         content.AddChild(new ColorRect { Color = MenuStyle.Ink, CustomMinimumSize = new Vector2(0, 2) });
         name.GrabFocus();
@@ -121,7 +121,7 @@ public partial class SavesScreen : Control
         var ask = new SecondClick(() => entry, () => _save is not null ? $"„{game.Name}“ überschreiben?"
             : _losesMatch() ? "Laden? Was nicht gespeichert ist, geht verloren." : null);
         entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter }
-            .Explain(_save is not null ? "Überschreibt diesen Spielstand mit dem jetzigen Gefecht." : isUsable ? "Lädt dieses Gefecht. Es beginnt in der Pause." : "Dieser Spielstand lässt sich nicht mehr laden.");
+            .Explain(_save is not null ? "Überschreibt diesen Spielstand mit dem jetzigen Stand." : isUsable ? "Lädt diesen Spielstand. Das Spiel beginnt in der Pause." : "Dieser Spielstand lässt sich nicht mehr laden.");
         ask.Watch();
         if (isUsable)
         {
@@ -166,7 +166,7 @@ public partial class SavesScreen : Control
         if (info is null) return "Beschädigt, lässt sich nicht laden";
         if (!info.IsLoadable) return "Aus einer anderen Spielversion";
         var seconds = (int)(info.Tick * Simulation.TickSeconds);
-        return $"Gefechtszeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig";
+        return $"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig";
     }
 
     private static string When(DateTime time) =>
@@ -177,8 +177,8 @@ public partial class SavesScreen : Control
     private string FreeName()
     {
         var number = 1;
-        while (_games.Any(game => game.Name == $"Gefecht {number}")) number++;
-        return $"Gefecht {number}";
+        while (_games.Any(game => game.Name == $"Spielstand {number}")) number++;
+        return $"Spielstand {number}";
     }
 
     private void Pick(SavedGame game)
