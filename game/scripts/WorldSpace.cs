@@ -16,6 +16,18 @@ public static class WorldSpace
     public static StandardMaterial3D Paint(Color color, float roughness = 0.95f) =>
         new() { AlbedoColor = color, Roughness = roughness };
 
+    /// <summary>Text that floats in the world and keeps its size on the screen.</summary>
+    public static Label3D Sign(int fontSize) => new()
+    {
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+        FixedSize = true,
+        NoDepthTest = true,
+        PixelSize = 0.00075f,
+        FontSize = fontSize,
+        OutlineSize = 8,
+        OutlineModulate = new Color("f1ede3", 0.85f),
+    };
+
     public static StandardMaterial3D Marker(Color color) => new()
     {
         AlbedoColor = color,

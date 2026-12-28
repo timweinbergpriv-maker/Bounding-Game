@@ -28,8 +28,7 @@ public enum FireRule : byte
 }
 
 /// <summary>
-/// What a squad is to do. Only the target is mandatory. Freedom and fire rule are kept
-/// for the squad but have no effect before soldiers fight.
+/// What a squad is to do. Only the target is mandatory.
 /// </summary>
 public sealed record Order(
     Vector2 Target,

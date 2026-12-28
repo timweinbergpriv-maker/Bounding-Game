@@ -20,7 +20,6 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         InstanceCount = 256,
         VisibleInstanceCount = 0,
     };
-    private Formation _formation = Formation.Wedge;
     private Vector2? _selectFrom;
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
@@ -34,7 +33,6 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
         });
-        UpdateHud();
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -97,7 +95,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         _orderTarget = null;
         _preview.VisibleInstanceCount = 0;
         session.Send(new MoveCommand([.. army.Selected],
-            new Order(target.ToSim(), DraggedFacing(target, position), _formation, _orderApproach)));
+            new Order(target.ToSim(), DraggedFacing(target, position), hud.Formation, _orderApproach)));
     }
 
     private float? DraggedFacing(Vector3 target, Vector2 position)
@@ -112,11 +110,11 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         var shown = 0;
         if (facing is { } angle)
         {
-            var sizes = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId))
+            var sizes = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.Wound < Wound.Critical)
                 .GroupBy(soldier => soldier.SquadId).Select(squad => squad.Count()).ToList();
-            var centres = Formations.SquadCentres(_formation, sizes, target.ToSim(), angle);
+            var centres = Formations.SquadCentres(hud.Formation, sizes, target.ToSim(), angle);
             var basis = new Basis(Vector3.Up, WorldSpace.ToYaw(angle)) * new Basis(Vector3.Right, -Mathf.Pi / 2);
-            foreach (var slot in centres.Zip(sizes).SelectMany(s => Formations.Slots(_formation, s.Second, s.First, angle)))
+            foreach (var slot in centres.Zip(sizes).SelectMany(s => Formations.Slots(hud.Formation, s.Second, s.First, angle)))
             {
                 if (shown == _preview.InstanceCount) break;
                 _preview.SetInstanceTransform(shown++, new Transform3D(basis, session.Map.ToWorld(slot) + Vector3.Up * 0.12f));
@@ -130,8 +128,8 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         switch (key.PhysicalKeycode)
         {
             case Key.F:
-                _formation = (Formation)(((int)_formation + 1) % 3);
-                UpdateHud();
+                hud.Formation = (Formation)(((int)hud.Formation + 1) % 3);
+                hud.Refresh();
                 break;
             case Key.X when army.Selected.Count > 0:
                 session.Send(new StopCommand([.. army.Selected]));
@@ -148,12 +146,5 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private void Select(IEnumerable<int> squads)
     {
         army.Select(squads.ToArray());
-        UpdateHud();
-    }
-
-    private void UpdateHud()
-    {
-        var types = session.Current.Squads.Where(squad => army.Selected.Contains(squad.Id)).Select(squad => squad.Type);
-        hud.ShowSelection([.. types], _formation);
-    }
-}
+        hud.Refresh();
+    }}

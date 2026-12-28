@@ -14,6 +14,9 @@ public interface IGameSession
     Snapshot Current { get; }
     float Blend { get; }
 
+    /// <summary>Raised for every tick, so that no event is lost when a frame spans several.</summary>
+    event Action<Snapshot>? Ticked;
+
     void Send(Command command);
     void Advance(double seconds);
 }
@@ -39,8 +42,10 @@ public sealed class LocalSession : IGameSession
         _simulation = simulation;
         _bots = bots;
         Player = player;
-        Previous = Current = simulation.TakeSnapshot();
+        Previous = Current = simulation.TakeSnapshot(player);
     }
+
+    public event Action<Snapshot>? Ticked;
 
     public int Player { get; }
     public GameMap Map => _simulation.Map;
@@ -58,11 +63,12 @@ public sealed class LocalSession : IGameSession
         {
             _elapsed -= Simulation.TickSeconds;
             foreach (var bot in _bots)
-                foreach (var command in bot.Think(Current))
+                foreach (var command in bot.Think(_simulation.TakeSnapshot(bot.Player)))
                     _simulation.Submit(bot.Player, command);
             _simulation.Step();
             Previous = Current;
-            Current = _simulation.TakeSnapshot();
+            Current = _simulation.TakeSnapshot(Player);
+            Ticked?.Invoke(Current);
         }
     }
 }

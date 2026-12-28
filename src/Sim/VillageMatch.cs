@@ -59,6 +59,9 @@ public static class VillageMatch
         Wall(map, 86, 20, 26, 1);
         Wall(map, 30, 54, 34, 1);
 
+        Hedge(map, 65, 126, 1, 36);
+        Hedge(map, 74, 112, 22, 1);
+
         TreeLine(map, 66, 14, 66, 74, 3);
         TreeLine(map, 14, 88, 52, 88, 4);
         TreeLine(map, 126, 24, 126, 76, 3);
@@ -84,13 +87,20 @@ public static class VillageMatch
     }
 
     /// <summary>A low wall with a gate every 12 m. Roads stay open.</summary>
-    private static void Wall(GameMap map, int x, int z, int width, int depth)
+    private static void Wall(GameMap map, int x, int z, int width, int depth) =>
+        Row(map, x, z, width, depth, Terrain.LowWall);
+
+    /// <summary>Hides whoever is behind it but stops no bullet.</summary>
+    private static void Hedge(GameMap map, int x, int z, int width, int depth) =>
+        Row(map, x, z, width, depth, Terrain.Hedge);
+
+    private static void Row(GameMap map, int x, int z, int width, int depth, Terrain terrain)
     {
         for (var i = 0; i < Math.Max(width, depth); i++)
         {
             if (i % 12 is 6 or 7) continue;
             var (cx, cz) = width > depth ? (x + i, z) : (x, z + i);
-            PlaceOnOpenGround(map, cx, cz, Terrain.LowWall);
+            PlaceOnOpenGround(map, cx, cz, terrain);
         }
     }
 

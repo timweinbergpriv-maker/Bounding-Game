@@ -13,7 +13,7 @@ public enum ObstacleMaterial : byte
 }
 
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float PaceSpread, float Acceleration, float TurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float PaceSpread, float Acceleration, float TurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
@@ -23,11 +23,59 @@ public sealed record SquadValues(int Size, int Fireteams);
 public sealed record TerrainValues(
     bool Passable, int PathCost, float Speed, float Height, ObstacleMaterial Material, float Concealment);
 
+/// <summary>Heights in metres. Eye heights are the steps in which a soldier can raise himself to look or shoot.</summary>
+public sealed record PostureValues(
+    float[] EyeHeights, Dictionary<Stance, float> StanceEyeHeights, float Headroom, float BodyRadius,
+    Dictionary<Stance, float> Dispersion);
+
+/// <summary>Dispersion is the standard deviation in thousandths of the distance.</summary>
+public sealed record WeaponValues(
+    int Magazine, int SpareMagazines, float ReloadSeconds, int RoundsPerBurst, float SecondsPerRound,
+    float SecondsBetweenBursts, float Dispersion, float Range, float Suppression, float HalfDistance);
+
+public sealed record PerceptionValues(
+    [property: JsonPropertyName("secondsAt100Metres")] float SecondsAt100Metres,
+    float DistanceExponent, float Range, Dictionary<Stance, float> Stance,
+    float Running, float Walking, float Still, float SectorDegrees, float OutsideSector,
+    Dictionary<Pressure, float> Pressure, float MuzzleFlash, float MuzzleFlashSeconds,
+    float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
+    float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
+    float CallRange, float CallRangeInCombat, float CallSeconds);
+
+public sealed record SuppressionValues(
+    float Exponent, float BehindCover, float Alone, float NearLeader,
+    float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
+
+public sealed record MoraleValues(
+    float Start, float ComradeWounded, float ComradeKilled, float LeaderLost, float Flanked, float FlankedSeconds,
+    float AlonePerSecond, float HelplessPerSecond, float HelplessAfterSeconds, float EnemyDown,
+    float RecoveryPerSecond, float RecoveryAfterSeconds, float CapPerDead, float LowestCap,
+    float Wavering, float Broken, float Hysteresis);
+
+public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
+
+public sealed record WoundValues(
+    Dictionary<BodyPart, Dictionary<Wound, float>> Chances, float[] SevereDeathSeconds, float[] CriticalDeathSeconds,
+    float SelfAidSeconds, float LightSpeed, float LightDispersion, float SevereDispersion);
+
+public sealed record DecisionValues(
+    float RoleBonus, float RunningBonus, float TieMargin, float CoverAdvantage,
+    Dictionary<Freedom, float> CoverRadius, float CoverRadiusUnderFire, float BoundSeconds,
+    Dictionary<ActionKind, float> Scores);
+
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
     MovementValues Movement,
     FormationValues Formations,
     Dictionary<SquadType, SquadValues> Squads,
+    PostureValues Postures,
+    Dictionary<WeaponType, WeaponValues> Weapons,
+    PerceptionValues Perception,
+    SuppressionValues Suppression,
+    MoraleValues Morale,
+    StaminaValues Stamina,
+    WoundValues Wounds,
+    DecisionValues Decisions,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();

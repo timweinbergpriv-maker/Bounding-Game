@@ -15,14 +15,15 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         var simulation = VillageMatch.Create(seed: 1);
-        _session = new LocalSession(simulation, player: 0, new PatrolBot(1, simulation.Map));
+        _session = new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map));
 
         var camera = new CameraRig(_session.Map, new Vector3(34, 0, 100));
         var army = new ArmyView(_session);
-        _hud = new Hud();
+        _hud = new Hud(_session, army);
         AddChild(new BattlefieldView(_session.Map));
         AddChild(camera);
         AddChild(army);
+        AddChild(new FireEffects(_session));
         AddChild(_hud);
         AddChild(new CommandInput(_session, camera, army, _hud));
         AddChild(new PauseMenu());

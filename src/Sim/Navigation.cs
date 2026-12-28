@@ -19,7 +19,7 @@ internal sealed class Navigation(GameMap map)
     {
         for (var budget = PathsPerTick; budget > 0 && _requests.TryDequeue(out var request);)
         {
-            if (request.Action.IsCancelled) continue;
+            if (request.Action.IsEnded) continue;
             request.Action.SetPath(_pathfinder.FindPath(request.Soldier.Position, request.Soldier.Destination));
             budget--;
         }
@@ -78,7 +78,7 @@ internal sealed class Navigation(GameMap map)
 
         var speed = soldier.Velocity.Length();
         soldier.Activity = speed < 0.2f ? Activity.Idle
-            : map.TerrainAt(soldier.Position) == Terrain.LowWall ? Activity.Climbing
+            : map.IsBarrier(soldier.Position) ? Activity.Climbing
             : speed > 2.4f ? Activity.Running
             : Activity.Walking;
     }

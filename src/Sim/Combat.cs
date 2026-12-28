@@ -1,0 +1,153 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>Bullets and what they do: hits, wounds, suppression and shaken morale.</summary>
+internal sealed class Combat(World world)
+{
+    private const float ChanceToPassWood = 0.65f;
+    private const float ComradeRange = 10;
+    private const float LeaderRange = 15;
+    private const float ShockRange = 40;
+
+    /// <summary>Losses of another squad weigh less than those of the own one.</summary>
+    private const float OtherSquadShare = 0.5f;
+
+    /// <summary>Own men this close to the muzzle are not hit; they keep out of the line.</summary>
+    private const float SafeDistance = 4;
+
+    private static readonly PostureValues Postures = Balance.Default.Postures;
+
+    /// <summary>Fires one round at a point. Aim, stance and condition of the shooter spread it.</summary>
+    public void Fire(Soldier shooter, Vector3 target, float extraDispersion)
+    {
+        var weapon = shooter.Weapon;
+        weapon.Spend();
+        var isFirstOfBurst = world.Tick - shooter.LastShotTick > World.Ticks(1);
+        shooter.LastShotTick = world.Tick;
+
+        var from = shooter.Eyes;
+        var way = target - from;
+        var spread = weapon.Values.Dispersion / 1000 * way.Length() * extraDispersion
+            * Postures.Dispersion[shooter.Stance] * shooter.Condition.Dispersion;
+        var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
+        target += side * (spread * Normal(shooter.Random)) + Vector3.UnitY * (spread * Normal(shooter.Random));
+
+        var end = from + Vector3.Normalize(target - from) * weapon.Values.Range;
+        var reach = Trace.Reach(world.Map, from, end, () => shooter.Random.Next() < ChanceToPassWood);
+        var victim = FirstInLine(shooter, from, end, ref reach);
+        var impact = Vector3.Lerp(from, end, reach);
+        world.Events.Add(new ShotEvent(shooter.Id, weapon.Type, from, impact, victim is not null));
+
+        if (isFirstOfBurst) world.Perception.HearShot(shooter);
+        SuppressAlong(shooter, from, impact);
+        if (victim is not null) Wound(victim, impact.Y);
+    }
+
+    /// <summary>True when no own man stands in or close to the line of fire.</summary>
+    public bool IsLineFree(Soldier shooter, Vector2 target)
+    {
+        var way = target - shooter.Position;
+        foreach (var other in world.Soldiers)
+        {
+            if (other == shooter || other.Squad.Player != shooter.Squad.Player || !other.Condition.IsAlive) continue;
+            var along = Vector2.Dot(other.Position - shooter.Position, way) / way.LengthSquared();
+            if (along is <= 0 or >= 1 || along * way.Length() < SafeDistance) continue;
+            if (Vector2.Distance(shooter.Position + way * along, other.Position) < 0.8f) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A man is out of action or hurt: comrades who are near take it badly.</summary>
+    public void Shock(Soldier victim)
+    {
+        var isDead = !victim.Condition.IsAlive;
+        world.Events.Add(new CasualtyEvent(victim.Id, victim.Condition.Wound));
+        foreach (var other in world.Soldiers)
+        {
+            if (other == victim || !other.Condition.IsConscious) continue;
+            if (other.Squad.Player == victim.Squad.Player)
+            {
+                if (Vector2.Distance(other.Position, victim.Position) > ShockRange) continue;
+                if (isDead && other.Squad == victim.Squad) other.Condition.LoseComrade();
+                else other.Condition.ChangeMorale(
+                    (isDead ? Balance.Default.Morale.ComradeKilled : Balance.Default.Morale.ComradeWounded)
+                    * (other.Squad == victim.Squad ? 1 : OtherSquadShare));
+            }
+            else if (!victim.Condition.IsConscious && other.Knowledge.About(victim.Id) is { IsVisible: true })
+            {
+                other.Condition.ChangeMorale(Balance.Default.Morale.EnemyDown);
+            }
+        }
+        if (victim.Condition.IsConscious) return;
+        victim.FallDown();
+        world.Places.Release(victim);
+        if (!victim.Squad.LosesLeader(victim)) return;
+        foreach (var member in victim.Squad.Members)
+            if (member.Condition.IsConscious) member.Condition.ChangeMorale(Balance.Default.Morale.LeaderLost);
+    }
+
+    private Soldier? FirstInLine(Soldier shooter, Vector3 from, Vector3 end, ref float reach)
+    {
+        Soldier? first = null;
+        var start = new Vector2(from.X, from.Z);
+        var way = new Vector2(end.X, end.Z) - start;
+        var length = way.Length();
+        foreach (var other in world.Soldiers)
+        {
+            if (other == shooter || !other.Condition.IsAlive) continue;
+            var along = Vector2.Dot(other.Position - start, way) / (length * length);
+            if (along <= 0 || along >= reach) continue;
+            if (other.Squad.Player == shooter.Squad.Player && along * length < SafeDistance) continue;
+            if (Vector2.Distance(start + way * along, other.Position) > Postures.BodyRadius) continue;
+            var height = from.Y + (end.Y - from.Y) * along - world.Map.HeightAt(other.Position);
+            if (height < 0 || height > other.TopHeight) continue;
+            first = other;
+            reach = along;
+        }
+        return first;
+    }
+
+    private void SuppressAlong(Soldier shooter, Vector3 from, Vector3 to)
+    {
+        var values = shooter.Weapon.Values;
+        var rules = Balance.Default.Suppression;
+        var way = to - from;
+        foreach (var other in world.Soldiers)
+        {
+            if (other.Squad.Player == shooter.Squad.Player || !other.Condition.IsConscious) continue;
+            var along = Math.Clamp(Vector3.Dot(other.Top - from, way) / way.LengthSquared(), 0, 1);
+            var distance = Vector3.Distance(from + way * along, other.Top);
+            if (distance > 3 * values.HalfDistance) continue;
+
+            var amount = values.Suppression / (1 + MathF.Pow(distance / values.HalfDistance, rules.Exponent));
+            var towardsShooter = shooter.Position - other.Position;
+            if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
+            var comrades = other.Squad.Members.Where(m => m != other && m.Condition.IsConscious);
+            if (!comrades.Any(m => Vector2.Distance(m.Position, other.Position) < ComradeRange)) amount *= rules.Alone;
+            var leader = other.Squad.Leader;
+            if (leader is not null && leader != other && Vector2.Distance(leader.Position, other.Position) < LeaderRange) amount *= rules.NearLeader;
+
+            var wasCalm = other.Condition.SecondsSinceFire > 5;
+            var angle = MathF.IEEERemainder(Formations.Facing(towardsShooter) - other.Facing, MathF.Tau);
+            other.Condition.Suppress(amount, fromFlank: MathF.Abs(angle) > float.DegreesToRadians(100));
+            other.Squad.LastUnderFireTick = world.Tick;
+            if (wasCalm && other.Stance == Stance.Standing) other.Startle();
+        }
+    }
+
+    private void Wound(Soldier victim, float impactHeight)
+    {
+        var share = (impactHeight - world.Map.HeightAt(victim.Position)) / victim.TopHeight;
+        // Whoever only looks over a wall shows his head. Lying, a hit from the front is head or shoulders.
+        var part = share > 0.85f ? BodyPart.Head : share > 0.45f || victim.Stance == Stance.Prone ? BodyPart.Torso : BodyPart.Limbs;
+        victim.Condition.Hit(part, victim.Random);
+        Shock(victim);
+    }
+
+    private static float Normal(RandomStream random)
+    {
+        var radius = MathF.Sqrt(-2 * MathF.Log(1 - random.Next()));
+        return radius * MathF.Cos(MathF.Tau * random.Next());
+    }
+}

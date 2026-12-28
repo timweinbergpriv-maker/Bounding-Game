@@ -1,0 +1,157 @@
+namespace Bounding.Sim;
+
+public enum Pressure : byte
+{
+    Calm,
+    Pressed,
+    Pinned,
+    Paralysed,
+}
+
+public enum Spirit : byte
+{
+    Steady,
+    Wavering,
+    Broken,
+}
+
+public enum Wound : byte
+{
+    None,
+    Light,
+    Severe,
+    Critical,
+    Dead,
+}
+
+public enum BodyPart : byte
+{
+    Head,
+    Torso,
+    Limbs,
+}
+
+/// <summary>Suppression, morale, stamina and wounds of one soldier.</summary>
+public sealed class Condition
+{
+    private static readonly SuppressionValues SuppressionRules = Balance.Default.Suppression;
+    private static readonly MoraleValues MoraleRules = Balance.Default.Morale;
+    private static readonly StaminaValues StaminaRules = Balance.Default.Stamina;
+    private static readonly WoundValues WoundRules = Balance.Default.Wounds;
+
+    private readonly float _nerves;
+    private readonly float _courage;
+    private float _moraleCap = MoraleRules.Start;
+    private float _secondsSinceFire = 1000;
+    private float _secondsSinceFlanked = 1000;
+    private float _secondsPinned;
+    private float _secondsToLive;
+
+    internal Condition(RandomStream random)
+    {
+        _nerves = 0.85f + 0.3f * random.Next();
+        _courage = 0.85f + 0.3f * random.Next();
+    }
+
+    public float Suppression { get; private set; }
+    public float Morale { get; private set; } = MoraleRules.Start;
+    public float Stamina { get; private set; } = 100;
+    public Spirit Spirit { get; private set; }
+    public Wound Wound { get; private set; }
+
+    /// <summary>True while a wound kills him if nobody stops the bleeding.</summary>
+    public bool IsBleeding { get; private set; }
+
+    public Pressure Pressure => Suppression switch
+    {
+        < 25 => Pressure.Calm,
+        < 50 => Pressure.Pressed,
+        < 75 => Pressure.Pinned,
+        _ => Pressure.Paralysed,
+    };
+
+    public bool IsConscious => Wound < Wound.Critical;
+    public bool IsAlive => Wound < Wound.Dead;
+    public bool IsTired => Stamina < StaminaRules.Tired;
+    public float SecondsSinceFire => _secondsSinceFire;
+
+    internal float Dispersion =>
+        SuppressionRules.Dispersion[Pressure]
+        * (IsTired ? StaminaRules.TiredDispersion : 1)
+        * (Wound == Wound.Light ? WoundRules.LightDispersion : Wound == Wound.Severe ? WoundRules.SevereDispersion : 1);
+
+    /// <summary>A bullet or fragment came near. The amount already includes distance and cover.</summary>
+    internal void Suppress(float amount, bool fromFlank)
+    {
+        Suppression = MathF.Min(100, Suppression + amount * _nerves);
+        _secondsSinceFire = 0;
+        if (!fromFlank || _secondsSinceFlanked < MoraleRules.FlankedSeconds) return;
+        _secondsSinceFlanked = 0;
+        ChangeMorale(MoraleRules.Flanked);
+    }
+
+    internal void ChangeMorale(float amount)
+    {
+        Morale = Math.Clamp(Morale + (amount < 0 ? amount / _courage : amount * _courage), 0, _moraleCap);
+        if (Morale < MoraleRules.Broken) Spirit = Spirit.Broken;
+        else if (Morale < MoraleRules.Wavering && Spirit == Spirit.Steady) Spirit = Spirit.Wavering;
+        // Better only with a margin, so that nobody flickers between two moods.
+        else if (Morale >= MoraleRules.Wavering + MoraleRules.Hysteresis) Spirit = Spirit.Steady;
+        else if (Morale >= MoraleRules.Broken + MoraleRules.Hysteresis && Spirit == Spirit.Broken) Spirit = Spirit.Wavering;
+    }
+
+    internal void LoseComrade()
+    {
+        _moraleCap = MathF.Max(MoraleRules.LowestCap, _moraleCap - MoraleRules.CapPerDead);
+        ChangeMorale(MoraleRules.ComradeKilled);
+    }
+
+    internal Wound Hit(BodyPart part, RandomStream random)
+    {
+        var roll = random.Next();
+        var wound = Wound.Dead;
+        foreach (var (grade, chance) in WoundRules.Chances[part])
+        {
+            roll -= chance;
+            if (roll >= 0) continue;
+            wound = grade;
+            break;
+        }
+        // A second hit never helps: it makes things worse by at least one grade.
+        Wound = (Wound)Math.Min((int)Wound.Dead, Math.Max((int)wound, Wound == Wound.None ? 0 : (int)Wound + 1));
+        IsBleeding = Wound is Wound.Severe or Wound.Critical;
+        if (IsBleeding)
+        {
+            var range = Wound == Wound.Severe ? WoundRules.SevereDeathSeconds : WoundRules.CriticalDeathSeconds;
+            _secondsToLive = range[0] + (range[1] - range[0]) * random.Next();
+        }
+        return Wound;
+    }
+
+    internal void StopBleeding() => IsBleeding = false;
+
+    /// <summary>Returns true in the moment in which he bleeds to death.</summary>
+    internal bool Pass(float seconds, float speed, bool isCrawling, bool isAlone, bool squadFiresBack)
+    {
+        if (IsBleeding && (_secondsToLive -= seconds) <= 0)
+        {
+            Wound = Wound.Dead;
+            IsBleeding = false;
+            return true;
+        }
+
+        _secondsSinceFire += seconds;
+        _secondsSinceFlanked += seconds;
+        var decay = _secondsSinceFire > SuppressionRules.FastDecayAfterSeconds ? SuppressionRules.FastDecay : SuppressionRules.Decay;
+        Suppression = MathF.Max(0, Suppression - decay * seconds);
+
+        var effort = speed > 2.4f ? StaminaRules.Run : speed < 0.1f ? StaminaRules.Rest : isCrawling ? StaminaRules.Crawl : 0;
+        Stamina = Math.Clamp(Stamina + effort * seconds, 0, 100);
+
+        _secondsPinned = Pressure >= Pressure.Pinned && !squadFiresBack ? _secondsPinned + seconds : 0;
+        if (isAlone) ChangeMorale(MoraleRules.AlonePerSecond * seconds);
+        if (_secondsPinned > MoraleRules.HelplessAfterSeconds) ChangeMorale(MoraleRules.HelplessPerSecond * seconds);
+        if (_secondsSinceFire > MoraleRules.RecoveryAfterSeconds) ChangeMorale(MoraleRules.RecoveryPerSecond * seconds);
+        return false;
+    }
+}

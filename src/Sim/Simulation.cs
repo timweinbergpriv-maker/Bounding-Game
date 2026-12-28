@@ -11,41 +11,45 @@ public sealed class Simulation
     public const int TicksPerSecond = 20;
     public const float TickSeconds = 1f / TicksPerSecond;
 
-    private readonly List<Squad> _squads = [];
-    private readonly List<Soldier> _soldiers = [];
+    private const float LonelyDistance = 25;
+
+    private readonly World _world;
     private readonly List<IssuedCommand> _history = [];
     private readonly Queue<(int Player, Command Command)> _pending = new();
-    private readonly Dictionary<int, int> _claimedCells = [];
-    private readonly Navigation _navigation;
     private readonly uint _seed;
 
     public Simulation(GameMap map, uint seed)
     {
-        Map = map;
+        _world = new World(map);
         _seed = seed;
-        _navigation = new Navigation(map);
     }
 
-    public GameMap Map { get; }
-    public int Tick { get; private set; }
-    public IReadOnlyList<Squad> Squads => _squads;
-    public IReadOnlyList<Soldier> Soldiers => _soldiers;
+    public GameMap Map => _world.Map;
+    public int Tick => _world.Tick;
+    public IReadOnlyList<Squad> Squads => _world.Squads;
+    public IReadOnlyList<Soldier> Soldiers => _world.Soldiers;
+
+    /// <summary>What happened during the last step.</summary>
+    public IReadOnlyList<SimEvent> Events => _world.Events;
 
     public Squad AddSquad(int player, SquadType type, Vector2 centre, float facing)
     {
         var values = Balance.Default.Squads[type];
-        var squad = new Squad(_squads.Count, player, type);
-        _squads.Add(squad);
+        var squad = new Squad(_world, player, type);
+        _world.Squads.Add(squad);
         foreach (var slot in Formations.Slots(squad.Formation, values.Size, centre, facing))
         {
-            var fireteam = squad.Members.Count * values.Fireteams / values.Size;
-            var soldier = new Soldier(_soldiers.Count, squad, fireteam, _seed)
+            var number = squad.Members.Count;
+            // The leader has his hands free, the second man of a gun team carries the gun.
+            var weapon = type == SquadType.MachineGun && number == 1 ? WeaponType.MachineGun : WeaponType.Rifle;
+            var soldier = new Soldier(_world, squad, number * values.Fireteams / values.Size, weapon, _seed)
             {
                 Facing = facing,
                 WantedFacing = facing,
+                OrderedFacing = facing,
             };
-            soldier.Position = soldier.Destination = Claim(soldier, slot, _ => true);
-            _soldiers.Add(soldier);
+            _world.Places.Deploy(soldier, slot);
+            _world.Soldiers.Add(soldier);
             squad.Add(soldier);
         }
         return squad;
@@ -56,20 +60,19 @@ public sealed class Simulation
 
     public void Step()
     {
+        _world.Events.Clear();
         while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
-        _navigation.Update(_soldiers);
-        foreach (var squad in _squads) squad.MeasureProgress();
-        // Everyone decides on the same state before anyone moves, always in order of their numbers.
-        foreach (var soldier in _soldiers) soldier.Act();
-        foreach (var soldier in _soldiers) _navigation.MoveBody(soldier);
-        Tick++;
+        _world.Navigation.Update(_world.Soldiers);
+        _world.Perception.Update();
+        foreach (var squad in _world.Squads) squad.MeasureProgress();
+        // Always in order of their numbers, so that the same match runs the same way again.
+        foreach (var soldier in _world.Soldiers) soldier.Act();
+        foreach (var soldier in _world.Soldiers) Live(soldier);
+        _world.Tick++;
     }
 
-    public Snapshot TakeSnapshot() => new(
-        Tick,
-        [.. _soldiers.Select(s => new SoldierState(
-            s.Id, s.Squad.Id, s.Squad.Player, s.Position, s.Facing, s.Stance, s.Activity, s.Destination))],
-        [.. _squads.Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation))]);
+    /// <summary>What the given player may see right now.</summary>
+    public Snapshot TakeSnapshot(int player) => Reporter.Report(_world, player);
 
     public Replay TakeReplay() => new(_seed, Tick, [.. _history]);
 
@@ -77,23 +80,39 @@ public sealed class Simulation
     public ulong StateHash()
     {
         var hash = 14695981039346656037UL;
-        foreach (var soldier in _soldiers)
+        foreach (var soldier in _world.Soldiers)
         {
             Mix(soldier.Position.X);
             Mix(soldier.Position.Y);
             Mix(soldier.Facing);
+            Mix(soldier.Condition.Suppression);
+            Mix(soldier.Condition.Morale);
+            Mix((float)soldier.Condition.Wound);
+            Mix(soldier.Weapon.Rounds);
         }
         return hash;
 
         void Mix(float value) => hash = (hash ^ BitConverter.SingleToUInt32Bits(value)) * 1099511628211UL;
     }
 
+    private void Live(Soldier soldier)
+    {
+        if (!soldier.Condition.IsAlive) return;
+        if (soldier.Condition.IsConscious) _world.Navigation.MoveBody(soldier);
+        var squad = soldier.Squad;
+        var isAlone = squad.Members.Count > 1 && !squad.Fit.Any(other =>
+            other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance);
+        var hasDied = soldier.Condition.Pass(TickSeconds, soldier.Velocity.Length(),
+            soldier.Stance == Stance.Prone, isAlone, squad.HasFired(5));
+        if (hasDied) _world.Combat.Shock(soldier);
+    }
+
     private void Execute(int player, Command command)
     {
         // Commands may come from another computer: use only squads that exist and belong to the sender.
         var squads = command.SquadIds.Distinct()
-            .Where(id => id >= 0 && id < _squads.Count && _squads[id].Player == player)
-            .Select(id => _squads[id]).ToList();
+            .Where(id => id >= 0 && id < _world.Squads.Count && _world.Squads[id].Player == player)
+            .Select(id => _world.Squads[id]).Where(squad => squad.Leader is not null).ToList();
         if (squads.Count == 0) return;
 
         switch (command)
@@ -116,82 +135,31 @@ public sealed class Simulation
         var origin = squads.Aggregate(Vector2.Zero, (sum, squad) => sum + squad.Centre) / squads.Count;
         var travel = target - origin;
         var facing = order.Facing
-            ?? (travel.LengthSquared() > 1 ? Formations.Facing(travel) : squads[0].Members[0].Facing);
+            ?? (travel.LengthSquared() > 1 ? Formations.Facing(travel) : squads[0].Leader!.Facing);
         var right = Formations.Right(facing);
 
         squads = [.. squads.OrderBy(squad => Vector2.Dot(squad.Centre, right)).ThenBy(squad => squad.Id)];
-        foreach (var soldier in squads.SelectMany(squad => squad.Members)) Release(soldier);
-
-        var centres = Formations.SquadCentres(
-            order.Formation, [.. squads.Select(squad => squad.Members.Count)], target, facing);
+        var centres = Formations.SquadCentres(order.Formation, [.. squads.Select(squad => squad.Fit.Count())], target, facing);
         for (var i = 0; i < squads.Count; i++)
         {
             squads[i].Formation = order.Formation;
             squads[i].Order = order;
-            SendTo(squads[i], centres[i], facing, order.Approach);
+            Assign(squads[i], centres[i], facing);
         }
     }
 
-    private void SendTo(Squad squad, Vector2 centre, float facing, Approach approach)
+    private static void Assign(Squad squad, Vector2 centre, float facing)
     {
         // Left men take left slots, so that the squad does not cross its own ways.
         var right = Formations.Right(facing);
-        var slots = Formations.Slots(squad.Formation, squad.Members.Count, centre, facing)
-            .OrderBy(slot => Vector2.Dot(slot, right));
-        var members = squad.Members.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id);
-        foreach (var (soldier, slot) in members.Zip(slots))
-        {
-            var here = Map.CellOf(soldier.Position);
-            soldier.Destination = Claim(soldier, slot, cell => Map.AreConnected(here, cell));
-            soldier.Begin(new MoveAction(_navigation, squad, approach, facing, "Befehl: Bewegen"));
-        }
+        var members = squad.Fit.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).ToList();
+        var slots = Formations.Slots(squad.Formation, members.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
+        foreach (var (soldier, slot) in members.Zip(slots)) soldier.Receive(slot, facing);
     }
 
-    private void Stop(List<Squad> squads)
+    private static void Stop(List<Squad> squads)
     {
-        foreach (var soldier in squads.SelectMany(squad => squad.Members).Where(s => s.Action is not null))
-        {
-            Release(soldier);
-            var here = Map.CellOf(soldier.Position);
-            soldier.Destination = Claim(soldier, soldier.Position, cell => Map.AreConnected(here, cell));
-            soldier.Begin(new MoveAction(
-                _navigation, soldier.Squad, Approach.Careful, soldier.Facing, "Befehl: Halt"));
-        }
-    }
-
-    private void Release(Soldier soldier)
-    {
-        var cell = Map.CellOf(soldier.Destination);
-        if (_claimedCells.TryGetValue(cell, out var owner) && owner == soldier.Id) _claimedCells.Remove(cell);
-    }
-
-    /// <summary>Reserves the nearest free place to stand, so that no two soldiers want the same one.</summary>
-    private Vector2 Claim(Soldier soldier, Vector2 wish, Func<int, bool> isReachable)
-    {
-        int cx = (int)MathF.Floor(wish.X), cz = (int)MathF.Floor(wish.Y);
-        var limit = Map.Width + Map.Depth + Math.Abs(cx) + Math.Abs(cz);
-        for (var radius = 0; radius <= limit; radius++)
-        {
-            var best = -1;
-            var bestDistance = float.MaxValue;
-            for (var z = cz - radius; z <= cz + radius; z++)
-            {
-                var step = Math.Abs(z - cz) == radius ? 1 : Math.Max(1, 2 * radius);
-                for (var x = cx - radius; x <= cx + radius; x += step)
-                {
-                    if (!Map.IsPassable(x, z) || Map[x, z] == Terrain.LowWall) continue;
-                    var cell = Map.Index(x, z);
-                    if (_claimedCells.ContainsKey(cell) || !isReachable(cell)) continue;
-                    var distance = Vector2.DistanceSquared(Map.Centre(cell), wish);
-                    if (distance >= bestDistance) continue;
-                    best = cell;
-                    bestDistance = distance;
-                }
-            }
-            if (best < 0) continue;
-            _claimedCells[best] = soldier.Id;
-            return Map.Centre(best);
-        }
-        throw new InvalidOperationException("No free place left on the map.");
+        foreach (var soldier in squads.SelectMany(squad => squad.Fit).Where(s => s.OrderedPlace is not null))
+            soldier.Receive(soldier.Position, soldier.Facing);
     }
 }
