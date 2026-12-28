@@ -15,6 +15,10 @@ internal sealed partial class Tactics
     private const float LongestJoinSeconds = 300;
     private const float BesideMetres = 20;
     private const float DetourMetres = 120;
+    private const float HandOverMetres = 25;
+    private const float SecondsBetweenAmmunitionCalls = 180;
+    private const int LeastMagazinesToShare = 4;
+    private const int MagazinesToFillUpTo = 3;
     private const int LeastToJoin = 4;
     private const int LeastShooters = 2;
 
@@ -22,6 +26,7 @@ internal sealed partial class Tactics
     private int _helpingFrom;
     private Vector2 _cameFrom;
     private Vector2 _goingTo;
+    private int _nextAmmunitionCall;
 
     /// <summary>
     /// What this squad says to a request: how much it could do, or why it cannot. An empty reason
@@ -40,6 +45,7 @@ internal sealed partial class Tactics
             {
                 Need.Medic => "Versorgen noch Verwundete.",
                 Need.Reinforcement => "Sind schon als Verstärkung unterwegs.",
+                Need.Ammunition => "Bringen schon Munition.",
                 _ => "Geben schon Feuerschutz.",
             });
         }
@@ -67,6 +73,7 @@ internal sealed partial class Tactics
             Need.Smoke => _casualties.CanLay(request.Place, request.Enemy ?? request.Place) ? (1000 - Vector2.Distance(squad.Centre, request.Place), null)
                 : (0, _casualties.HasSmoke ? "" : "Kein Rauch mehr."),
             Need.Reinforcement => ConsiderJoining(request, fit, isOnTheWay),
+            Need.Ammunition => ConsiderSupplying(request, fit, isOnTheWay),
             _ => ConsiderCovering(request, fit, isSameMatter),
         };
     }
@@ -79,6 +86,20 @@ internal sealed partial class Tactics
         var map = world.Map;
         var isReachable = map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Asker.Centre));
         if (Strength(fit) < LeastToJoin || !isReachable) return (0, "");
+        return (1000 - Vector2.Distance(squad.Centre, request.Asker.Centre), null);
+    }
+
+    private (float Worth, string? Refusal) ConsiderSupplying(Request request, List<Soldier> fit, bool isOnTheWay)
+    {
+        if (squad.IsInCombat) return (0, "Stehen unter Feuer.");
+        if (isOnTheWay || Freedom == Freedom.Tight) return (0, "Eigener Auftrag geht vor.");
+        // Only what both carry can change hands, and the squad keeps enough for itself.
+        var kinds = request.Asker.Fit.Select(m => m.Weapon.Type).ToHashSet();
+        var men = fit.Where(m => kinds.Contains(m.Weapon.Type)).ToList();
+        if (men.Count == 0) return (0, "");
+        if (men.Sum(m => m.Weapon.SpareMagazines) < men.Count * LeastMagazinesToShare) return (0, "Munition knapp.");
+        var map = world.Map;
+        if (!map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Asker.Centre))) return (0, "");
         return (1000 - Vector2.Distance(squad.Centre, request.Asker.Centre), null);
     }
 
@@ -136,8 +157,8 @@ internal sealed partial class Tactics
         else
         {
             _cameFrom = squad.Centre;
-            _goingTo = request.Need == Need.Medic ? request.Place : Beside(request);
-            GoTo(_goingTo, request.Need == Need.Medic ? null : request.Place);
+            _goingTo = request.Need switch { Need.Medic => request.Place, Need.Ammunition => Behind(request), _ => Beside(request) };
+            GoTo(_goingTo, request.Need == Need.Reinforcement ? request.Place : null);
         }
         _helping = request;
     }
@@ -176,6 +197,7 @@ internal sealed partial class Tactics
             Occasion.Stalled => seconds < LongestStalledHelpSeconds && _supported is null && Drill is Drill.Support or Drill.Bounding,
             Occasion.BreakAway => Drill == Drill.BreakAway,
             Occasion.Outnumbered => seconds < LongestJoinSeconds && squad.IsInCombat,
+            Occasion.Low => seconds < LongestJoinSeconds && !request.IsSettled && IsLowOnAmmunition(squad.Fit.ToList()),
             _ => seconds < LongestMedicHelpSeconds
                 && squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true }),
         };
@@ -197,6 +219,7 @@ internal sealed partial class Tactics
     private void Liaise()
     {
         ConfirmSupport();
+        HandOver();
         // A man who lies bleeding is reason enough to call again, also when nobody reported him.
         if (squad.Members.Any(m => m.Condition is { IsConscious: false, IsAlive: true, IsBleeding: true })) AskForMedic("Erbitten Sanitäter.");
         AskForReinforcement();
@@ -218,6 +241,54 @@ internal sealed partial class Tactics
         world.Net.Ask(squad, Need.Reinforcement, Occasion.Outnumbered, enemy.Position, "Erbitten Verstärkung.");
     }
 
+    /// <summary>The place a little behind the squad that asked, away from its enemy.</summary>
+    private Vector2 Behind(Request request)
+    {
+        var centre = request.Asker.Centre;
+        var back = request.Enemy is { } enemy ? Vector2.Normalize(centre - enemy + new Vector2(0.01f, 0)) : Vector2.Normalize(squad.Centre - centre + new Vector2(0.01f, 0));
+        return Vector2.Clamp(centre + back * (HandOverMetres / 2), new Vector2(2, 2), new Vector2(world.Map.Width - 2, world.Map.Depth - 2));
+    }
+
+    private static bool IsLowOnAmmunition(List<Soldier> fit) => fit.Sum(m => m.Weapon.SpareMagazines) < fit.Count;
+
+    /// <summary>Says that ammunition runs low, and asks for some when there is somebody to ask. Asks again after a while.</summary>
+    private void ReportAmmunition(List<Soldier> fit)
+    {
+        var isLow = IsLowOnAmmunition(fit);
+        if (isLow && (!_isLowOnAmmunition || world.Tick >= _nextAmmunitionCall))
+        {
+            _nextAmmunitionCall = world.Tick + World.Ticks(SecondsBetweenAmmunitionCalls);
+            var enemy = Mind.MostUrgent(Certain(squad.Leader!), squad.Centre)?.Position;
+            var isAsked = squad.Type != SquadType.Medic
+                && world.Net.Ask(squad, Need.Ammunition, Occasion.Low, squad.Centre, "Munition knapp. Erbitten Munition.", towards: enemy) is not null;
+            if (!isAsked && !_isLowOnAmmunition) world.Report(squad, "Munition knapp.");
+        }
+        _isLowOnAmmunition = isLow;
+    }
+
+    /// <summary>Arrived with the ammunition: every weapon both squads carry is filled up from what this squad can spare.</summary>
+    private void HandOver()
+    {
+        if (_helping is not { Need: Need.Ammunition, IsSettled: false } request || !request.Standing.Contains(squad)) return;
+        if (Vector2.Distance(squad.Centre, request.Asker.Centre) > HandOverMetres) return;
+        foreach (var kind in squad.Fit.Select(m => m.Weapon.Type).Distinct().ToList())
+        {
+            var givers = squad.Fit.Where(m => m.Weapon.Type == kind).ToList();
+            var takers = request.Asker.Fit.Where(m => m.Weapon.Type == kind).ToList();
+            if (takers.Count == 0) continue;
+            // Half of what the squad has stays with it.
+            var spare = givers.Sum(m => m.Weapon.SpareMagazines) / 2;
+            while (spare > 0 && takers.MinBy(m => m.Weapon.SpareMagazines) is { Weapon.SpareMagazines: < MagazinesToFillUpTo } taker)
+            {
+                givers.MaxBy(m => m.Weapon.SpareMagazines)!.Weapon.SpareMagazines--;
+                taker.Weapon.SpareMagazines++;
+                spare--;
+            }
+        }
+        request.IsSettled = true;
+        world.Report(squad, "Munition übergeben.", request.Asker);
+    }
+
     /// <summary>The place next to the squad that asked, on the side this squad comes from.</summary>
     private Vector2 Beside(Request request)
     {
@@ -234,7 +305,7 @@ internal sealed partial class Tactics
         if (_helping is not { } request || !Helps(request)) return;
         // Whatever the squad got into on its way, it goes on to where it is needed.
         if (request.Need != Need.CoveringFire && Drill == Drill.March && Vector2.Distance(squad.WayEnd, _goingTo) > BackAtPlaceMetres
-            && Vector2.Distance(squad.Centre, _goingTo) > BackAtPlaceMetres) GoTo(_goingTo, request.Need == Need.Medic ? null : request.Place);
+            && Vector2.Distance(squad.Centre, _goingTo) > BackAtPlaceMetres) GoTo(_goingTo, request.Need == Need.Reinforcement ? request.Place : null);
         if (request.Standing.Contains(squad) || world.Tick - _helpingFrom < World.Ticks(Balance.Default.Perception.RadioSeconds)) return;
         request.Standing.Add(squad);
         _hasConfirmed = true;
@@ -242,6 +313,7 @@ internal sealed partial class Tactics
         {
             Need.Medic => "Sanitäter kommt.",
             Need.Reinforcement => "Verstärkung kommt.",
+            Need.Ammunition => "Munition kommt.",
             _ => "Feuerschutz steht.",
         }, request.Asker);
     }

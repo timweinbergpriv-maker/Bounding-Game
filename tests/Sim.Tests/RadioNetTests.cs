@@ -211,6 +211,44 @@ public class RadioNetTests
     }
 
     [Fact]
+    public void A_squad_short_of_ammunition_gets_some_from_a_neighbour_who_goes_back_afterwards()
+    {
+        var simulation = new Simulation(new GameMap(220, 100), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(140, 50), 0);
+        var neighbour = simulation.AddSquad(0, SquadType.Rifle, new(70, 60), 0);
+        Run(simulation, 2);
+        foreach (var man in squad.Members) man.Weapon.SpareMagazines = 0;
+        var before = neighbour.Members.Sum(m => m.Weapon.SpareMagazines);
+
+        var heard = Run(simulation, 90);
+        Assert.Equal(["Munition knapp. Erbitten Munition.", "Munition kommt.", "Munition übergeben."], heard.Select(h => h.Text));
+        Assert.Equal((neighbour.Id, squad.Id), (heard[2].Squad, heard[2].To!.Value));
+        var given = squad.Members.Sum(m => m.Weapon.SpareMagazines);
+        Assert.True(given >= 2 * squad.Members.Count, $"The squad got {given} magazines.");
+        Assert.Equal(before, given + neighbour.Members.Sum(m => m.Weapon.SpareMagazines));
+        Assert.True(neighbour.Members.Sum(m => m.Weapon.SpareMagazines) * 2 >= before, "The neighbour gave away more than half.");
+
+        Run(simulation, 60);
+        Assert.Null(simulation.World.Net.HelpedBy(neighbour));
+        Assert.True(Vector2.Distance(neighbour.Centre, new(70, 60)) < 15, $"The neighbour is at {neighbour.Centre}.");
+    }
+
+    [Fact]
+    public void A_neighbour_who_is_short_himself_keeps_his_ammunition()
+    {
+        var simulation = new Simulation(new GameMap(220, 100), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(140, 50), 0);
+        var neighbour = simulation.AddSquad(0, SquadType.Rifle, new(70, 60), 0);
+        Run(simulation, 2);
+        foreach (var man in squad.Members) man.Weapon.SpareMagazines = 0;
+        foreach (var man in neighbour.Members) man.Weapon.SpareMagazines = 2;
+
+        var heard = Run(simulation, 60);
+        Assert.Equal(["Munition knapp. Erbitten Munition.", "Negativ. Munition knapp."], heard.Select(h => h.Text));
+        Assert.All(squad.Members, man => Assert.Equal(0, man.Weapon.SpareMagazines));
+    }
+
+    [Fact]
     public void A_squad_without_smoke_asks_and_the_neighbour_throws_it()
     {
         var thrown = Count(seed =>

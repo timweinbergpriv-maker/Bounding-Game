@@ -481,9 +481,7 @@ internal sealed partial class Tactics(World world, Squad squad)
                 world.Report(squad, isPinned ? "Liegen fest." : "Stehen unter Feuer.");
         }
 
-        var isLow = fit.Sum(m => m.Weapon.SpareMagazines) < fit.Count;
-        if (isLow && !_isLowOnAmmunition) world.Report(squad, "Munition knapp.");
-        _isLowOnAmmunition = isLow;
+        ReportAmmunition(fit);
 
         if (Drill != Drill.March || !squad.HasDestination || _hasGivenUp) return;
         var isUnderWay = fit.Any(HasWayToGo);
