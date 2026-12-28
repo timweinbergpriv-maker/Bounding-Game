@@ -130,15 +130,16 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
             if (simEvent is BlastEvent blast) HearBlast(blast);
-            if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket);
+            if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket.From);
+            if (simEvent is MortarEvent bomb) HearLaunch(bomb.From);
         }
         HearHouses(snapshot);
     }
 
-    /// <summary>A launcher goes off with a bang like that of a small charge. Out of sight only the hit is heard.</summary>
-    private void HearLaunch(RocketEvent rocket)
+    /// <summary>A launcher or a mortar goes off with a bang like that of a small charge. Out of sight only the hit is heard.</summary>
+    private void HearLaunch(System.Numerics.Vector3 from)
     {
-        var place = new Vector3(rocket.From.X, rocket.From.Y, rocket.From.Z);
+        var place = new Vector3(from.X, from.Y, from.Z);
         var sound = Sounds.Grenade;
         var far = Progress(_ear.GlobalPosition.DistanceTo(place), (sound.From, sound.To));
         if (far < 1) Send(_blasts, sound.Close, place, Mathf.LinearToDb(Mathf.Sqrt(1 - far)) - 5);

@@ -71,6 +71,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         SquadType.AntiTank => "Panzerabwehr",
         SquadType.Drone => "Drohnen",
         SquadType.Jammer => "Störtrupp",
+        SquadType.Mortar => "Mörsertrupp",
+        SquadType.Marksman => "Scharfschützen",
         _ => type.ToString(),
     };
 
@@ -236,7 +238,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
-        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher });
+        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher or GearType.Mortar });
 
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>
@@ -263,6 +265,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
+            if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }
     }
 

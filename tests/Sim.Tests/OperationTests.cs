@@ -186,6 +186,23 @@ public class OperationTests
     }
 
     [Fact]
+    public void Launchers_and_mortars_are_refilled_for_supply_at_the_base_only()
+    {
+        var simulation = Quiet();
+        var side = simulation.World.Operation!.Sides[0];
+        var home = side.Base.Centre;
+        var near = simulation.AddSquad(0, SquadType.Mortar, home + new Vector2(0, 12), 0).Members.Single(man => man.Gear is not null).Gear!;
+        var far = simulation.AddSquad(0, SquadType.AntiTank, home + new Vector2(0, 70), 0).Members.Single(man => man.Gear is not null).Gear!;
+        (near.Left, far.Left) = (0, 0);
+        side.Supply = 7;
+        Run(simulation, 12);
+        // Seven is enough for three bombs.
+        Assert.Equal(3, near.Left);
+        Assert.Equal(0, far.Left);
+        Assert.InRange(side.Supply, 0.9f, 1.1f);
+    }
+
+    [Fact]
     public void A_rocket_burns_out_a_lorry_and_the_wreck_stays_beside_the_road()
     {
         var simulation = Quiet();
