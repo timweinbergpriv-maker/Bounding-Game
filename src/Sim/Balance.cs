@@ -44,7 +44,14 @@ public sealed record ArmourValues(float Front, float Side, float Rear, float Wit
 public sealed record VehicleValues(
     int Seats, float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
     float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance,
-    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits);
+    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits, CannonValues? Cannon = null);
+
+/// <summary>
+/// The gun of a tank. Dispersion is in metres at a thousand metres, the clearance is how far own men
+/// have to be from the target. A place it is told to bombard gets so many shells.
+/// </summary>
+public sealed record CannonValues(
+    float ShortestRange, float Range, float Speed, float Dispersion, float ReloadSeconds, float OwnMenClearance, float MostUncertain, int ShellsOrdered);
 
 /// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
 public sealed record GearValues(int Supply, float Cost, float RefillSeconds);

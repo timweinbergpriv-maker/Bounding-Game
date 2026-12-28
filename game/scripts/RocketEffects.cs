@@ -100,6 +100,8 @@ public partial class RocketEffects(IGameSession session) : Node3D
                 var tube = new Vector3(bomb.From.X, bomb.From.Y - 0.1f, bomb.From.Z) + level * 0.7f;
                 _flights.Add(new Flight(tube, tube + Vector3.Up * 7 + level * 2, 0.08f, true) { HasJet = false });
             }
+            if (simEvent is CannonEvent shell && shell.From != shell.To)
+                _flights.Add(new Flight(new(shell.From.X, shell.From.Y, shell.From.Z), new(shell.To.X, shell.To.Y, shell.To.Z), Mathf.Max(0.05f, shell.Seconds), true) { HasJet = false });
             if (simEvent is RocketEvent rocket && rocket.From != rocket.To)
                 _flights.Add(new Flight(new(rocket.From.X, rocket.From.Y, rocket.From.Z), new(rocket.To.X, rocket.To.Y, rocket.To.Z), Mathf.Max(0.05f, rocket.Seconds), rocket.SoldierId >= 0));
         }

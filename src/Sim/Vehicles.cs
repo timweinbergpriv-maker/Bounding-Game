@@ -6,6 +6,9 @@ public enum VehicleType : byte
 {
     /// <summary>An armoured carrier on eight wheels with a machine gun on its roof.</summary>
     Carrier,
+
+    /// <summary>On tracks, with thick armour in front and a large gun in the turret.</summary>
+    Tank,
 }
 
 /// <summary>
@@ -60,6 +63,13 @@ public sealed class Vehicle
     internal int FirePlaceUntil { get; set; }
 
     internal Contact? Target { get; set; }
+
+    /// <summary>So many shells are still to go to the place it was told to fire at.</summary>
+    internal int ShellsOrdered { get; set; }
+
+    /// <summary>Where the last hit struck, and how long that matters.</summary>
+    internal Vector2 HurtFrom { get; set; }
+    internal int HurtUntil { get; set; }
 
     /// <summary>The squad that rides along, gets in or gets out.</summary>
     internal Squad? Riders { get; set; }
@@ -120,6 +130,14 @@ internal sealed class Vehicles(World world)
     private const float MostUncertain = 12;
     private const float AlignedDegrees = 3;
     private const float FirePlaceSeconds = 12;
+    private const float BombardSeconds = 60;
+
+    /// <summary>So many men this close together are worth a shell.</summary>
+    private const int WorthAShell = 3;
+    private const float GroupMetres = 5;
+
+    /// <summary>A hit that does less than this bounces off.</summary>
+    private const float LeastThrough = 0.15f;
     private const float LookAheadMetres = 7;
     private const float GivesUpAfterSeconds = 6;
     private const float WithdrawMetres = 50;
@@ -149,6 +167,7 @@ internal sealed class Vehicles(World world)
             man.Vehicle = vehicle;
         }
         vehicle.Commander.Weapon = new Weapon(vehicle.Values.Weapon) { SpareMagazines = vehicle.Values.SpareMagazines };
+        if (vehicle.Values.Cannon is not null) vehicle.Commander.Gear = new Gear(GearType.Cannon);
         Carry(vehicle);
     }
 
@@ -178,7 +197,11 @@ internal sealed class Vehicles(World world)
         switch (deed)
         {
             case Deed.Suppress:
-                (vehicle.FirePlace, vehicle.FirePlaceUntil) = (target, world.Tick + World.Ticks(FirePlaceSeconds));
+                (vehicle.FirePlace, vehicle.FirePlaceUntil, vehicle.ShellsOrdered) = (target, world.Tick + World.Ticks(FirePlaceSeconds), 0);
+                world.Acknowledge(vehicle.Squad, "Verstanden.");
+                break;
+            case Deed.Bombard when vehicle.Values.Cannon is { } cannon:
+                (vehicle.FirePlace, vehicle.FirePlaceUntil, vehicle.ShellsOrdered) = (target, world.Tick + World.Ticks(BombardSeconds), cannon.ShellsOrdered);
                 world.Acknowledge(vehicle.Squad, "Verstanden.");
                 break;
             case Deed.Storm:
@@ -329,6 +352,8 @@ internal sealed class Vehicles(World world)
             if (vehicle.IsWreck || !vehicle.Values.Hits.TryGetValue(explosive, out var hit) || vehicle.DistanceTo(place) > hit.Within) continue;
             var local = vehicle.Local(place) / new Vector2(vehicle.Values.Length, vehicle.Values.Width);
             var share = MathF.Abs(local.X) < MathF.Abs(local.Y) ? hit.Side : local.X > 0 ? hit.Front : hit.Rear;
+            if (share <= 0) continue;
+            world.Events.Add(new ArmourEvent(new Vector3(place.X, world.Map.HeightAt(vehicle.Position) + vehicle.Values.Height / 2, place.Y), share >= LeastThrough));
             Suffer(vehicle, share * (0.7f + 0.6f * vehicle.Commander.Random.Next()), place);
         }
     }
@@ -411,7 +436,12 @@ internal sealed class Vehicles(World world)
                 if (vehicle.IsBackingUp) wanted = -wanted;
             }
         }
-        else if (vehicle.Speed == 0) heading = vehicle.Commander.OrderedPlace is null && vehicle.Squad.HasDestination ? vehicle.FinalFacing : vehicle.Facing;
+        else if (vehicle.Speed == 0)
+        {
+            // A tank shows its thick front to whatever can hurt it.
+            heading = vehicle.Values.Cannon is not null && Threat(vehicle) is { } threat ? Formations.Facing(threat - vehicle.Position)
+                : vehicle.Commander.OrderedPlace is null && vehicle.Squad.HasDestination ? vehicle.FinalFacing : vehicle.Facing;
+        }
 
         var change = values.Acceleration * Simulation.TickSeconds;
         vehicle.Speed += Math.Clamp(wanted - vehicle.Speed, -2 * change, change);
@@ -427,6 +457,11 @@ internal sealed class Vehicles(World world)
         var isStuck = vehicle.Way is not null && vehicle.Riding is not (Riding.GettingIn or Riding.GettingOut) && MathF.Abs(vehicle.Speed) < 0.1f && MathF.Abs(turn) < limit / 2;
         vehicle.StuckSeconds = isStuck ? vehicle.StuckSeconds + Simulation.TickSeconds : 0;
     }
+
+    /// <summary>Where the last hit came from, or the enemy vehicle it knows of.</summary>
+    private Vector2? Threat(Vehicle vehicle) => vehicle.Commander.Knowledge.Contacts.Where(contact => contact.IsArmoured && world.Tick - contact.Tick <= World.Ticks(FreshSeconds))
+        .OrderBy(contact => Vector2.DistanceSquared(contact.Position, vehicle.Position)).Select(contact => (Vector2?)contact.Position).FirstOrDefault()
+        ?? (world.Tick < vehicle.HurtUntil ? vehicle.HurtFrom : null);
 
     private static float Pace(Vehicle vehicle) => (vehicle.Squad.Order?.Approach ?? vehicle.Squad.Conduct.Approach) switch
     {
@@ -458,14 +493,14 @@ internal sealed class Vehicles(World world)
         return ahead;
     }
 
-    /// <summary>The enemy the gun is worth firing at. Bullets do nothing to armour.</summary>
+    /// <summary>The enemy the guns are worth firing at. Only a cannon does something to armour.</summary>
     private Contact? Choose(Vehicle vehicle)
     {
         var commander = vehicle.Commander;
         var rule = vehicle.Squad.Order?.FireRule ?? vehicle.Squad.Conduct.FireRule;
         if (rule == FireRule.Hold || (rule == FireRule.ReturnFire && !vehicle.Squad.IsUnderFire(10))) return null;
         return commander.Knowledge.Contacts
-            .Where(contact => !contact.IsArmoured && Vector2.Distance(contact.Position, vehicle.Position) < commander.Weapon.Values.Range)
+            .Where(contact => (!contact.IsArmoured || commander.Gear is { Type: GearType.Cannon, Left: > 0 }) && Vector2.Distance(contact.Position, vehicle.Position) < commander.Weapon.Values.Range)
             .Where(contact => contact.IsVisible || (rule != FireRule.OnSight && contact.Uncertainty <= MostUncertain
                 && world.Tick - contact.Tick <= World.Ticks(FreshSeconds) && !IsNearOwnMen(vehicle, contact.Position)))
             .OrderByDescending(contact => contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + Vector2.Distance(contact.Position, vehicle.Position) + 3 * contact.Uncertainty))
@@ -492,9 +527,17 @@ internal sealed class Vehicles(World world)
             : vehicle.Facing;
         var limit = float.DegreesToRadians(vehicle.Values.TurretDegrees) * Simulation.TickSeconds;
         vehicle.TurretFacing = MathF.IEEERemainder(vehicle.TurretFacing + Math.Clamp(Turn(vehicle.TurretFacing, wanted), -limit, limit), MathF.Tau);
-        if (place is not { } target || world.Tick < vehicle.NextRound) return;
+        if (place is not { } target) return;
         if (MathF.Abs(Turn(vehicle.TurretFacing, wanted)) > float.DegreesToRadians(AlignedDegrees)) return;
+        var isOrdered = !isSeen && vehicle.FirePlace is not null && vehicle.ShellsOrdered > 0;
+        if (isOrdered || (vehicle.FirePlace != target && vehicle.Target is { } enemy && IsWorthAShell(commander, enemy)))
+        {
+            if (FireCannon(vehicle, target, height) && isOrdered && --vehicle.ShellsOrdered == 0) vehicle.FirePlace = null;
+            // It waits for the next shell when bullets are of no use.
+            if (isOrdered || vehicle.Target!.IsArmoured) return;
+        }
 
+        if (world.Tick < vehicle.NextRound) return;
         var weapon = commander.Weapon;
         if (weapon.Rounds == 0)
         {
@@ -510,6 +553,25 @@ internal sealed class Vehicles(World world)
         if (vehicle.RoundsInBurst < weapon.Values.RoundsPerBurst) return;
         vehicle.RoundsInBurst = 0;
         vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.SecondsBetweenBursts);
+    }
+
+    /// <summary>Armour, men in a house, a machine gun, whoever has a launcher and small groups are. For a single man the machine gun will do.</summary>
+    private bool IsWorthAShell(Soldier commander, Contact enemy) => commander.Vehicle!.Values.Cannon is { } cannon && enemy.Uncertainty <= cannon.MostUncertain
+        && (enemy.IsArmoured || enemy.Kind == ContactKind.MachineGun || world.Map.HouseAt(enemy.Position) is not null
+            || commander.Knowledge.Contacts.Count(other => Vector2.Distance(other.Position, enemy.Position) <= GroupMetres) >= WorthAShell);
+
+    /// <summary>Sends a shell on its way, if one is loaded, gets there and hurts none of the own men.</summary>
+    private bool FireCannon(Vehicle vehicle, Vector2 target, float height)
+    {
+        var (commander, values) = (vehicle.Commander, vehicle.Values.Cannon!);
+        if (commander.Gear is not { Type: GearType.Cannon, Left: > 0 } gear || world.Tick < gear.ReadyFrom) return false;
+        var distance = Vector2.Distance(vehicle.Position, target);
+        if (distance < values.ShortestRange || distance > values.Range || !world.Combat.IsLineFree(commander, target)) return false;
+        if (world.Soldiers.Any(man => man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle
+            && Vector2.Distance(man.Position, target) < values.OwnMenClearance)) return false;
+        if (world.Rockets.AimFrom(commander.Eyes, target, height) is not { } aim) return false;
+        world.Rockets.Fire(commander, aim, MathF.Abs(vehicle.Speed) > 1 ? vehicle.Values.MovingDispersion : 1);
+        return true;
     }
 
     /// <summary>Takes the men inside along. They look out of the hatches and see where the turret looks.</summary>
@@ -615,6 +677,7 @@ internal sealed class Vehicles(World world)
     {
         vehicle.Damage = MathF.Min(1, vehicle.Damage + amount);
         vehicle.Squad.NoteIncoming();
+        (vehicle.HurtFrom, vehicle.HurtUntil) = (from, world.Tick + World.Ticks(FreshSeconds));
         if (vehicle.Damage >= 1)
         {
             BurnOut(vehicle);
@@ -650,6 +713,7 @@ internal sealed class Vehicles(World world)
             if (man.Vehicle != vehicle) continue;
             man.OrderedPlace = null;
             // The gun on the roof burns with the rest.
+            if (man == vehicle.Commander) man.Gear = null;
             if (man == vehicle.Commander && man.Weapon.Type != WeaponType.Rifle) man.Weapon = new Weapon(WeaponType.Rifle);
             if (man.Random.Next() >= vehicle.Values.EscapeChance)
             {

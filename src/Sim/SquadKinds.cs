@@ -14,6 +14,7 @@ public enum SquadType : byte
 
     /// <summary>The crew of an armoured carrier.</summary>
     Carrier,
+    Tank,
 }
 
 /// <summary>What a kind of squad is there for. Leaders, missions and the computer player go by this, not by the kind itself.</summary>
@@ -45,6 +46,9 @@ public enum GearType : byte
 
     /// <summary>A light mortar for targets that others see and report.</summary>
     Mortar,
+
+    /// <summary>The gun of a tank, which belongs to whoever commands it.</summary>
+    Cannon,
 }
 
 /// <summary>A piece of equipment with what is left to use up.</summary>

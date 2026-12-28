@@ -27,6 +27,12 @@ public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float 
 /// <summary>A mortar bomb leaves its tube and comes down after the given seconds.</summary>
 public sealed record MortarEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
+/// <summary>The gun of a tank goes off. Seconds is how long the shell flies.</summary>
+public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+
+/// <summary>Something struck a vehicle: it went through the armour, or did next to nothing to it.</summary>
+public sealed record ArmourEvent(Vector3 Position, bool IsThrough) : SimEvent;
+
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 

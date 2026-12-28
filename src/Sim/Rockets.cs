@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Bounding.Sim;
 
-/// <summary>Rockets from the shoulder: where they can be fired at, their flight and what they hit.</summary>
+/// <summary>Rockets from the shoulder and shells of tanks: where they can be fired at, their flight and what they hit.</summary>
 internal sealed class Rockets(World world)
 {
     /// <summary>A hit this close to the place he aims at still does what it should.</summary>
@@ -18,7 +18,7 @@ internal sealed class Rockets(World world)
 
     private readonly List<Rocket> _live = [];
 
-    private sealed record Rocket(Vector2 Place, int HitTick, int Player);
+    private sealed record Rocket(Vector2 Place, int HitTick, int Player, Explosive Explosive);
 
     /// <summary>True for a place that is neither too close nor too far away.</summary>
     public static bool IsInRange(Soldier gunner, Vector2 target) =>
@@ -45,12 +45,29 @@ internal sealed class Rockets(World world)
             {
                 if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
                 var from = gunner.Above(height);
-                var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
-                var inside = hit + Vector3.Normalize(aim - from) * BehindWall;
-                if (Vector3.Distance(hit, aim) <= GoodEnough || (house is not null && world.Map.HouseAt(new(inside.X, inside.Z)) == house)) return (height, aim);
+                if (GetsThere(from, aim, house)) return (height, aim);
             }
         }
         return null;
+    }
+
+    /// <summary>The same for a gun on a vehicle, which cannot choose its height.</summary>
+    public Vector3? AimFrom(Vector3 from, Vector2 target, float above)
+    {
+        var house = world.Map.HouseAt(target);
+        foreach (var higher in house is null ? [0] : (float[])[0, HigherUp])
+        {
+            var aim = new Vector3(target.X, world.Map.HeightAt(target) + above + higher, target.Y);
+            if (GetsThere(from, aim, house)) return aim;
+        }
+        return null;
+    }
+
+    private bool GetsThere(Vector3 from, Vector3 aim, Building? house)
+    {
+        var hit = Vector3.Lerp(from, aim, Trace.Reach(world.Map, from, aim, () => false));
+        var inside = hit + Vector3.Normalize(aim - from) * BehindWall;
+        return Vector3.Distance(hit, aim) <= GoodEnough || (house is not null && world.Map.HouseAt(new(inside.X, inside.Z)) == house);
     }
 
     /// <summary>Fires. The rocket flies straight until it hits something, or on and away when it hits nothing.</summary>
@@ -59,22 +76,39 @@ internal sealed class Rockets(World world)
         if (Lay(gunner, target) is not (_, var aim)) return;
         gunner.Gear!.Left--;
         gunner.Gear.ReadyFrom = world.Tick + World.Ticks(Rules.ReloadSeconds);
-        gunner.LastShotTick = world.Tick;
         var from = gunner.Eyes;
-        var spread = Rules.Dispersion / 1000 * Vector3.Distance(from, aim) * gunner.Condition.Dispersion;
+        var (hit, seconds) = Fly(gunner, from, aim, Rules.Dispersion, Rules.Range * 1.5f, Rules.Speed, Explosive.Rocket);
+        world.Events.Add(new RocketEvent(gunner.Id, from, hit, seconds));
+    }
+
+    /// <summary>The same with the gun of the tank that he commands.</summary>
+    public void Fire(Soldier commander, Vector3 aim, float extraDispersion)
+    {
+        var values = commander.Vehicle!.Values.Cannon!;
+        commander.Gear!.Left--;
+        commander.Gear.ReadyFrom = world.Tick + World.Ticks(values.ReloadSeconds);
+        var from = commander.Eyes;
+        var (hit, seconds) = Fly(commander, from, aim, values.Dispersion * extraDispersion, values.Range * 1.5f, values.Speed, Explosive.TankShell);
+        world.Events.Add(new CannonEvent(commander.Id, from, hit, seconds));
+    }
+
+    private (Vector3 Hit, float Seconds) Fly(Soldier gunner, Vector3 from, Vector3 aim, float dispersion, float range, float speed, Explosive explosive)
+    {
+        gunner.LastShotTick = world.Tick;
+        var spread = dispersion / 1000 * Vector3.Distance(from, aim) * gunner.Condition.Dispersion;
         var way = Vector3.Normalize(aim - from);
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
         aim += side * (spread * Combat.Normal(gunner.Random)) + Vector3.UnitY * (spread * Combat.Normal(gunner.Random));
 
         way = Vector3.Normalize(aim - from);
-        var end = from + way * Rules.Range * 1.5f;
+        var end = from + way * range;
         var reach = Trace.Reach(world.Map, from, end, () => false);
-        world.Vehicles.FirstInLine(from, end, ref reach, speed: Rules.Speed);
+        world.Vehicles.FirstInLine(from, end, ref reach, gunner.Vehicle, speed);
         var hit = Vector3.Lerp(from, end, reach);
-        var seconds = Vector3.Distance(from, hit) / Rules.Speed;
-        world.Events.Add(new RocketEvent(gunner.Id, from, hit, seconds));
+        var seconds = Vector3.Distance(from, hit) / speed;
         world.Perception.HearShot(gunner);
-        if (reach < 1) _live.Add(new Rocket(PlaceOfBurst(hit, way), world.Tick + World.Ticks(seconds), gunner.Squad.Player));
+        if (reach < 1) _live.Add(new Rocket(PlaceOfBurst(hit, way), world.Tick + World.Ticks(seconds), gunner.Squad.Player, explosive));
+        return (hit, seconds);
     }
 
     public void Update()
@@ -84,7 +118,7 @@ internal sealed class Rockets(World world)
             var rocket = _live[i];
             if (world.Tick < rocket.HitTick) continue;
             _live.RemoveAt(i);
-            world.Grenades.Burst(rocket.Place, Explosive.Rocket, rocket.Player);
+            world.Grenades.Burst(rocket.Place, rocket.Explosive, rocket.Player);
         }
     }
 

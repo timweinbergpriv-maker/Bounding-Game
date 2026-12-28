@@ -143,13 +143,16 @@ public class SaveTests
     [Fact]
     public void A_match_with_vehicles_goes_on_like_the_original()
     {
-        var simulation = new Simulation(new GameMap(300, 120), 4);
+        // A wall hides the tank until it is sent out.
+        var map = new GameMap(300, 120);
+        for (var z = 50; z < map.Depth; z++) map.Set(240, z, Terrain.Building);
+        var simulation = new Simulation(map, 4);
         var carrier = simulation.AddSquad(0, SquadType.Carrier, new(30, 60), 0);
         var riders = simulation.AddSquad(0, SquadType.Rifle, new(20, 50), 0);
-        simulation.AddSquad(1, SquadType.AntiTank, new(200, 60), MathF.PI);
-        simulation.AddSquad(1, SquadType.Carrier, new(270, 90), MathF.PI);
+        simulation.AddSquad(1, SquadType.AntiTank, new(290, 40), MathF.PI);
+        var tank = simulation.AddSquad(1, SquadType.Tank, new(270, 90), MathF.PI);
         var original = new LocalSession(simulation, 0);
-        var wereAboard = false;
+        var (wereAboard, someoneGotOut) = (false, false);
         original.Send(new ActCommand([riders.Id], Deed.Board, new(30, 60)));
         Run(original, 1);
         original.Send(new MoveCommand([carrier.Id], new Order(new Vector2(120, 60)) { Approach = Approach.Fast }));
@@ -158,18 +161,20 @@ public class SaveTests
             Run(original, 53);
             wereAboard |= original.Current.Vehicles.Any(vehicle => vehicle.Aboard == 8);
             // They get out on the way, with somewhere to go after that.
-            if (part == 13) original.Send(new MoveCommand([riders.Id], new Order(new Vector2(110, 40))));
-            if (part == 10) simulation.World.Vehicles.Strike(carrier.Vehicle!.Position + new Vector2(3.8f, 0), Explosive.DroneCharge);
+            if (part == 7) original.Send(new MoveCommand([riders.Id], new Order(new Vector2(110, 40))));
+            if (part == 9) simulation.Submit(1, new MoveCommand([tank.Id], new Order(new Vector2(230, 25))));
             var loaded = Load(Save(original));
             for (var tick = 0; tick < 40; tick++)
             {
                 Run(original, 1);
                 Run(loaded, 1);
+                someoneGotOut |= part == 7 && original.Current.Vehicles.Any(vehicle => vehicle.Aboard is > 0 and < 8);
                 Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Vehicles: different at tick {original.Current.Tick}.");
             }
         }
         Assert.True(wereAboard);
-        Assert.True(original.Current.Vehicles.Any(vehicle => vehicle.Damage > 0));
+        Assert.True(someoneGotOut);
+        Assert.Contains(original.Current.Vehicles, vehicle => vehicle.Damage > 0);
     }
 
     /// <summary>
