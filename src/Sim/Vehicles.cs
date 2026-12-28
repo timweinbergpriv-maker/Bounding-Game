@@ -144,7 +144,9 @@ internal sealed class Vehicles(World world)
 
     /// <summary>So near to the ramp a man can climb in.</summary>
     private const float RampMetres = 3;
-    private const float SecondsPerMan = 0.7f;
+    private const float SecondsPerMan = 0.75f;
+
+    /// <summary>The ramp stays down for so long after the last man.</summary>
     private const float OpenSeconds = 2.5f;
     private const float SpreadMetres = 5;
 
@@ -287,6 +289,8 @@ internal sealed class Vehicles(World world)
             var missing = riders.Fit.Where(man => man.Vehicle is null).ToList();
             if (missing.Count == 0)
             {
+                // The last man is still on his way to his seat.
+                if (world.Tick < vehicle.OpenUntil) return;
                 DriveOff(vehicle);
                 if (vehicle.Riders is not null) world.Report(riders, "Sind an Bord.");
                 return;

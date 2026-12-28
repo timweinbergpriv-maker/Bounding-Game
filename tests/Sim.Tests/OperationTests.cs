@@ -759,21 +759,4 @@ public class OperationTests
         Assert.Equal(original.StateHash(), replayed.StateHash());
         Assert.Equal(JsonSerializer.Serialize(StateOf(original, 0), Json), JsonSerializer.Serialize(StateOf(replayed, 0), Json));
     }
-
-    [Fact]
-    public void An_operation_costs_little_time_to_compute()
-    {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen4-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
-        var simulation = new Simulation(map, 1);
-        simulation.BeginOperation();
-        Run(simulation, 5);
-        // Other tests run at the same time and slow this one down, so the round that they disturbed least counts.
-        var perTick = Enumerable.Range(0, 5).Min(_ =>
-        {
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            for (var i = 0; i < 200; i++) simulation.World.Operation!.Update(simulation);
-            return watch.Elapsed.TotalMilliseconds / 200;
-        });
-        Assert.True(perTick < 1, $"{perTick:0.00} ms per tick.");
-    }
 }

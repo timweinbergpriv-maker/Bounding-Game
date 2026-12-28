@@ -198,6 +198,9 @@ public partial class SoldierView : Node3D
     /// <summary>A drone of his side has just taken off beside him.</summary>
     public bool HasLaunched { get; set; }
 
+    /// <summary>On his way through the back of a vehicle, whose walls the ring around him would cut.</summary>
+    public bool IsOnRamp { get; set; }
+
     /// <summary>He has a folded stretcher on his back.</summary>
     public bool HasStretcher
     {
@@ -230,7 +233,7 @@ public partial class SoldierView : Node3D
         else _turn = new BodyTurn();
         _travelled += Mathf.Min(moved, 0.5f);
         Position = position;
-        _ring.Visible = state.Wound < Wound.Critical;
+        _ring.Visible = state.Wound < Wound.Critical && !IsOnRamp;
         ShowAlert(state);
 
         _waiting += seconds;
