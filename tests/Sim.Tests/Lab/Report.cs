@@ -15,18 +15,24 @@ public class Report(ITestOutputHelper output)
     private const int Runs = 60;
 
     [Fact]
-    public void Measure_all_test_battles()
+    public void Measure_all_test_battles() => Measure(Scenarios.All, Runs);
+
+    /// <summary>Both armies on the maps that are played. Fewer runs, because each takes minutes of match time.</summary>
+    [Fact]
+    public void Measure_whole_matches() => Measure(Scenarios.Whole, 16);
+
+    private void Measure((string Name, Func<uint, Scenario> Create)[] scenarios, int runs)
     {
         if (Environment.GetEnvironmentVariable("BOUNDING_LAB") is null) return;
         var text = new StringBuilder();
         var reasons = new StringBuilder();
-        text.AppendLine("Mittel über " + Runs + " Gefechte je Zeile, Seite 0. s = Sekunden, m = Meter.");
+        text.AppendLine("Mittel über " + runs + " Gefechte je Zeile, Seite 0. s = Sekunden, m = Meter.");
         text.AppendLine($"{"Gefecht",-28}{"merkt s",8}{"auf m",7}{"erwidert s",11}{"nah: Schuss s",14}{"ahnungslos",11}{"untätig",8}{"sieht,hält",11}{"sieht,geht",11}{"ungedeckt",10}{"Ausfälle",9}{"Gegner",7}{"ms/Schritt",11}");
-        foreach (var (name, create) in Scenarios.All)
+        foreach (var (name, create) in scenarios)
         {
-            var logs = new BattleLog[Runs];
-            var time = new double[Runs];
-            Parallel.For(0, Runs, i =>
+            var logs = new BattleLog[runs];
+            var time = new double[runs];
+            Parallel.For(0, runs, i =>
             {
                 var scenario = create((uint)i + 1);
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -35,10 +41,10 @@ public class Report(ITestOutputHelper output)
             });
 
             text.Append($"{name,-28}");
-            text.Append(Cell(Mean(logs, l => l.FirstKnown[0] < 0 ? float.NaN : l.Seconds(l.FirstKnown[0])), 8));
-            text.Append(Cell(Mean(logs, l => l.KnownAtMetres[0]), 7));
-            text.Append(Cell(Mean(logs, l => l.ReturnFire(0)), 11));
-            text.Append(Cell(Mean(logs, l => l.NearReaction[0]), 14));
+            text.Append(Cell(Mean(logs, l => l.FirstKnown[0] < 0 ? float.NaN : l.Seconds(l.FirstKnown[0])), 8, runs));
+            text.Append(Cell(Mean(logs, l => l.KnownAtMetres[0]), 7, runs));
+            text.Append(Cell(Mean(logs, l => l.ReturnFire(0)), 11, runs));
+            text.Append(Cell(Mean(logs, l => l.NearReaction[0]), 14, runs));
             text.Append(Share(logs, l => l.Unaware[0], l => l.NearEnemy[0], 11));
             text.Append(Share(logs, l => l.Idle[0], l => l.InCombat[0], 8));
             text.Append(Share(logs, l => l.SeesButHolds[0], l => l.InCombat[0], 11));
@@ -87,8 +93,29 @@ public class Report(ITestOutputHelper output)
         }
     }
 
-    private static string Cell((float Mean, int Count) value, int width) =>
-        (value.Count == 0 ? "-" : value.Mean.ToString("0.0", CultureInfo.InvariantCulture) + (value.Count < Runs ? $"({value.Count})" : "")).PadLeft(width);
+    /// <summary>The same for whole matches on the maps that are played, with the opponent of the game giving the orders.</summary>
+    [Fact]
+    public void Measure_step_times_of_whole_matches()
+    {
+        if (Environment.GetEnvironmentVariable("BOUNDING_LAB") is null) return;
+        foreach (var (name, create) in Scenarios.Whole)
+        {
+            var scenario = create(1);
+            var times = new List<double>();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            scenario.Play(_ =>
+            {
+                times.Add(watch.Elapsed.TotalMilliseconds);
+                watch.Restart();
+            });
+            times.Sort();
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{name}, {scenario.Simulation.Soldiers.Count} Soldaten: Mittel {times.Average():0.00} ms je Schritt, 99 % unter {times[(int)(times.Count * 0.99)]:0.00} ms, längster {times[^1]:0.0} ms"));
+        }
+    }
+
+    private static string Cell((float Mean, int Count) value, int width, int runs) =>
+        (value.Count == 0 ? "-" : value.Mean.ToString("0.0", CultureInfo.InvariantCulture) + (value.Count < runs ? $"({value.Count})" : "")).PadLeft(width);
 
     private static (float, int) Mean(BattleLog[] logs, Func<BattleLog, float> value)
     {
