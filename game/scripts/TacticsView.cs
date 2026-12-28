@@ -12,8 +12,7 @@ namespace Bounding.Game;
 public partial class TacticsView(IGameSession session) : Node3D
 {
     private const float CallSeconds = 2.4f;
-    private const float DashSpacing = 2.5f;
-    private const int PuffsPerCloud = 7;
+    private const int PuffsPerCloud = 24;
     private const int MostCalls = 14;
 
     private static readonly Color SmokeColor = new("dedbd0");
@@ -21,7 +20,7 @@ public partial class TacticsView(IGameSession session) : Node3D
     private readonly List<Shout> _calls = [];
     private readonly List<Label3D> _labels = [];
     private MultiMesh _puffs = null!;
-    private MultiMesh _dashes = null!;
+    private readonly DashedLines _routes = new(session.Map);
 
     private sealed record Shout(int SoldierId, string Text)
     {
@@ -42,10 +41,8 @@ public partial class TacticsView(IGameSession session) : Node3D
 
     public override void _Ready()
     {
-        var smoke = WorldSpace.Marker(SmokeColor);
-        smoke.VertexColorUseAsAlbedo = true;
-        _puffs = AddMany(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 20, Rings = 10, Material = smoke }, 256, hasColours: true);
-        _dashes = AddMany(new BoxMesh { Size = new Vector3(0.22f, 0.04f, 1.2f), Material = WorldSpace.OutlinedMarker(Colors.White) }, 512);
+        _puffs = AddMany(new QuadMesh { Size = Vector2.One * 2, Material = WorldMaterials.Smoke() }, 1024, hasColours: true);
+        AddChild(_routes);
         for (var i = 0; i < MostCalls; i++)
         {
             var label = WorldSpace.Sign(17);
@@ -76,7 +73,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         }
     }
 
-    /// <summary>Every cloud is a handful of pale balls, so that it reads as a soft shape and not as a dome.</summary>
+    /// <summary>Every cloud is a heap of soft puffs, wide at the ground and darker there.</summary>
     private void ShowSmoke()
     {
         var count = 0;
@@ -86,39 +83,21 @@ public partial class TacticsView(IGameSession session) : Node3D
             for (var puff = 0; puff < PuffsPerCloud && count < _puffs.InstanceCount; puff++)
             {
                 // The same cloud always gets the same shape: its place decides it.
+                var share = (puff + 0.5f) / PuffsPerCloud;
                 var turn = puff * 2.4f + centre.X * 0.7f + centre.Z * 1.3f;
-                var away = puff == 0 ? 0 : cloud.Radius * 0.45f;
-                var offset = new Vector3(Mathf.Cos(turn) * away, 0.25f * cloud.Radius * Mathf.Sin(puff * 1.9f), Mathf.Sin(turn) * away);
-                var size = cloud.Radius * (puff == 0 ? 0.75f : 0.5f + 0.1f * Mathf.Sin(puff * 3.1f));
-                _puffs.SetInstanceTransform(count, new Transform3D(Basis.FromScale(new Vector3(size, size * 0.8f, size)), centre + offset));
-                _puffs.SetInstanceColor(count++, new Color(1, 1, 1, 0.5f * cloud.Strength));
+                var height = Mathf.PosMod(puff * 0.618f, 1);
+                var away = cloud.Radius * 0.72f * Mathf.Sqrt(share) * (1 - 0.45f * height);
+                var size = cloud.Radius * (0.4f + 0.08f * Mathf.Sin(puff * 3.1f));
+                var offset = new Vector3(Mathf.Cos(turn) * away, cloud.Radius * (0.6f * height - 0.1f), Mathf.Sin(turn) * away);
+                _puffs.SetInstanceTransform(count, new Transform3D(Basis.FromScale(Vector3.One * size), centre + offset));
+                _puffs.SetInstanceColor(count++, new Color(SmokeColor.Darkened(0.22f * (1 - height)), 0.62f * cloud.Strength));
             }
         }
         _puffs.VisibleInstanceCount = count;
     }
 
     /// <summary>The way a squad takes round the enemy, as a dashed line on the ground.</summary>
-    private void ShowRoutes()
-    {
-        var count = 0;
-        foreach (var squad in session.Current.Squads)
-        {
-            var left = DashSpacing / 2;
-            for (var i = 1; i < squad.Route.Length; i++)
-            {
-                Vector3 from = session.Map.ToWorld(squad.Route[i - 1]), to = session.Map.ToWorld(squad.Route[i]);
-                var length = from.DistanceTo(to);
-                for (; left < length && count < _dashes.InstanceCount; left += DashSpacing)
-                {
-                    var place = from.Lerp(to, left / length);
-                    place.Y = session.Map.HeightAt(place.ToSim()) + 0.15f;
-                    _dashes.SetInstanceTransform(count++, new Transform3D(Basis.LookingAt(to - from, Vector3.Up), place));
-                }
-                left -= length;
-            }
-        }
-        _dashes.VisibleInstanceCount = count;
-    }
+    private void ShowRoutes() => _routes.Show(session.Current.Squads.Select(squad => squad.Route));
 
     private void ShowCalls(float seconds)
     {

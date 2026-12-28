@@ -41,7 +41,8 @@ public sealed record PerceptionValues(
     Dictionary<Pressure, float> Pressure, float MuzzleFlash, float MuzzleFlashSeconds,
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
-    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds, float InShadow);
+    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds,
+    float AllRoundRange, float Behind, float SmokeSight, float InShadow);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float Alone, float NearLeader,
@@ -60,6 +61,13 @@ public sealed record WoundValues(
     float SelfAidSeconds, float ComradeAidSeconds, float MedicAidSeconds, float DragSpeed, float LightSpeed, float LightDispersion, float SevereDispersion);
 
 public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds, float ThrowRange, int GrenadesPerMan);
+
+/// <summary>
+/// Shooting on the way. Dispersions multiply that of the stance; a halt from a walk has none on top.
+/// </summary>
+public sealed record MovingFireValues(
+    float CloseRange, float CloseSpeed, float MoveDispersion, float SnapSeconds, float HaltSeconds,
+    float RunHaltSeconds, float RunHaltDispersion, float RunHaltEverySeconds, float ReloadFactor);
 
 /// <summary>
 /// Hand grenades. The chance to be hit halves every <see cref="HalfRadius"/> metres squared
@@ -82,6 +90,7 @@ public sealed record TacticsValues(
 public sealed record DecisionValues(
     float RoleBonus, float DirectBonus, float RunningBonus, float TieMargin, float CoverAdvantage,
     Dictionary<Freedom, float> CoverRadius, float CoverRadiusUnderFire,
+    float CloseFightRange, float CloseFightBonus, float CloseFightPause, float FleeRange,
     Dictionary<ActionKind, float> Scores);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
@@ -98,6 +107,7 @@ public sealed record Balance(
     WoundValues Wounds,
     DecisionValues Decisions,
     SmokeValues Smoke,
+    MovingFireValues MovingFire,
     GrenadeValues Grenades,
     WorkValues Works,
     TacticsValues Tactics,

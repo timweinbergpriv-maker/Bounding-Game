@@ -20,7 +20,13 @@ public partial class Main : Node3D
     private IGameSession? _session;
     private ClientSession? _joining;
     private Hud? _hud;
-    private bool _paused;
+    private ArmyView? _army;
+    private CameraRig? _camera;
+    private CommandInput? _input;
+    private Planning? _planning;
+
+    /// <summary>True while a picture is taken of one moment of the match.</summary>
+    private bool _stands;
     private bool _demoSent;
     private double _untilLog;
 
@@ -29,15 +35,22 @@ public partial class Main : Node3D
         switch (_launch.Kind)
         {
             case MatchKind.Local:
-                var simulation = VillageMatch.Create(seed: 1);
+                if (_launch.Loaded is { } loaded)
+                {
+                    // Beginning anew from the menu then starts a fresh match.
+                    MatchLaunch.Next = _launch with { Loaded = null };
+                    Open(loaded.Session);
+                    Restore(loaded.View);
+                    break;
+                }
+                var simulation = NewSetup().CreateSimulation();
                 Open(new LocalSession(simulation, player: 0, new GarrisonBot(1, simulation.Map)));
                 break;
             case MatchKind.Host:
                 Prepare("Bounding – Host");
                 try
                 {
-                    var setup = new MatchSetup(MatchSetup.Village, (uint)Random.Shared.Next());
-                    Open(new HostSession(setup, Line(UdpTransport.Host(_launch.Port))));
+                    Open(new HostSession(NewSetup(), Line(UdpTransport.Host(_launch.Port))));
                 }
                 catch (InvalidOperationException)
                 {
@@ -69,7 +82,7 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
-        if (!_paused) _session.Advance(delta);
+        if (!_stands && _planning is not { IsHolding: true }) _session.Advance(delta);
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -77,11 +90,6 @@ public partial class Main : Node3D
     {
         // Before the match has arrived there is no menu yet, so Escape leads back by itself.
         if (_session is null && input.IsActionPressed("ui_cancel")) GetTree().ChangeSceneToFile(TitleScreen.Scene);
-        if (input is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.P }) return;
-        // A match with others in it does not stop for one of them.
-        if (_launch.IsNetwork || _hud is null) return;
-        _paused = !_paused;
-        _hud.ShowPaused(_paused);
     }
 
     /// <summary>What a network match needs before there is anything to show.</summary>
@@ -95,6 +103,8 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next());
+
     private void Open(IGameSession session)
     {
         _session = session;
@@ -104,14 +114,22 @@ public partial class Main : Node3D
         var focus = centre + (middle - centre) * Mathf.Min(1, CameraLead / Mathf.Max(1, SimVector.Distance(middle, centre)));
 
         // The camera looks from the own men towards the middle of the map, where the enemy comes from.
-        var camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
+        _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
-        var army = new ArmyView(session);
-        _hud = new Hud(session, army, camera);
+        _army = new ArmyView(session);
+        _hud = new Hud(session, _army, _camera);
+        Node[] action = [new FireEffects(session), new BattleSound(session), new TacticsView(session)];
+        // A match with others in it does not stop for one of them.
+        _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
+        _input = new CommandInput(session, _camera, _army, _hud, _planning);
+        // Pictures and measurements are taken of the single player match. There the pause menu
+        // would stop the match as soon as the window is in the background.
+        var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera);
+        _stands = inspection is { HoldsMatch: true };
         Node[] parts =
         [
-            new BattlefieldView(session.Map), camera, army, new FireEffects(session), new BattleSound(session), new Ambience(session),
-            new TacticsView(session), _hud, new CommandInput(session, camera, army, _hud), new PauseMenu(matchGoesOn: _launch.IsNetwork),
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, _hud, _input,
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
         {
@@ -119,6 +137,21 @@ public partial class Main : Node3D
             if (_launch.IsNetwork && part is not PauseMenu) part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }
+    }
+
+    private void Save(string name, SavedGame? replaced)
+    {
+        var view = new ViewState(_camera!.Looks, _hud!.Formation, [.. _army!.Selected], new(_input!.Groups));
+        SaveFiles.Write((LocalSession)_session!, name, view, replaced);
+    }
+
+    /// <summary>Shows a loaded match as it was left.</summary>
+    private void Restore(ViewState? view)
+    {
+        if (view is null) return;
+        _camera!.Looks = view.Camera;
+        _hud!.Formation = view.Formation;
+        _input!.Restore(view.Groups, view.Selected);
     }
 
     private void Report(double delta)

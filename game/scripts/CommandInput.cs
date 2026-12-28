@@ -6,7 +6,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Turns mouse and keyboard into a selection and into commands for the session.</summary>
-public partial class CommandInput(IGameSession session, CameraRig camera, ArmyView army, Hud hud) : Node3D
+public partial class CommandInput(IGameSession session, CameraRig camera, ArmyView army, Hud hud, Planning planning) : Node3D
 {
     private const float ClickRadius = 32;
     private const float DragThreshold = 8;
@@ -14,13 +14,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private const double HoldForCard = 0.3;
 
     private readonly Dictionary<int, int[]> _groups = [];
-    private readonly MultiMesh _preview = new()
-    {
-        TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-        Mesh = new PrismMesh { Size = new Vector3(1f, 1.4f, 0.08f), Material = WorldSpace.Marker(new Color("ffffff", 0.9f)) },
-        InstanceCount = 256,
-        VisibleInstanceCount = 0,
-    };
+    private readonly PlaceMarks _preview = new(session.Map);
     private Vector2? _selectFrom;
     private Vector2 _orderFrom;
     private Vector3? _orderTarget;
@@ -36,12 +30,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
 
     public override void _Ready()
     {
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _preview,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(Vector3.Zero, new Vector3(session.Map.Width, 20, session.Map.Depth)),
-        });
+        AddChild(_preview);
         AddChild(_target);
 
         // Until the player saves groups of his own, the keys select the squads in order.
@@ -49,6 +38,17 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
         hud.Groups = _groups;
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
+    }
+
+    /// <summary>The number keys and the squads they select.</summary>
+    public IReadOnlyDictionary<int, int[]> Groups => _groups;
+
+    /// <summary>Takes up the groups and the selection of a saved match.</summary>
+    public void Restore(IReadOnlyDictionary<int, int[]> groups, IEnumerable<int> selected)
+    {
+        _groups.Clear();
+        foreach (var (key, squads) in groups) _groups[key] = squads;
+        Select(selected);
     }
 
     public override void _Process(double delta)
@@ -59,7 +59,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
-        hud.OrderCard.Open(_orderFrom, target.ToSim(), [.. army.Selected], hud.Formation, session.Send);
+        hud.OrderCard.Open(_orderFrom, target.ToSim(), [.. army.Selected], hud.Formation, planning.Send);
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -122,7 +122,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     private void CancelOrder()
     {
         _orderTarget = null;
-        _preview.VisibleInstanceCount = 0;
+        _preview.Show([]);
     }
 
     private void StartOrder(InputEventMouseButton button)
@@ -139,7 +139,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
     {
         if (_orderTarget is not { } target) return;
         CancelOrder();
-        session.Send(new MoveCommand([.. army.Selected],
+        planning.Send(new MoveCommand([.. army.Selected],
             new Order(target.ToSim(), DraggedFacing(target, position), hud.Formation, _orderApproach,
                 OrderCard.FreedomOf(GameSettings.OrderFreedom), OrderCard.FireRuleOf(GameSettings.OrderFireRule))));
     }
@@ -153,20 +153,15 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
 
     private void Preview(Vector3 target, float? facing)
     {
-        var shown = 0;
-        if (facing is { } angle)
+        if (facing is not { } angle)
         {
-            var sizes = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.Wound < Wound.Critical)
-                .GroupBy(soldier => soldier.SquadId).Select(squad => squad.Count()).ToList();
-            var centres = Formations.SquadCentres(hud.Formation, sizes, target.ToSim(), angle);
-            var basis = new Basis(Vector3.Up, WorldSpace.ToYaw(angle)) * new Basis(Vector3.Right, -Mathf.Pi / 2);
-            foreach (var slot in centres.Zip(sizes).SelectMany(s => Formations.Slots(hud.Formation, s.Second, s.First, angle)))
-            {
-                if (shown == _preview.InstanceCount) break;
-                _preview.SetInstanceTransform(shown++, new Transform3D(basis, session.Map.ToWorld(slot) + Vector3.Up * 0.12f));
-            }
+            _preview.Show([]);
+            return;
         }
-        _preview.VisibleInstanceCount = shown;
+        var sizes = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.Wound < Wound.Critical)
+            .GroupBy(soldier => soldier.SquadId).Select(squad => squad.Count()).ToList();
+        var centres = Formations.SquadCentres(hud.Formation, sizes, target.ToSim(), angle);
+        _preview.Show(centres.Zip(sizes).SelectMany(s => Formations.Slots(hud.Formation, s.Second, s.First, angle)).Select(slot => (slot, angle)));
     }
 
     private void Press(InputEventKey key)
@@ -178,7 +173,7 @@ public partial class CommandInput(IGameSession session, CameraRig camera, ArmyVi
                 hud.Refresh();
                 break;
             case Key.X when army.Selected.Count > 0:
-                session.Send(new StopCommand([.. army.Selected]));
+                planning.Send(new StopCommand([.. army.Selected]));
                 break;
             case >= Key.Key1 and <= Key.Key9 when key.CtrlPressed:
                 _groups[(int)(key.PhysicalKeycode - Key.Key0)] = [.. army.Selected];

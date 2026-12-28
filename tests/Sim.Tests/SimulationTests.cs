@@ -136,4 +136,20 @@ public class SimulationTests
         var replayed = Replay.FromJson(simulation.TakeReplay().ToJson());
         Assert.Equal(order, Assert.IsType<MoveCommand>(replayed.Commands[0].Command).Order);
     }
+
+    [Fact]
+    public void Commands_wait_for_the_next_tick_while_a_match_is_held()
+    {
+        var simulation = VillageMatch.Create(seed: 1);
+        var session = new LocalSession(simulation, 0);
+        var squad = simulation.Squads.First(squad => squad.Player == 0);
+        var command = new MoveCommand([squad.Id], new Order(squad.Centre + new Vector2(20, 0)));
+
+        session.Send(command);
+        Assert.Equal([command], session.Waiting);
+        session.Advance(Simulation.TickSeconds);
+
+        Assert.Empty(session.Waiting);
+        Assert.Contains(session.Current.Soldiers, man => man.SquadId == squad.Id && Vector2.Distance(man.Position, man.Details!.Destination) > 5);
+    }
 }

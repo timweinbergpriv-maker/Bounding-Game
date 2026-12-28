@@ -142,7 +142,7 @@ internal sealed class Clearing(World world, Squad squad)
             foreach (var target in targets.Take(6))
             {
                 if (!world.Grenades.CanReach(thrower, target)) continue;
-                thrower.Duty = new Duty(ActionKind.ThrowGrenade, () => new ThrowGrenadeAction(world, target));
+                thrower.Duty = new ThrowGrenadeDuty(world, target);
                 thrower.Reconsider();
                 _phase = Phase.Grenade;
                 _phaseStart = world.Tick;

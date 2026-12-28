@@ -139,13 +139,18 @@ internal sealed class Perception(World world)
     {
         var offset = target.Position - observer.Position;
         var angle = MathF.Abs(MathF.IEEERemainder(Formations.Facing(offset) - observer.Facing, MathF.Tau));
-        if (angle > MathF.PI / 2) return 0;
-        var visibility = world.Visibility(observer.Eyes, target.Top);
+        // Behind his back he notices only who is close enough to be heard and felt.
+        var isBehind = angle > MathF.PI / 2;
+        if (isBehind && distance > Rules.AllRoundRange) return 0;
+        // Within a few steps a man is made out even in the thickest smoke.
+        var visibility = distance <= Rules.SmokeSight
+            ? Trace.Visibility(world.Map, observer.Eyes, target.Top)
+            : world.Visibility(observer.Eyes, target.Top);
         // A shadow behind leaves or in thick smoke is not something to aim at.
         if (visibility < FaintestSight) return 0;
 
         var factor = visibility
-            * (angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
+            * (isBehind ? Rules.Behind : angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
             // Of a man in a hole no more shows than of one who lies flat.
             * Rules.Stance[world.Map.DugAt((int)target.Position.X, (int)target.Position.Y) >= 0.5f ? Stance.Prone : target.Stance]
             * Rules.Pressure[observer.Condition.Pressure]
@@ -170,6 +175,7 @@ internal sealed class Perception(World world)
         if (world.Tick - last < World.Ticks(SecondsBetweenShouts)) return;
         _lastShout[caller.Squad.Id] = world.Tick;
         world.Say(caller, contact.Kind == ContactKind.MachineGun ? "Kontakt, MG!" : "Kontakt!");
+        world.Report(caller.Squad, contact.Kind == ContactKind.MachineGun ? "Feindliches MG." : "Feindkontakt.");
     }
 
     /// <summary>Passes a contact on: by voice, by hand signal and, for leaders, by radio.</summary>

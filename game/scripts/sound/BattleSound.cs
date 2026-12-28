@@ -7,8 +7,8 @@ using SimVector = System.Numerics.Vector2;
 namespace Bounding.Game;
 
 /// <summary>
-/// Makes the battle audible: shots, passing bullets, impacts, reloading and steps. It only hears
-/// what the snapshot tells, so no sound betrays more than the player may know.
+/// Makes the battle audible: shots, passing bullets, impacts, reloading, steps and shouts. It only
+/// hears what the snapshot tells, so no sound betrays more than the player may know.
 /// </summary>
 public partial class BattleSound(IGameSession session) : Node3D
 {
@@ -17,6 +17,15 @@ public partial class BattleSound(IGameSession session) : Node3D
     /// <summary>Between these distances one layer of a shot takes over from the one before.</summary>
     private static readonly (float From, float To) CloseToMid = (12, 45);
     private static readonly (float From, float To) MidToFar = (70, 150);
+
+    /// <summary>Between these distances a shout loses its clear part to the air.</summary>
+    private static readonly (float From, float To) NearToFarCall = (20, 80);
+
+    /// <summary>In decibels. From above, a shout would otherwise be lost altogether.</summary>
+    private const float FarCallLift = 2;
+
+    /// <summary>Two men with the same voice who shout the same at once would sound like one machine.</summary>
+    private const float SecondsBetweenSameCalls = 0.8f;
 
     /// <summary>How far away an enemy is assumed who shoots without being seen.</summary>
     private const float UnseenShooter = 130;
@@ -31,12 +40,16 @@ public partial class BattleSound(IGameSession session) : Node3D
     private readonly Voices _tails = new(20, "Shots", direction: 0.4f);
     private readonly Voices _bullets = new(28, "Bullets");
     private readonly Voices _men = new(20, "Men");
+    private readonly Voices _calls = new(10, "Calls");
+    private readonly Voices _farCalls = new(10, "FarCalls", direction: 0.7f);
     private readonly AudioListener3D _ear = new();
     private readonly List<Pending> _pending = [];
     private readonly Dictionary<int, float> _strides = [];
+    private readonly Dictionary<Sound, double> _lastCalls = [];
+    private double _time;
 
     /// <summary>A sound that is still on its way to the ear.</summary>
-    private sealed record Pending(Voices Voices, Sound Sound, Vector3 Place, float Volume)
+    private sealed record Pending(Voices Voices, Sound Sound, Vector3 Place, float Volume, float Pitch)
     {
         public float Wait { get; set; }
     }
@@ -48,6 +61,8 @@ public partial class BattleSound(IGameSession session) : Node3D
         AddChild(_tails);
         AddChild(_bullets);
         AddChild(_men);
+        AddChild(_calls);
+        AddChild(_farCalls);
         AddChild(_ear);
         _ear.MakeCurrent();
         MoveEar();
@@ -58,11 +73,12 @@ public partial class BattleSound(IGameSession session) : Node3D
 
     public override void _Process(double delta)
     {
+        _time += delta;
         MoveEar();
         foreach (var sound in _pending)
         {
             sound.Wait -= (float)delta;
-            if (sound.Wait <= 0) sound.Voices.Play(sound.Sound, sound.Place, sound.Volume);
+            if (sound.Wait <= 0) sound.Voices.Play(sound.Sound, sound.Place, sound.Volume, sound.Pitch);
         }
         _pending.RemoveAll(sound => sound.Wait <= 0);
     }
@@ -99,6 +115,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             if (simEvent is ShotEvent shot) HearShot(shot);
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
+            if (simEvent is CallEvent call) HearCall(snapshot, call);
         }
     }
 
@@ -169,6 +186,22 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (soldier.Id == soldierId) Send(_men, Sounds.Fall, session.Map.ToWorld(soldier.Position), wait: 0.35f);
     }
 
+    private void HearCall(Snapshot snapshot, CallEvent call)
+    {
+        if (Shouts.Of(call.Text, call.SoldierId) is not { } shout) return;
+        if (_lastCalls.TryGetValue(shout, out var last) && _time - last < SecondsBetweenSameCalls) return;
+        _lastCalls[shout] = _time;
+        foreach (var soldier in snapshot.Soldiers)
+        {
+            if (soldier.Id != call.SoldierId) continue;
+            var mouth = session.Map.ToWorld(soldier.Position) + Vector3.Up * soldier.Height;
+            var far = Progress(_ear.GlobalPosition.DistanceTo(mouth), NearToFarCall);
+            var pitch = Shouts.PitchOf(soldier.Id);
+            if (far < 1) Send(_calls, shout, mouth, Mathf.LinearToDb(Mathf.Sqrt(1 - far)), pitch: pitch);
+            if (far > 0) Send(_farCalls, shout, mouth, Mathf.LinearToDb(Mathf.Sqrt(far)) + FarCallLift, pitch: pitch);
+        }
+    }
+
     /// <summary>One sound for every step on the ground covered, so that the pace is right by itself.</summary>
     private void HearSteps(in SoldierState last, in SoldierState now)
     {
@@ -197,10 +230,10 @@ public partial class BattleSound(IGameSession session) : Node3D
     };
 
     /// <summary>Sound needs its time: a shot 100 metres away is heard 0.3 seconds after the flash.</summary>
-    private void Send(Voices voices, Sound sound, Vector3 place, float volume = 0, float wait = 0)
+    private void Send(Voices voices, Sound sound, Vector3 place, float volume = 0, float wait = 0, float pitch = 1)
     {
         var distance = _ear.GlobalPosition.DistanceTo(place);
         if (distance > sound.Range) return;
-        _pending.Add(new Pending(voices, sound, place, volume) { Wait = wait + distance / SpeedOfSound });
+        _pending.Add(new Pending(voices, sound, place, volume, pitch) { Wait = wait + distance / SpeedOfSound });
     }
 }

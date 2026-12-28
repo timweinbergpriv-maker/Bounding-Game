@@ -8,19 +8,42 @@ namespace Bounding.Game;
 /// <summary>The land as a line drawing: contours, roads, houses, walls and trees. It is drawn once.</summary>
 public partial class MapLand(GameMap map) : Node2D
 {
-    private const float ContourInterval = 0.35f;
+    private const int MostContours = 34;
+
+    /// <summary>When a metre is smaller than this on the screen, plants are dots instead of signs.</summary>
+    private const float SmallScale = 4;
+
+    private static readonly float[] Intervals = [0.35f, 0.5f, 1, 2];
+
     private const int MainContourEvery = 4;
 
     private readonly List<Vector2> _contours = [];
     private readonly List<Vector2> _mainContours = [];
     private readonly List<Vector2> _roadEdges = [];
+    private readonly List<Vector2> _banks = [];
+    private readonly List<(Rect2 Row, bool IsDeep)> _water = [];
+    private ImageTexture? _plants;
     private float _pixel = 1;
 
     public override void _Ready()
     {
-        for (var level = -16; level <= 16; level++)
-            Trace(level * ContourInterval, level % MainContourEvery == 0 ? _mainContours : _contours);
-        TraceRoads();
+        float lowest = float.MaxValue, highest = float.MinValue;
+        for (var z = 0; z <= map.Depth; z++)
+        {
+            for (var x = 0; x <= map.Width; x++)
+            {
+                lowest = Mathf.Min(lowest, map.VertexHeight(x, z));
+                highest = Mathf.Max(highest, map.VertexHeight(x, z));
+            }
+        }
+        // The steeper the land, the more height lies between two lines.
+        var interval = Array.Find(Intervals, step => (highest - lowest) / step <= MostContours);
+        if (interval == 0) interval = Intervals[^1];
+        for (var level = Mathf.CeilToInt(lowest / interval); level * interval < highest; level++)
+            Trace(level * interval, level % MainContourEvery == 0 ? _mainContours : _contours);
+        TraceEdges(_roadEdges, terrain => terrain == Terrain.Road);
+        TraceEdges(_banks, terrain => terrain is Terrain.Water or Terrain.Shallows);
+        CollectWater();
     }
 
     /// <summary>Takes the way from metres to the screen.</summary>
@@ -34,9 +57,19 @@ public partial class MapLand(GameMap map) : Node2D
     public override void _Draw()
     {
         var ink = MenuStyle.Ink;
-        DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
-        DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
-        DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel);
+        if (_contours.Count > 0) DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
+        if (_mainContours.Count > 0) DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
+        foreach (var (row, isDeep) in _water) DrawRect(row, new Color(ink, isDeep ? 0.24f : 0.1f));
+        if (_banks.Count > 0) DrawMultiline([.. _banks], new Color(ink, 0.55f), 1.4f * _pixel);
+        if (_roadEdges.Count > 0) DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel);
+        if (1 / _pixel < SmallScale) DrawTexture(_plants ??= DotPlants(), Vector2.Zero);
+        else DrawPlants();
+        foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+    }
+
+    private void DrawPlants()
+    {
+        var ink = MenuStyle.Ink;
         for (var z = 0; z < map.Depth; z++)
         {
             for (var x = 0; x < map.Width; x++)
@@ -55,7 +88,45 @@ public partial class MapLand(GameMap map) : Node2D
                 }
             }
         }
-        foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+    }
+
+    /// <summary>Plants and walls as one picture with a pixel per metre.</summary>
+    private ImageTexture DotPlants()
+    {
+        var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
+        for (var z = 0; z < map.Depth; z++)
+        {
+            for (var x = 0; x < map.Width; x++)
+            {
+                var strength = map[x, z] switch
+                {
+                    Terrain.Tree => 0.6f,
+                    Terrain.LowWall => 0.7f,
+                    Terrain.Hedge => 0.35f,
+                    Terrain.Field => 0.07f,
+                    _ => 0,
+                };
+                image.SetPixel(x, z, new Color(MenuStyle.Ink, strength));
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>Water row by row, as few rectangles as possible.</summary>
+    private void CollectWater()
+    {
+        for (var z = 0; z < map.Depth; z++)
+        {
+            var x = 0;
+            while (x < map.Width)
+            {
+                var from = x++;
+                var kind = map[from, z];
+                if (kind is not (Terrain.Water or Terrain.Shallows)) continue;
+                while (x < map.Width && map[x, z] == kind) x++;
+                _water.Add((new Rect2(from, z, x - from, 1), kind == Terrain.Water));
+            }
+        }
     }
 
     /// <summary>Marching squares over the heights of the map.</summary>
@@ -80,20 +151,21 @@ public partial class MapLand(GameMap map) : Node2D
         }
     }
 
-    private void TraceRoads()
+    /// <summary>The border around all ground of a kind.</summary>
+    private void TraceEdges(List<Vector2> edges, Predicate<Terrain> isInside)
     {
         for (var z = 0; z < map.Depth; z++)
         {
             for (var x = 0; x < map.Width; x++)
             {
-                if (map[x, z] != Terrain.Road) continue;
-                if (IsBeside(x, z - 1)) _roadEdges.AddRange([new(x, z), new(x + 1, z)]);
-                if (IsBeside(x, z + 1)) _roadEdges.AddRange([new(x, z + 1), new(x + 1, z + 1)]);
-                if (IsBeside(x - 1, z)) _roadEdges.AddRange([new(x, z), new(x, z + 1)]);
-                if (IsBeside(x + 1, z)) _roadEdges.AddRange([new(x + 1, z), new(x + 1, z + 1)]);
+                if (!isInside(map[x, z])) continue;
+                if (IsBeside(x, z - 1)) edges.AddRange([new(x, z), new(x + 1, z)]);
+                if (IsBeside(x, z + 1)) edges.AddRange([new(x, z + 1), new(x + 1, z + 1)]);
+                if (IsBeside(x - 1, z)) edges.AddRange([new(x, z), new(x, z + 1)]);
+                if (IsBeside(x + 1, z)) edges.AddRange([new(x + 1, z), new(x + 1, z + 1)]);
             }
         }
 
-        bool IsBeside(int x, int z) => map.Contains(x, z) && map[x, z] != Terrain.Road;
+        bool IsBeside(int x, int z) => map.Contains(x, z) && !isInside(map[x, z]);
     }
 }

@@ -17,6 +17,9 @@ public interface IGameSession
     /// <summary>Raised for every tick, so that no event is lost when a frame spans several.</summary>
     event Action<Snapshot>? Ticked;
 
+    /// <summary>Commands that wait for the next tick, to show them while the match is held.</summary>
+    IReadOnlyList<Command> Waiting => [];
+
     void Send(Command command);
     void Advance(double seconds);
 }
@@ -37,6 +40,15 @@ public sealed class LocalSession : IGameSession
     private readonly IBot[] _bots;
     private double _elapsed;
 
+    /// <summary>Continues a saved match. Throws a <see cref="SaveException"/> when the file does not allow it.</summary>
+    public static (LocalSession Session, SaveInfo Info) Load(Stream file)
+    {
+        var (info, simulation, player, bots) = SavedMatch.Read(file);
+        return (new LocalSession(simulation, player, bots), info);
+    }
+
+    public static SaveInfo ReadInfo(Stream file) => SavedMatch.ReadInfo(file);
+
     public LocalSession(Simulation simulation, int player, params IBot[] bots)
     {
         _simulation = simulation;
@@ -53,7 +65,17 @@ public sealed class LocalSession : IGameSession
     public Snapshot Current { get; private set; }
     public float Blend => (float)(_elapsed / Simulation.TickSeconds);
 
+    public IReadOnlyList<Command> Waiting => _simulation.WaitingOf(Player);
+
     public void Send(Command command) => _simulation.Submit(Player, command);
+
+    /// <summary>Writes the whole match, including commands that wait for the next step.</summary>
+    public void Save(Stream file, string name, DateTime now, string view = "")
+    {
+        var own = Current.Soldiers.Where(soldier => soldier.Player == Player).ToList();
+        var info = new SaveInfo(name, now, Current.Tick, own.Count(soldier => soldier.Wound < Wound.Critical), own.Count, view);
+        SavedMatch.Write(file, info, _simulation, Player, _bots);
+    }
 
     public void Advance(double seconds)
     {

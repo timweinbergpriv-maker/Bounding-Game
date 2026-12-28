@@ -12,11 +12,11 @@ internal sealed class Table : IDisposable
     private readonly LineQuality _line;
     private int _ends;
 
-    public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3)
+    public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3, string map = MatchSetup.Village)
     {
         _line = line ?? new LineQuality();
         _network = new MemoryNetwork(packetSize);
-        Host = new HostSession(new MatchSetup(MatchSetup.Village, seed), Line(_network.Host), options: options);
+        Host = new HostSession(new MatchSetup(map, seed), Line(_network.Host), options: options);
     }
 
     public double Now { get; private set; }

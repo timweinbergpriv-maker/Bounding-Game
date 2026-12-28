@@ -21,6 +21,7 @@ internal sealed class World
     }
 
     public GameMap Map { get; }
+    [field: NotSaved]
     public CoverMap Cover { get; }
     public Places Places { get; }
     public Navigation Navigation { get; }
@@ -30,6 +31,7 @@ internal sealed class World
     public Smoke Smoke { get; }
     public Grenades Grenades { get; }
     public Works Works { get; }
+    [field: NotSaved]
     public Exposure Exposure { get; }
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
@@ -77,6 +79,12 @@ internal sealed class World
     }
 
     public void Say(Soldier speaker, string text) => Events.Add(new CallEvent(speaker.Id, text));
+
+    /// <summary>The leader reports to the player over the radio. A squad without one is silent.</summary>
+    public void Report(Squad squad, string text)
+    {
+        if (squad.Leader is { Condition.IsConscious: true } leader) Events.Add(new RadioEvent(leader.Id, text));
+    }
 
     public static int Ticks(float seconds) => (int)MathF.Round(seconds * Simulation.TicksPerSecond);
 }

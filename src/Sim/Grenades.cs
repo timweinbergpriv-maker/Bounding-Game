@@ -215,3 +215,9 @@ internal sealed class DodgeAction(World world, Vector2 grenade) : SoldierAction(
         return ActionStatus.Running;
     }
 }
+
+/// <summary>Ordered by the player or by the leader at a door.</summary>
+internal sealed class ThrowGrenadeDuty(World world, Vector2 target, bool isDirect = false) : Duty(ActionKind.ThrowGrenade, isDirect)
+{
+    protected override SoldierAction Create() => new ThrowGrenadeAction(world, target);
+}

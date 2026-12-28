@@ -14,11 +14,11 @@ internal sealed class Navigation(GameMap map)
     /// <summary>A way found for one man serves his comrades who start and end this close to him.</summary>
     private const float SharedWithin = 16;
 
-    private readonly Pathfinder _pathfinder = new(map);
+    [NotSaved] private readonly Pathfinder _pathfinder = new(map);
     private readonly Queue<(Soldier Soldier, MoveAction Action)> _requests = new();
-    private readonly Dictionary<int, List<Soldier>> _nearby = [];
+    [NotSaved] private readonly Dictionary<int, List<Soldier>> _nearby = [];
     private readonly Dictionary<int, (Vector2 Start, Vector2 Goal, List<Vector2> Path)> _trunks = [];
-    private bool _watchesMap;
+    [NotSaved] private bool _watchesMap;
 
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 

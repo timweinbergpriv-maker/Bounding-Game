@@ -13,7 +13,7 @@ public class SnapshotCodecTests
         [
             new SoldierState(3, 1, 1, WeaponType.MachineGun, new Vector2(120.5f, 33.25f), -2.5f, Stance.Kneeling, 1.25f,
                 Activity.Running, Wound.Light,
-                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder")),
+                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire)),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
                 Activity.Climbing, Wound.Severe, null),
         ],
@@ -31,6 +31,7 @@ public class SnapshotCodecTests
             new ShotEvent(-1, WeaponType.Rifle, new Vector3(1, 2, 3), new Vector3(4, 5, 6), false),
             new CasualtyEvent(40, Wound.Critical),
             new CallEvent(3, "Stellungswechsel!"),
+            new RadioEvent(3, "Feindkontakt."),
         ]);
 
     private static (WireSnapshot Wire, List<WireEvent> Events, TextTable Texts) Wire(Snapshot snapshot, TextTable? texts = null)
@@ -275,13 +276,14 @@ public class SnapshotCodecTests
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
         AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Events");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details");
-        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing");
+        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Route");
         AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");
         AssertFields<ShotEvent>(hint, "SoldierId", "Weapon", "From", "To", "HitSomeone");
         AssertFields<SmokeState>(hint, "Centre", "Radius", "Strength");
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
+        AssertFields<RadioEvent>(hint, "SoldierId", "Text");
 
         static void AssertFields<T>(string hint, params string[] expected)
         {
@@ -308,6 +310,7 @@ public class SnapshotCodecTests
     [InlineData(typeof(SquadType))]
     [InlineData(typeof(Formation))]
     [InlineData(typeof(Drill))]
+    [InlineData(typeof(ActionKind))]
     [InlineData(typeof(ContactKind))]
     public void Enums_count_up_from_zero_without_gaps(Type type)
     {

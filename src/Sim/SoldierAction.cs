@@ -38,7 +38,7 @@ public abstract class SoldierAction(ActionKind kind, string reason)
     public ActionKind Kind { get; } = kind;
 
     /// <summary>Why the soldier does this, in words the player may read.</summary>
-    public string Reason { get; } = reason;
+    public virtual string Reason { get; } = reason;
 
     /// <summary>False while something else may only take over in an emergency.</summary>
     internal virtual bool IsInterruptible => true;
@@ -64,8 +64,7 @@ internal sealed class HugGroundAction() : SoldierAction(ActionKind.HugGround, "K
 }
 
 /// <summary>Keeps something up for a while in a low stance, then takes effect.</summary>
-internal sealed class TimedAction(
-    ActionKind kind, string reason, float seconds, Stance stance, Action<Soldier> effect) : SoldierAction(kind, reason)
+internal abstract class TimedAction(ActionKind kind, string reason, float seconds, Stance stance) : SoldierAction(kind, reason)
 {
     private int _ticksLeft = World.Ticks(seconds);
 
@@ -79,9 +78,22 @@ internal sealed class TimedAction(
     internal override ActionStatus Step(Soldier soldier)
     {
         if (--_ticksLeft > 0) return ActionStatus.Running;
-        effect(soldier);
+        Finish(soldier);
         return ActionStatus.Done;
     }
+
+    protected abstract void Finish(Soldier soldier);
+}
+
+internal sealed class SelfAidAction()
+    : TimedAction(ActionKind.SelfAid, "Verbindet sich selbst", Balance.Default.Wounds.SelfAidSeconds, Stance.Prone)
+{
+    protected override void Finish(Soldier soldier) => soldier.Condition.StopBleeding();
+}
+
+internal sealed class ReloadAction(float seconds) : TimedAction(ActionKind.Reload, "Lädt nach", seconds, Stance.Kneeling)
+{
+    protected override void Finish(Soldier soldier) => soldier.Weapon.Reload();
 }
 
 /// <summary>Watches: the most dangerous known contact, or else the ordered direction.</summary>

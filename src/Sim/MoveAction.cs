@@ -12,13 +12,21 @@ internal sealed class MoveAction(
 
     private static readonly MovementValues Values = Balance.Default.Movement;
 
+    private readonly MovingFire _fire = new(world);
     private List<Vector2>? _path;
     private int _step;
     private int _stuckTicks;
     private Vector2 _lastPosition;
     private float _walked;
+    private Vector2 _ahead;
+    private bool _isRunning;
+
+    public override string Reason => _fire.IsFiring ? "Schießt im Vorgehen" : base.Reason;
 
     internal override bool IsInterruptible => Kind == ActionKind.FollowOrder;
+
+    /// <summary>A bound is a short run to the next cover while others fire.</summary>
+    private bool IsBound => limit < float.MaxValue;
 
     public bool IsEnded { get; private set; }
 
@@ -39,6 +47,7 @@ internal sealed class MoveAction(
     internal override void End(Soldier soldier)
     {
         base.End(soldier);
+        _fire.Stop(soldier);
         IsEnded = true;
         if (Kind == ActionKind.FollowOrder) soldier.Squad.Tactics.FinishBound(soldier);
     }
@@ -60,6 +69,12 @@ internal sealed class MoveAction(
         // Whoever has strayed finds his own way back, around whatever lies in between.
         if (least > 3 && world.Navigation.FindNow(position, route[next]) is { } back) return [.. back, .. rest.Skip(1)];
         return rest;
+    }
+
+    /// <summary>An enemy in sight whom he could shoot at on his way.</summary>
+    internal void Engage(Soldier soldier, Contact contact)
+    {
+        if (Kind == ActionKind.FollowOrder && _path is { Count: > 0 }) _fire.Engage(soldier, contact, _ahead, _isRunning, IsBound);
     }
 
     /// <summary>Answer to the request. No path means that the destination cannot be reached.</summary>
@@ -95,17 +110,27 @@ internal sealed class MoveAction(
         }
 
         _walked += Vector2.Distance(_lastPosition, soldier.Position);
-        WatchProgress(soldier);
         if (_walked > limit) return ActionStatus.Done;
         var offset = _path[_step] - soldier.Position;
         var distance = offset.Length();
         if (distance < 0.001f) return ActionStatus.Running;
 
         var speed = TakeStanceAndPace(soldier);
-        if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + distance * 3f);
         var ahead = offset / distance;
+        _ahead = ahead;
+        // He may shoot on the way: standing still for it, or slower while he does.
+        var shooting = _fire.Step(soldier);
+        if (shooting == 0)
+        {
+            _lastPosition = soldier.Position;
+            _stuckTicks = 0;
+            return ActionStatus.Running;
+        }
+        WatchProgress(soldier);
+        if (shooting is { } most) speed = MathF.Min(speed, most);
+        if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + distance * 3f);
         soldier.WantedVelocity = ahead * speed + world.Navigation.Avoid(soldier, ahead, speed);
-        soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
+        if (shooting is null) soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
         return ActionStatus.Running;
     }
 
@@ -130,6 +155,7 @@ internal sealed class MoveAction(
 
         // In contact nobody strolls: short, fast bounds instead.
         var pace = approach == Approach.Careful && soldier.Squad.IsInCombat ? Approach.Fast : approach;
+        _isRunning = pace == Approach.Fast;
         soldier.Stance = pace == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
         var speed = pace == Approach.Fast && condition.IsTired ? Values.TiredSpeed : Values.Speeds[pace];
         if (condition.Wound == Wound.Light) speed *= Balance.Default.Wounds.LightSpeed;

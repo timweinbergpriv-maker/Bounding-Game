@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 2;
+    public const int Version = 5;
 
     public const int DefaultPort = 24680;
 }
@@ -37,27 +37,30 @@ public enum Refusal : byte
     Full,
 }
 
-/// <summary>Which match is played. The seed of its chance stays with the host.</summary>
+/// <summary>
+/// Which match is played. The map is the village or the code of a generated one, from which every
+/// computer makes the same map. The seed of the chance in the match stays with the host.
+/// </summary>
 public sealed record MatchSetup(string Map, uint Seed)
 {
     public const string Village = "village";
 
-    public static bool Knows(string map) => map == Village;
+    public static bool Knows(string map) => map == Village || MapSettings.FromCode(map) is not null;
 
     /// <summary>The players of the map, numbered from 0.</summary>
     public int Players => 2;
 
-    public Simulation CreateSimulation() => Map switch
+    public Simulation CreateSimulation()
     {
-        Village => VillageMatch.Create(Seed),
-        _ => throw new ArgumentException($"Unknown map {Map}."),
-    };
+        var simulation = new Simulation(CreateMap(Map), Seed);
+        Armies.Deploy(simulation);
+        return simulation;
+    }
 
-    public static GameMap CreateMap(string map) => map switch
-    {
-        Village => VillageMatch.CreateMap(),
-        _ => throw new ArgumentException($"Unknown map {map}."),
-    };
+    public static GameMap CreateMap(string map) =>
+        map == Village ? VillageMatch.CreateMap()
+        : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
+        : throw new ArgumentException($"Unknown map {map}.");
 }
 
 /// <summary>What the host tells a client who may join.</summary>

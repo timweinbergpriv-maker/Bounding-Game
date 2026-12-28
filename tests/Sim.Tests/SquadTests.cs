@@ -234,10 +234,18 @@ public class SquadTests
 
         simulation.Submit(0, new ActCommand([squad.Id], Deed.Smoke, new(150, 30)));
         simulation.Submit(0, new ActCommand([squad.Id], Deed.Recover, default));
-        Run(simulation, 1, () => calls.AddRange(simulation.TakeSnapshot(0).Events.OfType<CallEvent>().Select(e => e.Text)));
+        var reports = new List<string>();
+        Run(simulation, 1, () =>
+        {
+            var events = simulation.TakeSnapshot(0).Events;
+            calls.AddRange(events.OfType<CallEvent>().Select(e => e.Text));
+            reports.AddRange(events.OfType<RadioEvent>().Select(e => e.Text));
+            Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, e => e is RadioEvent);
+        });
 
         Assert.Contains("Rauch: zu weit!", calls);
         Assert.Contains("Niemand zu bergen!", calls);
+        Assert.Equal(["Rauch nicht möglich, zu weit.", "Niemand zu bergen."], reports);
         Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, e => e is CallEvent);
     }
 
