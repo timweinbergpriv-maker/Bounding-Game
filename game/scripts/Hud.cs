@@ -7,7 +7,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Flat overlay in white on darkened edges: squads, situation, map and the men of the selection.</summary>
-public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) : CanvasLayer
+public partial class Hud(IGameSession session, ArmyView army, BattleViews views) : CanvasLayer
 {
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
@@ -20,7 +20,10 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
     private readonly HBoxContainer _men = new();
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Heading _pausedTitle = new("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private Control _topShade = null!;
+    private Control _bottomShade = null!;
     private double _untilUpdate;
 
     public Formation Formation { get; set; } = Formation.Wedge;
@@ -53,15 +56,17 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
         Add(situation, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
         _paused.AddThemeConstantOverride("separation", 10);
-        _paused.AddChild(new Heading("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
+        _paused.AddChild(_pausedTitle);
         var hint = MenuStyle.BattleText("Leertaste: weiter. Neue Befehle warten bis dahin.", 16, MenuStyle.Light, bold: true);
         (hint.LabelSettings.OutlineSize, hint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
         _paused.AddChild(hint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
 
-        Add(new MiniMap(session, camera) { CustomMinimumSize = new Vector2(184, 184) },
+        Add(new MiniMap(session, army, views) { CustomMinimumSize = new Vector2(184, 184) },
             Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
+
+        Add(new ViewSlider(views), Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
 
         var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _men.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -89,6 +94,7 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
 
     public override void _Process(double delta)
     {
+        FitShade();
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
@@ -168,10 +174,18 @@ public partial class Hud(IGameSession session, ArmyView army, CameraRig camera) 
             AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(place);
         }
-        top.OffsetBottom = 110;
-        bottom.OffsetTop = -230;
+        (_topShade, _bottomShade) = (top, bottom);
+        FitShade();
         left.OffsetRight = 420;
         left.OffsetBottom = 560;
+    }
+
+    /// <summary>On the map the shade is lower, because it would darken signs at the edge of the sheet, and the title stands dark on the paper.</summary>
+    private void FitShade()
+    {
+        _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
+        _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
+        _pausedTitle.Modulate = Colors.White.Lerp(MenuStyle.Ink, views.Share);
     }
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)

@@ -5,8 +5,11 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The land as a line drawing: contours, roads, houses, walls and trees. It is drawn once.</summary>
-public partial class MapLand(GameMap map) : Node2D
+/// <summary>
+/// The land as a line drawing: contours, roads, houses, walls and trees. It is only drawn anew
+/// when its scale or the land changes. The map of a match also shows the fields, which hide men.
+/// </summary>
+public partial class MapLand(GameMap map, bool showsFields = false) : Node2D
 {
     private const float ContourInterval = 0.35f;
     private const int MainContourEvery = 4;
@@ -21,19 +24,27 @@ public partial class MapLand(GameMap map) : Node2D
         for (var level = -16; level <= 16; level++)
             Trace(level * ContourInterval, level % MainContourEvery == 0 ? _mainContours : _contours);
         TraceRoads();
+        map.Changed += Renew;
     }
+
+    public override void _ExitTree() => map.Changed -= Renew;
 
     /// <summary>Takes the way from metres to the screen.</summary>
     public void Show(Transform2D view)
     {
         Transform = view;
-        _pixel = 1 / view.Scale.X;
+        var pixel = 1 / view.Scale.X;
+        if (Mathf.IsEqualApprox(pixel, _pixel)) return;
+        _pixel = pixel;
         QueueRedraw();
     }
+
+    private void Renew(int x, int z) => QueueRedraw();
 
     public override void _Draw()
     {
         var ink = MenuStyle.Ink;
+        if (showsFields) DrawFields(new Color(ink, 0.28f));
         DrawMultiline([.. _contours], new Color(ink, 0.18f), 1 * _pixel, true);
         DrawMultiline([.. _mainContours], new Color(ink, 0.4f), 1.4f * _pixel, true);
         DrawMultiline([.. _roadEdges], new Color(ink, 0.5f), 1.4f * _pixel);
@@ -56,6 +67,16 @@ public partial class MapLand(GameMap map) : Node2D
             }
         }
         foreach (var house in map.Buildings) DrawRect(new Rect2(house.X, house.Z, house.Width, house.Depth), ink);
+    }
+
+    /// <summary>Rows of short strokes, as on a topographic map.</summary>
+    private void DrawFields(Color color)
+    {
+        var strokes = new List<Vector2>();
+        for (var z = 0; z < map.Depth; z++)
+            for (var x = z / 2 % 2 * 2; x < map.Width; x += 4)
+                if (z % 2 == 0 && map[x, z] == Terrain.Field) strokes.AddRange([new(x, z + 0.5f), new(x + 1.6f, z + 0.5f)]);
+        if (strokes.Count > 0) DrawMultiline([.. strokes], color, 1.2f * _pixel);
     }
 
     /// <summary>Marching squares over the heights of the map.</summary>

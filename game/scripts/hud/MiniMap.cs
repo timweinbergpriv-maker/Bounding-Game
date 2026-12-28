@@ -4,9 +4,11 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Small map with the own men, the known enemies and what the camera shows.</summary>
-public partial class MiniMap(IGameSession session, CameraRig camera) : Control
+/// <summary>Small map with the signs of the squads, the men, the known enemies and what the large picture shows.</summary>
+public partial class MiniMap(IGameSession session, ArmyView army, BattleViews views) : Control
 {
+    private const float SignHeight = 11;
+
     private Texture2D _ground = null!;
 
     public override void _Ready()
@@ -27,15 +29,24 @@ public partial class MiniMap(IGameSession session, CameraRig camera) : Control
         DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
 
-        foreach (var suspicion in session.Current.Suspicions)
-            DrawArc(Place(suspicion.Position), 4, 0, Mathf.Tau, 16, new Color(MenuStyle.Alarm, 0.8f), 1.2f, true);
         foreach (var man in session.Current.Soldiers.Where(man => man.Wound < Wound.Critical))
+            DrawCircle(Place(man.Position), 1.2f, man.Player == session.Player ? TacticalSign.Own : TacticalSign.Enemy);
+        var signs = Situation.Of(session, army);
+        foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
+            DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
+        // Selected squads come last, so that they lie on top.
+        foreach (var sign in signs.OrderBy(sign => sign.SquadId is { } squad && army.Selected.Contains(squad)))
         {
-            var place = Place(man.Position);
-            if (man.Player == session.Player) DrawCircle(place, 1.8f, MenuStyle.Light);
-            else DrawColoredPolygon([place + new Vector2(0, -4), place + new Vector2(4, 0), place + new Vector2(0, 4), place + new Vector2(-4, 0)], MenuStyle.Alarm);
+            var isSelected = sign.SquadId is { } id && army.Selected.Contains(id);
+            (sign.Sign with { Size = SignSize.None, Strength = null }).Draw(this, Place(sign.Place.ToSim()), SignHeight, halo: isSelected ? MenuStyle.Light : null);
         }
 
+        Vector2[] shown = [.. views.MapCorners().Select(corner => Place(new(corner.X, corner.Y)))];
+        if (shown.Length > 0)
+        {
+            DrawPolyline([.. shown, shown[0]], new Color(MenuStyle.Light, 0.8f), 1.2f, true);
+            return;
+        }
         var view = GetViewportRect().Size;
         Vector2[] corners = [Corner(0, 1), Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 1)];
         DrawPolyline(corners, new Color(MenuStyle.Light, 0.8f), 1.2f, true);
@@ -44,8 +55,8 @@ public partial class MiniMap(IGameSession session, CameraRig camera) : Control
         {
             // Close to the ground the upper corners show the sky: go down until there is land.
             for (; y < 1; y += 0.1f)
-                if (camera.GroundAt(new Vector2(x, y) * view) is { } ground) return Place(ground.ToSim());
-            return Place((camera.GroundAt(new Vector2(x, 1) * view) ?? Vector3.Zero).ToSim());
+                if (views.GroundAt(new Vector2(x, y) * view) is { } ground) return Place(ground.ToSim());
+            return Place((views.GroundAt(new Vector2(x, 1) * view) ?? Vector3.Zero).ToSim());
         }
     }
 

@@ -175,16 +175,19 @@ public partial class SoldierView : Node3D
 
     private void ShowAlert(in SoldierState state)
     {
-        (_alert.Text, _alert.Modulate) = state switch
-        {
-            { Details: null } or { Wound: Wound.Dead } => ("", Colors.White),
-            { Wound: >= Wound.Severe } => ("+", new Color("c8402f")),
-            { Details.Spirit: Spirit.Broken } => ("!!", new Color("c8402f")),
-            { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
-            _ => ("", Colors.White),
-        };
+        (_alert.Text, _alert.Modulate) = AlertOf(state);
         _alert.Position = Vector3.Up * (state.Height + 0.55f);
     }
+
+    /// <summary>The mark above an own man in distress. It is empty while all is well.</summary>
+    public static (string Text, Color Color) AlertOf(in SoldierState state) => state switch
+    {
+        { Details: null } or { Wound: Wound.Dead } => ("", Colors.White),
+        { Wound: >= Wound.Severe } => ("+", new Color("c8402f")),
+        { Details.Spirit: Spirit.Broken } => ("!!", new Color("c8402f")),
+        { Details.Pressure: >= Pressure.Pinned } => ("!", new Color("d98a1f")),
+        _ => ("", Colors.White),
+    };
 
     /// <summary>A white bag on the back tells the medic from the others.</summary>
     private static ArrayMesh CreateMedicBag()

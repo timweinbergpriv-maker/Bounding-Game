@@ -19,6 +19,11 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     private readonly DashedLines _lines = new(session.Map);
     private readonly PlaceMarks _places = new(session.Map);
 
+    /// <summary>The waiting orders as they are shown on the ground, for the map.</summary>
+    public IReadOnlyList<SimVector[]> Lines { get; private set; } = [];
+    public IReadOnlyList<(SimVector Place, float Facing)> Places { get; private set; } = [];
+    public IReadOnlyList<(string Text, SimVector Place)> Signs { get; private set; } = [];
+
     /// <summary>What stands still together with the match, such as sounds and bullets in flight.</summary>
     public IReadOnlyList<Node> Held { get; init; } = [];
 
@@ -84,12 +89,15 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
             plans.RemoveAll(plan => command.SquadIds.Contains(plan.SquadId) && Replaces(command, plan.Command));
             plans.AddRange(PlansOf(command));
         }
-        _lines.Show(plans.Where(plan => plan.Target is not null).Select(plan => new[] { plan.From, plan.Target!.Value }));
-        _places.Show(plans.SelectMany(plan => plan.Places.Select(place => (place, plan.Facing))));
+        Lines = [.. plans.Where(plan => plan.Target is not null).Select(plan => new[] { plan.From, plan.Target!.Value })];
+        Places = [.. plans.SelectMany(plan => plan.Places.Select(place => (place, plan.Facing)))];
+        _lines.Show(Lines);
+        _places.Show(Places);
 
         // Squads that do the same at the same place share one label, and labels at one place stand above each other.
         var signs = plans.GroupBy(plan => (plan.Command, Place: plan.Target ?? plan.From))
             .Select(group => (Text: NameOf(group.Key.Command), group.Key.Place)).ToList();
+        Signs = signs;
         while (_labels.Count < signs.Count)
         {
             var label = WorldSpace.Sign(20);
