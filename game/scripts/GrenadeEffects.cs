@@ -1,83 +1,188 @@
+using System;
 using System.Collections.Generic;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Hand grenades in the air and on the ground, and what is seen when they go off.</summary>
+/// <summary>
+/// Hand grenades in the air and on the ground, and what is seen when something goes off: a short
+/// flash, earth thrown up in all directions, dust that drifts away and a burnt spot that stays.
+/// </summary>
 public partial class GrenadeEffects(IGameSession session) : Node3D
 {
     private const float Gravity = 9.81f;
     /// <summary>A grenade that was seen landing but not going off is forgotten after this time.</summary>
     private const float LongestWait = 8;
-    private const float FlashSeconds = 0.12f;
-    private const float DustSeconds = 2.4f;
+    private const float FlashSeconds = 0.09f;
+    private const float CloudSeconds = 6;
 
-    private static readonly Color DustColor = new("9c8a6a");
-    private static readonly Color SmokeColor = new("4a4640");
+    // Every blast keeps its own places in the lists of what is drawn. If they moved, each puff
+    // would change its shape whenever another blast is over.
+    private const int MostBlasts = 16;
+    private const int Jets = 14;
+    private const int Skirts = 10;
+    private const int Drifts = 7;
+    private const int Puffs = Jets + Skirts + Drifts;
+    private const int Lumps = 26;
+    private const int MostMarks = 48;
+
+    private static readonly Color Earth = new("6f604a");
+    private static readonly Color Dust = new("b3a184");
+    private static readonly Color Smoke = new("8b857a");
+    private static readonly Vector3 Wind = new(0.55f, 0.12f, 0.2f);
 
     private readonly List<Grenade> _grenades = [];
-    private readonly List<Blast> _blasts = [];
+    private readonly Blast?[] _blasts = new Blast?[MostBlasts];
+    private readonly Queue<Decal> _marks = [];
+    private readonly Random _random = new(12);
     private MultiMesh _bodies = null!;
     private MultiMesh _flashes = null!;
-    private MultiMesh _dust = null!;
+    private MultiMesh _puffs = null!;
+    private MultiMesh _lumps = null!;
+    private OmniLight3D _light = null!;
+    private GradientTexture2D _burnt = null!;
 
-    private sealed record Grenade(Vector3 From, Vector3 To, float Seconds)
+    private sealed record Grenade(Vector3 From, Vector3 To, float Seconds, Vector3 Spin)
     {
         public float Age { get; set; }
     }
 
-    private sealed record Blast(Vector3 Place)
+    /// <summary>One puff or lump: which way it flies, how it is turned and how big it is.</summary>
+    private readonly record struct Piece(Vector3 Way, Vector3 Turn, float Size);
+
+    /// <summary>Size is that of a hand grenade times so much.</summary>
+    private sealed record Blast(Vector3 Place, float Size, bool Flashes, Piece[] Puffs, Piece[] Lumps)
     {
         public float Age { get; set; }
+        public float Seconds => CloudSeconds * Mathf.Sqrt(Size);
     }
 
     public override void _Ready()
     {
-        _bodies = AddMany(new SphereMesh { Radius = 0.06f, Height = 0.14f, RadialSegments = 8, Rings = 4, Material = WorldSpace.Paint(new Color("39402f"), 0.6f) }, 64);
-        _flashes = AddMany(FireEffects.Puff(isGlowing: true), 32);
-        _dust = AddMany(FireEffects.Puff(isGlowing: false), 256);
+        _bodies = AddMany(Body(), 64, true);
+        _flashes = AddMany(FireEffects.Puff(isGlowing: true), MostBlasts, false);
+        var smoke = WorldMaterials.Smoke();
+        smoke.SetShaderParameter("fade_metres", 0.5f);
+        _puffs = AddMany(new QuadMesh { Size = Vector2.One, Material = smoke }, MostBlasts * Puffs, false);
+        _lumps = AddMany(DugGround.Lump(), MostBlasts * Lumps, true);
+        _puffs.VisibleInstanceCount = _lumps.VisibleInstanceCount = 0;
+        _light = new OmniLight3D { LightColor = new Color("ffc88a"), Visible = false, OmniAttenuation = 1.4f };
+        AddChild(_light);
+        _burnt = new GradientTexture2D
+        {
+            Width = 64,
+            Height = 64,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0),
+            Gradient = new Gradient { Offsets = [0, 0.3f, 0.65f, 1], Colors = [new("2b241ce6"), new("3a3126c0"), new("51453450"), new("51453400")] },
+        };
         session.Ticked += Collect;
     }
 
     public override void _ExitTree() => session.Ticked -= Collect;
 
+    /// <summary>A cloud of dust without fire, such as where a house falls in.</summary>
+    public void RaiseDust(Vector3 place, float size) => Start(place, size, flashes: false);
+
     public override void _Process(double delta)
     {
-        int bodies = 0, flashes = 0, dust = 0;
+        var seconds = (float)delta;
+        ShowGrenades(seconds);
+        ShowBlasts(seconds);
+    }
+
+    private void ShowGrenades(float seconds)
+    {
+        var count = 0;
         foreach (var grenade in _grenades)
         {
+            if (count == _bodies.InstanceCount) break;
             var share = Mathf.Clamp(grenade.Age / grenade.Seconds, 0, 1);
             // Thrown in a high arc: as high as something falls in half the time of the flight.
             var rise = Gravity * grenade.Seconds * grenade.Seconds / 8;
-            var place = grenade.From.Lerp(grenade.To, share) + Vector3.Up * (4 * rise * share * (1 - share) + 0.06f);
-            Put(_bodies, ref bodies, new Transform3D(Basis.Identity, place), Colors.White);
+            var place = grenade.From.Lerp(grenade.To, share) + Vector3.Up * (4 * rise * share * (1 - share) + 0.05f);
+            _bodies.SetInstanceTransform(count++, new Transform3D(Basis.FromEuler(grenade.Spin * Mathf.Min(grenade.Age, grenade.Seconds)), place));
+            grenade.Age += seconds;
         }
-        foreach (var blast in _blasts)
-        {
-            if (blast.Age < FlashSeconds)
-                Put(_flashes, ref flashes, new Transform3D(Basis.FromScale(Vector3.One * 5), blast.Place + Vector3.Up * 0.5f), new Color(4, 3, 1.6f));
-            var age = blast.Age / DustSeconds;
-            // Earth is thrown up fast, then a darker cloud rises and thins out.
-            for (var i = 0; i < 5; i++)
-            {
-                var angle = i * Mathf.Tau / 5 + blast.Place.X;
-                var spread = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (0.4f + 2.2f * Mathf.Sqrt(age));
-                var height = Vector3.Up * (0.3f + 1.6f * Mathf.Sqrt(age) - 0.8f * age * age);
-                Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (0.9f + 2.2f * Mathf.Sqrt(age))), blast.Place + spread + height),
-                    new Color(DustColor, 0.7f * (1 - age) * (1 - age)));
-            }
-            Put(_dust, ref dust, new Transform3D(Basis.FromScale(Vector3.One * (1.4f + 3.5f * Mathf.Sqrt(age))), blast.Place + Vector3.Up * (0.6f + 3 * age)),
-                new Color(SmokeColor, 0.6f * (1 - age)));
-        }
-
-        foreach (var grenade in _grenades) grenade.Age += (float)delta;
-        foreach (var blast in _blasts) blast.Age += (float)delta;
+        _bodies.VisibleInstanceCount = count;
         _grenades.RemoveAll(grenade => grenade.Age > grenade.Seconds + LongestWait);
-        _blasts.RemoveAll(blast => blast.Age > DustSeconds);
-        _bodies.VisibleInstanceCount = bodies;
+    }
+
+    private void ShowBlasts(float seconds)
+    {
+        int flashes = 0, used = 0;
+        var brightest = 0f;
+        for (var slot = 0; slot < MostBlasts; slot++)
+        {
+            if (_blasts[slot] is not { } blast) continue;
+            var (age, size) = (blast.Age, blast.Size);
+            if (blast.Flashes && age < FlashSeconds)
+            {
+                var share = 1 - age / FlashSeconds;
+                _flashes.SetInstanceTransform(flashes, new Transform3D(Basis.FromScale(Vector3.One * (1.6f + 1.4f * share) * size), blast.Place + Vector3.Up * 0.35f * size));
+                _flashes.SetInstanceColor(flashes++, new Color(5, 3.4f, 1.7f) * share);
+            }
+            var glow = blast.Flashes ? Mathf.Exp(-age * 16) : 0;
+            if (glow > Mathf.Max(0.02f, brightest))
+            {
+                brightest = glow;
+                _light.Position = blast.Place + Vector3.Up * 0.8f * size;
+                _light.LightEnergy = 9 * glow;
+                _light.OmniRange = 9 * size;
+            }
+            for (var i = 0; i < Puffs; i++) ShowPuff(slot * Puffs + i, blast, blast.Puffs[i], i);
+            for (var i = 0; i < Lumps; i++) ShowLump(slot * Lumps + i, blast, blast.Lumps[i]);
+
+            blast.Age += seconds;
+            if (blast.Age <= blast.Seconds) used = slot + 1;
+            else Clear(slot);
+        }
+        _light.Visible = brightest > 0;
         _flashes.VisibleInstanceCount = flashes;
-        _dust.VisibleInstanceCount = dust;
+        _puffs.VisibleInstanceCount = used * Puffs;
+        _lumps.VisibleInstanceCount = used * Lumps;
+    }
+
+    private void ShowPuff(int index, Blast blast, in Piece piece, int number)
+    {
+        var (age, scale) = (blast.Age / Mathf.Sqrt(blast.Size), blast.Size);
+        // The air stops it soon, however hard it was thrown.
+        var flown = piece.Way * (1 - Mathf.Exp(-5 * age));
+        var (life, first, last, strength) = number switch
+        {
+            // Earth shoots up and falls back.
+            < Jets => (1.5f, Earth, Dust, 0.9f),
+            // Dust runs along the ground.
+            < Jets + Skirts => (2.6f, Dust, Dust, 0.55f),
+            // What is left drifts away with the wind.
+            _ => (CloudSeconds, Smoke, Dust, 0.4f),
+        };
+        var share = age / life;
+        if (share >= 1)
+        {
+            _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.Zero), blast.Place));
+            return;
+        }
+        var fall = number < Jets ? 1.5f * age * age : 0;
+        var place = blast.Place + (flown + Wind * age + Vector3.Down * fall) * scale + Vector3.Up * 0.15f;
+        var size = piece.Size * (0.3f + 0.9f * Mathf.Sqrt(share) + 0.4f * share) * scale;
+        // It takes a moment until the smoke stands: right away the earth hides it.
+        var alpha = strength * Mathf.Min(1, age * (number < Jets ? 40 : 8)) * Mathf.Pow(1 - share, 1.5f);
+        _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * size), place));
+        _puffs.SetInstanceColor(index, new Color(first.Lerp(last, Mathf.Min(1, share * 2)), alpha));
+    }
+
+    private void ShowLump(int index, Blast blast, in Piece piece)
+    {
+        var landing = 2 * piece.Way.Y / Gravity;
+        var flying = Mathf.Min(blast.Age, landing);
+        var place = blast.Place + piece.Way * flying + Vector3.Down * (Gravity / 2 * flying * flying - 0.03f);
+        // In the end it is lost in the grass.
+        var size = piece.Size * Mathf.Clamp((blast.Seconds - blast.Age) / 1.5f, 0, 1);
+        _lumps.SetInstanceTransform(index, new Transform3D(Basis.FromEuler(piece.Turn * (1 + 3 * flying)).Scaled(Vector3.One * size), place));
+        _lumps.SetInstanceColor(index, Colors.White);
     }
 
     private void Collect(Snapshot snapshot)
@@ -85,24 +190,93 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         foreach (var simEvent in snapshot.Events)
         {
             if (simEvent is GrenadeEvent thrown)
-                _grenades.Add(new Grenade(new(thrown.From.X, thrown.From.Y, thrown.From.Z), new(thrown.To.X, thrown.To.Y, thrown.To.Z), Mathf.Max(0.1f, thrown.Seconds)));
+            {
+                _grenades.Add(new Grenade(new(thrown.From.X, thrown.From.Y, thrown.From.Z), new(thrown.To.X, thrown.To.Y, thrown.To.Z),
+                    Mathf.Max(0.1f, thrown.Seconds), new Vector3(Some(9, 14), Some(-4, 4), Some(-4, 4))));
+            }
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            _blasts.Add(new Blast(place));
+            Start(place, 1, flashes: true);
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);
         }
     }
 
-    private static void Put(MultiMesh many, ref int count, Transform3D place, Color color)
+    private void Start(Vector3 place, float size, bool flashes)
     {
-        if (count == many.InstanceCount) return;
-        many.SetInstanceTransform(count, place);
-        many.SetInstanceColor(count++, color);
+        var slot = Array.FindIndex(_blasts, blast => blast is null);
+        // When there is no room, the oldest cloud makes way.
+        if (slot < 0) slot = Array.IndexOf(_blasts, Array.Find(_blasts, blast => blast!.Age == Oldest()));
+
+        var puffs = new Piece[Puffs];
+        for (var i = 0; i < Puffs; i++)
+        {
+            var around = i * 2.4f + Some(-0.3f, 0.3f);
+            var flat = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around));
+            puffs[i] = i switch
+            {
+                < Jets => new Piece(flat * Some(0.2f, 1.1f) + Vector3.Up * Some(1, 2.9f), Vector3.Zero, Some(0.8f, 1.5f)),
+                < Jets + Skirts => new Piece(flat * Some(1.6f, 3) + Vector3.Up * Some(0.1f, 0.4f), Vector3.Zero, Some(1.1f, 1.8f)),
+                _ => new Piece(flat * Some(0.3f, 1.2f) + Vector3.Up * Some(0.8f, 2.1f), Vector3.Zero, Some(1.8f, 2.8f)),
+            };
+        }
+        var lumps = new Piece[Lumps];
+        for (var i = 0; i < Lumps; i++)
+        {
+            var around = Some(0, Mathf.Tau);
+            var way = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around)) * Some(0.8f, 4.5f) + Vector3.Up * Some(2.5f, 7);
+            lumps[i] = new Piece(way * Mathf.Sqrt(size), new Vector3(Some(0, 6), Some(0, 6), Some(0, 6)), Some(0.03f, 0.1f) * Mathf.Sqrt(size));
+        }
+        _blasts[slot] = new Blast(place, size, flashes, puffs, lumps);
+        if (flashes) LeaveMark(place, size);
+
+        float Oldest()
+        {
+            var oldest = 0f;
+            foreach (var blast in _blasts) oldest = Mathf.Max(oldest, blast?.Age ?? 0);
+            return oldest;
+        }
     }
 
-    private MultiMesh AddMany(PrimitiveMesh mesh, int most)
+    private void Clear(int slot)
+    {
+        _blasts[slot] = null;
+        for (var i = 0; i < Puffs; i++) _puffs.SetInstanceTransform(slot * Puffs + i, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
+        for (var i = 0; i < Lumps; i++) _lumps.SetInstanceTransform(slot * Lumps + i, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
+    }
+
+    private void LeaveMark(Vector3 place, float size)
+    {
+        // The oldest mark moves to the new place.
+        var mark = _marks.Count == MostMarks ? _marks.Dequeue() : new Decal
+        {
+            TextureAlbedo = _burnt,
+            UpperFade = 0.3f,
+            LowerFade = 0.3f,
+            NormalFade = 0.4f,
+            DistanceFadeEnabled = true,
+            DistanceFadeBegin = 90,
+            DistanceFadeLength = 20,
+        };
+        if (mark.GetParent() is null) AddChild(mark);
+        mark.Size = new Vector3(Some(1.9f, 2.6f), 0.8f, Some(1.9f, 2.6f)) * size;
+        mark.Transform = new Transform3D(new Basis(Vector3.Up, Some(0, Mathf.Tau)), place);
+        _marks.Enqueue(mark);
+    }
+
+    private float Some(float least, float most) => Mathf.Lerp(least, most, _random.NextSingle());
+
+    private static ArrayMesh Body()
+    {
+        var sketch = new MeshSketch { Paint = new Color("4a5139") };
+        sketch.Tube([new(0, -0.05f, 0), new(0, -0.03f, 0), new(0, 0.02f, 0), new(0, 0.045f, 0), new(0, 0.08f, 0)], [0.02f, 0.036f, 0.036f, 0.018f, 0.014f], 10);
+        sketch.Paint = new Color("8a8772");
+        sketch.Beam(new Vector3(0.016f, 0.075f, 0), new Vector3(0.042f, 0, 0), 0.012f, 0.006f);
+        return sketch.Build(WorldMaterials.Surface(0.1f, 0.3f, 0.6f));
+    }
+
+    private MultiMesh AddMany(Mesh mesh, int most, bool castsShadow)
     {
         var many = new MultiMesh
         {
@@ -110,12 +284,16 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             UseColors = true,
             Mesh = mesh,
             InstanceCount = most,
-            VisibleInstanceCount = 0,
         };
+        for (var i = 0; i < most; i++)
+        {
+            many.SetInstanceTransform(i, new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero));
+            many.SetInstanceColor(i, Colors.White);
+        }
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = many,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CastShadow = castsShadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(-400, -50, -400), new Vector3(1000 + session.Map.Width, 200, 1000 + session.Map.Depth)),
         });
         return many;

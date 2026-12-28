@@ -13,7 +13,8 @@ namespace Bounding.Game;
 /// "-- --mode=battle --at=60 --view=100,100,40,0 --shot=file.png" or with "--measure" instead of the picture. The
 /// own squads then advance on the village (not with "--stay"), and after that many seconds of the match the camera shows
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
-/// climbing, crawling, fallen, throwing, dragging, treating, flanking or smoke instead of fight the match goes on until there is one.
+/// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke or blast instead of fight the match goes on until there is one.
+/// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment.
 /// "--select=0,2" selects squads by their place in the list, "--order=100,80" then sends them there or,
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built; "--then=40" lets the match go on
@@ -81,6 +82,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view, "
             + $"the first own one at {session.Current.Soldiers.First(soldier => soldier.Player == session.Player).Position}");
+        if (wishes.TryGetValue("--slow", out var slow)) Engine.TimeScale = double.Parse(slow, CultureInfo.InvariantCulture);
         if (wishes.ContainsKey("--measure"))
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -226,10 +228,14 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "flanking" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad is { Drill: Drill.Flank, Plan.Way.Length: > 0 }),
             _ => null,
         };
-        if (isMeant is null && kind != "smoke") return null;
+        if (isMeant is null && kind is not ("smoke" or "blast")) return null;
         for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
-            if (isMeant is null)
+            if (kind == "blast")
+            {
+                if (session.Current.Events.OfType<BlastEvent>().FirstOrDefault() is { } blast) return new SimVector(blast.Position.X, blast.Position.Z);
+            }
+            else if (isMeant is null)
             {
                 if (session.Current.Smoke.FirstOrDefault(cloud => cloud.Radius > 6.5f) is { Radius: > 0 } cloud) return new SimVector(cloud.Centre.X, cloud.Centre.Z);
             }
