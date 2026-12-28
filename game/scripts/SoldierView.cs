@@ -249,7 +249,11 @@ public partial class SoldierView : Node3D
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
         // The weapon hangs outside of what he carries on his back.
-        if (_hasPack && posture is Posture.Launching or Posture.Steering or Posture.Jamming) pose = pose with { WeaponAt = pose.WeaponAt + new Vector3(0, 0, -0.18f) };
+        if (_hasPack && posture is Posture.Launching or Posture.Steering or Posture.Jamming) pose = pose with
+        {
+            WeaponAt = new Vector3(-0.05f, 0.16f, -0.53f),
+            Weapon = pose.Chest * BodyPose.Turned(0, 0, 24) * BodyPose.Turned(90, 0, 90),
+        };
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         _rig.Take(pose);
     }
