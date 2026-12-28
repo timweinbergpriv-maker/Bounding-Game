@@ -9,8 +9,12 @@ public partial class SoldierView : Node3D
     private const float StandingHeight = 1.67f;
     private const float KneelingHeight = 1.07f;
 
-    /// <summary>So long the simulation takes to throw a grenade.</summary>
-    private const float ThrowSeconds = 1.5f;
+    /// <summary>The simulation lets go of a grenade after so many seconds, and the arm swings on.</summary>
+    private const float GrenadeSeconds = 1.2f;
+    private const float SmokeSeconds = 1.5f;
+    private const float ReleaseShare = 0.68f;
+
+    private const float FlinchSeconds = 0.5f;
 
     /// <summary>So long he keeps the weapon in the shoulder after a shot.</summary>
     private const float ReadySeconds = 5;
@@ -34,7 +38,14 @@ public partial class SoldierView : Node3D
     private float _clock;
     private float _sinceShot = 1000;
     private float _waiting;
-    private float _throwing;
+    private float _since;
+    private float _onWall;
+    private float _sinceHit = 1000;
+    private bool _isProne;
+    private bool _isDiving;
+    private bool _wasUpright;
+    private Wound _wound;
+    private ActionKind? _action;
 
     private enum Posture
     {
@@ -43,8 +54,11 @@ public partial class SoldierView : Node3D
         Treating,
         Throwing,
         Digging,
+        Reloading,
+        Resting,
         Prone,
         Hugging,
+        SelfAid,
         Fallen,
     }
 
@@ -114,12 +128,26 @@ public partial class SoldierView : Node3D
         _height = isFirst ? state.Height : Mathf.Lerp(_height, state.Height, 1 - Mathf.Exp(-9 * seconds));
         if (posture != _posture)
         {
-            if (!isFirst) _from = Still(_posture!.Value);
+            if (!isFirst)
+            {
+                // Whoever is hit while running falls the way he ran.
+                _from = Still(_posture!.Value);
+                if (_moving > 0.5f && !_isProne) _from = BodyPose.Blend(_from, Moving(state with { Stance = Stance.Standing, Activity = Activity.Running }), _moving);
+            }
+            _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
+            _wasUpright = !isFirst && !_isProne;
             _change = isFirst ? 1 : 0;
+            _since = 0;
             _posture = posture;
         }
-        _throwing = posture == Posture.Throwing ? _throwing + seconds : 0;
-        _change = Mathf.Min(1, _change + seconds / (posture >= Posture.Prone ? 0.7f : 0.45f));
+        else _since += seconds;
+        _isProne = state.Stance == Stance.Prone || posture == Posture.Fallen;
+        _action = ActionOf(state);
+        if (!isFirst && state.Wound > _wound) _sinceHit = 0;
+        else _sinceHit += seconds;
+        _wound = state.Wound;
+        _onWall = state.Activity == Activity.Climbing ? _onWall + seconds : 0;
+        _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? 0.95f : posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture != Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
@@ -129,18 +157,43 @@ public partial class SoldierView : Node3D
 
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
+        if (posture != Posture.Fallen) pose = Shaken(pose);
         _rig.Take(pose);
     }
+
+    /// <summary>The kick of his own weapon, and how he winces when he is hit.</summary>
+    private BodyPose Shaken(in BodyPose pose)
+    {
+        var kick = _sinceShot < 0.3f ? Mathf.Exp(-_sinceShot * 16) : 0;
+        var wince = _sinceHit < FlinchSeconds ? Mathf.Sin(_sinceHit / FlinchSeconds * Mathf.Pi) : 0;
+        if (kick == 0 && wince == 0) return pose;
+        var side = _number % 2 == 0 ? 1 : -1;
+        return pose with
+        {
+            WeaponAt = pose.WeaponAt + new Vector3(0, 0.004f, -0.028f) * kick + new Vector3(0, -0.08f, -0.06f) * wince,
+            Weapon = pose.Weapon * BodyPose.Turned(-1.4f * kick + 14 * wince),
+            Chest = pose.Chest * BodyPose.Turned(-1.1f * kick + 12 * wince, 16 * side * wince),
+            Head = pose.Head * BodyPose.Turned(-0.8f * kick + 16 * wince, -10 * side * wince),
+            HipsAt = pose.HipsAt + Vector3.Down * (_isProne ? 0 : 0.07f * wince),
+        };
+    }
+
+    /// <summary>What he is seen to be doing. Of an enemy the simulation only tells how he stands and moves.</summary>
+    private static ActionKind? ActionOf(in SoldierState state) => state.Details?.Action;
 
     private Posture PostureOf(in SoldierState state)
     {
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
+        var action = ActionOf(state);
+        if (action == ActionKind.Reload && state.Activity == Activity.Idle) return Posture.Reloading;
+        if (state.Stance == Stance.Prone && action == ActionKind.SelfAid) return Posture.SelfAid;
         if (state.Stance == Stance.Prone)
             return state.Details is { Pressure: Pressure.Paralysed } && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
-        switch (state.Details?.Action)
+        switch (action)
         {
             case ActionKind.ThrowSmoke or ActionKind.ThrowGrenade: return Posture.Throwing;
             case ActionKind.Dig when state.Activity == Activity.Idle: return Posture.Digging;
+            case ActionKind.Rest when state is { Stance: Stance.Kneeling, Activity: Activity.Idle }: return Posture.Resting;
             case ActionKind.Rescue or ActionKind.TakeWeapon when state.Stance == Stance.Kneeling: return Posture.Treating;
         }
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
@@ -152,29 +205,52 @@ public partial class SoldierView : Node3D
         var pose = posture switch
         {
             Posture.Relaxed => BodyPose.Ready,
-            Posture.Aiming => BodyPose.Blend(BodyPose.KneelingAim, BodyPose.Aim,
-                Mathf.Clamp((_height - KneelingHeight) / (StandingHeight - KneelingHeight), 0, 1)),
-            Posture.Treating => BodyPose.Treating,
-            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _throwing / ThrowSeconds)),
+            Posture.Aiming => Upright(),
+            Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
+            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_action == ActionKind.ThrowSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
+            Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
+            Posture.Resting => BodyPose.Resting,
+            Posture.SelfAid => BodyPose.SelfAid(_clock * 0.6f),
             Posture.Digging => BodyPose.Digging(_clock * 0.55f),
             Posture.Prone => BodyPose.ProneAim,
             Posture.Hugging => BodyPose.Hugging,
-            _ => _number % 2 == 0 ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
+            _ => FallsBackwards ? BodyPose.FallenOnBack : BodyPose.FallenOnFace,
         };
+        // While nothing happens he looks around.
+        if (posture is Posture.Relaxed or Posture.Aiming or Posture.Prone or Posture.Resting && _sinceShot > ReadySeconds)
+        {
+            var glance = Mathf.Sin(_clock * 0.45f) * Mathf.Sin(_clock * 0.19f + _number);
+            pose = pose with { Head = BodyPose.Turned(0, glance * (posture == Posture.Prone ? 20 : 42)) * pose.Head };
+        }
         if (posture < Posture.Prone)
         {
             var breath = Mathf.Sin(_clock * 1.7f);
             pose = pose with { Chest = pose.Chest * BodyPose.Turned(breath * 0.7f), HipsAt = pose.HipsAt + Vector3.Up * breath * 0.002f };
         }
-        return _change < 1 ? BodyPose.Blend(_from, pose, Mathf.SmoothStep(0, 1, _change)) : pose;
+        if (_change >= 1) return pose;
+        // Nobody sinks straight to the ground: he leaps, or his knees give way first.
+        if (_isDiving) return Through(BodyPose.Diving, pose, 0.45f);
+        if (posture == Posture.Fallen && _wasUpright) return Through(BodyPose.Buckling(FallsBackwards), pose, 0.42f);
+        return BodyPose.Blend(_from, pose, Mathf.SmoothStep(0, 1, _change));
     }
+
+    private bool FallsBackwards => _number % 2 == 0;
+
+    private BodyPose Through(in BodyPose middle, in BodyPose end, float at) => _change < at
+        ? BodyPose.Blend(_from, middle, Mathf.Sin(_change / at * Mathf.Pi / 2))
+        : BodyPose.Blend(middle, end, 1 - Mathf.Cos((_change - at) / (1 - at) * Mathf.Pi / 2));
+
+    /// <summary>In the shoulder, as high on his legs as the simulation has him.</summary>
+    private BodyPose Upright() => BodyPose.Blend(BodyPose.KneelingAim, BodyPose.Aim,
+        Mathf.Clamp((_height - KneelingHeight) / (StandingHeight - KneelingHeight), 0, 1));
 
     private BodyPose Moving(in SoldierState state)
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
         if (state is { Stance: Stance.Kneeling, Details.Action: ActionKind.Rescue }) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
+        if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
         var isRunning = state.Activity == Activity.Running;
-        var crouch = state.Activity == Activity.Climbing ? 0.2f : Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
+        var crouch = Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
         return BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);
     }
 
