@@ -19,7 +19,8 @@ public partial class SettingsScreen(Action close) : Control
         ("Formation wechseln", "F"),
         ("Halt", "X"),
         ("Trupp abrufen, Gruppe speichern", "1 bis 9, Strg + 1 bis 9"),
-        ("Kamera verschieben und drehen", "WASD, Q und E"),
+        ("Kamera verschieben", "WASD oder Mausrad gedrückt halten"),
+        ("Kamera um 90 Grad drehen, frei mit Umschalt", "Q und E"),
         ("Anhalten und weiter befehlen", "P"),
         ("Menü", "Esc"),
     ];
@@ -101,7 +102,7 @@ public partial class SettingsScreen(Action close) : Control
 
     private void ShowControls()
     {
-        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 31);
+        foreach (var (action, keys) in Controls) AddRow(action, MenuStyle.Text(keys, 18, MenuStyle.FaintInk), height: 29);
     }
 
     private void AddRow(string label, Control content, int height)
