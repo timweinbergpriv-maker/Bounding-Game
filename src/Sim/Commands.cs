@@ -49,6 +49,7 @@ public sealed record Order(
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
+[JsonDerivedType(typeof(AttackCommand), "attack")]
 [JsonDerivedType(typeof(ActCommand), "act")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
@@ -59,6 +60,12 @@ public abstract record Command(int[] SquadIds);
 public sealed record MoveCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 public sealed record StopCommand(int[] SquadIds) : Command(SquadIds);
+
+/// <summary>
+/// Go for the enemy at the target and follow him when he moves. Machine guns go where they can
+/// fire at him, medics stay behind the others.
+/// </summary>
+public sealed record AttackCommand(int[] SquadIds, Order Order) : Command(SquadIds);
 
 /// <summary>Something a squad does at once, whatever its freedom allows.</summary>
 public enum Deed : byte
@@ -71,7 +78,7 @@ public enum Deed : byte
     Grenade,
 }
 
-/// <summary>Orders a deed. The target matters for suppressing, smoke, storming and grenades.</summary>
+/// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>
 public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);

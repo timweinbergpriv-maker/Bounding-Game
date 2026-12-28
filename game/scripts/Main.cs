@@ -164,6 +164,7 @@ public partial class Main : Node3D
             var marks = new OperationMarks(session, () => placement.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             _hud.BuildWanted += placement.Start;
+            _input.IsClickTaken = () => placement.IsActive;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
         }
