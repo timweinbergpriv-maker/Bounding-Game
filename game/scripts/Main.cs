@@ -24,6 +24,9 @@ public partial class Main : Node3D
     private CameraRig? _camera;
     private CommandInput? _input;
     private Planning? _planning;
+
+    /// <summary>True while a picture is taken of one moment of the match.</summary>
+    private bool _stands;
     private bool _demoSent;
     private double _untilLog;
 
@@ -80,7 +83,7 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
-        if (_planning is not { IsHolding: true }) _session.Advance(delta);
+        if (!_stands && _planning is not { IsHolding: true }) _session.Advance(delta);
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -118,10 +121,14 @@ public partial class Main : Node3D
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, _camera, _army, _hud, _planning);
+        // Pictures and measurements are taken of the single player match. There the pause menu
+        // would stop the match as soon as the window is in the background.
+        var inspection = _launch.IsNetwork ? null : Inspection.FromCommandLine(session, _camera);
+        _stands = inspection is { HoldsMatch: true };
         Node[] parts =
         [
-            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning,
-            _hud, _input, new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            new BattlefieldView(session.Map), _camera, _army, .. action, new Ambience(session), _planning, _hud, _input,
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
         ];
         foreach (var part in parts)
         {

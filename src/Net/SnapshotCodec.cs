@@ -256,7 +256,7 @@ internal static class SnapshotCodec
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding) parts |= SoldierPart.Mood;
         if (now.Stamina != before.Stamina) parts |= SoldierPart.Stamina;
         if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines) parts |= SoldierPart.Ammunition;
-        if (now.Doing != before.Doing) parts |= SoldierPart.Doing;
+        if (now.Doing != before.Doing || now.Action != before.Action) parts |= SoldierPart.Doing;
         // What an enemy does not show is never sent, also when he first comes into view.
         if (isNew && !now.IsOwn) parts &= ~(SoldierPart.Destination | SoldierPart.Mood | SoldierPart.Stamina | SoldierPart.Ammunition | SoldierPart.Doing);
 
@@ -299,7 +299,11 @@ internal static class SnapshotCodec
             writer.Int(now.Rounds - before.Rounds);
             writer.Int(now.SpareMagazines - before.SpareMagazines);
         }
-        if (parts.HasFlag(SoldierPart.Doing)) writer.UInt(now.Doing);
+        if (parts.HasFlag(SoldierPart.Doing))
+        {
+            writer.UInt(now.Doing);
+            writer.Byte(now.Action);
+        }
     }
 
     private static WireSoldier ReadSoldier(ref ByteReader reader, int id, in WireSoldier before)
@@ -321,7 +325,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Stamina)) soldier = soldier with { Stamina = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Ammunition))
             soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines) };
-        if (parts.HasFlag(SoldierPart.Doing)) soldier = soldier with { Doing = reader.UInt(TextTable.Limit) };
+        if (parts.HasFlag(SoldierPart.Doing)) soldier = soldier with { Doing = reader.UInt(TextTable.Limit), Action = reader.Byte() };
         return soldier;
     }
 

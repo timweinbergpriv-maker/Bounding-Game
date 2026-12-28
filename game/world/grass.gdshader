@@ -1,0 +1,28 @@
+shader_type spatial;
+render_mode cull_disabled;
+
+// Dry grass: lit like the ground it stands on, moving a little in the wind.
+uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+uniform float sway = 0.07;
+
+varying float light_share;
+
+void vertex() {
+	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	float gust = textureLod(noise, root.xz / 23.0 + TIME * 0.035, 0.0).r - 0.5;
+	float flutter = sin(TIME * 2.3 + root.x * 3.1 + root.z * 2.3) * 0.12;
+	float height = VERTEX.y;
+	vec3 push = (inverse(MODEL_MATRIX) * vec4(gust * 2.0 + flutter, 0.0, gust, 0.0)).xyz;
+	VERTEX += push * sway * height * 3.0;
+	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.8));
+	light_share = COLOR.a;
+}
+
+void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + NORMAL * 0.3);
+	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
+	BACKLIGHT = ALBEDO * 0.35;
+}
