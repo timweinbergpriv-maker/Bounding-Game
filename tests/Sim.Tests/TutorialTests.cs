@@ -111,6 +111,14 @@ public partial class TutorialTests
                 case "mission_attack" when turn == 1:
                     Session.Send(new SetMissionCommand([], 2, MissionKind.Attack, [mark!.Value]));
                     break;
+                case "house" when turn == 1: Send(Tutorial.Alfa, new Order(mark!.Value)); break;
+                case "grenade": Do(Tutorial.Alfa, Deed.Grenade, mark!.Value); break;
+                case "clear" when turn == 1: Do(Tutorial.Alfa, Deed.Storm, mark!.Value); break;
+                // Now and then the first squad does not get through. Then the second one goes.
+                case "clear" when turn == 121: Do(Tutorial.Bravo, Deed.Storm, mark!.Value); break;
+                case "dig" when turn == 1:
+                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
+                    break;
                 case "battle" when turn == 1:
                     Send(Tutorial.Charlie, new Order(PracticeGround.Hedge + new Vector2(6, -14)));
                     Send(Tutorial.Bravo, new Order(PracticeGround.Hedge));
