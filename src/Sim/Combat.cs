@@ -28,8 +28,10 @@ internal sealed class Combat(World world)
 
         var from = shooter.Eyes;
         var way = target - from;
+        // A rifle laid on a sill, a wall or the edge of a trench is as steady as one fired lying down.
+        var isRested = world.Cover.Protection(world.Map.CellOf(shooter.Position), new Vector2(way.X, way.Z), shooter.Stance) >= 60;
         var spread = weapon.Values.Dispersion / 1000 * way.Length() * extraDispersion
-            * Postures.Dispersion[shooter.Stance] * shooter.Condition.Dispersion;
+            * Postures.Dispersion[isRested ? Stance.Prone : shooter.Stance] * shooter.Condition.Dispersion;
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
         target += side * (spread * Normal(shooter.Random)) + Vector3.UnitY * (spread * Normal(shooter.Random));
 

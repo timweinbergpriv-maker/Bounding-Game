@@ -42,15 +42,15 @@ public static class VillageMatch
         Mirrored(map, 97, 0, 5, 100, Terrain.Road);
 
         // Village
-        House(map, 84, 82, 9, 8, 6);
-        House(map, 70, 85, 8, 7, 4);
-        House(map, 84, 66, 8, 10, 4.5f);
-        House(map, 106, 84, 10, 7, 6);
-        House(map, 107, 68, 7, 9, 4);
-        House(map, 58, 104, 11, 8, 4.5f);
+        House(map, 84, 82, 9, 8, 6, 0, 1);
+        House(map, 70, 85, 8, 7, 4, 0, 1);
+        House(map, 84, 66, 8, 10, 4.5f, 1, 0);
+        House(map, 106, 84, 10, 7, 6, 0, 1);
+        House(map, 107, 68, 7, 9, 4, -1, 0);
+        House(map, 58, 104, 11, 8, 4.5f, 0, -1);
         // Farmsteads at the outer points
-        House(map, 90, 26, 6, 9, 5);
-        House(map, 106, 30, 9, 6, 4);
+        House(map, 90, 26, 6, 9, 5, 1, 0);
+        House(map, 106, 30, 9, 6, 4, -1, 0);
 
         Wall(map, 68, 80, 14, 1);
         Wall(map, 68, 81, 1, 12);
@@ -80,10 +80,12 @@ public static class VillageMatch
         map.Fill(Size - x - width, Size - z - depth, width, depth, terrain);
     }
 
-    private static void House(GameMap map, int x, int z, int width, int depth, float height)
+    /// <summary>A house with its front door towards the given side, and its twin on the other half.</summary>
+    private static void House(GameMap map, int x, int z, int width, int depth, float height, int frontX, int frontZ)
     {
-        map.AddBuilding(new Building(x, z, width, depth, height));
-        map.AddBuilding(new Building(Size - x - width, Size - z - depth, width, depth, height));
+        var house = Houses.Plan(x, z, width, depth, height, frontX, frontZ);
+        map.AddBuilding(house);
+        map.AddBuilding(Houses.Turned(house, Size, Size));
     }
 
     /// <summary>A low wall with a gate every 12 m. Roads stay open.</summary>

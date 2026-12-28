@@ -18,6 +18,8 @@ public sealed class Pathfinder
     private readonly GameMap _map;
     private readonly int[] _cost;
     private readonly bool[] _clear;
+    private readonly bool[] _isPost;
+    private readonly bool[] _isRoom;
     private readonly int[] _distance;
     private readonly int[] _cameFrom;
     private readonly int[] _seenIn;
@@ -34,6 +36,8 @@ public sealed class Pathfinder
         var cells = map.Width * map.Depth;
         _cost = new int[cells];
         _clear = new bool[cells];
+        _isPost = new bool[cells];
+        _isRoom = new bool[cells];
         _distance = new int[cells];
         _cameFrom = new int[cells];
         _seenIn = new int[cells];
@@ -79,7 +83,10 @@ public sealed class Pathfinder
     private void Measure(int x, int z)
     {
         _cost[_map.Index(x, z)] = _map.IsPassable(x, z) ? StepCost(x, z) : Blocked;
-        _clear[_map.Index(x, z)] = _map.IsPassable(x, z) && !_map.IsBarrier(x, z);
+        // Nobody walks through a window: the way to one ends there.
+        _clear[_map.Index(x, z)] = _map.IsPassable(x, z) && !_map.IsBarrier(x, z) && !_map.IsPost(x, z);
+        _isPost[_map.Index(x, z)] = _map.IsPost(x, z);
+        _isRoom[_map.Index(x, z)] = _map.IsRoom(x, z);
     }
 
     private int StepCost(int x, int z)
@@ -106,6 +113,7 @@ public sealed class Pathfinder
                 if (_cost[next] == Blocked) continue;
                 var diagonal = dx != 0 && dz != 0;
                 if (diagonal && (_cost[cell + dx] == Blocked || _cost[cell + dz * _map.Width] == Blocked)) continue;
+                if ((_isPost[cell] && (diagonal || !_isRoom[next])) || (_isPost[next] && (diagonal || !_isRoom[cell]))) continue;
 
                 var distance = _distance[cell] + (_cost[next] + (extraCost?.Invoke(next) ?? 0)) * (diagonal ? 14 : 10);
                 if (_seenIn[next] == _search && distance >= _distance[next]) continue;

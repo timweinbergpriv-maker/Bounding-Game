@@ -37,7 +37,7 @@ internal static class Reporter
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
-        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], events);
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], world.Works.KnownTo(player), events);
     }
 
     private static SoldierState Describe(Soldier soldier, bool isOwn)
@@ -48,7 +48,8 @@ internal static class Reporter
                 condition.IsBleeding, soldier.Weapon.Rounds, soldier.Weapon.SpareMagazines, soldier.Action?.Reason)
             : null;
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
-            soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details);
+            soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
+            -soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y));
     }
 
     private static string? Trouble(Squad squad)
@@ -72,6 +73,13 @@ internal static class Reporter
                 return shot with { SoldierId = -1, From = from };
             case CallEvent call when world.Soldiers[call.SoldierId].Squad.Player != player:
                 return null;
+            // A grenade is seen coming by those it is meant for, and by whoever watches the thrower.
+            case GrenadeEvent grenade when world.Soldiers[grenade.SoldierId].Squad.Player != player && !seen.Contains(grenade.SoldierId)
+                && !world.Soldiers.Any(s => s.Squad.Player == player && s.Condition.IsConscious
+                    && Vector2.Distance(s.Position, new Vector2(grenade.To.X, grenade.To.Z)) < 15):
+                return null;
+            case GrenadeEvent grenade when world.Soldiers[grenade.SoldierId].Squad.Player != player && !seen.Contains(grenade.SoldierId):
+                return grenade with { SoldierId = -1 };
             case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
                 return null;
             default:

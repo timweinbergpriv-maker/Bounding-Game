@@ -1,0 +1,217 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>Hand grenades in the air and on the ground, and what they do when they go off.</summary>
+internal sealed class Grenades(World world)
+{
+    /// <summary>The hand that throws is this far above the ground, and the grenade comes to rest this far above it.</summary>
+    private const float HandHeight = 1.4f;
+    private const float RestHeight = 0.15f;
+
+    /// <summary>A man can reach this far round a door frame or a corner to throw.</summary>
+    private const float ArmLength = 0.7f;
+
+    private const float AlarmRange = 8;
+    private const float SuppressionRange = 15;
+
+    private static readonly GrenadeValues Rules = Balance.Default.Grenades;
+    private static readonly Vector2[] Reaches = [Vector2.Zero, new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+
+    private readonly List<Grenade> _live = [];
+
+    private sealed record Grenade(Soldier Thrower, Vector2 Place, int LandTick, int BurstTick)
+    {
+        public HashSet<int> Alarmed { get; } = [];
+        public bool HasLanded { get; set; }
+    }
+
+    /// <summary>True when the man can get a grenade to the place from where he is.</summary>
+    public bool CanReach(Soldier thrower, Vector2 target) => Hand(thrower, target) is not null;
+
+    /// <summary>Throws. The grenade lands near the place, or in front of whatever is in its way.</summary>
+    public void Throw(Soldier thrower, Vector2 target)
+    {
+        if (Hand(thrower, target) is not { } hand) return;
+        var distance = Vector2.Distance(thrower.Position, target);
+        var error = 0.2f + Rules.Scatter * distance;
+        // Thrown flat through an opening it goes where it is aimed, only too short or too far.
+        var isFlat = world.Map.HouseAt(target) is not null || world.Map.HouseAt(thrower.Position) is not null;
+        var aim = isFlat
+            ? target + Vector2.Normalize(target - new Vector2(hand.X, hand.Z) + new Vector2(0.001f, 0)) * error * (2 * thrower.Random.Next() - 1)
+            : target + Formations.Direction(thrower.Random.Next() * MathF.Tau) * error * thrower.Random.Next();
+        var place = Landing(hand, aim);
+        var flight = World.Ticks(MathF.Max(0.5f, Vector2.Distance(thrower.Position, place) / Rules.Speed));
+        var grenade = new Grenade(thrower, place, world.Tick + flight, world.Tick + World.Ticks(Rules.FuseSeconds));
+        _live.Add(grenade);
+        world.Events.Add(new GrenadeEvent(thrower.Id, hand, At(place), flight * Simulation.TickSeconds));
+    }
+
+    public void Update()
+    {
+        for (var i = _live.Count - 1; i >= 0; i--)
+        {
+            var grenade = _live[i];
+            if (!grenade.HasLanded && world.Tick >= grenade.LandTick) Land(grenade);
+            if (world.Tick < grenade.BurstTick) continue;
+            _live.RemoveAt(i);
+            Burst(grenade);
+        }
+    }
+
+    /// <summary>The grenade this man has seen land next to him, and the seconds until it goes off.</summary>
+    public (Vector2 Place, float Seconds)? ThreatTo(Soldier soldier)
+    {
+        foreach (var grenade in _live)
+            if (grenade.Alarmed.Contains(soldier.Id))
+                return (grenade.Place, (grenade.BurstTick - world.Tick) * Simulation.TickSeconds);
+        return null;
+    }
+
+    /// <summary>True while a grenade is on its way to or lying near the place.</summary>
+    public bool IsLiveNear(Vector2 place, float within) =>
+        _live.Any(grenade => Vector2.Distance(grenade.Place, place) < within);
+
+    /// <summary>
+    /// Where the hand is when he throws, or null when the place is out of reach. Into a house and
+    /// out of one a grenade flies flat through a door or window; in the open it goes over
+    /// everything that is lower than a house.
+    /// </summary>
+    private Vector3? Hand(Soldier thrower, Vector2 target)
+    {
+        if (Vector2.Distance(thrower.Position, target) > Rules.ThrowRange || !world.Map.IsPassable(target)) return null;
+        var isFlat = world.Map.HouseAt(target) is not null || world.Map.HouseAt(thrower.Position) is not null;
+        foreach (var reach in Reaches)
+        {
+            var from = thrower.Position + reach * ArmLength;
+            if (reach != Vector2.Zero && !world.Map.CanStep(thrower.Position, from)) continue;
+            var hand = new Vector3(from.X, world.Map.HeightAt(from) + HandHeight, from.Y);
+            if (!isFlat || Trace.Reach(world.Map, hand, At(target), () => false) > 0.99f) return hand;
+        }
+        return null;
+    }
+
+    /// <summary>The place the grenade comes to rest when thrown at the aim.</summary>
+    private Vector2 Landing(Vector3 hand, Vector2 aim)
+    {
+        var from = new Vector2(hand.X, hand.Z);
+        var isFlat = world.Map.HouseAt(aim) is not null || world.Map.HouseAt(from) is not null;
+        var share = isFlat ? Trace.Reach(world.Map, hand, At(aim), () => false) : 1;
+        var length = Vector2.Distance(from, aim);
+        // It drops in front of the wall it hits, and never stays on top of one.
+        for (var along = length * share - (share < 1 ? 0.4f : 0); along > 0; along -= 0.4f)
+        {
+            var place = Vector2.Lerp(from, aim, along / MathF.Max(length, 0.01f));
+            if (world.Places.CanStandAt((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))
+                && (isFlat || world.Map.HouseAt(place) is null)) return place;
+        }
+        return from;
+    }
+
+    private Vector3 At(Vector2 place) => new(place.X, world.Map.HeightAt(place) + RestHeight, place.Y);
+
+    /// <summary>Everyone who sees it come down next to him knows what is about to happen.</summary>
+    private void Land(Grenade grenade)
+    {
+        grenade.HasLanded = true;
+        var centre = At(grenade.Place) + Vector3.UnitY * 0.3f;
+        foreach (var soldier in world.Soldiers)
+        {
+            if (!soldier.Condition.IsConscious || Vector2.Distance(soldier.Position, grenade.Place) > AlarmRange) continue;
+            var isOwn = soldier.Squad.Player == grenade.Thrower.Squad.Player;
+            if (!isOwn && soldier.Random.Next() > Rules.NoticeChance) continue;
+            if (Trace.Visibility(world.Map, soldier.Eyes, centre) < 0.3f) continue;
+            grenade.Alarmed.Add(soldier.Id);
+            soldier.Reconsider();
+        }
+    }
+
+    private void Burst(Grenade grenade)
+    {
+        var centre = At(grenade.Place) + Vector3.UnitY * 0.2f;
+        world.Events.Add(new BlastEvent(centre));
+        var isIndoors = world.Map.HouseAt(grenade.Place) is not null;
+        foreach (var soldier in world.Soldiers)
+        {
+            if (!soldier.Condition.IsAlive) continue;
+            var distance = Vector2.Distance(soldier.Position, grenade.Place);
+            if (distance > SuppressionRange) continue;
+            // Splinters fly straight: a wall, the edge of a trench or the floor above stops them.
+            var isExposed = Trace.Reach(world.Map, centre, soldier.Above(soldier.TopHeight / 2), () => false) > 0.98f
+                || Trace.Reach(world.Map, centre, soldier.Top, () => false) > 0.98f;
+            if (soldier.Condition.IsConscious)
+            {
+                // In the same room it leaves nobody able to do anything for some seconds.
+                var isStunned = isIndoors && isExposed && distance < Rules.Radius;
+                soldier.Condition.Suppress(isStunned ? 100 : Rules.Suppression * (1 - distance / SuppressionRange) * (isExposed ? 1 : 0.5f), fromFlank: false);
+                if (soldier.Squad.Player != grenade.Thrower.Squad.Player) soldier.Squad.NoteIncoming();
+            }
+            if (!isExposed || distance > Rules.Radius) continue;
+
+            // Between walls nothing gets lost: the blast and the splinters stay in the room.
+            var half = Rules.HalfRadius * (isIndoors ? Rules.IndoorsFactor : 1);
+            var chance = Rules.ChanceAtCentre * MathF.Exp(-(distance * distance) / (half * half) * 0.693f);
+            // Flat on the ground most of it goes over him, unless it lies right beside him.
+            if (soldier.Stance == Stance.Prone && distance > 2 && !isIndoors) chance *= Rules.ProneShare;
+            if (soldier.Random.Next() > chance) continue;
+            var roll = soldier.Random.Next();
+            var part = distance < 2.5f || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
+            soldier.Condition.Hit(part, soldier.Random);
+            world.Combat.Shock(soldier);
+        }
+    }
+}
+
+/// <summary>Throws a hand grenade at a place.</summary>
+internal sealed class ThrowGrenadeAction(World world, Vector2 target) : SoldierAction(ActionKind.ThrowGrenade, "Wirft eine Handgranate")
+{
+    private const float ThrowSeconds = 1.2f;
+
+    private int _ticksLeft = World.Ticks(ThrowSeconds);
+
+    internal override bool IsInterruptible => false;
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        soldier.WantedFacing = Formations.Facing(target - soldier.Position);
+        if (--_ticksLeft > 0) return ActionStatus.Running;
+        if (soldier.Grenades == 0 || !world.Grenades.CanReach(soldier, target)) return ActionStatus.Failed;
+        // Up for the throw, and down again at once.
+        if (soldier.Stance == Stance.Prone) soldier.Stance = Stance.Kneeling;
+        soldier.Grenades--;
+        soldier.Squad.LastGrenadeTick = world.Tick;
+        world.Say(soldier, "Handgranate!");
+        world.Grenades.Throw(soldier, target);
+        return ActionStatus.Done;
+    }
+}
+
+/// <summary>Gets away from a grenade as far as the fuse allows and throws himself down.</summary>
+internal sealed class DodgeAction(World world, Vector2 grenade) : SoldierAction(ActionKind.Dodge, "Springt vor einer Handgranate weg")
+{
+    private const float DiveSeconds = 0.6f;
+
+    internal override bool IsInterruptible => false;
+
+    internal override ActionStatus Step(Soldier soldier)
+    {
+        soldier.WantedVelocity = Vector2.Zero;
+        if (world.Grenades.ThreatTo(soldier) is not { } threat)
+        {
+            soldier.Stance = Stance.Prone;
+            return ActionStatus.Done;
+        }
+        var away = soldier.Position - grenade;
+        var canRun = soldier.Condition is { Wound: < Wound.Severe, Pressure: < Pressure.Pinned };
+        if (!canRun || threat.Seconds < DiveSeconds || away.Length() > Balance.Default.Grenades.Radius)
+        {
+            soldier.Stance = Stance.Prone;
+            return ActionStatus.Running;
+        }
+        var ahead = away.Length() < 0.1f ? Formations.Direction(soldier.Facing + MathF.PI) : Vector2.Normalize(away);
+        soldier.Stance = Stance.Standing;
+        soldier.WantedVelocity = ahead * Balance.Default.Movement.Speeds[Approach.Fast] * world.Navigation.SpeedAt(soldier.Position);
+        soldier.WantedFacing = Formations.Facing(ahead);
+        return ActionStatus.Running;
+    }
+}

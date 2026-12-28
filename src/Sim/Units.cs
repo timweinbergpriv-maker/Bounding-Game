@@ -48,6 +48,7 @@ public sealed class Soldier
     public int Id { get; }
     public Squad Squad { get; }
     public int Fireteam { get; }
+    internal World World => _world;
 
     /// <summary>Individual pace, so that a squad does not march in lockstep.</summary>
     public float Pace { get; }
@@ -55,6 +56,7 @@ public sealed class Soldier
     public Condition Condition { get; }
     public Weapon Weapon { get; internal set; }
     public int SmokeGrenades { get; internal set; } = Balance.Default.Smoke.GrenadesPerMan;
+    public int Grenades { get; internal set; } = Balance.Default.Grenades.PerMan;
     public Knowledge Knowledge { get; } = new();
 
     public Vector2 Position { get; internal set; }
@@ -106,10 +108,13 @@ public sealed class Soldier
         RaisedTo = eyeHeight;
     }
 
-    /// <summary>Ducks from a firing position without lying down behind cover.</summary>
+    /// <summary>
+    /// Ducks from a firing position. Whoever fired over a sill or a low wall goes down behind it
+    /// altogether; whoever had to stand up for it kneels.
+    /// </summary>
     internal void LowerTo(float eyeHeight)
     {
-        Stance = eyeHeight <= Balance.Default.Postures.StanceEyeHeights[Stance.Prone] ? Stance.Prone : Stance.Kneeling;
+        Stance = eyeHeight < Balance.Default.Postures.StanceEyeHeights[Stance.Standing] ? Stance.Prone : Stance.Kneeling;
         RaisedTo = null;
     }
 
@@ -257,6 +262,7 @@ public sealed class Squad
 
     internal float AverageRemaining { get; private set; }
     internal int LastUnderFireTick { get; set; } = -100000;
+    internal int LastGrenadeTick { get; set; } = -100000;
 
     internal bool IsUnderFire(float withinSeconds) => _world.Tick - LastUnderFireTick <= World.Ticks(withinSeconds);
 
@@ -305,10 +311,60 @@ public sealed class Squad
     /// <summary>Gives everyone a place. Left men take left ones, so that nobody crosses another.</summary>
     internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)
     {
+        if (_world.Map.HouseAt(centre) is { } house)
+        {
+            Occupy(men, house, centre, facing);
+            return;
+        }
         var right = Formations.Right(facing);
-        var slots = Formations.Slots(formation, men.Count, centre, facing).OrderBy(slot => Vector2.Dot(slot, right));
+        // Sent to a place beside a house, nobody goes inside.
+        var slots = Formations.Slots(formation, men.Count, centre, facing).Select(_world.Map.Outside).OrderBy(slot => Vector2.Dot(slot, right));
         foreach (var (soldier, slot) in men.OrderBy(m => Vector2.Dot(m.Position, right)).ThenBy(m => m.Id).Zip(slots))
             soldier.Receive(slot, facing);
+    }
+
+    /// <summary>
+    /// Sends the squad into a house. The gun and the first rifles take the windows that look the
+    /// ordered way, the next ones stand back in the room and fire out through those windows and
+    /// the door. One man watches the rear, the rest take the sides. The leader stays in the room.
+    /// </summary>
+    private void Occupy(List<Soldier> men, Building house, Vector2 centre, float facing)
+    {
+        var ahead = Formations.Direction(facing);
+        var map = _world.Map;
+        var openings = house.Openings.Where(opening => opening.Storey == 0 && house.Outward(opening.X, opening.Z) != (0, 0))
+            .Select(opening =>
+            {
+                var (outX, outZ) = house.Outward(opening.X, opening.Z);
+                return (Opening: opening, Out: new Vector2(outX, outZ), Place: new Vector2(opening.X + 0.5f, opening.Z + 0.5f));
+            })
+            .OrderBy(o => Vector2.DistanceSquared(o.Place, centre)).ToList();
+        var windows = openings.Where(o => o.Opening.Kind == OpeningKind.Window).ToList();
+
+        var posts = new List<(Vector2 Place, float Facing)>();
+        posts.AddRange(windows.Where(o => Vector2.Dot(o.Out, ahead) > 0.5f).Select(o => (o.Place, Formations.Facing(o.Out))));
+        foreach (var o in openings.Where(o => Vector2.Dot(o.Out, ahead) > 0.5f))
+        {
+            var behind = o.Place - o.Out * 2;
+            if (map.IsRoom((int)behind.X, (int)behind.Y)) posts.Add((behind, Formations.Facing(o.Out)));
+        }
+        posts.AddRange(windows.Where(o => Vector2.Dot(o.Out, ahead) < -0.5f).Take(1).Select(o => (o.Place, Formations.Facing(o.Out))));
+        posts.AddRange(windows.Where(o => MathF.Abs(Vector2.Dot(o.Out, ahead)) <= 0.5f).Select(o => (o.Place, Formations.Facing(o.Out))));
+        posts.AddRange(windows.Where(o => Vector2.Dot(o.Out, ahead) < -0.5f).Skip(1).Select(o => (o.Place, Formations.Facing(o.Out))));
+
+        var order = men.OrderBy(man => man.Weapon.Type == WeaponType.MachineGun ? 0 : 1).ThenBy(man => man.Id).ToList();
+        var next = 0;
+        foreach (var man in order)
+        {
+            if ((man == _leader && order.Count > 1) || next >= posts.Count)
+            {
+                var inside = new Vector2(house.X + 1.5f, house.Z + 1.5f);
+                man.Receive(Vector2.Clamp(centre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3)), facing);
+                continue;
+            }
+            man.Receive(posts[next].Place, posts[next].Facing);
+            next++;
+        }
     }
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>

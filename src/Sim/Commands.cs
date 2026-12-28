@@ -50,6 +50,7 @@ public sealed record Order(
 [JsonDerivedType(typeof(MoveCommand), "move")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
 [JsonDerivedType(typeof(ActCommand), "act")]
+[JsonDerivedType(typeof(BuildCommand), "build")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -65,12 +66,23 @@ public enum Deed : byte
     Storm,
     Recover,
     BreakAway,
+    Grenade,
 }
 
-/// <summary>Orders a deed. The target matters for suppressing, smoke and storming.</summary>
+/// <summary>Orders a deed. The target matters for suppressing, smoke, storming and grenades.</summary>
 public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Command(SquadIds)
 {
     internal bool IsValid => Enum.IsDefined(Deed) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
+}
+
+/// <summary>
+/// Has squads dig or build along a line. Holes are spread along it, one for every man; a
+/// trench or a row of sandbags fills it.
+/// </summary>
+public sealed record BuildCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
+{
+    internal bool IsValid => Enum.IsDefined(Kind)
+        && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
 }
 
 /// <summary>A command as it was executed: when, and by whom.</summary>

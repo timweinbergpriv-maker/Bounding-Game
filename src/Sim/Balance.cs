@@ -10,6 +10,7 @@ public enum ObstacleMaterial : byte
     Wood,
     Stone,
     Brick,
+    Earth,
 }
 
 public sealed record MovementValues(
@@ -40,7 +41,7 @@ public sealed record PerceptionValues(
     Dictionary<Pressure, float> Pressure, float MuzzleFlash, float MuzzleFlashSeconds,
     float HearRunning, float HearWalking, float ShotBearingDegrees, float ShotDistanceError,
     float UncertaintyGrowth, float MaxUncertainty, float ForgetSeconds, float ForgetMachineGunSeconds,
-    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds);
+    float CallRange, float CallRangeInCombat, float CallSeconds, float SignalRange, float RadioSeconds, float InShadow);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float Alone, float NearLeader,
@@ -59,6 +60,19 @@ public sealed record WoundValues(
     float SelfAidSeconds, float ComradeAidSeconds, float MedicAidSeconds, float DragSpeed, float LightSpeed, float LightDispersion, float SevereDispersion);
 
 public sealed record SmokeValues(float Radius, float GrowSeconds, float Seconds, float ThrowRange, int GrenadesPerMan);
+
+/// <summary>
+/// Hand grenades. The chance to be hit halves every <see cref="HalfRadius"/> metres squared
+/// away from the burst; beyond <see cref="Radius"/> nobody is hit.
+/// </summary>
+public sealed record GrenadeValues(
+    int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
+    float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance);
+
+/// <summary>Depths in metres, and the seconds one man works on one metre of each.</summary>
+public sealed record WorkValues(
+    float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
+    float RestSeconds, int LongestLine);
 
 /// <summary>Limits within which a squad leader decides. The detour is a multiple of the direct way.</summary>
 public sealed record TacticsValues(
@@ -84,6 +98,8 @@ public sealed record Balance(
     WoundValues Wounds,
     DecisionValues Decisions,
     SmokeValues Smoke,
+    GrenadeValues Grenades,
+    WorkValues Works,
     TacticsValues Tactics,
     Dictionary<Terrain, TerrainValues> Terrain)
 {

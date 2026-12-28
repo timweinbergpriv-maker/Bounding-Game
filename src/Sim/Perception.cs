@@ -146,7 +146,8 @@ internal sealed class Perception(World world)
 
         var factor = visibility
             * (angle <= float.DegreesToRadians(Rules.SectorDegrees / 2) ? 1 : Rules.OutsideSector)
-            * Rules.Stance[target.Stance]
+            // Of a man in a hole no more shows than of one who lies flat.
+            * Rules.Stance[world.Map.DugAt((int)target.Position.X, (int)target.Position.Y) >= 0.5f ? Stance.Prone : target.Stance]
             * Rules.Pressure[observer.Condition.Pressure]
             * target.Activity switch
             {
@@ -154,6 +155,8 @@ internal sealed class Perception(World world)
                 Activity.Walking => Rules.Walking,
                 _ => Rules.Still,
             };
+        // Behind a window or deeper in a room a man stands in the shadow for everyone outside.
+        if (world.Map.HouseAt(target.Position) is { } house && world.Map.HouseAt(observer.Position) != house) factor *= Rules.InShadow;
         if (world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds)) factor *= Rules.MuzzleFlash;
         var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance, 1) / 100, Rules.DistanceExponent);
         return factor / seconds;

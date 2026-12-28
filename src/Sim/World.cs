@@ -15,6 +15,8 @@ internal sealed class World
         Detours = new Detours(this);
         Combat = new Combat(this);
         Smoke = new Smoke(this);
+        Grenades = new Grenades(this);
+        Works = new Works(this);
         Exposure = new Exposure(map);
     }
 
@@ -26,6 +28,8 @@ internal sealed class World
     public Detours Detours { get; }
     public Combat Combat { get; }
     public Smoke Smoke { get; }
+    public Grenades Grenades { get; }
+    public Works Works { get; }
     public Exposure Exposure { get; }
     public List<Squad> Squads { get; } = [];
     public List<Soldier> Soldiers { get; } = [];
@@ -45,6 +49,10 @@ internal sealed class World
         var visibility = Trace.Visibility(Map, from, to);
         return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to);
     }
+
+    /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
+    public bool IsSheltered(Vector2 place) =>
+        Map.HouseAt(place) is not null || Map.DugAt((int)place.X, (int)place.Y) >= 0.5f;
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
     public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)
