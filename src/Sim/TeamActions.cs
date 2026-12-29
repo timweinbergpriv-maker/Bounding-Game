@@ -176,8 +176,12 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         var rest = safePlace - victim.Position;
         if (_treatedTicks == 0 && rest.Length() > 0.3f && !_retreat.IsImpossible)
         {
-            victim.Position += rest / rest.Length() * MathF.Min(rest.Length(), Rules.DragSpeed * Simulation.TickSeconds);
-            return ActionStatus.Running;
+            // Around the corner of a house and not through it: inside a wall nobody would reach him any more.
+            var step = rest / rest.Length() * MathF.Min(rest.Length(), Rules.DragSpeed * Simulation.TickSeconds);
+            var pulled = world.Navigation.Slide(victim.Position, step);
+            var hasMoved = Vector2.Distance(victim.Position, pulled) > step.Length() / 4;
+            victim.Position = pulled;
+            if (hasMoved) return ActionStatus.Running;
         }
         soldier.WantedFacing = Formations.Facing(victim.Position - soldier.Position + new Vector2(0.001f, 0));
         if (kind == RescueKind.Haul) return ActionStatus.Done;
