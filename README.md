@@ -118,6 +118,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
+| N gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf unten rechts |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |

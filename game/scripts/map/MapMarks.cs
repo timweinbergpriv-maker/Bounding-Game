@@ -35,6 +35,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>What is to be shown of the plans of the own squads.</summary>
     public Func<IReadOnlyList<PlanSketch>> Plans { get; set; } = () => [];
 
+    /// <summary>How far the selected squads can fire, while the player wants to see it.</summary>
+    public Func<IReadOnlyList<ReachSketch>> Reach { get; set; } = () => [];
+
     /// <summary>Places on the screen that the words of the plans keep clear of, besides the signs.</summary>
     public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
 
@@ -87,7 +90,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
             foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
         else Operation.DrawOnMap(this, _view);
         var plans = Plans();
-        _pen.Draw(plans, _stack.Areas.Concat(Taken()));
+        _pen.Draw(plans, _stack.Areas.Concat(Taken()), Reach());
         DroneView.DrawOn(this, session, army, OnScreen, _scale, 9);
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);

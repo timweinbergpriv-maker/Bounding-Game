@@ -162,7 +162,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             && map.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray() is [var x, var z, var zoom])
             views.OpenMap(new Vector2(x, z), zoom);
         foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Keycode = Enum.Parse<Key>(key), Pressed = true });
         Plan(wishes.GetValueOrDefault("--do", ""));
         // What places buildings joins the scene after this node.
         if (wishes.TryGetValue("--place", out var placed)) Callable.From(() =>

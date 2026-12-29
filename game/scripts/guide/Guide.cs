@@ -73,6 +73,7 @@ public partial class Guide(
             IsCardOpen = hud.OrderCard.IsOpen,
             IsMap = views.IsMap,
             ShowsPlans = hud.ShowsAllPlans,
+            ShowsReach = hud.ShowsReach && army.Selected.Count > 0,
             IsHeld = planning.IsHolding,
             Saves = _saves,
         };

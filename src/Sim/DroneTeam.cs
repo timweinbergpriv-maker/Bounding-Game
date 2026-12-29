@@ -42,7 +42,7 @@ internal sealed class DroneTeam(World world, Squad squad)
         // The drone over the old place comes home and the next one goes to the new one.
         foreach (var drone in Own(DroneKind.Scout).Where(drone => drone.Phase is DronePhase.Outbound or DronePhase.OnStation))
             drone.Phase = DronePhase.Returning;
-        if (Scouts == 0 && !Own(DroneKind.Scout).Any()) Refuse("Keine Aufklärungsdrohne mehr");
+        if (Scouts == 0 && !Own(DroneKind.Scout).Any()) Refuse("Keine Aufklärungsdrohne mehr", "Keine Aufklärungsdrohne mehr.");
         else world.Acknowledge(squad, "Verstanden.");
     }
 
@@ -50,7 +50,7 @@ internal sealed class DroneTeam(World world, Squad squad)
     {
         if (Strikes == 0)
         {
-            Refuse("Keine Angriffsdrohnen mehr");
+            Refuse("Keine Angriffsdrohnen mehr", "Keine Angriffsdrohnen mehr.");
             return;
         }
         if (IsTooFar(DroneKind.Strike, place)) return;
@@ -59,10 +59,10 @@ internal sealed class DroneTeam(World world, Squad squad)
         world.Acknowledge(squad, "Verstanden.");
     }
 
-    private void Refuse(string reason)
+    private void Refuse(string reason, string words)
     {
         squad.Reasons.Refuse(reason);
-        world.Report(squad, reason + ".");
+        world.Report(squad, words);
     }
 
     private bool IsTooFar(DroneKind kind, Vector2 place)
