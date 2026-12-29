@@ -296,6 +296,13 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _cardRow.Visible = men.Count > 0;
         if (men.Count > 0) _conduct.Text = Conducts.Describe([.. army.Selected.Select(session.ConductOf)]);
         var isOneSquad = army.Selected.Count == 1;
+        // New men have taken the places of the fallen. Those are not listed any more, the earliest first.
+        if (isOneSquad && men.Count > 0 && session.Current.Squads.FirstOrDefault(squad => squad.Id == men[0].SquadId) is { Player: >= 0 } one)
+            for (var i = 0; i < men.Count && men.Count > Balance.Default.Squads[one.Type].Size;)
+            {
+                if (men[i].Wound == Wound.Dead) men.RemoveAt(i);
+                else i++;
+            }
         var count = isOneSquad ? men.Count : 0;
         while (_men.GetChildCount() < count) _men.AddChild(new ManFigure());
         for (var i = count; i < _men.GetChildCount(); i++) _men.GetChild<ManFigure>(i).Visible = false;

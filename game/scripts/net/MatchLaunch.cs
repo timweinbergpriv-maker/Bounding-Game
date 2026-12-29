@@ -41,6 +41,7 @@ public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? 
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
+/// <param name="RematchAfter">Asks for another match after this many seconds of every match, so that a test needs no clicks: <c>--rematch=20</c>.</param>
 /// <param name="Scenario">The scripted match to play instead of one on <paramref name="Map"/>, such as a lesson of the tutorial.</param>
 /// <param name="Platoon">Who goes into it, if that is a mission of the campaign.</param>
 /// <param name="Loaded">A saved match to go on with instead of a new one. <c>--load=file</c> takes one from anywhere, such as a scene that a test has set up.</param>
@@ -51,7 +52,8 @@ public sealed record MatchLaunch(
     GameMode Mode = GameMode.Operation, BotLevel Level = BotLevel.Normal, DefenceOptions? Defence = null,
     Invite? Invite = null,
     SandboxLaunch? Sandbox = null,
-    IPEndPoint[]? AddressServers = null)
+    IPEndPoint[]? AddressServers = null,
+    int RematchAfter = 0)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
@@ -79,6 +81,7 @@ public sealed record MatchLaunch(
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },
                 "--netlog" => launch with { IsLogged = true },
+                "--rematch" => launch with { RematchAfter = Math.Clamp(Number(value, 20), 1, 3600) },
                 "--stun" => launch with { AddressServers = [.. value.Split(',').Select(server => IPEndPoint.TryParse(server, out var parsed) ? parsed : null).OfType<IPEndPoint>()] },
                 _ => launch,
             };

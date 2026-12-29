@@ -91,6 +91,9 @@ public enum News : byte
     /// <summary>The next wave of a defence is on its way.</summary>
     WaveComes,
     WaveBeaten,
+
+    /// <summary>New men have come for squads that had lost some.</summary>
+    MenArrived,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -107,11 +110,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that
 /// explosions have brought down from one that is still going up. Which squads it has been asked
 /// for and how far the first of them is, is only told to its owner. So are the stock of an
-/// outpost and whether a road from the base to it is free.
+/// outpost, whether a road from the base to it is free, and how many men the squads that
+/// wait at the base or the outpost are short of.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false)
+    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0)
 {
     public float DistanceTo(Vector2 place) =>
         Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));

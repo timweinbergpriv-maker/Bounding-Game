@@ -18,6 +18,7 @@ public partial class TitleScreen : Control
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
     private MenuEntry _report = null!;
+    private MenuEntry _licences = null!;
     private Label? _cutOff;
 
     public override void _Ready()
@@ -54,6 +55,8 @@ public partial class TitleScreen : Control
         menu.Add(_settings);
         _report = Entry("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", OpenReport);
         menu.Add(_report);
+        _licences = Entry("Lizenzen", "Wessen Klänge, Schrift und Programme im Spiel stecken.", OpenLicences);
+        menu.Add(_licences);
         menu.Add(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
         if (RunLog.WasCutOff)
         {
@@ -108,6 +111,12 @@ public partial class TitleScreen : Control
         _front.Show();
         if (_cutOff is not null) _cutOff.Visible = RunLog.WasCutOff;
         _report.GrabFocus();
+    });
+
+    private void OpenLicences() => Show(close => new LicenceScreen(close), () =>
+    {
+        _front.Show();
+        _licences.GrabFocus();
     });
 
     private void OpenCampaign() => Show(close => new CampaignScreen(close), () =>
