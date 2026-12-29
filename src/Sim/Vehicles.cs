@@ -139,6 +139,7 @@ internal sealed class Vehicles(World world)
     /// <summary>A hit that does less than this bounces off.</summary>
     private const float LeastThrough = 0.15f;
     private const float LookAheadMetres = 7;
+    private const float RethinkSeconds = 1.5f;
     private const float GivesUpAfterSeconds = 6;
     private const float WithdrawMetres = 50;
 
@@ -426,24 +427,26 @@ internal sealed class Vehicles(World world)
         var values = vehicle.Values;
         var wanted = 0f;
         var heading = vehicle.Facing;
+        var mustWait = false;
         if (vehicle.Riding is Riding.GettingIn or Riding.GettingOut)
         {
             // Whoever gets in or out needs it to stand. It drives on when all are done.
         }
         else if (vehicle.Way is { } way)
         {
-            while (way.Count > 0 && Vector2.Distance(vehicle.Position, way[0]) < (way.Count == 1 ? ArrivalMetres : WaypointMetres)) way.RemoveAt(0);
+            while (way.Count > 0 && IsPast(vehicle, way)) way.RemoveAt(0);
             if (way.Count == 0 || vehicle.StuckSeconds > GivesUpAfterSeconds)
             {
+                var hasArrived = way.Count == 0;
                 Halt(vehicle);
                 vehicle.StuckSeconds = 0;
-                world.Report(vehicle.Squad, "Stellung erreicht.");
+                world.Report(vehicle.Squad, hasArrived ? "Stellung erreicht." : "Kommen nicht weiter.");
                 // Nobody stays in a vehicle that is about to go up.
                 if (vehicle.Damage >= BadlyDamaged) LetOut(vehicle);
             }
             else
             {
-                var ahead = SteerClear(vehicle, Vector2.Normalize(way[0] - vehicle.Position), out var mustWait);
+                var ahead = SteerClear(vehicle, Vector2.Normalize(way[0] - vehicle.Position), out mustWait);
                 heading = Formations.Facing(vehicle.IsBackingUp ? -ahead : ahead);
                 var off = MathF.Abs(Turn(vehicle.Facing, heading));
                 var left = Vector2.Distance(vehicle.Position, way[0]);
@@ -471,11 +474,30 @@ internal sealed class Vehicles(World world)
         // The turret keeps pointing where it did relative to the hull until the gunner turns it.
         vehicle.TurretFacing += turn;
 
-        var next = vehicle.Position + vehicle.Velocity * Simulation.TickSeconds;
-        if (world.Navigation.CanDrive(vehicle.Position, next)) vehicle.Position = next;
-        else vehicle.Speed = 0;
-        var isStuck = vehicle.Way is not null && vehicle.Riding is not (Riding.GettingIn or Riding.GettingOut) && MathF.Abs(vehicle.Speed) < 0.1f && MathF.Abs(turn) < limit / 2;
-        vehicle.StuckSeconds = isStuck ? vehicle.StuckSeconds + Simulation.TickSeconds : 0;
+        var before = vehicle.Position;
+        var step = vehicle.Velocity * Simulation.TickSeconds;
+        var next = world.Navigation.Roll(vehicle.Position, step);
+        if (next == before) vehicle.Speed = 0;
+        else if (next != before + step) vehicle.Speed *= 0.8f;
+        vehicle.Position = next;
+        // What counts is how far it got, for it can push against a trunk with its engine running.
+        var hasMoved = Vector2.Distance(before, next) > 0.1f * Simulation.TickSeconds;
+        var isStuck = vehicle.Way is not null && !mustWait && vehicle.Riding is not (Riding.GettingIn or Riding.GettingOut) && !hasMoved && MathF.Abs(turn) < limit / 2;
+        var stuckBefore = vehicle.StuckSeconds;
+        vehicle.StuckSeconds = isStuck ? stuckBefore + Simulation.TickSeconds : 0;
+        // Pushed off its way by another one, it may stand right in front of a tree. From there it needs another way.
+        if ((int)(vehicle.StuckSeconds / RethinkSeconds) > (int)(stuckBefore / RethinkSeconds)
+            && world.Navigation.FindForVehicle(vehicle.Position, vehicle.Way![^1]) is [_, ..] around) vehicle.Way = around;
+    }
+
+    /// <summary>
+    /// Whether the next point of the way is done with. It cuts corners a little, but only where
+    /// it then has the point after it straight ahead: between trees it would end up at a trunk.
+    /// </summary>
+    private bool IsPast(Vehicle vehicle, List<Vector2> way)
+    {
+        var distance = Vector2.Distance(vehicle.Position, way[0]);
+        return distance < ArrivalMetres || (way.Count > 1 && distance < WaypointMetres && world.Navigation.CanDriveStraight(vehicle.Position, way[1]));
     }
 
     /// <summary>Where the last hit came from, or the enemy vehicle it knows of.</summary>
