@@ -81,17 +81,33 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         }
 
         if (building() is not { } sketch) return;
-        if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is not { Width: > 0 } home) return;
-        // The ring follows the ground, so that it shows on a slope where building ends.
+        // The rings follow the ground, so that they show on a slope where building ends.
         const int steps = 72;
-        Vector2? last = null;
-        for (var i = 0; i <= steps; i++)
+        foreach (var (middle, radius) in Reach(operation, sketch.Kind))
         {
-            var point = session.Map.ToWorld(OperationText.Middle(home) + Rules.BuildRadius * new SimVector(MathF.Cos(MathF.Tau * i / steps), MathF.Sin(MathF.Tau * i / steps)))
-                + Vector3.Up * 0.3f;
-            Vector2? now = view.IsBehind(point) ? null : view.ToScreen(point);
-            if (last is { } from && now is { } to) canvas.DrawLine(from, to, new Color(MenuStyle.Light, sketch.IsAllowed ? 0.55f : 0.8f), 1.6f, true);
-            last = now;
+            Vector2? last = null;
+            for (var i = 0; i <= steps; i++)
+            {
+                var point = session.Map.ToWorld(middle + radius * new SimVector(MathF.Cos(MathF.Tau * i / steps), MathF.Sin(MathF.Tau * i / steps))) + Vector3.Up * 0.3f;
+                Vector2? now = view.IsBehind(point) ? null : view.ToScreen(point);
+                if (last is { } from && now is { } to) canvas.DrawLine(from, to, new Color(MenuStyle.Light, sketch.IsAllowed ? 0.55f : 0.8f), 1.6f, true);
+                last = now;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The circles in which a building of the kind may stand: around the base, and for an aid
+    /// station around every finished outpost as well. An outpost stands outside them, at a road.
+    /// </summary>
+    private IEnumerable<(SimVector Middle, float Radius)> Reach(OperationState operation, StructureKind kind)
+    {
+        if (kind == StructureKind.Outpost) yield break;
+        foreach (var structure in operation.Structures)
+        {
+            if (structure.Player != session.Player) continue;
+            if (structure.Kind == StructureKind.Base) yield return (OperationText.Middle(structure), Rules.BuildRadius);
+            if (structure is { Kind: StructureKind.Outpost, Built: >= 1 } && kind == StructureKind.AidStation) yield return (OperationText.Middle(structure), Rules.Outpost.Range);
         }
     }
 
@@ -148,8 +164,8 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         }
 
         if (building() is not { } sketch) return;
-        if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is { Width: > 0 } home)
-            canvas.DrawArc(OnMap(view, OperationText.Middle(home)), Rules.BuildRadius * scale, 0, Mathf.Tau, 64, new Color(MenuStyle.Ink, 0.6f), 1.4f, true);
+        foreach (var (middle, radius) in Reach(operation, sketch.Kind))
+            canvas.DrawArc(OnMap(view, middle), radius * scale, 0, Mathf.Tau, 64, new Color(MenuStyle.Ink, 0.6f), 1.4f, true);
         var place = new Rect2(view * new Vector2(sketch.X, sketch.Z), new Vector2(sketch.Width, sketch.Depth) * scale);
         var ink = sketch.IsAllowed ? MenuStyle.Ink : MapTroops.Enemy;
         canvas.DrawRect(place, new Color(ink, 0.3f));
@@ -169,6 +185,8 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     {
         if (structure.Player != session.Player) return "";
         if (structure.Built < 1) return structure.IsDamaged ? $"beschädigt, {structure.Built * 100:0} %" : $"{structure.Built * 100:0} %";
+        if (structure.Kind == StructureKind.Outpost)
+            return $"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}" + (structure.IsLinked ? "" : ", abgeschnitten");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? $"{ArmyView.TypeName(type)} warten auf freien Weg"

@@ -49,6 +49,16 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     /// <summary>Damaged like this it goes home and stays there until it is mended.</summary>
     private const float NeedsRepair = 0.35f;
 
+    /// <summary>With this many fighting squads it sets up an outpost on the way to the next site, with one less only when it can send for no more men.</summary>
+    private const int FightersForOutpost = 3;
+
+    /// <summary>An outpost stands about this far before the site it is meant for, and one is enough for a site this near.</summary>
+    private const float OutpostBefore = 80;
+    private const float OutpostCovers = 150;
+
+    /// <summary>An outpost with less than this in stock is not worth the way.</summary>
+    private const float LeastStock = 10;
+
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
     private readonly Dictionary<int, Vector2> _goals = [];
@@ -111,6 +121,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
+        var outpost = fighters >= FightersForOutpost - 1 ? OutpostPlace(snapshot, state, own, home) : null;
         (StructureKind? Kind, SquadType? Type)[] wishes =
         [
             (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
@@ -123,8 +134,10 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
+            (outpost is null || fighters < FightersForOutpost ? null : StructureKind.Outpost, null),
             (null, Vehicle()),
             (null, Fighter()),
+            (outpost is null ? null : StructureKind.Outpost, null),
         ];
         foreach (var (kind, type) in wishes)
         {
@@ -133,7 +146,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
                 // One building at a time, or the engineers would stand between two sites.
                 if (engineers.Count == 0 || own.Exists(structure => structure.Built < 1)) continue;
                 if (state.Supply < Rules.Structures[building].Cost) return;
-                if (RoomFor(snapshot, building, home) is not { } place) continue;
+                if ((building == StructureKind.Outpost ? outpost : RoomFor(snapshot, building, home)) is not { } place) continue;
                 commands.Add(new BuildCommand([.. engineers.Select(squad => squad.Id)], building, place));
                 // The command sends them there, so they are left alone on their way.
                 foreach (var squad in engineers) (_goals[squad.Id], _orderedAt[squad.Id]) = (place, snapshot.Tick);
@@ -186,12 +199,11 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private void Lead(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 home, List<Command> commands)
     {
         var free = units.Where(unit => unit.Fights).ToList();
-        // Whoever has fired his last rocket or bomb fetches new ones, and stays until he has them all.
-        var empty = units.Where(unit => unit.Men.Exists(man => man.Details is { } details && man.Gear != GearType.None
-            && (details.GearLeft == 0 || (details.GearLeft < Balance.Default.Gear[man.Gear].Supply && Vector2.Distance(unit.Centre, home) < Rules.RefillRange)))).ToList();
+        // Whoever has fired his last rocket, bomb or magazine fetches new ones, and stays until he has them.
+        var empty = units.Where(unit => NeedsRefill(unit, state, home)).ToList();
         foreach (var crew in empty)
         {
-            Send(snapshot, crew, new Order(Place(crew, home)), commands);
+            Send(snapshot, crew, new Order(Place(crew, Depot(state, crew.Centre, home))), commands);
             free.Remove(crew);
         }
         // What is left of a squad that was shot to pieces guards the base.
@@ -295,6 +307,63 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             }
         }
         return places.Count == 0 ? null : places[_buildings % places.Count];
+    }
+
+    /// <summary>
+    /// Where the next outpost belongs: at the road on the own side of the nearest site that is
+    /// not its own, or of the enemy base once it holds them all. Null as long as it has too few
+    /// squads (the caller sees to that), an outpost stands near there already, the enemy is about or there is no room.
+    /// </summary>
+    private Vector2? OutpostPlace(Snapshot snapshot, OperationState state, List<StructureState> own, Vector2 home)
+    {
+        var outposts = own.Where(structure => structure.Kind == StructureKind.Outpost).Select(Middle).ToList();
+        if (outposts.Count >= Rules.Outpost.Most || !own.Exists(structure => structure is { Kind: StructureKind.AidStation, Built: >= 1 })) return null;
+        var goal = state.Sites.Where(site => site.Owner != player).Select(site => site.Position)
+            .Concat(state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base).Select(Middle))
+            .OrderBy(place => Vector2.Distance(place, home)).Cast<Vector2?>().FirstOrDefault();
+        if (goal is not { } ahead || Vector2.Distance(ahead, home) < Rules.Outpost.Spacing + OutpostBefore
+            || outposts.Exists(place => Vector2.Distance(place, ahead) < OutpostCovers)) return null;
+
+        _roads ??= SupplyRoads.Of(map);
+        // Where the side hands out its supply anyway, an outpost adds nothing.
+        bool IsSupplied(Vector2 place) => state.Sites.Any(site => site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
+        bool IsWatched(Vector2 place) => snapshot.Soldiers.Any(man => man.Player != player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, place) < Alarm)
+            || snapshot.Suspicions.Any(suspicion => Vector2.Distance(suspicion.Position, place) < Alarm);
+        var points = _roads.Points.Where(point => Vector2.Distance(point, ahead) is >= OutpostBefore and <= OutpostBefore + 40
+                && Vector2.Distance(point, home) < Vector2.Distance(ahead, home) && !IsSupplied(point) && !IsWatched(point))
+            .OrderBy(point => Vector2.Distance(point, home)).Take(8);
+        foreach (var point in points)
+        {
+            for (var ring = 9f; ring < Rules.Outpost.RoadRange; ring += 4)
+            {
+                for (var turn = 0f; turn < MathF.Tau; turn += 0.7f)
+                {
+                    var place = point + Formations.Direction(turn) * ring;
+                    if (BuildRules.Check(map, snapshot, player, StructureKind.Outpost, place, isTurned: false) == BuildProblem.None) return place;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>The nearest place that hands out ammunition: the base, or an outpost of its own that has enough in stock.</summary>
+    private Vector2 Depot(OperationState state, Vector2 from, Vector2 home) => state.Structures
+        .Where(structure => structure.Player == player && structure is { Kind: StructureKind.Outpost, Built: >= 1, Stock: >= LeastStock })
+        .Select(Middle).Append(home).MinBy(place => Vector2.Distance(place, from));
+
+    /// <summary>
+    /// True for a crew that has fired its last rocket or bomb and for squads on foot that are nearly
+    /// out of magazines, and once they stand where new ones are handed out, until they are filled up.
+    /// </summary>
+    private bool NeedsRefill(Unit unit, OperationState state, Vector2 home)
+    {
+        var isThere = Vector2.Distance(unit.Centre, Depot(state, unit.Centre, home)) < Rules.RefillRange;
+        if (unit.Men.Exists(man => man.Details is { } details && man.Gear != GearType.None
+            && (details.GearLeft == 0 || (isThere && details.GearLeft < Balance.Default.Gear[man.Gear].Supply)))) return true;
+        if (!unit.Fights || unit.Type.Part() == SquadPart.Armour) return false;
+        var spare = unit.Men.Sum(man => man.Details?.SpareMagazines ?? 0);
+        var full = unit.Men.Sum(man => Balance.Default.Weapons[man.Weapon].SpareMagazines);
+        return spare < unit.Men.Count || (isThere && spare * 4 < full * 3);
     }
 
     /// <summary>How many squads of the type are on their way.</summary>

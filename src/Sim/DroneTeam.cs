@@ -164,10 +164,8 @@ internal sealed class DroneTeam(World world, Squad squad)
         var kinds = Rules.Kinds;
         var isScoutMissing = Scouts + Own(DroneKind.Scout).Count() < kinds[DroneKind.Scout].Stock;
         if (!isScoutMissing && Strikes >= kinds[DroneKind.Strike].Stock) return;
-        var side = operation.Sides[squad.Player];
         var kind = isScoutMissing ? DroneKind.Scout : DroneKind.Strike;
-        if (!operation.IsSupplied(squad.Player, squad.Centre) || side.Supply < kinds[kind].Cost) return;
-        side.Supply -= kinds[kind].Cost;
+        if (!operation.Draw(squad.Player, squad.Centre, kinds[kind].Cost)) return;
         if (kind == DroneKind.Scout) Scouts++;
         else Strikes++;
         _refillFrom = world.Tick + World.Ticks(Rules.RefillSeconds);

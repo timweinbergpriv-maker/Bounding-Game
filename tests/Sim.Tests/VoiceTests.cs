@@ -12,15 +12,15 @@ namespace Bounding.Sim.Tests;
 public partial class VoiceTests
 {
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
-    private static readonly string[] Missing = [];
+    private static readonly string[] Missing = ["Vorposten steht.", "Vorposten ist repariert."];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()
     {
         ["{NameOf(site.Kind)} gesichert."] = ["Hof gesichert.", "Dorf gesichert.", "Stadt gesichert."],
-        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätszelt steht."],
+        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätszelt steht.", "Vorposten steht."],
         ["{NameOf(structure.Kind)} ist repariert."] =
-            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätszelt ist repariert.", "Stützpunkt ist repariert."],
+            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätszelt ist repariert.", "Stützpunkt ist repariert.", "Vorposten ist repariert."],
     };
 
     private static readonly string Root = FindRoot();

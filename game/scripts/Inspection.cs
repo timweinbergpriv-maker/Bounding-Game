@@ -464,8 +464,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (toBuild.TryPeek(out var kind) && operation.Supply >= rules.Structures[kind].Cost
             && operation.Structures.All(structure => structure.Player != session.Player || structure.Built >= 1))
         {
+            // An outpost stands at a road, far from the base.
+            var step = kind == StructureKind.Outpost ? 5 : 2;
             var places = from x in Enumerable.Range(-15, 31) from z in Enumerable.Range(-15, 31)
-                         let place = OperationText.Middle(home) + new SimVector(x * 2, z * 2)
+                         let place = OperationText.Middle(home) + new SimVector(x * step, z * step)
                          where BuildRules.Check(session.Map, session.Current, session.Player, kind, place, false) == BuildProblem.None
                          orderby SimVector.Distance(place, OperationText.Middle(home))
                          select place;
@@ -566,6 +568,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private SimVector? WaitFor(string kind)
     {
         if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
+        if (kind == "outpost" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Outpost).ToArray() is [var outpost, ..]) return OperationText.Middle(outpost);
         Func<SoldierState, bool>? isMeant = kind switch
         {
             "enemy" => soldier => soldier.Player != session.Player && soldier.Wound < Wound.Critical,
