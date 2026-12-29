@@ -49,9 +49,9 @@ public sealed class SignStack
     public Vector3? EnemyAt(Vector2 screen) => _enemies.Where(enemy => enemy.Area.HasPoint(screen))
         .OrderBy(enemy => enemy.Area.GetCenter().DistanceSquaredTo(screen)).Select(enemy => (Vector3?)enemy.Place).FirstOrDefault();
 
-    /// <summary>On paper a sign lies on its place, on the battlefield it stands above it.</summary>
+    /// <summary>On paper a sign lies on its place, on the battlefield it stands above it. With pictures the signs are not drawn anew each time.</summary>
     public void Draw(CanvasItem canvas, IEnumerable<(PlacedSign Sign, Vector2 Foot)> signs, IReadOnlyCollection<int> selected, float height,
-        bool isOnPaper, float seconds, bool hasAllNotes = true)
+        bool isOnPaper, float seconds, bool hasAllNotes = true, SignPictures? pictures = null)
     {
         var noteSize = Mathf.RoundToInt(Mathf.Clamp(height * 0.7f, SmallestNote, LargestNote));
         _own.Clear();
@@ -93,18 +93,24 @@ public sealed class SignStack
                 canvas.DrawCircle(foot, 1.8f, line, true, -1, true);
             }
             var isSelected = placed.SquadId is { } id && selected.Contains(id);
-            placed.Sign.Draw(canvas, middle, height, 1, isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : null);
             var clicked = new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2));
             if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, clicked));
             else _enemies.Add((placed.Place, clicked));
-            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, (hasAllNotes || isSelected || placed.IsNoteWanted) && IsNoteFree());
+            var note = placed.Note.Length > 0 && (hasAllNotes || isSelected || placed.IsNoteWanted) && IsNoteFree() ? placed.Note : "";
+            var (halo, noteAt) = (isSelected ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light : (Color?)null, new Vector2(bounds.End.X + 6, -height / 2));
+            if (pictures is not null) pictures.Show(new SignLook(placed.Sign, height, 1, halo, placed.Name, note, placed.IsTrouble, noteSize, noteAt), middle);
+            else
+            {
+                placed.Sign.Draw(canvas, middle, height, 1, halo);
+                DrawNote(canvas, placed.Name, note, placed.IsTrouble, middle + noteAt, noteSize, isOnPaper);
+            }
 
             // The lines below the name are longer than it and may still reach into the overlay.
             bool IsNoteFree()
             {
                 var lines = placed.Note.Split('\n');
-                var note = new Rect2(middle.X + bounds.End.X + 6, middle.Y, lines.Max(line => MenuStyle.Bold.GetStringSize(Words.Of(line), fontSize: noteSize).X), lines.Length * (noteSize + 2));
-                return !overlay.Any(part => part.Intersects(note));
+                var written = new Rect2(middle.X + bounds.End.X + 6, middle.Y, lines.Max(line => MenuStyle.Bold.GetStringSize(Words.Of(line), fontSize: noteSize).X), lines.Length * (noteSize + 2));
+                return !overlay.Any(part => part.Intersects(written));
             }
         }
     }
@@ -142,11 +148,11 @@ public sealed class SignStack
     }
 
     /// <summary>The name and, below, trouble and what the squad is doing. Over the ground a dark plate lies under it.</summary>
-    private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, int size, bool isOnPaper, bool isWhole)
+    internal static void DrawNote(CanvasItem canvas, string name, string note, bool isTrouble, Vector2 corner, int size, bool isOnPaper)
     {
         List<(string Text, bool IsAlarm)> lines = [];
-        if (placed.Name.Length > 0) lines.Add((Words.Of(placed.Name), false));
-        if (isWhole && placed.Note.Length > 0) lines.AddRange(placed.Note.Split('\n').Select((line, index) => (Words.Of(line), index == 0 && placed.IsTrouble)));
+        if (name.Length > 0) lines.Add((Words.Of(name), false));
+        if (note.Length > 0) lines.AddRange(note.Split('\n').Select((line, index) => (Words.Of(line), index == 0 && isTrouble)));
         if (lines.Count == 0) return;
         var place = corner + new Vector2(0, size * 0.8f);
         if (!isOnPaper)

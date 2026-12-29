@@ -55,6 +55,7 @@ internal sealed class Draft
     /// <summary>Of the corners of the cells.</summary>
     public float[] Heights { get; }
     public float WaterLevel { get; set; }
+    public Scenery Scenery { get; set; }
 
     public List<Site> Sites { get; } = [];
     public List<Building> Buildings { get; } = [];
@@ -177,7 +178,7 @@ internal sealed class Draft
     /// <summary>Writes the finished draft down as a map.</summary>
     public GameMap ToMap()
     {
-        var map = new GameMap(Size, Size) { WaterLevel = WaterLevel };
+        var map = new GameMap(Size, Size) { WaterLevel = WaterLevel, Scenery = Scenery };
         for (var z = 0; z <= Size; z++)
             for (var x = 0; x <= Size; x++)
                 map.SetVertexHeight(x, z, Height(x, z));

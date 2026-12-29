@@ -334,7 +334,8 @@ public partial class Main : Node3D
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session, _army), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
+        var radio = new Radio(session);
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         if (_replayBar is not null) _replayBar.Planning = _planning;
@@ -363,7 +364,7 @@ public partial class Main : Node3D
             _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
-        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views, radio) : _guide;
         var canRestart = !_launch.IsNetwork && setup is null && replay is null && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
