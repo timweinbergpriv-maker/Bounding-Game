@@ -187,7 +187,7 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, (_launch.Defence ?? new DefenceOptions()) with { Level = _launch.Level });
 
     private void Open(IGameSession session)
     {

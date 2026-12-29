@@ -119,6 +119,13 @@ public static class GameSettings
         "Die Angriffe hören nicht auf. Es zählt, wie viele du abwehrst.",
     ]);
 
+    public static readonly Setting Attackers = new("defence_level", "Angreifer", ["Leicht", "Normal", "Schwer"], 1, "Wie stark die Wellen sind.",
+    [
+        "Jede Welle hat etwa ein Drittel weniger Soldaten.",
+        "Die Wellen wachsen von rund 15 auf über 50 Soldaten.",
+        "Jede Welle hat etwa ein Drittel mehr Soldaten.",
+    ]);
+
     /// <summary>How the next defence is set up.</summary>
     public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
 
@@ -139,7 +146,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Waves).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Waves).Append(Attackers).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

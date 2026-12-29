@@ -137,6 +137,24 @@ public class DefenceTests
     }
 
     [Fact]
+    public void The_level_decides_how_strong_the_waves_are_and_is_saved()
+    {
+        var men = Enum.GetValues<BotLevel>().Select(level =>
+        {
+            var simulation = Create(options: new DefenceOptions(5, level));
+            simulation.Step();
+            for (var wave = 1; wave <= 4; wave++) Destroy(simulation);
+            return MenOf(simulation, 1).Count;
+        }).ToList();
+        Assert.True(men[0] < men[1] * 0.85f && men[1] < men[2] * 0.85f, string.Join(", ", men));
+
+        var hard = Create(options: new DefenceOptions(5, BotLevel.Hard));
+        using var file = new MemoryStream();
+        new LocalSession(hard, 0, new WaveBot(1, hard.Map)).Save(file, "Test", new DateTime(2026, 12, 29, 12, 0, 0), "Kamera");
+        Assert.Equal(BotLevel.Hard, LocalSession.Load(new MemoryStream(file.ToArray())).Session.Level);
+    }
+
+    [Fact]
     public void Without_an_end_the_waves_go_on()
     {
         var simulation = Create(options: new DefenceOptions(0));
