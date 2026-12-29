@@ -80,7 +80,7 @@ public static class Sandbags
                 sketch.Triangle(next, next + around, low + around);
             }
         }
-        return sketch.Build(WorldMaterials.Surface(0.45f, 0.35f));
+        return sketch.Build(WorldMaterials.Surface(0.45f, 0.35f, openToSky: 0.5f));
 
         static float Round(float value, float power) => Mathf.Sign(value) * Mathf.Pow(Mathf.Abs(value), power);
     }

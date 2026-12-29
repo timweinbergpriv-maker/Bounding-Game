@@ -2,12 +2,30 @@ using System.Numerics;
 
 namespace Bounding.Sim;
 
+/// <summary>By what something is seen.</summary>
+internal enum Light : byte
+{
+    /// <summary>With the naked eye, by the light there is.</summary>
+    Natural,
+
+    /// <summary>By the warmth of it, through a thermal sight.</summary>
+    Thermal,
+
+    /// <summary>It gives light itself, such as a muzzle flash. Darkness does not hide it, only what is in the air.</summary>
+    Own,
+}
+
 /// <summary>The parts of a running match that soldiers and their actions work with.</summary>
 internal sealed class World
 {
     public World(GameMap map)
     {
         Map = map;
+        _airVeil = 3 / map.Sight;
+        _darkness = 3 / map.Conditions.LightSight;
+        _thermalDarkness = 3 / map.Conditions.ThermalSight;
+        Hearing = map.Conditions.Hearing;
+        ShotError = map.Conditions.ShotError;
         Cover = new CoverMap(map);
         Places = new Places(map);
         Navigation = new Navigation(map);
@@ -70,15 +88,31 @@ internal sealed class World
     private int _urgentTick = -1;
     private int _urgentTurns;
 
-    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between and the fog.</summary>
-    public float Visibility(Vector3 from, Vector3 to)
+    [NotSaved] private readonly float _airVeil;
+    [NotSaved] private readonly float _darkness;
+    [NotSaved] private readonly float _thermalDarkness;
+
+    /// <summary>Multiplies the distance at which steps, engines and drones are heard.</summary>
+    [field: NotSaved]
+    public float Hearing { get; }
+
+    /// <summary>Multiplies the error with which a man places a shot he hears.</summary>
+    [field: NotSaved]
+    public float ShotError { get; }
+
+    /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between, the weather and the darkness.</summary>
+    public float Visibility(Vector3 from, Vector3 to, Light light = Light.Natural)
     {
         var visibility = Trace.Visibility(Map, from, to);
-        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to));
+        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to), light);
     }
 
-    /// <summary>What fog leaves of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
-    private float Haze(float distance) => float.IsPositiveInfinity(Map.Sight) ? 1 : MathF.Exp(-3 * distance / Map.Sight);
+    /// <summary>What weather and darkness leave of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
+    private float Haze(float distance, Light light)
+    {
+        var veil = _airVeil + light switch { Light.Natural => _darkness, Light.Thermal => _thermalDarkness, _ => 0 };
+        return veil == 0 ? 1 : MathF.Exp(-distance * veil);
+    }
 
     /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
     public bool IsSheltered(Vector2 place) =>
@@ -110,7 +144,7 @@ internal sealed class World
         foreach (var enemy in enemies)
         {
             var eyes = new Vector3(enemy.Position.X, Map.HeightAt(enemy.Position) + 1.5f, enemy.Position.Y);
-            if ((throughSmoke ? Trace.Visibility(Map, eyes, target) : Visibility(eyes, target)) > 0.15f) return true;
+            if ((throughSmoke ? Trace.Visibility(Map, eyes, target) : Visibility(eyes, target, enemy.IsArmoured ? Light.Thermal : Light.Natural)) > 0.15f) return true;
         }
         return false;
     }

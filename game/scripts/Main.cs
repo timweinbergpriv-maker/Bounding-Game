@@ -87,6 +87,7 @@ public partial class Main : Node3D
                     {
                         Loaded = null,
                         Map = _map ?? _launch.Map,
+                        Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Sandbox = loaded.Session.Current.Sandbox is { } practice ? new SandboxLaunch(practice.Plan, IsSetup: false) : null,
@@ -212,12 +213,12 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
 
     /// <summary>The practice ground: first to be set up, then as a match.</summary>
     private void OpenSandbox()
     {
-        var map = MatchSetup.CreateMap(_launch.Map);
+        var map = MatchSetup.CreateMap(_launch.Map, _launch.Conditions);
         if (_launch.Sandbox is { IsSetup: false } ready)
         {
             var match = new Simulation(map, (uint)Random.Shared.Next());

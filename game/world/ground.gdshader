@@ -6,6 +6,8 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap_anisotropic;
 // White where holes and trenches have been dug: they are drawn on their own.
 global uniform sampler2D pits : repeat_disable, filter_linear;
+global uniform float snow;
+global uniform float wet;
 uniform vec2 map_size = vec2(200.0);
 uniform vec3 grass : source_color = vec3(0.53, 0.55, 0.345);
 uniform vec3 dry_grass : source_color = vec3(0.65, 0.61, 0.41);
@@ -52,15 +54,21 @@ void fragment() {
 	float pebble = smoothstep(0.79, 0.81, texture(noise, p / 0.61 + 0.37).r) * bare;
 	color = mix(color, vec3(0.50, 0.44, 0.35), pebble * 0.45);
 
+	float puddle = wet * clamp(rut * 0.8 + smoothstep(0.62, 0.7, broad * 0.5 + middle * 0.5) * bare, 0.0, 1.0);
 	float step_size = 0.03;
 	float here = height_at(p);
 	vec2 slope = vec2(height_at(p + vec2(step_size, 0.0)) - here, height_at(p + vec2(0.0, step_size)) - here) / step_size;
-	float strength = mix(0.3, 0.75, bare) * clamp(1.6 - length(VERTEX) / 70.0, 0.15, 1.0);
+	float strength = mix(0.3, 0.75, bare) * clamp(1.6 - length(VERTEX) / 70.0, 0.15, 1.0) * (1.0 - 0.85 * puddle);
 	vec3 bumped = normalize(vec3(-slope.x * strength, 1.0, -slope.y * strength));
 	vec3 flat_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(flat_normal + bumped - vec3(0.0, 1.0, 0.0)), 0.0)).xyz);
 
+	// Snow covers the meadows and is worn through on the tracks, down to the mud in the ruts.
+	float cover_of_snow = snow * clamp(0.97 - 0.3 * driven - 0.6 * clamp(rut, 0.0, 1.0) - 0.16 * smoothstep(0.5, 0.75, middle) - 0.12 * smoothstep(0.55, 0.7, fine), 0.0, 1.0);
+	color = mix(color, vec3(0.74, 0.78, 0.84) * (0.92 + 0.12 * broad), cover_of_snow);
+	// Rain darkens the earth and stands in the ruts.
+	color *= 1.0 - wet * mix(0.22, 0.42, bare);
 	ALBEDO = color;
-	ROUGHNESS = mix(1.0, 0.8, clamp(rut, 0.0, 1.0));
-	SPECULAR = 0.2;
+	ROUGHNESS = mix(mix(1.0, 0.8, clamp(rut, 0.0, 1.0)), 0.4, puddle);
+	SPECULAR = mix(0.2, 0.5, puddle);
 }

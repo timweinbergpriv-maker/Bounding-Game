@@ -31,8 +31,9 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     public override void _Ready()
     {
-        AddChild(new WorldLight(map.Sight));
+        AddChild(new WorldLight(map));
         AddChild(GroundModel.Create(map));
+        if (map.Conditions.Weather is Weather.Rain or Weather.Snow) AddChild(new Precipitation(map.Conditions.Weather == Weather.Snow));
         for (var i = 0; i < map.Buildings.Count; i++) AddBuilding(map.Buildings[i], i);
         AddChild(_walls);
         AddChild(_hedges);

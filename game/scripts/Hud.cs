@@ -93,6 +93,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         numbers.AddThemeConstantOverride("separation", 26);
         numbers.AddChild(_time);
         numbers.AddChild(_strength);
+        if (ConditionText.Of(session.Map) is { } conditions) numbers.AddChild(MenuStyle.BattleText(conditions, 16, MenuStyle.FaintLight));
         Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         if (BesideClock is not null) numbers.AddChild(BesideClock);
         numbers.AddChild(_framesPerSecond);

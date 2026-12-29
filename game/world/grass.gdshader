@@ -4,6 +4,8 @@ render_mode cull_disabled;
 // Dry grass: lit like the ground it stands on, moving a little in the wind.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 global uniform sampler2D pits : repeat_disable, filter_linear;
+global uniform float snow;
+global uniform float wet;
 uniform float sway = 0.07;
 
 varying float light_share;
@@ -24,7 +26,7 @@ void vertex() {
 void fragment() {
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + NORMAL * 0.3);
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)) * (1.0 - 0.25 * wet), vec3(0.7, 0.74, 0.8), snow * 0.55);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.1;
 	BACKLIGHT = ALBEDO * 0.35;

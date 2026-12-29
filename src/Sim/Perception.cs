@@ -62,11 +62,11 @@ internal sealed class Perception(World world)
             }
 
             var offset = shooter.Position - listener.Position;
-            var error = offset.Length() * Rules.ShotDistanceError;
+            var error = offset.Length() * Rules.ShotDistanceError * world.ShotError;
             if (known is not null && known.Uncertainty <= error) continue;
 
             var bearing = Formations.Facing(offset)
-                + float.DegreesToRadians(Rules.ShotBearingDegrees) * (2 * listener.Random.Next() - 1);
+                + float.DegreesToRadians(Rules.ShotBearingDegrees) * world.ShotError * (2 * listener.Random.Next() - 1);
             var distance = offset.Length() + error * (2 * listener.Random.Next() - 1);
             listener.Knowledge.Learn(shooter.Id, ContactKind.Unknown,
                 listener.Position + Formations.Direction(bearing) * distance, error, world.Tick);
@@ -134,6 +134,7 @@ internal sealed class Perception(World world)
             Activity.Walking when enemy.Stance == Stance.Standing => (Rules.HearWalking, 3f),
             _ => (0f, 0f),
         };
+        range *= world.Hearing;
         if (soldier.Squad.IsInCombat) range /= 2;
         if (distance >= range) return;
         var angle = soldier.Random.Next() * MathF.Tau;
@@ -166,7 +167,13 @@ internal sealed class Perception(World world)
 
     /// <summary>A scope and binoculars bring the enemy closer, but nobody looks through them on the move or under heavy fire.</summary>
     private static float Sight(Soldier observer) =>
-        observer.Activity == Activity.Idle && observer.Condition.Pressure < Pressure.Pinned ? Balance.Default.Squads[observer.Squad.Type].Sight : 1;
+        LooksThroughGlass(observer) ? Balance.Default.Squads[observer.Squad.Type].Sight : 1;
+
+    private static bool LooksThroughGlass(Soldier observer) => observer.Activity == Activity.Idle && observer.Condition.Pressure < Pressure.Pinned;
+
+    /// <summary>A vehicle has its thermal sight always at hand. A man on foot has to hold still to look through his.</summary>
+    private static bool HasThermalSight(Soldier observer) =>
+        observer.Vehicle is not null || Balance.Default.Squads[observer.Squad.Type] is { Thermal: true, Vehicle: null } && LooksThroughGlass(observer);
 
     /// <summary>Share of the noticing done per second. 0 when he cannot be seen at all.</summary>
     internal float NoticeRate(Soldier observer, Soldier target, float distance)
@@ -176,10 +183,11 @@ internal sealed class Perception(World world)
         // Behind his back he notices only who is close enough to be heard and felt.
         var isBehind = angle > MathF.PI / 2;
         if (isBehind && distance > Rules.AllRoundRange) return 0;
+        var isFlashing = world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds);
         // Within a few steps a man is made out even in the thickest smoke.
         var visibility = distance <= Rules.SmokeSight
             ? Trace.Visibility(world.Map, observer.Eyes, target.Top)
-            : world.Visibility(observer.Eyes, target.Top);
+            : world.Visibility(observer.Eyes, target.Top, isFlashing ? Light.Own : HasThermalSight(observer) ? Light.Thermal : Light.Natural);
         // A shadow behind leaves or in thick smoke is not something to aim at.
         if (visibility < FaintestSight) return 0;
 
@@ -198,7 +206,7 @@ internal sealed class Perception(World world)
             };
         // Behind a window or deeper in a room a man stands in the shadow for everyone outside.
         if (world.Map.HouseAt(target.Position) is { } house && world.Map.HouseAt(observer.Position) != house) factor *= Rules.InShadow;
-        if (world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds)) factor *= Rules.MuzzleFlash;
+        if (isFlashing) factor *= Rules.MuzzleFlash;
         var seconds = Rules.SecondsAt100Metres * MathF.Pow(MathF.Max(distance / Sight(observer), 1) / 100, Rules.DistanceExponent);
         return factor / seconds;
     }
