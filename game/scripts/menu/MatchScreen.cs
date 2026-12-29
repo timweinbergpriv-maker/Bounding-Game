@@ -8,9 +8,9 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Sets up an operation: which map, what the land is like, and a drawing of what comes out.</summary>
+/// <summary>Sets up an operation or a defence: which map, what the land is like, and a drawing of what comes out.</summary>
 /// <param name="hosts">The match is opened for a second player instead of played against the computer.</param>
-public partial class MatchScreen(Action close, bool hosts = false) : Control
+public partial class MatchScreen(Action close, GameMode mode = GameMode.Operation, bool hosts = false) : Control
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
@@ -19,7 +19,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
 
     private readonly RowList _rows = new();
     private readonly HBoxContainer _actions = new();
-    private readonly MapSheet _sheet = new();
+    private readonly MapSheet _sheet = new(isDefence: mode == GameMode.Defence);
     private readonly List<Action> _refresh = [];
     private LineEdit? _number;
 
@@ -29,7 +29,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         var haze = new ColorRect { Color = new Color(MenuStyle.Paper, GetParent() is MenuPage ? 1 : 0.96f) };
         AddChild(haze);
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading(hosts ? "Spiel eröffnen" : "Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
+        AddChild(new Heading(hosts ? "Spiel eröffnen" : IsDefence ? "Verteidigung" : "Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
         AddChild(_rows);
         _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
@@ -37,7 +37,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        AddChoice(GameSettings.Force);
+        AddChoice(IsDefence ? GameSettings.Waves : GameSettings.Force);
         AddChoice(GameSettings.MapKind);
         ShowLandscape();
 
@@ -64,8 +64,9 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry(hosts ? "Spiel eröffnen" : "Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(hosts
+        var start = new MenuEntry(hosts ? "Spiel eröffnen" : IsDefence ? "Verteidigung beginnen" : "Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(hosts
             ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Einladung, die du ihm schickst."
+            : IsDefence ? "Du beginnst mit einem Stützpunkt in einem Ort und fünf Trupps. Die erste Welle kommt nach drei Minuten. Fällt der Stützpunkt, hast du verloren."
             : "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
@@ -81,6 +82,8 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         GetViewport().SetInputAsHandled();
         close();
     }
+
+    private bool IsDefence => mode == GameMode.Defence;
 
     private static string Code => GameSettings.MapKind.Pick(GameSettings.Map.ToCode(), MatchSetup.Village);
 
@@ -189,7 +192,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = GameMode.Operation, Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null,
+            Map = Code, Mode = mode, Defence = IsDefence ? GameSettings.Defence : null, Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }

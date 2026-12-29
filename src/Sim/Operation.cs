@@ -168,7 +168,10 @@ internal sealed class Side(int player)
     /// <summary>How much longer his command stands behind the operation. At 0 it is called off.</summary>
     public float Support { get; set; } = Balance.Default.Operation.Support;
 
+    /// <summary>The attackers of a defence have none.</summary>
     public Structure Base { get; set; } = null!;
+
+    public bool HasBase => Base is not null;
 
     /// <summary>The points of the supply roads where his road leaves the map and where his base lies, or -1.</summary>
     public int Entry { get; set; } = -1;
@@ -261,9 +264,13 @@ internal sealed class Operation
     /// <summary>As in <see cref="Begin"/>.</summary>
     private bool IsLesson { get; init; }
 
+    /// <summary>How large the forces are. A defence has its own numbers, so there it stays small.</summary>
     private ForceSize Size { get; init; }
 
     private ForceValues Force => Rules.Forces[Size];
+
+    /// <summary>The waves that one side holds out against, or null when both sides fight for the sites.</summary>
+    public Defence? Defence { get; private set; }
 
     /// <summary>The player who has won, or -1 while the operation goes on.</summary>
     public int Winner { get; private set; } = -1;
@@ -283,9 +290,19 @@ internal sealed class Operation
         return operation;
     }
 
+    /// <summary>Sets up a defence: one side has a position with a base in it, the other comes in waves.</summary>
+    public static Operation Begin(Simulation simulation, DefenceOptions options, uint seed)
+    {
+        var operation = new Operation(simulation.World);
+        simulation.World.Operation = operation;
+        operation.Entrench(simulation, options, seed);
+        return operation;
+    }
+
     public void Update(Simulation simulation)
     {
         if (Winner >= 0) return;
+        if (Defence?.Update(simulation, Sides[Defence.Defender].FallSeconds > 0) is { } news) Pass(news);
         foreach (var site in Sites) Contest(site);
         if (_roadsAreDue || _world.Tick % RoadInterval == 0) Supply();
         Build();
@@ -303,13 +320,14 @@ internal sealed class Operation
     {
         BuildCommand build => Order(player, build),
         RecruitCommand recruit => Order(player, recruit),
+        CallWaveCommand => Defence?.Call(player) == true,
         _ => false,
     };
 
     /// <summary>Whether the building may stand there, leaving aside what it costs.</summary>
     public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned)
     {
-        if (kind == StructureKind.Base || !Rules.Structures.ContainsKey(kind)) return false;
+        if (kind == StructureKind.Base || !Rules.Structures.ContainsKey(kind) || !Sides[player].HasBase) return false;
         var (x, z, width, depth) = BuildRules.Footprint(kind, centre, isTurned);
         var middle = new Vector2(x + width / 2f, z + depth / 2f);
         var own = Structures.Where(structure => structure.Player == player).Select(structure => (structure.Kind, structure.Centre, structure.IsDone)).ToList();
@@ -333,7 +351,7 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)] };
+            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)], Defence = Defence?.Report(player, Winner >= 0) };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers
@@ -356,6 +374,17 @@ internal sealed class Operation
 
     private void Found(Simulation simulation)
     {
+        FindSites();
+        foreach (var side in Sides) side.Supply = Rules.StartSupply * Force.Supply;
+        var (west, east) = Hidden(HomesOf(Sides[0]), HomesOf(Sides[1]));
+        Settle(simulation, Sides[0], west);
+        Settle(simulation, Sides[1], east);
+        Supply();
+        foreach (var side in Sides) Provide(side);
+    }
+
+    private void FindSites()
+    {
         var map = _world.Map;
         if (!IsLesson) _world.Navigation.ExpectVehicles();
         var houses = map.Buildings.Select(house => new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f)).ToList();
@@ -365,12 +394,74 @@ internal sealed class Operation
             var kind = near >= Rules.TownHouses ? SiteKind.Town : near >= Rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
             Sites.Add(new Locality(point, kind, Roads.NearestTo(point)));
         }
-        foreach (var side in Sides) side.Supply = Rules.StartSupply * Force.Supply;
-        var (west, east) = Hidden(HomesOf(Sides[0]), HomesOf(Sides[1]));
-        Settle(simulation, Sides[0], west);
-        Settle(simulation, Sides[1], east);
+    }
+
+    /// <summary>
+    /// The position is one of the sites, with the base, a barracks and the first squads in it. Its road leads to the
+    /// edge of the map that is nearest to the west, as in an operation.
+    /// </summary>
+    private void Entrench(Simulation simulation, DefenceOptions options, uint seed)
+    {
+        var values = Balance.Default.Defence;
+        var map = _world.Map;
+        FindSites();
+        foreach (var each in Sides) (each.ClosedUntil, each.Roads) = (new int[Roads.Points.Count], new byte[Roads.Points.Count]);
+        var side = Sides[Defence.Defender];
+        var size = Rules.Structures[StructureKind.Base];
+        foreach (var site in Defence.Positions(map, Sites))
+        {
+            if (FindFree(site.Position, size.Width, size.Depth) is not { } place) continue;
+            var lengths = Roads.LengthsFrom(site.Point);
+            var borders = Roads.Borders.Where(border => lengths[border] < float.MaxValue).ToList();
+            if (Roads.Points.Count > 0 && borders.Count == 0) continue;
+            (side.BasePoint, side.Entry) = (site.Point, borders.Count > 0 ? Roads.NearestOf(borders, Armies.Start(map, side.Player)) : -1);
+            side.Base = Complete(side.Player, StructureKind.Base, place.X, place.Z, size);
+            (site.Owner, site.IsLinked, site.KnownOwner[0], site.KnownOwner[1]) = (side.Player, true, side.Player, side.Player);
+
+            var road = side.Entry >= 0 ? Roads.Points[side.Entry] : (Vector2?)null;
+            var barracks = Rules.Structures[StructureKind.Barracks];
+            if (FindFree(side.Base.Centre + (road is { } from ? Vector2.Normalize(from - side.Base.Centre) * 14 : Vector2.Zero), barracks.Width, barracks.Depth) is { } next)
+                Complete(side.Player, StructureKind.Barracks, next.X, next.Z, barracks);
+
+            Garrison(simulation, side, values.Garrison);
+            Defence = new Defence(_world, options, seed, site.Position, road);
+            break;
+        }
+        if (Defence is null) throw new InvalidOperationException("No room for a position on this map.");
+        side.Supply = values.StartSupply;
+        Sides[Defence.Attacker].IsBaseLinked = false;
         Supply();
-        foreach (var side in Sides) Provide(side);
+        foreach (var each in Sides) Provide(each);
+    }
+
+    private void Garrison(Simulation simulation, Side side, SquadType[] squads)
+    {
+        const float apart = 13;
+        var middle = side.Base.Centre;
+        for (var i = 0; i < squads.Length; i++)
+        {
+            var direction = MathF.Tau * i / squads.Length;
+            simulation.AddSquad(side.Player, squads[i], middle + Formations.Direction(direction) * apart, direction);
+        }
+    }
+
+    /// <summary>A building that stands from the start.</summary>
+    private Structure Complete(int player, StructureKind kind, int x, int z, StructureValues values)
+    {
+        var structure = Raise(player, kind, x, z, values.Width, values.Depth);
+        (structure.Built, structure.HasStood) = (1, true);
+        structure.IsKnownTo[0] = structure.IsKnownTo[1] = true;
+        Shape(structure);
+        return structure;
+    }
+
+    /// <summary>What has become of a wave, and the lorries that come once it is beaten.</summary>
+    private void Pass(News news)
+    {
+        var side = Sides[Defence.Defender];
+        Tell(side.Player, news, Defence!.MainAxis);
+        if (Defence.IsHeld) End(side.Player, Ending.Held);
+        else if (news == News.WaveBeaten) Send(side, side.Entry, Balance.Default.Defence.SupplyPerWave * 60 / Rules.TruckSeconds);
     }
 
     /// <summary>A place for a base: where it stands, where its first squads wait, and how far off the road that is.</summary>
@@ -495,12 +586,8 @@ internal sealed class Operation
     {
         var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
         var values = Rules.Structures[StructureKind.Base];
-        side.Base = Raise(side.Player, StructureKind.Base, home.X, home.Z, values.Width, values.Depth);
-        side.Base.Built = 1;
-        side.Base.HasStood = true;
         // Everyone knows where the other one has to be: where his road comes onto the map.
-        side.Base.IsKnownTo[0] = side.Base.IsKnownTo[1] = true;
-        Shape(side.Base);
+        side.Base = Complete(side.Player, StructureKind.Base, home.X, home.Z, values);
 
         if (IsLesson && side.Player != 0) return;
         var facing = Formations.Facing(middle - home.Rally);
@@ -698,6 +785,9 @@ internal sealed class Operation
             return;
         }
 
+        // The attackers of a defence throw others out of a place, but have no use for it themselves.
+        if (Defence is not null && present == Defence.Attacker && site.Owner < 0) return;
+
         var rate = Step / Rules.CaptureSeconds * Math.Min(men[present], Rules.FullCaptureCrew) / Rules.FullCaptureCrew;
         if (site.Taker != present)
         {
@@ -748,7 +838,7 @@ internal sealed class Operation
                     structure.IsKnownTo[soldier.Squad.Player] = true;
         }
 
-        foreach (var side in Sides)
+        foreach (var side in Sides.Where(side => side.HasBase))
         {
             var closed = new bool[count];
             for (var point = 0; point < count; point++) closed[point] = side.ClosedUntil[point] > _world.Tick;
@@ -869,7 +959,7 @@ internal sealed class Operation
         side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive);
         var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
         side.Inflow = Force.Supply * ((side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]));
-        side.MenLimit = Math.Min(Rules.MostMen, Force.StartMen + Force.MenPerSite * linked.Count);
+        side.MenLimit = Math.Min(Rules.MostMen, (Defence is null ? Force.StartMen : Balance.Default.Defence.StartMen) + Force.MenPerSite * linked.Count);
     }
 
     /// <summary>
@@ -882,7 +972,7 @@ internal sealed class Operation
     private void Haul()
     {
         var roads = Roads;
-        foreach (var side in Sides)
+        foreach (var side in Sides.Where(side => side.HasBase))
         {
             if (roads.Points.Count == 0)
             {
@@ -1006,7 +1096,7 @@ internal sealed class Operation
     /// <summary>True at the own base, in own places with an open road to it, and at own outposts that have something in stock.</summary>
     public bool IsSupplied(int player, Vector2 place) => IsAtHome(player, place) || StockAt(player, place, 0.01f) is not null;
 
-    private bool IsAtHome(int player, Vector2 place) => Sides[player].Base.DistanceTo(place) <= Rules.RefillRange || Sites.Exists(site =>
+    private bool IsAtHome(int player, Vector2 place) => (Sides[player].HasBase && Sides[player].Base.DistanceTo(place) <= Rules.RefillRange) || Sites.Exists(site =>
         site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
 
     /// <summary>The nearest finished outpost of the player around the place that has at least so much in stock.</summary>
@@ -1141,12 +1231,13 @@ internal sealed class Operation
 
     private void Judge()
     {
-        foreach (var side in Sides)
+        foreach (var side in Sides.Where(side => side.HasBase))
         {
             int attackers = 0, defenders = 0;
             foreach (var soldier in _world.Soldiers)
             {
-                if (!soldier.Condition.IsConscious || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
+                // A badly wounded man alone neither holds a base nor takes one.
+                if (soldier.Condition is not { IsConscious: true, Wound: < Wound.Severe } || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
                 if (soldier.Squad.Player == side.Player) defenders++;
                 else if (soldier.Vehicle is null) attackers++;
             }
@@ -1161,7 +1252,7 @@ internal sealed class Operation
             }
             if (side.FallSeconds >= Rules.BaseFallSeconds) End(1 - side.Player, Ending.BaseTaken);
         }
-        if (Winner >= 0) return;
+        if (Winner >= 0 || Defence is not null) return;
 
         var lead = Count(0) - Count(1);
         if (lead == 0) return;
