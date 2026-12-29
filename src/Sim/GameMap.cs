@@ -41,6 +41,19 @@ public enum Terrain : byte
     Stump,
 
     FallenTree,
+
+    /// <summary>Coils of barbed wire. One sees and shoots through it, but getting across takes time.</summary>
+    Wire,
+
+    /// <summary>A steel hedgehog: men climb past it, no vehicle gets by.</summary>
+    TankTrap,
+}
+
+/// <summary>What a mine is laid against. Men do not set off one that is meant for vehicles.</summary>
+public enum MineKind : byte
+{
+    Men,
+    Vehicles,
 }
 
 public enum OpeningKind : byte
@@ -171,6 +184,10 @@ public sealed class GameMap
     private readonly Building?[] _houses;
     private readonly (float Bottom, float Top)[]?[] _gaps;
     private readonly float[] _dug;
+
+    /// <summary>Which players know of a mine in the cell: a bit for each, those against vehicles four further up.</summary>
+    private readonly byte[] _mines;
+    private int _traps;
     [NotSaved] private int[]? _regions;
     [NotSaved] private int[]? _sides;
 
@@ -185,6 +202,7 @@ public sealed class GameMap
         _houses = new Building?[width * depth];
         _gaps = new (float, float)[]?[width * depth];
         _dug = new float[width * depth];
+        _mines = new byte[width * depth];
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
@@ -273,8 +291,35 @@ public sealed class GameMap
     /// <summary>True where a spade gets into the ground.</summary>
     public bool CanDig(int x, int z) => Contains(x, z) && this[x, z] is Terrain.Grass or Terrain.Field;
 
+    /// <summary>From now on the player knows of a mine in the cell, or knows that it is gone.</summary>
+    public void Mark(int x, int z, MineKind kind, int player, bool isThere)
+    {
+        var bit = (byte)MineBit(kind, player);
+        var marks = (byte)(isThere ? _mines[Index(x, z)] | bit : _mines[Index(x, z)] & ~bit);
+        if (marks == _mines[Index(x, z)]) return;
+        _mines[Index(x, z)] = marks;
+        Changed?.Invoke(x, z);
+    }
+
+    public bool IsMineKnown(int cell, MineKind kind, int player) => (_mines[cell] & MineBit(kind, player)) != 0;
+
+    /// <summary>All marks of a cell, to be tested with <see cref="MineBit"/>.</summary>
+    internal byte MinesAt(int x, int z) => Contains(x, z) ? _mines[Index(x, z)] : (byte)0;
+
+    internal static int MineBit(MineKind kind, int player) => 1 << (player + (kind == MineKind.Vehicles ? 4 : 0));
+
+    /// <summary>True where a tank trap stands so close that the hull of a vehicle would strike it.</summary>
+    public bool IsTrapped(int x, int z)
+    {
+        if (_traps == 0) return false;
+        for (var cz = z - 1; cz <= z + 1; cz++)
+            for (var cx = x - 1; cx <= x + 1; cx++)
+                if (Contains(cx, cz) && this[cx, cz] == Terrain.TankTrap) return true;
+        return false;
+    }
+
     /// <summary>True for what can be climbed over but is no place to stand or run through.</summary>
-    public bool IsBarrier(int x, int z) => Values(this[x, z]) is { Passable: true, Height: > 0.5f };
+    public bool IsBarrier(int x, int z) => this[x, z] == Terrain.Wire || Values(this[x, z]) is { Passable: true, Height: > 0.5f };
 
     /// <summary>The way out of a door or window in an outer wall, or (0, 0) elsewhere.</summary>
     public (int X, int Z) OutwardOf(int x, int z) =>
@@ -298,6 +343,7 @@ public sealed class GameMap
     public void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
+        _traps += (terrain == Terrain.TankTrap ? 1 : 0) - (this[x, z] == Terrain.TankTrap ? 1 : 0);
         _terrain[Index(x, z)] = terrain;
         _obstacleHeights[Index(x, z)] = height;
         MeasureTop(x, z);

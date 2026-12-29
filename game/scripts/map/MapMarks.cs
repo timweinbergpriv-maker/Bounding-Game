@@ -21,7 +21,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
 
     private readonly SignStack _stack = new();
     private readonly MapShots _shots = new();
-    private readonly WorkMarks _works = new();
+    private readonly WorkMarks _works = new() { Player = session.Player };
     private PlanPen _pen = null!;
     private Transform2D _view = Transform2D.Identity;
     private float _scale = 1;

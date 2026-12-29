@@ -9,11 +9,14 @@ namespace Bounding.Game;
 /// <summary>
 /// Holes, trenches and sandbags on the map, as far as the player knows of them. They belong to
 /// the land and stay as quiet as it: a small ring for a hole, a double line for a trench and a
-/// row of beads for sandbags. What is still being built is pale.
+/// row of beads for sandbags, crosses for wire, triangles for tank traps and dots for mines, those of the enemy in his colour. What is still being built is pale.
 /// </summary>
 public sealed class WorkMarks
 {
     private const float Unfinished = 0.4f;
+
+    /// <summary>Whose map it is.</summary>
+    public int Player { get; init; }
 
     private WorkState[] _known = [];
     private List<(Vector2 From, Vector2 To, bool IsDone)> _trenches = [];
@@ -41,6 +44,32 @@ public sealed class WorkMarks
                 canvas.DrawArc(place, Mathf.Max(1.8f, scale * 0.4f), 0, Mathf.Tau, 16, InkFor(IsDone(work)), Mathf.Max(1.2f, scale * 0.12f), true);
             else if (work.Kind == WorkKind.Sandbags)
                 canvas.DrawCircle(place, Mathf.Max(1.6f, scale * 0.42f), InkFor(IsDone(work)), true, -1, true);
+            else if (work.Kind.IsObstacle())
+                Obstacle(canvas, place, work, scale);
+        }
+    }
+
+    private void Obstacle(CanvasItem canvas, Vector2 place, WorkState work, float scale)
+    {
+        var ink = IsDone(work) && work.Player != Player ? MapTroops.Enemy : InkFor(IsDone(work));
+        var size = Mathf.Max(2.2f, scale * (work.Kind == WorkKind.Wire ? 0.45f : 0.7f));
+        var width = Mathf.Max(1.2f, scale * 0.12f);
+        switch (work.Kind)
+        {
+            case WorkKind.Wire:
+                canvas.DrawLine(place - new Vector2(size, size), place + new Vector2(size, size), ink, width, true);
+                canvas.DrawLine(place - new Vector2(size, -size), place + new Vector2(size, -size), ink, width, true);
+                break;
+            case WorkKind.TankTrap:
+                canvas.DrawColoredPolygon([place + new Vector2(0, -size), place + new Vector2(size, size * 0.8f), place + new Vector2(-size, size * 0.8f)], ink);
+                break;
+            case WorkKind.TankMine:
+                canvas.DrawArc(place, size, 0, Mathf.Tau, 16, ink, width, true);
+                canvas.DrawCircle(place, size * 0.45f, ink, true, -1, true);
+                break;
+            default:
+                canvas.DrawCircle(place, size * 0.7f, ink, true, -1, true);
+                break;
         }
     }
 

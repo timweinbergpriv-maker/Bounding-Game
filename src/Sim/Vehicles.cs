@@ -177,7 +177,7 @@ internal sealed class Vehicles(World world)
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
         if (vehicle.IsWreck) return;
-        vehicle.Way = world.Navigation.FindForVehicle(vehicle.Position, goal);
+        vehicle.Way = world.Navigation.FindForVehicle(vehicle.Squad.Player, vehicle.Position, goal);
         vehicle.FinalFacing = facing;
         vehicle.StuckSeconds = 0;
         if (vehicle.Way is not [_, ..]) return;
