@@ -304,6 +304,9 @@ public partial class SoldierView : Node3D
     /// <summary>What an actor of a film does beyond what the simulation knows.</summary>
     public System.Func<BodyPose, BodyPose>? Acting { get; set; }
 
+    /// <summary>False leaves out the ring and the marks above him, for a film.</summary>
+    public bool ShowsSigns { get; init; } = true;
+
     public void FiredRocket() => _sinceRocket = 0;
 
     public void FiredMortar() => _sinceBomb = 0;
@@ -390,8 +393,8 @@ public partial class SoldierView : Node3D
         _covered += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.IsFit && !IsOnRamp;
-        ShowAlert(state);
+        _ring.Visible = ShowsSigns && state.IsFit && !IsOnRamp;
+        if (ShowsSigns) ShowAlert(state);
 
         _waiting += seconds;
         if (_posture is not null && _waiting < Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause)) return;

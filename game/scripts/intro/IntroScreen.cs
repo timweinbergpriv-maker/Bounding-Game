@@ -17,6 +17,7 @@ public partial class IntroScreen : Node
     private const float FadeIn = 1.4f;
     private const float FadeOut = 0.3f;
     private const float HintAfter = 1.5f;
+    private const float HintUntil = 7;
 
     private const string Sound = "res://audio/intro.ogg";
 
@@ -71,7 +72,7 @@ public partial class IntroScreen : Node
         if (_battle is null || _isLeaving) return;
         var seconds = (float)delta;
         _time += seconds;
-        _hint.Modulate = new Color(Colors.White, Mathf.Clamp(_time - HintAfter, 0, 1));
+        _hint.Modulate = new Color(Colors.White, Mathf.Clamp(Mathf.Min(_time - HintAfter, HintUntil - _time), 0, 1));
         if (_film is null)
         {
             if (_battle.IsCompleted) Build(_battle.Result);

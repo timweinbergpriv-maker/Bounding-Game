@@ -87,17 +87,17 @@ def gravel():
     return fade(piece / level(piece) + 0.7 * body / level(body), 0.002, 0.12)
 
 
-def footfalls(speed, stride, first, last):
-    """When the feet of a man come down who has been on his way for two seconds when the picture begins."""
-    number = np.arange(200)
-    times = (number * stride / 2 - 2 * speed) / speed
+def footfalls(speed, stride, first, last, ahead=0.0):
+    """When the feet of a man come down. Ahead is the share of his double step that he has done when the picture begins."""
+    times = (np.arange(-20, 200) / 2 - ahead) * stride / speed
     return times[(times >= first) & (times < last)]
 
 
-def walk(start, first, last, decibels, side, late=0.0):
-    for i, step in enumerate(footfalls(1.4, 1.45, first, last)):
+def walk(start, man, first, last, decibels, side):
+    """A man of the column, by his number. None is in step with another."""
+    for i, step in enumerate(footfalls(1.35, 1.45, first, last, man * 0.37)):
         foot = 0.12 if i % 2 else -0.12
-        put(near, gravel(), start + step + late + random.normal(0, 0.008), decibels(step) + random.normal(0, 0.8), side + foot)
+        put(near, gravel(), start + step + random.normal(0, 0.008), decibels(step) + random.normal(0, 0.8), side + foot)
 
 
 def run(start, speed, first, last, decibels, side, ground="step_grass"):
@@ -105,6 +105,15 @@ def run(start, speed, first, last, decibels, side, ground="step_grass"):
         put(near, game(ground, 0.88), start + step, decibels + random.normal(0, 1), side + (0.1 if i % 2 else -0.1))
         if i % 2 == 0:
             put(near, game("rustle", 1.1), start + step + 0.05, decibels - 7, side)
+
+
+def slide(length):
+    """A knee that ploughs through earth and stalks: many steps in the corn, pressed together."""
+    sound = mono(load("freesound/611146.ogg"))[samples(26.0):samples(26.0 + length)]
+    earth = mono(load("freesound/854495.ogg"))[samples(0.2):samples(0.2 + length)]
+    sound = high(sound, 200) / level(sound) + 0.5 * low(earth, 900)[:len(sound)] / level(earth)
+    time = np.arange(len(sound)) / RATE
+    return fade(sound * np.exp(-time / (length * 0.5)), 0.03, 0.15)
 
 
 def breath(name, start, length, speed=1.0):
@@ -178,9 +187,9 @@ def everything():
     put(near, fade(birds[samples(3):samples(9.3)], 1.5, 0.05), 0, -39)
 
     # The column. One man is next to the ear, the others go before him on both sides.
-    walk(MARCH, 0, 6.3, lambda t: -23 + min(t, 3), -0.35)
-    walk(MARCH, 0, 6.3, lambda t: -27 + min(t, 3) - t * 0.4, 0.55, 0.03)
-    walk(MARCH, 0.3, 6.3, lambda t: -35, -0.7, -0.05)
+    walk(MARCH, 7, 0, 6.3, lambda t: -23 + min(t, 3), -0.35)
+    walk(MARCH, 6, 0, 6.3, lambda t: -27 + min(t, 3) - t * 0.4, 0.55)
+    walk(MARCH, 5, 0.3, 6.3, lambda t: -35, -0.7)
     for at in (0.6, 1.65, 2.68, 3.7, 4.75, 5.75):
         put(near, high(game("rustle", 0.8), 300), at, -34, -0.3)
 
@@ -188,19 +197,21 @@ def everything():
     for at, side, into, loud in ((0.4, 0.5, "hit_ground", -11), (0.95, 0.2, "hit_stone", -15), (1.4, 0.7, "hit_ground", -17), (1.9, 0.0, "hit_stone", -14), (2.02, 0.15, "hit_stone", -15), (2.6, -0.4, "hit_stone", -14)):
         incoming(CONTACT + at, loud, side, into)
     put(near, call("kontakt_holden"), CONTACT + 0.98, -14, 0.25)
-    run(CONTACT, 4.5, 0.5, 2.1, -23, 0.3, "step_dirt")
-    put(near, game("fall"), CONTACT + 1.86, -18, 0.1)
-    put(near, game("fall"), CONTACT + 2.2, -19, 0.35)
+    for at, side, loud in ((0.42, 0.4, -20), (0.62, 0.6, -23)):
+        put(near, game("rustle", 0.9), CONTACT + at + 0.05, loud - 4, side)
+        run(CONTACT + at, 3.6, 0.42, 1.1, loud, side - 0.1, "step_dirt")
+        put(near, slide(0.6), CONTACT + at + 1.02, loud - 1, side - 0.2)
+        put(near, game("fall"), CONTACT + at + 1.42, loud + 3, side - 0.3)
     put(near, breath("freesound/163383.ogg", 0.0, 3.9), CONTACT + 2.25, -29, 0.1)
 
     # Behind the wall the world is far away.
-    for at, loud in ((0.7, -12), (2.2, -11)):
+    for at, loud in ((0.2, -12), (2.2, -11)):
         incoming(GLANCE + at, loud, -0.1)
     for at in (0.15, 1.2, 1.35, 1.9, 2.6):
         put(world, game("rifle_mid"), GLANCE + at, -18, random.uniform(-0.6, 0.6))
     put(near, game("rustle"), GLANCE + 0.3, -29, -0.3)
-    put(near, call("decke_callum", 1), GLANCE + 1.15, -16, -0.15)
-    put(near, game("rustle"), GLANCE + 1.75, -31, 0.3)
+    put(near, call("decke_callum", 1), GLANCE + 0.62, -16, 0.2)
+    put(near, game("rustle"), GLANCE + 1.3, -29, 0.2)
     for at in (10, 11, 11.5):
         put(felt, beat(1.2), at, -22)
 
@@ -210,24 +221,29 @@ def everything():
         put(felt, beat(), at, -16 if at in (COVER, BOUND, HALT, SWAP) else -21)
     for at in (0.6, 1.2, 1.7):
         burst(COVER + at, 3, -9, 0.05)
-    run(BOUND, 4.7, 0, 3, -19, 0.0)
+    put(near, game("rustle", 0.8), BOUND, -22)
+    for step in (0.3, 0.72, 1.06, 1.36):
+        put(near, game("step_dirt", 0.88), BOUND + step, -20 + step, 0.1)
+    run(BOUND + 1.36, 4.6, 0.2, 1.64, -19, 0.0)
     corn = load("freesound/611146.ogg")
-    put(near, fade(high(corn[samples(25.0):samples(28.0)], 250), 0.03, 0.15), BOUND, -26)
+    put(near, fade(high(corn[samples(25.0):samples(27.2)], 250), 0.5, 0.15), BOUND + 0.8, -26)
     put(near, breath("freesound/456037.ogg", 24.4, 3.6), BOUND + 0.05, -23, 0.05)
     for at in (0.15, 0.75, 1.35, 1.95, 2.55):
         burst(BOUND + at, 3, -17, -0.35, "mid")
     for at, side in ((0.5, -0.5), (1.1, 0.6), (1.7, -0.4), (2.4, 0.5)):
         incoming(BOUND + at, -15, side, "hit_ground")
 
-    run(HALT, 4.9, 0, 0.45, -19, 0.1, "step_dirt")
-    put(near, game("fall"), HALT + 0.44, -17, 0.1)
+    run(HALT, 4.6, 0, 0.25, -19, -0.2)
+    put(near, slide(0.75), HALT + 0.3, -17, 0.0)
+    put(near, game("fall"), HALT + 0.42, -18, 0.0)
     for at in (1.05, 1.6):
         burst(HALT + at, 3, -9, 0.1)
     put(near, call("vor_bram"), HALT + 1.86, -10, 0.1)
     for at in (0.1, 0.65, 1.2, 1.75):
         burst(SWAP + at, 3, -10, 0.45)
-    run(SWAP, 4.85, 0.1, 2, -20, -0.35, "step_dirt")
-    put(near, game("fall"), SWAP + 2, -18, -0.4)
+    run(SWAP, 4.6, 0.1, 1.4, -20, -0.4)
+    put(near, slide(0.75), SWAP + 1.45, -20, -0.4)
+    put(near, game("fall"), SWAP + 1.57, -20, -0.4)
     for at, side in ((0.8, 0.1), (1.5, -0.6)):
         incoming(SWAP + at, -15, side, "hit_ground")
     for at in (2.45, 2.8):
@@ -263,8 +279,8 @@ def everything():
     put(felt, ringing(), 27.68, -30)
 
     # Steps again, and nothing else.
-    walk(ONWARD, 0.3, 5.1, lambda t: -24 + 0.6 * t, -0.45)
-    walk(ONWARD, 0.8, 5.1, lambda t: -26 + 0.6 * t, 0.45, 0.025)
+    walk(ONWARD, 7, 0.3, 5.1, lambda t: -24 + 0.6 * t, -0.45)
+    walk(ONWARD, 6, 0.8, 5.1, lambda t: -26 + 0.6 * t, 0.45)
     for i, at in enumerate(DASHES):
         side = -0.4 if i % 2 == 0 else 0.4
         put(near, gravel(), at, -19 + i * 0.4, side)
@@ -297,7 +313,7 @@ def main():
     deaf = curve((27.62, 0), (27.75, 1), (28.6, 0.95), (31.5, 0), (41, 0))
     # A call goes through the noise, and after the last shell there is hardly anything but the ringing.
     room = np.ones(samples(LENGTH))
-    for start, end in ((6.95, 7.6), (10.1, 10.8), (18.8, 19.65)):
+    for start, end in ((6.95, 7.6), (9.58, 10.3), (18.8, 19.65)):
         room *= curve((start - 0.06, 1), (start, 0.5), (end, 0.5), (end + 0.15, 1))
     room *= curve((27.7, 1), (28, 0.5), (28.6, 0.1), (29.6, 0.03), (31, 0))
     film = muffled(world * room[:, None], wall) + muffled(near, deaf) + felt

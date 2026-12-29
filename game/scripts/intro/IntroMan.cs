@@ -20,6 +20,7 @@ public partial class IntroMan : Node3D
 
     /// <summary>Whoever is faster than this runs.</summary>
     private const float FastestWalk = 2.6f;
+    private const float SlowestWalk = 0.2f;
 
     /// <summary>
     /// Where he is at a second of the picture and how he stays there until he leaves for the next mark. Turn is in degrees
@@ -55,6 +56,12 @@ public partial class IntroMan : Node3D
     /// <summary>What he does with his hands and his head, by the second of the picture.</summary>
     public Func<float, BodyPose, BodyPose>? Acting { get; init; }
 
+    /// <summary>
+    /// How far he has come from his first mark towards the second by a second of the picture, when his movement decides that.
+    /// From the time of the second mark on he is in its stance, even while he still slides.
+    /// </summary>
+    public Func<float, float>? Way { get; init; }
+
     public Vector3 Place => _view.Position;
 
     /// <summary>He gets into his stride before anybody sees him.</summary>
@@ -83,6 +90,7 @@ public partial class IntroMan : Node3D
 
     private (SimVector Place, float Facing, SoldierState State) Now()
     {
+        if (Way is not null) return OnHisWay(Way);
         var number = Math.Max(0, Array.FindLastIndex(_marks, mark => mark.At <= _time));
         var mark = _marks[number];
         var place = new SimVector(mark.X, mark.Z);
@@ -96,8 +104,23 @@ public partial class IntroMan : Node3D
             facing = MathF.Atan2(way.Y, way.X);
             place += way * (_time - mark.At) / (next.At - mark.At);
         }
+        return (place, facing, State(place, facing, activity, mark));
+    }
+
+    private (SimVector Place, float Facing, SoldierState State) OnHisWay(Func<float, float> way)
+    {
+        var (from, to) = (new SimVector(_marks[0].X, _marks[0].Z), new SimVector(_marks[1].X, _marks[1].Z));
+        var ahead = SimVector.Normalize(to - from);
+        var place = from + ahead * way(_time);
+        var speed = (way(_time) - way(_time - RunUpStep)) / RunUpStep;
+        var facing = MathF.Atan2(ahead.Y, ahead.X);
+        return (place, facing, State(place, facing, _time >= _marks[1].At ? Activity.Idle : speed > FastestWalk ? Activity.Running : speed > SlowestWalk ? Activity.Walking : Activity.Idle, _marks[1]));
+    }
+
+    private SoldierState State(SimVector place, float facing, Activity activity, Mark mark)
+    {
         var stance = activity == Activity.Idle ? mark.Stance : Stance.Standing;
         var height = stance switch { Stance.Standing => Upright, Stance.Kneeling => mark.Height ?? OnKnee, _ => Flat };
-        return (place, facing, new SoldierState(Number, 0, 0, _weapon, place, facing, stance, height, activity, Wound.None, null));
+        return new SoldierState(Number, 0, 0, _weapon, place, facing, stance, height, activity, Wound.None, null);
     }
 }

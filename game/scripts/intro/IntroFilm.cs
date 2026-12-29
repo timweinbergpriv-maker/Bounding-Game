@@ -25,7 +25,10 @@ public partial class IntroFilm : Node3D
 
     private const float ShellsAt = Strike + 0.4f;
 
-    private const float WalkSpeed = 1.4f;
+    /// <summary>He has already loaded his legs when the picture begins.</summary>
+    private const float SetsOffBefore = 0.15f;
+
+    private const float WalkSpeed = 1.35f;
     private const int ColumnMen = 8;
     private const float ColumnGap = 3.4f;
 
@@ -171,8 +174,8 @@ public partial class IntroFilm : Node3D
     {
         return new(Contact, 38, t => Look(On(83.6f - 0.1f * t, 122.7f, 0.85f), On(88.5f - 0.5f * t, 121, 0.95f)),
         [
-            Man(3, new(-2, 93.4f, 125.8f), new(0.55f, 93, 122.2f), new(1.85f, 86.1f, 120.5f, 0, Stance.Kneeling)),
-            Man(4, new(-2, 95.4f, 127.6f), new(0.7f, 95, 124), new(2.2f, 87.9f, 120.55f, 0, Stance.Kneeling)),
+            TakingCover(4, 0.42f, 86.1f, 120.5f),
+            TakingCover(3, 0.62f, 87.9f, 120.55f),
         ])
         {
             Incoming = [(0.4f, Enemy, On(90.5f, 125, 0.1f)), (0.95f, Enemy, On(89.3f, 119.1f, 0.7f)), (1.4f, Enemy, On(93, 124, 0.1f)), (1.9f, Enemy, On(87.2f, 119.1f, 0.9f)), (2.02f, Enemy, On(88.6f, 119.1f, 0.85f)), (2.6f, Enemy, On(85, 119.1f, 0.8f))],
@@ -180,39 +183,47 @@ public partial class IntroFilm : Node3D
     }
 
     /// <summary>Two men behind the wall: I cover, you go. The other nods.</summary>
-    private Shot Glancing() => new(Glance, 30, t => Look(On(87, 123.5f - 0.12f * t, 1), On(87, 120.5f, 0.86f)),
+    private Shot Glancing() => new(Glance, 34, t => Look(On(84.3f + 0.1f * t, 122.5f - 0.05f * t, 1.05f), On(87.1f, 120.4f, 0.8f)),
         [
-            Actor(3, (t, pose) => Signing(pose, t), new IntroMan.Mark(-2, 86.1f, 120.5f, 82, Stance.Kneeling)),
-            Actor(4, (t, pose) => Nodding(pose, t), new IntroMan.Mark(-2, 87.9f, 120.55f, 278, Stance.Kneeling)),
+            Actor(3, (t, _) => BodyPose.Signalling(t - 0.1f), new IntroMan.Mark(-2, 87.9f, 120.55f, 350, Stance.Kneeling)),
+            Actor(4, (t, _) => BodyPose.Nodding(t - 1.75f), new IntroMan.Mark(-2, 86.1f, 120.5f, 20, Stance.Kneeling)),
         ])
-        { Incoming = [(0.7f, Enemy, On(88.2f, 119.1f, 0.95f)), (2.2f, Enemy, On(85.4f, 119.1f, 0.9f))] };
+        { Incoming = [(0.2f, Enemy, On(88.9f, 119.1f, 0.95f)), (2.2f, Enemy, On(85.4f, 119.1f, 0.9f))] };
 
     /// <summary>The first comes up and fires over the wall.</summary>
-    private Shot Covering() => new(Cover, 34, t => Look(On(88, 121.5f - 0.08f * t, 1.45f), On(85.6f, 118.4f, 1.2f)),
-        [new IntroMan(_session.Map, 3, _uniform, [new(-2, 86.1f, 120.3f, 0, Stance.Kneeling, 0.95f), new(0.15f, 86.1f, 120.3f, 0, Stance.Kneeling, 1.4f)])
+    private Shot Covering() => new(Cover, 34, t => Look(On(89.8f, 121.5f - 0.08f * t, 1.45f), On(87.4f, 118.4f, 1.2f)),
+        [new IntroMan(_session.Map, 3, _uniform, [new(-2, 87.9f, 120.3f, 0, Stance.Kneeling, 0.95f), new(0.15f, 87.9f, 120.3f, 0, Stance.Kneeling, 1.4f)])
         {
             Acting = (t, pose) => BodyPose.Blend(Lowered(pose), pose, Mathf.SmoothStep(0.1f, 0.5f, t)),
             Shots = Bursts(3, 0.6f, 1.2f, 1.7f),
             Target = Enemy,
         }]);
 
-    /// <summary>The other runs, and the camera runs ahead of him through the corn.</summary>
-    private Shot Bounding() => new(Bound, 38, t => Look(On(92.1f, 113.6f - 4.7f * t, 1), On(89.6f, 118.4f - 4.7f * t, 1.15f)),
+    /// <summary>The other pushes himself off and runs, and the camera runs ahead of him through the corn.</summary>
+    private Shot Bounding() => new(Bound, 38, t =>
+        {
+            var way = BodyPose.SetOffWay(t + SetsOffBefore);
+            return Look(On(92.1f, 114.2f - way, 1), On(89.7f, 118.9f - way, 1.05f));
+        },
         [
-            Man(4, new(-2, 90.6f, 127.6f), new(3.5f, 89.4f, 101.75f)),
-            Firing(3, Bursts(3, 0.15f, 0.75f, 1.35f, 1.95f, 2.55f), new IntroMan.Mark(-2, 86.1f, 120.2f, 0, Stance.Kneeling, 1.4f)),
+            new IntroMan(_session.Map, 4, _uniform, [new(-2, 90.2f, 118.9f, 0, Stance.Kneeling), new(4, 89.6f, 101.75f)])
+            {
+                Way = t => BodyPose.SetOffWay(t + SetsOffBefore),
+                Acting = (t, _) => BodyPose.SettingOff(t + SetsOffBefore),
+            },
+            Firing(3, Bursts(3, 0.15f, 0.75f, 1.35f, 1.95f, 2.55f), new IntroMan.Mark(-2, 87.9f, 120.2f, 0, Stance.Kneeling, 1.4f)),
         ])
-        { Incoming = [(0.5f, Enemy, On(88, 113, 0.1f)), (1.1f, Enemy, On(91.4f, 111.5f, 0.1f)), (1.7f, Enemy, On(88.6f, 107, 0.1f)), (2.4f, Enemy, On(90.6f, 104.6f, 0.1f))] };
+        { Incoming = [(0.5f, Enemy, On(88.4f, 116, 0.1f)), (1.1f, Enemy, On(91.4f, 114.5f, 0.1f)), (1.7f, Enemy, On(88.6f, 111, 0.1f)), (2.4f, Enemy, On(90.8f, 108.2f, 0.1f))] };
 
-    /// <summary>He drops on his knee and fires.</summary>
-    private Shot Halting() => new(Halt, 36, t => Look(On(90, 103.7f - 0.1f * t, 1.3f), On(88.6f, 100.3f, 1.05f)),
-        [Firing(4, Bursts(3, 1.05f, 1.6f), new(-2, 89.5f, 113.6f), new(0.45f, 88.9f, 101.6f, 0, Stance.Kneeling))]);
+    /// <summary>Out of the run he slides on his knee and fires.</summary>
+    private Shot Halting() => new(Halt, 36, t => Look(On(91, 104.8f - 0.15f * t, 1.4f), On(88.4f, 100.9f, 0.9f)),
+        [SlidingIn(4, -0.2f, 88.9f, 101.6f, Bursts(3, 1.05f, 1.6f))]);
 
-    /// <summary>Now the first runs past him, drops and takes over.</summary>
+    /// <summary>Now the first runs past him, slides in and takes over.</summary>
     private Shot Swapping() => new(Swap, 40, t => Look(On(90.6f, 104.6f - 0.15f * t, 1.3f), On(86.9f, 99.6f - 0.2f * t, 1.05f)),
         [
             Firing(4, Bursts(3, 0.1f, 0.65f, 1.2f, 1.75f), new IntroMan.Mark(-2, 88.9f, 101.6f, 0, Stance.Kneeling)),
-            Firing(3, Bursts(3, 2.45f, 2.8f), new(-2, 84.6f, 117.6f), new(2, 84.4f, 98.2f, 0, Stance.Kneeling)),
+            SlidingIn(3, 0.95f, 84.4f, 98.2f, Bursts(3, 2.45f, 2.8f)),
         ])
         { Incoming = [(0.8f, Enemy, On(87.4f, 102, 0.1f)), (1.5f, Enemy, On(85, 99.4f, 0.1f))] };
 
@@ -270,8 +281,7 @@ public partial class IntroFilm : Node3D
         {
             var (x, z) = (i % 2 == 1 ? 98.1f : 100.9f, front + i * ColumnGap);
             const float until = 12;
-            // On his own side he looks out for whatever may come from there.
-            return Actor(20 + i, (t, pose) => pose with { Head = BodyPose.Turned(0, (i % 2 == 1 ? 1 : -1) * 32 * Mathf.SmoothStep(0.1f, 0.6f, Mathf.Sin(t * 0.8f + i * 1.9f))) * pose.Head },
+            return Actor(20 + i, (t, _) => BodyPose.Marching(t, i),
                 new(-2.5f, x, z + 2.5f * WalkSpeed), new(until, x, z - until * WalkSpeed));
         }),
     ];
@@ -279,6 +289,30 @@ public partial class IntroFilm : Node3D
     private IntroMan Actor(int number, Func<float, BodyPose, BodyPose> acting, params IntroMan.Mark[] marks) => new(_session.Map, number, _uniform, marks) { Acting = acting };
 
     private IntroMan Firing(int number, float[] shots, params IntroMan.Mark[] marks) => new(_session.Map, number, _uniform, marks) { Shots = shots, Target = Enemy };
+
+    /// <summary>He ducks at that second, runs and slides behind the wall, where he ends at the given place.</summary>
+    private IntroMan TakingCover(int number, float at, float x, float z)
+    {
+        var way = new SimVector(-0.85f, -0.53f) * BodyPose.CoverWay(BodyPose.CoverSeconds);
+        return new(_session.Map, number, _uniform, [new(-2, x - way.X, z - way.Y), new(at + BodyPose.CoverSeconds, x, z, 0, Stance.Kneeling)])
+        {
+            Way = t => BodyPose.CoverWay(Mathf.Min(t - at, BodyPose.CoverSeconds)),
+            Acting = (t, _) => BodyPose.TakingCover(t - at),
+        };
+    }
+
+    /// <summary>He comes from the south at a run, slides on his knee from that second on and fires from there.</summary>
+    private IntroMan SlidingIn(int number, float at, float x, float z, float[] shots)
+    {
+        var way = BodyPose.SlideWay(BodyPose.SlideSeconds);
+        return new(_session.Map, number, _uniform, [new(-2, x, z + way), new(at + 0.45f, x, z, 0, Stance.Kneeling)])
+        {
+            Way = t => BodyPose.SlideWay(t - at),
+            Acting = (t, pose) => BodyPose.Blend(BodyPose.SlidingToKnee(t - at), pose, Mathf.SmoothStep(1.18f, 1.4f, t - at)),
+            Shots = shots,
+            Target = Enemy,
+        };
+    }
 
     /// <summary>On his knee with the weapon in front of his chest.</summary>
     private static BodyPose Lowered(in BodyPose pose) => pose with
@@ -290,24 +324,4 @@ public partial class IntroFilm : Node3D
         LeftElbow = BodyPose.Ready.LeftElbow,
         RightElbow = BodyPose.Ready.RightElbow,
     };
-
-    /// <summary>He points at himself and then over the wall, which is to his left.</summary>
-    private static BodyPose Signing(in BodyPose pose, float t)
-    {
-        var self = new HandHold(new(0.16f, 0.03f, 0.27f), new(-0.8f, 0.1f, -0.6f), Vector3.Up);
-        var ahead = new HandHold(new(0.56f, 0.2f, 0.22f), new(1, 0.12f, 0.15f), Vector3.Up);
-        var way = Mathf.SmoothStep(1.05f, 1.45f, t);
-        var hand = new HandHold(self.Wrist.Lerp(ahead.Wrist, way), self.Fingers.Slerp(ahead.Fingers.Normalized(), way), Vector3.Up,
-            Mathf.SmoothStep(0.25f, 0.65f, t) - Mathf.SmoothStep(2.1f, 2.6f, t));
-        var low = Lowered(pose);
-        return hand.Share <= 0 ? low : low with { LeftHandFree = hand };
-    }
-
-    /// <summary>He watches the sign and nods twice.</summary>
-    private static BodyPose Nodding(in BodyPose pose, float t)
-    {
-        var nod = t is > 1.65f and < 2.45f ? Mathf.Sin((t - 1.65f) / 0.8f * Mathf.Tau - Mathf.Pi / 2) * 0.5f + 0.5f : 0;
-        var low = Lowered(pose);
-        return low with { Head = BodyPose.Turned(4 + 15 * nod) };
-    }
 }
