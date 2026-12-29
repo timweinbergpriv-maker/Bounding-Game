@@ -6,7 +6,7 @@ namespace Bounding.Sim;
 /// The authoritative match. It advances in fixed steps, changes only through commands and
 /// never touches graphics, so it runs equally in the game, in tests and on a server.
 /// </summary>
-public sealed class Simulation
+public sealed partial class Simulation
 {
     public const int TicksPerSecond = 20;
     public const float TickSeconds = 1f / TicksPerSecond;
@@ -178,6 +178,7 @@ public sealed class Simulation
             _recorder?.Note(Tick, pending.Player, pending.Command);
             Execute(pending.Player, pending.Command);
         }
+        foreach (var squad in _world.Squads) GoOn(squad);
         while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
@@ -314,21 +315,26 @@ public sealed class Simulation
         {
             case SetMissionCommand { IsValid: true } set:
                 if (!_world.Missions.Set(player, set, squads)) return;
+                foreach (var squad in squads) squad.Queue.Clear();
                 break;
             case JoinMissionCommand join when squads.Count > 0:
                 if (!_world.Missions.Join(player, join.Key, squads)) return;
+                foreach (var squad in squads) squad.Queue.Clear();
                 break;
             case RemoveMissionCommand remove:
                 if (!_world.Missions.Remove(player, remove.Key)) return;
                 break;
+            case QueueCommand { IsValid: true } queue when squads.Count > 0 || queue.Next is BuildCommand:
+                if (!PutOff(player, squads, queue.Next)) return;
+                break;
             case MoveCommand { Order.IsValid: true } move when squads.Count > 0:
                 StayAboard(squads);
-                foreach (var squad in squads) _world.Missions.Release(squad);
+                foreach (var squad in squads) TakeOver(squad);
                 Move(squads, move.Order);
                 break;
             case AttackCommand { Order.IsValid: true } attack when squads.Count > 0:
                 StayAboard(squads);
-                foreach (var squad in squads) _world.Missions.Release(squad);
+                foreach (var squad in squads) TakeOver(squad);
                 Attack(squads, attack.Order);
                 break;
             case ActCommand act when act.IsValid && squads.Count > 0:
@@ -338,17 +344,27 @@ public sealed class Simulation
                 {
                     foreach (var squad in squads) squad.Reasons.Refuse(squad.Reasons.WhyUnable(act.Deed)!);
                 }
-                foreach (var squad in able) Act(squad, act);
+                foreach (var squad in able)
+                {
+                    if (!OrderQueue.GoesAlong(act.Deed, squad)) squad.Queue.Clear();
+                    Act(squad, act);
+                }
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                Fortify(squads, build);
+                if (build.Joins) JoinWork(player, squads, build.From);
+                else Fortify(squads, build);
+                break;
+            case DropWorkCommand { IsValid: true } drop when _world.Works.PlanAt(player, drop.Place) is { } plan:
+                var builders = _world.Works.BuildersOf(plan).ToList();
+                _world.Works.GiveUp(plan);
+                if (builders.Count > 0) Stop(builders);
                 break;
             case ConductCommand { IsValid: true } conduct when squads.Count > 0:
                 foreach (var squad in squads) squad.Take(conduct);
                 break;
             case StopCommand when squads.Count > 0:
-                foreach (var squad in squads) _world.Missions.Release(squad);
+                foreach (var squad in squads) TakeOver(squad);
                 Stop(squads);
                 break;
             default:
@@ -373,13 +389,36 @@ public sealed class Simulation
         var along = WorkLayout.Along(path);
         var all = builders.Sum(squad => squad.Fit.Count());
         var before = 0;
+        WorkPlan? plan = null;
         foreach (var squad in builders.OrderBy(squad => isLine ? Vector2.Dot(squad.Centre, along) : 0).ToList())
         {
             var men = squad.Fit.Count();
-            _world.Missions.Release(squad);
+            TakeOver(squad);
             squad.LeaveSites();
-            squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men));
+            var made = squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men), plan);
+            if (isLine) plan = made;
             before += men;
+        }
+    }
+
+    private const string NothingToBuild = "Hier gibt es nichts mehr zu bauen";
+
+    /// <summary>More men for a work that is not finished. Whoever is at it already goes on.</summary>
+    private void JoinWork(int player, List<Squad> squads, Vector2 place)
+    {
+        var plan = _world.Works.PlanAt(player, place);
+        foreach (var squad in squads)
+        {
+            if ((plan is null ? NothingToBuild : squad.Reasons.WhyUnable(plan.Kind)) is { } reason)
+            {
+                // Together with others who can, whoever cannot simply stays out of it.
+                if (plan is null || !squads.Exists(other => other.Reasons.WhyUnable(plan.Kind) is null)) squad.Reasons.Refuse(reason);
+                continue;
+            }
+            TakeOver(squad);
+            if (squad.Tactics.IsAtWorkOn(plan!)) continue;
+            squad.LeaveSites();
+            squad.Tactics.Join(plan!, []);
         }
     }
 
@@ -388,7 +427,7 @@ public sealed class Simulation
 
     private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
 
-    private void Move(List<Squad> squads, Order order)
+    private void Move(List<Squad> squads, Order order, string answer = "Verstanden. Rücken vor.")
     {
         var target = Vector2.Clamp(order.Target, Vector2.Zero, new Vector2(Map.Width - 0.01f, Map.Depth - 0.01f));
         var places = squads.Select(squad => new SquadPlace(squad.Id, squad.Centre, squad.Fit.Count(), squad.Conduct.Formation)).ToList();
@@ -400,10 +439,11 @@ public sealed class Simulation
             _world.Operation?.Resume(squad, target);
             _world.Drones.TeamOf(squad)?.Forget();
         }
-        _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
+        _world.Acknowledge(squads[0], answer);
     }
 
-    private void Attack(List<Squad> squads, Order order)
+    /// <param name="beside">How far beside the enemy a squad goes that was told together with others, so that they do not all end up at one place.</param>
+    private void Attack(List<Squad> squads, Order order, Vector2 beside = default, string answer = "Verstanden. Rücken vor.")
     {
         const float metresBehind = 30;
         var enemy = Clamp(order.Target);
@@ -418,17 +458,17 @@ public sealed class Simulation
             var target = kind.Key.Type.Part() switch
             {
                 SquadPart.Support or SquadPart.Armour => Pursuit.FirePlace(_world, kind.First(), enemy),
-                SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind),
-                _ => enemy,
+                SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind) + beside,
+                _ => enemy + beside,
             };
             foreach (var place in Formations.Spread(order.Formation, places, target, facing))
             {
                 var squad = _world.Squads[place.Id];
                 squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
-                if (squad.Type.IsFighting()) squad.Tactics.Pursue(enemy);
+                if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy);
             }
         }
-        _world.Acknowledge(squads[0], "Verstanden. Rücken vor.");
+        _world.Acknowledge(squads[0], answer);
     }
 
     private void Stop(List<Squad> squads)

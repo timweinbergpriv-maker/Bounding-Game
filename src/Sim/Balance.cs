@@ -155,7 +155,11 @@ public sealed record MoraleValues(
 public sealed record ExperienceValues(float Nerves, float Courage, float Attention, float Dispersion,
     [field: IfMissing(0f)] float FightSeconds = 0);
 
-public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
+/// <summary>
+/// What a man's breath is worth: <paramref name="Run"/>, <paramref name="Walk"/>, <paramref name="Crawl"/> and <paramref name="Rest"/>
+/// are points a second. Below <paramref name="Tired"/> he is out of breath, and stays so until he is back at <paramref name="Fresh"/>.
+/// </summary>
+public sealed record StaminaValues(float Run, float Walk, float Crawl, float Rest, float Tired, float Fresh, float TiredDispersion);
 
 public sealed record WoundValues(
     Dictionary<BodyPart, Dictionary<Wound, float>> Chances, float[] SevereDeathSeconds, float[] CriticalDeathSeconds,

@@ -21,6 +21,7 @@ internal static class SnapshotCodec
     private const byte SameWrecks = 4;
     private const byte SameAir = 8;
     private const byte SameVehicles = 16;
+    private const byte SamePlanned = 32;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
     private const int ActivityBits = 3;
@@ -55,7 +56,8 @@ internal static class SnapshotCodec
         Way = 16,
         Plan = 32,
         Conduct = 64,
-        All = 127,
+        Next = 128,
+        All = 255,
     }
 
     /// <summary>Events must be those up to the tick of the snapshot, oldest first.</summary>
@@ -86,9 +88,10 @@ internal static class SnapshotCodec
         var isSameWorks = baseline is not null && snapshot.Works.AsSpan().SequenceEqual(baseline.Works);
         var isSameWrecks = baseline is not null && snapshot.Wrecks.AsSpan().SequenceEqual(baseline.Wrecks);
         var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
+        var isSamePlanned = baseline is not null && snapshot.Planned.AsSpan().SequenceEqual(baseline.Planned);
         var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
         writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
-            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0)));
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -111,6 +114,17 @@ internal static class SnapshotCodec
                 writer.Fixed16(work.Z);
                 writer.Byte(work.Kind);
                 writer.Byte(work.Progress);
+            }
+        }
+        if (!isSamePlanned)
+        {
+            writer.UInt(snapshot.Planned.Length);
+            foreach (var work in snapshot.Planned)
+            {
+                writer.Fixed16(work.X);
+                writer.Fixed16(work.Z);
+                writer.Byte(work.Kind);
+                writer.UInt(work.Plan);
             }
         }
         if (!isSameWrecks)
@@ -187,7 +201,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles | SamePlanned)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -203,6 +217,12 @@ internal static class SnapshotCodec
         {
             works = new WireWork[reader.UInt(MostWorks)];
             for (var i = 0; i < works.Length; i++) works[i] = new WireWork(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte());
+        }
+        var planned = baseline?.Planned ?? [];
+        if ((same & SamePlanned) == 0)
+        {
+            planned = new WirePlanned[reader.UInt(MostWorks)];
+            for (var i = 0; i < planned.Length; i++) planned[i] = new WirePlanned(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.UInt(HighestNumber));
         }
         var wrecks = baseline?.Wrecks ?? [];
         if ((same & SameWrecks) == 0)
@@ -251,7 +271,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)
@@ -447,11 +467,12 @@ internal static class SnapshotCodec
         if (now.Trouble != before.Trouble) parts |= SquadPart.Trouble;
         if (now.Drill != before.Drill) parts |= SquadPart.Drill;
         if (now.Conduct != before.Conduct) parts |= SquadPart.Conduct;
+        if (!now.Next.Equals(before.Next)) parts |= SquadPart.Next;
         // The way is by far the longest part and changes less often than the rest of the plan.
         if (!now.Plan.Way.Equals(before.Plan.Way)) parts |= SquadPart.Way;
         if (now.Plan != before.Plan with { Way = now.Plan.Way }) parts |= SquadPart.Plan;
         // What an enemy squad means to do is never sent, also when it first comes into view.
-        if (isNew && !now.Plan.Exists) parts &= ~(SquadPart.Way | SquadPart.Plan);
+        if (isNew && !now.Plan.Exists) parts &= ~(SquadPart.Way | SquadPart.Plan | SquadPart.Next);
 
         writer.UInt((uint)parts);
         if (parts.HasFlag(SquadPart.Identity))
@@ -469,6 +490,7 @@ internal static class SnapshotCodec
             foreach (var point in now.Plan.Way.Points) writer.Fixed16(point);
         }
         if (parts.HasFlag(SquadPart.Plan)) WritePlan(writer, now.Plan);
+        if (parts.HasFlag(SquadPart.Next)) WriteSteps(writer, now.Next.Values);
     }
 
     private static WireSquad ReadSquad(ref ByteReader reader, int id, in WireSquad before)
@@ -487,6 +509,7 @@ internal static class SnapshotCodec
             squad = squad with { Plan = squad.Plan with { Way = new WireRoute(points) } };
         }
         if (parts.HasFlag(SquadPart.Plan)) squad = squad with { Plan = ReadPlan(ref reader, squad.Plan.Way) };
+        if (parts.HasFlag(SquadPart.Next)) squad = squad with { Next = ReadSteps(ref reader) };
         return squad;
     }
 
@@ -527,6 +550,29 @@ internal static class SnapshotCodec
             tasks[i + 3] = reader.Fixed16();
         }
         return new WireMission(id, kind, new WireRoute(points), radius, facing, status, new WireTasks(tasks));
+    }
+
+    private static void WriteSteps(ByteWriter writer, ReadOnlySpan<int> values)
+    {
+        writer.UInt(values.Length / WireSteps.ValuesPerStep);
+        for (var i = 0; i < values.Length; i += WireSteps.ValuesPerStep)
+        {
+            writer.Byte((byte)values[i]);
+            writer.Byte((byte)values[i + 1]);
+            WritePlace(writer, values[i + 2] != 0, (ushort)values[i + 3], (ushort)values[i + 4]);
+        }
+    }
+
+    private static WireSteps ReadSteps(ref ByteReader reader)
+    {
+        var values = new int[WireSteps.ValuesPerStep * reader.UInt(WireSteps.MostSteps)];
+        for (var i = 0; i < values.Length; i += WireSteps.ValuesPerStep)
+        {
+            (values[i], values[i + 1]) = (reader.Byte(), reader.Byte());
+            if (!reader.Flag()) continue;
+            (values[i + 2], values[i + 3], values[i + 4]) = (1, reader.Fixed16(), reader.Fixed16());
+        }
+        return new WireSteps(values);
     }
 
     private static void WritePlan(ByteWriter writer, in WirePlan plan)

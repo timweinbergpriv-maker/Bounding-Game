@@ -40,7 +40,7 @@ internal static class Reporter
         var squads = world.Squads.Where(s => shown.Contains(s.Id))
             .Select(s => new SquadState(s.Id, s.Player, s.Type, s.Formation,
                 s.Player == player ? s.Tactics.Drill : Drill.March, s.Player == player ? Trouble(world, s) : null,
-                s.Player == player ? s.Tactics.Plan : null, s.Player == player ? s.Conduct : null)).ToArray();
+                s.Player == player ? s.Tactics.Plan : null, s.Player == player ? s.Conduct : null, s.Player == player ? s.Queue.Steps : null)).ToArray();
         var suspicions = suspected.Where(pair => !seen.Contains(pair.Key))
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
@@ -52,6 +52,7 @@ internal static class Reporter
             Air = world.Drones.Report(player, seesAll),
             Vehicles = world.Vehicles.Report(player, seen, seesAll),
             Sandbox = world.Sandbox?.Report(),
+            Planned = world.Works.PlannedBy(player, seesAll),
             Dumps = [.. world.Ammunition.Dumps.Where(dump => seesAll || dump.Player == player)],
         };
     }
@@ -80,6 +81,8 @@ internal static class Reporter
         return isFree && !soldier.IsDazed && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
     }
 
+    private const float OnTheWayMetres = 10;
+
     private static string? Trouble(World world, Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
@@ -98,6 +101,9 @@ internal static class Reporter
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
+        // Told to run and walking: the player shall see that it is breath they lack, not will.
+        if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)
+            return "Außer Atem, rennt gleich weiter";
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
     }
 

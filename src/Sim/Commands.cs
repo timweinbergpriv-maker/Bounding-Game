@@ -75,6 +75,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(RemoveMissionCommand), "dismiss")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
+[JsonDerivedType(typeof(DropWorkCommand), "dropWork")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
 [JsonDerivedType(typeof(FireSupportCommand), "fireSupport")]
 [JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
@@ -82,6 +83,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(PlayOnCommand), "playOn")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 [JsonDerivedType(typeof(WatchCommand), "watch")]
+[JsonDerivedType(typeof(QueueCommand), "queue")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -106,6 +108,36 @@ public sealed record ConductCommand(
         Formation ?? conduct.Formation, Approach ?? conduct.Approach, Freedom ?? conduct.Freedom, FireRule ?? conduct.FireRule);
 
     internal bool IsValid => Order.IsKnown(Formation) && Order.IsKnown(Approach) && Order.IsKnown(Freedom) && Order.IsKnown(FireRule);
+}
+
+/// <summary>
+/// An order for later: every squad takes it up on its own as soon as it is done with what it was told before. A squad
+/// that has nothing to do begins at once. Any order that comes without this ends what still waits.
+/// </summary>
+/// <param name="Next">The order itself. The squads it names itself do not count.</param>
+public sealed record QueueCommand(int[] SquadIds, Command Next) : Command(SquadIds)
+{
+    /// <summary>The same command for later, or the command itself if it takes effect at once in any case.</summary>
+    public static Command Of(Command command) => CanWait(command) ? new QueueCommand(command.SquadIds, command with { SquadIds = [] }) : command;
+
+    /// <summary>The order as it was before it was put off.</summary>
+    [JsonIgnore]
+    public Command Order => Next with { SquadIds = SquadIds };
+
+    /// <summary>What a command asks for, no matter whether now or later.</summary>
+    public static Command Plain(Command command) => command is QueueCommand queue ? queue.Order : command;
+
+    public static bool CanWait(Command command) => command is MoveCommand or AttackCommand or ActCommand or FortifyCommand or BuildCommand;
+
+    internal bool IsValid => Next switch
+    {
+        MoveCommand move => move.Order is { IsValid: true },
+        AttackCommand attack => attack.Order is { IsValid: true },
+        ActCommand act => act.IsValid,
+        FortifyCommand build => build.IsValid,
+        BuildCommand => true,
+        _ => false,
+    };
 }
 
 /// <summary>Something a squad does at once, whatever its freedom allows.</summary>
@@ -153,8 +185,9 @@ public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Com
 /// <param name="Facing">Which way the work looks. Left out, it looks to the enemy or away from where the squad comes.</param>
 /// <param name="Bends">Where the line bends between its two ends.</param>
 /// <param name="HasCoveredWay">Behind the middle of a trench goes a way under a roof. Only engineers build that.</param>
+/// <param name="Joins">The squads help with the unfinished work at From, whatever it is, instead of beginning a new one.</param>
 public sealed record FortifyCommand(
-    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false) : Command(SquadIds)
+    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false, [field: IfMissing(false)] bool Joins = false) : Command(SquadIds)
 {
     public const int MostBends = 14;
 
@@ -163,6 +196,12 @@ public sealed record FortifyCommand(
 
     internal bool IsValid => Enum.IsDefined(Kind) && (Bends?.Length ?? 0) <= MostBends && float.IsFinite(Facing ?? 0)
         && Array.TrueForAll(Path, place => float.IsFinite(place.X) && float.IsFinite(place.Y));
+}
+
+/// <summary>Gives up the unfinished work at a place. What stands so far stays.</summary>
+public sealed record DropWorkCommand(Vector2 Place) : Command([])
+{
+    internal bool IsValid => float.IsFinite(Place.X) && float.IsFinite(Place.Y);
 }
 
 /// <summary>

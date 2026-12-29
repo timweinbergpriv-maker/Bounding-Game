@@ -69,6 +69,9 @@ public class TutorialTests
                     Send(Tutorial.Alfa, new Order(new(60, 60), Formation: null));
                     break;
                 case "fast": Send(Tutorial.Bravo, new Order(mark!.Value, Approach: Approach.Fast)); break;
+                case "queue" when turn == 1:
+                    foreach (var place in Run.Marks.Select(m => m.Place)) Session.Send(QueueCommand.Of(new MoveCommand([Stage[Tutorial.Alfa].Id], new Order(place))));
+                    break;
                 case "stop": Session.Send(new StopCommand([Stage[Tutorial.Bravo].Id])); break;
                 case "open":
                     Select(Tutorial.Alfa);

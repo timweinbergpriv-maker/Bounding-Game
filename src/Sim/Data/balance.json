@@ -128,7 +128,7 @@
     "Seasoned": { "nerves": 0.88, "courage": 1.1, "attention": 1.15, "dispersion": 0.98, "fightSeconds": 480 },
     "Veteran": { "nerves": 0.78, "courage": 1.2, "attention": 1.3, "dispersion": 0.95 }
   },
-  "stamina": { "run": -5, "crawl": -1, "rest": 3, "tired": 30, "tiredDispersion": 1.5 },
+  "stamina": { "run": -0.8, "walk": 0.5, "crawl": -1, "rest": 3, "tired": 30, "fresh": 60, "tiredDispersion": 1.5 },
   "wounds": {
     "chances": {
       "Head": { "Light": 0.1, "Severe": 0.1, "Critical": 0.3, "Dead": 0.5 },

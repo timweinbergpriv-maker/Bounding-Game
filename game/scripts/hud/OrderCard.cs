@@ -58,6 +58,7 @@ public partial class OrderCard : PanelContainer
 
     /// <summary>Only for its name on the button. The key itself is fixed.</summary>
     private static readonly Shortcut MoveKey = new("", "Hierhin vorrücken", "", Key.Enter);
+    private static readonly Shortcut NoKey = new("", "", "", Key.None);
 
     private readonly VBoxContainer _rows = new();
     private readonly Label _title = MenuStyle.Text("", 17, MenuStyle.Light);
@@ -98,6 +99,9 @@ public partial class OrderCard : PanelContainer
 
     /// <summary>What a squad is called on the radio.</summary>
     public Func<int, string> CallSignOf { get; set; } = _ => "";
+
+    /// <summary>The place of the planned piece that is meant by a point on the ground, or null where nothing is planned.</summary>
+    public Func<System.Numerics.Vector2, OrderTarget?> SiteAt { get; set; } = _ => null;
 
     /// <summary>Metres from the selected squads to a place.</summary>
     public Func<int[], System.Numerics.Vector2, float> DistanceTo { get; set; } = (_, _) => 0;
@@ -211,6 +215,18 @@ public partial class OrderCard : PanelContainer
             .Pressing(Move).Explain("Der Trupp geht zu dieser Stelle, so wie es auf seiner Tafel unter „Verhalten“ eingestellt ist. Eingabetaste geht auch."));
         AddGrid("Angreifen", [.. Deeds.Where(entry => IsPossible(entry.Deed)).Select(entry => Entry(entry.Shortcut, () => Send(entry.Deed)))]);
         if (_fliers.Length > 0) AddGrid("Drohnen", [.. Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed)))]);
+        if (_target is { } at && SiteAt(at) is { } site)
+        {
+            AddGrid("Baustelle",
+            [
+                new KeyButton(NoKey, ["Mitbauen"]) { Air = 5, IsFramed = true }
+                    .Pressing(() => Send(new FortifyCommand(_squads, default, site.Place, site.Place, Joins: true)))
+                    .Explain("Die ausgewählten Trupps helfen hier mit. Ein Rechtsklick auf die Baustelle geht auch."),
+                new KeyButton(NoKey, ["Plan aufgeben"]) { Air = 5, IsFramed = true }
+                    .Pressing(() => Send(new DropWorkCommand(site.Place)))
+                    .Explain("Hier wird nicht weitergebaut, und die Markierung verschwindet. Was schon steht, bleibt."),
+            ]);
+        }
         // Where these go is drawn afterwards.
         AddGrid(_engineers.Length > 0 ? "Stellung bauen" : "Eingraben", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
             .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),

@@ -76,8 +76,8 @@ public readonly record struct SoldierState(
 /// </summary>
 public sealed record SquadPlan(Vector2[] Way, Deed? Deed, Vector2? Aim, Vector2? Goal, float Facing, Approach Approach);
 
-/// <summary>The plan and the conduct are null for enemies.</summary>
-public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan, Conduct? Conduct = null);
+/// <summary>The plan and the conduct are null for enemies. Next is what the squad does after that, one after the other, or null for nothing.</summary>
+public readonly record struct SquadState(int Id, int Player, SquadType Type, Formation Formation, Drill Drill, string? Trouble, SquadPlan? Plan, Conduct? Conduct = null, QueuedStep[]? Next = null);
 
 /// <summary>What one squad is to do for a mission, and where.</summary>
 public readonly record struct MissionTask(int SquadId, MissionRole Role, Vector2 Place);
@@ -117,4 +117,7 @@ public sealed record Snapshot(
 
     /// <summary>Crates of ammunition a script has put down for the player. Only in matches on this computer: they are not sent over the net.</summary>
     public AmmunitionDump[] Dumps { get; init; } = [];
+
+    /// <summary>What the own side has marked out to be built and has not finished, whether somebody works on it or not.</summary>
+    public PlannedWork[] Planned { get; init; } = [];
 }

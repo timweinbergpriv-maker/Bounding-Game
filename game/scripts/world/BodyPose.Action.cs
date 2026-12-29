@@ -124,14 +124,25 @@ public readonly partial record struct BodyPose
     /// One moment of getting up from lying on his face, from 0 to 1: he pushes himself up with the left hand, the weapon in the right
     /// one, and gets his legs under him. Backwards it is how he lies down.
     /// </summary>
-    public static BodyPose Rising(float share, bool onlyToHisKnees)
+    public static BodyPose Rising(float share, bool onlyToHisKnees) => Rising(share, onlyToHisKnees, ProneAim.HipsAt);
+
+    /// <summary>The same from another place, where his hips are.</summary>
+    public static BodyPose Rising(float share, bool onlyToHisKnees, Vector3 from)
     {
         const float start = 0.12f;
         var move = Moves.RiseFromFace.At(Mathf.Lerp(start, onlyToHisKnees ? 0.45f : 1, share));
         // It walks ahead a little. He begins where he lies and ends where he stands.
-        var ahead = move.HipsAt.Z - Mathf.Lerp(ProneAim.HipsAt.Z, 0, Mathf.SmoothStep(0, 0.8f, share));
+        var way = (from.Lerp(Vector3.Zero, Mathf.SmoothStep(0, 0.8f, share)) - move.HipsAt) with { Y = 0 };
         // He keeps his eyes ahead.
-        return (move with { Head = (Turned(-28) * move.Head).Normalized() }).Shifted(Vector3.Forward * ahead).InRightHand(Turned(-8, 34, 20));
+        return (move with { Head = (Turned(-28) * move.Head).Normalized() }).Shifted(way).InRightHand(Turned(-8, 34, 20));
+    }
+
+    /// <summary>One moment of getting up from lying on his back: he sits up, gets a foot under him and rises.</summary>
+    public static BodyPose RisingFromBack(float share, bool onlyToHisKnees, Vector3 from)
+    {
+        var move = Moves.RiseFromBack.At(Mathf.Lerp(0.5f, onlyToHisKnees ? 0.62f : 0.76f, share));
+        var way = (from.Lerp(Vector3.Zero, Mathf.SmoothStep(0.2f, 1, share)) - move.HipsAt) with { Y = 0 };
+        return move.Shifted(way).InRightHand(Turned(-8, 34, 20));
     }
 
     /// <summary>How a hit throws the upper body of a standing man, at a share of the time that it takes.</summary>

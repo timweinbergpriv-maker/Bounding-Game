@@ -37,6 +37,9 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private bool _isTurnedAround;
     private Vector2 _mouse;
 
+    /// <summary>Chosen with Shift, the work comes after what the squads have been told before. While drawing, Shift means a bend.</summary>
+    private bool _isLater;
+
     public bool IsActive => _wish is not null;
 
     /// <summary>True as soon as the player has begun something else that waits for a click.</summary>
@@ -63,7 +66,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         Cancel();
         Began();
-        (_wish, _mouse) = (wish, GetViewport().GetMousePosition());
+        (_wish, _mouse, _isLater) = (wish, GetViewport().GetMousePosition(), Planning.IsQueueing);
     }
 
     public void Cancel()
@@ -140,17 +143,18 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         if (_wish is not { } wish || _draft is not { } draft) return;
         var squads = Builders(wish);
+        var isLater = _isLater || Planning.IsQueueing;
         if (draft.Outpost is { } outpost)
         {
             // In front of an outpost the engineers find the best side themselves.
-            planning.Send(new ActCommand(squads, Deed.Entrench, draft.Path[0]));
+            planning.Send(new ActCommand(squads, Deed.Entrench, draft.Path[0]), isLater);
         }
         else
         {
             // Here nothing can be built, and the hint says so: the player may try another place.
             if (draft.Open.Count + draft.Roofs.Count == 0) return;
             planning.Send(new FortifyCommand(squads, wish.Kind, draft.Path[0], draft.Path[^1], draft.Facing,
-                draft.Path.Length > 2 ? draft.Path[1..^1] : null, wish.IsPosition));
+                draft.Path.Length > 2 ? draft.Path[1..^1] : null, wish.IsPosition), isLater);
         }
         Cancel();
     }
@@ -272,6 +276,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private string HintFor(WorkWish wish)
     {
         var name = Words.Of(wish.IsPosition ? Controls.Entrench.Label : OrderCard.NameOf(wish.Kind));
+        if (_isLater) name = Words.Of($"Danach: {name}");
         if (_draft?.Outpost is not null) return Words.Of($"{name}: Ein Klick baut sie vor dem Vorposten, Ziehen legt die Linie selbst fest. Rechtsklick bricht ab.");
         if (!CanBend(wish)) return Words.Of($"{name}: Ein Klick baut sie hier, Ziehen legt fest, wohin sie schaut. Rechtsklick bricht ab.");
         if (_corners.Count > 0) return Words.Of($"{name}: Ein Klick beendet die Linie, mit Umschalt setzt er noch eine Ecke. Rechtsklick bricht ab.");

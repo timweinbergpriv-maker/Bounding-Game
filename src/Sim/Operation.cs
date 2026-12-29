@@ -365,7 +365,7 @@ internal sealed class Operation
 
     public bool Execute(Simulation simulation, int player, Command command) => command switch
     {
-        BuildCommand build => Order(player, build),
+        BuildCommand build => Order(player, build) is not null,
         RecruitCommand recruit => Order(player, recruit),
         FireSupportCommand { IsValid: true } call => Artillery.Call(player, call),
         CeaseFireCommand => Artillery.CeaseFire(player),
@@ -645,13 +645,14 @@ internal sealed class Operation
         simulation.AddSquad(side.Player, SquadType.Engineer, home.Rally - Formations.Direction(facing) * 5, facing);
     }
 
-    private bool Order(int player, BuildCommand command)
+    /// <summary>Marks out a building and sends the engineers named to it. Null when it cannot stand there or costs too much.</summary>
+    public Structure? Order(int player, BuildCommand command)
     {
         var side = Sides[player];
-        if (!Enum.IsDefined(command.Kind) || !float.IsFinite(command.Position.X) || !float.IsFinite(command.Position.Y)) return false;
-        if (!CanBuild(player, command.Kind, command.Position, command.IsTurned)) return false;
+        if (!Enum.IsDefined(command.Kind) || !float.IsFinite(command.Position.X) || !float.IsFinite(command.Position.Y)) return null;
+        if (!CanBuild(player, command.Kind, command.Position, command.IsTurned)) return null;
         var values = Rules.Structures[command.Kind];
-        if (side.Supply < values.Cost) return false;
+        if (side.Supply < values.Cost) return null;
 
         side.Supply -= values.Cost;
         var (x, z, width, depth) = BuildRules.Footprint(command.Kind, command.Position, command.IsTurned);
@@ -666,12 +667,13 @@ internal sealed class Operation
         {
             if (id < 0 || id >= _world.Squads.Count || _world.Squads[id] is not { Type: SquadType.Engineer, Leader: not null } squad) continue;
             if (squad.Player != player) continue;
+            squad.Queue.Clear();
             // Whoever is at work finishes that first. The new site waits until somebody has time for it.
             if (IsAtWork(squad)) continue;
             if (squad.Tactics.HasWork) squad.TakeSite(-1);
             else SendToWork(squad, structure);
         }
-        return true;
+        return structure;
     }
 
     private bool Order(int player, RecruitCommand command)
@@ -690,7 +692,7 @@ internal sealed class Operation
     /// Engineers work standing in a line in front of the wall that is nearest to them. They keep
     /// to it: with more freedom they would look for cover too far away to work.
     /// </summary>
-    private void SendToWork(Squad squad, Structure structure)
+    public void SendToWork(Squad squad, Structure structure)
     {
         _world.Missions.Release(squad);
         var place = structure.Outside(squad.Centre, 2.5f);
@@ -700,7 +702,7 @@ internal sealed class Operation
     }
 
     /// <summary>True while a building the squad has taken on is not finished.</summary>
-    private bool IsAtWork(Squad squad) =>
+    public bool IsAtWork(Squad squad) =>
         squad.IsBuilding && Structures.Exists(structure => structure.Id == squad.Site && structure.Player == squad.Player && !structure.IsDone);
 
     /// <summary>True while somebody who can still work has taken the building on.</summary>
@@ -715,7 +717,8 @@ internal sealed class Operation
     {
         foreach (var squad in _world.Squads)
         {
-            if (!squad.IsBuilding || squad.Leader is null || squad.Tactics.HasWork || IsAtWork(squad)) continue;
+            // What the player has lined up comes first.
+            if (!squad.IsBuilding || !squad.Queue.IsEmpty || squad.Leader is null || squad.Tactics.HasWork || IsAtWork(squad)) continue;
             var open = Structures.Where(structure => structure.Player == squad.Player && structure is { IsDone: false, HasStood: false } && !HasBuilders(structure))
                 .OrderBy(structure => structure.Id).ToList();
             if (open.Count == 0) squad.LeaveSites();
@@ -735,6 +738,15 @@ internal sealed class Operation
         var site = Structures.Where(structure => !structure.IsDone && structure.Player == squad.Player && structure.DistanceTo(target) <= ResumeRange)
             .MinBy(structure => structure.DistanceTo(target));
         if (site is not null) SendToWork(squad, site);
+    }
+
+    /// <summary>True while a squad on foot that was sent to the flag of a place, or to the base of the enemy, has not taken it yet.</summary>
+    public bool IsTaking(Squad squad)
+    {
+        if (squad.Order is not { Target: var target } || !squad.HasDestination || squad.Vehicle is not null || Winner >= 0) return false;
+        if (Defence is not null && squad.Player == Defence.Attacker) return false;
+        return Sites.Exists(site => site.Owner != squad.Player && Vector2.Distance(site.Position, target) <= TargetOrders.FlagMetres)
+            || Structures.Exists(structure => structure.Kind == StructureKind.Base && structure.Player != squad.Player && structure.DistanceTo(target) <= 0);
     }
 
     private Structure Raise(int player, StructureKind kind, int x, int z, int width, int depth)

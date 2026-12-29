@@ -17,7 +17,7 @@ internal readonly record struct WireSoldier(
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Level, byte Gesture,
     byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs, byte Experience, bool IsDown);
 
-internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
+internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct, WireSteps Next);
 
 /// <summary>Exists is false for enemies. Deed is one more than its number, 0 stands for none.</summary>
 internal readonly record struct WirePlan(
@@ -38,6 +38,25 @@ internal readonly struct WireRoute(ushort[]? points) : IEquatable<WireRoute>
     {
         var hash = new HashCode();
         foreach (var point in Points) hash.Add(point);
+        return hash.ToHashCode();
+    }
+}
+
+/// <summary>The orders that wait: kind, detail, whether it has a place, and X and Y of that by turns.</summary>
+internal readonly struct WireSteps(int[]? values) : IEquatable<WireSteps>
+{
+    public const int MostSteps = 64;
+    public const int ValuesPerStep = 5;
+
+    public ReadOnlySpan<int> Values => values;
+
+    public bool Equals(WireSteps other) => Values.SequenceEqual(other.Values);
+    public override bool Equals(object? other) => other is WireSteps steps && Equals(steps);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var value in Values) hash.Add(value);
         return hash.ToHashCode();
     }
 }
@@ -70,6 +89,7 @@ internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radi
 
 /// <summary>A hole, a piece of trench, of sandbags or of an obstacle, by its cell. Kind holds the owner in its upper four bits. Progress runs from 0 to 255.</summary>
 internal readonly record struct WireWork(ushort X, ushort Z, byte Kind, byte Progress);
+internal readonly record struct WirePlanned(ushort X, ushort Z, byte Kind, int Plan);
 
 internal readonly record struct WireWreck(ushort X, ushort Z, byte Kind, byte Damage);
 
@@ -111,6 +131,7 @@ internal sealed record WireSnapshot(
 {
     public WireAir Air { get; init; } = WireAir.Empty;
     public WireVehicle[] Vehicles { get; init; } = [];
+    public WirePlanned[] Planned { get; init; } = [];
 }
 
 /// <summary>
@@ -179,7 +200,7 @@ internal static class WireForm
         {
             var squad = snapshot.Squads[i];
             squads[i] = new WireSquad(squad.Id, (byte)squad.Player, (byte)squad.Type, (byte)squad.Formation, (byte)squad.Drill,
-                texts.NumberOf(squad.Trouble), ToWire(squad.Plan), ToWire(squad.Conduct));
+                texts.NumberOf(squad.Trouble), ToWire(squad.Plan), ToWire(squad.Conduct), ToWire(squad.Next));
         }
         var suspicions = new WireSuspicion[snapshot.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -228,6 +249,7 @@ internal static class WireForm
         {
             Air = WireAir.ToWire(snapshot.Air),
             Vehicles = [.. snapshot.Vehicles.Select(WireVehicles.ToWire)],
+            Planned = [.. snapshot.Planned.Select(work => new WirePlanned((ushort)work.X, (ushort)work.Z, (byte)work.Kind, work.Plan))],
         };
     }
 
@@ -311,7 +333,7 @@ internal static class WireForm
         {
             var squad = wire.Squads[i];
             squads[i] = new SquadState(squad.Id, squad.Player, Known<SquadType>(squad.Type), Known<Formation>(squad.Formation),
-                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan), ToConduct(squad.Conduct));
+                Known<Drill>(squad.Drill), texts.TextOf(squad.Trouble), ToPlan(squad.Plan), ToConduct(squad.Conduct), ToSteps(squad.Next));
         }
         var suspicions = new Suspicion[wire.Suspicions.Length];
         for (var i = 0; i < suspicions.Length; i++)
@@ -358,6 +380,7 @@ internal static class WireForm
             Operation = wire.Operation?.ToState(),
             Air = wire.Air.ToState(),
             Vehicles = [.. wire.Vehicles.Select(WireVehicles.ToState)],
+            Planned = [.. wire.Planned.Select(work => new PlannedWork(work.X, work.Z, Known<WorkKind>(work.Kind), work.Plan))],
         };
     }
 
@@ -434,6 +457,21 @@ internal static class WireForm
         wire.HasAim ? new Vector2(wire.AimX, wire.AimY) / PlaceSteps : null,
         wire.HasGoal ? new Vector2(wire.GoalX, wire.GoalY) / PlaceSteps : null,
         (short)wire.Facing / AngleSteps, Known<Approach>(wire.Approach));
+
+    private static WireSteps ToWire(QueuedStep[]? steps) => steps is null ? default : new WireSteps(
+        [.. steps.Take(WireSteps.MostSteps).SelectMany(step => new int[] { (int)step.Kind, step.Detail, step.Place is null ? 0 : 1, Place(step.Place?.X ?? 0), Place(step.Place?.Y ?? 0) })]);
+
+    private static QueuedStep[]? ToSteps(WireSteps wire)
+    {
+        if (wire.Values.Length == 0) return null;
+        var steps = new QueuedStep[wire.Values.Length / WireSteps.ValuesPerStep];
+        for (var i = 0; i < steps.Length; i++)
+        {
+            var values = wire.Values.Slice(i * WireSteps.ValuesPerStep, WireSteps.ValuesPerStep);
+            steps[i] = new QueuedStep(Known<StepKind>((byte)values[0]), (byte)values[1], values[2] == 0 ? null : new Vector2(values[3], values[4]) / PlaceSteps);
+        }
+        return steps;
+    }
 
     private static WireRoute ToWire(Vector2[] route)
     {

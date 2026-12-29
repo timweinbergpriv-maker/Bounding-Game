@@ -96,7 +96,11 @@ public sealed class Condition
     /// <summary>True for a man who takes part in the fight: not out of action, not carried off, not a prisoner.</summary>
     public bool IsConscious => Wound < Wound.Critical && !IsEvacuated && !IsCaptive;
     public bool IsAlive => Wound < Wound.Dead;
-    public bool IsTired => Stamina < StaminaRules.Tired;
+    /// <summary>
+    /// True for a man out of breath. He stays so until he has got his wind back: otherwise he would
+    /// run three steps and walk three for the rest of his way.
+    /// </summary>
+    public bool IsTired { get; private set; }
     public float SecondsSinceFire => _secondsSinceFire;
 
     internal float Dispersion =>
@@ -206,8 +210,10 @@ public sealed class Condition
         var decay = _secondsSinceFire > SuppressionRules.FastDecayAfterSeconds ? SuppressionRules.FastDecay : SuppressionRules.Decay;
         Suppression = MathF.Max(0, Suppression - decay * seconds);
 
-        var effort = speed > 2.4f ? StaminaRules.Run : speed < 0.1f ? StaminaRules.Rest : isCrawling ? StaminaRules.Crawl : 0;
+        var effort = speed > 2.4f ? StaminaRules.Run : speed < 0.1f ? StaminaRules.Rest : isCrawling ? StaminaRules.Crawl : StaminaRules.Walk;
         Stamina = Math.Clamp(Stamina + effort * seconds, 0, 100);
+        if (Stamina < StaminaRules.Tired) IsTired = true;
+        else if (Stamina >= StaminaRules.Fresh) IsTired = false;
 
         _secondsPinned = Pressure >= Pressure.Pinned && !squadFiresBack ? _secondsPinned + seconds : 0;
         // Being alone wears a man down while the bullets fly. Once it is quiet he gathers himself
