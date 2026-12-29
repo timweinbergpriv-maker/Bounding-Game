@@ -99,10 +99,12 @@ internal sealed class Hulls(World world)
 
     /// <summary>
     /// Moves and turns the vehicle as far as there is room. Where it would strike something it is
-    /// pushed off along the wall, and when that does not help either it does only one of both.
+    /// pushed off along the wall, and when that does not help either it does only one of both. Returns the vehicle
+    /// it drove against, if any.
     /// </summary>
-    public void Move(Vehicle vehicle, Vector2 step, float turn)
+    public Vehicle? Move(Vehicle vehicle, Vector2 step, float turn)
     {
+        Vehicle? touched = null;
         // Something was built right around it, or it was set down there: it may drive out, but not further in.
         if (!Fits(vehicle, vehicle.Position, vehicle.Facing)) Free(vehicle);
         var parts = Math.Max(1, (int)MathF.Ceiling((step.Length() + MathF.Abs(turn) * vehicle.Values.Length / 2) / StepMetres));
@@ -116,11 +118,13 @@ internal sealed class Hulls(World world)
                 Dodge(vehicle, step, turn);
                 i = parts;
             }
+            touched = struck ?? touched;
             if (struck is not null) Shove(struck, Formations.Direction(vehicle.Facing) * (Vector2.Dot(step, Formations.Direction(vehicle.Facing)) < 0 ? -1 : 1));
             // What is left of a lorry is light enough to be pushed out of the way.
             if (_struckLorry is { IsWreck: true } wreck) wreck.Position += Vector2.Normalize(wreck.Position - vehicle.Position + new Vector2(0.01f, 0)) * ShovedMetres;
         }
         if (step != Vector2.Zero || turn != 0) Flatten(vehicle);
+        return touched;
     }
 
     private bool Take(Vehicle vehicle, Vector2 step, float turn, ref Vehicle? struck)

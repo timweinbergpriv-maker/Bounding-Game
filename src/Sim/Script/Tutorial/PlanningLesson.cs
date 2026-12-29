@@ -24,7 +24,7 @@ internal static class PlanningLesson
             ],
         },
 
-        new Step("plans", "Halt {key:show_plans} gedrückt, dann siehst du die Pläne aller deiner Trupps. Der Knopf unten rechts macht dasselbe.",
+        new Step("plans", "Halt {key:show_plans} gedrückt, dann siehst du die Pläne aller deiner Trupps. Der Knopf über der kleinen Karte macht dasselbe.",
             new Goal("Pläne ansehen", stage => stage.View.ShowsPlans)) { PointsAt = ScreenPart.PlansButton },
 
         new Step("go_on", "Der Plan steht. Drück noch einmal {key:pause}, dann geht es los.",

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>All keys and mouse gestures. A click on a key waits for the new one.</summary>
+/// <summary>How the camera moves, all keys and the mouse gestures. A click on a key waits for the new one.</summary>
 /// <param name="say">Shows the player a sentence, such as which shortcut has lost its key.</param>
 public partial class KeyList(Action<string> say) : VBoxContainer
 {
@@ -24,12 +24,20 @@ public partial class KeyList(Action<string> say) : VBoxContainer
     ];
 
     private readonly Dictionary<Shortcut, ChoiceEntry> _keys = [];
+    private readonly List<Stepper> _steppers = [];
     private Shortcut? _waiting;
 
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 3);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        AddGroup("Kamera");
+        foreach (var setting in GameSettings.Camera)
+        {
+            var stepper = new Stepper(setting, choice => GameSettings.Change(GetWindow(), setting, choice));
+            _steppers.Add(stepper);
+            AddRow(setting.Label, stepper).Explain(setting.Help);
+        }
         foreach (var (name, shortcuts) in Controls.Groups)
         {
             AddGroup(name);
@@ -69,13 +77,14 @@ public partial class KeyList(Action<string> say) : VBoxContainer
         _waiting = null;
         say("");
         if (key != Key.Escape && Controls.Assign(shortcut, key) is { } loser)
-            say(Words.Of($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ hat jetzt keine Taste mehr."));
-        GameSettings.KeysChanged();
+            say(Words.Of($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ liegt jetzt auf {loser.KeyName}."));
+        GameSettings.Keep();
         ShowKeys();
     }
 
     public void ShowKeys()
     {
+        foreach (var stepper in _steppers) stepper.QueueRedraw();
         foreach (var (shortcut, entry) in _keys)
         {
             entry.Text = shortcut == _waiting ? "Neue Taste drücken …" : shortcut.KeyName;

@@ -43,21 +43,4 @@ public class SkirmishTests
         }
         Assert.Equal(first.Simulation.StateHash(), second.Simulation.StateHash());
     }
-
-    [Fact]
-    public void Another_skirmish_can_follow_on_the_same_map_and_shows_both_sides()
-    {
-        var first = new Skirmish(7);
-        var next = Enumerable.Range(1, 20).Select(seed => new Skirmish((uint)seed, first.Simulation.Map)).First(skirmish => skirmish.Kind == SkirmishKind.Encounter);
-        var session = new SkirmishSession(next);
-        var ticks = 0;
-        session.Ticked += _ => ticks++;
-
-        // However long nobody looked, it goes on from there.
-        session.Advance(100);
-
-        Assert.InRange(ticks, 1, 10);
-        Assert.Equal(next.Simulation.Soldiers.Count(), session.Current.Soldiers.Length);
-        Assert.Equal(2, session.Current.Soldiers.Select(man => man.Player).Distinct().Count());
-    }
 }

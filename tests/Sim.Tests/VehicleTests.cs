@@ -36,9 +36,9 @@ public class VehicleTests
     }
 
     [Theory]
-    [InlineData("gen6-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
-    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-2")]
-    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-4")]
+    [InlineData("gen7-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-2")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-4")]
     public void Between_trees_and_houses_vehicles_get_wherever_they_are_sent(string code)
     {
         var map = MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -57,6 +57,49 @@ public class VehicleTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.2f)]
+    [InlineData(MathF.PI / 2)]
+    public void One_that_stands_in_the_way_is_not_pushed_along(float facing)
+    {
+        var simulation = new Simulation(new GameMap(160, 80), 1);
+        var standing = simulation.AddSquad(0, SquadType.Carrier, new(60, 40), facing);
+        var driving = simulation.AddSquad(0, SquadType.Tank, new(20, 40), 0);
+        var place = standing.Vehicle!.Position;
+        Run(simulation, 1);
+        Go(simulation, driving, new(130, 40));
+        var farthest = 0f;
+        for (var i = 0; i < 60; i++)
+        {
+            Run(simulation, 1);
+            farthest = MathF.Max(farthest, Vector2.Distance(standing.Vehicle.Position, place));
+        }
+        Assert.True(Vector2.Distance(driving.Vehicle!.Position, new(130, 40)) < 3, driving.Vehicle.Position.ToString());
+        Assert.True(farthest < 13, $"{farthest} m");
+        Assert.True(Vector2.Distance(standing.Vehicle.Position, place) < 3, standing.Vehicle.Position.ToString());
+    }
+
+    [Fact]
+    public void Pushed_off_its_place_it_drives_back_but_not_once_it_was_told_to_halt_elsewhere()
+    {
+        var simulation = new Simulation(new GameMap(160, 80), 1);
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(60, 40), 0);
+        Run(simulation, 1);
+        var place = squad.Vehicle!.Position;
+        squad.Vehicle.Position += new Vector2(3, 8);
+        Run(simulation, 20);
+        Assert.True(Vector2.Distance(squad.Vehicle.Position, place) < 3, squad.Vehicle.Position.ToString());
+
+        Go(simulation, squad, new(120, 40));
+        Run(simulation, 4);
+        simulation.Submit(0, new StopCommand([squad.Id]));
+        Run(simulation, 3);
+        place = squad.Vehicle.Position;
+        Run(simulation, 15);
+        Assert.True(Vector2.Distance(squad.Vehicle.Position, place) < 0.5f);
+    }
+
     /// <summary>How deep the hull reaches into a rectangle, measured along its axes and those of the hull.</summary>
     private static float DepthIn(Vehicle vehicle, Vector2 middle, Vector2 half, float facing)
     {
@@ -69,7 +112,7 @@ public class VehicleTests
     public void No_part_of_a_vehicle_gets_into_a_house_the_water_or_another_vehicle()
     {
         const float scrape = 0.25f;
-        var map = MapGenerator.Create(MapSettings.FromCode("gen6-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen7-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
         var simulation = new Simulation(map, 3);
         var random = new Random(3);
         Vector2 Somewhere() => simulation.World.Navigation.NearestDrivable(new(random.Next(5, map.Width - 5), random.Next(5, map.Depth - 5)));

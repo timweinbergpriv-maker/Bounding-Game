@@ -16,14 +16,18 @@ public abstract partial class MenuPage(string title, Action close) : Control
     protected const int Top = TopBar.Height + 36;
 
     private const int ActionHeight = 50;
-    private const float Haze = 0.88f;
+    private const float Haze = 0.94f;
 
     private readonly HBoxContainer _actions = new() { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
 
     /// <summary>For what the page has to say, such as that something has gone wrong. It stands beside the actions.</summary>
     protected Label Message { get; } = MenuStyle.Text("", 17, MenuStyle.Amber);
 
+    /// <summary>The bar of the page. A page that is a tab of the main menu has none, because that of the main menu stays above it.</summary>
     protected TopBar Bar { get; private set; } = null!;
+
+    /// <summary>The page is a tab of the main menu.</summary>
+    public bool IsTab { get; init; }
 
     /// <summary>What Escape and the way back do.</summary>
     protected Action Close => close;
@@ -34,8 +38,11 @@ public abstract partial class MenuPage(string title, Action close) : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new PageGround(GetParent() is MenuPage ? 1 : Haze, Window));
-        AddChild(Bar = new TopBar(title, close));
+        var ground = new PageGround(GetParent() is MenuPage ? 1 : Haze, Window, IsTab ? TopBar.Height : 0);
+        AddChild(ground);
+        // The clicks above it belong to the bar of the main menu.
+        if (IsTab) MouseFilter = MouseFilterEnum.Ignore;
+        else AddChild(Bar = new TopBar(title, close));
 
         AddChild(Message);
         Message.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -115,12 +122,12 @@ public abstract partial class MenuPage(string title, Action close) : Control
     protected static void ToTop(VBoxContainer column) => column.GetParent().GetParent<ScrollContainer>().ScrollVertical = 0;
 
     /// <summary>A sentence or two about the page, below the bar.</summary>
-    protected void AddIntro(string text)
+    protected void AddIntro(string text, float below = 0)
     {
         var label = Paragraph(text, 18, MenuStyle.FaintLight);
         AddChild(label);
         label.SetAnchorsPreset(LayoutPreset.TopWide);
-        (label.OffsetLeft, label.OffsetRight, label.OffsetTop) = (Left, -Right, TopBar.Height + 26);
+        (label.OffsetLeft, label.OffsetRight, label.OffsetTop) = (Left, -Right, TopBar.Height + 26 + below);
     }
 
     /// <summary>Opens a page above this one, which waits until it is closed.</summary>
@@ -150,13 +157,14 @@ public abstract partial class MenuPage(string title, Action close) : Control
     protected static ColorRect Rule() => MenuStyle.Rule();
 
     /// <summary>Darkens the picture behind the page, except where there is a window in it.</summary>
-    private sealed partial class PageGround(float strength, Control? window) : Control
+    private sealed partial class PageGround(float strength, Control? window, float top) : Control
     {
         private Rect2 _shown;
 
         public override void _Ready()
         {
             SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            OffsetTop = top;
             MouseFilter = MouseFilterEnum.Stop;
         }
 
@@ -176,12 +184,12 @@ public abstract partial class MenuPage(string title, Action close) : Control
                 DrawRect(new Rect2(Vector2.Zero, Size), color);
                 return;
             }
-            var (from, to) = (_shown.Position, _shown.End);
+            var (from, to) = (_shown.Position - new Vector2(0, top), _shown.End - new Vector2(0, top));
             DrawRect(new Rect2(0, 0, Size.X, from.Y), color);
             DrawRect(new Rect2(0, to.Y, Size.X, Size.Y - to.Y), color);
             DrawRect(new Rect2(0, from.Y, from.X, _shown.Size.Y), color);
             DrawRect(new Rect2(to.X, from.Y, Size.X - to.X, _shown.Size.Y), color);
-            DrawRect(_shown, MenuStyle.Line, filled: false, 1);
+            DrawRect(new Rect2(from, _shown.Size), MenuStyle.Line, filled: false, 1);
         }
     }
 }

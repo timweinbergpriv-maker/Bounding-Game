@@ -18,15 +18,15 @@ public partial class MissionCard : PanelContainer
 {
     private const float DistanceToHandle = 26;
 
-    private readonly Label _title = MenuStyle.Text("", 18, MenuStyle.Light);
-    private readonly Label _state = MenuStyle.Text("", 16, MenuStyle.FaintLight);
+    private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.Light);
+    private readonly Label _state = MenuStyle.Text("", 14, MenuStyle.FaintLight);
     private readonly HBoxContainer _deeds = new();
     private Action<MissionDeed>? _act;
 
     public MissionCard()
     {
         Visible = false;
-        AddThemeStyleboxOverride("panel", MenuStyle.Plate(new Color(MenuStyle.Night, 0.93f), MenuStyle.Line, 16, 12));
+        AddThemeStyleboxOverride("panel", MenuStyle.Plate(new Color(MenuStyle.Night, 0.93f), MenuStyle.Line, 14, 10));
         _title.LabelSettings.Font = MenuStyle.Bold;
         _deeds.AddThemeConstantOverride("separation", 6);
         var content = new VBoxContainer();
@@ -90,7 +90,7 @@ public partial class MissionCard : PanelContainer
 
     private void Add(string text, MissionDeed deed, string help)
     {
-        var entry = new ChoiceEntry(text, 16, () => Do(deed)).Explain(help);
+        var entry = new ChoiceEntry(text, 14, () => Do(deed)).Explain(help);
         // The arrow keys belong to the camera during a battle.
         entry.FocusMode = FocusModeEnum.None;
         _deeds.AddChild(entry);

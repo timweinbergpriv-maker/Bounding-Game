@@ -87,6 +87,9 @@ internal static class Reporter
         // The player has just asked for something that cannot be done: that is what he wants to know now.
         if (squad.Reasons.Refusal is { } refusal) return refusal;
         if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
+        // Ordered into a house and not in it: the player wants to know why before anything else.
+        if (squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is { } house && fit.Exists(man => man.Shuns(house)))
+            return "Weicht dem Panzer aus, geht danach zurück ins Haus";
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Total == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";

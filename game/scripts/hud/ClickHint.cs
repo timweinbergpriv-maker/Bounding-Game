@@ -5,8 +5,8 @@ namespace Bounding.Game;
 /// <summary>What a click does while a place is being chosen, and why it may not be this one. It stands above the plate of the squads.</summary>
 public partial class ClickHint : CanvasLayer
 {
-    private readonly Label _hint = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _problem = MenuStyle.Text("", 15, MenuStyle.Alarm);
+    private readonly Label _hint = MenuStyle.Text("", 14, MenuStyle.Light);
+    private readonly Label _problem = MenuStyle.Text("", 13, MenuStyle.Alarm);
 
     public ClickHint()
     {
@@ -20,7 +20,7 @@ public partial class ClickHint : CanvasLayer
             label.HorizontalAlignment = HorizontalAlignment.Center;
             lines.AddChild(label);
         }
-        var plate = new HudPlate(16, 8) { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var plate = new HudPlate(14, 7) { MouseFilter = Control.MouseFilterEnum.Ignore };
         plate.AddChild(lines);
         AddChild(plate);
         plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);

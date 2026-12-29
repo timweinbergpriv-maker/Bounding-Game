@@ -95,6 +95,17 @@ public static class OperationText
         _ => "Stadt",
     };
 
+    /// <summary>That many places of a kind.</summary>
+    public static string Count(SiteKind kind, int count) => (kind, count) switch
+    {
+        (SiteKind.Farm, 1) => "1 Hof",
+        (SiteKind.Farm, _) => Words.Of($"{count} Höfe"),
+        (SiteKind.Village, 1) => "1 Dorf",
+        (SiteKind.Village, _) => Words.Of($"{count} Dörfer"),
+        (_, 1) => "1 Stadt",
+        _ => Words.Of($"{count} Städte"),
+    };
+
     /// <summary>With the article that "zum" and "zur" bring along.</summary>
     private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : Words.Of($"zum {NameOf(kind)}");
 

@@ -101,6 +101,7 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderDuty();
         ConsiderFallingBack(threat);
         ConsiderCover(threat);
+        ConsiderLeavingHouse(threat);
         ConsiderSelfAid();
         ConsiderFire();
         ConsiderGrenade();
@@ -171,6 +172,8 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self is { OrderedPlace: null, Climbed: not null, Duty: null } && self.Action is not MoveAction)
             (self.OrderedPlace, self.OrderedStorey) = (self.Position, self.Storey);
         if (self.OrderedPlace is not { } place) return;
+        // Nobody goes to a window a tank has under its gun.
+        if (world.Map.HouseAt(place) is { } ordered && IsDeathTrap(ordered)) return;
         // Whoever is being bandaged holds still.
         if (self.Rescuer is not null) return;
         // Whoever has lost his nerve only follows when the squad falls back anyway.
@@ -184,7 +187,8 @@ internal sealed partial class Mind(World world, Soldier self)
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
         if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
-            && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
+            && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom]
+            && (ProtectionAt(self.Position, threat) >= 60 || world.Map.HouseAt(self.Position) is not null))
         {
             self.OrderedPlace = null;
             return;
@@ -258,21 +262,44 @@ internal sealed partial class Mind(World world, Soldier self)
         return choice;
     }
 
+    /// <summary>So long after the last bullets close by he still counts himself as shot at.</summary>
+    private const float ShotAtSeconds = 20;
+
+    /// <summary>After so many seconds without a bullet close by the fire has slackened: the moment for a longer run.</summary>
+    private const float LullSeconds = 2;
+
+    /// <summary>Cover this close is better than any house further off.</summary>
+    private const float CoverAtHandMetres = 4.5f;
+
     private void ConsiderCover(Contact? threat)
     {
         if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch) return;
         var danger = MathF.Max(Condition.Suppression / 60, threat.IsVisible ? 0.6f : threat.Uncertainty <= UncertainContactLimit ? 0.35f : 0);
+        // Bullets close by are danger enough, also from someone he has not made out. Whoever is out
+        // to fetch a man or carries one has other things on his mind, and in a house or a trench he
+        // is where he wants to be.
+        var wasShotAt = Condition.SecondsSinceFire < ShotAtSeconds && self.Duty is null && !world.IsSheltered(self.Position);
+        // Who has not made out the shooter takes what is close by: he does not leave his place for it.
+        var isBlind = wasShotAt && danger < 0.6f;
+        if (wasShotAt) danger = MathF.Max(danger, 0.6f);
         var factor = MathF.Min(1, danger) * (1 - ProtectionAt(self.Position, threat) / 100f);
         if (factor < 0.2f) return;
 
         _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
-        if (FindCover(threat) is not { } place) return;
+        var found = FindCover(threat, isBlind ? Rules.CoverRadiusUnderFire : float.MaxValue);
+        var facing = found is { } spot ? Formations.Facing(threat.Position - spot) : 0;
+        // With nothing to get behind within a few steps, a house close by is the better choice. The way
+        // there is long, so he waits for the fire to slacken.
+        var isLull = Condition.SecondsSinceFire >= LullSeconds;
+        if (wasShotAt && isLull && Condition.Pressure < Pressure.Pinned && (found is null || Vector2.Distance(found.Value, self.Position) > CoverAtHandMetres)
+            && FindHouse(threat) is { } room)
+            (found, facing) = (room.Place, room.Facing);
+        if (found is not { } place) return;
         var floor = Floor;
         Offer(ActionKind.TakeCover, factor, () =>
         {
             world.Places.Reserve(self, place, storey: floor);
-            return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
-                Formations.Facing(threat.Position - place), "Geht in Deckung");
+            return new MoveAction(world, ActionKind.TakeCover, Approach.Fast, facing, "Geht in Deckung");
         });
     }
 
@@ -285,9 +312,9 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private bool CanStandAt(Building? house, int x, int z) => Floor > 0 && house is not null ? Places.CanStandUpstairs(house, x, z) : world.Places.CanStandAt(x, z);
 
-    private Vector2? FindCover(Contact threat)
+    private Vector2? FindCover(Contact threat, float reach = float.MaxValue)
     {
-        var radius = Rules.CoverRadius[Freedom];
+        var radius = MathF.Min(Rules.CoverRadius[Freedom], reach);
         if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
         if (Condition.Pressure >= Pressure.Pinned) radius = MathF.Min(radius, 4);
 
@@ -296,10 +323,10 @@ internal sealed partial class Mind(World world, Soldier self)
         // Upstairs he looks for it upstairs, and from the stairs he comes down first.
         var floor = Floor;
         var candidates = new List<(float Distance, int Cell)>();
-        int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
-        for (var z = cz - reach; z <= cz + reach; z++)
+        int cx = (int)self.Position.X, cz = (int)self.Position.Y, cells = (int)radius;
+        for (var z = cz - cells; z <= cz + cells; z++)
         {
-            for (var x = cx - reach; x <= cx + reach; x++)
+            for (var x = cx - cells; x <= cx + cells; x++)
             {
                 // Nobody runs round a house to its door, or out of it, just to get behind something.
                 if (!world.Map.Contains(x, z) || world.Map.HouseAt(x, z) != house || !CanStandAt(house, x, z)) continue;
