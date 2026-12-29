@@ -510,7 +510,7 @@ public partial class SoldierView : Node3D
         _vault = Mathf.MoveToward(_vault, OnWall is not null ? 1 : 0, seconds * 9);
         FeelKick(seconds);
         _aim = Mathf.Lerp(_aim, _sinceShot < ReadySeconds ? _aimsAt : 0, 1 - Mathf.Exp(-9 * seconds));
-        _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? _thrown is { } flight ? FlightSeconds(flight.Rise) + SettleSeconds : _wasUpright && _fellStanding ? FallSeconds : 0.95f       : _rises && _lain is not null ? RiseSeconds : _rises || _sinks ? RiseSeconds : posture >= Posture.Prone ? 0.7f : 0.45f));
+        _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? _thrown is { } flight ? FlightSeconds(flight.Rise) + SettleSeconds : _wasUpright && _fellStanding ? FallSeconds : 0.95f : _rises || _sinks ? RiseSeconds : posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture < Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
