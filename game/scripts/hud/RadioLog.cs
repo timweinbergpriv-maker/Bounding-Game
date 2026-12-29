@@ -8,7 +8,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// The radio to read along: who said what, the latest at the bottom. It goes on when the radio
-/// is muted. The head sets how loud it is. What stands here when much comes in is up to <see cref="RadioDigest"/>.
+/// is muted, which is up to the settings. What stands here when much comes in is up to <see cref="RadioDigest"/>.
 /// </summary>
 public partial class RadioLog : HudPlate
 {
@@ -23,8 +23,6 @@ public partial class RadioLog : HudPlate
     private readonly Dictionary<RadioEntry, RadioLine> _lines = [];
     private readonly VBoxContainer _list = new();
     private int _said;
-    private readonly DashRow _volume;
-    private readonly IconButton _mute;
 
     /// <summary>What the people of a mission say. They need not be on the map.</summary>
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
@@ -45,13 +43,9 @@ public partial class RadioLog : HudPlate
         var heading = MenuStyle.Caption("Funk", 12);
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(heading);
-        _volume = new DashRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
-        head.AddChild(_volume);
-        _mute = new IconButton(Glyph.Sound, ToggleMute, height: 20) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
-        head.AddChild(_mute);
         head.AddChild(new FoldButton(Fold.Radio, isLow: true, () =>
         {
-            _list.Visible = _volume.Visible = !Fold.Radio.IsShut;
+            _list.Visible = !Fold.Radio.IsShut;
             rows.CustomMinimumSize = new Vector2(Fold.Radio.IsShut ? MiniMap.Side - 20 : Width - 20, 0);
         }));
         rows.AddChild(head);
@@ -61,18 +55,9 @@ public partial class RadioLog : HudPlate
         rows.AddChild(_list);
     }
 
-    public override void _Ready()
-    {
-        ShowSettings();
-        GameSettings.Changed += ShowSettings;
-        _session.Ticked += Listen;
-    }
+    public override void _Ready() => _session.Ticked += Listen;
 
-    public override void _ExitTree()
-    {
-        GameSettings.Changed -= ShowSettings;
-        _session.Ticked -= Listen;
-    }
+    public override void _ExitTree() => _session.Ticked -= Listen;
 
     private void Listen(Snapshot snapshot)
     {
@@ -110,22 +95,5 @@ public partial class RadioLog : HudPlate
             line.Update();
             line.Modulate = new Color(1, 1, 1, time - entry.Time > SecondsUntilFaint ? FaintShare : 1);
         }
-    }
-
-    private void ChangeVolume(int volume)
-    {
-        // Whoever turns the volume up wants to hear something.
-        if (volume > 0) GameSettings.RadioSound.Choice = 0;
-        GameSettings.Change(GetWindow(), GameSettings.RadioVolume, volume);
-    }
-
-    private void ToggleMute() => GameSettings.Change(GetWindow(), GameSettings.RadioSound, 1 - GameSettings.RadioSound.Choice);
-
-    private void ShowSettings()
-    {
-        var isMuted = GameSettings.RadioSound.Pick(false, true);
-        _mute.Glyph = isMuted ? Glyph.Muted : Glyph.Sound;
-        _volume.Modulate = new Color(1, 1, 1, isMuted ? 0.4f : 1);
-        _volume.QueueRedraw();
     }
 }

@@ -83,20 +83,19 @@ public static class GameSettings
 
     public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke", "Macht alles zusammen leiser oder lauter.");
     public static readonly Setting BattleVolume = Volume("battle_volume", "Gefecht", "Schüsse, Einschläge und Rufe der Soldaten.");
-    public static readonly Setting RadioVolume = Volume("radio_volume", "Funk", "Meldungen, die dir die Truppführer über Funk schicken. Stumm schaltest du den Funk im Gefecht, an der Tafel unten links.");
+    public static readonly Setting RadioVolume = Volume("radio_volume", "Funk", "Meldungen, die dir die Truppführer über Funk schicken.");
     public static readonly Setting GuideVolume = Volume("guide_volume", "Sprecher", "Die Stimme, die dir die Texte im Tutorial vorliest. Bei 0 % ist sie aus.");
     public static readonly Setting AmbienceVolume = Volume("ambience_volume", "Umgebung", "Wind, Vögel und andere Geräusche der Landschaft.");
     public static readonly Setting InterfaceVolume = Volume("interface_volume", "Menüs", "Geräusche beim Klicken in den Menüs.");
 
-    /// <summary>Switched beside the messages in the battle, not on the page of the settings.</summary>
-    public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem.");
+    public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem, im Gefecht unten links.");
 
     public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground];
     public static readonly IReadOnlyList<Setting> Camera = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule, OrderFormation];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
-    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
-    public static readonly IReadOnlyList<Setting> Radio = [RadioSound];
+    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
+    public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioVolume];
 
     // Whoever has never chosen begins with the easy opponent and few men. A stored choice always stays as it is.
     public static readonly Setting Opponent = new("opponent", "Können", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",

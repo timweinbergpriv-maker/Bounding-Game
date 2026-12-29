@@ -37,14 +37,14 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (Left + RowsWidth + 50, -Right, -Bottom - HelpHeight, -Bottom);
         _wide = AddColumn(0, 1);
 
-        AddTab("Spiel", "Sprache, Schrift, Speichern und womit neue Trupps anfangen.", [],
+        AddTab("Spiel", "Sprache, Schrift, Speichern und womit neue Trupps anfangen.",
             ("Allgemein", [GameSettings.Language, GameSettings.TextSize]),
             ("Speichern und Pause", [GameSettings.AutoSave, GameSettings.PauseInBackground]),
             ("Womit neue Trupps anfangen", GameSettings.Orders));
-        AddTab("Bild", "Anzeige und Bildqualität.", [],
+        AddTab("Bild", "Anzeige und Bildqualität.",
             ("Anzeige", [GameSettings.Display, GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),
             ("Qualität", [GameSettings.Resolution, GameSettings.Smoothing, GameSettings.Shadows]));
-        AddTab("Ton", "Alle Lautstärken.", GameSettings.Radio, ("Lautstärke", GameSettings.Sound));
+        AddTab("Ton", "Alle Lautstärken und der Funk.", ("Lautstärke", GameSettings.Sound), ("Funk", GameSettings.Radio));
         Bar.AddTab("Steuerung", "Kamera und alle Tasten.", ShowControls);
         Bar.AddTab("Über", isInMatch ? "Lizenzen und Fassung des Spiels." : "Lizenzen, Fassung des Spiels und Fehler melden.", ShowAbout);
         Bar.AddRight(MenuStyle.Text("Änderungen gelten sofort", 15, MenuStyle.FaintLight));
@@ -52,13 +52,12 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         Bar.Open(0);
     }
 
-    /// <param name="others">What the page resets as well, although it is set elsewhere.</param>
-    private void AddTab(string name, string help, IReadOnlyList<Setting> others, params (string Name, IReadOnlyList<Setting> Settings)[] groups) => Bar.AddTab(name, help, () =>
+    private void AddTab(string name, string help, params (string Name, IReadOnlyList<Setting> Settings)[] groups) => Bar.AddTab(name, help, () =>
     {
         ShowPage(isWide: false);
         _reset = () =>
         {
-            GameSettings.Reset(GetWindow(), groups.SelectMany(group => group.Settings).Concat(others));
+            GameSettings.Reset(GetWindow(), groups.SelectMany(group => group.Settings));
             Refresh();
         };
         foreach (var (group, members) in groups)
@@ -109,7 +108,7 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
 
     private void AddRow(string group, Setting setting)
     {
-        Control content = GameSettings.Sound.Contains(setting) ? new DashRow(setting, Change) : new Stepper(setting, Change);
+        Control content = GameSettings.Sound.Append(GameSettings.RadioVolume).Contains(setting) ? new DashRow(setting, Change) : new Stepper(setting, Change);
         _refresh.Add(content.QueueRedraw);
         _rows.Add(group, setting.Label, content, () => _help.Show(setting));
 

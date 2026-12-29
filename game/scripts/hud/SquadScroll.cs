@@ -10,9 +10,9 @@ namespace Bounding.Game;
 /// </summary>
 public partial class SquadScroll : ScrollContainer
 {
-    private const float LineHeight = 30;
-    private const float LowestLine = 20;
-    private const float Gap = 2;
+    private const float LineHeight = 22;
+    private const float LowestLine = 17;
+    private const float Gap = 1;
     private const int BarSpace = 12;
 
     private readonly VBoxContainer _content = new() { MouseFilter = MouseFilterEnum.Ignore };
@@ -33,13 +33,13 @@ public partial class SquadScroll : ScrollContainer
     /// <param name="room">Pixels from the top of the list down to what stands below it.</param>
     public void Arrange(IReadOnlyCollection<SquadEntry> listed, float room, bool isShut)
     {
-        var width = isShut ? SquadEntry.ShutWidth : listed.Select(entry => entry.WantedWidth).DefaultIfEmpty().Max();
         var height = Mathf.Clamp(Mathf.Floor(room / Mathf.Max(1, listed.Count)) - Gap, LowestLine, LineHeight);
-        foreach (var entry in listed) entry.Align(width, height);
+        foreach (var entry in listed) entry.Arrange(height, isShut);
         var isLong = listed.Count * (height + Gap) > room;
         // Only a list that scrolls keeps the wheel from the camera.
         MouseFilter = isLong ? MouseFilterEnum.Pass : MouseFilterEnum.Ignore;
         VerticalScrollMode = isLong ? ScrollMode.Auto : ScrollMode.Disabled;
+        var width = listed.Select(entry => entry.CustomMinimumSize.X).DefaultIfEmpty().Max();
         CustomMinimumSize = new Vector2(width + (isLong ? BarSpace : 0), Mathf.Min(room, listed.Count * (height + Gap)));
     }
 }

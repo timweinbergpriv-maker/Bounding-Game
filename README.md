@@ -186,7 +186,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | O, Eingabetaste und P im Mehrspieler | Ausgewählte Trupps an den Mitspieler übergeben; eine Nachricht schreiben; dem Mitspieler die Stelle unter der Maus zeigen |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
-| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
+| Funk unten links | Meldungen mitlesen. Wie laut der Funk ist und ob er stumm bleibt, stellst du in den Einstellungen unter „Ton“ ein. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht

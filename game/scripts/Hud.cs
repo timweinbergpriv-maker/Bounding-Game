@@ -22,7 +22,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     private readonly SquadScroll _squadList = new();
     private readonly HudStack _squadPart = new(2);
-    private readonly Label _squadCaption = MenuStyle.Caption("Deine Trupps", 12);
+    private readonly Label _squadCaption = MenuStyle.Caption("Deine Trupps", 11);
     private readonly List<Rect2> _areas = [];
     private readonly List<Control> _top = [];
     private readonly Dictionary<int, SquadEntry> _squads = [];
@@ -95,8 +95,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _squadCaption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         _squadCaption.ClipText = true;
         squadHead.AddChild(_squadCaption);
-        squadHead.AddChild(new FoldButton(Fold.Squads, isLow: false, Refresh));
-        var squadPlate = new HudPlate(9, 1);
+        squadHead.AddChild(new FoldButton(Fold.Squads, isLow: false, () =>
+        {
+            // The rest of the display is not there yet when the button first applies itself.
+            if (_plate is not null) Refresh();
+        }));
+        var squadPlate = new HudPlate(7, 0);
         squadPlate.AddChild(squadHead);
         _squadPart.AddChild(squadPlate);
         _squadPart.AddChild(_squadList);
