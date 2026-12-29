@@ -37,6 +37,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
+        if (!hosts) AddChoice(GameSettings.Opponent);
         AddChoice(GameSettings.MapKind);
         ShowLandscape();
 
@@ -85,7 +86,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(1);
+        _rows.KeepFirst(hosts ? 1 : 2);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
@@ -188,7 +189,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : Control
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = GameMode.Operation, Scenario = null, Platoon = null, Loaded = null,
+            Map = Code, Mode = GameMode.Operation, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Scenario = null, Platoon = null, Loaded = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
