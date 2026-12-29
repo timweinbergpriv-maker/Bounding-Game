@@ -19,6 +19,7 @@ public partial class VoiceTests
         "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
         "Unterstand bauen!", "In den Unterstand!", "Raus, an die Plätze!", "Gegner kommt! Raus, an die Plätze!",
         "Vorposten steht.", "Vorposten ist repariert.",
+        "Einschlag gesehen.", "Wir korrigieren.", "Einschlag liegt gut.", "Wirkungsfeuer.", "Artillerie!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

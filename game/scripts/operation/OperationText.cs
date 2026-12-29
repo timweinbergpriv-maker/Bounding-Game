@@ -26,6 +26,35 @@ public static class OperationText
         _ => "Aus dem Sanitätszelt kommen Sanitäter. Hier werden Bewusstlose behandelt, und hier stehen Tragen, mit denen zwei Mann einen Verwundeten schnell herbringen.",
     };
 
+    public static string NameOf(FireKind kind) => kind == FireKind.Smoke ? "Rauchgranaten" : "Sprenggranaten";
+
+    public static string HelpOf(FireKind kind)
+    {
+        var rules = Balance.Default.Artillery;
+        var shells = rules.Calls[kind].Shells;
+        return kind == FireKind.Smoke
+            ? Words.Of($"{shells} Rauchgranaten nehmen dem Gegner die Sicht, zum Beispiel vor einem Angriff über freies Feld. Bis zum ersten Einschlag dauert es etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden.")
+            : Words.Of($"Erst kommen ein bis zwei Granaten zum Einschießen, dann {shells} auf einmal. Bis zum ersten Einschlag dauert es etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden. Genau trifft die Artillerie nur, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. Deine eigenen Leute müssen mindestens {rules.OwnMenClearance:0} Meter weg sein.");
+    }
+
+    /// <summary>How far a call for fire has come.</summary>
+    public static string Of(FireMissionState call)
+    {
+        var seconds = (int)MathF.Ceiling(call.Seconds);
+        return call.IsHeld ? "wartet, eigene Leute am Ziel"
+            : call.Phase == FirePhase.ForEffect ? call.Left > 0 ? Words.Of($"feuert, noch {call.Left} Granaten") : "letzte Granaten in der Luft"
+            : call.Phase == FirePhase.Ranging ? Words.Of("schießt sich ein")
+            : Words.Of($"erster Einschlag in {seconds} s");
+    }
+
+    public static string Explain(FireProblem problem) => problem switch
+    {
+        FireProblem.OutsideMap => "Das liegt außerhalb der Karte.",
+        FireProblem.NotReady => "Die Artillerie ist noch nicht wieder bereit.",
+        FireProblem.OwnMen => "Zu nah an deinen eigenen Leuten.",
+        _ => "",
+    };
+
     /// <summary>What a squad is good for, said where the player sends for it.</summary>
     public static string HelpOf(SquadType type) => type switch
     {
@@ -120,6 +149,10 @@ public static class OperationText
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
+            News.ArtilleryReady => "Die Artillerie ist bereit.",
+            News.ArtilleryBlind => "Niemand sieht, wo die Granaten einschlagen. Die Artillerie schießt nach Karte und trifft schlechter.",
+            News.ArtilleryHeld => "Die Artillerie wartet. Deine eigenen Leute sind zu nah am Ziel.",
+            News.ArtilleryStopped => "Die Artillerie hat das Feuer eingestellt.",
             News.WaveComes when operation.Defence is { } defence => Words.Of($"Welle {defence.Wave} greift an, vermutlich aus {Origin(defence, operation)}."),
             News.WaveBeaten when operation.Defence is { Phase: WavePhase.Lull } defence => Words.Of($"Welle {defence.Wave - 1} ist abgewehrt. Ein Lastwagen mit Nachschub ist unterwegs."),
             News.WaveBeaten => "Die letzte Welle ist abgewehrt.",
@@ -129,7 +162,7 @@ public static class OperationText
 
     /// <summary>Bad news stand out.</summary>
     public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked
-        or News.OutpostLost or News.OutpostEmpty or News.WaveComes;
+        or News.OutpostLost or News.OutpostEmpty or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {
