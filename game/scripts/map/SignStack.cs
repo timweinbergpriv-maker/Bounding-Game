@@ -29,6 +29,8 @@ public sealed class SignStack
     private readonly List<(Vector3 Place, Rect2 Area)> _enemies = [];
     private readonly List<Rect2> _taken = [];
 
+    private static readonly Dictionary<float, Vector2[]> Shifts = [];
+
     /// <summary>Where the overlay lies on the screen. Signs keep out of it.</summary>
     public Func<IReadOnlyList<Rect2>> Overlay { get; set; } = () => [];
 
@@ -110,16 +112,12 @@ public sealed class SignStack
     /// <summary>The smallest shift at which the sign covers no other. The last one stays as long as it is about as good, so that signs do not jump.</summary>
     private static Vector2 FreePlace(Rect2 area, List<Rect2> taken, Vector2? last)
     {
-        const int reach = 5;
-        var step = new Vector2(area.Size.Y, area.Size.Y / 2) + Vector2.One * Gap;
         var best = Vector2.Inf;
-        for (var y = -reach; y <= reach; y++)
+        foreach (var shift in ShiftsFor(area.Size.Y))
         {
-            for (var x = -reach; x <= reach; x++)
-            {
-                var shift = step * new Vector2(x, y);
-                if (shift.LengthSquared() < best.LengthSquared() && IsFree(shift)) best = shift;
-            }
+            if (!IsFree(shift)) continue;
+            best = shift;
+            break;
         }
         if (last is { } before && before.Length() < best.Length() + area.Size.Y && before != Vector2.Zero && best != Vector2.Zero && IsFree(before)) return before;
         return best.IsFinite() ? best : Vector2.Zero;
@@ -129,6 +127,18 @@ public sealed class SignStack
             var moved = new Rect2(area.Position + shift, area.Size).Grow(Gap / 2);
             return !taken.Exists(other => other.Intersects(moved));
         }
+    }
+
+    /// <summary>All shifts to try for signs of that height, the smallest first.</summary>
+    private static Vector2[] ShiftsFor(float height)
+    {
+        if (Shifts.TryGetValue(height, out var known)) return known;
+        // The height changes with the camera, and only a few are in use at a time.
+        if (Shifts.Count >= 8) Shifts.Clear();
+        const int reach = 5;
+        var step = new Vector2(height, height / 2) + Vector2.One * Gap;
+        var all = from y in Enumerable.Range(-reach, 2 * reach + 1) from x in Enumerable.Range(-reach, 2 * reach + 1) select step * new Vector2(x, y);
+        return Shifts[height] = [.. all.OrderBy(shift => shift.LengthSquared())];
     }
 
     /// <summary>The name and, below, trouble and what the squad is doing.</summary>
