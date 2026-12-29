@@ -20,12 +20,15 @@ internal sealed class Exposure
     private readonly int _rows;
     private readonly Dictionary<int, float[]> _views = [];
 
+    /// <summary>Views no longer in use. On a large map they are too big to leave to the garbage collection every time.</summary>
+    [NotSaved] private readonly Stack<float[]> _spare = [];
+
     public Exposure(GameMap map)
     {
         _map = map;
         _columns = (map.Width + Block - 1) / Block;
         _rows = (map.Depth + Block - 1) / Block;
-        map.Changed += (_, _) => _views.Clear();
+        map.Changed += (_, _) => Forget();
     }
 
     /// <summary>0 for hidden from all of the given spots up to 1 for in plain view.</summary>
@@ -41,8 +44,8 @@ internal sealed class Exposure
         var from = BlockOf(enemy);
         if (!_views.TryGetValue(from, out var view))
         {
-            if (_views.Count >= MostViews) _views.Clear();
-            view = _views[from] = new float[_columns * _rows];
+            if (_views.Count >= MostViews) Forget();
+            view = _views[from] = _spare.TryPop(out var spare) ? spare : new float[_columns * _rows];
             Array.Fill(view, -1);
         }
         var block = BlockOf(place);
@@ -51,6 +54,12 @@ internal sealed class Exposure
         return view[block] = Vector2.Distance(target, origin) > Range ? 0 : Trace.Visibility(_map,
             new Vector3(origin.X, _map.HeightAt(origin) + EnemyEyes, origin.Y),
             new Vector3(target.X, _map.HeightAt(target) + OwnHeight, target.Y));
+    }
+
+    private void Forget()
+    {
+        foreach (var view in _views.Values) _spare.Push(view);
+        _views.Clear();
     }
 
     private int BlockOf(Vector2 p) =>

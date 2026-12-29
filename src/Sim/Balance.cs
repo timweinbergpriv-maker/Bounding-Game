@@ -230,6 +230,15 @@ public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, floa
 /// Explosions wear the buildings down. A base keeps BaseLeft of itself whatever hits it, and a hit that
 /// would level it burns BaseBurns of the supply in store.
 /// </summary>
+/// <summary>
+/// A forward base. It has to stand within RoadRange of a road and Spacing away from the main base
+/// and from the other ones of its side, of which there may be Most. Lorries bring it up to Stock
+/// in loads of Load, as long as the side keeps Reserve at home. Whoever stands within Range of it
+/// is supplied from its stock. An enemy alone within FallRange for FallSeconds takes it.
+/// </summary>
+public sealed record OutpostValues(
+    float RoadRange, float Spacing, int Most, float Stock, float Load, float Reserve, float Range, float FallRange, float FallSeconds);
+
 public sealed record OperationValues(
     float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
     float BuildRadius, float WorkRange, int FullCrew, int QueueLength,
@@ -238,6 +247,7 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
+    OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>

@@ -108,6 +108,8 @@ internal sealed class MoveAction(
         var navigation = world.Navigation;
         var walkable = new List<Vector2>(rest.Count);
         var from = position;
+        // The way to the next point is asked for more than once below, and may be long.
+        (Vector2 From, Vector2 To, List<Vector2>? Way) last = default;
         for (var i = 0; i < rest.Count; i++)
         {
             var point = rest[i];
@@ -120,11 +122,12 @@ internal sealed class MoveAction(
             if (i < rest.Count - 1)
             {
                 // A point in a corner, which he would have to walk into and out of again, is left out.
-                var into = navigation.WayLength(soldier.Squad.Player, from, point);
+                last = (from, point, navigation.FindNow(soldier.Squad.Player, from, point));
+                var into = last.Way is { } way ? Length(from, way) : (float?)null;
                 var outOf = navigation.WayLength(soldier.Squad.Player, point, rest[i + 1]);
                 if (into is null || outOf is null || navigation.WayLength(soldier.Squad.Player, from, rest[i + 1]) < into + outOf - DeadEndMetres) continue;
             }
-            walkable.AddRange(navigation.FindNow(soldier.Squad.Player, from, point) ?? [point]);
+            walkable.AddRange((last.From == from && last.To == point ? last.Way : navigation.FindNow(soldier.Squad.Player, from, point)) ?? [point]);
             from = point;
         }
         return walkable;

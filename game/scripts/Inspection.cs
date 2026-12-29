@@ -164,7 +164,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             && map.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray() is [var x, var z, var zoom])
             views.OpenMap(new Vector2(x, z), zoom);
         foreach (var key in wishes.GetValueOrDefault("--press", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Enum.Parse<Key>(key), Keycode = Enum.Parse<Key>(key), Pressed = true });
         Plan(wishes.GetValueOrDefault("--do", ""));
         // What places buildings joins the scene after this node.
         if (wishes.TryGetValue("--place", out var placed)) Callable.From(() =>
@@ -466,8 +466,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (toBuild.TryPeek(out var kind) && operation.Supply >= rules.Structures[kind].Cost
             && operation.Structures.All(structure => structure.Player != session.Player || structure.Built >= 1))
         {
+            // An outpost stands at a road, far from the base.
+            var step = kind == StructureKind.Outpost ? 5 : 2;
             var places = from x in Enumerable.Range(-15, 31) from z in Enumerable.Range(-15, 31)
-                         let place = OperationText.Middle(home) + new SimVector(x * 2, z * 2)
+                         let place = OperationText.Middle(home) + new SimVector(x * step, z * step)
                          where BuildRules.Check(session.Map, session.Current, session.Player, kind, place, false) == BuildProblem.None
                          orderby SimVector.Distance(place, OperationText.Middle(home))
                          select place;
@@ -569,6 +571,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private SimVector? WaitFor(string kind)
     {
         if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
+        if (kind == "outpost" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Outpost).ToArray() is [var outpost, ..]) return OperationText.Middle(outpost);
         Func<SoldierState, bool>? isMeant = kind switch
         {
             "enemy" => soldier => soldier.Player != session.Player && soldier.Wound < Wound.Critical,

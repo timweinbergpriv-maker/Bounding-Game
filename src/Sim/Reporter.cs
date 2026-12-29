@@ -17,7 +17,7 @@ internal static class Reporter
         foreach (var soldier in world.Soldiers)
         {
             if (soldier.Squad.Player != player || !soldier.Condition.IsConscious) continue;
-            foreach (var contact in soldier.Knowledge.Contacts)
+            foreach (var contact in soldier.Knowledge.All)
             {
                 if (contact.IsVisible) seen.Add(contact.EnemyId);
                 else if (contact.Uncertainty <= VaguestSuspicion
@@ -70,11 +70,15 @@ internal static class Reporter
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
         if (fit.Count == 0) return "Alle ausgefallen";
+        // The player has just asked for something that cannot be done: that is what he wants to know now.
+        if (squad.Reasons.Refusal is { } refusal) return refusal;
         if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
         if (squad.Tactics.Report is { } report) return report;
+        if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
+        if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
     }

@@ -33,6 +33,13 @@ internal static class ContactLesson
             Marks = _ => [new Mark(GunPlace, 5, "Stellung für Charlie")],
         },
 
+        new Step("reach", "Halt {key:show_reach} gedrückt und zeig mit der Maus auf den Hof. Die helle Linie umrandet, was Charlie von hier aus treffen kann. "
+            + "An der Maus steht, wie weit es ist und ob das Schussfeld frei ist.",
+            new Goal("Charlie auswählen und das Schussfeld ansehen", stage => stage.View.ShowsReach && stage.View.Selected.Contains(stage[Charlie].Id)))
+        {
+            PointsAt = ScreenPart.ReachButton,
+        },
+
         new Step("suppress", "Wer beschossen wird, nimmt den Kopf runter und trifft kaum noch. Dafür ist „Niederhalten“ da: "
             + "Charlie schießt auf die Stelle, auch wenn dort gerade niemand zu sehen ist.",
             new Goal("Charlie den Gegner niederhalten lassen", stage => stage.HasOrdered(Charlie, Deed.Suppress)))

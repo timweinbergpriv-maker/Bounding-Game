@@ -159,8 +159,7 @@ internal sealed class Combat(World world)
             var isBehindWalls = world.Map.TerrainAt(other.Position) == Terrain.Floor && world.Map.TerrainAt(new Vector2(to.X, to.Z)) != Terrain.Floor;
             if (isBehindWalls) amount *= rules.BehindWalls;
             else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
-            var comrades = other.Squad.Members.Where(m => m != other && m.Condition.IsConscious);
-            if (!comrades.Any(m => Vector2.Distance(m.Position, other.Position) < ComradeRange)) amount *= rules.Alone;
+            if (!HasComradeNearby(other)) amount *= rules.Alone;
             var leader = other.Squad.Leader;
             if (leader is not null && leader != other && Vector2.Distance(leader.Position, other.Position) < LeaderRange) amount *= rules.NearLeader;
 
@@ -170,6 +169,13 @@ internal sealed class Combat(World world)
             other.Squad.NoteIncoming();
             if (wasCalm && other.Stance == Stance.Standing) other.Startle();
         }
+    }
+
+    private static bool HasComradeNearby(Soldier soldier)
+    {
+        foreach (var other in soldier.Squad.Members)
+            if (other != soldier && other.Condition.IsConscious && Vector2.Distance(other.Position, soldier.Position) < ComradeRange) return true;
+        return false;
     }
 
     /// <summary>Takes a man out as a bullet would. For battles that are set up instead of fought.</summary>
