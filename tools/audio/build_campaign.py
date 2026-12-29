@@ -21,7 +21,7 @@ from build_sounds import RATE, SOURCES as HERE, TARGET, fade, gain, level, mono
 from build_voices import split
 
 MISSIONS = Path(__file__).parents[2] / "src/Sim/Campaign/Missions"
-FACE_TO_FACE = -19
+FACE_TO_FACE = -13.5
 READABLE_LENGTH = 48
 
 
@@ -78,9 +78,10 @@ def main():
             print(f"Aufnahme fehlt: {original.relative_to(HERE)}")
             continue
         pieces = split(read(original))
-        if len(pieces) != len(lines):
+        if len(pieces) < len(lines):
             raise SystemExit(f"{original}: {len(pieces)} Sätze gefunden, {len(lines)} erwartet")
-        for line, piece in zip(lines, pieces):
+        # The speaker tries the first ones several times before she reads the list in one go. That comes last.
+        for line, piece in zip(lines, pieces[-len(lines):]):
             save(line, piece)
     print(f"{len(list((TARGET / 'campaign').rglob('*.ogg')))} Aufnahmen in {TARGET / 'campaign'}")
 
