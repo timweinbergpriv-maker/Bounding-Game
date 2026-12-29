@@ -197,7 +197,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             var site = snapshot.Works.Where(work => work.Progress < 1)
                 .OrderBy(work => SimVector.DistanceSquared(place, new SimVector(work.X + 0.5f, work.Z + 0.5f))).FirstOrDefault();
-            var isStacking = site.Kind is WorkKind.Sandbags or WorkKind.Wire or WorkKind.TankTrap;
+            var isStacking = site.Kind is WorkKind.Sandbags or WorkKind.Wire or WorkKind.TankTrap or WorkKind.DroneNet;
             Send(_men, isStacking ? Sounds.Sandbag : Sounds.Dig, session.Map.ToWorld(place));
             next = _time + (isStacking ? 3.2f : 2.1f) + GD.Randf() * 1.1f;
         }
