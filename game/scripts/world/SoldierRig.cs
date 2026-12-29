@@ -129,6 +129,7 @@ public partial class SoldierRig : Node3D
         Turn(_leftArm.Root, _spine[^1], chest.Basis);
         Turn(_rightArm.Root, _spine[^1], chest.Basis);
         var weapon = new Transform3D(new Basis(pose.Weapon), chest * pose.WeaponAt);
+        if (pose.WeaponLies > 0) weapon = weapon.InterpolateWith(pose.WeaponGround, pose.WeaponLies);
         _weapon.Transform = weapon;
         var tool = new Transform3D(new Basis(pose.ToolTurn), chest * pose.ToolAt);
         if (pose.ToolStands > 0) tool = tool.InterpolateWith(pose.ToolGround, pose.ToolStands);

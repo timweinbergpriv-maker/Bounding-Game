@@ -32,6 +32,7 @@ public static class WorldMaterials
         var material = Load("plaster");
         material.SetShaderParameter("damage", 0.2f + damage * 0.5f);
         material.SetShaderParameter("seed", seed);
+        material.SetShaderParameter("photo", Photo("plaster"));
         return material;
     }
 
@@ -43,6 +44,16 @@ public static class WorldMaterials
     public static ShaderMaterial Water() => Load("water");
 
     public static ShaderMaterial Smoke() => Load("smoke");
+
+    public static ShaderMaterial Leaves(Texture2D twig)
+    {
+        var material = Load("leaves");
+        material.SetShaderParameter("twig", twig);
+        return material;
+    }
+
+    /// <summary>One point for two metres of the map. Where it is white, the crowns of the trees let the player look through.</summary>
+    public static void OpenAbove(Texture2D men) => RenderingServer.GlobalShaderParameterSet("men", men);
 
     /// <summary>One point per cell of the map. Where it is white, the ground and its grass are not drawn.</summary>
     public static void LeaveOut(Texture2D pits) => RenderingServer.GlobalShaderParameterSet("pits", pits);
@@ -66,6 +77,11 @@ public static class WorldMaterials
         var material = Load("ground");
         material.SetShaderParameter("cover", cover);
         material.SetShaderParameter("map_size", mapSize);
+        foreach (var name in new[] { "grass", "earth" })
+        {
+            material.SetShaderParameter($"{name}_photo", Photo(name));
+            material.SetShaderParameter($"{name}_bumps", Photo($"{name}_normal"));
+        }
         return material;
     }
 
@@ -78,6 +94,9 @@ public static class WorldMaterials
         material.SetShaderParameter("cloth", cloth);
         return material;
     }
+
+    /// <summary>A photograph of a surface. Where they come from is told in world/photos/QUELLEN.md.</summary>
+    private static Texture2D Photo(string name) => GD.Load<Texture2D>($"res://world/photos/{name}.jpg");
 
     private static ShaderMaterial Load(string name)
     {
