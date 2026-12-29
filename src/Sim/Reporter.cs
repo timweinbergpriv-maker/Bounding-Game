@@ -90,6 +90,7 @@ internal static class Reporter
         if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
         if (squad.Tactics.Report is { } report) return report;
+        if (squad.Tactics.HasWorkWaiting) return "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (squad.IsUnderFire(5)) return "Unter Beschuss";

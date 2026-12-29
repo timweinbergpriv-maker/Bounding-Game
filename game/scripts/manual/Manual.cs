@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -76,6 +76,10 @@ public static class Manual
         [
             .. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page),
             Command(Deed.Entrench, Controls.Entrench, WorkKind.Trench, WorkKind.Dugout, StructureKind.Outpost, SquadType.Engineer),
+            new(Topic.WorkUnderFire, "Bauen unter Beschuss",
+                "Ein Bauauftrag geht nicht verloren. Taucht ein Gegner auf oder wird der Trupp beschossen, legt er die Spaten weg und wehrt sich. Beim Trupp steht dann, dass der Stellungsbau unterbrochen ist.",
+                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle.",
+                "Erst ein neuer Befehl von dir beendet die Arbeit.") { Links = [Topic.Cover, Topic.Suppression] },
         ]),
         new("Hindernisse", "Was den Gegner aufhält.",
         [

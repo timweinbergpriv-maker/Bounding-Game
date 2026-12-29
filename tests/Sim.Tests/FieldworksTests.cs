@@ -118,20 +118,77 @@ public class FieldworksTests
     }
 
     [Fact]
-    public void Under_fire_nobody_goes_on_digging()
+    public void Under_fire_half_of_the_squad_covers_and_the_others_work_on()
     {
-        var simulation = new Simulation(new GameMap(160, 60), 4);
+        var done = 0;
+        var covered = 0;
+        var kept = 0;
+        for (uint seed = 1; seed <= 10; seed++)
+        {
+            var simulation = new Simulation(new GameMap(200, 60), seed);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+            simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+            Run(simulation, 15);
+            Assert.Contains(squad.Members, man => man.Action is DigAction);
+
+            // A few riflemen far off: enough to be shot at, not enough to be driven off.
+            var enemy = simulation.AddSquad(1, SquadType.Medic, new(170, 30), MathF.PI);
+            var (digging, firing) = (0, 0);
+            Run(simulation, 60, () =>
+            {
+                if (!squad.IsUnderFire(5)) return;
+                if (squad.Members.Any(man => man.Action is DigAction)) digging++;
+                if (squad.Members.Any(man => squad.Tactics.CoversWork(man) && man.Action is FireAction)) firing++;
+            });
+            if (digging > 0 && firing > 0) covered++;
+            // The order is still there for the player to see, whatever the fire did to the squad.
+            if (squad.Tactics.Drill == Drill.Build || Dug(simulation.Map).Count >= 13) kept++;
+
+            foreach (var man in enemy.Members) simulation.World.Combat.Strike(man, Wound.Dead);
+            Run(simulation, 240, () => { });
+            if (Dug(simulation.Map).Count >= 13 && squad.Tactics.Drill != Drill.Build) done++;
+        }
+        Assert.True(covered >= 7, $"Dug and covered at the same time in only {covered} of 10.");
+        Assert.True(kept >= 9, $"The order was still standing in only {kept} of 10.");
+        Assert.True(done >= 8, $"The trench was finished in only {done} of 10.");
+    }
+
+    [Fact]
+    public void Driven_from_its_work_the_squad_goes_back_to_it_when_the_fight_is_over()
+    {
+        var done = 0;
+        for (uint seed = 1; seed <= 10; seed++)
+        {
+            var simulation = new Simulation(new GameMap(200, 60), seed);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+            simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+            Run(simulation, 10);
+
+            // A machine gun at close range: nobody works under that.
+            var gun = simulation.AddSquad(1, SquadType.MachineGun, new(100, 30), MathF.PI);
+            Run(simulation, 30);
+            foreach (var man in gun.Members) simulation.World.Combat.Strike(man, Wound.Dead);
+            Run(simulation, 300);
+            var left = squad.Members.Count(man => man.Condition is { IsConscious: true, Wound: < Wound.Severe });
+            // Finished, or still at it with the few who are left.
+            if (left == 0 || (Dug(simulation.Map).Count >= 13 && squad.Tactics.Drill != Drill.Build)
+                || (left <= 3 && squad.Tactics.Drill == Drill.Build && squad.Members.Any(man => man.Action is DigAction))) done++;
+        }
+        Assert.True(done >= 8, $"The trench was finished in only {done} of 10.");
+    }
+
+    [Fact]
+    public void A_new_order_ends_the_work_for_good()
+    {
+        var simulation = new Simulation(new GameMap(200, 60), 4);
         var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
         simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
-        Run(simulation, 15);
-        Assert.Contains(squad.Members, man => man.Action is DigAction);
-
-        simulation.AddSquad(1, SquadType.MachineGun, new(110, 30), MathF.PI);
-        var digging = 0;
-        Run(simulation, 20);
-        Run(simulation, 20, () => digging += squad.Members.Count(man => man.Action is DigAction));
-        Assert.Equal(0, digging);
+        Run(simulation, 10);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(70, 30), null, null, null, null, null)));
+        Run(simulation, 90);
         Assert.NotEqual(Drill.Build, squad.Tactics.Drill);
+        Assert.DoesNotContain(Dug(simulation.Map), cell => cell.X is 40 or 41);
+        Assert.All(squad.Members, man => Assert.True(man.Position.X > 60, $"Stayed behind at {man.Position}"));
     }
 
     [Fact]
