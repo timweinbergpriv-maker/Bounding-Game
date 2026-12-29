@@ -295,7 +295,7 @@ vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten
 „Verteidigung“ im Hauptmenü ist die zweite Spielart gegen den Computer: eine Stellung halten, während er in Wellen angreift.
 Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelten die Regeln der Operation.
 
-- Stellung: Hauptstützpunkt und Baracke stehen in einem Ort nahe der Kartenmitte, dazu zwei Trupps Schützen und je ein Trupp MG,
+- Stellung: Hauptstützpunkt und Baracke stehen in einem Ort mit Abstand zum Kartenrand, dazu zwei Trupps Schützen und je ein Trupp MG,
   Pioniere und Sanitäter. Der Nachschub kommt über eine Straße. Orte in der Nähe einzunehmen lohnt sich weiterhin.
 - Wellen: Die erste kommt nach drei Minuten, die nächsten jeweils 90 Sekunden nach der letzten. Rechts oben läuft die Zeit.
   „Welle rufen“ (J) lässt sie sofort kommen. Ein Pfeil auf der Karte und im Gelände zeigt, von wo sie erwartet wird. Ab der vierten

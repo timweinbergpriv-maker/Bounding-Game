@@ -110,7 +110,7 @@ public partial class MapSheet(bool isDefence = false) : Control
             if (position is { } held)
             {
                 DrawArc(held * scale, 16, 0, Mathf.Tau, 40, MenuStyle.Ink, 3, true);
-                Name(Words.Of("Deine Stellung"), held + new Vector2(0, -26 / scale));
+                Name(Words.Of("Deine Stellung"), held + new Vector2(0, -32 / scale));
                 return;
             }
             Name(Words.Of("Du"), At(0));
