@@ -162,14 +162,19 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderOrder(Contact? threat)
     {
+        // Nobody stays on the stairs, where he blocks the way: without anywhere to go he takes a place at their nearer end.
+        if (self is { OrderedPlace: null, Climbed: not null, Duty: null } && self.Action is not MoveAction)
+            (self.OrderedPlace, self.OrderedStorey) = (self.Position, self.Storey);
         if (self.OrderedPlace is not { } place) return;
         // Whoever is being bandaged holds still.
         if (self.Rescuer is not null) return;
         // Whoever has lost his nerve only follows when the squad falls back anyway.
-        if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway) return;
+        if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway && self.Climbed is null) return;
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
         var isReturning = self.IsAway;
-        if ((isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self)) is not { } advance) return;
+        var permitted = isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self);
+        if (permitted is null && self.Climbed is not null) permitted = new Advance("Macht die Treppe frei");
+        if (permitted is not { } advance) return;
         var approach = isReturning ? Approach.Careful : advance.Pace ?? Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
