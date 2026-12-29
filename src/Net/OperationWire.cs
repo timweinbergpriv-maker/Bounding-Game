@@ -112,7 +112,7 @@ internal sealed record WireDefence(ushort Wave, ushort Waves, byte Phase, ushort
 internal sealed record WireOperation(
     ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
     byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending, WireResult? Result, WireDefence? Defence,
-    WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers, WireArtillery Artillery)
+    WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers, WireArtillery Artillery, VictoryRules Victory)
 {
     public const int MostSites = 256;
     public const int LongestQueue = 64;
@@ -137,7 +137,7 @@ internal sealed record WireOperation(
         && Defence == other.Defence
         && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
         && Roads.AsSpan().SequenceEqual(other.Roads) && Trucks.AsSpan().SequenceEqual(other.Trucks)
-        && Stretchers.AsSpan().SequenceEqual(other.Stretchers) && Artillery == other.Artillery;
+        && Stretchers.AsSpan().SequenceEqual(other.Stretchers) && Artillery == other.Artillery && Victory == other.Victory;
 
     public override int GetHashCode() => HashCode.Combine(Supply, Men, Sites.Length, Structures.Length, Roads.Length);
 
@@ -181,7 +181,7 @@ internal sealed record WireOperation(
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
             Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)((byte)state.Force << ForceShift | (byte)state.Ending),
             state.Result is { } result ? new WireResult(result.Tick, result.Sides) : null, ToWire(state.Defence), sites, structures, state.Roads, trucks, stretchers,
-            WireArtillery.ToWire(state.Artillery));
+            WireArtillery.ToWire(state.Artillery), state.Victory);
     }
 
     private static WireDefence? ToWire(DefenceState? state) => state is null ? null : new WireDefence(
@@ -229,6 +229,7 @@ internal sealed record WireOperation(
             Trucks = trucks,
             Stretchers = stretchers,
             Artillery = Artillery.ToState(),
+            Victory = Victory with { Goal = WireForm.Known<VictoryGoal>((byte)Victory.Goal) },
             Result = Result is { } result ? new OperationResult(result.Tick, result.Sides) : null,
             Defence = Defence is not { } defence ? null : new DefenceState(defence.Wave, defence.Waves, WireForm.Known<WavePhase>(defence.Phase),
                 defence.SecondsLeft, [.. defence.Axes.Select(axis => new Vector2(axis.X, axis.Y) / WireForm.PlaceSteps)], defence.Fallen),
@@ -251,6 +252,10 @@ internal sealed record WireOperation(
         writer.Byte(now.Winner);
         writer.Byte(now.Ending);
         now.Artillery.Write(writer);
+        writer.Byte((byte)now.Victory.Goal);
+        writer.UInt(now.Victory.BaseSeconds);
+        writer.Byte((byte)now.Victory.SupportMinutes);
+        writer.Byte((byte)now.Victory.LimitMinutes);
         writer.Flag(now.Result is not null);
         now.Result?.Write(writer);
         writer.Flag(now.Defence is not null);
@@ -358,6 +363,7 @@ internal sealed record WireOperation(
         var winner = reader.Byte();
         var ending = reader.Byte();
         var artillery = WireArtillery.Read(ref reader);
+        var victory = new VictoryRules((VictoryGoal)reader.Byte(), reader.UInt(VictoryRules.LongestBaseSeconds), reader.Byte(), reader.Byte());
         var result = reader.Flag() ? WireResult.Read(ref reader) : null;
         var defence = reader.Flag() ? ReadDefence(ref reader) : null;
         var trucks = new WireTruck[reader.UInt(MostTrucks)];
@@ -397,7 +403,7 @@ internal sealed record WireOperation(
 
         if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
         return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending, result, defence,
-            sites, structures, roads, trucks, stretchers, artillery);
+            sites, structures, roads, trucks, stretchers, artillery, victory);
     }
 
     private static WireDefence ReadDefence(ref ByteReader reader)

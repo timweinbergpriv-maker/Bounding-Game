@@ -112,6 +112,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         .. IsTogether ? [GameSettings.SharedMode] : Array.Empty<Setting>(),
         // Against each other there is no computer to set.
         .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts && !IsTogether && !IsPairs ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
+        .. IsPractice || IsDefence ? Array.Empty<Setting>() : GameSettings.VictoryChoices,
         GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind,
         .. GameSettings.MapKind.Pick(Array.Empty<Setting>(), [GameSettings.MadeMap]),
     ];
@@ -206,7 +207,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     private void Change(Setting setting, int choice)
     {
         GameSettings.Change(GetWindow(), setting, choice);
-        if (setting == GameSettings.Rival || setting == GameSettings.SharedMode || setting == GameSettings.MapKind) ShowChoices(after: setting);
+        if (setting == GameSettings.Rival || setting == GameSettings.SharedMode || setting == GameSettings.Victory || setting == GameSettings.MapKind) ShowChoices(after: setting);
         Refresh();
     }
 
@@ -222,7 +223,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
             Map = GameSettings.MapCode, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, IsPairs = IsPairs, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
-            Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
+            Force = (ForceSize)GameSettings.Force.Choice, Victory = GameSettings.VictoryRules, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }

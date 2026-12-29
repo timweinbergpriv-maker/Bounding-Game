@@ -207,9 +207,9 @@ public sealed class Stage
     public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
 
     /// <summary>Has someone say something over the radio who need not be on the map. Each line is said only once.</summary>
-    public void Say(string id, string speaker, string text, Squad? squad = null)
+    public void Say(string id, string speaker, string text, Squad? squad = null, string? role = null)
     {
-        if (_lines.All(line => line.Id != id)) _lines.Add(new SpokenLine(id, _simulation.Tick, speaker, text, squad?.Id));
+        if (_lines.All(line => line.Id != id)) _lines.Add(new SpokenLine(id, _simulation.Tick, speaker, text, squad?.Id, role));
     }
 
     public bool HasSaid(string id) => _lines.Any(line => line.Id == id);

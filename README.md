@@ -388,8 +388,12 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
   Pioniere lassen sich weiter anfordern, aber jeder Treffer verbrennt Vorräte. Neue Waffen melden Treffer über
   `Operation.Hit(x, z, Wucht)`, die Festigkeit steht in `balance.json` unter `operation.structures`.
-- Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
-  Rückhalt sinkt bei dem, der weniger Orte hält.
+- Sieg (`src/Sim/Victory.cs`): Wodurch eine Operation endet, wählen die Spieler vorher. „Stützpunkt“ (Vorgabe): Wer drei
+  Minuten allein am Hauptstützpunkt des Gegners steht, gewinnt. „Rückhalt“: Außerdem verliert, wer zu lange weniger Orte
+  hält; wer mehr hält, gewinnt Rückhalt zurück. „Letzter Mann“: Der gefallene Stützpunkt bekommt nur keinen Nachschub
+  mehr, verloren ist erst, wenn höchstens vier Mann noch kämpfen können. „Ohne Ende“: Nichts entscheidet. Dazu kommt auf
+  Wunsch ein Zeitlimit, nach dem die Zahl der Orte zählt. Startparameter: `--victory=base`, `baseOrSupport`, `lastMan`
+  oder `endless`, dazu `--limit=30` in Minuten. Nach dem Ende geht es gegen den Computer mit „Weiterspielen“ weiter.
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
@@ -403,8 +407,10 @@ gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artil
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
-Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
-unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+Sicht und möglichst seitlich vom direkten Weg. Trupps, die schon nah am Ort sind, gehen von dort aus los. Mit genug Leuten lässt er erst die
+Artillerie auf den Ort schießen, wenn sie bereit und bezahlbar ist, dann gehen alle gemeinsam vor, begleitet von Mörserfeuer. Frische Trupps
+schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigenen Ort, bricht er den Angriff auf den Stützpunkt ab. Reichen die
+Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie

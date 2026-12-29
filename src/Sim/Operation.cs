@@ -207,6 +207,9 @@ internal sealed class Side(int player)
 
     /// <summary>For how many seconds the enemy has stood in the base with no defender left.</summary>
     public float FallSeconds { get; set; }
+
+    /// <summary>The base has fallen, and the operation goes on without it. Nothing arrives until own men have won it back.</summary>
+    public bool IsCutOff { get; set; }
 }
 
 /// <summary>
@@ -283,6 +286,15 @@ internal sealed class Operation
     /// <summary>How large the forces are. A defence has its own numbers, so there it stays small.</summary>
     private ForceSize Size { get; init; }
 
+    /// <summary>What decides the operation.</summary>
+    [field: IfMissing(From = nameof(UsualVictory))]
+    private VictoryRules Victory { get; set; } = new();
+
+    private VictoryRules UsualVictory() => Defence is null ? new() : OfDefence;
+
+    /// <summary>A defence is lost with its base, and its waves decide the rest.</summary>
+    private static VictoryRules OfDefence => new(VictoryGoal.Base, (int)Balance.Default.Defence.BaseFallSeconds);
+
     private ForceValues Force => Rules.Forces[Size];
 
     /// <summary>A larger force loses more men in the same time, so more of them come to fill the gaps.</summary>
@@ -304,9 +316,10 @@ internal sealed class Operation
     /// <summary>Sets up both sides: a base on the own road near the edge of the map, riflemen and engineers.</summary>
     /// <param name="isLesson">Then the other side has nothing but its base, and nobody wins: the script says when it is over.</param>
     /// <param name="force">How large the armies become.</param>
-    public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small)
+    /// <param name="victory">What decides it. Without it the usual rules hold.</param>
+    public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small, VictoryRules? victory = null)
     {
-        var operation = new Operation(simulation.World, simulation.Seed) { IsLesson = isLesson, Size = force };
+        var operation = new Operation(simulation.World, simulation.Seed) { IsLesson = isLesson, Size = force, Victory = (victory ?? new()).Fitted() };
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -315,7 +328,7 @@ internal sealed class Operation
     /// <summary>Sets up a defence: one side has a position with a base in it, the other comes in waves.</summary>
     public static Operation Begin(Simulation simulation, DefenceOptions options, uint seed)
     {
-        var operation = new Operation(simulation.World, simulation.Seed);
+        var operation = new Operation(simulation.World, simulation.Seed) { Victory = OfDefence };
         simulation.World.Operation = operation;
         operation.Entrench(simulation, options, seed);
         return operation;
@@ -350,6 +363,7 @@ internal sealed class Operation
         FireSupportCommand { IsValid: true } call => Artillery.Call(player, call),
         CeaseFireCommand => Artillery.CeaseFire(player),
         CallWaveCommand => Defence?.Call(player) == true,
+        PlayOnCommand => PlayOn(),
         _ => false,
     };
 
@@ -379,8 +393,8 @@ internal sealed class Operation
         var trucks = Trucks.Where(truck => truck.Player == player || IsSeen(truck, player))
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
-            side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)], Defence = Defence?.Report(player, Winner >= 0), Result = Result, Artillery = Artillery.Report(player) };
+            side.IsBaseLinked, side.FallSeconds / Victory.BaseSeconds, Sides[1 - player].FallSeconds / Victory.BaseSeconds,
+            sites, structures, side.Roads, Winner, Ending) { Force = Size, Victory = Victory, Trucks = trucks, Stretchers = [.. Stretchers(player)], Defence = Defence?.Report(player, Winner >= 0), Result = Result, Artillery = Artillery.Report(player) };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers
@@ -659,7 +673,7 @@ internal sealed class Operation
         var side = Sides[player];
         if (!Enum.IsDefined(command.Type) || !Rules.Squads.TryGetValue(command.Type, out var values)) return false;
         var structure = Structures.FirstOrDefault(structure => structure.Id == command.StructureId);
-        if (structure is not { Serves: true } || structure.Player != player || structure.Kind != values.From) return false;
+        if (side.IsCutOff || structure is not { Serves: true } || structure.Player != player || structure.Kind != values.From) return false;
         if (structure.Orders.Count >= Rules.QueueLength || side.Supply < values.Cost) return false;
         side.Supply -= values.Cost;
         structure.Orders.Enqueue(command.Type);
@@ -977,6 +991,7 @@ internal sealed class Operation
         {
             if (!structure.Serves || !structure.Orders.TryPeek(out var type)) continue;
             var side = Sides[structure.Player];
+            if (side.IsCutOff) continue;
             if (side.IsBaseLinked) structure.Trained = MathF.Min(1, structure.Trained + Step / Rules.Squads[type].Seconds);
             var size = Balance.Default.Squads[type].Size;
             if (structure.Trained < 1 || side.Men + size > side.MenLimit) continue;
@@ -1008,7 +1023,7 @@ internal sealed class Operation
     private void Haul(Simulation simulation)
     {
         var roads = Roads;
-        foreach (var side in Sides.Where(side => side.HasBase))
+        foreach (var side in Sides.Where(side => side is { HasBase: true, IsCutOff: false }))
         {
             if (roads.Points.Count == 0)
             {
@@ -1374,23 +1389,51 @@ internal sealed class Operation
             if (attackers > 0 && defenders == 0)
             {
                 if (side.FallSeconds == 0) Tell(side.Player, News.BaseAttacked, side.Base.Centre);
-                side.FallSeconds += Step;
+                side.FallSeconds = MathF.Min(Victory.BaseSeconds, side.FallSeconds + Step);
+            }
+            else if (attackers == 0 && side.IsCutOff)
+            {
+                // A base that was lost stays so until somebody comes back for it.
+                if (defenders > 0) (side.IsCutOff, side.FallSeconds) = (false, 0);
             }
             else if (attackers == 0)
             {
                 side.FallSeconds = MathF.Max(0, side.FallSeconds - Step);
             }
-            if (side.FallSeconds >= Rules.BaseFallSeconds) End(1 - side.Player, Ending.BaseTaken);
+            if (side.FallSeconds < Victory.BaseSeconds) continue;
+            if (Victory.Goal == VictoryGoal.LastMan) side.IsCutOff = true;
+            else if (Victory.Goal != VictoryGoal.Endless) End(1 - side.Player, Ending.BaseTaken);
         }
         if (Winner >= 0 || Defence is not null) return;
 
+        foreach (var side in Sides)
+            if (side.IsCutOff && _world.Soldiers.Count(man => man.Squad.Player == side.Player && man.Condition is { IsConscious: true, Wound: < Wound.Severe }) <= Rules.LastMen)
+                End(1 - side.Player, Ending.WipedOut);
+
         var lead = Count(0) - Count(1);
         if (lead == 0) return;
-        var behind = Sides[lead > 0 ? 1 : 0];
-        behind.Support = MathF.Max(0, behind.Support - Math.Abs(lead) * Step / Rules.SupportSeconds);
-        if (behind.Support <= 0) End(1 - behind.Player, Ending.SupportLost);
+        var (ahead, behind) = lead > 0 ? (Sides[0], Sides[1]) : (Sides[1], Sides[0]);
+        if (Victory.Goal == VictoryGoal.BaseOrSupport)
+        {
+            // Half of all sites more than the other side is as bad as it gets, on a map with few sites as on one with many.
+            var step = Rules.Support * MathF.Min(1, 2f * Math.Abs(lead) / Sites.Count) * Step / (60 * Victory.SupportMinutes);
+            behind.Support = MathF.Max(0, behind.Support - step);
+            ahead.Support = MathF.Min(Rules.Support, ahead.Support + step * Rules.SupportRegain);
+            if (behind.Support <= 0) End(ahead.Player, Ending.SupportLost);
+        }
+        if (Victory.LimitMinutes > 0 && _world.Tick >= Victory.LimitMinutes * 60 * Simulation.TicksPerSecond) End(ahead.Player, Ending.TimeUp);
 
         int Count(int player) => Sites.Count(site => site.Owner == player && site.IsLinked);
+    }
+
+    /// <summary>The players want to go on fighting although it is decided. Then it is over when they leave.</summary>
+    private bool PlayOn()
+    {
+        if (Winner < 0 || Defence is not null) return false;
+        (Winner, Ending, Result) = (-1, Ending.None, null);
+        Victory = Victory with { Goal = VictoryGoal.Endless, LimitMinutes = 0 };
+        foreach (var side in Sides) side.IsCutOff = false;
+        return true;
     }
 
     private void End(int winner, Ending ending)

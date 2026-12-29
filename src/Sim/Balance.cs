@@ -282,7 +282,9 @@ public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, floa
 /// a road is closed for a while after an enemy stood within the block range. Every so many seconds
 /// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
 /// Explosions wear the buildings down. A base keeps BaseLeft of itself whatever hits it, and a hit that
-/// would level it burns BaseBurns of the supply in store.
+/// would level it burns BaseBurns of the supply in store. How it is won is up to the players, see <see cref="VictoryRules"/>:
+/// a side starts with Support and never has more; whoever is ahead wins back SupportRegain of what the other one loses. A side
+/// without its base is beaten once no more than LastMen of it can fight.
 /// </summary>
 /// <summary>
 /// A forward base. It has to stand within RoadRange of a road and Spacing away from the main base
@@ -302,7 +304,7 @@ public sealed record OperationValues(
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
     OutpostValues Outpost, float MagazineCost, float MagazineSeconds, ReplacementValues Replacements,
-    float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+    float RefillRange, float BaseRadius, float Support, float SupportRegain, int LastMen);
 
 /// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
 public sealed record AttackerValues(int From, float Worth, float Share, int Most = 99);
@@ -311,9 +313,10 @@ public sealed record AttackerValues(int From, float Worth, float Share, int Most
 /// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
 /// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
 /// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
-/// The strengths multiply the worth of every wave.
+/// The strengths multiply the worth of every wave. It is lost when attackers have stood alone at the base for BaseFallSeconds.
 /// </summary>
 public sealed record DefenceValues(
+    float BaseFallSeconds,
     float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
     float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom,
     Dictionary<BotLevel, float> Strengths, Dictionary<SquadType, AttackerValues> Attackers);

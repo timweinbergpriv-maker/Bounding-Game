@@ -68,7 +68,7 @@ internal static class OberlauveGround
 
         BuildVillage(map);
         BuildSawmill(map);
-        map.AddBuilding(new Building(334, 164, 6, 5, 3.6f));
+        map.AddBuilding(Houses.Plan(334, 164, 6, 5, 3.6f, 0, 1));
 
         Plant(map);
         return map;
@@ -90,14 +90,14 @@ internal static class OberlauveGround
 
     private static void BuildVillage(GameMap map)
     {
-        // Along the road, the gables towards it, as in a place that was never planned.
-        Building[] houses =
+        // Along the road, the gables towards it, as in a place that was never planned. Every front door looks at the road.
+        (int X, int Z, int Width, int Depth, float Height)[] houses =
         [
-            new(302, 184, 10, 9, 5.5f), new(306, 209, 9, 12, 6), new(282, 180, 9, 12, 6), new(284, 209, 12, 9, 5.5f), new(262, 186, 11, 9, 6),
-            new(263, 212, 9, 11, 5.5f), new(242, 183, 9, 13, 6.5f), new(240, 214, 13, 9, 6), new(221, 188, 11, 9, 5.5f), new(214, 215, 10, 12, 6),
-            new(199, 189, 10, 11, 6), new(192, 218, 11, 8, 5), new(287, 158, 14, 9, 5), new(246, 158, 9, 8, 4), new(212, 164, 15, 9, 5.5f),
+            (302, 184, 10, 9, 5.5f), (306, 209, 9, 12, 6), (282, 180, 9, 12, 6), (284, 209, 12, 9, 5.5f), (262, 186, 11, 9, 6),
+            (263, 212, 9, 11, 5.5f), (242, 183, 9, 13, 6.5f), (240, 214, 13, 9, 6), (221, 188, 11, 9, 5.5f), (214, 215, 10, 12, 6),
+            (199, 189, 10, 11, 6), (192, 218, 11, 8, 5), (287, 158, 14, 9, 5), (246, 158, 9, 8, 4), (212, 164, 15, 9, 5.5f),
         ];
-        foreach (var house in houses) map.AddBuilding(house);
+        foreach (var (x, z, width, depth, height) in houses) map.AddBuilding(Houses.Plan(x, z, width, depth, height, 0, z < Village.Y ? 1 : -1));
 
         Row(map, 298, 180, 1, 17, Terrain.LowWall);
         Row(map, 315, 180, 1, 18, Terrain.LowWall);
@@ -120,8 +120,8 @@ internal static class OberlauveGround
 
     private static void BuildSawmill(GameMap map)
     {
-        map.AddBuilding(new Building(42, 246, 20, 10, 6.5f));
-        map.AddBuilding(new Building(46, 272, 12, 8, 5));
+        map.AddBuilding(Houses.Plan(42, 246, 20, 10, 6.5f, 0, 1));
+        map.AddBuilding(Houses.Plan(46, 272, 12, 8, 5, 0, -1));
         // Stacks of boards, as high as a man's chest.
         map.Fill(76, 266, 8, 2, Terrain.LowWall);
         map.Fill(76, 271, 8, 2, Terrain.LowWall);

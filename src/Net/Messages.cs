@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 40;
+    public const int Version = 41;
 
     public const int DefaultPort = 24680;
 }
@@ -90,8 +90,9 @@ public enum Refusal : byte
 /// </summary>
 /// <param name="Together">Both people lead side 0 together against the computer, instead of one side each against each other.</param>
 /// <param name="Pairs">Two against two: each side has room for two people. A side with one is his alone, a side with nobody is left to the computer.</param>
+/// <param name="Victory">What decides an operation. Without it the usual rules hold.</param>
 public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false,
-    bool Pairs = false)
+    bool Pairs = false, VictoryRules? Victory = null)
 {
     public const string Village = "village";
 
@@ -112,7 +113,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
     public Simulation CreateSimulation()
     {
         var simulation = new Simulation(CreateMap(Map, Conditions), Seed);
-        if (Mode == GameMode.Operation) simulation.BeginOperation(Force);
+        if (Mode == GameMode.Operation) simulation.BeginOperation(Force, Victory);
         else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;

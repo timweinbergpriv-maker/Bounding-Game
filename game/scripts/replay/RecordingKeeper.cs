@@ -29,7 +29,13 @@ public sealed class RecordingKeeper
     /// <summary>To be called for every picture.</summary>
     public void Update()
     {
-        if (_whole is not null || _session.Current.Operation is not { Winner: >= 0 }) return;
+        if (_session.Current.Operation is not { Winner: >= 0 })
+        {
+            // Not decided yet, or the player goes on although it was.
+            (_whole, _decidedAt) = (null, -1);
+            return;
+        }
+        if (_whole is not null) return;
         if (_decidedAt < 0) _decidedAt = _session.Current.Tick;
         if (_session.Current.Tick >= _decidedAt + TicksAfterEnd) _whole = _match.TakeRecording(DateTime.Now);
     }

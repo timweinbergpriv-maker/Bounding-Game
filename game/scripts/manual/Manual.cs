@@ -406,8 +406,10 @@ public static class Manual
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],
         };
         yield return new(Topic.Victory, "Sieg und Niederlage",
-            Words.Of($"Eine Operation gewinnst du auf zwei Wegen. Entweder stehen deine Leute {rules.BaseFallSeconds:0} Sekunden lang allein am Hauptstützpunkt des Gegners, oder sein Rückhalt sinkt auf null."),
-            "Rückhalt verliert, wer weniger verbundene Orte hält als der andere. Je größer der Unterschied, desto schneller. Beide Werte stehen rechts oben.")
+            "Wodurch eine Operation endet, stellst du vorher unter „Sieg durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
+            "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen rechts oben.",
+            Words.Of($"Mit „Letzter Mann“ schneidet der Fall des Stützpunkts eine Seite nur vom Nachschub ab. Verloren hat sie, wenn höchstens {rules.LastMen} Soldaten noch kämpfen können. Holt sie den Stützpunkt zurück, geht es weiter."),
+            "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du gegen den Computer trotzdem weiterspielen.")
         {
             Links = [Topic.Sites, StructureKind.Base],
         };
