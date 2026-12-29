@@ -72,6 +72,13 @@ internal static class OperationLesson
                 + "Dort forderst du Sanitäter an, und dort werden Bewusstlose behandelt und kommen wieder zu ihrem Trupp. "
                 + "Das Zelt stellt auch Tragen bereit, mit denen zwei Mann einen Verwundeten schnell herbringen."),
 
+            new Step("op_outpost", "Weit vorn hilft dir ein Vorposten. Deine Pioniere bauen ihn an einer Straße, ein gutes Stück vor dem Stützpunkt. "
+                + "Lastwagen füllen ihn auf, und Trupps in der Nähe bekommen dort neue Munition, ohne den langen Weg zurück. "
+                + "Pass auf ihn auf: Steht der Gegner allein davor, gehört er ihm, mit allem, was darin liegt.")
+            {
+                PointsAt = ScreenPart.Operation,
+            },
+
             new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
                 + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
             {

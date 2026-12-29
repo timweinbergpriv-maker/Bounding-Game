@@ -239,7 +239,7 @@ internal abstract class DrawnMission(World world, int player, int key)
         foreach (var assignment in _assignments)
         {
             if (assignment.Squad.Leader is not { } leader || assignment.Squad.IsLeaderless) continue;
-            foreach (var contact in leader.Knowledge.Contacts)
+            foreach (var contact in leader.Knowledge.All)
             {
                 if (contact.Uncertainty > uncertainty) continue;
                 if (!best.TryGetValue(contact.EnemyId, out var other) || contact.Uncertainty < other.Uncertainty) best[contact.EnemyId] = contact;

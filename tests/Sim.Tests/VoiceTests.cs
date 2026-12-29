@@ -17,15 +17,16 @@ public partial class VoiceTests
         "Sind auf Minen gestoßen.", "Minen entdeckt.", "Hier gibt es nichts zu räumen.", "Nachschub reicht nicht zum Bauen.",
         "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
         "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
+        "Vorposten steht.", "Vorposten ist repariert.",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()
     {
         ["{NameOf(site.Kind)} gesichert."] = ["Hof gesichert.", "Dorf gesichert.", "Stadt gesichert."],
-        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätszelt steht."],
+        ["{NameOf(structure.Kind)} steht."] = ["Baracke steht.", "Waffenkammer steht.", "Sanitätszelt steht.", "Vorposten steht."],
         ["{NameOf(structure.Kind)} ist repariert."] =
-            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätszelt ist repariert.", "Stützpunkt ist repariert."],
+            ["Baracke ist repariert.", "Waffenkammer ist repariert.", "Sanitätszelt ist repariert.", "Stützpunkt ist repariert.", "Vorposten ist repariert."],
     };
 
     private static readonly string Root = FindRoot();
