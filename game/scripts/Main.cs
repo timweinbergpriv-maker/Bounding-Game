@@ -26,6 +26,9 @@ public partial class Main : Node3D
     private const float CameraLead = 18;
     private const float CameraLeadAtBase = 5;
 
+    /// <summary>In the first pictures everything is still being built.</summary>
+    private const int PicturesBeforeTidying = 3;
+
     /// <summary>A match that goes on over a line that is already there, on its way from one scene to the next.</summary>
     private sealed record Handover(IGameSession Session, UdpTransport? Line, RouterPort? Router);
 
@@ -49,6 +52,7 @@ public partial class Main : Node3D
     private ReplayBar? _replayBar;
     private BattleSpeed? _speed;
     private int _errorsBefore;
+    private int _picturesToTidy;
 
     /// <summary>The map of this match, or null for a loaded one that does not say.</summary>
     private string? _map;
@@ -198,6 +202,7 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
+        if (_picturesToTidy > 0 && --_picturesToTidy == 0) TidyUp();
         _recording?.Update();
         if (_autoSave is not null && RunLog.Failures > _errorsBefore)
         {
@@ -220,6 +225,16 @@ public partial class Main : Node3D
             }
         }
         if (_launch.IsNetwork) Report(delta);
+    }
+
+    /// <summary>
+    /// Loading a match leaves a lot of memory behind. Unless it is sorted out now, while everything has just appeared, the garbage
+    /// collector does so in the middle of the first fight and holds up the picture for as long as several take.
+    /// </summary>
+    private static void TidyUp()
+    {
+        // What has survived twice counts as old and is left alone from then on.
+        for (var i = 0; i < 2; i++) GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true);
     }
 
     /// <summary>
@@ -290,6 +305,7 @@ public partial class Main : Node3D
     private void Open(IGameSession session)
     {
         _session = session;
+        _picturesToTidy = PicturesBeforeTidying;
         var replay = session as ReplaySession;
         if (session is IRecordable && !Inspection.IsWanted && (session as LocalSession)?.Script is null) _recording = new RecordingKeeper(session);
         (session as LocalSession)?.RunInBackground();

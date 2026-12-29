@@ -160,8 +160,15 @@ public partial class HouseModel(
         }
     }
 
-    public override void _Ready()
+    private bool _isBuilt;
+
+    public override void _Ready() => Build();
+
+    /// <summary>Does all the work ahead. As long as it is not in the picture yet, that may happen beside the game.</summary>
+    public void Build()
     {
+        if (_isBuilt) return;
+        _isBuilt = true;
         AddWalls();
         AddRoofTimber();
         AddTiles();

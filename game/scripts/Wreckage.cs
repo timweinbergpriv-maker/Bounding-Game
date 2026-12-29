@@ -102,12 +102,13 @@ public partial class Wreckage(IGameSession session, BattlefieldView field, Grena
     /// <summary>Builds one more thing anew. False when nothing is left to do.</summary>
     private bool ShowNext()
     {
-        if (_waitingHouses.Count > 0)
+        foreach (var (house, (damage, breaches, isNew)) in _waitingHouses)
         {
-            var (house, (damage, breaches, isNew)) = _waitingHouses.First();
+            // Hit again before the last hit could be shown.
+            if (field.IsBeingBuilt(house)) continue;
             _waitingHouses.Remove(house);
             var building = house.Building;
-            field.ShowDamage(building, damage, breaches);
+            field.ShowDamage(house, damage, breaches, isBeside: isNew);
             if (isNew && damage < 1) ThrowBricks(building);
             if (damage < 1 || !isNew) return true;
             var middle = new System.Numerics.Vector2(building.X + building.Width / 2f, building.Z + building.Depth / 2f);
