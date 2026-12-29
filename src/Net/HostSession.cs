@@ -31,7 +31,7 @@ public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSe
 /// The host's side of a network match. It runs the one and only simulation, takes the commands
 /// of the clients and sends each of them what his own men see, and nothing else.
 /// </summary>
-public sealed class HostSession : IGameSession, IRematch, IDisposable
+public sealed class HostSession : IGameSession, IRematch, IRecordable, IDisposable
 {
     /// <summary>How far back a snapshot may lie to still serve as a baseline, on both sides.</summary>
     internal const int HistoryTicks = 64;
@@ -124,6 +124,10 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
         _runsInBackground = true;
         _loop.RunInBackground();
     }
+
+    public void Record() => _simulation.Record(Player, _loop);
+
+    public MatchRecording? TakeRecording(DateTime now, string view = "") => _simulation.TakeRecording(Player, _loop, now, view);
 
     public void AskForRematch() => Wish(true);
 

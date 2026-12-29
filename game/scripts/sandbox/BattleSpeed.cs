@@ -15,10 +15,15 @@ public partial class BattleSpeed : HBoxContainer
     private static readonly (double Speed, string Name)[] Steps = [(0.5, "½×"), (1, "1×"), (2, "2×"), (4, "4×")];
 
     private readonly List<PanelChoice> _choices = [];
-    private int _chosen = 1;
+    private int _chosen;
 
-    public BattleSpeed()
+    /// <summary>Which step is chosen, to go on with it in another scene.</summary>
+    public int Chosen => _chosen;
+
+    /// <param name="chosen">The step to begin with. Without it everything goes as fast as in reality.</param>
+    public BattleSpeed(int chosen = 1)
     {
+        _chosen = chosen;
         // The menu over a held match goes at its own pace.
         ProcessMode = ProcessModeEnum.Always;
         MouseFilter = MouseFilterEnum.Ignore;

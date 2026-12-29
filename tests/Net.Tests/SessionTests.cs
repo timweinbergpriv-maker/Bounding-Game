@@ -144,6 +144,26 @@ public class SessionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_host_can_watch_the_match_again()
+    {
+        using var table = new Table();
+        table.Host.Record();
+        var client = table.Join();
+        table.Run(1);
+        client.Send(new MoveCommand(table.SquadsOf(1), new Order(new Vector2(188, 30))));
+        table.Host.Send(new MoveCommand(table.SquadsOf(0), new Order(new Vector2(50, 50))));
+        table.Run(10);
+
+        var recording = table.Host.TakeRecording(DateTime.UnixEpoch)!;
+        using var reel = new ReplayReel(recording);
+        var replay = reel.Open(int.MaxValue, seesAll: true);
+        Assert.Equal(table.Host.Current.Tick, replay.Current.Tick);
+        Assert.Equal(
+            table.Host.Simulation.Soldiers.Select(soldier => (soldier.Id, soldier.Position)),
+            replay.Current.Soldiers.OrderBy(soldier => soldier.Id).Select(soldier => (soldier.Id, soldier.Position)));
+    }
+
+    [Fact]
     public void A_direct_order_of_the_client_reaches_the_host()
     {
         using var table = new Table();

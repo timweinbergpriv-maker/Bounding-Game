@@ -16,6 +16,7 @@ public partial class TitleScreen : Control
     private MenuEntry _tutorial = null!;
     private MenuEntry _campaign = null!;
     private MenuEntry _load = null!;
+    private MenuEntry _replays = null!;
     private MenuEntry _settings = null!;
     private MenuEntry _report = null!;
     private MenuEntry _licences = null!;
@@ -52,6 +53,8 @@ public partial class TitleScreen : Control
         menu.Add(_tutorial);
         menu.Add(_campaign);
         menu.Add(_load);
+        _replays = Entry("Wiederholungen", "Zeigt eine frühere Partie noch einmal, auf Wunsch mit beiden Seiten.", OpenReplays);
+        if (ReplayFiles.Any) menu.Add(_replays);
         menu.Add(_settings);
         _report = Entry("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", OpenReport);
         menu.Add(_report);
@@ -111,6 +114,12 @@ public partial class TitleScreen : Control
         _front.Show();
         if (_cutOff is not null) _cutOff.Visible = RunLog.WasCutOff;
         _report.GrabFocus();
+    });
+
+    private void OpenReplays() => Show(close => new ReplayScreen(close), () =>
+    {
+        _front.Show();
+        _replays.GrabFocus();
     });
 
     private void OpenLicences() => Show(close => new LicenceScreen(close), () =>

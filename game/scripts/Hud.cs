@@ -12,6 +12,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
 
+    private const int BarRoom = 96;
     private const int MiniMapSize = 184;
 
     /// <summary>What the radio needs above the small map when it is full, with a gap.</summary>
@@ -78,6 +79,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public Control? BesideClock { get; init; }
 
     /// <summary>True while a match is only being set up: then there are no squads to lead and no time to show.</summary>
+    /// <summary>A bar of its own below the clock. What else stands there moves down.</summary>
+    public Control? BelowClock { get; init; }
+
     private bool IsSetup => session is SandboxSetup;
 
     /// <summary>Where the commands of the overlay go. During a pause they wait there.</summary>
@@ -87,6 +91,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         AddShade();
         AddChild(new SoftShade(() => _squadList.Visible ? _squadList.GetGlobalRect() : null));
+        if (BelowClock is not null) AddChild(new SoftShade(() => BelowClock.GetGlobalRect()));
 
         _squadList.Position = new Vector2(Margin, Margin);
         AddChild(_squadList);
@@ -107,6 +112,13 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _paused.AddChild(_pausedHint);
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
+        if (BelowClock is not null)
+        {
+            Add(BelowClock, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+            BelowClock.OffsetTop += 34;
+            _paused.OffsetTop += BarRoom;
+            _top.Add(BelowClock);
+        }
         if (session.Current.Operation is not null) AddOperation();
         if (Corner is not null)
         {
@@ -182,6 +194,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         if (_operation is not null) _parts[ScreenPart.Operation] = _operation;
+        if (!session.CanCommand) _missions.Hide();
         if (IsSetup)
         {
             foreach (var part in new Control[] { _squadList, numbers, radio, selection, _missions, _plans, _reach }) part.Hide();
@@ -248,6 +261,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _untilUpdate = SecondsBetweenUpdates;
         _pausedHint.Text = Controls.Pause.Key == Key.None
             ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
+            : !session.CanCommand ? Words.Of($"Weiter mit: {Controls.Pause.KeyName}.")
             : Words.Of($"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.");
         var seconds = (int)((session.Current.Operation?.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
@@ -295,13 +309,13 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
         _news = new NewsLines(session);
         Add(_news, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
-        _news.OffsetTop += 34;
+        _news.OffsetTop += 34 + (BelowClock is null ? 0 : BarRoom);
         _top.Add(_news);
     }
 
     private void ShowSelection(List<SoldierState> men)
     {
-        _cardRow.Visible = men.Count > 0;
+        _cardRow.Visible = men.Count > 0 && session.CanCommand;
         if (men.Count > 0) _conduct.Text = Conducts.Describe([.. army.Selected.Select(session.ConductOf)]);
         var isOneSquad = army.Selected.Count == 1;
         // New men have taken the places of the fallen. Those are not listed any more, the earliest first.
