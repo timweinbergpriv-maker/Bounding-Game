@@ -67,6 +67,10 @@ public static class Controls
     public static readonly Shortcut MissionAttack = new("mission_attack", "Auftrag: Ziel angreifen",
         "Klicke auf ein Ziel. Die freien Trupps in der Nähe greifen es an: ein Teil gibt Feuerschutz, die anderen gehen vor.", Key.G);
 
+    public static readonly Shortcut QuickSave = new("quick_save", "Schnell speichern",
+        "Speichert das Spiel sofort, ohne Menü. Der vorige Schnellspeicher wird dabei ersetzt. Nur im Einzelspiel.", Key.F5);
+    public static readonly Shortcut QuickLoad = new("quick_load", "Schnell laden", "Geht zurück zum letzten Schnellspeicher. Nur im Einzelspiel.", Key.F9);
+
     public static readonly Shortcut Recruit = new("recruit", "Trupps anfordern",
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
     public static readonly Shortcut Build = new("build", "Gebäude bauen",
@@ -122,6 +126,7 @@ public static class Controls
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
         ("Ausprobieren", [TrialShell]),

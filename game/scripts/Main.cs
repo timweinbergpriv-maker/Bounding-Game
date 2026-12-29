@@ -14,6 +14,12 @@ public partial class Main : Node3D
 
     private const string BackHint = "Esc: zurück zum Hauptmenü";
 
+    /// <summary>How long someone who joins by invitation keeps calling. Passing the answer on takes people a while.</summary>
+    private static readonly TimeSpan InvitePatience = TimeSpan.FromMinutes(10);
+
+    /// <summary>Seconds a joining game tries by itself before it bothers the player with an answer to pass on.</summary>
+    private const double AnswerAfter = 4;
+
     /// <summary>How far in front of the own men the camera looks at the start.</summary>
     private const float CameraLead = 18;
 
@@ -22,22 +28,37 @@ public partial class Main : Node3D
     private IGameSession? _session;
     private ClientSession? _joining;
     private RouterPort? _router;
+    private UdpTransport? _line;
     private Hud? _hud;
     private ArmyView? _army;
     private CameraRig? _camera;
     private CommandInput? _input;
     private Planning? _planning;
     private Guide? _guide;
+    private AutoSave? _autoSave;
+    private int _errorsBefore;
+
+    /// <summary>The map of this match, or null for a loaded one that does not say.</summary>
+    private string? _map;
 
     /// <summary>True while a picture is taken of one moment of the match.</summary>
     private bool _stands;
     private bool _demoSent;
     private double _untilLog;
     private double _untilNotice;
-    private (string Details, string? ToCopy) _hostNotice = ("", null);
+    private double _joiningFor;
+    private (string Details, NetStatus.Offer? Invite, bool TakesAnswer) _hostNotice = ("", null, false);
+    private (string Details, NetStatus.Offer? Answer) _joinNotice = ("", null);
+
+    /// <summary>What happened to the answer the host last put in, for the line below the invitation.</summary>
+    private string _answerNote = "";
+    private bool _hasKnocked;
 
     public override void _Ready()
     {
+        RunLog.Start(GetTree());
+        _errorsBefore = RunLog.Failures;
+        _map = _launch.Loaded is { } saved ? saved.View?.Map : _launch.Map;
         switch (_launch.Kind)
         {
             case MatchKind.Local:
@@ -47,6 +68,7 @@ public partial class Main : Node3D
                     MatchLaunch.Next = _launch with
                     {
                         Loaded = null,
+                        Map = _map ?? _launch.Map,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
@@ -71,18 +93,25 @@ public partial class Main : Node3D
                 Prepare("Bounding – Host");
                 try
                 {
-                    Open(new HostSession(NewSetup(), Line(UdpTransport.Host(_launch.Port))));
-                    // A player from the internet only gets in if the router at home passes the port on.
-                    _router = RouterPort.Open(_launch.Port);
+                    _line = UdpTransport.Host(_launch.Port);
                 }
-                catch (InvalidOperationException)
+                catch (PortInUseException)
                 {
                     _status.Say("Hier läuft schon ein eröffnetes Spiel.", Words.Of($"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}"));
+                    break;
                 }
+                Open(new HostSession(NewSetup(), Line(_line)));
+                // Two ways in for a player from the internet: the router passes the port on when asked,
+                // or both games call each other at the same time, for which each has to know its own address.
+                _router = RouterPort.Open(_launch.Port);
+                _line.AskForAddress(_launch.AddressServers);
                 break;
             case MatchKind.Join:
                 Prepare("Bounding – Mitspieler");
-                _joining = new ClientSession(Line(UdpTransport.Join(_launch.Address, _launch.Port)));
+                _line = _launch.Invite is { } invite ? UdpTransport.Join(invite.EndPoints, InvitePatience) : UdpTransport.Join(_launch.Address, _launch.Port);
+                // The host may need to know where to call back.
+                if (_launch.Invite is not null) _line.AskForAddress(_launch.AddressServers);
+                _joining = new ClientSession(Line(_line));
                 break;
         }
     }
@@ -91,6 +120,7 @@ public partial class Main : Node3D
     {
         (_session as IDisposable)?.Dispose();
         _joining?.Dispose();
+        _line?.Dispose();
         _router?.Dispose();
         if (_launch.IsNetwork) GetWindow().Title = "Bounding";
     }
@@ -101,12 +131,32 @@ public partial class Main : Node3D
         {
             joining.Advance(delta);
             if (joining.IsReady) Open(joining);
-            else if (joining.State == ClientState.Lost) _status.Say(NetStatus.Explain(joining.Problem), Words.Of($"{NetStatus.Advise(joining.Problem)}\n{BackHint}"));
-            else _status.Say(Words.Of($"Verbinde mit {_launch.Address} …"), BackHint);
+            else if (joining.State == ClientState.Lost)
+                _status.Say(NetStatus.Explain(joining.Problem, _launch.Invite is not null), Words.Of($"{NetStatus.Advise(joining.Problem, _launch.Invite is not null)}\n{BackHint}"));
+            else if (_launch.Invite is null) _status.Say(Words.Of($"Verbinde mit {_launch.Address} …"), BackHint);
+            else ReportJoining(delta);
             return;
         }
         if (_session is null) return;
-        if (!_stands && _planning is not { IsHolding: true }) _session.Advance(delta);
+        if (_autoSave is not null && RunLog.Failures > _errorsBefore)
+        {
+            // Once is enough, however many follow.
+            _errorsBefore = int.MaxValue;
+            _autoSave.Say("Es ist ein Fehler aufgetreten. Im Menü (Esc) kannst du ihn melden.");
+        }
+        if (!_stands && _planning is not { IsHolding: true })
+        {
+            try
+            {
+                _session.Advance(delta);
+            }
+            catch when (_autoSave is not null)
+            {
+                // What is left of the match must not take the place of a sound one.
+                _autoSave.IsMatchBroken = true;
+                throw;
+            }
+        }
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -178,6 +228,7 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        var canRestart = !_launch.IsNetwork && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -190,16 +241,19 @@ public partial class Main : Node3D
             _hud.BuildWanted += placement.Start;
             _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart), placement];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
+        if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep,
+                report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
+            .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
         ];
         foreach (var part in parts)
@@ -213,9 +267,10 @@ public partial class Main : Node3D
     private void Save(string name, SavedGame? replaced)
     {
         _guide?.NoteSave();
-        var view = new ViewState(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups));
-        SaveFiles.Write((LocalSession)_session!, name, view, replaced);
+        SaveFiles.Write((LocalSession)_session!, name, ViewNow(), replaced);
     }
+
+    private ViewState ViewNow() => new(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups), _map);
 
     /// <summary>Shows a loaded match as it was left.</summary>
     private void Restore(ViewState? view)
@@ -225,16 +280,55 @@ public partial class Main : Node3D
         _input!.Restore(view.Groups, view.Selected);
     }
 
+    /// <summary>A host behind a router does not hear a call until he has called back. Says so once the wait gets long.</summary>
+    private void ReportJoining(double delta)
+    {
+        const string Calling = "Verbinde mit deinem Mitspieler …";
+        _joiningFor += delta;
+        if (_joiningFor < AnswerAfter)
+        {
+            _status.Say(Calling, BackHint);
+            return;
+        }
+        // Asking the computer for its addresses takes too long to do it for every picture.
+        _untilNotice -= delta;
+        if (_untilNotice <= 0) (_joinNotice, _untilNotice) = (NetStatus.ExplainJoining(_line!), 1);
+        _status.Say(Calling, _joinNotice.Details.Length == 0 ? BackHint : Words.Of($"{_joinNotice.Details}\n{BackHint}"), _joinNotice.Answer);
+    }
+
+    /// <summary>Takes the answer of the joining player from the clipboard and calls him back.</summary>
+    private void TakeAnswer()
+    {
+        var answer = Invite.Parse(DisplayServer.ClipboardGet());
+        _hasKnocked = answer is { IsAnswer: true };
+        _answerNote = answer switch
+        {
+            null => "In der Zwischenablage liegt keine Antwort. Kopiere zuerst die Antwort, die dir dein Mitspieler geschickt hat.",
+            { IsAnswer: false } => "Das ist eine Einladung, keine Antwort. Deine Einladung fügt dein Mitspieler bei sich ein. Sein Spiel zeigt ihm dann die Antwort für dich.",
+            _ => "",
+        };
+        if (_hasKnocked) _line!.Knock(answer!.EndPoints);
+    }
+
     private void Report(double delta)
     {
         var host = _session as HostSession;
         var client = _session as ClientSession;
-        if (host?.State == HostState.WaitingForPlayers)
+        if (host?.State == HostState.WaitingForPlayers && _line is not null)
         {
-            // Asking the computer for its addresses takes too long to do it for every picture.
             _untilNotice -= delta;
-            if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _launch.Port), 1);
-            _status.Say("Warte auf Mitspieler …", _hostNotice.Details, _hostNotice.ToCopy);
+            if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _line), 1);
+            var note = !_hasKnocked ? _answerNote
+                : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
+                : NetStatus.AdviseHost(_launch.Port);
+            _status.Say("Warte auf Mitspieler …", note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
+                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null);
+        }
+        else if (host is not null)
+        {
+            // Whoever joins next starts with a clean slate.
+            (_hasKnocked, _answerNote) = (false, "");
+            _status.Say("");
         }
         else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), Words.Of($"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
         else _status.Say("");
