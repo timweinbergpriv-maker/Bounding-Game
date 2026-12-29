@@ -56,6 +56,7 @@ public partial class RadioLine : HBoxContainer
         var label = MenuStyle.Text(text, size, color);
         if (bold) label.LabelSettings.Font = MenuStyle.Bold;
         label.VerticalAlignment = VerticalAlignment.Top;
+        label.SizeFlagsVertical = SizeFlags.Fill;
         label.CustomMinimumSize = new Vector2(width, 0);
         AddChild(label);
         return label;
