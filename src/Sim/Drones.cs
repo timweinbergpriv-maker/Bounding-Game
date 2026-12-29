@@ -159,7 +159,7 @@ internal sealed class Drones(World world)
     /// </summary>
     public float Openness(Vector2 place)
     {
-        if (world.Map.HouseAt(place) is not null) return 0;
+        if (world.Map.HouseAt(place) is not null || world.Works.IsDugout(place)) return 0;
         var openness = world.Works.NetOver(place) is null ? 1f : Balance.Default.Works.NetView;
         if (world.Works.IsNest(world.Map.CellOf(place))) openness *= NestShare;
         int px = (int)MathF.Floor(place.X), pz = (int)MathF.Floor(place.Y), reach = (int)MathF.Ceiling(CrownReach);
