@@ -201,11 +201,17 @@ internal sealed class Grenades(World world)
             if (soldier.Stance == Stance.Prone && distance > 2 * reach && !isIndoors) chance *= Rules.ProneShare;
             // Under a roof only what gets in at the slit reaches him, unless it goes off right in there.
             if (distance > 1 && world.Works.IsNest(world.Map.CellOf(soldier.Position))) chance *= 1 - Balance.Default.Works.NestStopsSplinter;
-            if (soldier.Random.Next() > chance) continue;
-            var roll = soldier.Random.Next();
-            var part = distance < 2.5f * reach || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
-            soldier.Condition.Hit(part, soldier.Random);
-            world.Combat.Shock(soldier);
+            // The nearer, the farther he flies. Over a man who lies flat most of the blast goes away.
+            var metres = charge.Throw * (1 - 0.7f * distance / radius) * (soldier.Stance == Stance.Prone ? 0.5f : 1);
+            var wasUp = soldier.Condition.IsConscious;
+            if (soldier.Random.Next() <= chance)
+            {
+                var roll = soldier.Random.Next();
+                var part = distance < 2.5f * reach || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
+                soldier.Condition.Hit(part, soldier.Random);
+                world.Combat.Shock(soldier);
+            }
+            if (wasUp) world.Bodies.Blow(soldier, centre, metres, isNear: distance < radius * Rules.KnocksDownWithin);
         }
         // What comes from the guns, the mortars and the drones sends whoever has a dugout close by under its roof.
         if (explosive is Explosive.Shell or Explosive.MortarBomb or Explosive.DroneCharge or Explosive.TankShell)

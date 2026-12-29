@@ -37,6 +37,7 @@ public sealed class WorkMarks
                 Stretch(canvas, view * from, view * to, isEdge ? width : width - Mathf.Max(2, scale * 0.3f),
                     isEdge ? InkFor(isDone) : MenuStyle.Paper);
 
+        var nets = works.Where(work => work.Kind == WorkKind.DroneNet).ToArray();
         foreach (var work in works)
         {
             var place = view * Middle(work);
@@ -52,22 +53,22 @@ public sealed class WorkMarks
                 if (IsDone(work)) canvas.DrawRect(new Rect2(place - Vector2.One * Mathf.Max(1.6f, scale * 0.5f), Vector2.One * Mathf.Max(3.2f, scale)), InkFor(true));
             }
             else if (work.Kind == WorkKind.DroneNet)
-                Net(canvas, place, InkFor(IsDone(work)), scale);
+                Net(canvas, place, WorkRow.TurnOfNet(work, nets), InkFor(IsDone(work)), scale);
             else if (work.Kind.IsObstacle())
                 Obstacle(canvas, place, work, scale);
         }
     }
 
     /// <summary>The square that a net covers, with its meshes.</summary>
-    private static void Net(CanvasItem canvas, Vector2 place, Color ink, float scale)
+    private static void Net(CanvasItem canvas, Vector2 place, float turn, Color ink, float scale)
     {
         var half = Mathf.Max(4, scale * Balance.Default.Works.NetRadius * 0.85f);
         var fine = Mathf.Max(1, scale * 0.06f);
         for (var i = -2; i <= 2; i++)
         {
             var at = half * i / 2;
-            canvas.DrawLine(place + new Vector2(at, -half), place + new Vector2(at, half), ink, fine, true);
-            canvas.DrawLine(place + new Vector2(-half, at), place + new Vector2(half, at), ink, fine, true);
+            canvas.DrawLine(place + new Vector2(at, -half).Rotated(turn), place + new Vector2(at, half).Rotated(turn), ink, fine, true);
+            canvas.DrawLine(place + new Vector2(-half, at).Rotated(turn), place + new Vector2(half, at).Rotated(turn), ink, fine, true);
         }
     }
 

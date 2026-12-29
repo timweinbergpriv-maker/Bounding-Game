@@ -148,12 +148,21 @@ public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Com
 
 /// <summary>
 /// Has squads dig or build along a line. Holes are spread along it, one for every man; a
-/// trench or a row of sandbags fills it.
+/// trench or a row of sandbags fills it. Several squads share the line between them.
 /// </summary>
-public sealed record FortifyCommand(int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To) : Command(SquadIds)
+/// <param name="Facing">Which way the work looks. Left out, it looks to the enemy or away from where the squad comes.</param>
+/// <param name="Bends">Where the line bends between its two ends.</param>
+/// <param name="HasCoveredWay">Behind the middle of a trench goes a way under a roof. Only engineers build that.</param>
+public sealed record FortifyCommand(
+    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false) : Command(SquadIds)
 {
-    internal bool IsValid => Enum.IsDefined(Kind)
-        && float.IsFinite(From.X) && float.IsFinite(From.Y) && float.IsFinite(To.X) && float.IsFinite(To.Y);
+    public const int MostBends = 14;
+
+    [JsonIgnore]
+    public Vector2[] Path => [From, .. Bends ?? [], To];
+
+    internal bool IsValid => Enum.IsDefined(Kind) && (Bends?.Length ?? 0) <= MostBends && float.IsFinite(Facing ?? 0)
+        && Array.TrueForAll(Path, place => float.IsFinite(place.X) && float.IsFinite(place.Y));
 }
 
 /// <summary>

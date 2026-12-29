@@ -36,8 +36,9 @@ public class VehicleTests
     }
 
     [Theory]
-    [InlineData("gen5-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
-    [InlineData("gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen6-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
+    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-2")]
+    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-4")]
     public void Between_trees_and_houses_vehicles_get_wherever_they_are_sent(string code)
     {
         var map = MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -68,7 +69,7 @@ public class VehicleTests
     public void No_part_of_a_vehicle_gets_into_a_house_the_water_or_another_vehicle()
     {
         const float scrape = 0.25f;
-        var map = MapGenerator.Create(MapSettings.FromCode("gen5-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen6-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
         var simulation = new Simulation(map, 3);
         var random = new Random(3);
         Vector2 Somewhere() => simulation.World.Navigation.NearestDrivable(new(random.Next(5, map.Width - 5), random.Next(5, map.Depth - 5)));
@@ -121,6 +122,23 @@ public class VehicleTests
         Go(simulation, squad, new(110, 10));
         Run(simulation, 60);
         Assert.True(Vector2.Distance(squad.Vehicle!.Position, new(110, 10)) < 5, squad.Vehicle.Position.ToString());
+    }
+
+    [Fact]
+    public void Nobody_drives_over_a_man_who_lies_in_the_way()
+    {
+        var map = new GameMap(120, 60);
+        // In the open it steers round him, between the walls somebody has to pull him aside.
+        map.Fill(60, 20, 30, 8, Terrain.Building);
+        map.Fill(60, 34, 30, 8, Terrain.Building);
+        var simulation = new Simulation(map, 1);
+        var men = simulation.AddSquad(0, SquadType.MachineGun, new(20, 50), 0).Members;
+        foreach (var man in men) simulation.World.Combat.Strike(man, Wound.Critical);
+        (men[0].Position, men[1].Position, men[2].Position) = (new(35, 31), new(48, 30.6f), new(75, 31));
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(20, 31), 0);
+        Go(simulation, squad, new(110, 31));
+        Run(simulation, 60, () => Assert.All(men, man => Assert.True(squad.Vehicle!.DistanceTo(man.Position) > 0, $"{squad.Vehicle.Position} over {man.Position}")));
+        Assert.True(Vector2.Distance(squad.Vehicle!.Position, new(110, 31)) < 5, squad.Vehicle.Position.ToString());
     }
 
     [Fact]

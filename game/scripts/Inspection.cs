@@ -27,7 +27,8 @@ namespace Bounding.Game;
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6"; with "--near" and no order they count from the first man of the selected squads.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,rhold:800:400,double:800:400,move:10:10" plays keys and the mouse,
-/// one step per frame before the picture, to try what the player would do by hand.
+/// one step per frame before the picture, to try what the player would do by hand. "lhold" pulls the left button and does not let go,
+/// "corner" pulls it and lets go with Shift, as for a bend in what is to be built.
 /// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
 /// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
@@ -447,6 +448,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "aimup" => (i < 3 ? BodyPose.Aim : BodyPose.KneelingAim).AimedAt(-30 + i % 3 * 30),
                 "dive" => share < 0.5f ? BodyPose.Blend(BodyPose.Moving(0.1f, true), BodyPose.Diving, share * 2) : BodyPose.Blend(BodyPose.Diving, BodyPose.ProneAim, share * 2 - 1),
                 "vault" => BodyPose.Vaulting(share),
+                "blown" => BodyPose.Thrown(true, Mathf.Min(1, share * 1.5f), Mathf.Max(0, share * 3 - 2)),
+                "riseface" => BodyPose.Rising(share, onlyToHisKnees: false),
+                "riseback" => BodyPose.Rising(share, onlyToHisKnees: true),
+                "riseknee" => BodyPose.Aim.Struck(share),
+                "creep" => BodyPose.Clearing(share, 0).Stepping(i < 2 ? Moves.Creep : i < 4 ? Moves.CreepAside : Moves.BackAway, i * 0.55f, 1),
+                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.15f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
                 _ => BodyPose.Resting,
@@ -558,8 +565,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1 });
                 if (to != from) _steps.Enqueue(new InputEventMouseMotion { Position = to, GlobalPosition = to, ButtonMask = mask });
-                if (parts[0] == "rhold") continue;
-                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to });
+                if (parts[0] is "rhold" or "lhold") continue;
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to, ShiftPressed = parts[0] == "corner" });
             }
         }
     }

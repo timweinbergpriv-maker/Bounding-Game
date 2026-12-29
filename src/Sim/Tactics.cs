@@ -497,36 +497,30 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// Has the squad dig or build along a line. Every man gets a piece of it and goes on to the
     /// next open one until the line is finished.
     /// </summary>
-    public void Build(WorkKind kind, Vector2 from, Vector2 to)
+    /// <param name="wanted">Which way the work is to look, if the player has said so.</param>
+    /// <param name="share">Which of all the men who build along the line are those of this squad.</param>
+    public void Build(WorkKind kind, Vector2[] path, float? wanted, bool hasCoveredWay, (int First, int End, int All) share)
     {
         var fit = squad.Fit.Where(IsAble).ToList();
         if (fit.Count == 0) return;
-        var rules = Balance.Default.Works;
-        var length = MathF.Min(Vector2.Distance(from, to), rules.LongestLine);
+        path = WorkLayout.Shorten(path);
+        var (men, isPoint) = (share.All, WorkLayout.Length(path) < WorkLayout.ShortestLine);
         // An obstacle goes across the way the squad comes, everything else across the way it looks.
-        var facing = kind.NeedsEngineers() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
-        var along = length < 0.5f ? Formations.Right(facing) : Vector2.Normalize(to - from);
-        // The logs of a roof lie side by side, so a nest never goes askew.
-        if (kind.IsRoofed()) along = MathF.Abs(along.X) > MathF.Abs(along.Y) ? new Vector2(MathF.Sign(along.X), 0) : new Vector2(0, MathF.Sign(along.Y));
-        // A single point stands for a line through it that is as long as the squad needs.
-        if (length < 0.5f)
+        var facing = wanted ?? (kind.NeedsEngineers() && Vector2.Distance(path[0], squad.Centre) > ComesFromAfar ? Formations.Facing(path[0] - squad.Centre) : squad.OrderFacing);
+        if (isPoint)
         {
-            length = kind.NeedsEngineers() ? rules.Engineering[kind].Line : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
-            from -= along * length / 2;
+            // Left to itself, a squad lays its roofs straight.
+            if (wanted is null && kind.IsRoofed()) facing = Formations.Facing(Straight(Formations.Direction(facing)));
+            path = WorkLayout.Usual(kind, path[0], facing, men = fit.Count);
         }
 
-        var cells = new List<int>();
-        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.NeedsEngineers() ? rules.Engineering[kind].Spacing : 1)) + 1;
-        for (var i = 0; i < count; i++)
-        {
-            var place = from + along * (count == 1 ? 0 : length * i / (count - 1));
-            var cell = world.Map.CellOf(place);
-            // The pole of a net stands beside the trench that it covers.
-            if (kind == WorkKind.DroneNet && !world.Works.IsOpen(cell, kind))
-                for (var step = 1; step <= 2 && !world.Works.IsOpen(cell, kind); step++) cell = world.Map.CellOf(place - Formations.Direction(facing) * step);
-            if (!cells.Contains(cell) && world.Works.IsOpen(cell, kind) && world.Map.HouseAt(place) is null) cells.Add(cell);
-        }
-        if (cells.Count == 0)
+        List<int> Fitting(WorkKind work, Vector2[] line) => WorkLayout.Cells(world.Map, work, line, facing, men, cell => world.Works.IsOpen(cell, work)).Open;
+        var line = Fitting(kind, path);
+        var roofs = hasCoveredWay ? Fitting(WorkKind.Dugout, WorkLayout.CoveredWay(path, facing)) : [];
+        // Its share of the line, or all of it where there is not enough for everybody.
+        var cells = line[(line.Count * share.First / share.All)..(line.Count * share.End / share.All)];
+        if (cells.Count == 0) cells = line;
+        if (cells.Count == 0 && roofs.Count == 0)
         {
             squad.Reasons.Refuse("Hier lässt sich nichts bauen");
             if (squad.Leader is { } leader) world.Say(leader, "Hier lässt sich nichts bauen!");
@@ -534,13 +528,19 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // The work faces the enemy if one is known, else away from where the squad came from.
-        var middle = world.Map.Centre(cells[cells.Count / 2]);
-        var normal = new Vector2(-along.Y, along.X);
-        var away = middle - squad.Centre;
-        var threat = Nearest(Certain(squad.Leader))?.Position
-            ?? middle + (away.Length() > 3 ? away : Formations.Direction(squad.Leader?.Facing ?? squad.OrderFacing));
-        if (Vector2.Dot(threat - middle, normal) < 0) normal = -normal;
-        Set(cells, kind, clears: false, middle, Formations.Facing(normal));
+        var middle = world.Map.Centre((cells.Count > 0 ? cells : roofs) is var all ? all[all.Count / 2] : 0);
+        if (wanted is null)
+        {
+            var away = middle - squad.Centre;
+            var threat = Nearest(Certain(squad.Leader))?.Position
+                ?? middle + (away.Length() > 3 ? away : Formations.Direction(squad.Leader?.Facing ?? squad.OrderFacing));
+            var along = WorkLayout.Along(path);
+            var normal = new Vector2(-along.Y, along.X);
+            facing = Formations.Facing(Vector2.Dot(threat - middle, normal) < 0 ? -normal : normal);
+        }
+        if (cells.Count == 0) (cells, roofs, kind) = (roofs, [], WorkKind.Dugout);
+        Set(cells, kind, clears: false, middle, facing);
+        if (roofs.Count > 0) (_frontTrench, _roofsNext) = (cells, roofs);
         if (squad.Leader is { } speaker)
         {
             world.Say(speaker, kind switch
@@ -603,8 +603,26 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Where a man stands while he works on a cell: in his hole, or behind what he puts up or takes away.</summary>
     public Vector2 WorkPlace(int cell) => WorkPlace(cell, _workKind.IsDug() ? 0 : 1);
 
-    private Vector2 WorkPlace(int cell, float behind) =>
-        world.Map.Centre(cell) - Formations.Direction(_workFacing) * behind;
+    private Vector2 WorkPlace(int cell, float behind)
+    {
+        var usual = world.Map.Centre(cell) - Formations.Direction(_workFacing) * behind;
+        if (behind != 1 || HasRoom(usual)) return usual;
+        // Where the line bends, the next piece may be behind this one. Then the nearest free side of it will do.
+        foreach (var turn in Aside)
+        {
+            var place = world.Map.Centre(cell) - Formations.Direction(_workFacing + turn);
+            if (HasRoom(place)) return place;
+        }
+        return usual;
+
+        bool HasRoom(Vector2 place)
+        {
+            int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+            return world.Map.Contains(x, z) && !_sites.Contains(world.Map.Index(x, z)) && world.Places.CanStandAt(x, z);
+        }
+    }
+
+    private static readonly float[] Aside = [MathF.PI / 4, -MathF.PI / 4, MathF.PI / 2, -MathF.PI / 2, 3 * MathF.PI / 4, -3 * MathF.PI / 4, MathF.PI];
 
     private bool IsToDo(int cell) => _clears ? world.Works.IsObstacle(cell) : world.Works.IsOpen(cell, _workKind);
 

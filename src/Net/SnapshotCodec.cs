@@ -27,6 +27,7 @@ internal static class SnapshotCodec
 
     /// <summary>Whether he sits in a vehicle shares a byte with the stance.</summary>
     private const byte AboardBit = 128;
+    private const byte DownBit = 64;
 
     [Flags]
     private enum SoldierPart : uint
@@ -157,6 +158,10 @@ internal static class SnapshotCodec
             writer.Fixed16((ushort)simEvent.ToX);
             writer.Fixed16((ushort)simEvent.ToY);
             writer.Fixed16((ushort)simEvent.ToZ);
+            if (simEvent.Kind != WireEventKind.Thrown) continue;
+            writer.Fixed16((ushort)simEvent.BlastX);
+            writer.Fixed16((ushort)simEvent.BlastY);
+            writer.Fixed16((ushort)simEvent.BlastZ);
         }
     }
 
@@ -236,6 +241,10 @@ internal static class SnapshotCodec
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast or WireEventKind.Armour or WireEventKind.Incoming => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0),
+                WireEventKind.Thrown => new WireEvent(tick - age, kind, soldier, detail, false,
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
+                    (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
+                    BlastX: (short)reader.Fixed16(), BlastY: (short)reader.Fixed16(), BlastZ: (short)reader.Fixed16()),
                 WireEventKind.News => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), 0, 0, 0, 0),
                 _ => throw new WireException($"Unknown event {(byte)kind}."),
@@ -338,7 +347,7 @@ internal static class SnapshotCodec
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
         if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Level != before.Level
-            || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard) parts |= SoldierPart.Posture;
+            || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard || now.IsDown != before.IsDown) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended || now.GoesUpstairs != before.GoesUpstairs || now.Experience != before.Experience) parts |= SoldierPart.Mood;
@@ -366,7 +375,7 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Facing)) writer.Int((short)(now.Facing - before.Facing));
         if (parts.HasFlag(SoldierPart.Posture))
         {
-            writer.Byte((byte)(now.Stance | (now.IsAboard ? AboardBit : 0)));
+            writer.Byte((byte)(now.Stance | (now.IsAboard ? AboardBit : 0) | (now.IsDown ? DownBit : 0)));
             writer.Byte(now.Height);
             // How he moves and what his hands do share a byte.
             writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
@@ -415,7 +424,7 @@ internal static class SnapshotCodec
             byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
             soldier = soldier with
             {
-                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
+                Stance = (byte)(stance & ~(AboardBit | DownBit)), IsAboard = (stance & AboardBit) != 0, IsDown = (stance & DownBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
             };
         }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };
