@@ -26,7 +26,7 @@ public class SimulationTests
         var simulation = VillageMatch.Create(1);
         simulation.Submit(0, new MoveCommand(SquadsOf(simulation, 0), Peaceful(new(170, 100), formation)));
         simulation.Submit(1, new MoveCommand(SquadsOf(simulation, 1), Peaceful(new(30, 100), formation)));
-        for (var tick = 0; tick < 150 * Simulation.TicksPerSecond; tick++)
+        for (var tick = 0; tick < 155 * Simulation.TicksPerSecond; tick++)
         {
             simulation.Step();
             Assert.All(simulation.Soldiers, s => Assert.True(simulation.Map.IsPassable(s.Position)));
