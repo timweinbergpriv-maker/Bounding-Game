@@ -183,7 +183,7 @@
   },
   "works": {
     "foxholeDepth": 0.8, "foxholeSeconds": 40, "trenchDepth": 1.4, "trenchSeconds": 60, "sandbagSeconds": 30, "engineerSpeed": 2,
-    "restSeconds": 30, "longestLine": 30,
+    "restSeconds": 30, "longestLine": 60,
     "mineCareSpeed": 0.25, "mineFoundByEngineers": 8, "mineFoundAfterBlast": 8, "powerThatBlowsMines": 4, "clearRadius": 6, "powerThatBreaksRoofs": 9,
     "nestReach": 2.5, "nestStopsBullet": 0.5, "nestStopsSplinter": 0.75, "nestSteadiness": 0.7,
     "netRadius": 4, "netHeight": 3.2, "netCatches": 0.8, "netTears": 0.5, "netView": 0.5,
