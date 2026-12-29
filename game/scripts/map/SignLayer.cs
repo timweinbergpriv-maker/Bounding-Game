@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
@@ -35,6 +37,9 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     /// <summary>One from close by, less from farther away.</summary>
     public static float Share(float distance) => SignHeight(distance) / LargeSign;
+
+    /// <summary>As in <see cref="SignStack.Overlay"/>.</summary>
+    public Func<IReadOnlyList<Rect2>> Overlay { set => _stack.Overlay = value; }
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
