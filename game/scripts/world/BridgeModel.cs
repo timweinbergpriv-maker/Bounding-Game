@@ -40,7 +40,7 @@ public static class BridgeModel
             sketch.Paint = Shade.Darkened(0.35f);
             sketch.Quad(new(x, left, half), new(x + Cut, right, half), new(x + Cut, right, -half), new(x, left, -half));
         }
-        return new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.45f, 0.9f)) };
+        return new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.45f, 0.9f, openToSky: 0.7f)) };
 
         // From the top of the deck down to the arch, or into the ground at a pier.
         float Underside(float x)

@@ -51,9 +51,9 @@ public enum Refusal : byte
 
 /// <summary>
 /// Which match is played. The map is the village or the code of a generated one, from which every
-/// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up.
+/// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up, Conditions are the time of day and the weather.
 /// </summary>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small)
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default)
 {
     public const string Village = "village";
 
@@ -64,22 +64,26 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 
     public Simulation CreateSimulation()
     {
-        var simulation = new Simulation(CreateMap(Map), Seed);
+        var simulation = new Simulation(CreateMap(Map, Conditions), Seed);
         if (Mode == GameMode.Operation) simulation.BeginOperation(Force);
         else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;
     }
 
-    public static GameMap CreateMap(string map) =>
-        map == Village ? VillageMatch.CreateMap()
-        : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
-        : throw new ArgumentException($"Unknown map {map}.");
+    public static GameMap CreateMap(string map, Conditions conditions = default)
+    {
+        var land = map == Village ? VillageMatch.CreateMap()
+            : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
+            : throw new ArgumentException($"Unknown map {map}.");
+        land.Conditions = conditions;
+        return land;
+    }
 }
 
 /// <summary>What the host tells a client who may join.</summary>
 /// <param name="Match">Rises with every new match on this line. The same number again means: back in the match that was running.</param>
-internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int TicksPerSnapshot, int Match = 0)
+internal sealed record Welcome(int Player, string Map, Conditions Conditions, int TicksPerSecond, int TicksPerSnapshot, int Match = 0)
 {
     /// <summary>The type that snapshots of this match travel under.</summary>
     public MessageType SnapshotType => SnapshotTypeOf(Match);
@@ -93,6 +97,8 @@ internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int T
         writer.Byte((byte)MessageType.Welcome);
         writer.Byte((byte)Player);
         writer.Text(Map);
+        writer.Byte((byte)Conditions.Daylight);
+        writer.Byte((byte)Conditions.Weather);
         writer.Byte((byte)TicksPerSecond);
         writer.Byte((byte)TicksPerSnapshot);
         writer.UInt(Match);
@@ -100,7 +106,7 @@ internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int T
 
     public static Welcome Read(ref ByteReader reader)
     {
-        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), reader.Byte(), reader.Byte(), reader.UInt(int.MaxValue));
+        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), new Conditions((Daylight)reader.Byte(), (Weather)reader.Byte()), reader.Byte(), reader.Byte(), reader.UInt(int.MaxValue));
         reader.End();
         if (welcome.TicksPerSecond == 0 || welcome.TicksPerSnapshot == 0) throw new WireException("Welcome without a rate.");
         return welcome;

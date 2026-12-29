@@ -250,6 +250,17 @@ Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
 (200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
 
+## Tageszeit und Wetter
+
+`Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit oder neblig ist. Beides bleibt eine Partie lang gleich. Die Werte stehen in `balance.json` unter `conditions`:
+
+- **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
+- **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
+
+In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts.
+
+Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
+
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
@@ -393,8 +404,8 @@ ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen.
 Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
 sein Spiel, ist die Partie zu Ende.
 
-Das Netzmodul kann eine Revanche: Wünschen sie sich beide, beginnt über dieselbe Verbindung eine neue Partie
-auf derselben Karte, ohne neue Einladung. Den Knopf dafür bekommt der Bildschirm am Spielende.
+Am Ende einer Operation gibt es den Knopf „Revanche“. Wollen beide, beginnt über dieselbe Verbindung eine neue
+Partie auf derselben Karte, ohne neue Einladung.
 
 ### Zum Testen auf einem Rechner
 

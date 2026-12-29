@@ -170,7 +170,7 @@ internal sealed class Drones(World world)
         var openness = Openness(man.Position);
         if (openness < 0.05f) return 0;
         if (world.Map.DugAt((int)man.Position.X, (int)man.Position.Y) >= 0.5f) openness *= DugInShare;
-        return openness * world.Visibility(drone.Position, man.Top);
+        return openness * world.Visibility(drone.Position, man.Top, Light.Thermal);
     }
 
     /// <summary>A scout drone of the player that has the place in its picture, or null.</summary>
@@ -478,7 +478,7 @@ internal sealed class Drones(World world)
         {
             if (soldier.Squad.Player == drone.Player || !soldier.Condition.IsConscious) continue;
             var distance = Vector3.Distance(soldier.Top, drone.Position);
-            var range = drone.Values.HeardFrom * (soldier.Squad.IsInCombat ? 0.6f : 1) * (world.Map.HouseAt(soldier.Position) is null ? 1 : 0.5f);
+            var range = drone.Values.HeardFrom * world.Hearing * (soldier.Squad.IsInCombat ? 0.6f : 1) * (world.Map.HouseAt(soldier.Position) is null ? 1 : 0.5f);
             if (distance > range) continue;
             if (!Knows(soldier, drone))
             {
