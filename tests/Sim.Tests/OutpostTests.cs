@@ -301,7 +301,7 @@ public class OutpostTests
         Assert.Equal(-1, truck.Outpost);
     }
 
-    private const string Generated = "gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
+    private const string Generated = "gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
 
     [Fact]
     public void The_computer_sets_up_an_outpost_on_its_way_forward_and_lorries_fill_it()

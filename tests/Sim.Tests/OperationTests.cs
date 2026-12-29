@@ -50,10 +50,10 @@ public class OperationTests
 
     /// <summary>Steep land leaves no room for the base at its road, and where rivers meet a bridge may lose one of its ends.</summary>
     [Theory]
-    [InlineData("gen6-400-steep-1.0.2-2.0-12.large-much-little-932")]
-    [InlineData("gen6-200-steep-1.2.0-0.1-4.large-little-little-644")]
-    [InlineData("gen6-400-steep-1.6.0-2.3-12.large-medium-medium-653")]
-    [InlineData("gen6-400-steep-1.6.0-2.3-12.small-little-little-476")]
+    [InlineData("gen7-400-steep-1.0.2-2.0-12.large-much-little-932")]
+    [InlineData("gen7-200-steep-1.2.0-0.1-4.large-little-little-644")]
+    [InlineData("gen7-400-steep-1.6.0-2.3-12.large-medium-medium-653")]
+    [InlineData("gen7-400-steep-1.6.0-2.3-12.small-little-little-476")]
     public void An_operation_begins_on_difficult_land_as_well(string code)
     {
         var simulation = new Simulation(MapGenerator.Create(MapSettings.FromCode(code)!), 1);
@@ -81,11 +81,11 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen6-200-flat-0.1.2-0.0-4.medium-little-little-3")]
-    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
-    [InlineData("gen6-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
-    [InlineData("gen6-600-steep-0.5.4-2.2-20.large-much-much-2")]
-    [InlineData("gen6-800-flat-0.0.8-0.0-10.small-little-much-5")]
+    [InlineData("gen7-200-flat-0.1.2-0.0-4.medium-little-little-3")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen7-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
+    [InlineData("gen7-600-steep-0.5.4-2.2-20.large-much-much-2")]
+    [InlineData("gen7-800-flat-0.0.8-0.0-10.small-little-much-5")]
     public void Both_sides_start_with_a_base_riflemen_and_engineers(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -120,7 +120,7 @@ public class OperationTests
     [Fact]
     public void Larger_forces_get_more_men_and_more_supply_up_to_the_limit()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen6-800-flat-0.0.8-0.0-10.small-little-much-5")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen7-800-flat-0.0.8-0.0-10.small-little-much-5")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation(ForceSize.Large);
 
@@ -346,10 +346,10 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen6-200-flat-0.1.2-0.0-4.medium-little-little-7")]
-    [InlineData("gen6-200-hilly-0.2.1-0.1-6.small-little-much-4")]
-    [InlineData("gen6-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
-    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen7-200-flat-0.1.2-0.0-4.medium-little-little-7")]
+    [InlineData("gen7-200-hilly-0.2.1-0.1-6.small-little-much-4")]
+    [InlineData("gen7-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
     public void Where_the_land_gives_cover_the_bases_stand_out_of_sight_of_each_other(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
