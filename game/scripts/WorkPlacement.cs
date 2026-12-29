@@ -37,6 +37,9 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private bool _isTurnedAround;
     private Vector2 _mouse;
 
+    /// <summary>Begun with Shift, the work comes after what the squads have been told before.</summary>
+    private bool _isLater;
+
     public bool IsActive => _wish is not null;
 
     /// <summary>True as soon as the player has begun something else that waits for a click.</summary>
@@ -63,7 +66,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         Cancel();
         Began();
-        (_wish, _mouse) = (wish, GetViewport().GetMousePosition());
+        (_wish, _mouse, _isLater) = (wish, GetViewport().GetMousePosition(), Planning.IsQueueing);
     }
 
     public void Cancel()
@@ -106,6 +109,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         switch (input)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button:
+                if (_corners.Count == 0) _isLater |= button.ShiftPressed;
                 (_pressedAt, _pressedGround) = (button.Position, views.GroundAt(button.Position)?.ToSim());
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
@@ -140,17 +144,18 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         if (_wish is not { } wish || _draft is not { } draft) return;
         var squads = Builders(wish);
+        var isLater = _isLater || Planning.IsQueueing;
         if (draft.Outpost is { } outpost)
         {
             // In front of an outpost the engineers find the best side themselves.
-            planning.Send(new ActCommand(squads, Deed.Entrench, draft.Path[0]));
+            planning.Send(new ActCommand(squads, Deed.Entrench, draft.Path[0]), isLater);
         }
         else
         {
             // Here nothing can be built, and the hint says so: the player may try another place.
             if (draft.Open.Count + draft.Roofs.Count == 0) return;
             planning.Send(new FortifyCommand(squads, wish.Kind, draft.Path[0], draft.Path[^1], draft.Facing,
-                draft.Path.Length > 2 ? draft.Path[1..^1] : null, wish.IsPosition));
+                draft.Path.Length > 2 ? draft.Path[1..^1] : null, wish.IsPosition), isLater);
         }
         Cancel();
     }

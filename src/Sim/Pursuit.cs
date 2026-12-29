@@ -10,7 +10,7 @@ namespace Bounding.Sim;
 internal sealed class Pursuit(World world, Squad squad)
 {
     /// <summary>An enemy this close to where the last one was is taken for the same one.</summary>
-    private const float SameEnemyMetres = 25;
+    internal const float SameEnemyMetres = 25;
 
     /// <summary>Smaller steps of the enemy are not worth new places for everyone.</summary>
     private const float WorthFollowingMetres = 8;
@@ -24,6 +24,9 @@ internal sealed class Pursuit(World world, Squad squad)
 
     /// <summary>Begins after the squad was given its order. It then stays as far beside the enemy as it was sent.</summary>
     public void Begin(Vector2 enemy) => (_enemy, _beside) = (enemy, squad.OrderCentre - enemy);
+
+    /// <summary>The place of the enemy it is after, or null.</summary>
+    public Vector2? Enemy => _enemy;
 
     public void End() => _enemy = null;
 

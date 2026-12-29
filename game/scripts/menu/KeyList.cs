@@ -18,6 +18,7 @@ public partial class KeyList(Action<string> say) : VBoxContainer
         ("Vorrücken und Blickrichtung festlegen", "Mit rechts klicken und ziehen"),
         ("Schnell vorrücken", "Doppelklick rechts"),
         ("Schleichen", "Alt + Rechtsklick"),
+        ("Befehl hinten anhängen", "Umschalt + Befehl geben"),
         ("Befehlskarte öffnen", "Rechte Maustaste halten"),
         ("Kamera verschieben", "Mausrad drücken und ziehen"),
         ("Zoomen", "Mausrad drehen"),

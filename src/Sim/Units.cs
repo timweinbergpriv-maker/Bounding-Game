@@ -407,6 +407,7 @@ public sealed class Squad
         Type = type;
         Tactics = new Tactics(world, this);
         Reasons = NewReasons();
+        Queue = NewQueue();
     }
 
     public int Id { get; }
@@ -471,6 +472,12 @@ public sealed class Squad
     internal Reasons Reasons { get; }
 
     private Reasons NewReasons() => new(_world, this);
+
+    /// <summary>What the player wants it to do after what it is doing now.</summary>
+    [field: IfMissing(From = nameof(NewQueue))]
+    internal OrderQueue Queue { get; }
+
+    private OrderQueue NewQueue() => new(_world, this);
 
     /// <summary>True after the leader fell, until the next man has taken over.</summary>
     public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;

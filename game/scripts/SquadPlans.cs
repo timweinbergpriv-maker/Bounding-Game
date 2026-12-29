@@ -34,6 +34,9 @@ public sealed record PlanSketch(int SquadId, bool IsSelected, float Facing)
 {
     public List<PlanLine> Lines { get; } = [];
     public List<PlanNote> Notes { get; } = [];
+
+    /// <summary>Where it goes on to after its goal, one after the other.</summary>
+    public List<SimVector> Stops { get; } = [];
     public SimVector? Goal { get; set; }
     public SimVector? Smoke { get; set; }
     public SimVector[] Men { get; set; } = [];
@@ -68,17 +71,19 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         var roles = session.Current.Missions
             .SelectMany(mission => mission.Tasks.Select(task => (task.SquadId, Name: NameOf(mission.Kind, task.Role))))
             .ToLookup(task => task.SquadId, task => task.Name);
-        var waiting = WaitingOrders(squads, men, centres);
+        var next = squads.ToDictionary(squad => squad.Id, squad => new List<QueuedStep>(squad.Next ?? []));
+        var waiting = WaitingOrders(squads, men, centres, next);
         var sketches = new List<PlanSketch>();
         foreach (var squad in squads)
         {
             var isSelected = army.Selected.Contains(squad.Id);
             var orders = waiting.GetValueOrDefault(squad.Id) ?? [];
-            if (!all && !isSelected && orders.Count == 0) continue;
+            if (!all && !isSelected && orders.Count == 0 && (!planning.IsHolding || next[squad.Id].Count == 0)) continue;
             var sketch = new PlanSketch(squad.Id, isSelected, orders.LastOrDefault(order => order.Target is not null)?.Facing ?? squad.Plan?.Facing ?? 0);
             // A waiting order ends the present plan, unless both can be done together.
             if (orders.All(order => GoesAlong(order.Command))) AddPresent(sketch, squad, army.PlaceOf(squad.Id), roles[squad.Id].FirstOrDefault(), sayWhenIdle: all);
             foreach (var order in orders) AddWaiting(sketch, order, army.PlaceOf(squad.Id));
+            AddNext(sketch, next[squad.Id], army.PlaceOf(squad.Id));
             sketches.Add(sketch);
         }
 
@@ -151,6 +156,25 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         sketch.Notes.Add(new PlanNote(aim, OrderCard.NameOf(deed)));
     }
 
+    /// <summary>What is to come after that, numbered in the order in which the squad will do it.</summary>
+    private static void AddNext(PlanSketch sketch, List<QueuedStep> steps, SimVector centre)
+    {
+        var from = sketch.Goal ?? (sketch.Lines.Count > 0 ? sketch.Lines[^1].Points[^1] : centre);
+        var number = sketch.Lines.Count > 0 || sketch.Goal is not null ? 2 : 1;
+        foreach (var step in steps)
+        {
+            var place = step.Place ?? from;
+            if (SimVector.Distance(from, place) >= ShortestLine)
+                sketch.Lines.Add(new PlanLine([from, place], PlanStroke.Later));
+            if (step.MovesSquad)
+            {
+                sketch.Stops.Add(place);
+                from = place;
+            }
+            sketch.Notes.Add(new PlanNote(place, Words.Of($"{number++}. {Planning.NameOf(step)}")));
+        }
+    }
+
     private void AddWaiting(PlanSketch sketch, WaitingOrder order, SimVector centre)
     {
         if (order.Command is ActCommand { Deed: not Deed.Storm } act && order.Target is { } aim)
@@ -172,7 +196,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
     /// <summary>What one squad is told to do once the match goes on. The target is missing when the deed has no place.</summary>
     private sealed record WaitingOrder(Command Command, SimVector? Target, float Facing, SimVector[] Men);
 
-    private Dictionary<int, List<WaitingOrder>> WaitingOrders(List<SquadState> squads, ILookup<int, SoldierState> men, Dictionary<int, SimVector> centres)
+    private Dictionary<int, List<WaitingOrder>> WaitingOrders(List<SquadState> squads, ILookup<int, SoldierState> men, Dictionary<int, SimVector> centres, Dictionary<int, List<QueuedStep>> next)
     {
         var orders = new Dictionary<int, List<WaitingOrder>>();
         if (!planning.IsHolding)
@@ -186,14 +210,29 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
             var places = squads.Where(squad => command.SquadIds.Contains(squad.Id))
                 .Select(squad => new SquadPlace(squad.Id, centres[squad.Id], men[squad.Id].Count(), session.ConductOf(squad.Id).Formation)).ToList();
             if (places.Count == 0) continue;
+            if (command is QueueCommand { Next: var later })
+            {
+                var ends = places.Select(place => place with { Centre = EndOf(place.Id) }).ToList();
+                foreach (var (id, place, _) in QueuedSteps.Places(later, ends, 0)) next[id].Add(QueuedSteps.Of(later, place));
+                continue;
+            }
             foreach (var (id, order) in OrdersOf(command, places, men[places[0].Id].First().Facing))
             {
                 if (!orders.TryGetValue(id, out var list)) orders[id] = list = [];
                 list.RemoveAll(earlier => Replaces(command, earlier.Command));
                 list.Add(order);
+                if (!GoesAlong(command)) next[id].Clear();
             }
         }
         return orders;
+
+        // Where a squad will be once it has done all it has been told so far.
+        SimVector EndOf(int id)
+        {
+            if (next[id].FindLast(step => step.MovesSquad) is { Place: { } last }) return last;
+            if (orders.TryGetValue(id, out var given) && given.FindLast(order => !GoesAlong(order.Command))?.Target is { } target) return target;
+            return squads.Find(squad => squad.Id == id).Plan?.Goal ?? centres[id];
+        }
     }
 
     private IEnumerable<(int SquadId, WaitingOrder Order)> OrdersOf(Command command, List<SquadPlace> squads, float presentFacing)
@@ -218,7 +257,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
     }
 
     /// <summary>Firing, smoke and rescue go along with a movement; everything else starts anew.</summary>
-    private static bool GoesAlong(Command command) => command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Recover or Deed.Scout or Deed.DroneStrike or Deed.Bombard };
+    private static bool GoesAlong(Command command) => command is ActCommand { Deed: Deed.Suppress or Deed.Smoke or Deed.Recover or Deed.Grenade or Deed.Scout or Deed.DroneStrike or Deed.Bombard };
 
     private static bool Replaces(Command next, Command earlier) => !GoesAlong(next)
         || (next is ActCommand act && act.Deed != Deed.Smoke && earlier is ActCommand other && other.Deed == act.Deed);
