@@ -153,6 +153,15 @@
     "shortestRange": 20, "range": 220, "speed": 140, "dispersion": 6, "aimSeconds": 2, "reloadSeconds": 10, "aimHeight": 1,
     "ownMenClearance": 14, "mostUncertain": 6
   },
+  "artillery": {
+    "calls": {
+      "Explosive": { "cost": 120, "shells": 8, "scatter": 20 },
+      "Smoke": { "cost": 50, "shells": 6, "scatter": 15 }
+    },
+    "firstReadySeconds": 180, "readySeconds": 150, "prepareSeconds": 15, "flightSeconds": 8, "correctSeconds": 5, "secondsBetweenShells": 2,
+    "firstError": 40, "rangingScatter": 4, "correction": 0.4, "goodEnough": 14, "mostRangingShells": 2,
+    "spotterRange": 300, "ownMenClearance": 65, "holdSeconds": 20, "whistleSeconds": 1.6, "whistleRange": 70
+  },
   "mortar": {
     "shortestRange": 60, "range": 450, "flightSeconds": 7, "longerSeconds": 7, "setUpSeconds": 7, "secondsBetweenBombs": 3,
     "pauseSeconds": 25, "bombsPerMission": 4, "bombsOrdered": 6, "scatter": 16, "leastScatter": 5, "correction": 0.65, "spotterRange": 250,

@@ -27,6 +27,7 @@ public sealed class Simulation
 
     public GameMap Map => _world.Map;
     internal World World => _world;
+    internal uint Seed => _seed;
     public int Tick => _world.Tick;
     public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
 
@@ -184,7 +185,7 @@ public sealed class Simulation
             _history.Add(new IssuedCommand(Tick, player, command));
             return;
         }
-        if (command is BuildCommand or RecruitCommand)
+        if (command is BuildCommand or RecruitCommand or FireSupportCommand or CeaseFireCommand)
         {
             if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));
             return;

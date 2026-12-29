@@ -234,13 +234,20 @@ internal sealed class Operation
     [NotSaved] private SupplyRoads? _roads;
     private bool _roadsAreDue = true;
 
-    private Operation(World world)
+    private Operation(World world, uint seed)
     {
         _world = world;
         Medical = new Medical(world, Structures);
+        Artillery = new Artillery(world, this, seed);
     }
 
     public Medical Medical { get; }
+
+    /// <summary>The guns off the map that both sides can call.</summary>
+    [field: IfMissing(From = nameof(NewArtillery))]
+    public Artillery Artillery { get; }
+
+    private Artillery NewArtillery() => new(_world, this, 1);
 
     public Side[] Sides { get; } = [new(0), new(1)];
     public List<Locality> Sites { get; } = [];
@@ -270,7 +277,7 @@ internal sealed class Operation
     /// <param name="isLesson">Then the other side has nothing but its base, and nobody wins: the script says when it is over.</param>
     public static Operation Begin(Simulation simulation, bool isLesson = false)
     {
-        var operation = new Operation(simulation.World) { IsLesson = isLesson };
+        var operation = new Operation(simulation.World, simulation.Seed) { IsLesson = isLesson };
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -286,6 +293,7 @@ internal sealed class Operation
         foreach (var side in Sides) Provide(side);
         Haul();
         Medical.Update();
+        Artillery.Update();
         Refill();
         Service();
         if (_world.Tick % Simulation.TicksPerSecond == 0) Guard();
@@ -296,6 +304,8 @@ internal sealed class Operation
     {
         BuildCommand build => Order(player, build),
         RecruitCommand recruit => Order(player, recruit),
+        FireSupportCommand { IsValid: true } call => Artillery.Call(player, call),
+        CeaseFireCommand => Artillery.CeaseFire(player),
         _ => false,
     };
 
@@ -326,7 +336,7 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)] };
+            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)], Artillery = Artillery.Report(player) };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers

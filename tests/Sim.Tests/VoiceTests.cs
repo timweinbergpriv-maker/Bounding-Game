@@ -17,6 +17,7 @@ public partial class VoiceTests
         "Sind auf Minen gestoßen.", "Minen entdeckt.", "Hier gibt es nichts zu räumen.", "Nachschub reicht nicht zum Bauen.",
         "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
         "Vorposten steht.", "Vorposten ist repariert.",
+        "Einschlag gesehen.", "Wir korrigieren.", "Einschlag liegt gut.", "Wirkungsfeuer.", "Artillerie!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

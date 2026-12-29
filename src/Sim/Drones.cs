@@ -171,6 +171,11 @@ internal sealed class Drones(World world)
         return openness * world.Visibility(drone.Position, man.Top);
     }
 
+    /// <summary>A scout drone of the player that has the place in its picture, or null.</summary>
+    public Drone? WatcherOf(int player, Vector2 place) => _flying.Find(drone => drone.Player == player && drone is { Kind: DroneKind.Scout, IsFlown: true }
+        && Vector2.Distance(drone.Place, place) <= Rules.ViewRadius && IsLinked(drone)
+        && world.Visibility(drone.Position, new Vector3(place.X, world.Map.HeightAt(place) + 1, place.Y)) > 0.3f);
+
     public bool Sees(int player, int soldierId) =>
         _flying.Any(drone => drone.Player == player && drone.IsFlown && drone.Attention.GetValueOrDefault(soldierId) >= 1);
 

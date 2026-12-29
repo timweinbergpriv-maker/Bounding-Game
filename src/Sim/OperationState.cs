@@ -78,6 +78,18 @@ public enum News : byte
 
     /// <summary>The stock of an outpost is used up.</summary>
     OutpostEmpty,
+
+    /// <summary>The guns off the map take a call from now on.</summary>
+    ArtilleryReady,
+
+    /// <summary>Nobody has seen where the first shell came down, so the guns fire without being corrected.</summary>
+    ArtilleryBlind,
+
+    /// <summary>Own men have come too close to the target, and the guns wait for them to leave.</summary>
+    ArtilleryHeld,
+
+    /// <summary>The guns have broken off. What was not fired is paid back.</summary>
+    ArtilleryStopped,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -130,4 +142,6 @@ public sealed record OperationState(
     public TruckState[] Trucks { get; init; } = [];
 
     public StretcherState[] Stretchers { get; init; } = [];
+
+    public ArtilleryState Artillery { get; init; }
 }
