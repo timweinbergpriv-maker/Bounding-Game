@@ -783,6 +783,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
         var sites = along.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        // They change places, so nobody keeps the one where he has worked from the man who gets it now.
+        if (sites.Count > 0) foreach (var man in fit) world.Places.Release(man);
         for (var i = 0; i < fit.Count && sites.Count > 0; i++)
             fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
         if (call is not null && squad.Leader is { } leader) world.Say(leader, call);
