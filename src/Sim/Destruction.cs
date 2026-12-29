@@ -21,6 +21,12 @@ public enum Explosive : byte
 
     /// <summary>From the gun of a tank. Like a rocket it goes through a wall and off behind it.</summary>
     TankShell,
+
+    /// <summary>Goes off under a man's foot.</summary>
+    Mine,
+
+    /// <summary>Goes off under a vehicle.</summary>
+    TankMine,
 }
 
 /// <summary>How a house has come through the fighting so far.</summary>
@@ -117,6 +123,7 @@ internal sealed class Destruction(World world)
         if (hit >= 0) strain[hit] = strain.GetValueOrDefault(hit) + charge.Power * InsideFactor;
         else world.Operation?.Hit((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y), charge.Power * InsideFactor);
 
+        world.Works.Blow(place, charge);
         foreach (var cell in broken) Break(cell);
         foreach (var (number, force) in strain) Strain(number, force);
     }
@@ -199,11 +206,11 @@ internal sealed class Destruction(World world)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
         _wear.Remove(cell);
-        if (world.Map[x, z] == Terrain.Sandbags)
+        if (world.Map[x, z] is Terrain.Sandbags or Terrain.Wire or Terrain.TankTrap)
         {
-            // Bags are drawn as a piece of work, and can be stacked again.
+            // They are drawn as a piece of work, and can be built again.
             world.Works.Remove(cell);
-            world.Map.Set(x, z, Terrain.Grass);
+            if (world.Map[x, z] is Terrain.Sandbags or Terrain.Wire or Terrain.TankTrap) world.Map.Set(x, z, Terrain.Grass);
             return;
         }
         world.Map.Wreck(x, z);

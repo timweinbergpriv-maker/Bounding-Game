@@ -150,9 +150,9 @@ public partial class BattleSound(IGameSession session) : Node3D
     {
         var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
         _strikes.Add((place.ToSim(), _time));
-        var isHeavy = blast.Explosive is Explosive.Shell or Explosive.TankShell;
+        var isHeavy = blast.Explosive is Explosive.Shell or Explosive.TankShell or Explosive.TankMine;
         var sound = isHeavy ? Sounds.Shell : Sounds.Grenade;
-        SendBlast(sound, place, blast.Explosive == Explosive.TankShell ? -5 : 0);
+        SendBlast(sound, place, blast.Explosive is Explosive.TankShell or Explosive.TankMine ? -5 : 0);
         // Earth and stones take their time to come down again, and not all in the same place.
         for (var i = 0; i < (blast.Explosive == Explosive.Shell ? 4 : isHeavy ? 2 : 1); i++)
         {
@@ -197,7 +197,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             var site = snapshot.Works.Where(work => work.Progress < 1)
                 .OrderBy(work => SimVector.DistanceSquared(place, new SimVector(work.X + 0.5f, work.Z + 0.5f))).FirstOrDefault();
-            var isStacking = site.Kind == WorkKind.Sandbags;
+            var isStacking = site.Kind is WorkKind.Sandbags or WorkKind.Wire or WorkKind.TankTrap;
             Send(_men, isStacking ? Sounds.Sandbag : Sounds.Dig, session.Map.ToWorld(place));
             next = _time + (isStacking ? 3.2f : 2.1f) + GD.Randf() * 1.1f;
         }

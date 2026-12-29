@@ -27,7 +27,7 @@ public class SnapshotCodecTests
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
-        Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1)],
+        Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1), new WorkState(140, 30, WorkKind.TankMine, 1, 1)],
         Wrecks: [new WreckState(84, 82, WreckKind.House, 0.6f), new WreckState(86, 89, WreckKind.Cell, 1)],
         Missions:
         [
@@ -423,7 +423,7 @@ public class SnapshotCodecTests
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
         AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
-        AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
+        AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress", "Player");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");

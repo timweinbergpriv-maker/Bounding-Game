@@ -359,7 +359,7 @@ internal sealed partial class Mind(World world, Soldier self)
             if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > Tactics.WorkReach) return;
             Offer(ActionKind.Dig, 1, () => self.Action is DigAction running && running.Cell == work.Cell
                 ? running
-                : new DigAction(world, work.Cell, work.Kind), Rules.RoleBonus);
+                : new DigAction(world, work.Cell, work.Kind, work.Clears), Rules.RoleBonus);
             return;
         }
 

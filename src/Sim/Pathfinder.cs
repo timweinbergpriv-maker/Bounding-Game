@@ -18,10 +18,18 @@ public sealed class Pathfinder
     /// <summary>What a step costs a vehicle where it hardly fits through. It takes a long way round instead, but never gets stuck for good.</summary>
     private const int Tight = 400;
 
+    /// <summary>What a step into a cell costs where one knows of a mine: worth a good way round.</summary>
+    private const int MineOnFoot = 150;
+    private const int MineForVehicle = 400;
+
+    /// <summary>From this cost on a cell is one to go round, and not only slow ground.</summary>
+    private const int Snagging = 150;
+
     private readonly GameMap _map;
     private readonly int _clearance;
     private readonly int[] _cost;
     private readonly bool[] _clear;
+    [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
     private readonly bool[] _isPost;
     private readonly bool[] _isRoom;
     private readonly int[] _distance;
@@ -30,6 +38,7 @@ public sealed class Pathfinder
     private readonly bool[] _closed;
     private readonly PriorityQueue<int, int> _open = new();
     private int _search;
+    private int _mineBit;
 
     /// <summary>Cells looked at since the start: the measure of how much work the searches were.</summary>
     public int Effort { get; private set; }
@@ -43,6 +52,7 @@ public sealed class Pathfinder
         var cells = map.Width * map.Depth;
         _cost = new int[cells];
         _clear = new bool[cells];
+        _mines = new byte[cells];
         _isPost = new bool[cells];
         _isRoom = new bool[cells];
         _distance = new int[cells];
@@ -59,9 +69,11 @@ public sealed class Pathfinder
     /// Waypoints from start (exclusive) to goal (inclusive), or null when unreachable.
     /// <paramref name="extraCost"/> makes cells more expensive, for example because an enemy
     /// covers them. Plain grass costs 10. The route is then not straightened across cells.
+    /// With a <paramref name="player"/> it keeps away from the mines his men know of.
     /// </summary>
-    public List<Vector2>? FindPath(Vector2 start, Vector2 goal, Func<int, int>? extraCost = null)
+    public List<Vector2>? FindPath(Vector2 start, Vector2 goal, Func<int, int>? extraCost = null, int player = -1)
     {
+        _mineBit = BitOf(player);
         int from = _map.CellOf(start), to = _map.CellOf(goal);
         if (from == to) return [goal];
         if (_clearance == 0 && !_map.AreConnected(from, to)) return null;
@@ -83,9 +95,12 @@ public sealed class Pathfinder
         return nearest == from ? null : Route(start, _map.Centre(nearest), from, nearest, straighten: true);
     }
 
+    private int BitOf(int player) => player < 0 ? 0 : GameMap.MineBit(_clearance > 0 ? MineKind.Vehicles : MineKind.Men, player);
+
     private void UpdateAround(int x, int z)
     {
-        var reach = Math.Max(1, _clearance);
+        // A tank trap keeps vehicles away from the cells around it as well.
+        var reach = 1 + _clearance;
         for (var cz = z - reach; cz <= z + reach; cz++)
             for (var cx = x - reach; cx <= x + reach; cx++)
                 if (_map.Contains(cx, cz)) Measure(cx, cz);
@@ -98,6 +113,7 @@ public sealed class Pathfinder
             MeasureForVehicle(x, z);
             return;
         }
+        _mines[_map.Index(x, z)] = _map.MinesAt(x, z);
         _cost[_map.Index(x, z)] = _map.IsPassable(x, z) ? StepCost(x, z) : Blocked;
         // Nobody walks through a window: the way to one ends there.
         _clear[_map.Index(x, z)] = _map.IsPassable(x, z) && !_map.IsBarrier(x, z) && !_map.IsPost(x, z);
@@ -106,23 +122,26 @@ public sealed class Pathfinder
     }
 
     /// <summary>True where the middle of a vehicle can be at all.</summary>
-    public static bool IsDrivable(GameMap map, int x, int z) => map.IsPassable(x, z) && map.HouseAt(x, z) is null;
+    public static bool IsDrivable(GameMap map, int x, int z) => map.IsPassable(x, z) && map.HouseAt(x, z) is null && !map.IsTrapped(x, z);
 
     private void MeasureForVehicle(int x, int z)
     {
         var cell = _map.Index(x, z);
         var isRoomy = true;
         var isOpen = true;
+        byte mines = 0;
         for (var dz = -_clearance; dz <= _clearance; dz++)
         {
             for (var dx = -_clearance; dx <= _clearance; dx++)
             {
+                mines |= _map.MinesAt(x + dx, z + dz);
                 if (!_map.Contains(x + dx, z + dz) || !IsDrivable(_map, x + dx, z + dz)) isRoomy = false;
                 else if (_map.IsBarrier(x + dx, z + dz)) isOpen = false;
             }
         }
         _cost[cell] = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
         _clear[cell] = isRoomy && isOpen;
+        _mines[cell] = mines;
     }
 
     private int StepCost(int x, int z)
@@ -151,12 +170,21 @@ public sealed class Pathfinder
                 if (diagonal && (_cost[cell + dx] == Blocked || _cost[cell + dz * _map.Width] == Blocked)) continue;
                 if ((_isPost[cell] && (diagonal || !_isRoom[next])) || (_isPost[next] && (diagonal || !_isRoom[cell]))) continue;
 
-                var distance = _distance[cell] + (_cost[next] + (extraCost?.Invoke(next) ?? 0)) * (diagonal ? 14 : 10);
+                var cost = _cost[next] + (extraCost?.Invoke(next) ?? 0) + MineCost(next);
+                // A row of wire at an angle has no gaps where its pieces meet at the corners.
+                if (diagonal) cost += Math.Max(SnagCost(cell + dx), SnagCost(cell + dz * _map.Width));
+                var distance = _distance[cell] + cost * (diagonal ? 14 : 10);
                 if (_seenIn[next] == _search && distance >= _distance[next]) continue;
                 Reach(next, distance, cell, Estimate(next, goal));
             }
         }
     }
+
+    private int SnagCost(int cell) => _clearance > 0 ? 0 : (_cost[cell] >= Snagging ? _cost[cell] : 0) + MineCost(cell);
+
+    private byte[] NoMines() => new byte[_cost.Length];
+
+    private int MineCost(int cell) => (_mines[cell] & _mineBit) == 0 ? 0 : _clearance > 0 ? MineForVehicle : MineOnFoot;
 
     private void Reach(int cell, int distance, int cameFrom, int estimate = 0)
     {
@@ -203,7 +231,13 @@ public sealed class Pathfinder
     }
 
     /// <summary>True when a body fits along the straight line without climbing over anything.</summary>
-    internal bool IsLineClear(Vector2 a, Vector2 b)
+    internal bool IsLineClear(Vector2 a, Vector2 b, int player)
+    {
+        _mineBit = BitOf(player);
+        return IsLineClear(a, b);
+    }
+
+    private bool IsLineClear(Vector2 a, Vector2 b)
     {
         var length = Vector2.Distance(a, b);
         if (length < 0.001f) return IsClear(a);
@@ -219,11 +253,15 @@ public sealed class Pathfinder
     }
 
     /// <summary>True where the body fits without touching or climbing over anything.</summary>
-    internal bool IsRoomy(Vector2 p) => IsClear(p);
+    internal bool IsRoomy(Vector2 p)
+    {
+        _mineBit = 0;
+        return IsClear(p);
+    }
 
     private bool IsClear(Vector2 p)
     {
         int x = (int)MathF.Floor(p.X), z = (int)MathF.Floor(p.Y);
-        return x >= 0 && z >= 0 && x < _map.Width && z < _map.Depth && _clear[z * _map.Width + x];
+        return x >= 0 && z >= 0 && x < _map.Width && z < _map.Depth && _clear[z * _map.Width + x] && (_mines[z * _map.Width + x] & _mineBit) == 0;
     }
 }
