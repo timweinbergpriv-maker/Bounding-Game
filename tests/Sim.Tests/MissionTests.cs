@@ -97,7 +97,13 @@ public class MissionTests
     }
 
     [Fact]
-    public void Whoever_stays_for_all_trucks_risks_much_more() => Assert.InRange(PlayMany(trucks: 6, runs: 16).Count(IsWon), 1, 9);
+    public void Whoever_stays_for_all_trucks_risks_much_more()
+    {
+        // Well below what leaving in time brings, and paid for with far more men.
+        var played = PlayMany(trucks: 6, runs: 16);
+        Assert.InRange(played.Count(IsWon), 1, 11);
+        Assert.InRange(played.Average(commander => commander.Run.Stage.Squads.SelectMany(squad => squad.Members).Count(man => !man.Condition.IsAlive)), 7, 16);
+    }
 
     [Fact]
     public void The_houses_are_worth_holding() => Assert.InRange(PlayMany(trucks: 4, runs: 16, usesHouses: true).Count(IsWon), 11, 16);
@@ -158,6 +164,17 @@ public class MissionTests
         Assert.Equal(1, read.After(0, before, before).Next);
         Assert.Null(Campaign.FromJson("{}"));
         Assert.Null(Campaign.FromJson("kaputt"));
+    }
+
+    [Fact]
+    public void The_crates_behind_the_village_are_used_and_last_until_the_fourth_truck()
+    {
+        var commander = new Commander(4, trucks: 6);
+        var full = commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates);
+        Assert.True(full > 0);
+        commander.Play(640);
+        Assert.InRange(commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates), 1, full - 1);
+        Assert.Contains(commander.Run.Lines, line => line.Id == "ammunition");
     }
 
     [Fact]

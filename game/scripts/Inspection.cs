@@ -441,8 +441,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "stack" => BodyPose.Stacking(0.05f + share * 0.8f),
                 "dig" => BodyPose.Digging(share * 0.85f),
                 "aid" => BodyPose.SelfAid(share),
-                "fall" => share < 0.5f ? BodyPose.Blend(BodyPose.Aim, BodyPose.Buckling(false), share * 2) : BodyPose.Blend(BodyPose.Buckling(false), BodyPose.FallenOnFace, share * 2 - 1),
-                "fallback" => share < 0.5f ? BodyPose.Blend(BodyPose.Aim, BodyPose.Buckling(true), share * 2) : BodyPose.Blend(BodyPose.Buckling(true), BodyPose.FallenOnBack, share * 2 - 1),
+                "fall" => BodyPose.Falling(false, share),
+                "fallback" => BodyPose.Falling(true, share),
+                "run" => BodyPose.Running(share, 0),
+                "aimup" => (i < 3 ? BodyPose.Aim : BodyPose.KneelingAim).AimedAt(-30 + i % 3 * 30),
                 "dive" => share < 0.5f ? BodyPose.Blend(BodyPose.Moving(0.1f, true), BodyPose.Diving, share * 2) : BodyPose.Blend(BodyPose.Diving, BodyPose.ProneAim, share * 2 - 1),
                 "vault" => BodyPose.Vaulting(share),
                 "throw" => BodyPose.Throwing(share),
@@ -480,11 +482,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         foreach (var layer in GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).Cast<CanvasLayer>()) layer.Hide();
         var time = (float)_time;
         _actors[0].Take(BodyPose.Reloading(BodyPose.KneelingAim, Mathf.Clamp(time % 4 / 3, 0, 1), false));
-        _actors[1].Take(BodyPose.Digging(time * 0.45f));
+        _actors[1].Take(BodyPose.Running(time * 1.5f, 0));
         _actors[2].Take(Through(BodyPose.Moving(time * 1.3f, true), BodyPose.Diving, BodyPose.ProneAim, (time % 3 - 1) / 0.75f));
         _actors[3].Take(BodyPose.Throwing(Mathf.Clamp((time % 3 - 0.4f) / 1.5f, 0, 1)));
-        _actors[4].Take(Through(BodyPose.Aim, BodyPose.Buckling(true), BodyPose.FallenOnBack, (time % 4 - 1) / 0.95f));
-        _actors[5].Take(BodyPose.SelfAid(time * 0.6f));
+        _actors[4].Take(Falling(true));
+        _actors[5].Take(Falling(false));
+
+        BodyPose Falling(bool isBackwards) => time % 5 < 1 ? BodyPose.Aim : BodyPose.Blend(BodyPose.Aim, BodyPose.Falling(isBackwards, Mathf.Min(1, (time % 5 - 1) / 2.2f)), Mathf.SmoothStep(0, 0.3f, time % 5 - 1));
 
         static BodyPose Through(in BodyPose from, in BodyPose middle, in BodyPose end, float share) => Mathf.Clamp(share, 0, 1) is var at && at < 0.45f
             ? BodyPose.Blend(from, middle, Mathf.Sin(at / 0.45f * Mathf.Pi / 2))

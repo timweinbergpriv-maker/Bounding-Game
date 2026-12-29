@@ -7,7 +7,7 @@ namespace Bounding.Tests;
 public class MapCatalogTests
 {
     /// <summary>Those drawn with <see cref="LandPlan"/>. The village is older and has tests of its own.</summary>
-    public static TheoryData<string> Drawn() => [.. MapCatalog.All.Select(map => map.Code).Where(code => code != "village")];
+    public static TheoryData<string> Drawn() => [.. MapCatalog.All.Select(map => map.Code).Where(code => code != "village-2")];
 
     /// <summary>A map must stay as it is, because saved replays and players on other computers rely on its code.
     /// A map that is laid out anew gets another code, such as a higher number at its end.</summary>
@@ -19,6 +19,9 @@ public class MapCatalogTests
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();
+
+    [Fact]
+    public void In_the_village_nothing_stands_in_the_way_of_anything_else() => Assert.Empty(MapFaults.Of(VillageMatch.CreateMap()));
 
     [Fact]
     public void Every_map_has_a_code_of_its_own_that_a_match_can_pass_on()

@@ -45,6 +45,10 @@ brightness={
 "type": "float",
 "value": 1.0
 }
+men={
+"type": "sampler2D",
+"value": ""
+}
 pits={
 "type": "sampler2D",
 "value": ""
