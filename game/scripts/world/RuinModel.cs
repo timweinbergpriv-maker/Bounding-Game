@@ -66,7 +66,7 @@ public partial class RuinModel(Building building, int seed, Color plaster, Func<
                 sketch.Triangle(corner + 1, corner + columns + 2, corner + columns + 1);
             }
         }
-        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.6f, 0.35f)) });
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.6f, 0.35f, openToSky: 0.6f)) });
     }
 
     private void AddStumps()
