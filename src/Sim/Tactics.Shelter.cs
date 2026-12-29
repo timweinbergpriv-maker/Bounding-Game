@@ -15,7 +15,13 @@ internal sealed partial class Tactics
     /// <summary>Fewer men than this all go under the roof: nobody is left over to keep watch.</summary>
     private const int MenForALookout = 3;
 
+    /// <summary>How long after fire, a sighting or a shell the men still keep to the trenches on their ways.</summary>
+    private const float WarySeconds = 30;
+
     private int _shelterUntil;
+
+    /// <summary>When something heavy last came down close to the squad.</summary>
+    [IfMissing(-100000)] private int _shelledTick = -100000;
 
     /// <summary>The man who stays up in the trench and calls when the enemy comes, or none.</summary>
     [IfMissing(-1)] private int _lookout = -1;
@@ -29,6 +35,7 @@ internal sealed partial class Tactics
     {
         var rules = Balance.Default.Works;
         if (squad.Leader is not { } leader || Vector2.Distance(leader.Position, burst) > rules.ShelterAlarmRange) return;
+        _shelledTick = world.Tick;
         if (Drill == Drill.Shelter)
         {
             _shelterUntil = world.Tick + World.Ticks(rules.ShelterSeconds);
@@ -70,6 +77,19 @@ internal sealed partial class Tactics
             man.Receive(roof, man.Facing);
         }
         world.Say(leader, "In den Unterstand!");
+    }
+
+    /// <summary>
+    /// True while the men have reason to keep their heads down on the way: shot at or shelled a
+    /// moment ago, or with an enemy known who may see them. Then a trench is worth a few steps more.
+    /// </summary>
+    public bool WantsCoveredWays
+    {
+        get
+        {
+            var wary = World.Ticks(WarySeconds);
+            return world.Tick - _shelledTick < wary || world.Tick - _lastContact < wary || squad.IsUnderFire(WarySeconds);
+        }
     }
 
     private bool IsEnemyClose(List<Contact> threats) =>

@@ -79,6 +79,10 @@ dem Marsch, im Gefecht oder bei der Arbeit gehen nicht in Deckung. Unter jedes S
 Wer in einen Graben oder zwischen Deckungslöcher geschickt wird, verteilt sich darin, mit zwei Schritten Abstand, wo der Platz reicht.
 Gräben, die sich berühren, bilden ein Grabensystem: Die Leute verteilen sich auch in die Abzweige.
 
+Gräben sind auch gedeckte Wege. Ein Trupp, der in der letzten halben Minute beschossen wurde, einen Gegner gesehen hat oder in dessen
+Nähe Granaten eingeschlagen sind, läuft durch einen Graben statt über das offene Feld daneben, solange der Weg dadurch höchstens etwa
+um die Hälfte länger wird. Ohne Gefahr gehen die Leute geradeaus.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
