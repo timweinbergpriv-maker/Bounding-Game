@@ -407,7 +407,7 @@ public partial class SoldierView : Node3D
         Lean(step);
         Pose(state, lift, step);
         _rig.Basis = new Basis(_slope) * new Basis(Vector3.Up, _yaw);
-        BeBlasted();
+        BeBlasted(step);
     }
 
     /// <summary>Whoever is pulled along while he is down comes to lie on his back with his head towards his helper.</summary>
@@ -480,7 +480,7 @@ public partial class SoldierView : Node3D
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
-        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + (_closer = Closer(posture, seconds));
+        _stands = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + (_closer = Closer(posture, seconds));
         // The ring of a man in a hole lies on the earth around it.
         _ring.Position = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, -_back) + (posture == Posture.LayingMine ? Vector3.Zero : _closer) + Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
@@ -724,12 +724,13 @@ public partial class SoldierView : Node3D
     }
 
     /// <summary>Throws him through the air, or only pushes him.</summary>
-    private void BeBlasted()
+    private void BeBlasted(float seconds)
     {
+        _rig.Position = _stands;
         if (_thrown is { } flight)
         {
             // Whoever is pulled away or carried lies where the simulation has him again.
-            _stays = Mathf.MoveToward(_stays, _drag > 0 || _bearing == Bearing.LiesOn ? 0 : 1, 0.03f);
+            _stays = Mathf.MoveToward(_stays, _drag > 0 || _bearing == Bearing.LiesOn ? 0 : 1, seconds * 1.8f);
             var length = FlightSeconds(flight.Rise);
             var time = Mathf.Min(_change * (length + SettleSeconds), length);
             _rig.Position += flight.Way * (time / length) * _stays + Vector3.Up * Mathf.Max(0, flight.Rise * time - Gravity / 2 * time * time);
@@ -754,6 +755,9 @@ public partial class SoldierView : Node3D
     }
 
     private float _stays = 1;
+
+    /// <summary>Where he is drawn as long as no blast moves him.</summary>
+    private Vector3 _stands;
 
     // How far, from 0 to 1, he has laid his weapon on the edge before him, hides behind it, or holds the weapon up before a wall.
     private float _rests, _hides, _tucks;
@@ -795,7 +799,7 @@ public partial class SoldierView : Node3D
         _slope = up.Y > 0.9999f ? Quaternion.Identity : new Quaternion(Vector3.Up, up);
         return pose;
 
-        float Under(Vector3 at) => Mathf.Clamp(Ground!(Position + _rig.Position + yaw * at) - Position.Y, -0.4f, 0.4f);
+        float Under(Vector3 at) => Mathf.Clamp(Ground!(Position + _stands + yaw * at) - Position.Y, -0.4f, 0.4f);
     }
 
     private BodyPose Through(in BodyPose middle, in BodyPose end, float at) => _change < at
