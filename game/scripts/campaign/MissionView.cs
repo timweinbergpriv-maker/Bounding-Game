@@ -10,7 +10,7 @@ namespace Bounding.Game;
 /// Leads through a mission of the campaign: what is to do at the right edge, places on the ground, and what
 /// is said over the radio as text below the upper edge, where the overlay leaves room. How to do it, nobody tells the player.
 /// </summary>
-public partial class MissionView(ScenarioRun run, IGameSession session, CameraRig camera, BattleViews views) : CanvasLayer
+public partial class MissionView(ScenarioRun run, IGameSession session, CameraRig camera, BattleViews views, Radio radio) : CanvasLayer
 {
     private const int Margin = 15;
     private const int Inset = 18;
@@ -21,6 +21,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private const double LeastSeconds = 3.5;
     private const double SecondsPerSign = 0.065;
     private const float SecondsWorthShowing = 14;
+    private const double SecondsAfterVoice = 0.8;
 
     private readonly VBoxContainer _content = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _status = MenuStyle.BattleText("", 20, MenuStyle.Light, bold: true);
@@ -36,6 +37,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly HudPlate _plate = new(Inset, 14);
     private int _heard;
     private double _untilNextLine;
+    private (SpokenLine Line, double Length)? _announced;
     private bool _canLeave;
 
     private int Now => session.Current.Tick;
@@ -101,15 +103,34 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     {
         for (; _heard < run.Lines.Count; _heard++) _waiting.Enqueue(run.Lines[_heard]);
         _untilNextLine -= delta;
+        if (_announced is { } announced)
+        {
+            // The text comes with the voice, and that has to wait until the channel is free.
+            if (radio.IsAnnouncing) return;
+            _announced = null;
+            Show(announced.Line, announced.Length);
+        }
         if (_untilNextLine > 0) return;
         SpokenLine? line;
         // In a hot moment much is said at once. What has waited too long is only in the list of the radio.
         do _waiting.TryDequeue(out line);
         while (line is not null && (Now - line.Tick) * Simulation.TickSeconds > SecondsWorthShowing);
-        _subtitle.Visible = line is not null;
+        _subtitle.Visible = false;
         if (line is null) return;
+        if (MissionVoices.OverRadio(line.Speaker, line.Text) is not { } recording)
+        {
+            Show(line, 0);
+            return;
+        }
+        radio.Announce(recording);
+        _announced = (line, recording.GetLength() + SecondsAfterVoice);
+    }
+
+    private void Show(SpokenLine line, double leastSeconds)
+    {
+        _subtitle.Visible = true;
         (_speaker.Text, _line.Text) = (WhoIs(line), line.Text);
-        _untilNextLine = Math.Max(LeastSeconds, line.Text.Length * SecondsPerSign);
+        _untilNextLine = Math.Max(Math.Max(LeastSeconds, leastSeconds), line.Text.Length * SecondsPerSign);
     }
 
     /// <summary>The name alone says nothing to someone who hears it for the first time, so the squad or the post stands beside it.</summary>

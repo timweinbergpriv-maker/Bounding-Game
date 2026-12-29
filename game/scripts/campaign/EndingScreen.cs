@@ -28,6 +28,8 @@ public partial class EndingScreen(Scenario mission, Platoon before, MissionEndin
             text.AddChild(row);
         }
 
+        AddChild(new Conversation(ending.Scene.Select(line => (line.Speaker, line.Text))));
+
         var platoon = ending.Platoon!;
         var known = before.Members.ToDictionary(member => member.Name);
         var changed = platoon.Members.Where(member => known.TryGetValue(member.Name, out var old) && (old.Fate, old.Away) != (member.Fate, member.Away) && !member.IsReady).ToList();
