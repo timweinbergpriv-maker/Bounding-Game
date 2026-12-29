@@ -12,7 +12,7 @@ namespace Bounding.Game;
 /// and shouts. It only hears what the snapshot tells, so no sound betrays more than the player may
 /// know.
 /// </summary>
-public partial class BattleSound(IGameSession session) : Node3D
+public partial class BattleSound(IGameSession session, ArmyView army) : Node3D
 {
     private const float SpeedOfSound = 343;
 
@@ -55,7 +55,6 @@ public partial class BattleSound(IGameSession session) : Node3D
     private readonly List<Pending> _pending = [];
     private readonly Dictionary<int, float> _strides = [];
     private readonly Dictionary<Sound, double> _lastCalls = [];
-    private readonly Dictionary<int, double> _strokes = [];
     private readonly List<(SimVector Place, double Time)> _strikes = [];
     private double _time;
     private Task _loading = Task.CompletedTask;
@@ -101,6 +100,7 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (sound.Wait <= 0) sound.Voices.Play(sound.Sound, sound.Place, sound.Volume, sound.Pitch);
         }
         _pending.RemoveAll(sound => sound.Wait <= 0);
+        HearHandwork();
     }
 
     /// <summary>
@@ -125,7 +125,7 @@ public partial class BattleSound(IGameSession session) : Node3D
         {
             if (!before.TryGetValue(soldier.Id, out var last)) continue;
             if (!soldier.IsAboard) HearSteps(last, soldier);
-            if (soldier.Gesture == Gesture.Digging) HearWork(snapshot, soldier);
+            if (soldier.Gesture == Gesture.Digging) HearDigging(snapshot, soldier);
             if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)
                 Send(_men, soldier.Weapon == WeaponType.MachineGun ? Sounds.MachineGunReload : Sounds.Reload, session.Map.ToWorld(soldier.Position) + Vector3.Up);
         }
@@ -195,22 +195,6 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (_strikes.Any(strike => SimVector.Distance(strike.Place, middle) < StrikeRange))
                 Send(_rubble, Sounds.Collapse, session.Map.ToWorld(middle) + Vector3.Up * 2);
         }
-    }
-
-    /// <summary>Everyone keeps his own pace, and nobody digs like a machine.</summary>
-    private void HearWork(Snapshot snapshot, in SoldierState soldier)
-    {
-        var place = soldier.Position;
-        if (!_strokes.TryGetValue(soldier.Id, out var next)) next = _time + GD.Randf() * 1.5f;
-        else if (_time >= next)
-        {
-            var site = snapshot.Works.Where(work => work.Progress < 1)
-                .OrderBy(work => SimVector.DistanceSquared(place, new SimVector(work.X + 0.5f, work.Z + 0.5f))).FirstOrDefault();
-            var isStacking = site.Kind is WorkKind.Sandbags or WorkKind.Wire or WorkKind.TankTrap or WorkKind.DroneNet;
-            Send(_men, isStacking ? Sounds.Sandbag : Sounds.Dig, session.Map.ToWorld(place));
-            next = _time + (isStacking ? 3.2f : 2.1f) + GD.Randf() * 1.1f;
-        }
-        _strokes[soldier.Id] = next;
     }
 
     private void HearShot(ShotEvent shot)
