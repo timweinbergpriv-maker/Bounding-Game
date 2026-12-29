@@ -3,13 +3,19 @@ uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float grain_metres = 1.5;
 uniform float grain = 0.25;
 uniform float roughness = 0.92;
+// How much snow stays on it when the land lies under snow, and how much rain it takes up. 0 for what is under a roof or carried.
+uniform float open_to_sky = 0.0;
+global uniform float snow;
+global uniform float wet;
 
 varying vec3 place;
 varying vec3 side;
+varying float upward;
 
 void vertex() {
 	place = VERTEX + vec3(float(INSTANCE_ID % 97) * 0.37);
 	side = abs(NORMAL);
+	upward = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 }
 
 void paint_surface(vec3 paint, out vec3 albedo) {
@@ -18,4 +24,6 @@ void paint_surface(vec3 paint, out vec3 albedo) {
 	float n = texture(noise, at.zy).r * weight.x + texture(noise, at.xz).r * weight.y + texture(noise, at.xy).r * weight.z;
 	float fine = texture(noise, (at.xz + at.yy) * 5.3).r;
 	albedo = pow(paint, vec3(2.2)) * (1.0 + (n - 0.5) * 2.0 * grain + (fine - 0.5) * grain);
+	albedo *= 1.0 - 0.3 * wet * open_to_sky;
+	albedo = mix(albedo, vec3(0.74, 0.78, 0.84), snow * open_to_sky * smoothstep(0.15, 0.55, upward + (n - 0.5) * 0.5));
 }

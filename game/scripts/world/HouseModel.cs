@@ -535,7 +535,7 @@ public partial class HouseModel(
                 ((float)step / cuts - 0.5f) * TileWidth * 1.06f, -height * Mathf.Cos(Mathf.Tau * step / cuts) - lower, tileLength);
             sketch.Quad(Edge(i, 0), Edge(i + 1, 0), Edge(i + 1, 0.025f), Edge(i, 0.025f));
         }
-        var material = WorldMaterials.Surface(0.35f, 0.6f, 0.85f);
+        var material = WorldMaterials.Surface(0.35f, 0.6f, 0.85f, openToSky: 1);
         return sketch.Build(material);
     }
 

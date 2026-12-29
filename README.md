@@ -256,6 +256,8 @@ Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. J
 - **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
 - **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
 
+In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts.
+
 Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
 
 ## Operation

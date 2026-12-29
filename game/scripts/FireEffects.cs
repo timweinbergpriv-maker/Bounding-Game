@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Bounding.Sim;
 using Godot;
 
@@ -16,15 +17,27 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
     /// <summary>Every so many rounds one burns brightly. The others are only just to be seen.</summary>
     private const int TracerEvery = 4;
 
+    private const int MostGlows = 6;
     private const float ShortestFlight = 0.1f;
 
-    private static readonly Color DustColor = new("b9a27c");
+    private static Color DustColor => Dimmed(new Color("b9a27c"));
+
+    /// <summary>The colour of something without light of its own, such as dust, in the light of this match.</summary>
+    internal static Color Dimmed(Color color)
+    {
+        // Colours are given as the screen shows them, brightness is that of the light itself.
+        var share = Mathf.Pow(WorldMaterials.Brightness, 1 / 2.2f);
+        return new Color(color.R * share, color.G * share, color.B * share, color.A);
+    }
 
     private readonly List<Shot> _shots = [];
     private int _fired;
     private MultiMesh _streaks = null!;
     private MultiMesh _flashes = null!;
     private MultiMesh _dust = null!;
+
+    /// <summary>In the dark a muzzle flash lights up what is around the man. By day nobody would see it, so there are none.</summary>
+    private OmniLight3D[] _glows = [];
 
     private sealed record Shot(Vector3 From, Vector3 To, bool HasFlash, bool IsTracer)
     {
@@ -42,6 +55,11 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
         _streaks = AddMany(Trail());
         _flashes = AddMany(Flame());
         _dust = AddMany(Puff(isGlowing: false));
+        if (session.Map.Conditions.Daylight != Daylight.Day)
+        {
+            _glows = [.. Enumerable.Range(0, MostGlows).Select(_ => new OmniLight3D { LightColor = new Color("ffc88a"), OmniRange = 7, OmniAttenuation = 1.4f, Visible = false })];
+            foreach (var glow in _glows) AddChild(glow);
+        }
         session.Ticked += Collect;
     }
 
@@ -49,7 +67,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
 
     public override void _Process(double delta)
     {
-        int streaks = 0, flashes = 0, dust = 0;
+        int streaks = 0, flashes = 0, dust = 0, glows = 0;
         foreach (var shot in _shots)
         {
             var way = shot.To - shot.From;
@@ -59,6 +77,11 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
                 var fade = 1 - 0.6f * shot.Age / FlashSeconds;
                 Put(_flashes, ref flashes, new Transform3D(along * new Basis(Vector3.Back, shot.Roll) * Basis.FromScale(new Vector3(shot.Girth, shot.Girth, shot.Reach)),
                     shot.From), new Color(2.4f, 1.5f, 0.7f) * fade);
+                if (glows < _glows.Length)
+                {
+                    var glow = _glows[glows++];
+                    (glow.Visible, glow.Position, glow.LightEnergy) = (true, shot.From + Vector3.Up * 0.2f, 2.2f * fade);
+                }
             }
             if (shot.Age < shot.FlightSeconds)
             {
@@ -78,6 +101,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
                     new Color(DustColor, 0.75f * (1 - age) * (1 - age)));
             }
         }
+        for (var i = glows; i < _glows.Length; i++) _glows[i].Visible = false;
         // Afterwards, so that every flash is seen for at least one frame.
         foreach (var shot in _shots) shot.Age += (float)delta;
         _shots.RemoveAll(shot => shot.Age > shot.FlightSeconds + DustSeconds);
