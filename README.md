@@ -320,12 +320,15 @@ nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen6-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
+Startparameter `--map=gen7-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
 Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
 (200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
+
+Auf einer Karte von 200 m hebt der Generator den Boden zwischen den beiden Stützpunkten sanft an, wo sie sich sonst
+sehen könnten. Es fällt also kein Schuss von einem Stützpunkt zum anderen, bevor sich jemand bewegt.
 
 ## Tageszeit und Wetter
 

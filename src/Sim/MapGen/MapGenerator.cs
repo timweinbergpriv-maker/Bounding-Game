@@ -15,28 +15,39 @@ public static class MapGenerator
     /// <summary>Below this difference between the two sides a map is taken without looking further.</summary>
     private const float FairEnough = 0.035f;
 
+    /// <summary>As long as the bases can see each other or one side is far better off, it looks further than for the fairest map alone.</summary>
+    private const int MostForGood = 24;
+
+    /// <summary>A map with a greater difference between the two sides is only taken when nothing better turns up.</summary>
+    private const float TooUnfair = 0.08f;
+
+    /// <summary>To be seen from the other base weighs more than a longer way.</summary>
+    private const float OpenViewCounts = 3;
+
     /// <summary>Share of the land that may lie out of reach, such as a corner behind a bend of a river.</summary>
     private const float MostCutOff = 0.005f;
 
     /// <summary>
-    /// Tries a few maps when the first gives one side a clear advantage, and returns the fairest.
+    /// Tries a few maps when the first gives one side a clear advantage or lets the bases see each other, and returns the best.
     /// </summary>
     public static GameMap Create(MapSettings settings)
     {
         GameMap? best = null;
         var least = float.MaxValue;
-        for (var attempt = 0; attempt < MostAttempts || best is null; attempt++)
+        var isPoor = false;
+        for (var attempt = 0; attempt < MostAttempts || best is null || isPoor && attempt < MostForGood; attempt++)
         {
             if (attempt > 50) throw new InvalidOperationException($"No playable map for {settings.ToCode()}.");
-            var map = Try(settings, settings.Seed + (uint)attempt * 0x6C8E9CF5u);
-            if (map is null || !IsWhole(map) || Fairness.Difference(map) is not { } difference || difference >= least) continue;
-            (best, least) = (map, difference);
+            var map = Try(settings, settings.Seed + (uint)attempt * 0x6C8E9CF5u, out var open);
+            if (map is null || !IsWhole(map) || Fairness.Difference(map) is not { } difference || (difference += OpenViewCounts * open) >= least) continue;
+            (best, least, isPoor) = (map, difference, open > 0.002f || difference > TooUnfair);
             if (least < FairEnough) break;
         }
         return best;
     }
 
-    private static GameMap? Try(MapSettings settings, uint seed)
+    /// <param name="open">Share of the views from one base to the other that nothing blocks.</param>
+    private static GameMap? Try(MapSettings settings, uint seed, out float open)
     {
         var draft = new Draft(settings, seed);
         Landform.RaiseHills(draft);
@@ -44,6 +55,7 @@ public static class MapGenerator
         var settlements = new Settlements(draft);
         settlements.ChooseSites();
         settlements.LevelGround();
+        open = Landform.HideBases(draft);
         var roads = new Roads(draft, crossings.SelectMany(river => river));
         if (!LayRoads(draft, roads, crossings)) return null;
         settlements.LayStreets(roads);
