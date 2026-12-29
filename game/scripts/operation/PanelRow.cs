@@ -15,6 +15,7 @@ public partial class PanelRow : Control
     private readonly Label _note = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
+    private bool _isMarked;
 
     public PanelRow(string name, Action pick)
     {
@@ -33,6 +34,17 @@ public partial class PanelRow : Control
         _note.Position = new Vector2(0, 2);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
+    }
+
+    /// <summary>Underlined, for a line that has been chosen and stays so.</summary>
+    public bool IsMarked
+    {
+        set
+        {
+            if (_isMarked == value) return;
+            _isMarked = value;
+            QueueRedraw();
+        }
     }
 
     /// <param name="isEnabled">Whether a click does something just now. Otherwise the line stands back.</param>
@@ -57,6 +69,6 @@ public partial class PanelRow : Control
 
     public override void _Draw()
     {
-        if (_isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
+        if (_isMarked || _isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
     }
 }

@@ -10,12 +10,14 @@ internal static class Reporter
 
     private const float VaguestSuspicion = 15;
 
-    public static Snapshot Report(World world, int player)
+    /// <param name="seesAll">Shows every enemy as if he were in view, for somebody who watches both sides.</param>
+    public static Snapshot Report(World world, int player, bool seesAll = false)
     {
-        var seen = new HashSet<int>();
+        var seen = seesAll ? [.. world.Soldiers.Where(soldier => soldier.Squad.Player != player).Select(soldier => soldier.Id)] : new HashSet<int>();
         var suspected = new Dictionary<int, Contact>();
         foreach (var soldier in world.Soldiers)
         {
+            if (seesAll) break;
             if (soldier.Squad.Player != player || !soldier.Condition.IsConscious) continue;
             foreach (var contact in soldier.Knowledge.All)
             {
@@ -43,12 +45,13 @@ internal static class Reporter
             .Select(pair => new Suspicion(pair.Value.Kind, pair.Value.Position, pair.Value.Uncertainty)).ToArray();
         var events = world.Events.Select(e => Filter(world, e, player, seen)).OfType<SimEvent>().ToArray();
         var missions = world.Missions.All.Where(mission => mission.Player == player).Select(mission => mission.Report()).ToArray();
-        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], world.Works.KnownTo(player),
-            world.Destruction.KnownTo(player), missions, events)
+        return new Snapshot(world.Tick, soldiers, squads, suspicions, [.. world.Smoke.Clouds], world.Works.KnownTo(player, seesAll),
+            world.Destruction.KnownTo(player, seesAll), missions, events)
         {
             Operation = world.Operation?.Report(player),
-            Air = world.Drones.Report(player),
-            Vehicles = world.Vehicles.Report(player, seen),
+            Air = world.Drones.Report(player, seesAll),
+            Vehicles = world.Vehicles.Report(player, seen, seesAll),
+            Sandbox = world.Sandbox?.Report(),
         };
     }
 

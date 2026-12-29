@@ -91,6 +91,9 @@ public sealed record Snapshot(
     /// <summary>Base, supply and sites as the player knows them, or null in a plain battle.</summary>
     public OperationState? Operation { get; init; }
 
+    /// <summary>How a match on the practice ground was set up and how it goes, or null in any other.</summary>
+    public SandboxState? Sandbox { get; init; }
+
     /// <summary>Drones and jammers as far as the player knows of them.</summary>
     public AirState Air { get; init; } = AirState.Empty;
 

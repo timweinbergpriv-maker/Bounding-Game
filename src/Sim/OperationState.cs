@@ -13,6 +13,9 @@ public enum GameMode : byte
 
     /// <summary>One side holds a position with a base against waves of the other.</summary>
     Defence,
+
+    /// <summary>The practice ground: the player has put both sides on the map himself and watches them.</summary>
+    Sandbox,
 }
 
 /// <summary>A place to take, by the houses around it.</summary>

@@ -117,6 +117,12 @@ internal sealed class Drones(World world)
         if (squad.Type == SquadType.Jammer) _jammers[squad.Id] = new Jammer(world, squad);
     }
 
+    public void Clear()
+    {
+        _teams.Clear();
+        _jammers.Clear();
+    }
+
     public DroneTeam? TeamOf(Squad squad) => _teams.GetValueOrDefault(squad.Id);
 
     public Drone Launch(Soldier pilot, DroneKind kind, Vector2 target)
@@ -228,11 +234,11 @@ internal sealed class Drones(World world)
         }
     }
 
-    public AirState Report(int player)
+    public AirState Report(int player, bool seesAll = false)
     {
         if (_flying.Count + _teams.Count + _jammers.Count == 0) return AirState.Empty;
         return new AirState(
-            [.. _flying.Where(drone => drone.Player == player || IsKnownTo(player, drone)).Select(drone => new DroneState(
+            [.. _flying.Where(drone => seesAll || drone.Player == player || IsKnownTo(player, drone)).Select(drone => new DroneState(
                 drone.Id, drone.Player, drone.Kind, drone.Phase, drone.Position, drone.Facing,
                 drone.Player == player ? Math.Clamp(1 - drone.Seconds / drone.Values.FlightSeconds, 0, 1) : 1))],
             [.. _jammers.Values.Where(jammer => jammer.Squad.Player == player && jammer is { IsOn: true, Carrier: not null })

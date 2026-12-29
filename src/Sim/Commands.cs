@@ -80,6 +80,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
 [JsonDerivedType(typeof(CallWaveCommand), "callWave")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
+[JsonDerivedType(typeof(WatchCommand), "watch")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -159,6 +160,9 @@ public sealed record TrialShellCommand(Vector2 Target) : Command([])
 {
     internal bool IsValid => float.IsFinite(Target.X) && float.IsFinite(Target.Y);
 }
+
+/// <summary>Shows both sides or only what the own men know. Only on the practice ground.</summary>
+public sealed record WatchCommand(bool SeesAll) : Command([]);
 
 /// <summary>
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,

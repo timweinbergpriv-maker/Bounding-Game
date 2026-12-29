@@ -47,7 +47,7 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
 
     public override void _Process(double delta)
     {
-        var step = (float)delta;
+        var step = BattleSpeed.Real(delta);
         var pan = PanInput.Direction(this);
         var move = new Vector3(pan.X, 0, pan.Y).Rotated(Vector3.Up, _yaw) * _distance * 0.9f * step;
         _focus = (_focus + move).Clamp(Vector3.Zero, new Vector3(map.Width, 0, map.Depth));

@@ -17,6 +17,10 @@ public enum MatchKind
     Join,
 }
 
+/// <summary>A practice ground to begin with, or to change first.</summary>
+/// <param name="Looks">Where the camera was, to go on from there.</param>
+public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? Looks = null);
+
 /// <summary>
 /// How matches of this program are started. The menus set it, and so does the command
 /// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
@@ -34,6 +38,7 @@ public enum MatchKind
 /// <param name="Force">How many men each side of an operation can bring up. <c>--force=large</c> on the command line.</param>
 /// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
+/// <param name="Sandbox">How the practice ground is set up if that is the mode. Without it the player sets it up first, <c>--mode=sandbox</c>.</param>
 /// <param name="Conditions">Time of day and weather: <c>--time=night</c> and <c>--weather=snow</c>.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
@@ -48,6 +53,7 @@ public sealed record MatchLaunch(
     LoadedMatch? Loaded = null,
     GameMode Mode = GameMode.Operation, BotLevel Level = BotLevel.Normal, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small,
     Invite? Invite = null,
+    SandboxLaunch? Sandbox = null,
     IPEndPoint[]? AddressServers = null,
     int RematchAfter = 0,
     Conditions Conditions = default)
