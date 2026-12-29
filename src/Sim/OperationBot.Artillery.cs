@@ -18,7 +18,7 @@ public sealed partial class OperationBot
     /// <summary>Before that squads are more useful than shells.</summary>
     private const int FightersForArtillery = 2;
 
-    /// <summary>With this many it keeps the price of a call back once the guns are ready, so that it can fire as soon as there is something to fire at.</summary>
+    /// <summary>With this many it keeps the price of a call back once the guns are ready, so that it can fire as soon as there is something to fire at. The same goes for a place it is about to attack.</summary>
     private const int FightersForReserve = 4;
 
     private readonly Dictionary<int, Vector2> _seenAt = [];
@@ -26,8 +26,8 @@ public sealed partial class OperationBot
     /// <summary>Of men out of sight only those count whose place is known this well.</summary>
     private const float KnownWithin = 12;
 
-    private static float Reserve(OperationState state, int fighters) =>
-        fighters >= FightersForReserve && state.Artillery is { ReadyIn: <= 0, Mission: null } ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
+    private float Reserve(OperationState state, int fighters) =>
+        (fighters >= FightersForReserve || (_gathers && _aim is not null)) && state.Artillery is { ReadyIn: <= 0, Mission: null } ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
 
     /// <summary>True when the guns are called or worth waiting for, so that the supply is not spent on something else.</summary>
     private bool CallArtillery(Snapshot snapshot, OperationState state, List<Unit> units, List<Command> commands)
