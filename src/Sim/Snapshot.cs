@@ -117,4 +117,7 @@ public sealed record Snapshot(
 
     /// <summary>Crates of ammunition a script has put down for the player. Only in matches on this computer: they are not sent over the net.</summary>
     public AmmunitionDump[] Dumps { get; init; } = [];
+
+    /// <summary>What the own side has marked out to be built and has not finished, whether somebody works on it or not.</summary>
+    public PlannedWork[] Planned { get; init; } = [];
 }

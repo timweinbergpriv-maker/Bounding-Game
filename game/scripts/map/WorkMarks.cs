@@ -21,6 +21,36 @@ public sealed class WorkMarks
     private WorkState[] _known = [];
     private List<(Vector2 From, Vector2 To, bool IsDone)> _trenches = [];
 
+    private PlannedWork[] _planned = [];
+    private WorkState[] _besidePlanned = [];
+    private SiteCourse _course = SiteCourse.Empty;
+
+    /// <summary>What is planned and not built yet: two thin broken lines beside its course, as wide as the thing itself.</summary>
+    public void DrawPlanned(CanvasItem canvas, Transform2D view, PlannedWork[] planned, WorkState[] works)
+    {
+        if (!planned.AsSpan().SequenceEqual(_planned) || !works.AsSpan().SequenceEqual(_besidePlanned))
+            (_planned, _besidePlanned, _course) = (planned, works, SiteCourse.Of(planned, works));
+        var scale = view.Scale.X;
+        var width = Mathf.Max(1.1f, scale * 0.1f);
+        var half = Mathf.Max(1.9f / scale, 0.5f);
+        foreach (var (row, kind) in _course.Rows)
+        {
+            var aside = (row.To - row.From).Normalized().Orthogonal() * half;
+            if (kind == WorkKind.Dugout) canvas.DrawColoredPolygon([view * (row.From - aside), view * (row.To - aside), view * (row.To + aside), view * (row.From + aside)], new Color(MenuStyle.Ink, 0.22f));
+            // A gap in every piece makes the line a broken one.
+            foreach (var side in new[] { -aside, aside })
+                canvas.DrawLine(view * (row.From.Lerp(row.To, 0.18f) + side), view * (row.From.Lerp(row.To, 0.82f) + side), MenuStyle.Ink, width, true);
+            if (!row.GoesOnBefore) canvas.DrawLine(view * (row.From - aside), view * (row.From + aside), MenuStyle.Ink, width, true);
+            if (!row.GoesOnAfter) canvas.DrawLine(view * (row.To - aside), view * (row.To + aside), MenuStyle.Ink, width, true);
+        }
+        foreach (var (middle, size, turn, _) in _course.Squares)
+        {
+            var corners = SiteCourse.Corners(middle, Mathf.Max(size, 1.9f / scale), turn);
+            for (var i = 0; i < 4; i++)
+                canvas.DrawDashedLine(view * corners[i], view * corners[(i + 1) % 4], MenuStyle.Ink, width, Mathf.Max(2, scale * 0.6f), antialiased: true);
+        }
+    }
+
     public void Draw(CanvasItem canvas, Transform2D view, WorkState[] works)
     {
         if (!works.AsSpan().SequenceEqual(_known))

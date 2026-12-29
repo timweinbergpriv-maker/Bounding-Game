@@ -352,7 +352,13 @@ public sealed partial class Simulation
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                Fortify(squads, build);
+                if (build.Joins) JoinWork(player, squads, build.From);
+                else Fortify(squads, build);
+                break;
+            case DropWorkCommand { IsValid: true } drop when _world.Works.PlanAt(player, drop.Place) is { } plan:
+                var builders = _world.Works.BuildersOf(plan).ToList();
+                _world.Works.GiveUp(plan);
+                if (builders.Count > 0) Stop(builders);
                 break;
             case ConductCommand { IsValid: true } conduct when squads.Count > 0:
                 foreach (var squad in squads) squad.Take(conduct);
@@ -383,13 +389,36 @@ public sealed partial class Simulation
         var along = WorkLayout.Along(path);
         var all = builders.Sum(squad => squad.Fit.Count());
         var before = 0;
+        WorkPlan? plan = null;
         foreach (var squad in builders.OrderBy(squad => isLine ? Vector2.Dot(squad.Centre, along) : 0).ToList())
         {
             var men = squad.Fit.Count();
             TakeOver(squad);
             squad.LeaveSites();
-            squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men));
+            var made = squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men), plan);
+            if (isLine) plan = made;
             before += men;
+        }
+    }
+
+    private const string NothingToBuild = "Hier gibt es nichts mehr zu bauen";
+
+    /// <summary>More men for a work that is not finished. Whoever is at it already goes on.</summary>
+    private void JoinWork(int player, List<Squad> squads, Vector2 place)
+    {
+        var plan = _world.Works.PlanAt(player, place);
+        foreach (var squad in squads)
+        {
+            if ((plan is null ? NothingToBuild : squad.Reasons.WhyUnable(plan.Kind)) is { } reason)
+            {
+                // Together with others who can, whoever cannot simply stays out of it.
+                if (plan is null || !squads.Exists(other => other.Reasons.WhyUnable(plan.Kind) is null)) squad.Reasons.Refuse(reason);
+                continue;
+            }
+            TakeOver(squad);
+            if (squad.Tactics.IsAtWorkOn(plan!)) continue;
+            squad.LeaveSites();
+            squad.Tactics.Join(plan!, []);
         }
     }
 
