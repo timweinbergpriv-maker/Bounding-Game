@@ -204,8 +204,12 @@ internal sealed class Grenades(World world)
             if (soldier.Random.Next() > chance) continue;
             var roll = soldier.Random.Next();
             var part = distance < 2.5f * reach || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;
+            var (wasUp, stance) = (soldier.Condition.IsConscious, soldier.Stance);
             soldier.Condition.Hit(part, soldier.Random);
             world.Combat.Shock(soldier);
+            // The nearer, the farther. Over a man who lies flat most of the blast goes away.
+            if (wasUp && !soldier.Condition.IsConscious)
+                world.Bodies.Throw(soldier, place, charge.Throw * (1 - 0.7f * distance / radius) * (stance == Stance.Prone ? 0.5f : 1));
         }
         // What comes from the guns, the mortars and the drones sends whoever has a dugout close by under its roof.
         if (explosive is Explosive.Shell or Explosive.MortarBomb or Explosive.DroneCharge or Explosive.TankShell)
