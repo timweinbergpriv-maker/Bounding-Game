@@ -7,8 +7,10 @@ namespace Bounding.Game;
 /// Menu over a running match. While it is open the whole match stands still, unless others
 /// play in it: then only this player's view waits and the match goes on.
 /// </summary>
+/// <param name="canRestart">Whether it is known how the match began.</param>
 /// <param name="save">Saves the match under a name, in place of an older one if given. Without it there is no saving.</param>
-public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGame?>? save = null) : CanvasLayer
+/// <param name="keep">Saves the match by itself before it is left. False if it does not, and then the player is asked first.</param>
+public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true, Action<string, SavedGame?>? save = null, Func<bool>? keep = null) : CanvasLayer
 {
     private readonly Control _front = new();
     private MenuEntry _continue = null!;
@@ -48,7 +50,7 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
             menu.Add(_load);
         }
         menu.Add(_settings);
-        if (!matchGoesOn) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+        if (canRestart) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
         menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Spiel und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
 
@@ -88,7 +90,7 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
     private MenuEntry EndsMatch(string text, string help, Action end)
     {
         MenuEntry entry = null!;
-        var ask = new SecondClick(() => entry, () => _isSaved ? null : save is null
+        var ask = new SecondClick(() => entry, () => IsKept() ? null : save is null
             ? $"{text}? Der Stand geht verloren."
             : $"{text}? Was nicht gespeichert ist, geht verloren.");
         entry = Entry(text, help, () => ask.Press(() =>
@@ -107,7 +109,10 @@ public partial class PauseMenu(bool matchGoesOn = false, Action<string, SavedGam
         _save.Text = "Gespeichert";
     }, CloseScreen), _save);
 
-    private void OpenLoading() => Open(SavesScreen.ToLoad(CloseScreen, () => !_isSaved), _load);
+    private void OpenLoading() => Open(SavesScreen.ToLoad(CloseScreen, () => !IsKept()), _load);
+
+    /// <summary>Whether nothing is lost by leaving the match now.</summary>
+    private bool IsKept() => _isSaved || (_isSaved = keep?.Invoke() == true);
 
     private void OpenSettings() => Open(new SettingsScreen(CloseScreen), _settings);
 

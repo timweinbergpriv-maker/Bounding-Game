@@ -50,7 +50,8 @@ public partial class SavesScreen : Control
         _message.GrowVertical = GrowDirection.Begin;
         _message.OffsetBottom -= 6;
 
-        _games = SaveFiles.List();
+        // What the game saves by itself is not to be written over by hand.
+        _games = [.. SaveFiles.List().Where(game => _save is null || game.Kind == SaveKind.Named)];
         var content = new VBoxContainer();
         content.AddThemeConstantOverride("separation", 0);
         AddChild(content);
@@ -199,9 +200,7 @@ public partial class SavesScreen : Control
 
     private void Load(SavedGame game)
     {
-        if (!Try("Laden", () => MatchLaunch.Next = MatchLaunch.Next with { Kind = MatchKind.Local, Loaded = SaveFiles.Load(game) })) return;
-        GetTree().Paused = false;
-        GetTree().ChangeSceneToFile(Main.Scene);
+        Try("Laden", () => SaveFiles.GoOn(GetTree(), game));
     }
 
     private void Delete(SavedGame game)
@@ -222,13 +221,7 @@ public partial class SavesScreen : Control
         catch (Exception problem)
         {
             GD.PushWarning($"{what}: {problem}");
-            _message.Text = $"{what} fehlgeschlagen. " + problem switch
-            {
-                SaveException { Problem: SaveProblem.OtherVersion } => "Der Spielstand stammt aus einer anderen Spielversion und lässt sich in dieser nicht fortsetzen.",
-                SaveException => "Die Datei ist beschädigt.",
-                IOException or UnauthorizedAccessException => "Auf die Datei kann nicht zugegriffen werden. Ist genug Platz auf der Festplatte?",
-                _ => "Es ist ein unerwarteter Fehler aufgetreten.",
-            };
+            _message.Text = $"{what} fehlgeschlagen. " + SaveFiles.Explain(problem);
             return false;
         }
     }

@@ -171,7 +171,9 @@ da, sobald die Maus auf der Raute liegt.
 
 ## Spielstände
 
-Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Spiel beginnt
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. F5 speichert ohne Menü, F9 lädt diesen Stand
+wieder. Operationen und Einsätze sichert das Spiel außerdem von selbst, alle fünf Minuten und beim Verlassen; die letzten drei Stände
+bleiben erhalten. Wie oft, steht unter „Einstellungen, Spiel“. Ein geladenes Spiel beginnt
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 

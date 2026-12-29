@@ -28,6 +28,10 @@ public partial class Main : Node3D
     private CommandInput? _input;
     private Planning? _planning;
     private Guide? _guide;
+    private AutoSave? _autoSave;
+
+    /// <summary>The map of this match, or null for a loaded one that does not say.</summary>
+    private string? _map;
 
     /// <summary>True while a picture is taken of one moment of the match.</summary>
     private bool _stands;
@@ -38,6 +42,7 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        _map = _launch.Loaded is { } saved ? saved.View?.Map : _launch.Map;
         switch (_launch.Kind)
         {
             case MatchKind.Local:
@@ -47,6 +52,7 @@ public partial class Main : Node3D
                     MatchLaunch.Next = _launch with
                     {
                         Loaded = null,
+                        Map = _map ?? _launch.Map,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
@@ -106,7 +112,13 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
-        if (!_stands && _planning is not { IsHolding: true }) _session.Advance(delta);
+        if (!_stands && _planning is not { IsHolding: true })
+        {
+            // Stays set when a step fails: what is left of the match then must not take the place of a sound one.
+            if (_autoSave is not null) _autoSave.IsMatchBroken = true;
+            _session.Advance(delta);
+            if (_autoSave is not null) _autoSave.IsMatchBroken = false;
+        }
         if (_launch.IsNetwork) Report(delta);
     }
 
@@ -170,6 +182,7 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        var canRestart = !_launch.IsNetwork && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -182,16 +195,18 @@ public partial class Main : Node3D
             _hud.BuildWanted += placement.Start;
             _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart), placement];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
+        if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep),
+            .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
         ];
         foreach (var part in parts)
@@ -205,9 +220,10 @@ public partial class Main : Node3D
     private void Save(string name, SavedGame? replaced)
     {
         _guide?.NoteSave();
-        var view = new ViewState(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups));
-        SaveFiles.Write((LocalSession)_session!, name, view, replaced);
+        SaveFiles.Write((LocalSession)_session!, name, ViewNow(), replaced);
     }
+
+    private ViewState ViewNow() => new(_camera!.Looks, [.. _army!.Selected], new(_input!.Groups), _map);
 
     /// <summary>Shows a loaded match as it was left.</summary>
     private void Restore(ViewState? view)
