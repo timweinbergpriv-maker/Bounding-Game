@@ -44,6 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
+        Online, Together, Pairs,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -81,7 +82,33 @@ public static class Manual
         new("Gefecht", "Wie deine Leute sehen, schießen, Deckung suchen und durchhalten.", [.. Battle()]),
         new("Operation", "Nachschub, Orte, Mannstärke und Sieg.", [.. Operation()]),
         new("Zeichen", "Was die Zeichen im Gelände und auf der Lagekarte bedeuten.", [.. Signs()]),
+        new("Mehrspieler", "Gegeneinander und zusammen über das Internet spielen.", [.. Multiplayer()]),
     ];
+
+    private static IEnumerable<ManualPage> Multiplayer()
+    {
+        yield return new(Topic.Online, "Online spielen",
+            "Einer eröffnet das Spiel unter „Mehrspieler“ und schickt den anderen seine Einladung, einen kurzen Text. Wer beitritt, fügt sie ein. Alle brauchen dieselbe Fassung des Spiels.",
+            "Kommt jemand nicht von allein herein, zeigt ihm sein Spiel eine Antwort. Die schickt er zurück, und wer eröffnet hat, fügt sie ein.",
+            "Bricht eine Verbindung ab, hält die Partie an, und die Spiele versuchen zwei Minuten lang von allein, wieder zusammenzukommen. Schließt der, der eröffnet hat, sein Spiel, ist die Partie für alle zu Ende.")
+        {
+            Links = [Topic.Together, Topic.Pairs],
+        };
+        yield return new(Topic.Together, "Zusammen gegen den Computer",
+            "Zwei führen eine Seite zusammen, in der Operation oder in der Verteidigung. Die Trupps sind zwischen ihnen aufgeteilt: Jeder führt seine eigenen, und nur ihnen kann er Befehle geben.",
+            "Die Trupps deines Mitspielers stehen in der Truppliste blasser, ihre Soldaten haben einen hellblauen Ring. Bauen, Trupps anfordern und Artillerie rufen können beide, der Nachschub gehört euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.",
+            "„Übergeben“ gibt die ausgewählten Trupps an deinen Mitspieler ab. Wer allein spielt, führt alle Trupps.")
+        {
+            Key = Controls.HandOver, Links = [Topic.Online, Topic.Pairs],
+        };
+        yield return new(Topic.Pairs, "Zwei gegen zwei",
+            "Jede Seite hat zwei Plätze. Wer beitritt, kommt auf die Seite mit weniger Spielern, bei Gleichstand zu dem, der eröffnet hat. Vor dem Beginn kann jeder Mitspieler die Seite wechseln, solange drüben ein Platz frei ist.",
+            "Die Partie beginnt, wenn der, der eröffnet hat, „Jetzt beginnen“ wählt. Plätze dürfen frei bleiben: Wer allein auf seiner Seite ist, führt sie allein, und eine Seite ohne Spieler führt der Computer.",
+            "Zwei auf einer Seite teilen sich die Trupps wie im Spiel zusammen gegen den Computer.")
+        {
+            Links = [Topic.Together, Topic.Online],
+        };
+    }
 
     private static ManualPage Page(SquadType type)
     {
