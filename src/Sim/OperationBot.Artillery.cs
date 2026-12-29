@@ -52,7 +52,9 @@ public sealed partial class OperationBot
         {
             if (own.Exists(man => Vector2.Distance(man, target) < OwnMenAway)) continue;
             if (FireRules.Check(map, snapshot, player, FireKind.Explosive, target) != FireProblem.None) return false;
-            if (state.Supply >= cost) commands.Add(new FireSupportCommand(FireKind.Explosive, target));
+            // It does not put off building up its base for the guns.
+            if (state.Supply < cost) return state.Structures.Any(structure => structure.Player == player && structure is { Kind: StructureKind.AidStation, Built: >= 1 });
+            commands.Add(new FireSupportCommand(FireKind.Explosive, target));
             return true;
         }
         return false;

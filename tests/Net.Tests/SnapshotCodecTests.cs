@@ -74,6 +74,7 @@ public class SnapshotCodecTests
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
             Artillery = new ArtilleryState(120, new FireMissionState(FireKind.Smoke, new Vector2(88.5f, 71.25f), FirePhase.Ranging, 6.5f, 6, true, true)),
+            Result = new OperationResult(24_600, [new SideResult(6, 41, 12, 5, 1, 2, 3), new SideResult(7, 44, 30, 21, 0, 4, 1)]),
             Defence = new DefenceState(4, 8, WavePhase.Assault, 45, [new Vector2(6, 120.25f), new Vector2(140, 193.5f)], 61),
         },
         Air = new AirState(
@@ -162,9 +163,11 @@ public class SnapshotCodecTests
 
     private static void AssertSame(OperationState expected, OperationState actual)
     {
-        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null });
+        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null, Result = null }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null, Result = null });
         Assert.Equal(expected.Defence! with { Axes = [] }, actual.Defence! with { Axes = [] });
         Assert.Equal(expected.Defence!.Axes, actual.Defence!.Axes);
+        Assert.Equal(expected.Result?.Tick, actual.Result?.Tick);
+        Assert.Equal(expected.Result?.Sides, actual.Result?.Sides);
         Assert.Equal(expected.Trucks.Length, actual.Trucks.Length);
         foreach (var (truck, arrived) in expected.Trucks.Zip(actual.Trucks))
         {
@@ -412,10 +415,12 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Artillery", "Defence");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Artillery", "Defence", "Result");
         AssertFields<ArtilleryState>(hint, "ReadyIn", "Mission");
         AssertFields<FireMissionState>(hint, "Kind", "Target", "Phase", "Seconds", "Left", "IsWatched", "IsHeld");
         AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");
+        AssertFields<OperationResult>(hint, "Tick", "Sides");
+        AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");

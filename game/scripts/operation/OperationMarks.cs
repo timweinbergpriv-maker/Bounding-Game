@@ -22,6 +22,9 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private readonly SupplyRoads _roads = SupplyRoads.Of(session.Map);
     private Vector3[]? _roadPoints;
 
+    /// <summary>Where the overlay lies on the screen. Nothing is written into it.</summary>
+    public Func<IReadOnlyList<Rect2>> Overlay { get; set; } = () => [];
+
     private Vector3[] RoadPoints => _roadPoints ??= [.. _roads.Points.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.3f)];
 
     public void DrawOnBattlefield(CanvasItem canvas, IGroundView view)
@@ -305,10 +308,13 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private static Vector2 OnMap(Transform2D view, SimVector place) => view * new Vector2(place.X, place.Y);
 
     /// <summary>Text centred above a place, with an edge that keeps it readable on any ground.</summary>
-    private static void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
+    private void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
     {
         const float width = 420;
         text = Words.Of(text);
+        var room = MenuStyle.Bold.GetStringSize(text, fontSize: size);
+        var covered = new Rect2(place.X - room.X / 2, place.Y - size, room.X, size);
+        if (Overlay().Any(part => part.Intersects(covered))) return;
         var corner = place - new Vector2(width / 2, 0);
         canvas.DrawStringOutline(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, 6, new Color(edge, 0.75f));
         canvas.DrawString(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, color);

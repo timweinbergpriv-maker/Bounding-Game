@@ -12,8 +12,8 @@ namespace Bounding.Game;
 /// </summary>
 public partial class OperationPanel : VBoxContainer
 {
-    private const int TextSize = 13;
-    private const int SmallText = 12;
+    private const int TextSize = 15;
+    private const int SmallText = 14;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation, StructureKind.Outpost];
@@ -130,8 +130,8 @@ public partial class OperationPanel : VBoxContainer
             { } counted => Words.Of($"Welle {counted.Wave} von {counted.Waves}"),
         };
         ShowWave(operation);
-        _warning.Text = operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
-            : !operation.IsBaseLinked ? "Dein Stützpunkt ist abgeschnitten. Mach die Straße zum Kartenrand frei."
+        _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
+            : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;
 
