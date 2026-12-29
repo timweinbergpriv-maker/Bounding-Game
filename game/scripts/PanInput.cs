@@ -16,7 +16,7 @@ public static class PanInput
     public static float Axis(Shortcut negative, Shortcut positive, Key negativeArrow = Key.None, Key positiveArrow = Key.None)
     {
         // Ctrl+number and similar shortcuts must not move the camera.
-        if (Input.IsKeyPressed(Key.Ctrl) || Controls.IsTyping) return 0;
+        if (Input.IsKeyPressed(Key.Ctrl) || Controls.AreTaken) return 0;
         return Held(positive, positiveArrow) - Held(negative, negativeArrow);
 
         static float Held(Shortcut shortcut, Key arrow) =>

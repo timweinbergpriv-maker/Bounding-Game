@@ -343,6 +343,19 @@ public class OperationBotTests
         Assert.Equal(1, StateOf(simulation, 0).Winner);
     }
 
+    [Fact]
+    public void An_easy_one_that_holds_all_sites_sends_for_more_squads_to_end_the_operation()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        foreach (var site in simulation.World.Operation!.Sites) site.Owner = site.KnownOwner[0] = site.KnownOwner[1] = 1;
+        // The other side is gone, so that nothing but its own limit keeps it from sending for squads.
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) man.Condition.Evacuate();
+        Play(simulation, 420, [new OperationBot(1, simulation.Map, BotLevel.Easy)]);
+
+        Assert.True(simulation.Squads.Count(squad => squad.Player == 1 && squad.Type.IsFighting() && squad.Type != SquadType.Engineer) > Balance.Default.Opponents[BotLevel.Easy].MostFighters);
+    }
+
     // In the village the houses can be entered since stage 4, and the fight for it runs differently. With seed 3 one
     // side's engineers lie under fire at their base for five minutes; with 23 of the first 24 seeds both sides build up.
     [Theory]

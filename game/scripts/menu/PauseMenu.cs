@@ -5,7 +5,8 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Menu over a running match. While it is open the whole match stands still, unless others
-/// play in it: then only this player's view waits and the match goes on.
+/// play in it: then the match goes on and is seen to go on behind the menu, and only this
+/// player's orders wait (see <see cref="Controls.IsInMenu"/>).
 /// </summary>
 /// <param name="canRestart">Whether it is known how the match began.</param>
 /// <param name="save">Saves the match under a name, in place of an older one if given. Without it there is no saving.</param>
@@ -40,6 +41,8 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
         _front.AddChild(new Heading(matchGoesOn ? "Menü" : "Pause", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
+        // Behind this menu the fight is seen to go on, and nobody should take that for a mistake.
+        if (matchGoesOn) _front.AddChild(new Label { Text = "Die Partie läuft weiter.", Position = new Vector2(84, 292), LabelSettings = new LabelSettings { Font = MenuStyle.Regular, FontSize = 20, FontColor = MenuStyle.FaintLight } });
         var menu = new MenuList(new Vector2(83, 350), MenuStyle.Light);
         _front.AddChild(menu);
         _continue = Entry("Weiter", "Schließt das Menü.", Close);
@@ -79,10 +82,13 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         else Open();
     }
 
+    public override void _ExitTree() => Controls.IsInMenu = false;
+
     private void Open()
     {
         Visible = true;
         GetTree().Paused = true;
+        Controls.IsInMenu = matchGoesOn;
         _continue.GrabFocus();
     }
 
@@ -90,6 +96,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
     {
         Visible = false;
         GetTree().Paused = false;
+        Controls.IsInMenu = false;
         _isSaved = false;
         if (save is not null) _save.Text = "Speichern";
     }
