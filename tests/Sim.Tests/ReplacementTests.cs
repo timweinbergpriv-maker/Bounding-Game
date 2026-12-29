@@ -73,7 +73,7 @@ public class ReplacementTests
             news += simulation.Events.OfType<NewsEvent>().Count(told => told is { Player: 0, News: News.MenArrived });
             // The lorry unloads in the same step, so the supply goes up by its load and down by the men.
             if (rifles.Members.Count > before)
-                paid = MathF.Abs(side.Supply - supply - (Rules.BaseInflow * Rules.TruckSeconds / 60 - 2 * Replacements.Cost)) < 0.5f;
+                paid = MathF.Abs(side.Supply - supply - (Rules.BaseInflow * Rules.TruckSeconds / 60 - 2 * Rules.Squads[SquadType.Rifle].Replacement)) < 0.5f;
         }
         Assert.Equal(before + 2, rifles.Members.Count);
         Assert.True(paid, "The two men were not paid for.");
@@ -133,7 +133,7 @@ public class ReplacementTests
         for (var tick = 0; tick < 90 * Simulation.TicksPerSecond; tick++)
         {
             // One lorry brings less than a man costs.
-            side.Supply = MathF.Min(side.Supply, Replacements.Cost - Rules.BaseInflow * Rules.TruckSeconds / 60 - 1);
+            side.Supply = MathF.Min(side.Supply, Rules.Squads[SquadType.Rifle].Replacement - Rules.BaseInflow * Rules.TruckSeconds / 60 - 1);
             simulation.Step();
         }
         Assert.Equal(6, Alive(rifles));

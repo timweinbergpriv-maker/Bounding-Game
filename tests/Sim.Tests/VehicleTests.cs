@@ -199,8 +199,8 @@ public class VehicleTests
                 else front += vehicle.Damage;
             }
         }
-        Assert.InRange(front / 20, 0.1f, 0.3f);
-        Assert.InRange(rear / 20, 0.7f, 1);
+        Assert.InRange(front / 20, 0.2f, 0.4f);
+        Assert.InRange(rear / 20, 0.75f, 1.1f);
     }
 
     [Fact]

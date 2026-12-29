@@ -556,7 +556,7 @@ public class OperationTests
             simulation.Step();
         }
         Assert.Equal(2, StateOf(simulation, 0).Structures.Count(structure => structure.Kind == StructureKind.Barracks));
-        Assert.Equal(0, StateOf(simulation, 0).Supply, 1f);
+        Assert.Equal(Rules.StartSupply - 2 * Rules.Structures[StructureKind.Barracks].Cost, StateOf(simulation, 0).Supply, 1f);
     }
 
     [Fact]

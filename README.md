@@ -51,7 +51,7 @@ Munition (`src/Sim/Vehicles.cs`, Anzeige in `game/scripts/vehicles`).
 Der Kampfpanzer hat vier Mann Besatzung, eine Kanone mit 30 Granaten und ein Maschinengewehr. Von selbst schießt die Kanone auf
 Panzer, Maschinengewehre, Gegner in Häusern und Gruppen, auf Befehl mit „Beschießen“ auch auf eine Stelle, aber nie neben eigene
 Leute. Seine Panzerung ist vorn am dicksten, deshalb dreht er sich im Stand zu dem, was ihm gefährlich ist. Raketen brauchen von
-vorn etwa fünf Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
+vorn etwa vier Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
 und holt sich gegen deine eine Panzerabwehr.
 
 Panzer brauchen Platz: Durch Häuser, Wasser, Panzersperren und andere Fahrzeuge kommen sie nicht, auch nicht mit einer Ecke. In
@@ -379,8 +379,8 @@ oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rück
   Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
   `balance.json` unter `artillery`.
 - Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
-  Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
-  kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
+  Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen (bei größerer
+  Mannstärke mehr). Ein Schütze kostet 12 Nachschub, Leute für Trupps mit schweren Waffen mehr (`replacement` je Truppenart): am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
   Trupp kommt zuerst dran. Wartet ein Trupp an einem Vorposten, fährt der Lastwagen nach dem Abladen am Stützpunkt
   auch ohne Ladung dorthin weiter. Mehr Leute, als die Mannstärke erlaubt, kommen nicht, und Besatzungen von
   Fahrzeugen werden nicht aufgefüllt. Die Neuen sind unerfahren (`Experience.New`), gehen vom Lastwagen zu ihrem

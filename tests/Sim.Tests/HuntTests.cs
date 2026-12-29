@@ -95,7 +95,7 @@ public class HuntTests
     [Fact]
     public void He_does_not_step_out_in_front_of_the_bow_of_a_tank_but_takes_its_side()
     {
-        // A rocket does a fifth of the harm at the front of a tank and half of it at the side.
+        // A rocket does less than a third of the harm at the front of a tank and more than half of it at the side.
         Assert.All(All(seed => Play(seed, SquadType.Tank)), outcome =>
         {
             Assert.False(outcome.WasAtIt);
