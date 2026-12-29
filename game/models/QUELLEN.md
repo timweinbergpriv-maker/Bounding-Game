@@ -30,6 +30,15 @@ Geprüft am 29.12.2026:
 
 Welche Angaben zu KI-Inhalten ein Shop verlangt, ist vor dem Einstellen dort zu prüfen.
 
+## moves.json
+
+- Drei Bewegungen (Sturz nach hinten, Sturz nach vorn, Sturmlauf) aus der Bewegungssammlung von Meshy, am 29.12.2026 über
+  Tims Konto bei Higgsfield (bezahlter Tarif) auf das Skelett von soldier.glb gelegt. Auftrag
+  `602910d6-6b5a-4f76-9cfb-9385c787108e`, Modell „Meshy Multi Animation“.
+- `tools/moves/extract.gd` hat daraus die Haltungen gelesen. Die Modelldateien selbst sind nicht im Projekt.
+- Es gelten dieselben Bedingungen wie für soldier.glb. Ob Meshy für Bewegungen aus der Sammlung etwas anderes
+  verlangt, ist vor einer Veröffentlichung noch zu prüfen.
+
 ## Alles andere
 
 Häuser, Mauern, Zäune, Pflanzen, Boden, Waffen und Bewegungen entstehen im Code unter

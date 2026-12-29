@@ -218,6 +218,18 @@ internal sealed class Destruction(World world)
     private int HouseNumber(int x, int z) =>
         world.Map.Buildings.FindIndex(house => house.Condition != HouseCondition.Ruin && house.Contains(x, z));
 
+    /// <summary>
+    /// A vehicle drives over the cell: trees, garden walls, hedges and sandbags give way. Returns what it struck, or null
+    /// when nothing stood there that it notices.
+    /// </summary>
+    public Terrain? Crush(int x, int z)
+    {
+        if (!world.Map.Contains(x, z) || world.Map[x, z] is not (Terrain.Tree or Terrain.LowWall or Terrain.Hedge or Terrain.Sandbags) || world.Map.StopsVehicles(x, z)) return null;
+        var struck = world.Map[x, z];
+        Break(world.Map.Index(x, z));
+        return struck;
+    }
+
     private void Break(int cell)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;

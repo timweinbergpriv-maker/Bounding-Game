@@ -151,8 +151,10 @@ public static class Manual
             SquadType.Mortar => ["Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Gegen Leute in Häusern hilft er wenig, und unter einem Dach lässt er sich nicht aufbauen."],
             SquadType.Marksman => ["Was sie sehen, melden sie über Funk allen anderen. Sie schießen selten, aber genau."],
             SquadType.Carrier => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Aus dem Panzer heraus lässt sich kein Ort einnehmen.",
-                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus."],
-            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten."],
+                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
+            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
             _ => [],
         };
         var values = Balance.Default.Squads[type];
@@ -415,7 +417,7 @@ public static class Manual
         };
         yield return new(Topic.Victory, "Sieg und Niederlage",
             "Wodurch eine Operation endet, stellst du vorher unter „Sieg durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
-            "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen rechts oben.",
+            "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen oben in der Mitte neben der Uhr.",
             Words.Of($"Mit „Letzter Mann“ schneidet der Fall des Stützpunkts eine Seite nur vom Nachschub ab. Verloren hat sie, wenn höchstens {rules.LastMen} Soldaten noch kämpfen können. Holt sie den Stützpunkt zurück, geht es weiter."),
             "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du gegen den Computer trotzdem weiterspielen.")
         {

@@ -84,9 +84,6 @@ public static class GameSettings
     public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem.");
     public static readonly Setting RadioText = new("radio_text", "Funk mitlesen", ["An", "Aus"], 0, "Zeigt die Funkmeldungen im Gefecht unten links als Text.");
 
-    /// <summary>Whether the buttons for missions are folded away. Chosen in the battle, not in the settings.</summary>
-    public static readonly Setting MissionMenu = new("mission_menu", "Aufträge", ["Offen", "Eingeklappt"], 0);
-
     public static readonly IReadOnlyList<Setting> Play = [Language, CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, AutoSave, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
@@ -226,7 +223,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

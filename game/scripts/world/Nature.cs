@@ -15,19 +15,24 @@ public enum Fineness
     Outline,
 }
 
-/// <summary>Bare trees, thorny bushes and dry grass, grown from a seed. The coarse shapes are for afar.</summary>
+/// <summary>Trees and bushes, bare or with leaves, and grass, grown from a seed. The coarse shapes are for afar.</summary>
 public static class Nature
 {
     private static readonly Color Bark = new("6b5d4e");
     private static readonly Color Twig = new("7b6a57");
     private static readonly Color DryLeaf = new("74553a");
 
-    public static ArrayMesh Tree(int seed, Fineness fineness = Fineness.Fine)
+    public static ArrayMesh Tree(int seed, Fineness fineness = Fineness.Fine, bool hasLeaves = false)
     {
+        var ends = new List<Vector3>();
+        var ripe = fineness switch { Fineness.Fine => 1, Fineness.Coarse => 2, _ => 3 };
         var random = new Random(seed);
         var sketch = new MeshSketch();
         Grow(Vector3.Down * 0.2f, new Vector3(Spread(random) * 0.1f, 1, Spread(random) * 0.1f).Normalized(), 2.6f + random.NextSingle() * 0.7f, 0.2f, 5);
-        return sketch.Build(WorldMaterials.Branches());
+        var tree = sketch.Build(WorldMaterials.Branches());
+        if (!hasLeaves) return tree;
+        var (size, cards) = fineness switch { Fineness.Fine => (0.95f, 2), Fineness.Coarse => (1.7f, 3), Fineness.Sparse => (2.6f, 4), _ => (3, 2) };
+        return Foliage.AddTo(tree, ends, size, cards, new Vector3(0, 4.6f, 0), seed);
 
         void Grow(Vector3 foot, Vector3 direction, float length, float radius, int levels)
         {
@@ -47,6 +52,7 @@ public static class Nature
             var (least, thicker) = fineness switch { Fineness.Coarse => (1, 1f), Fineness.Sparse => (2, 1.35f), _ => (3, 1.8f) };
             if (fineness == Fineness.Fine) sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
             else if (levels >= least) sketch.Tube([points[0], points[^1]], [radii[0] * thicker, radii[^1] * thicker], fineness == Fineness.Coarse && levels > 3 ? 5 : 3);
+            if (levels == ripe) ends.Add(points[^1]);
             if (levels == 0) return;
 
             var turn = random.NextSingle() * Mathf.Tau;
@@ -63,8 +69,9 @@ public static class Nature
         }
     }
 
-    public static ArrayMesh Bush(int seed, Fineness fineness = Fineness.Fine)
+    public static ArrayMesh Bush(int seed, Fineness fineness = Fineness.Fine, bool hasLeaves = false)
     {
+        var ends = new List<Vector3>();
         var random = new Random(seed);
         var sketch = new MeshSketch();
         var (stems, forks, thicker) = fineness switch { Fineness.Sparse => (16, 1, 1.9f), Fineness.Outline => (13, 0, 3.2f), _ => (34, 2, 1f) };
@@ -73,7 +80,10 @@ public static class Nature
             var foot = new Vector3(Spread(random) * 0.35f, 0, Spread(random) * 0.3f);
             Grow(foot, new Vector3(Spread(random) * 0.8f, 0.9f, Spread(random) * 0.7f).Normalized(), 0.85f + random.NextSingle() * 0.4f, 0.017f * thicker, forks);
         }
-        return sketch.Build(WorldMaterials.Surface(0.3f, 0.5f, openToSky: 0.75f));
+        var bush = sketch.Build(WorldMaterials.Surface(0.3f, 0.5f, openToSky: 0.75f));
+        if (!hasLeaves) return bush;
+        var (size, cards) = fineness switch { Fineness.Fine => (0.42f, 1), Fineness.Coarse => (0.5f, 1), Fineness.Sparse => (0.8f, 2), _ => (0.95f, 2) };
+        return Foliage.AddTo(bush, ends, size, cards, new Vector3(0, 0.3f, 0), seed);
 
         void Grow(Vector3 foot, Vector3 direction, float length, float radius, int levels)
         {
@@ -83,6 +93,7 @@ public static class Nature
             sketch.Paint = Twig.Darkened(random.NextSingle() * 0.35f);
             if (fineness == Fineness.Fine) sketch.Tube([foot, middle, tip], [radius, radius * 0.75f, radius * 0.3f], 3);
             else if (levels > 0 || fineness != Fineness.Coarse || random.Next(3) == 0) sketch.Tube([foot, tip], [radius * 1.3f, radius * 0.8f], 3);
+            if (levels == Math.Min(1, forks)) ends.Add(tip);
             if (levels == 0)
             {
                 if (fineness == Fineness.Fine && random.NextSingle() < 0.35f) Leaf(tip);
@@ -110,8 +121,8 @@ public static class Nature
     {
         var random = new Random(seed);
         var sketch = new MeshSketch();
-        var root = new Color(isStraw ? "a08a52" : "756c44");
-        var tip = new Color(isStraw ? "dcc78c" : "c6b482");
+        var root = new Color(isStraw ? "8f7a44" : "4f5a2e");
+        var tip = new Color(isStraw ? "cfb676" : "99994f");
         for (var i = 0; i < blades; i++)
         {
             var turn = random.NextSingle() * Mathf.Tau;

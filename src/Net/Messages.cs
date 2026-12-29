@@ -94,7 +94,7 @@ public enum Refusal : byte
 public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false,
     bool Pairs = false, VictoryRules? Victory = null)
 {
-    public const string Village = "village";
+    public const string Village = "village-2";
 
     public static bool Knows(string map) => MapCatalog.Find(map) is not null || MapSettings.FromCode(map) is not null;
 
