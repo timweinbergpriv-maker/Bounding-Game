@@ -120,8 +120,8 @@ internal sealed partial class Mind
             Offer(ActionKind.TakeCover, 1, () => running, Rules.DirectBonus);
             return;
         }
-        if (world.Tick < _nextCoverSearch) return;
-        _nextCoverSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
+        if (world.Tick < _nextSearch) return;
+        _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
 
         Contact? gun = null;
         foreach (var contact in self.Knowledge.All)

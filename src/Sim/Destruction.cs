@@ -77,10 +77,10 @@ internal sealed class Destruction(World world)
     private readonly SortedDictionary<int, Wreck> _houses = [];
     private readonly SortedDictionary<int, Wreck> _cells = [];
 
-    /// <summary>The tick at which a gun or a launcher last hit each house.</summary>
+    /// <summary>The tick at which the gun of a tank last hit each house.</summary>
     private readonly SortedDictionary<int, int> _shelled = [];
 
-    /// <summary>True when a tank gun or a rocket has hit the house within so many seconds: whoever is in there knows he is its target.</summary>
+    /// <summary>True when the gun of a tank has hit the house within so many seconds: whoever is in there knows he is its target.</summary>
     public bool IsShelled(Building house, float seconds)
     {
         var number = world.Map.Buildings.IndexOf(house);
@@ -138,7 +138,8 @@ internal sealed class Destruction(World world)
         foreach (var cell in broken) Break(cell);
         foreach (var (number, force) in strain)
         {
-            if (explosive is Explosive.TankShell or Explosive.Rocket) _shelled[number] = world.Tick;
+            // One rocket is no reason to give up a house: the launcher has few. A tank fires on until nobody is left.
+            if (explosive == Explosive.TankShell) _shelled[number] = world.Tick;
             Strain(number, force);
         }
     }

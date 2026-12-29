@@ -44,9 +44,6 @@ internal sealed partial class Mind(World world, Soldier self)
     /// <summary>The enemy he could shoot at right now, found anew in every decision.</summary>
     [NotSaved] private Contact? _inSight;
     private int _nextSearch;
-
-    /// <summary>The next look round for cover. It has a clock of its own, so that it does not hold up a man who runs.</summary>
-    private int _nextCoverSearch;
     private int _restingSince;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
@@ -276,7 +273,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderCover(Contact? threat)
     {
-        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextCoverSearch) return;
+        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch) return;
         var danger = MathF.Max(Condition.Suppression / 60, threat.IsVisible ? 0.6f : threat.Uncertainty <= UncertainContactLimit ? 0.35f : 0);
         // Bullets close by are danger enough, also from someone he has not made out. Whoever is out
         // to fetch a man or carries one has other things on his mind, and in a house or a trench he
@@ -286,7 +283,7 @@ internal sealed partial class Mind(World world, Soldier self)
         var factor = MathF.Min(1, danger) * (1 - ProtectionAt(self.Position, threat) / 100f);
         if (factor < 0.2f) return;
 
-        _nextCoverSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
+        _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
         var found = FindCover(threat);
         var facing = found is { } spot ? Formations.Facing(threat.Position - spot) : 0;
         // With nothing to get behind within a few steps, a house close by is the better choice. The way
