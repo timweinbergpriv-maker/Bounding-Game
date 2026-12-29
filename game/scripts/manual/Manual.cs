@@ -358,14 +358,16 @@ public static class Manual
         };
         yield return new(Topic.Cover, "Deckung",
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",
-            "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
+            "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Das tun sie auch, wenn sie den Schützen noch nicht ausgemacht haben. Ist nichts in der Nähe und das Feuer lässt nach, laufen sie in ein Haus in der Nähe, in dem sie keinen Gegner kennen.",
+            "Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
         {
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };
         yield return new(Topic.Houses, "Häuser",
             "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
             "Häuser mit zwei Stockwerken haben innen eine Treppe. Der Trupp verteilt sich von selbst auf beide Stockwerke, das Maschinengewehr geht nach oben. Von dort reicht der Blick über Mauern und Hecken, dafür wird man leichter gesehen. Beim Stürmen kommt erst das Erdgeschoss dran, dann fliegt eine Handgranate die Treppe hinauf.",
-            "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.")
+            "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.",
+            "Gegen einen Panzer ist ein Haus eine Falle. Trifft seine Kanone das Haus, verlassen es deine Leute von selbst und gehen hinter ihm oder in der Nähe in Deckung. Dein Befehl bleibt bestehen: Ist der Panzer weg, gehen sie zurück an die Fenster.")
         {
             Links = [Deed.Storm, Topic.HandGrenade, GearType.Launcher],
         };

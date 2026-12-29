@@ -118,6 +118,20 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>True from the order to build something until it is finished or the player orders something else.</summary>
     private bool _hasWork;
 
+    /// <summary>The tick at which a man last called the others out of a house under a tank's gun, or zero.</summary>
+    private int _houseAlarm;
+
+    private const float SecondsBetweenHouseAlarms = 30;
+
+    /// <summary>The first man to leave a house a tank fires at tells the others and the player.</summary>
+    internal void LeaveHouse(Soldier man)
+    {
+        if (_houseAlarm != 0 && world.Tick - _houseAlarm < World.Ticks(SecondsBetweenHouseAlarms)) return;
+        _houseAlarm = world.Tick;
+        world.Say(man, "Raus aus dem Haus!");
+        world.Report(squad, "Stehen unter Feuer. Weichen aus.");
+    }
+
     /// <summary>The men who keep the enemy busy while the others work on.</summary>
     private List<int> _coverers = [];
 
