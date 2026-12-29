@@ -7,9 +7,12 @@ public partial class Heading(string text, int size, Color color) : Control
 {
     private const float CapHeight = 0.7f;
 
+    /// <summary>In the language of the player, which may change while the title stands there.</summary>
+    private string Title => Words.Of(text);
+
     // The dashes stay clear of letters that reach below the line.
-    private float DashGap => text.IndexOfAny(['g', 'j', 'p', 'q', 'y']) >= 0 ? 0.24f : 0.13f;
-    private float TextWidth => MenuStyle.Display.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+    private float DashGap => Title.IndexOfAny(['g', 'j', 'p', 'q', 'y']) >= 0 ? 0.24f : 0.13f;
+    private float TextWidth => MenuStyle.Display.GetStringSize(Title, HorizontalAlignment.Left, -1, size).X;
 
     private float _outline;
 
@@ -35,10 +38,10 @@ public partial class Heading(string text, int size, Color color) : Control
         if (_outline > 0)
         {
             var rim = new Color(MenuStyle.Night, _outline);
-            DrawStringOutline(MenuStyle.Display, new Vector2(0, baseline), text, HorizontalAlignment.Left, -1, size, 10, rim);
+            DrawStringOutline(MenuStyle.Display, new Vector2(0, baseline), Title, HorizontalAlignment.Left, -1, size, 10, rim);
             MenuStyle.DrawDashes(this, dashes - new Vector2(2.5f, 2.5f), TextWidth + 5, drop, thickness + 5, rim);
         }
-        DrawString(MenuStyle.Display, new Vector2(0, baseline), text, HorizontalAlignment.Left, -1, size, color);
+        DrawString(MenuStyle.Display, new Vector2(0, baseline), Title, HorizontalAlignment.Left, -1, size, color);
         MenuStyle.DrawDashes(this, dashes, TextWidth, drop, thickness, color);
     }
 }
