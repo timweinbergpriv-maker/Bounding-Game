@@ -10,7 +10,7 @@ namespace Bounding.Game;
 public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 {
     /// <summary>Plants are drawn in squares of this size. On large maps they are larger, or there would be too many of them.</summary>
-    private float PlantTile => map.Width <= 400 ? 20 : 32;
+    private static float PlantTileOn(GameMap map) => map.Width <= 400 ? 20 : 32;
 
     private static readonly Color[] PlasterColors = [new("d8cfba"), new("d3c8ae"), new("cbbfa6")];
 
@@ -19,6 +19,14 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     private readonly Node3D _walls = new();
     private readonly Node3D _hedges = new();
     private readonly Node3D _trees = new();
+    private readonly Standing _standingWalls = new(20);
+    private readonly Standing _standingHedges = new(PlantTileOn(map));
+    private readonly Standing _standingTrees = new(PlantTileOn(map));
+
+    // What lies about is made of a few shapes only, and its materials are shared.
+    private readonly Dictionary<int, ArrayMesh> _fallenTrees = [];
+    private Material? _stone;
+    private Material? _wood;
 
     /// <summary>A house of the map. The model is null once it has fallen in.</summary>
     public sealed record House(Building Building, int Number, Transform3D Place, HouseModel.Layout? Layout)
@@ -126,10 +134,9 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     /// <summary>Takes away what was drawn on a cell and shows what an explosion has left of it.</summary>
     public void ShowWreck(int x, int z)
     {
-        var cell = new Rect2(x, z, 1, 1);
-        if (Scatter.Remove(_trees, cell) > 0 || Is(x, z, Terrain.FallenTree)) AddFallenTree(x, z);
-        Scatter.Remove(_hedges, cell);
-        if (Scatter.Remove(_walls, cell) == 0 && !Is(x, z, Terrain.Rubble)) return;
+        if (_standingTrees.Remove(x, z) > 0 || Is(x, z, Terrain.FallenTree)) AddFallenTree(x, z);
+        _standingHedges.Remove(x, z);
+        if (_standingWalls.Remove(x, z) == 0 && !Is(x, z, Terrain.Rubble)) return;
         var sketch = new MeshSketch();
         var random = new Random(x * 1009 + z);
         for (var i = 0; i < 26; i++)
@@ -140,7 +147,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             sketch.Place = new Transform3D(new Basis(Vector3.Up, random.NextSingle() * 6) * Basis.FromScale(Vector3.One * (0.14f + random.NextSingle() * 0.2f)), at);
             sketch.Stone(random, 1);
         }
-        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.4f, 0.8f)) });
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(_stone ??= WorldMaterials.Surface(0.4f, 0.8f)) });
     }
 
     /// <summary>The trunk lies beside its splintered stump.</summary>
@@ -150,7 +157,9 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         var foot = new Vector3(x + 0.5f, 0, z + 0.5f);
         foot.Y = Ground(foot);
         var turn = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, Mathf.DegToRad(84));
-        AddChild(new MeshInstance3D { Mesh = Nature.Tree(random.Next(1, 5), Fineness.Coarse), Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
+        var shape = random.Next(1, 5);
+        if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Nature.Tree(shape, Fineness.Coarse);
+        AddChild(new MeshInstance3D { Mesh = tree, Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
         var sketch = new MeshSketch { Paint = new Color("6b5d4e"), Place = new Transform3D(Basis.Identity, foot) };
         sketch.Rod(Vector3.Down * 0.2f, Vector3.Up * 0.4f, 0.24f, 9);
         sketch.Paint = new Color("b39a74");
@@ -160,7 +169,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             var at = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * 0.16f;
             sketch.Beam(at + Vector3.Up * 0.35f, at * 1.15f + Vector3.Up * (0.5f + random.NextSingle() * 0.3f), 0.07f, 0.05f);
         }
-        AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Surface(0.5f, 0.5f)) });
+        AddChild(new MeshInstance3D { Mesh = sketch.Build(_wood ??= WorldMaterials.Surface(0.5f, 0.5f)) });
     }
 
     /// <summary>Doors, windows and inner walls of the simulation, as the model of the house sees them.</summary>
@@ -225,7 +234,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
                 }
             }
         }
-        walls.BuildInto(_walls);
+        walls.BuildInto(_walls, _standingWalls);
 
         bool IsWall(int x, int z) => Is(x, z, Terrain.LowWall);
     }
@@ -240,8 +249,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         });
         for (var i = 0; i < bushes.Length; i++)
         {
-            Scatter.InTiles(_hedges, bushes[i], null, PlantTile, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
-                new Detail(Nature.Bush(i + 5, Fineness.Sparse), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline), float.PositiveInfinity, false));
+            _standingHedges.Add(Scatter.InTiles(_hedges, bushes[i], null, _standingHedges.TileSize, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
+                new Detail(Nature.Bush(i + 5, Fineness.Sparse), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline), float.PositiveInfinity, false)));
         }
     }
 
@@ -264,8 +273,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            Scatter.InTiles(_trees, trees[i], null, PlantTile, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
-                new Detail(Nature.Tree(i + 1, Fineness.Sparse), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false));
+            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
+                new Detail(Nature.Tree(i + 1, Fineness.Sparse), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false)));
         }
     }
 

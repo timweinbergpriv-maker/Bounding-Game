@@ -28,6 +28,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const int Puffs = Jets + Skirts + Drifts;
     private const int Lumps = 26;
     private const int MostMarks = 48;
+    /// <summary>What is thinner than this cannot be seen, but would cost the graphics card as much as thick smoke.</summary>
+    private const float Thinnest = 0.02f;
 
     private static readonly Color Earth = new("6b5233");
     private static readonly Color Dust = new("c2a47a");
@@ -165,7 +167,9 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             _ => (CloudSeconds, Smoke, Dust, 0.6f),
         };
         var share = age / life;
-        if (share >= 1)
+        // It takes a moment until the smoke stands: right away the earth hides it.
+        var alpha = share < 1 ? strength * Mathf.Min(1, age * (number < Jets ? 40 : 8)) * Mathf.Pow(1 - share, 1.5f) : 0;
+        if (alpha < Thinnest)
         {
             _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.Zero), blast.Place));
             return;
@@ -173,8 +177,6 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         var fall = number < Jets ? 1.5f * age * age : 0;
         var place = blast.Place + (flown + Wind * age + Vector3.Down * fall) * scale + Vector3.Up * 0.15f;
         var size = piece.Size * (0.45f + 1.1f * Mathf.Sqrt(share) + 0.4f * share) * scale;
-        // It takes a moment until the smoke stands: right away the earth hides it.
-        var alpha = strength * Mathf.Min(1, age * (number < Jets ? 40 : 8)) * Mathf.Pow(1 - share, 1.5f);
         _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * size), place));
         _puffs.SetInstanceColor(index, new Color(first.Lerp(last, Mathf.Min(1, share * 2)), alpha));
     }

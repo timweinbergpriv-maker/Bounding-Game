@@ -39,6 +39,7 @@ namespace Bounding.Game;
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move, Shell or "Dig:Trench" (with a second place for the end of the line), and where. "outpost" instead of the place means the side's first outpost, as soon as it stands.
+/// "--barrage=100,90,15" lets a heavy shell land within 15 m of the place every second while "--measure" runs.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
@@ -586,6 +587,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             return;
         }
         _clock += delta;
+        Barrage();
         if (_clock > WarmUp) _times.Add(delta * 1000);
         if (_clock > WarmUp) Weigh();
         if (_clock < WarmUp + Measured) return;
@@ -594,6 +596,17 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
         GetTree().Quit();
+    }
+
+    private int _landed;
+
+    /// <summary>One shell a second, the same ones every time, so that two measurements can be compared.</summary>
+    private void Barrage()
+    {
+        if (_clock < WarmUp + _landed || !wishes.TryGetValue("--barrage", out var barrage)) return;
+        var (numbers, random) = (barrage.Split(',').Select(Number).ToArray(), new Random(_landed++));
+        var way = Formations.Direction(random.NextSingle() * Mathf.Tau) * Mathf.Sqrt(random.NextSingle()) * (float)numbers[2];
+        session.Send(new TrialShellCommand(new SimVector((float)numbers[0], (float)numbers[1]) + way));
     }
 
     /// <summary>Adds up where the time of a picture goes: all _Process and _Draw together, and the two halves of the drawing.</summary>

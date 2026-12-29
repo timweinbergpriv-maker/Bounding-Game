@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
 using SimVector = System.Numerics.Vector2;
@@ -57,6 +58,7 @@ public partial class BattleSound(IGameSession session) : Node3D
     private readonly Dictionary<int, double> _strokes = [];
     private readonly List<(SimVector Place, double Time)> _strikes = [];
     private double _time;
+    private Task _loading = Task.CompletedTask;
 
     /// <summary>A sound that is still on its way to the ear.</summary>
     private sealed record Pending(Voices Voices, Sound Sound, Vector3 Place, float Volume, float Pitch)
@@ -79,9 +81,15 @@ public partial class BattleSound(IGameSession session) : Node3D
         _ear.MakeCurrent();
         MoveEar();
         session.Ticked += Listen;
+        _loading = Task.Run(Sounds.LoadForBattle);
     }
 
-    public override void _ExitTree() => session.Ticked -= Listen;
+    public override void _ExitTree()
+    {
+        session.Ticked -= Listen;
+        // Nothing may still be loading when the game itself goes.
+        _loading.Wait();
+    }
 
     public override void _Process(double delta)
     {
