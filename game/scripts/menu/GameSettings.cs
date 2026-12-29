@@ -93,7 +93,8 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
-    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 1, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    // Whoever has never chosen begins with the easy opponent and few men. A stored choice always stays as it is.
+    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
     [
         "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
         "Der Computer baut zügig auf und kämpft um jeden Ort.",
@@ -127,7 +128,7 @@ public static class GameSettings
 
     /// <summary>What a match passes on to say which map is played.</summary>
     public static string MapCode => MapKind.Pick(Map.ToCode(), MapCatalog.All[MadeMap.Choice].Code);
-    public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 1, "Wie viele Soldaten jede Seite aufstellen kann.",
+    public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
         "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
         "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Es kommt zweieinhalbmal so viel Nachschub.",
