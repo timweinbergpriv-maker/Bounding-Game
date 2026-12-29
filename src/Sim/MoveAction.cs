@@ -176,17 +176,17 @@ internal sealed class MoveAction(
         RemainingDistance = distance;
     }
 
+    /// <summary>True for a point he has to hit: the last one, and the end of a flight of stairs.</summary>
+    private bool IsExact() => _step == _path!.Count - 1 || world.Navigation.IsStairs(_path[_step], _path[_step + 1]);
+
     internal override ActionStatus Step(Soldier soldier)
     {
         soldier.WantedVelocity = Vector2.Zero;
         if (_path is null) return ActionStatus.Running;
         if (_path.Count == 0) return ActionStatus.Failed;
 
-        var isLast = _step == _path.Count - 1;
-        // The end of a flight of stairs is one that has to be hit.
-        var isExact = isLast || world.Navigation.IsStairs(_path[_step], _path[_step + 1]);
         var next = world.Vehicles.Around(soldier.Position, _path[_step]);
-        if (soldier.Climbed is null && (next is null || Vector2.Distance(soldier.Position, _path[_step]) < (isExact ? ArrivalDistance : WaypointDistance))) _step++;
+        if (soldier.Climbed is null && (next is null || Vector2.Distance(soldier.Position, _path[_step]) < (IsExact() ? ArrivalDistance : WaypointDistance))) _step++;
         if (_step == _path.Count)
         {
             // With an enemy known he looks there at once, not first where the order pointed.
@@ -216,7 +216,7 @@ internal sealed class MoveAction(
         }
         WatchProgress(soldier);
         if (shooting is { } most) speed = MathF.Min(speed, most);
-        if (isExact && soldier.Climbed is null) speed = MathF.Min(speed, 0.3f + Vector2.Distance(soldier.Position, _path[_step]) * 3f);
+        if (IsExact() && soldier.Climbed is null) speed = MathF.Min(speed, 0.3f + Vector2.Distance(soldier.Position, _path[_step]) * 3f);
         soldier.WantedVelocity = ahead * speed + world.Navigation.Avoid(soldier, ahead, speed);
         if (shooting is null) soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
         return ActionStatus.Running;
