@@ -96,6 +96,7 @@ public enum ScreenPart : byte
     Radio,
     Men,
     PlansButton,
+    ReachButton,
     ViewButton,
     MissionButtons,
     CardButton,
