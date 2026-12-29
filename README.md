@@ -65,6 +65,8 @@ fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/S
 
 Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
 bei Mörser und Panzergranate zwei, bei Artillerie vier (`throw` in balance.json).
+Wer nah dran steht und davonkommt, fliegt weniger weit und liegt dann anderthalb bis drei Sekunden da, ohne etwas zu tun, bevor er
+sich aufrappelt. Die Anzeige erfährt es über `ThrownEvent` und `SoldierState.KnockedDown`.
 
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.

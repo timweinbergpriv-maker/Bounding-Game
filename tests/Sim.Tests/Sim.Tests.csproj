@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <!-- Only for the names of the keys in Controls.cs. The engine itself does not run in a test. -->
+    <PackageReference Include="GodotSharp" Version="4.8.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
@@ -18,6 +20,7 @@
     <Compile Include="../../game/scripts/credits/Recording.cs" Link="Recording.cs" />
     <Compile Include="../../game/scripts/operation/OperationText.cs" Link="OperationText.cs" />
     <Compile Include="../../game/scripts/manual/ManualFacts.cs" Link="ManualFacts.cs" />
+    <Compile Include="../../game/scripts/Controls.cs" Link="Controls.cs" />
     <Compile Include="../../game/scripts/radio/*.cs" />
   </ItemGroup>
 </Project>

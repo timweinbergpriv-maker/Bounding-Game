@@ -135,6 +135,15 @@ public sealed class Soldier
     /// <summary>The tick at which he last went down.</summary>
     internal int FellAt { get; private set; }
 
+    /// <summary>Until this tick a blast keeps him on the ground, and until the other one he gets up again.</summary>
+    private int _downUntil, _dazedUntil;
+
+    /// <summary>True while a blast has him lying there, able to do nothing.</summary>
+    internal bool IsKnockedDown => _world.Tick < _downUntil && Condition.IsConscious;
+
+    /// <summary>True until he has also got up again.</summary>
+    internal bool IsDazed => _world.Tick < _dazedUntil && Condition.IsConscious;
+
     /// <summary>Until this tick he puts away the ammunition that he was last given.</summary>
     internal int RefillsUntil { get; set; }
 
@@ -215,6 +224,13 @@ public sealed class Soldier
             WantedVelocity = Vector2.Zero;
             return;
         }
+        if (IsDazed)
+        {
+            WantedVelocity = Vector2.Zero;
+            // Up on his knees, unless what comes in keeps his head down.
+            if (_world.Tick == _downUntil && Condition is { Wound: < Wound.Severe, Pressure: < Pressure.Pinned }) Stance = Stance.Kneeling;
+            return;
+        }
         _mind.Think();
         if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed)
         {
@@ -250,6 +266,18 @@ public sealed class Soldier
         if (Action is { IsInterruptible: false }) return;
         Stance = Stance.Prone;
         Reconsider();
+    }
+
+    /// <summary>A blast throws him to the ground. What he was told to do he takes up again afterwards.</summary>
+    internal void KnockDown(float seconds)
+    {
+        Drop();
+        Stance = Stance.Prone;
+        WantedVelocity = Velocity = Vector2.Zero;
+        WantedFacing = Facing;
+        Activity = Activity.Idle;
+        _downUntil = Math.Max(_downUntil, _world.Tick + World.Ticks(seconds));
+        _dazedUntil = _downUntil + World.Ticks(Balance.Default.Grenades.RisingSeconds);
     }
 
     internal void FallDown()

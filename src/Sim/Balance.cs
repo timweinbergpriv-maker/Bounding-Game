@@ -181,11 +181,13 @@ public sealed record MovingFireValues(
 
 /// <summary>
 /// Hand grenades. The chance to be hit halves every <see cref="HalfRadius"/> metres squared
-/// away from the burst; beyond <see cref="Radius"/> nobody is hit.
+/// away from the burst; beyond <see cref="Radius"/> nobody is hit. Within a share of that radius it also
+/// knocks down whoever comes off alive. The force of a blast runs from 0 to 3, and says how long he stays down.
 /// </summary>
 public sealed record GrenadeValues(
     int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
-    float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance);
+    float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance,
+    float KnocksDownWithin, float SurvivorThrow, float LeastForce, float ForcePerMetre, float DownSeconds, float DownPerForce, float RisingSeconds);
 
 /// <summary>
 /// Depths in metres, and the seconds one man works on one metre of each. An obstacle ordered at a
