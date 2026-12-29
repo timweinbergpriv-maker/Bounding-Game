@@ -318,7 +318,7 @@ internal sealed class Navigation(GameMap map)
     }
 
     /// <summary>Stops at walls but keeps moving along them.</summary>
-    private Vector2 Slide(Vector2 from, Vector2 step)
+    public Vector2 Slide(Vector2 from, Vector2 step)
     {
         if (map.CanStep(from, from + step)) return from + step;
         var alongX = from + new Vector2(step.X, 0);
