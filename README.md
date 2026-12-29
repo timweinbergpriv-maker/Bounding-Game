@@ -126,6 +126,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
+| J gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf unten rechts |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
@@ -199,7 +200,9 @@ da, sobald die Maus auf der Raute liegt.
 
 ## Spielstände
 
-Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Spiel beginnt
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. F5 speichert ohne Menü, F9 lädt diesen Stand
+wieder. Operationen und Einsätze sichert das Spiel außerdem von selbst, alle fünf Minuten und beim Verlassen; die letzten drei Stände
+bleiben erhalten. Wie oft, steht unter „Einstellungen, Spiel“. Ein geladenes Spiel beginnt
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
@@ -218,6 +221,13 @@ ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas 
 `OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
 Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
 `BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
+
+## Fehler melden
+
+„Fehler melden“ im Hauptmenü und im Menü (Esc) schreibt eine Zip-Datei: die Beschreibung des Spielers, Angaben zu Spiel und Rechner, die
+Fehler seit dem Start, die Protokolle der letzten beiden Starts und auf Wunsch den Spielstand. Das Spiel verschickt nichts. Benutzername und
+Netzwerkadressen werden entfernt (`src/Net/Discretion.cs`). Endete das Spiel beim letzten Mal unerwartet, weist das Hauptmenü darauf hin;
+beim Start aus dem Editor nur mit `-- --watch-ending`. Den beiliegenden Spielstand öffnet `-- --load=Spielstand.bounding`.
 
 ## Karten erzeugen
 
@@ -307,24 +317,31 @@ andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
 
 1. Beide brauchen dieselbe Fassung des Spiels.
 2. Wer eröffnet: Hauptmenü, „Mehrspieler“, „Spiel eröffnen“, Karte aussuchen, „Spiel eröffnen“. Das Spiel
-   wartet und zeigt die Adresse für den Mitspieler. „Adresse kopieren“ legt sie in die Zwischenablage.
-3. Wer beitritt: Hauptmenü, „Mehrspieler“, Adresse eintragen, „Beitreten“. Die Adresse merkt sich das Spiel.
-4. Fragt Windows beim ersten Mal, ob das Spiel ins Netzwerk darf: erlauben.
+   wartet und zeigt „Einladung kopieren“. Die Einladung ist ein kurzer Text wie `2F5G-0W8A-C1MC-1A01-09G6-HSR5`.
+   Schick sie deinem Mitspieler, etwa in einer Chatnachricht.
+3. Wer beitritt: Hauptmenü, „Mehrspieler“, Einladung einfügen, „Beitreten“.
+4. Kommt er nicht von allein herein, zeigt ihm sein Spiel nach ein paar Sekunden „Antwort kopieren“. Die Antwort
+   schickt er zurück, und wer eröffnet hat, klickt bei sich auf „Antwort einfügen“. Dann melden sich beide Spiele
+   gleichzeitig beieinander, und die Router lassen sie durch.
+5. Fragt Windows beim ersten Mal, ob das Spiel ins Netzwerk darf: erlauben.
 
-Damit der Mitspieler über das Internet ankommt, muss der Router des Hosts ihn durchlassen. Das Spiel
-bittet den Router selbst darum (UPnP) und sagt beim Warten, wie es steht:
+Am Router muss dafür meistens nichts eingestellt werden. So kommen die beiden Spiele zusammen:
 
-| Meldung beim Warten | Was zu tun ist |
+| Weg | Wann er klappt |
 | --- | --- |
-| „Dein Router lässt ihn durch.“ | Nichts. Adresse weitergeben. |
-| „Dein Router lässt ihn noch nicht durch.“ oder „Kein Router hat geantwortet.“ | Im Router eine Portfreigabe einrichten: UDP-Port 24680 an den Rechner, auf dem das Spiel läuft. Bei einer Fritz!Box unter „Internet“, „Freigaben“, „Portfreigaben“. Dort lässt sich für den Rechner auch „Selbstständige Portfreigaben“ erlauben, dann klappt es künftig von allein. |
-| „Dein Anschluss hat keine eigene Adresse im Internet.“ | Der Anbieter teilt die Adresse mit anderen Kunden (DS-Lite, oft bei Kabel und Glasfaser). Eine Portfreigabe hilft dann nicht. Am einfachsten eröffnet der andere das Spiel. Sonst über die angezeigte IPv6-Adresse, wenn der Router den Rechner dafür freigibt und der Mitspieler IPv6 hat. |
+| Der Router öffnet die Tür auf Bitte des Spiels (UPnP). | Wenn der Router das erlaubt. Dann braucht es keine Antwort. Bei einer Fritz!Box unter „Internet“, „Freigaben“, „Portfreigaben“ für den Rechner „Selbstständige Portfreigaben“ erlauben. |
+| Beide Spiele melden sich gleichzeitig beieinander (Einladung und Antwort). | Bei den meisten Heimroutern, auch ohne jede Einstellung. Nicht, wenn ein Router für jedes Ziel einen anderen Port nach außen nimmt, wie manche Mobilfunk- und Firmennetze. Das Spiel erkennt das und sagt es. |
+| Dasselbe über IPv6. | Wenn beide IPv6 haben. Das hilft vor allem an Anschlüssen ohne eigene IPv4-Adresse (DS-Lite, oft bei Kabel und Glasfaser). |
+| Im selben Netzwerk direkt. | Immer, die Einladung enthält auch die Adresse im Heimnetz. |
+| Portfreigabe von Hand: UDP-Port 24680 an den Rechner, der eröffnet. | Immer, wenn der Anschluss eine eigene IPv4-Adresse hat. Wer beitritt, kann statt der Einladung auch die Adresse eintragen, etwa `84.12.34.56`. |
 
-Im selben Netzwerk (etwa zwei Rechner am selben Router) braucht es keine Freigabe. Dafür zeigt das
-Spiel die Adresse „Im selben Netzwerk“.
+Klappt es in einer Richtung nicht, lohnt der Versuch andersherum: Der andere eröffnet.
 
-Der Router wird nur gefragt, solange das Spiel eröffnet ist. Beim Verlassen nimmt das Spiel die
-Freigabe wieder zurück. Es fragt keinen Dienst im Internet nach der eigenen Adresse.
+Damit das Spiel weiß, unter welcher Adresse es von außen zu sehen ist, fragt es beim Eröffnen und beim
+Beitreten mit Einladung zwei öffentliche Dienste (STUN von Cloudflare und Google). Die sehen dabei nur
+die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat das Spiel nicht: Die
+Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
+beim Verlassen nimmt das Spiel die Freigabe zurück.
 
 Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
 zum anderen Rechner und Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
@@ -341,11 +358,27 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
 | `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+| `--stun=203.0.113.1:3478` | Fragt diese Adresse statt der öffentlichen Dienste, wo das Spiel von außen zu sehen ist. Mehrere mit Komma. Für das Router-Labor unten. |
 
 Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ (englisch „Customize Run
 Instances“), „Mehrere Instanzen aktivieren“ ankreuzen, Anzahl 2, und als Startargumente der ersten
 Instanz `--host`, der zweiten `--join=127.0.0.1` eintragen. F5 startet dann beide Fenster. Für das
 Einzelspiel das Kreuz wieder entfernen.
+
+### Router-Labor
+
+`tools/natlab` stellt auf einem Linux-Rechner zwei Heimnetze mit je einem Router nach und prüft, ob zwei
+Spiele dahinter zusammenfinden: mit und ohne Antwort, im selben Heimnetz, mit Portfreigabe, mit Routern,
+die den Port wechseln, und über IPv6. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
+verlässt den Rechner.
+
+```
+dotnet build tools/natlab -c Release -o /tmp/natlab
+tools/natlab/lab.sh
+```
+
+`tools/natlab/lab.sh world cone cone` baut nur die beiden Heimnetze und lässt sie stehen, um darin das
+echte Spiel zu starten. Wie, steht oben in der Datei.
 
 ## Anzeige
 
@@ -425,7 +458,9 @@ Hilfe braucht.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
-  eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat).
+  eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat). `Invite.cs` ist die Einladung als
+  kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
+  Router dessen Antwort durchlässt.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.

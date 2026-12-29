@@ -75,6 +75,29 @@ public class MedicalTests
     }
 
     [Fact]
+    public void Nobody_is_pulled_into_a_wall_when_he_is_brought_behind_the_corner_of_a_house()
+    {
+        var map = new GameMap(60, 60);
+        for (var z = 20; z < 30; z++)
+            for (var x = 20; x < 30; x++) map.Set(x, z, Terrain.Building, 6);
+        var simulation = new Simulation(map, 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(10, 10), 0);
+        var man = Down(simulation, squad, Wound.Critical, new(19.6f, 20.4f));
+        var helper = squad.Members[0];
+        helper.Position = new(20f, 19.7f);
+
+        var rescue = new RescueAction(simulation.World, man, new(20.9f, 19.7f), RescueKind.Bandage);
+        rescue.Start(helper);
+        var status = ActionStatus.Running;
+        for (var i = 0; i < 60 * Simulation.TicksPerSecond && status == ActionStatus.Running; i++)
+        {
+            status = rescue.Step(helper);
+            Assert.True(map.IsPassable(man.Position), $"He lies in the wall at {man.Position}.");
+        }
+        Assert.Equal(ActionStatus.Done, status);
+    }
+
+    [Fact]
     public void A_man_on_his_own_bandages_his_light_wound_himself()
     {
         var simulation = Field(out var squad);
