@@ -177,7 +177,7 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         var direction = Formations.Direction(soldier.WantedFacing);
         var away = contact is null ? ViewDistance : MathF.Min(ViewDistance, Vector2.Distance(contact.Position, soldier.Position));
         var spot = soldier.Position + direction * away;
-        var target = new Vector3(spot.X, world.Map.HeightAt(spot) + 1, spot.Y);
+        var target = new Vector3(spot.X, world.Map.HeightAt(spot) + (contact?.Lift ?? 0) + 1, spot.Y);
         foreach (var height in Balance.Default.Postures.EyeHeights)
         {
             if (height < soldier.EyeHeight) continue;

@@ -47,7 +47,8 @@ public static class Houses
             Window(x, z + i, i);
             Window(right, z + i, i);
         }
-        return new Building(x, z, width, depth, height) { Storeys = storeys, Openings = [.. openings], InnerWalls = [.. innerWalls] };
+        var house = new Building(x, z, width, depth, height) { Storeys = storeys, Openings = [.. openings], InnerWalls = [.. innerWalls] };
+        return storeys > 1 ? house with { Stairs = Stairs.PlaceIn(house) } : house;
 
         // A door never opens onto the end of the inner wall.
         (int X, int Z) Clear((int X, int Z) door)
@@ -74,6 +75,7 @@ public static class Houses
         new(mapWidth - house.X - house.Width, mapDepth - house.Z - house.Depth, house.Width, house.Depth, house.Height)
         {
             Storeys = house.Storeys,
+            Stairs = house.Stairs?.Turned(mapWidth, mapDepth),
             Openings = [.. house.Openings.Select(o => o with { X = mapWidth - 1 - o.X, Z = mapDepth - 1 - o.Z })],
             InnerWalls = [.. house.InnerWalls.Select(w => (mapWidth - 1 - w.X, mapDepth - 1 - w.Z))],
         };

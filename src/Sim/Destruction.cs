@@ -86,7 +86,8 @@ internal sealed class Destruction(World world)
     }
 
     /// <summary>Damages whatever stands around the burst. The men have to be dealt with before, while the walls still stand.</summary>
-    public void Strike(Vector3 centre, Explosive explosive)
+    /// <param name="isUpstairs">It goes off on the upper floor: that costs the house, but tears no holes into the ground floor.</param>
+    public void Strike(Vector3 centre, Explosive explosive, bool isUpstairs = false)
     {
         var charge = Rules.Charges[explosive];
         var place = new Vector2(centre.X, centre.Z);
@@ -113,7 +114,7 @@ internal sealed class Destruction(World world)
                 }
                 if (house >= 0) strain[house] = strain.GetValueOrDefault(house) + force;
                 // A house that cannot be entered has no single walls to break.
-                if (house >= 0 && !world.Map.Buildings[house].IsEnterable) continue;
+                if (house >= 0 && (isUpstairs || !world.Map.Buildings[house].IsEnterable)) continue;
                 var cell = world.Map.Index(x, z);
                 _wear[cell] = _wear.GetValueOrDefault(cell) + force;
                 if (_wear[cell] >= toughness) broken.Add(cell);
@@ -233,6 +234,7 @@ internal sealed class Destruction(World world)
         if (house.Condition == HouseCondition.Ruin)
         {
             world.Map.Collapse(house);
+            foreach (var soldier in world.Soldiers.Where(soldier => house.Contains(soldier.Position))) soldier.ComeDown();
             foreach (var soldier in inside) Bury(soldier);
             foreach (var squad in squads) squad.LosesHouse();
         }

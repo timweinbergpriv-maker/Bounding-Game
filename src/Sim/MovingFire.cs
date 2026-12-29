@@ -45,7 +45,7 @@ internal sealed class MovingFire(World world)
         var standing = postures.StanceEyeHeights[Stance.Standing];
         float seconds;
 
-        if (isClose && isAhead && world.Combat.FiringHeight(soldier, contact.Position, contact.Height - 0.12f, standing) is not null)
+        if (isClose && isAhead && world.Combat.FiringHeight(soldier, contact.Position, contact.Lift + contact.Height - 0.12f, standing) is not null)
         {
             // Too close to stop: he shoots as he goes, from the shoulder and hardly aimed.
             _isHalt = false;
@@ -58,7 +58,7 @@ internal sealed class MovingFire(World world)
             // Within a bound the others keep the enemy down. He runs for the next cover.
             if (isBound) return;
             var kneeling = postures.StanceEyeHeights[Stance.Kneeling];
-            if (world.Combat.FiringHeight(soldier, contact.Position, contact.Height - 0.12f, kneeling) is not { } height) return;
+            if (world.Combat.FiringHeight(soldier, contact.Position, contact.Lift + contact.Height - 0.12f, kneeling) is not { } height) return;
             _isHalt = true;
             _height = height;
             // Out of breath, the rifle does not come to rest as quickly.
@@ -100,7 +100,7 @@ internal sealed class MovingFire(World world)
         var weapon = soldier.Weapon;
         if (_roundsLeft == 0)
         {
-            if (!world.Combat.IsLineFree(soldier, contact.Position)) return Finish(soldier, 1);
+            if (!world.Combat.IsLineFree(soldier, contact.Position, contact.Lift)) return Finish(soldier, 1);
             _roundsLeft = Math.Min(weapon.Values.RoundsPerBurst, weapon.Rounds);
         }
         else if (world.Tick - soldier.LastShotTick < World.Ticks(weapon.Values.SecondsPerRound))

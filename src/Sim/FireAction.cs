@@ -76,7 +76,7 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         if (turn > 0.15f) return ActionStatus.Running;
         if (_roundsLeft == 0)
         {
-            if (!world.Combat.IsLineFree(soldier, contact.Position)) return ActionStatus.Failed;
+            if (!world.Combat.IsLineFree(soldier, contact.Position, contact.Lift)) return ActionStatus.Failed;
             _roundsLeft = Math.Min(soldier.Weapon.Values.RoundsPerBurst, soldier.Weapon.Rounds);
         }
         else if (world.Tick - soldier.LastShotTick < World.Ticks(soldier.Weapon.Values.SecondsPerRound))
@@ -92,9 +92,9 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
     /// <summary>Where to aim at an enemy in view: his middle, or what shows of him above cover.</summary>
     internal static Vector3 AimPoint(World world, Soldier soldier, Contact contact)
     {
-        var middle = OnGround(world, contact.Position, contact.Height / 2);
+        var middle = OnGround(world, contact.Position, contact.Lift + contact.Height / 2);
         return Trace.Reach(world.Map, soldier.Eyes, middle, () => true) < 0.97f
-            ? OnGround(world, contact.Position, contact.Height - 0.12f)
+            ? OnGround(world, contact.Position, contact.Lift + contact.Height - 0.12f)
             : middle;
     }
 
@@ -111,6 +111,6 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         }
         var spread = MathF.Min(contact.Uncertainty, WidestSpread);
         var place = contact.Position + Formations.Direction(soldier.Random.Next() * MathF.Tau) * spread * soldier.Random.Next();
-        world.Combat.Fire(soldier, OnGround(world, place, 0.6f), 1.3f);
+        world.Combat.Fire(soldier, OnGround(world, place, contact.Lift + 0.6f), 1.3f);
     }
 }
