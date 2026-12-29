@@ -201,7 +201,9 @@ public partial class HouseModel
     /// <summary>What only one house in town has on its roof.</summary>
     private void AddTower()
     {
-        if (style.Look == HouseLook.TownHall)
+        if (style.Look == HouseLook.Tower) Turret(new Vector3(0, wallHeight - 0.3f, 0), span - 0.05f, RidgeHeight + 1.6f, 4.6f, isClock: false);
+        else if (style.Look == HouseLook.Hall && length > 25) AddStack();
+        else if (style.Look == HouseLook.TownHall)
         {
             foreach (var side in new[] { -1, 1 }) AddSteps(side);
             // A turret with the bell, in the middle of the ridge.
@@ -238,19 +240,32 @@ public partial class HouseModel
         }
         wood.Place = Transform3D.Identity;
         // The spire: eight sides, bent outwards at the foot.
-        const int sides = 8;
-        wood.Paint = style.Look == HouseLook.Church ? new Color("4f5a57") : new Color("5f7a6d");
+        var sides = style.Look == HouseLook.Tower ? 4 : 8;
+        wood.Paint = style.Look == HouseLook.Church ? new Color("4f5a57") : style.Look == HouseLook.Tower ? style.Tiles : new Color("5f7a6d");
+        var eaves = wide * (sides == 4 ? 0.8f : 0.72f);
         var top = foot + Vector3.Up * (tall + spire);
         Vector3 Corner(int i, float radius, float above) => foot + new Vector3(Mathf.Cos((i + 0.5f) * Mathf.Tau / sides) * radius, tall + above, Mathf.Sin((i + 0.5f) * Mathf.Tau / sides) * radius);
         for (var i = 0; i < sides; i++)
         {
-            Vector3 a = Corner(i, wide * 0.72f, 0.1f), b = Corner(i + 1, wide * 0.72f, 0.1f), c = Corner(i, wide * 0.42f, spire * 0.2f), d = Corner(i + 1, wide * 0.42f, spire * 0.2f);
-            wood.Quad(c, d, b, a);
-            wood.Triangle(top, d, c);
+            Vector3 a = Corner(i, eaves, 0.1f), b = Corner(i + 1, eaves, 0.1f), c = Corner(i, eaves * 0.6f, spire * 0.24f), d = Corner(i + 1, eaves * 0.6f, spire * 0.24f);
+            wood.Quad(a, b, d, c);
+            wood.Triangle(top, c, d);
         }
         wood.Paint = new Color("a08a4a");
         wood.Rod(top + Vector3.Down * 0.2f, top + Vector3.Up * 1.1f, 0.05f, 6);
         wood.Beam(top + new Vector3(-0.35f, 0.7f, 0), top + new Vector3(0.35f, 0.7f, 0), 0.08f, 0.08f);
+    }
+
+    /// <summary>The smokestack of a factory.</summary>
+    private void AddStack()
+    {
+        var foot = new Vector3(length * 0.3f, wallHeight, -span * 0.2f);
+        var sketch = new MeshSketch { Paint = style.Plaster };
+        const float tall = 17;
+        sketch.Tube([foot, foot + Vector3.Up * tall, foot + Vector3.Up * (tall + 0.5f), foot + Vector3.Up * (tall + 0.9f)], [1.15f, 0.75f, 0.92f, 0.92f], 14);
+        _top.Node.AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Plaster(1.6f, seed)) });
+        _top.Wood.Paint = Dark.Darkened(0.5f);
+        _top.Wood.Rod(foot + Vector3.Up * (tall + 0.85f), foot + Vector3.Up * (tall + 0.93f), 0.7f, 14);
     }
 
     /// <summary>A gable that rises over the roof in steps.</summary>

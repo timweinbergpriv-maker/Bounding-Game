@@ -154,7 +154,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         foot.Y = Ground(foot);
         var turn = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, Mathf.DegToRad(84));
         var shape = random.Next(1, 5);
-        if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Nature.Tree(shape, Fineness.Coarse, HasLeaves);
+        if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Tree(shape, Fineness.Coarse);
         AddChild(new MeshInstance3D { Mesh = tree, Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
         var sketch = new MeshSketch { Paint = new Color("6b5d4e"), Place = new Transform3D(Basis.Identity, foot) };
         sketch.Rod(Vector3.Down * 0.2f, Vector3.Up * 0.4f, 0.24f, 9);
@@ -236,7 +236,14 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     }
 
     /// <summary>Under snow it is winter, and everything is bare.</summary>
-    private bool HasLeaves => map.Conditions.Weather != Weather.Snow;
+    private bool HasLeaves => map.Conditions.Weather != Weather.Snow && map.Scenery != Scenery.Winter;
+
+    private ArrayMesh Tree(int seed, Fineness fineness) => map.Scenery switch
+    {
+        Scenery.Winter => Evergreens.Spruce(seed, fineness),
+        Scenery.Desert => Evergreens.Palm(seed, fineness),
+        _ => Nature.Tree(seed, fineness, HasLeaves),
+    };
 
     private void AddHedges()
     {
@@ -259,8 +266,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         var trees = new List<Transform3D>[4];
         for (var i = 0; i < trees.Length; i++) trees[i] = [];
         ForEach(Terrain.Tree, cell => trees[_random.Next(trees.Length)].Add(Upright(cell, 0.85f, 1.15f)));
-        // Groups of trees outside of the map, so that it does not lie in a desert.
-        for (var group = map.Width * map.Depth / 1200 / 4 + 26; group > 0; group--)
+        // Groups of trees outside of the map, so that the land does not look empty. In a desert it does.
+        for (var group = map.Scenery == Scenery.Desert ? 3 : map.Width * map.Depth / 1200 / 4 + 26; group > 0; group--)
         {
             var middle = new Vector3(Mathf.Lerp(-around, map.Width + around, _random.NextSingle()), 0, Mathf.Lerp(-around, map.Depth + around, _random.NextSingle()));
             for (var i = _random.Next(3, 9); i > 0; i--)
@@ -272,8 +279,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
-                new Detail(Nature.Tree(i + 1, Fineness.Sparse, HasLeaves), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline, HasLeaves), float.PositiveInfinity, false)));
+            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Tree(i + 1, Fineness.Fine), 55), new Detail(Tree(i + 1, Fineness.Coarse), 125),
+                new Detail(Tree(i + 1, Fineness.Sparse), 260), new Detail(Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false)));
         }
     }
 

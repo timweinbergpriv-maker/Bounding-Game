@@ -33,7 +33,15 @@ public sealed record HouseStyle(HouseLook Look, Color Plaster)
     private static readonly Color[] TownShutters = [new("5f6a52"), new("4f5f66"), new("6b4d3c"), new("7d7867")];
     private static readonly Color[] Clay = [new("c2a27a"), new("b89670"), new("cbae88"), new("bfa280")];
 
-    public static HouseStyle Of(HouseLook look, int number) => look switch
+    /// <summary>No two roofs next to each other have quite the same age.</summary>
+    public static HouseStyle Of(HouseLook look, int number)
+    {
+        var style = Plain(look, number);
+        var age = number * 7 % 5 * 0.07f;
+        return style with { Tiles = style.Tiles.Darkened(age), PaleTiles = style.PaleTiles.Darkened(age) };
+    }
+
+    private static HouseStyle Plain(HouseLook look, int number) => look switch
     {
         HouseLook.Townhouse => new(look, Town[number * 5 % Town.Length])
         {
@@ -52,6 +60,7 @@ public sealed record HouseStyle(HouseLook Look, Color Plaster)
         },
         HouseLook.Church => new(look, new Color("d6cfbf")) { Pitch = 1.3f, GableOverhang = 0.1f, Tiles = new Color("5c5f63"), PaleTiles = new Color("707377"), Shutters = null, HasChimney = false },
         HouseLook.TownHall => new(look, new Color("d5bb8c")) { Pitch = 1.2f, GableOverhang = -0.3f, Frames = new Color("d3ccbc"), Shutters = null },
+        HouseLook.Tower => new(look, new Color("b3a88f")) { Pitch = 0.6f, GableOverhang = -0.3f, Shutters = null, HasChimney = false },
         HouseLook.Hall => new(look, new Color("8b6f60")) { Pitch = 0.45f, GableOverhang = 0.15f, IsBrick = true, Tiles = new Color("6c6864"), PaleTiles = new Color("7d7872"), Frames = new Color("4b5250"), Shutters = null },
         HouseLook.Cabin => new(look, new Color("5a4636")) { Pitch = 0.75f, GableOverhang = 0.7f, Tiles = new Color("5d5147"), PaleTiles = new Color("73675b"), Frames = new Color("8a6f52"), Shutters = new Color("6d3f34") },
         HouseLook.Adobe => new(look, Clay[number % Clay.Length]) { Pitch = 0, Frames = new Color("6b5742"), Shutters = number % 3 == 0 ? new Color("54767a") : null, HasChimney = false },

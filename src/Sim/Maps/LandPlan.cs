@@ -35,6 +35,9 @@ internal sealed class LandPlan
     /// <summary>The houses that are drawn from now on look like one of these.</summary>
     public HouseLook[] Looks { get; set; } = [HouseLook.Farmhouse];
 
+    /// <summary>Lays cobbles on the streets around this place, or ice on a lake.</summary>
+    public void Cover(Covering covering, float x, float z, float radius) => _draft.Covers.Add(new CoveredArea(At(new(x, z)), radius, covering));
+
     private Roads Roads => _roads ??= new Roads(_draft, _crossings);
 
     /// <summary>Draws on both halves.</summary>
@@ -226,6 +229,14 @@ internal sealed class LandPlan
             }
             passed += length;
         }
+    }
+
+    /// <summary>A low wall around a basin, also in the middle of a market. It is as good a cover as any.</summary>
+    public void Basin(int x, int z, int size)
+    {
+        for (var row = 0; row < size; row++)
+            for (var column = 0; column < size; column++)
+                if ((row == 0 || column == 0 || row == size - 1 || column == size - 1) && Cell(new Vector2(x + column, z + row)) is var (cx, cz)) _draft[cx, cz] = Terrain.LowWall;
     }
 
     /// <summary>Gives some of the houses that stand so far a yard or garden, up to so many metres deep.</summary>

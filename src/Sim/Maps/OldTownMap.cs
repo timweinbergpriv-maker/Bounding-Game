@@ -37,6 +37,8 @@ internal static class OldTownMap
 
         plan.Twice(() => LayStreets(plan));
         plan.Square(270, 277, 60, 46);
+        plan.Cover(Covering.Cobbles, 300, 300, 122);
+        plan.Twice(() => plan.Cover(Covering.Cobbles, 150, 488, 34));
         plan.Looks = [HouseLook.Church];
         plan.House(289, 250, 22, 13, 9, 0, 1);
         plan.Looks = [HouseLook.TownHall];
@@ -91,7 +93,7 @@ internal static class OldTownMap
     private static void BuildOldTown(LandPlan plan)
     {
         // Towers of the wall: one on each side of a gate, and where it turns.
-        plan.Looks = [HouseLook.TownHall];
+        plan.Looks = [HouseLook.Tower];
         plan.House(184, 274, 7, 7, 8.5f, 1, 0);
         plan.House(184, 293, 7, 7, 8.5f, 1, 0);
         plan.House(270, 403, 7, 7, 8.5f, 0, -1);
@@ -171,6 +173,8 @@ internal static class OldTownMap
 
     private static void Enclose(LandPlan plan)
     {
+        // Fountains on the market.
+        plan.Basin(281, 288, 5);
         // What is left of the town wall.
         plan.Fence(Terrain.LowWall, [.. Wall, new(300, 406)]);
         // The manor with its park, and the yard of the factory.

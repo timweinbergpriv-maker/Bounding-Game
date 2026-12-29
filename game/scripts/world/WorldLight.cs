@@ -62,7 +62,7 @@ public partial class WorldLight(GameMap map) : Node3D
             (_, true) => Overcast,
             _ => ClearDay,
         };
-        WorldMaterials.SetWeather(weather == Weather.Snow ? 1 : 0, weather == Weather.Rain ? 1 : 0, look.Brightness);
+        WorldMaterials.SetWeather(weather == Weather.Snow || map.Scenery == Scenery.Winter ? 1 : 0, weather == Weather.Rain ? 1 : 0, look.Brightness);
         // Low in the evening, high for the moon, so that its shadows stay short.
         _sun.RotationDegrees = new Vector3(daylight switch { Daylight.Dusk => -14, Daylight.Night => -48, _ => -36 }, -148, 0);
         _sun.LightColor = new Color(look.Sun);

@@ -35,7 +35,7 @@ void fragment() {
 	float soft = fwidth(brick.y) * 0.7;
 	float mortar = 1.0 - smoothstep(0.03, 0.05 + soft, inside.x) * smoothstep(0.1, 0.16 + soft, inside.y);
 	vec3 brick_color = mix(vec3(0.33, 0.135, 0.075), vec3(0.42, 0.21, 0.125), hash(floor(brick)));
-	brick_color = mix(brick_color, vec3(0.42, 0.37, 0.30), mortar * 0.8) * (0.75 + fine * 0.5);
+	brick_color = mix(brick_color, vec3(0.42, 0.37, 0.30), mortar * 0.8 / (1.0 + soft * 2.5)) * (0.75 + fine * 0.5);
 
 	vec3 plaster_color = pow(COLOR.rgb, vec3(2.2)) * (0.86 + 0.28 * texture(noise, at / 4.0).r) * (0.95 + fine * 0.1);
 	// Stains and trowel marks from a photograph, without its colour.
