@@ -49,6 +49,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private const double Measured = 8;
 
     private readonly Queue<Vector3> _lastShots = new();
+    private readonly Dictionary<int, int> _firedAt = [];
     private readonly List<double> _times = [];
     private readonly System.Diagnostics.Stopwatch _watch = new();
     private double _code, _drawing, _card;
@@ -392,7 +393,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         for (var i = 0; i < 6; i++)
         {
             var share = i / 5f;
-            var rig = new SoldierRig(WeaponModel.Rifle, WorldMaterials.Uniform(new Color("54553f")));
+            var rig = new SoldierRig(name.StartsWith("belt", StringComparison.Ordinal) ? WeaponModel.MachineGun : WeaponModel.Rifle, WorldMaterials.Uniform(new Color("54553f")));
             GetParent().AddChild(rig);
             rig.Position = session.Map.ToWorld((focus with { X = focus.X + (i - 2.5f) * 1.5f }).ToSim());
             rig.RotationDegrees = new Vector3(0, 60, 0);
@@ -419,6 +420,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 "reload" => BodyPose.Reloading(BodyPose.KneelingAim, 0.05f + share * 0.8f, false),
                 "reloadprone" => BodyPose.Reloading(BodyPose.ProneAim, 0.05f + share * 0.8f, true),
+                "belt" => BodyPose.ReloadingBelt(BodyPose.KneelingAim, i switch { 0 => 0.08f, 1 => 0.28f, 2 => 0.42f, 3 => 0.62f, 4 => 0.82f, _ => 0.89f }, false),
+                "beltprone" => BodyPose.ReloadingBelt(BodyPose.ProneAim, i switch { 0 => 0.08f, 1 => 0.28f, 2 => 0.42f, 3 => 0.62f, 4 => 0.82f, _ => 0.89f }, true),
+                "mine" => BodyPose.LayingMine(i switch { 0 => 0.03f, 1 => 0.08f, 2 => 0.44f, 3 => 0.5f, 4 => 0.6f, _ => 0.9f }, isLarge: true),
+                "wire" => BodyPose.Wiring(i switch { 0 => 0.1f, 1 => 0.25f, 2 => 0.42f, 3 => 0.54f, 4 => 0.7f, _ => 0.735f }),
+                "refill" => BodyPose.Refilling(i switch { 0 or 1 => 0.3f, 2 => 0.38f, 3 => 0.55f, 4 => 0.75f, _ => 0.1f }, i == 0 ? 0.4f : 1, false),
+                "refillprone" => BodyPose.Refilling(i switch { 0 or 1 => 0.3f, 2 => 0.38f, 3 => 0.55f, 4 => 0.75f, _ => 0.1f }, i == 0 ? 0.4f : 1, true),
+                "throwprone" => BodyPose.ThrowingProne(i switch { 0 => 0.15f, 1 => 0.35f, 2 => 0.55f, 3 => 0.62f, 4 => 0.74f, _ => 0.88f }),
                 "drag" => i % 2 == 0 ? BodyPose.Dragging(share) : BodyPose.Dragged(share),
                 "build" => BodyPose.Hammering(share * 0.75f, isKneeling: i > 3),
                 "stretcher" => i switch { < 2 => BodyPose.Carrying(0.15f), 2 or 5 => BodyPose.OnStretcher, _ => BodyPose.Bandaging(0.3f) },
@@ -647,6 +655,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "gesture" => soldier => soldier.Player != session.Player && soldier.Gesture is not (Gesture.None or Gesture.Resting),
             "piloting" => soldier => soldier.Details?.Action == ActionKind.FlyDrone,
             "jamming" => soldier => session.Current.Air.Jammers.Any(jammer => SimVector.Distance(jammer.Position, soldier.Position) < 0.1f),
+            "gunreload" => soldier => soldier is { Weapon: WeaponType.MachineGun, Gesture: Gesture.Reloading, Activity: Activity.Idle },
+            "pronethrow" => soldier => soldier is { Stance: Stance.Prone, Gesture: Gesture.ThrowingGrenade or Gesture.ThrowingSmoke },
+            "refill" => soldier => soldier is { Activity: Activity.Idle, Stance: Stance.Kneeling, Gesture: Gesture.None or Gesture.Resting } && session.Current.Tick - _firedAt.GetValueOrDefault(soldier.Id, -1000) > 8 * Simulation.TicksPerSecond && soldier.Details is { Pressure: Pressure.Calm } now && session.Previous.Soldiers.Any(man => man.Id == soldier.Id && man.Details is { } before && (before.SpareMagazines < now.SpareMagazines || before.GearLeft < now.GearLeft)),
             "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
             "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
                 && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)
@@ -699,6 +710,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         foreach (var shot in snapshot.Events.OfType<ShotEvent>().Where(shot => shot.SoldierId >= 0))
         {
+            _firedAt[shot.SoldierId] = snapshot.Tick;
             _lastShots.Enqueue(new Vector3(shot.From.X, 0, shot.From.Z));
             if (_lastShots.Count > 30) _lastShots.Dequeue();
         }

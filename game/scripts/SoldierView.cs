@@ -36,6 +36,13 @@ public partial class SoldierView : Node3D
     private const float FoldSeconds = 1.6f;
     private const float FirstBombSeconds = 2;
 
+    /// <summary>He sets the box of ammunition down and puts it away again in so many seconds, and waits so long for the next magazine. If he has his hands full, he does it later, but not after this time.</summary>
+    private const float BoxSeconds = 0.8f;
+    private const float RefillPause = 0.6f;
+    private const float StowsWithin = 25;
+
+    private static readonly float MagazineSeconds = Balance.Default.Operation.MagazineSeconds;
+    private static readonly float StowSeconds = MagazineSeconds + RefillPause + BoxSeconds;
     private static readonly LauncherValues LauncherRules = Balance.Default.Launcher;
     private static readonly MortarValues MortarRules = Balance.Default.Mortar;
 
@@ -72,6 +79,12 @@ public partial class SoldierView : Node3D
     private float _sinceShot = 1000;
     private float _sinceRocket = 1000;
     private float _sinceBomb = 1000;
+    // Since he last got a magazine, and how long he still needs to put it away.
+    private float _sinceRound;
+    private float _toStow;
+    private float _laid;
+    // So far he moves up to the mine that he lays, which is a little out of reach from where he stands.
+    private Vector3 _closer;
 
     /// <summary>Since he last worked at his mortar, and how far it was set up then.</summary>
     private float _sinceServed = 1000;
@@ -92,6 +105,7 @@ public partial class SoldierView : Node3D
     private Vector2 _way;
     private Wound _wound;
     private Gesture _gesture;
+    private bool _isSmoke;
     private Bearing _bearing;
 
     /// <summary>What he has to do with a stretcher just now.</summary>
@@ -120,11 +134,16 @@ public partial class SoldierView : Node3D
         Rocketing,
         ServingMortar,
         Jamming,
+        Wiring,
+        LayingMine,
+        Refilling,
         GivenUp,
         Prone,
         Hugging,
         SelfAid,
         LoadingRocket,
+        ThrowingProne,
+        RefillingProne,
         Fallen,
         OnStretcher,
     }
@@ -231,8 +250,21 @@ public partial class SoldierView : Node3D
     /// <summary>He carries the jammer of his squad, and it is switched on.</summary>
     public bool Jams { get; set; }
 
-    /// <summary>His work are sandbags and not a hole.</summary>
-    public bool StacksSandbags { get; set; }
+    /// <summary>What he is building, or null when he takes an obstacle away or nobody knows.</summary>
+    public WorkKind? Work { get; set; }
+
+    /// <summary>How far that is, or null while he takes something away.</summary>
+    public float? WorkDone { get; set; }
+
+    /// <summary>Where that is.</summary>
+    public Vector3 WorkPlace { get; set; }
+
+    /// <summary>He has just been given a magazine or, with this shape, a round for what he carries.</summary>
+    public void GotRound(Mesh? round)
+    {
+        (_sinceRound, _toStow) = (0, StowSeconds);
+        _rig.Round = round;
+    }
 
     /// <summary>
     /// Lift is how high he stands above the ground, on a wall that he climbs, or below it in a trench. The body only follows
@@ -290,6 +322,10 @@ public partial class SoldierView : Node3D
         _sinceShot += seconds;
         _sinceRocket += seconds;
         _sinceBomb += seconds;
+        _sinceRound += seconds;
+        if (_posture is Posture.Refilling or Posture.RefillingProne) _toStow -= seconds;
+        else if (_sinceRound > StowsWithin) _toStow = 0;
+        _laid = WorkDone is { } done && done >= _laid ? Mathf.Lerp(_laid, done, 1 - Mathf.Exp(-6 * seconds)) : WorkDone ?? 0;
         _sinceServed = state.Gesture == Gesture.ServingMortar ? 0 : _sinceServed + seconds;
         _height = isFirst ? state.Height : Mathf.Lerp(_height, state.Height, 1 - Mathf.Exp(-9 * seconds));
         if (posture != _posture)
@@ -313,6 +349,7 @@ public partial class SoldierView : Node3D
         else _since += seconds;
         _isProne = state.Stance == Stance.Prone || posture >= Posture.Fallen;
         _gesture = state.Gesture;
+        if (_gesture is Gesture.ThrowingSmoke or Gesture.ThrowingGrenade) _isSmoke = _gesture == Gesture.ThrowingSmoke;
         if (!isFirst && state.Wound > _wound) _sinceHit = 0;
         else _sinceHit += seconds;
         _wound = state.Wound;
@@ -322,7 +359,7 @@ public partial class SoldierView : Node3D
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
-        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back);
+        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + Closer(posture, seconds);
         // The ring of a man in a hole lies on the earth around it.
         _ring.Position = Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
@@ -379,10 +416,16 @@ public partial class SoldierView : Node3D
         if (state.Gesture == Gesture.GivenUp) return state.Stance == Stance.Prone ? Posture.Hugging : Posture.GivenUp;
         var isIdle = state.Activity == Activity.Idle;
         if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
+        // The simulation lets him kneel for the moment of the throw, but whoever has begun it lying down ends it so.
+        if (_posture == Posture.ThrowingProne && isIdle && _since < ThrowSeconds / ReleaseShare) return Posture.ThrowingProne;
+        var isRefilling = isIdle && state.Gesture is Gesture.None or Gesture.Resting && _sinceShot > ReadySeconds && _toStow > 0
+            && state.Details is { Pressure: < Pressure.Pinned } && !Builds;
         if (Jams && isIdle && state.Stance != Stance.Standing && _sinceShot > ReadySeconds) return Posture.Jamming;
         if (state.Stance == Stance.Prone)
         {
             if (state.Gesture == Gesture.Bandaging) return Posture.SelfAid;
+            if (state.Gesture is Gesture.ThrowingSmoke or Gesture.ThrowingGrenade) return Posture.ThrowingProne;
+            if (isRefilling) return Posture.RefillingProne;
             if (state.Gesture == Gesture.Launching && isIdle && Gear == GearType.Launcher) return Posture.LoadingRocket;
             var hidesHead = state.Details is { Pressure: Pressure.Paralysed } or { Action: ActionKind.Dodge };
             return hidesHead && _sinceShot > 1 ? Posture.Hugging : Posture.Prone;
@@ -390,7 +433,14 @@ public partial class SoldierView : Node3D
         switch (state.Gesture)
         {
             case Gesture.ThrowingSmoke or Gesture.ThrowingGrenade: return Posture.Throwing;
-            case Gesture.Digging when isIdle: return StacksSandbags ? Posture.Stacking : Posture.Digging;
+            case Gesture.Digging when isIdle: return Work switch
+            {
+                WorkKind.Sandbags => Posture.Stacking,
+                WorkKind.Wire => Posture.Wiring,
+                WorkKind.Mine or WorkKind.TankMine => Posture.LayingMine,
+                WorkKind.TankTrap or WorkKind.DroneNet => Posture.Building,
+                _ => Posture.Digging,
+            };
             case Gesture.Resting when isIdle && state.Stance == Stance.Kneeling: return Posture.Resting;
             case Gesture.Treating or Gesture.Dragging: return Posture.Treating;
             case Gesture.PickingUp: return Posture.PickingUp;
@@ -403,6 +453,7 @@ public partial class SoldierView : Node3D
             var hasStarted = _posture is null or Posture.Steering || _posture == Posture.Launching && (HasLaunched || _since >= Balance.Default.Drones.LaunchSeconds + 1);
             return hasStarted ? Posture.Steering : Posture.Launching;
         }
+        if (isRefilling) return Posture.Refilling;
         if (isIdle && _sinceShot > ReadySeconds)
         {
             if (Builds) return Posture.Building;
@@ -419,7 +470,12 @@ public partial class SoldierView : Node3D
             Posture.Relaxed => BodyPose.Ready,
             Posture.Aiming => Upright(),
             Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
-            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / (_gesture == Gesture.ThrowingSmoke ? SmokeSeconds : GrenadeSeconds) * ReleaseShare)),
+            Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
+            Posture.ThrowingProne => BodyPose.ThrowingProne(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
+            Posture.Wiring => BodyPose.Wiring(_clock * 0.19f),
+            Posture.LayingMine => WorkDone is null ? BodyPose.Disarming(_clock * 0.17f) : BodyPose.LayingMine(_laid, Work == WorkKind.TankMine),
+            Posture.Refilling or Posture.RefillingProne => BodyPose.Refilling(Refilled, Mathf.SmoothStep(0, 1, Mathf.Min(_since, _toStow) / BoxSeconds), _isProne),
+            Posture.Reloading when Weapon == WeaponType.MachineGun => BodyPose.ReloadingBelt(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Stacking => BodyPose.Stacking(_clock * 0.3f),
             Posture.Resting => BodyPose.Resting,
@@ -453,6 +509,22 @@ public partial class SoldierView : Node3D
         if (posture == Posture.Fallen && _wasUpright) return Through(BodyPose.Buckling(FallsBackwards), pose, 0.42f);
         return BodyPose.Blend(_from, pose, Mathf.SmoothStep(0, 1, _change));
     }
+
+    private Vector3 Closer(Posture posture, float seconds)
+    {
+        var wanted = Vector3.Zero;
+        if (posture == Posture.LayingMine && _moving == 0)
+        {
+            wanted = WorkPlace - Position - new Basis(Vector3.Up, _rig.Rotation.Y) * new Vector3(0, 0, BodyPose.MineReach);
+            wanted = (wanted with { Y = 0 }).LimitLength(0.6f);
+        }
+        return _closer = _closer.IsEqualApprox(wanted) ? wanted : _closer.Lerp(wanted, 1 - Mathf.Exp(-5 * seconds));
+    }
+
+    private float ThrowSeconds => _isSmoke ? SmokeSeconds : GrenadeSeconds;
+
+    /// <summary>Each magazine takes as long as the simulation needs for the next. Two of the small movements go into that.</summary>
+    private float Refilled => Mathf.Max(0, _since - BoxSeconds) / MagazineSeconds * 2;
 
     private bool FallsBackwards => _lie is not null || _number % 2 == 0;
 

@@ -274,6 +274,9 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
 
     private float Some(float least, float most) => Mathf.Lerp(least, most, _random.NextSingle());
 
+    /// <summary>A grenade in the hand of the man who throws it.</summary>
+    public static Mesh Held { get; } = Body();
+
     private static ArrayMesh Body()
     {
         var sketch = new MeshSketch { Paint = new Color("4a5139") };

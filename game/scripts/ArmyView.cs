@@ -66,6 +66,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>So close to a door a man waits to go in and not for something else.</summary>
     private const float DoorRange = 2;
 
+    /// <summary>What a man works at is no farther from him than this.</summary>
+    private const float WorkRange = 2.5f;
+
     /// <summary>So far a man lying down reaches forward with his weapon and back with his feet.</summary>
     private const float ProneReach = 1.25f;
     private const float LegReach = 0.95f;
@@ -173,7 +176,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             view.Jams = session.Current.Air.Jammers.Any(jammer => jammer.SquadId == now.SquadId && SimVector.Distance(jammer.Position, now.Position) < 0.1f);
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
-            if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
+            if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
+            if (now.Details is { } known && last.Details is { } earlier)
+            {
+                if (earlier.SpareMagazines < known.SpareMagazines) view.GotRound(null);
+                else if (earlier.GearLeft < known.GearLeft && now.Gear is GearType.Launcher or GearType.Mortar) view.GotRound(now.Gear == GearType.Mortar ? WeaponModel.Bomb : WeaponModel.Rocket);
+            }
         }
         // Whoever is no longer in sight.
         var seen = _shown.Select(shown => shown.Now.Id).ToHashSet();
@@ -292,13 +300,23 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         return SimVector.Distance(man.Position, nearest) <= Balance.Default.Operation.WorkRange;
     });
 
-    /// <summary>The piece of work closest to him is put up above the ground, not dug, and not finished yet.</summary>
-    private bool IsBySandbags(SimVector position)
+    /// <summary>Tells his figure what he works at and how far it is: the unfinished piece closest to him, or without a progress an obstacle that he takes away.</summary>
+    private void ShowWork(SoldierView view, SimVector position)
     {
-        var works = session.Current.Works.Where(work => work.Progress < 1).ToArray();
-        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind is WorkKind.Sandbags or WorkKind.TankTrap or WorkKind.DroneNet;
+        WorkState? begun = null, finished = null;
+        float toBegun = WorkRange, toFinished = WorkRange;
+        foreach (var work in session.Current.Works)
+        {
+            var isBegun = work.Progress < 1;
+            if (!isBegun && !work.Kind.IsObstacle()) continue;
+            var distance = SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f));
+            if (distance >= (isBegun ? toBegun : toFinished)) continue;
+            if (isBegun) (begun, toBegun) = (work, distance);
+            else (finished, toFinished) = (work, distance);
+        }
+        (view.Work, view.WorkDone) = ((begun ?? finished)?.Kind, begun?.Progress);
+        if ((begun ?? finished) is { } piece) view.WorkPlace = session.Map.ToWorld(new SimVector(piece.X + 0.5f, piece.Z + 0.5f));
     }
-
     private void Gather(float seconds)
     {
         foreach (var men in session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).GroupBy(man => man.SquadId))
