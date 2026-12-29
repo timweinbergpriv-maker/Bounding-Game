@@ -18,6 +18,8 @@ internal sealed partial class Tactics
     private const float HandOverMetres = 25;
     private const float SecondsBetweenAmmunitionCalls = 180;
     private const int LeastMagazinesToShare = 4;
+    private const int LeastToSend = 3;
+    private const float SecondsBetweenRuns = 5;
     private const int MagazinesToFillUpTo = 3;
     private const int LeastToJoin = 4;
     private const int LeastShooters = 2;
@@ -27,6 +29,7 @@ internal sealed partial class Tactics
     private Vector2 _cameFrom;
     private Vector2 _goingTo;
     private int _nextAmmunitionCall;
+    private int _nextRun;
 
     /// <summary>
     /// What this squad says to a request: how much it could do, or why it cannot. An empty reason
@@ -125,7 +128,7 @@ internal sealed partial class Tactics
     }
 
     private bool CanFireAt(Soldier man, Vector2 place) =>
-        man.Weapon.Rounds + man.Weapon.SpareMagazines > 0
+        man.Weapon.Total > 0
         && Vector2.Distance(man.Position, place) < man.Weapon.Values.Range
         && world.Combat.FiringHeight(man, place, 1) is not null;
 
@@ -266,6 +269,24 @@ internal sealed partial class Tactics
             if (!isAsked && !_isLowOnAmmunition) world.Report(squad, "Munition knapp.");
         }
         _isLowOnAmmunition = isLow;
+    }
+
+    /// <summary>In a quiet moment one man goes for ammunition for all, if there is a place for it near enough.</summary>
+    private void SendForAmmunition(List<Soldier> fit)
+    {
+        if (world.Tick < _nextRun) return;
+        _nextRun = world.Tick + World.Ticks(SecondsBetweenRuns);
+        var rules = Balance.Default.Ammunition;
+        if (Freedom == Freedom.Tight || Drill != Drill.March || fit.Count < LeastToSend || squad.IsInCombat || squad.IsUnderFire(rules.QuietSeconds)) return;
+        if (fit.Exists(man => man.Duty is not null || HasWayToGo(man) || man.Knowledge.Contacts.Any(contact => contact.IsVisible))) return;
+        if (!Ammunition.IsNeeded(fit) || world.Ammunition.IsSupplied(squad.Player, squad.Centre)) return;
+        if (world.Ammunition.Nearest(squad.Player, squad.Centre, squad.Leader!.Knowledge.Contacts) is not { } depot) return;
+        var runner = fit.Where(man => man != squad.Leader && man.Gear is null && man.Weapon.Type != WeaponType.MachineGun
+                && man.Condition is { Wound: Wound.None, Spirit: Spirit.Steady, Pressure: Pressure.Calm })
+            .MinBy(man => Vector2.Distance(man.Position, depot));
+        if (runner is null) return;
+        runner.Duty = new FetchAmmunitionDuty(world, depot, runner.Position);
+        world.Report(squad, "Munition kommt.");
     }
 
     /// <summary>Arrived with the ammunition: every weapon both squads carry is filled up from what this squad can spare.</summary>

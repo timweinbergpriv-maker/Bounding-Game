@@ -519,8 +519,11 @@ internal sealed class DigAction(World world, int cell, WorkKind kind, bool clear
     internal override ActionStatus Step(Soldier soldier)
     {
         soldier.WantedVelocity = Vector2.Zero;
-        soldier.Stance = Stance.Kneeling;
+        // Under fire he scrapes on lying down, which takes twice as long.
+        var isLow = soldier.Condition.Pressure > Pressure.Calm;
+        soldier.Stance = isLow ? Stance.Prone : Stance.Kneeling;
         soldier.RaisedTo = null;
+        if (isLow && (world.Tick + soldier.Id) % 2 == 0) return ActionStatus.Running;
         if (!_clears && !world.Works.CanAfford(soldier.Squad.Player, cell, kind))
         {
             soldier.Squad.Tactics.RunShort();

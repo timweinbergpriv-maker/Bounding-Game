@@ -107,4 +107,7 @@ public sealed record Snapshot(
 
     /// <summary>The own vehicles, those of the enemy in view, and wrecks near the own men.</summary>
     public VehicleState[] Vehicles { get; init; } = [];
+
+    /// <summary>Crates of ammunition a script has put down for the player. Only in matches on this computer: they are not sent over the net.</summary>
+    public AmmunitionDump[] Dumps { get; init; } = [];
 }

@@ -198,7 +198,9 @@ public sealed class Simulation
         // Always in order of their numbers, so that the same match runs the same way again.
         foreach (var soldier in _world.Soldiers) soldier.Act();
         foreach (var soldier in _world.Soldiers) Live(soldier);
+        _world.Bodies.Update();
         _world.Operation?.Update(this);
+        _world.Ammunition.Update();
         _world.Sandbox?.Update();
         _world.Tick++;
         _recorder?.NoteStep(this);

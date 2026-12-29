@@ -395,7 +395,7 @@ public partial class Main : Node3D
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), new CrateView(session, earthworks), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
@@ -419,8 +419,10 @@ public partial class Main : Node3D
         }
         foreach (var part in parts)
         {
-            // In a network match only this node keeps going during a menu, not the view.
-            if (_launch.IsNetwork && part is not PauseMenu) part.ProcessMode = ProcessModeEnum.Pausable;
+            // In a network match the fight goes on behind a menu, and so does all that shows it: a picture that stands
+            // still looks like a pause, which there is none. Only what takes orders waits for the menu to close.
+            if (_launch.IsNetwork && part is CameraRig or Planning or CommandInput or TargetHint or MissionTool or BuildPlacement or FirePlacement)
+                part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }
     }
@@ -474,7 +476,7 @@ public partial class Main : Node3D
         }
         // Asking the computer for its addresses takes too long to do it for every picture.
         _untilNotice -= delta;
-        if (_untilNotice <= 0) (_joinNotice, _untilNotice) = (NetStatus.ExplainJoining(_line!), 1);
+        if (_untilNotice <= 0) (_joinNotice, _untilNotice) = (NetStatus.ExplainJoining(_line!, _launch.Invite!), 1);
         _status.Say(Calling, _joinNotice.Details.Length == 0 ? BackHint : Words.Of($"{_joinNotice.Details}\n{BackHint}"), _joinNotice.Answer);
     }
 

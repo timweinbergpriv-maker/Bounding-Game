@@ -35,6 +35,7 @@ var (invitePath, answerPath) = (Path.Combine(folder, "invite"), Path.Combine(fol
 var watch = Stopwatch.StartNew();
 var isHost = role == "host";
 UdpTransport transport;
+Invite? invite = null;
 if (isHost)
 {
     transport = UdpTransport.Host();
@@ -42,7 +43,7 @@ if (isHost)
 else
 {
     while (!File.Exists(invitePath) && watch.Elapsed.TotalSeconds < Patience) Thread.Sleep(50);
-    var invite = File.Exists(invitePath) ? Invite.Parse(File.ReadAllText(invitePath)) : null;
+    invite = File.Exists(invitePath) ? Invite.Parse(File.ReadAllText(invitePath)) : null;
     if (invite is null) return Fail("no invitation arrived");
     Say($"calls at {string.Join(", ", invite.EndPoints)}");
     transport = UdpTransport.Join(invite.EndPoints, TimeSpan.FromSeconds(Patience));
@@ -79,7 +80,7 @@ using (transport)
         if (!written && transport.Search != AddressSearch.Asking)
         {
             written = true;
-            var own = transport.Describe(isAnswer: !isHost);
+            var own = transport.Describe(answerTo: invite);
             Say($"seen at {transport.PublicEndPoint?.ToString() ?? "no public address"}, keeps port: {transport.KeepsPort}, home {own.Home}, IPv6 {own.Global}");
             if (isHost) File.WriteAllText(invitePath, own.Code);
             else if (Environment.GetEnvironmentVariable("NATLAB_NO_ANSWER") != "1") File.WriteAllText(answerPath, own.Code);

@@ -54,6 +54,11 @@ Leute. Seine Panzerung ist vorn am dicksten, deshalb dreht er sich im Stand zu d
 vorn etwa fünf Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
 und holt sich gegen deine eine Panzerabwehr.
 
+Panzer brauchen Platz: Durch Häuser, Wasser, Panzersperren und andere Fahrzeuge kommen sie nicht, auch nicht mit einer Ecke. In
+einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Niedrige Mauern, Hecken, Sandsäcke und Bäume drücken sie
+nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
+Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -358,6 +363,11 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   neben einem fertigen Vorposten darf ein Sanitätszelt stehen. Ist die Straße dorthin gesperrt, kommt nichts mehr
   an, der Vorrat reicht aber weiter. Steht der Gegner 20 Sekunden allein davor, nimmt er den Vorposten samt Vorrat
   ein. Explosionen beschädigen und zerstören ihn wie die anderen Gebäude.
+- Läufer: Hat ein Trupp weniger als 60 % seiner Munition, schickt er in einer Feuerpause von selbst einen Mann zum nächsten
+  Platz, an dem es welche gibt (bis 150 m, auch außerhalb der Operation zu Kisten, die ein Skript mit
+  `Stage.PutDownAmmunition` abstellt). Er trägt bis 25 kg zurück und verteilt sie. Bei Eigenständigkeit „Gering“ geht keiner.
+  Halb leere Magazine wirft niemand weg: Der Rest wird in ruhigen Momenten umgefüllt (`Ammunition.cs`, `Weapon.Loose`). Wohin
+  die Munition geht, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.AmmoLab --logger "console;verbosity=detailed"`.
 - Munition: Jeder Soldat trägt nur eine Handvoll Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
@@ -394,6 +404,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
+Auf „Leicht“ hat er wenige Trupps, erst wenn ihm alle Orte gehören, fordert er mehr an, damit die Operation zu Ende geht.
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
@@ -404,8 +415,10 @@ gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artil
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
-Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
-unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+Sicht und möglichst seitlich vom direkten Weg. Trupps, die schon nah am Ort sind, gehen von dort aus los. Mit genug Leuten lässt er erst die
+Artillerie auf den Ort schießen, wenn sie bereit und bezahlbar ist, dann gehen alle gemeinsam vor, begleitet von Mörserfeuer. Frische Trupps
+schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigenen Ort, bricht er den Angriff auf den Stützpunkt ab. Reichen die
+Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
@@ -524,7 +537,7 @@ Plätze, bis zu drei Mitspieler treten mit derselben Einladung bei.
 
 1. Beide brauchen dieselbe Fassung des Spiels.
 2. Wer eröffnet: Hauptmenü, „Mehrspieler“, „Spiel eröffnen“, Karte aussuchen, „Spiel eröffnen“. Das Spiel
-   wartet und zeigt „Einladung kopieren“. Die Einladung ist ein kurzer Text wie `2F5G-0W8A-C1MC-1A01-09G6-HSR5`.
+   wartet und zeigt „Einladung kopieren“. Die Einladung ist ein kurzer Text wie `52M1-GH3H-CGM2`.
    Schick sie deinem Mitspieler, etwa in einer Chatnachricht.
 3. Wer beitritt: Hauptmenü, „Mehrspieler“, Einladung einfügen, „Beitreten“.
 4. Kommt er nicht von allein herein, zeigt ihm sein Spiel nach ein paar Sekunden „Antwort kopieren“. Die Antwort
@@ -538,11 +551,21 @@ Am Router muss dafür meistens nichts eingestellt werden. So kommen die beiden S
 | --- | --- |
 | Der Router öffnet die Tür auf Bitte des Spiels (UPnP). | Wenn der Router das erlaubt. Dann braucht es keine Antwort. Bei einer Fritz!Box unter „Internet“, „Freigaben“, „Portfreigaben“ für den Rechner „Selbstständige Portfreigaben“ erlauben. |
 | Beide Spiele melden sich gleichzeitig beieinander (Einladung und Antwort). | Bei den meisten Heimroutern, auch ohne jede Einstellung. Nicht, wenn ein Router für jedes Ziel einen anderen Port nach außen nimmt, wie manche Mobilfunk- und Firmennetze. Das Spiel erkennt das und sagt es. |
-| Dasselbe über IPv6. | Wenn beide IPv6 haben. Das hilft vor allem an Anschlüssen ohne eigene IPv4-Adresse (DS-Lite, oft bei Kabel und Glasfaser). |
+| Dasselbe über IPv6. | Wenn beide IPv6 haben. Das hilft vor allem an Anschlüssen ohne eigene IPv4-Adresse (DS-Lite, oft bei Kabel und Glasfaser). Nur an solchen Anschlüssen nennt die Einladung auch die IPv6-Adresse und wird dadurch lang. |
 | Im selben Netzwerk direkt. | Immer, die Einladung enthält auch die Adresse im Heimnetz. |
 | Portfreigabe von Hand: UDP-Port 24680 an den Rechner, der eröffnet. | Immer, wenn der Anschluss eine eigene IPv4-Adresse hat. Wer beitritt, kann statt der Einladung auch die Adresse eintragen, etwa `84.12.34.56`. |
 
 Klappt es in einer Richtung nicht, lohnt der Versuch andersherum: Der andere eröffnet.
+
+In der Einladung steckt nichts als die Adresse, unter der dein Spiel zu erreichen ist: die deines
+Internetanschlusses und die deines Rechners im Heimnetz. Sie wird nicht ausgelost, denn es gibt keinen Server,
+der Codes vergeben könnte. Darum bleibt sie gleich, solange dein Anschluss dieselbe Adresse hat, oft bis zur
+nächsten Neuverbindung des Routers. Gib sie nur Leuten, mit denen du spielen willst. An einem üblichen
+Heimanschluss hat sie zwölf Zeichen, die Antwort ebenso, und das Spiel zeigt sie beim Warten auch an, zum
+Ansagen am Telefon. Länger wird sie, wenn der Anschluss von außen schwerer zu erreichen ist, etwa weil der
+Router dem Spiel nach außen eine andere Portnummer gibt: dann hat sie 16 Zeichen, und rund 40, wenn der Rechner
+IPv6 hat, weil das Spiel dann zur Sicherheit auch diese Adresse nennt. Groß- und Kleinschreibung, Leerzeichen
+und Bindestriche sind egal, und ein vertipptes Zeichen bemerkt das Spiel.
 
 Damit das Spiel weiß, unter welcher Adresse es von außen zu sehen ist, fragt es beim Eröffnen und beim
 Beitreten mit Einladung zwei öffentliche Dienste (STUN von Cloudflare und Google). Die sehen dabei nur
@@ -550,8 +573,10 @@ die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat da
 Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben links neben der Uhr steht die
-Laufzeit zum anderen Rechner, mit `--netlog` auch die Datenmenge.
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Wer mit Esc das Menü öffnet, sieht das
+Gefecht dahinter weiterlaufen, und im Menü steht „Die Partie läuft weiter.“ Seine Tasten gelten erst wieder,
+wenn er es schließt. Oben links neben der Uhr steht die Laufzeit zum anderen Rechner, mit `--netlog` auch die
+Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
 zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei

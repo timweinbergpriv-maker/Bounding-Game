@@ -81,7 +81,7 @@ internal sealed class Reasons(World world, Squad squad)
     /// <summary>Why nobody of them can fire at the place.</summary>
     public string WhyNoFire(Vector2 target)
     {
-        var armed = squad.Fit.Where(man => man.Weapon.Rounds + man.Weapon.SpareMagazines > 0).ToList();
+        var armed = squad.Fit.Where(man => man.Weapon.Total > 0).ToList();
         return armed.Count == 0 ? "Keine Munition"
             : !armed.Any(man => IsInWeaponRange(man, target)) ? "Zu weit weg zum Schießen"
             : NoLine;

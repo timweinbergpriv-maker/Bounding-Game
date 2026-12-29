@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -76,6 +76,10 @@ public static class Manual
         [
             .. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page),
             Command(Deed.Entrench, Controls.Entrench, WorkKind.Trench, WorkKind.Dugout, StructureKind.Outpost, SquadType.Engineer),
+            new(Topic.WorkUnderFire, "Bauen unter Beschuss",
+                "Ein Bauauftrag geht nicht verloren. Taucht ein Gegner auf oder wird der Trupp beschossen, legt er die Spaten weg und wehrt sich. Beim Trupp steht dann, dass der Stellungsbau unterbrochen ist.",
+                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle.",
+                "Erst ein neuer Befehl von dir beendet die Arbeit.") { Links = [Topic.Cover, Topic.Suppression] },
         ]),
         new("Hindernisse", "Was den Gegner aufhält.",
         [
@@ -94,6 +98,8 @@ public static class Manual
         yield return new(Topic.Online, "Online spielen",
             "Einer eröffnet das Spiel unter „Mehrspieler“ und schickt den anderen seine Einladung, einen kurzen Text. Wer beitritt, fügt sie ein. Alle brauchen dieselbe Fassung des Spiels.",
             "Kommt jemand nicht von allein herein, zeigt ihm sein Spiel eine Antwort. Die schickt er zurück, und wer eröffnet hat, fügt sie ein.",
+            "In der Einladung steckt die Adresse deines Internetanschlusses, kein Zufall. Darum bleibt sie gleich, solange dein Anschluss dieselbe Adresse hat. Gib sie nur Leuten, mit denen du spielen willst.",
+            "Eine Pause gibt es mit anderen nicht. Öffnest du mit Esc das Menü, läuft das Gefecht dahinter für alle weiter.",
             "Bricht eine Verbindung ab, hält die Partie an, und die Spiele versuchen zwei Minuten lang von allein, wieder zusammenzukommen. Schließt der, der eröffnet hat, sein Spiel, ist die Partie für alle zu Ende.",
             "Unter „Mehrspieler“ trägst du auch deinen Namen ein. So sehen dich die anderen. Ohne Namen heißt du „Host“ oder „Spieler 2“.")
         {
@@ -145,8 +151,10 @@ public static class Manual
             SquadType.Mortar => ["Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Gegen Leute in Häusern hilft er wenig, und unter einem Dach lässt er sich nicht aufbauen."],
             SquadType.Marksman => ["Was sie sehen, melden sie über Funk allen anderen. Sie schießen selten, aber genau."],
             SquadType.Carrier => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Aus dem Panzer heraus lässt sich kein Ort einnehmen.",
-                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus."],
-            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten."],
+                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
+            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
             _ => [],
         };
         var values = Balance.Default.Squads[type];
@@ -400,6 +408,7 @@ public static class Manual
         };
         yield return new(Topic.Refill, "Munition und Ersatz",
             Words.Of($"Jeder Soldat trägt nur ein paar Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem Vorposten bekommt er neue, wenn er höchstens {rules.RefillRange:0} m entfernt ist. Das geht von selbst und kostet Nachschub."),
+            Words.Of($"Hat ein Trupp viel verschossen, schickt er in einer Feuerpause von selbst einen Mann los. Der holt am nächsten Platz mit Munition Magazine für alle, höchstens {Balance.Default.Ammunition.FetchRange:0} m weit. Bei Eigenständigkeit „Gering“ geht niemand."),
             "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück.")
         {
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],

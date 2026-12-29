@@ -75,7 +75,7 @@ public class OperationBotTests
     {
         var kinds = new System.Collections.Concurrent.ConcurrentDictionary<SquadType, bool>();
         var matches = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
-        Parallel.For(1, 7, seed =>
+        Parallel.For(1, 13, seed =>
         {
             var simulation = Operation(Generated, (uint)seed);
             Play(simulation, 700, 0, 1);
@@ -84,8 +84,8 @@ public class OperationBotTests
         });
         Assert.Contains(SquadType.MachineGun, kinds.Keys);
         Assert.Contains(SquadType.Drone, kinds.Keys);
-        // Which of the other kinds shows up within these few matches hangs on how the fights go: over 36 of
-        // them a mortar comes in 3 to 8 and a jammer in 7 to 17. So any of them will do, as long as the matches differ.
+        // Which of the other kinds shows up within these few matches hangs on how the fights go: over 24 of
+        // them a mortar came in 4, a jammer in 2 to 6, and one of the two in 6 to 8. So any of them will do, as long as the matches differ.
         Assert.Contains(kinds.Keys, kind => kind is SquadType.Mortar or SquadType.Jammer or SquadType.AntiTank or SquadType.Marksman);
         Assert.True(matches.Count >= 2, "Every match brought the same kinds of squads.");
     }
@@ -236,6 +236,57 @@ public class OperationBotTests
         Assert.True(men.Average(man => Vector2.Distance(man.Position, middle)) < 35, "They are not together.");
     }
 
+    [Fact]
+    public void A_hard_one_shells_a_site_before_its_squads_go_in()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
+        var site = Garrisoned(simulation, SquadType.Rifle, SquadType.MachineGun);
+        var side = simulation.World.Operation!.Sides[1];
+        for (var i = 0; i < 4; i++) simulation.AddSquad(1, SquadType.Rifle, side.Base.Centre + new Vector2(-20, 12 * i - 18), 0);
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+
+        int? shelled = null, attacked = null;
+        var isHeld = false;
+        for (var i = 0; i < 400 * Simulation.TicksPerSecond && attacked is null; i++)
+        {
+            side.Supply = 500;
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
+            {
+                if (command is FireSupportCommand fire && Vector2.Distance(fire.Target, site.Position) < 60) shelled ??= simulation.Tick;
+                if (command is SetMissionCommand && attacked is null) (attacked, isHeld) = (simulation.Tick, simulation.TakeSnapshot(1).Operation!.Artillery.Mission is { IsHeld: true });
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+
+        Assert.NotNull(shelled);
+        Assert.NotNull(attacked);
+        // Men of its own who are in a fight too near the target keep the guns silent. Then there is nothing to wait for.
+        Assert.True(isHeld || attacked - shelled > 20 * Simulation.TicksPerSecond, "The squads did not wait for the shells.");
+    }
+
+    [Fact]
+    public void A_hard_one_with_few_men_does_not_leave_a_held_site_alone()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var site = Garrisoned(simulation, SquadType.Rifle);
+        // One of its two squads has met the enemy, so it knows that the site is held.
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++) simulation.Step();
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+        while (!bot.IsDue(simulation.Tick)) simulation.Step();
+
+        var orders = bot.Think(simulation.TakeSnapshot(1)).ToList();
+
+        Assert.True(simulation.TakeSnapshot(1).Soldiers.Count(man => man.Player == 0) >= 3, "It does not see the enemy.");
+        Assert.DoesNotContain(orders, order => order is SetMissionCommand);
+        Assert.Contains(orders.OfType<MoveCommand>(), order => Vector2.Distance(order.Order.Target, site.Position) < 15);
+    }
+
     [Theory]
     [InlineData(BotLevel.Easy, false)]
     [InlineData(BotLevel.Normal, true)]
@@ -290,6 +341,19 @@ public class OperationBotTests
         Play(simulation, 1200, 1);
 
         Assert.Equal(1, StateOf(simulation, 0).Winner);
+    }
+
+    [Fact]
+    public void An_easy_one_that_holds_all_sites_sends_for_more_squads_to_end_the_operation()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        foreach (var site in simulation.World.Operation!.Sites) site.Owner = site.KnownOwner[0] = site.KnownOwner[1] = 1;
+        // The other side is gone, so that nothing but its own limit keeps it from sending for squads.
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) man.Condition.Evacuate();
+        Play(simulation, 420, [new OperationBot(1, simulation.Map, BotLevel.Easy)]);
+
+        Assert.True(simulation.Squads.Count(squad => squad.Player == 1 && squad.Type.IsFighting() && squad.Type != SquadType.Engineer) > Balance.Default.Opponents[BotLevel.Easy].MostFighters);
     }
 
     // In the village the houses can be entered since stage 4, and the fight for it runs differently. With seed 3 one

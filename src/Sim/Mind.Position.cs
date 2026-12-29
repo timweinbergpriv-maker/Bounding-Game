@@ -23,7 +23,7 @@ internal sealed partial class Mind
         var isHoused = self.Squad.HasDestination && world.Map.HouseAt(self.Squad.OrderCentre) is not null;
         var isFree = isWaiting && !isHoused && self.Duty is null && Freedom != Freedom.Tight && FireRule != FireRule.Hold;
         var isAble = Condition is { Pressure: < Pressure.Pinned, Wound: < Wound.Severe, Spirit: not Spirit.Broken }
-            && self.Weapon.Rounds + self.Weapon.SpareMagazines > 0;
+            && self.Weapon.Total > 0;
         if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || BlockedTarget() is not { } target)
         {
             _blindSince = -1;
