@@ -29,7 +29,7 @@ public sealed class RoadNetwork
     {
         _map = map;
         _middle = new bool[map.Width * map.Depth];
-        for (var cell = 0; cell < _middle.Length; cell++) _middle[cell] = map[cell % map.Width, cell / map.Width] == Terrain.Road;
+        foreach (var cell in map.Roads) _middle[cell] = true;
         Thin();
         (Nodes, Links) = Trace();
     }
