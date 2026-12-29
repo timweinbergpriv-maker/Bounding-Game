@@ -12,7 +12,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
 
-    private readonly VBoxContainer _squadList = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private const int MiniMapSize = 184;
+
+    /// <summary>What the radio needs above the small map when it is full, with a gap.</summary>
+    private const float RadioRoom = 175;
+
+    private readonly SquadScroll _squadList = new();
     private readonly List<Rect2> _areas = [];
     private readonly List<Control> _top = [];
     private readonly Dictionary<int, SquadEntry> _squads = [];
@@ -81,7 +86,6 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         AddChild(new SoftShade(() => _squadList.Visible ? _squadList.GetGlobalRect() : null));
 
         _squadList.Position = new Vector2(Margin, Margin);
-        _squadList.AddThemeConstantOverride("separation", 0);
         AddChild(_squadList);
         ListSquads();
 
@@ -107,7 +111,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _top.Add(Corner);
         }
 
-        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(184, 184) };
+        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize) };
         Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
@@ -121,7 +125,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
-        radio.OffsetTop = radio.OffsetBottom = -(Margin + 184 + 14);
+        radio.OffsetTop = radio.OffsetBottom = -(Margin + MiniMapSize + 14);
 
         var selection = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _men.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -136,7 +140,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _cardRow.AddChild(_conduct);
         selection.AddChild(_cardRow);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
-        selection.OffsetLeft = selection.OffsetRight = Margin + 184 + 32;
+        selection.OffsetLeft = selection.OffsetRight = Margin + MiniMapSize + 32;
 
         _missions.AddThemeConstantOverride("separation", 28);
         _missions.AddChild(new FoldButton("Aufträge", GameSettings.MissionMenu,
@@ -241,7 +245,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _pausedHint.Text = Controls.Pause.Key == Key.None
             ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
             : Words.Of($"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.");
-        var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
+        var seconds = (int)((session.Current.Operation?.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _strength.Text = session.Current.Sandbox is { } sandbox
@@ -260,8 +264,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
         var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
-        var nameWidth = listed.Select(entry => entry.NameWidth).DefaultIfEmpty().Max();
-        foreach (var entry in listed) entry.Align(nameWidth);
+        _squadList.Arrange(listed, _time.GetViewportRect().Size.Y - 2 * Margin - MiniMapSize - RadioRoom);
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }
 
@@ -273,7 +276,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             if (squad.Player != session.Player || _squads.ContainsKey(squad.Id)) continue;
             var entry = new SquadEntry(squad.Type, _names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
             _squads[squad.Id] = entry;
-            _squadList.AddChild(entry);
+            _squadList.Add(entry);
         }
     }
 

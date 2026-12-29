@@ -108,8 +108,8 @@ public partial class OperationPanel : VBoxContainer
             { } counted => Words.Of($"Welle {counted.Wave} von {counted.Waves}"),
         };
         ShowWave(operation);
-        _warning.Text = operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
-            : !operation.IsBaseLinked ? "Dein Stützpunkt ist abgeschnitten. Mach die Straße zum Kartenrand frei."
+        _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
+            : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;
 
