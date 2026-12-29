@@ -265,6 +265,26 @@ internal sealed class LandPlan
         }
     }
 
+    /// <summary>
+    /// Gives the second half the very plants, fields and walls of the first, turned around the middle. For a map where
+    /// they decide so much that even the chance in them would favour one side.
+    /// </summary>
+    public void Match()
+    {
+        var last = _draft.Size - 1;
+        for (var z = 0; z <= last / 2; z++)
+        {
+            for (var x = 0; x <= last; x++)
+            {
+                int tx = last - x, tz = last - z;
+                if (Grows(x, z) && Grows(tx, tz)) _draft[tx, tz] = _draft[x, z];
+            }
+        }
+
+        bool Grows(int x, int z) => _draft[x, z] is Terrain.Grass or Terrain.Field or Terrain.Tree or Terrain.Hedge or Terrain.LowWall
+            && !_draft.IsNear(x, z, 2, Terrain.Building);
+    }
+
     /// <summary>The finished map. Throws when something that was to stand at an exact place found no room there.</summary>
     public GameMap ToMap()
     {
