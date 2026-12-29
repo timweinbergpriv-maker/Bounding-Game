@@ -52,6 +52,7 @@ internal static class Reporter
             Air = world.Drones.Report(player, seesAll),
             Vehicles = world.Vehicles.Report(player, seen, seesAll),
             Sandbox = world.Sandbox?.Report(),
+            Planned = world.Works.PlannedBy(player, seesAll),
             Dumps = [.. world.Ammunition.Dumps.Where(dump => seesAll || dump.Player == player)],
         };
     }

@@ -41,7 +41,9 @@ public readonly record struct WorkRow(Vector2 From, Vector2 To, bool GoesOnBefor
     }
 
     /// <summary>Which way a net is turned: along the row to the next one.</summary>
-    public static float TurnOfNet(WorkState net, IReadOnlyList<WorkState> nets)
+    public static float TurnOfNet(WorkState net, IReadOnlyList<WorkState> nets) => TurnOfNet((net.X, net.Z), nets.Select(other => (other.X, other.Z)));
+
+    public static float TurnOfNet((int X, int Z) net, IEnumerable<(int X, int Z)> nets)
     {
         var way = nets.Select(other => new Vector2(other.X - net.X, other.Z - net.Z)).Where(way => way != Vector2.Zero && way.Length() < NetsApart)
             .OrderBy(way => way.LengthSquared()).FirstOrDefault(Vector2.Right);

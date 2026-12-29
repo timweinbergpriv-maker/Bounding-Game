@@ -24,6 +24,17 @@ public sealed partial class Simulation
             squads = [.. squads.Where(squad => squad.Type == SquadType.Engineer)];
             if (squads.Count == 0) return true;
         }
+        WorkPlan? plan = null;
+        if (command is FortifyCommand { Joins: true } help)
+        {
+            plan = _world.Works.PlanAt(player, help.From);
+            if (plan is null)
+            {
+                foreach (var squad in squads) squad.Reasons.Refuse(NothingToBuild);
+                return true;
+            }
+            command = help with { Kind = plan.Kind };
+        }
         // Sent on together with a vehicle, whoever sits in it by then drives along.
         if (command is MoveCommand or AttackCommand && squads.Exists(squad => squad.Vehicle is not null)) squads.RemoveAll(squad => squad.Queue.EndsAboard);
         var able = squads.Where(squad => WhyNever(squad, command) is null).ToList();
@@ -34,13 +45,25 @@ public sealed partial class Simulation
         }
 
         var places = able.Select(squad => new SquadPlace(squad.Id, squad.Queue.End, squad.Fit.Count(), squad.Conduct.Formation)).ToList();
-        var shares = command is FortifyCommand line ? SharesOf(line, places) : [];
+        var shares = command is FortifyCommand { Joins: false } line ? SharesOf(line, places) : [];
+        // What is to be built is marked out right away as well, only the work waits.
+        var works = new Dictionary<int, (WorkPlan Plan, List<int> Own)>();
+        foreach (var (id, share) in shares)
+        {
+            var order = (FortifyCommand)command;
+            Vector2[] path = [.. order.Path.Select(Clamp)];
+            if (_world.Squads[id].Tactics.LayOut(order.Kind, path, order.Facing, order.HasCoveredWay, share, plan) is not { } work) continue;
+            works[id] = work;
+            if (WorkLayout.Length(path) >= WorkLayout.ShortestLine) plan = work.Plan;
+        }
         foreach (var (id, place, facing) in QueuedSteps.Places(command, places, able[0].Leader!.Facing).ToList())
         {
             var squad = _world.Squads[id];
+            if (command is FortifyCommand { Joins: false } && !works.ContainsKey(id)) continue;
             // A mission goes on for ever, so nothing would ever come after it.
             _world.Missions.Release(squad);
-            var order = new QueuedOrder(command, place is { } there ? Clamp(there) : null, facing, shares.GetValueOrDefault(id), building);
+            var order = new QueuedOrder(command, place is { } there ? Clamp(there) : null, facing, shares.GetValueOrDefault(id), building,
+                works.TryGetValue(id, out var own) ? own.Plan : plan, works.TryGetValue(id, out own) ? own.Own : null);
             if (squad.Queue.RepeatsPresent(order)) Begin(squad, order);
             else squad.Queue.Add(order);
         }
@@ -111,6 +134,15 @@ public sealed partial class Simulation
                 if (squad.Reasons.WhyUnable(act.Deed) is { } reason) squad.Reasons.Refuse(reason);
                 else Act(squad, act);
                 break;
+            case FortifyCommand when next.Plan is { } plan:
+                if ((!_world.Works.IsPlanned(plan) ? NothingToBuild : squad.Reasons.WhyUnable(plan.Kind)) is { } obstacle) squad.Reasons.Refuse(obstacle);
+                else
+                {
+                    squad.LeaveSites();
+                    squad.Tactics.Join(plan, next.Own ?? []);
+                }
+                break;
+            // A match that was saved before works were marked out.
             case FortifyCommand build:
                 if (squad.Reasons.WhyUnable(build.HasCoveredWay ? WorkKind.Dugout : build.Kind) is { } problem) squad.Reasons.Refuse(problem);
                 else
