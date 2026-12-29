@@ -304,7 +304,7 @@ nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen5-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
+Startparameter `--map=gen6-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
@@ -683,6 +683,8 @@ Hilfe braucht.
   ohne Menü: `--map=river-town-2`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+  Das Land zwischen Straßen, Gewässern und Häusern wird in Parzellen geteilt (`Countryside.cs`); jede ist als Ganzes Wald, Feld, Wiese,
+  Obstwiese oder Brache. `MapFaults` in den Tests findet auf jeder Karte, was ineinander steht.
 - `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und
   Angreifen, `Mind.Drones.cs` lässt den einzelnen Mann ausweichen oder schießen. Die Zahlen stehen in `balance.json` unter `drones`,
   die Anzeige in `game/scripts/DroneView.cs`.

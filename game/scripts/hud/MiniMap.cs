@@ -19,6 +19,8 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
     private Image _picture = null!;
     private ImageTexture _ground = null!;
     private WreckState[] _wrecks = [];
+    private SignPictures _pictures = null!;
+    private readonly Node2D _frame = new();
 
     public override void _Ready()
     {
@@ -30,6 +32,11 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
             for (var x = 0; x < map.Width; x++)
                 _picture.SetPixel(x, z, new Color(1, 1, 1, Brightness(map[x, z])));
         _ground = ImageTexture.CreateFromImage(_picture);
+        var signs = new Node2D();
+        AddChild(signs);
+        _pictures = new SignPictures(signs);
+        AddChild(_frame);
+        _frame.Draw += DrawFrame;
     }
 
     private const double SecondsBetweenPictures = 0.04;
@@ -95,6 +102,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 
         DroneView.DrawOn(this, session, army, Place, Size.X / session.Map.Width, 4);
 
+        _pictures.Begin();
         var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
             DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
@@ -102,20 +110,27 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         foreach (var sign in signs.OrderBy(sign => sign.SquadId is { } squad && army.Selected.Contains(squad)))
         {
             var isSelected = sign.SquadId is { } id && army.Selected.Contains(id);
-            (sign.Sign with { Size = SignSize.None, Strength = null }).Draw(this, Place(sign.Place.ToSim()), SignHeight, halo: isSelected ? MenuStyle.Light : null);
+            _pictures.Show(new SignLook(sign.Sign with { Size = SignSize.None, Strength = null }, SignHeight, 1, isSelected ? MenuStyle.Light : null), Place(sign.Place.ToSim()));
         }
 
-        Pointers?.DrawOn(this, Place);
+        _pictures.End();
+        _frame.QueueRedraw();
+    }
+
+    /// <summary>What lies on top of the signs.</summary>
+    private void DrawFrame()
+    {
+        Pointers?.DrawOn(_frame, Place);
 
         Vector2[] shown = [.. views.MapCorners().Select(corner => Place(new(corner.X, corner.Y)))];
         if (shown.Length > 0)
         {
-            DrawPolyline([.. shown, shown[0]], new Color(MenuStyle.Light, 0.8f), 1.2f, true);
+            _frame.DrawPolyline([.. shown, shown[0]], new Color(MenuStyle.Light, 0.8f), 1.2f, true);
             return;
         }
         var view = GetViewportRect().Size;
         Vector2[] corners = [Corner(0, 1), Corner(0, 0), Corner(1, 0), Corner(1, 1), Corner(0, 1)];
-        DrawPolyline(corners, new Color(MenuStyle.Light, 0.8f), 1.2f, true);
+        _frame.DrawPolyline(corners, new Color(MenuStyle.Light, 0.8f), 1.2f, true);
 
         Vector2 Corner(float x, float y)
         {
