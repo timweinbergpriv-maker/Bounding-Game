@@ -203,7 +203,21 @@ Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
-Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
+### Ältere Spielstände laden
+
+Ein Spielstand enthält alle Felder, aus denen eine Partie besteht, und eine Beschreibung ihrer Typen. Spätere Versionen lesen
+ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas in `src/Sim` ändert, muss dafür meistens nichts tun:
+
+- Neues Feld: wird von selbst gespeichert. Gibt der Konstruktor oder ein Anfangswert ihm einen Wert, braucht es
+  `[IfMissing(Wert)]` für ältere Spielstände, oder `[IfMissing(From = nameof(Methode))]`, wenn er sich erst errechnen lässt.
+- Feld, Typ oder Wert einer Aufzählung umbenannt: `[FormerName("AlterName")]` an den neuen Namen.
+- Typ oder Wert einer Aufzählung gelöscht: in `StateSchema.Removed` eintragen.
+- Bei Eigenschaften steht `field:` davor, etwa `[field: IfMissing(100)]`.
+- Reine Zwischenspeicher bekommen `[NotSaved]`. Delegaten lassen sich nicht speichern.
+
+`OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
+Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
+`BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
 
 ## Karten erzeugen
 
