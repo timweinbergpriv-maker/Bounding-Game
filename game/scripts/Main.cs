@@ -71,6 +71,7 @@ public partial class Main : Node3D
                         Map = _map ?? _launch.Map,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
+                        Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
                     };
                     Open(loaded.Session);
@@ -86,7 +87,7 @@ public partial class Main : Node3D
                 Inspection.AddSquads(simulation);
                 simulation.AllowsTrials = true;
                 // An operation needs an opponent who builds up and takes sites as well.
-                IBot[] opponents = Inspection.IsAlone ? [] : [simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map)];
+                IBot[] opponents = Inspection.IsAlone ? [] : [simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map, _launch.Level) : new GarrisonBot(1, simulation.Map)];
                 Open(new LocalSession(simulation, player: 0, [.. opponents, .. Inspection.Staging()]));
                 break;
             case MatchKind.Host:
