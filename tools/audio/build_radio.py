@@ -52,12 +52,12 @@ MESSAGES = {
                         "vorposten_repariert"],
     "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
 }
+# The three groups in one, for the moods in which their first takes had come out far too calm.
+MESSAGES["absprachen"] = MESSAGES["bitte"] + MESSAGES["absage"] + MESSAGES["hilfe"]
 # Nobody loses his leader calmly, and nobody storms that way.
 CALM = {"mangel": ["umgehen_jetzt", "weichen_aus", "munition_knapp", "kein_rauch_mehr", "rauch_nicht_moeglich"]}
 # The rest of these is never reported from the middle of a fight.
 SHOUTED = {"minen_vorposten": MESSAGES["minen_vorposten"][:6]}
-# Here the speakers did not shout although they were told to, which stands out next to real shouts.
-NOT_SHOUTED = ["absage", "bitte", "hilfe"]
 # Some speakers shouted "Süd" twice.
 SOUTH_TWICE = ["nord", "nordost", "ost", "suedost", "sued", None, "suedwest", "west", "nordwest"]
 
@@ -120,7 +120,7 @@ def build_messages(speaker, groups):
             for old in target.glob("*.wav"):
                 old.unlink()
         for original in sorted(mood.glob("*.mp3")):
-            if groups and original.stem not in groups or mood.name == "geschrien" and original.stem in NOT_SHOUTED:
+            if groups and original.stem not in groups:
                 continue
             names = MESSAGES[original.stem]
             if mood.name == "ruhig":
