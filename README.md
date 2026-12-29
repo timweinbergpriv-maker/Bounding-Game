@@ -382,8 +382,8 @@ ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen.
 Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
 sein Spiel, ist die Partie zu Ende.
 
-Das Netzmodul kann eine Revanche: Wünschen sie sich beide, beginnt über dieselbe Verbindung eine neue Partie
-auf derselben Karte, ohne neue Einladung. Den Knopf dafür bekommt der Bildschirm am Spielende.
+Am Ende einer Operation gibt es den Knopf „Revanche“. Wollen beide, beginnt über dieselbe Verbindung eine neue
+Partie auf derselben Karte, ohne neue Einladung.
 
 ### Zum Testen auf einem Rechner
 
