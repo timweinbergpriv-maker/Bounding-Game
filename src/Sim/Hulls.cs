@@ -21,10 +21,15 @@ internal sealed class Hulls(World world)
     /// <summary>A vehicle that stands in the way is pushed along this fast.</summary>
     private const float ShovedMetres = 0.06f;
 
+    private const float TurnedAngle = 0.02f;
+
     /// <summary>With so much room around its middle a vehicle can turn on the spot.</summary>
     private const float TurningMetres = 4.1f;
 
     [NotSaved] private Truck? _struckLorry;
+
+    /// <summary>While a lorry pushes, it touches what it pushes.</summary>
+    [NotSaved] private bool _isPushed;
 
     private static Vector2 HalfOf(Vehicle vehicle) =>
         new(vehicle.Values.Length / 2 - Skin, MathF.Min(vehicle.Values.Width / 2 - Skin, WidestHalf));
@@ -200,7 +205,7 @@ internal sealed class Hulls(World world)
             struck = other;
             if (way.LengthSquared() > most) (deepest, most) = (way, way.LengthSquared());
         }
-        foreach (var lorry in world.Operation?.Trucks ?? [])
+        foreach (var lorry in _isPushed ? [] : world.Operation?.Trucks ?? [])
         {
             if (Vector2.DistanceSquared(lorry.Position, hull.Middle) > 81) continue;
             var way = hull.WayOut(lorry.Position, Lorries.Half, Formations.Direction(lorry.Facing));
@@ -211,21 +216,29 @@ internal sealed class Hulls(World world)
         return deepest;
     }
 
-    /// <summary>A lorry pushes a wreck off its road, to the side where there is more room.</summary>
-    public void PushAside(Vehicle wreck, float facing)
+    /// <summary>A lorry pushes a wreck off its road, to a side where there is room.</summary>
+    public void PushAside(Vehicle wreck, Vector2 road, float facing)
     {
-        const float enough = 6;
+        const float enough = 6, beside = 3;
+        _isPushed = true;
         var right = Formations.Right(facing);
         Vehicle? next = null;
-        var way = Room(right) >= Room(-right) ? right : -right;
-        if (!Take(wreck, way * ShovedMetres, 0, ref next)) Take(wreck, Formations.Direction(facing) * ShovedMetres, 0, ref next);
+        // To the side it lies on already, or lorries from both ends would push it to and fro.
+        var side = Vector2.Dot(wreck.Position - road, right) >= 0 ? right : -right;
+        if (Room(side) < beside && Room(-side) > Room(side)) side = -side;
+        var ahead = Formations.Direction(facing);
+        // Between houses it goes along the street until there is room beside it.
+        var way = Room(side) >= beside || Room(side) >= Room(ahead) ? side : ahead;
+        // Wedged between two walls it has to be turned first.
+        if (Room(way) == 0) Take(wreck, Vector2.Zero, MathF.IEEERemainder(facing - wreck.Facing, MathF.PI) < 0 ? -TurnedAngle : TurnedAngle, ref next);
+        else Take(wreck, way * ShovedMetres, 0, ref next);
         Flatten(wreck);
+        _isPushed = false;
 
-        float Room(Vector2 side)
+        float Room(Vector2 way)
         {
             var metres = 0f;
-            // The side it lies on already is the shorter way.
-            while (metres < enough && Fits(wreck, wreck.Position + side * (metres + 0.5f), wreck.Facing)) metres += 0.5f;
+            while (metres < enough && Fits(wreck, wreck.Position + way * (metres + 0.5f), wreck.Facing)) metres += 0.5f;
             return metres;
         }
     }

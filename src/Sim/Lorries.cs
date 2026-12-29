@@ -72,7 +72,7 @@ internal sealed class Lorries(World world)
             var before = truck.WaitSeconds;
             truck.WaitSeconds += Simulation.TickSeconds;
             if (blocker is not null && (int)(before / AsksAfter) != (int)(truck.WaitSeconds / AsksAfter)) world.Vehicles.ClearRoad(blocker, truck.Player, ahead);
-            if (blocker is { IsWreck: true }) world.Hulls.PushAside(blocker, ahead[0].Facing);
+            if (blocker is { IsWreck: true }) world.Hulls.PushAside(blocker, ahead[0].Place, ahead[0].Facing);
             if (truck.WaitSeconds > (isHeadOn || vehicles.Exists(vehicle => Hulls.HullOf(vehicle).Touches(own)) ? PassesAfter : SqueezesAfter)) truck.WaitSeconds = -SqueezesFor;
             return 0;
         }
@@ -87,13 +87,16 @@ internal sealed class Lorries(World world)
         (float Aside, float Free, Vehicle? Blocker, bool IsHeadOn) Choose(List<Soldier> lying)
         {
             (float Aside, float Free, Vehicle? Blocker, bool IsHeadOn) best = (0, -1, null, false);
+            Vehicle? nearest = null;
             foreach (var aside in Asides)
             {
                 var (free, blocker, isHeadOn) = Look(aside, lying);
+                nearest ??= blocker;
                 if (free > best.Free + 0.1f) best = (aside, free, blocker, isHeadOn);
                 if (free >= LookMetres) break;
             }
-            return best;
+            // Where a wall ends the way round a vehicle, it is still the vehicle that has to go.
+            return best with { Blocker = best.Blocker ?? nearest };
         }
 
         (float Free, Vehicle? Blocker, bool IsHeadOn) Look(float aside, List<Soldier> lying)

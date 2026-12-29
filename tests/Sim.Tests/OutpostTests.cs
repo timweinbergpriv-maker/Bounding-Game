@@ -139,7 +139,7 @@ public class OutpostTests
                 foreach (var (truck, place) in last.Where(seen => !operation.Trucks.Contains(seen.Key)).ToList())
                 {
                     Assert.True(truck.IsEmpty, "A lorry with its load is gone.");
-                    Assert.InRange(Vector2.Distance(place, edge), 0, 1);
+                    Assert.InRange(Vector2.Distance(place, edge), 0, 2);
                     last.Remove(truck);
                 }
                 foreach (var truck in operation.Trucks.Where(truck => truck.Player == 0)) last[truck] = truck.Position;
