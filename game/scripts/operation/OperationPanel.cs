@@ -46,7 +46,8 @@ public partial class OperationPanel : VBoxContainer
         _supply.Explain("Nachschub bezahlt Gebäude und neue Trupps. In Klammern steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
         _men.Explain("So viele Soldaten kannst du im Feld haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
         _support.Explain(session.Current.Operation?.Defence is not null ? "So viele Angriffe musst du abwehren. Eine Welle ist abgewehrt, wenn die meisten Angreifer ausgefallen sind. Wer übrig bleibt, kommt mit der nächsten wieder."
-            : "Wer weniger Orte hält, verliert Rückhalt. Fällt er auf null, bricht die Führung die Operation ab.");
+            : session.Current.Operation?.Victory.Goal == VictoryGoal.BaseOrSupport ? "Wer weniger Orte hält, verliert Rückhalt, wer mehr hält, gewinnt ihn zurück. Fällt er auf null, bricht die Führung die Operation ab."
+            : "Ist die Zeit um, gewinnt, wer mehr Orte hält. Bei Gleichstand geht es weiter, bis eine Seite vorn liegt.");
         foreach (var label in new[] { _supply, _men, _support }) label.MouseFilter = MouseFilterEnum.Stop;
         AddChild(Line(20, _supply, _men, _support));
 
@@ -119,6 +120,13 @@ public partial class OperationPanel : VBoxContainer
         GetViewport().SetInputAsHandled();
     }
 
+    private static string BaseWarning(OperationState operation) => operation.Victory.Goal switch
+    {
+        VictoryGoal.Endless => "Gegner im Stützpunkt!",
+        VictoryGoal.LastMan when operation.BaseFall >= 1 => "Stützpunkt verloren! Ohne ihn kommt kein Nachschub. Hol ihn zurück.",
+        _ => Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * operation.Victory.BaseSeconds:0} Sekunden."),
+    };
+
     public void Refresh()
     {
         if (_session.Current.Operation is not { } operation) return;
@@ -126,12 +134,20 @@ public partial class OperationPanel : VBoxContainer
         _men.Text = Words.Of($"Mannstärke {operation.Men} von {operation.MenLimit}");
         _support.Text = operation.Defence switch
         {
+            null when operation.Victory.Goal != VictoryGoal.BaseOrSupport => "",
             null => Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}"),
             { Waves: 0 } endless => Words.Of($"Welle {endless.Wave}"),
             { } counted => Words.Of($"Welle {counted.Wave} von {counted.Waves}"),
         };
+        if (operation is { Defence: null, Winner: < 0, Victory.LimitMinutes: > 0 and var limit })
+        {
+            var left = Math.Max(0, limit * 60 - (int)(_session.Current.Tick * Simulation.TickSeconds));
+            var time = left > 0 ? Words.Of($"Noch {left / 60}:{left % 60:00}") : "Verlängerung";
+            _support.Text = _support.Text.Length == 0 ? time : $"{_support.Text}   {time}";
+        }
+        _support.Visible = _support.Text.Length > 0;
         ShowWave(operation);
-        _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
+        _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? BaseWarning(operation)
             : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;

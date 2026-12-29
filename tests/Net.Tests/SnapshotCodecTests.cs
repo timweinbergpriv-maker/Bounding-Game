@@ -72,6 +72,7 @@ public class SnapshotCodecTests
             Winner: 1, Ending: Ending.SupportLost)
         {
             Force = ForceSize.Large,
+            Victory = new VictoryRules(VictoryGoal.LastMan, 600, 45, 90),
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
             Artillery = new ArtilleryState(120, new FireMissionState(FireKind.Smoke, new Vector2(88.5f, 71.25f), FirePhase.Ranging, 6.5f, 6, true, true)),
@@ -418,7 +419,8 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force", "Artillery", "Defence", "Result");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force", "Artillery", "Defence", "Result", "Victory");
+        AssertFields<VictoryRules>(hint, "Goal", "BaseSeconds", "SupportMinutes", "LimitMinutes");
         AssertFields<ArtilleryState>(hint, "ReadyIn", "Mission");
         AssertFields<FireMissionState>(hint, "Kind", "Target", "Phase", "Seconds", "Left", "IsWatched", "IsHeld");
         AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");

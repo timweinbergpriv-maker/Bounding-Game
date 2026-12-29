@@ -331,8 +331,8 @@
  },
  {
   "name": "tutorial_operation/op_win",
-  "shown": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.",
-  "spoken": "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe."
+  "shown": "Du gewinnst, wenn deine Leute lange genug allein am Hauptstützpunkt des Gegners stehen. Für dich gilt dasselbe. Vor jeder Operation kannst du einstellen, wie lange das dauert und was sie sonst noch entscheidet.",
+  "spoken": "Du gewinnst, wenn deine Leute lange genug allein am Hauptstützpunkt des Gegners stehen. Für dich gilt dasselbe. Vor jeder Operation kannst du einstellen, wie lange das dauert und was sie sonst noch entscheidet."
  },
  {
   "name": "tutorial_operation/op_aid",
