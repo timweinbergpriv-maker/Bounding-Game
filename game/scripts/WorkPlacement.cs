@@ -91,7 +91,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         if (input is InputEventMouse mouse) _mouse = mouse.Position;
         // Before the pause menu hears of Escape.
-        if (_wish is null || Controls.IsTyping) return;
+        if (_wish is null || Controls.AreTaken) return;
         if (input.IsActionPressed("ui_cancel")) Cancel();
         else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Finish();
         else if (input is InputEventKey { Pressed: true, Keycode: Key.Backspace } && _corners.Count > 0) _corners.RemoveAt(_corners.Count - 1);
