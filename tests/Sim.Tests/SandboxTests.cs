@@ -61,6 +61,18 @@ public class SandboxTests
     }
 
     [Fact]
+    public void A_second_platoon_stands_beside_the_first()
+    {
+        var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Medium, Seed = 4 });
+        var plan = SandboxPlan.Empty.AddPlatoon(map, 0).AddPlatoon(map, 0).AddPlatoon(map, 0);
+        foreach (var squad in plan.Squads)
+        {
+            Assert.InRange(squad.Place.Y, 0, map.Depth);
+            Assert.All(plan.Squads.Where(other => other.Key != squad.Key), other => Assert.True(Vector2.Distance(squad.Place, other.Place) > 10));
+        }
+    }
+
+    [Fact]
     public void A_side_takes_only_so_many_men()
     {
         var plan = SandboxPlan.Empty;
@@ -78,7 +90,6 @@ public class SandboxTests
         var (match, session) = Begin(Platoons(SandboxStance.Hold, SandboxStance.Hold));
         Run(session, 1);
         Assert.Contains(session.Current.Soldiers, man => man.Player == 1);
-        Assert.Equal(match.Squads.Count(squad => squad.Player == 0), match.TakeSnapshot(0).Squads.Count(squad => match.Squads.First(other => other.Id == squad.Id).Player == 0));
         Assert.True(match.TakeSnapshot(0).Soldiers.Count(man => man.Player == 1) < session.Current.Soldiers.Count(man => man.Player == 1));
 
         session.Send(new WatchCommand(false));

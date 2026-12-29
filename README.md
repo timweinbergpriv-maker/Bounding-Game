@@ -131,6 +131,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | J in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
+| K, Komma und Punkt auf dem Übungsplatz | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
+| R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
@@ -318,6 +320,25 @@ Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelte
 Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, die Zahlen in `balance.json` unter `defence`. Wie weit ein
 einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
 Direkt starten lässt sie sich mit `-- --mode=defence --waves=5`.
+
+## Übungsplatz
+
+„Übungsplatz“ im Hauptmenü ist zum Ausprobieren: beide Seiten selbst aufstellen und zusehen, wie das Gefecht ausgeht. Nach der Wahl der
+Karte steht alles still, bis du „Übung beginnen“ drückst.
+
+- Aufstellen: Rechts oben die Seite und einen Trupp wählen, dann auf das Gelände klicken. Ziehen beim Klicken legt die Blickrichtung fest.
+  Rechtsklick hört auf. Das geht auch auf der Lagekarte. „Zug dazustellen“ stellt einen ganzen Zug an den Rand dieser Seite.
+- Ändern: Einen Trupp anklicken und ziehen verschiebt ihn, R dreht ihn, Entf nimmt ihn weg, die Rücktaste nimmt die letzte Änderung zurück.
+- Aufgabe: Jede Seite greift an oder hält. Wer angreift, sucht den Gegner auf der ganzen Karte. Trupps, denen du selbst einen Befehl gibst,
+  folgen dir.
+- Zusehen: Oben stehen die Stärke beider Seiten und das Tempo, von halb bis viermal so schnell. K wechselt zwischen allen Soldaten
+  und dem, was deine Trupps sehen. Die Soldaten selbst wissen immer nur, was sie sehen und hören.
+- Eine Seite gilt als geschlagen, wenn höchstens ein Fünftel ihrer Soldaten noch kämpfen kann. Das Gefecht läuft trotzdem weiter.
+- „Noch einmal“ beginnt mit derselben Aufstellung von vorn, „Aufstellung ändern“ geht zurück zum Aufstellen. Das Spiel merkt sich
+  die letzte Aufstellung.
+
+Höchstens 150 Soldaten passen auf eine Seite. Aufstellung und Auswertung stehen in `Sandbox.cs`, das Aufstellen in `SandboxSetup.cs`, die
+Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`. Direkt starten lässt er sich mit `-- --mode=sandbox`.
 
 ## Mehrspieler
 

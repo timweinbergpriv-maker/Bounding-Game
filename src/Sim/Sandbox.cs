@@ -52,11 +52,18 @@ public sealed record SandboxPlan(SandboxSquad[] Squads, SandboxStance Own = Sand
 
     public SandboxPlan Clear(int player) => this with { Squads = [.. Squads.Where(squad => squad.Player != player)] };
 
-    /// <summary>Adds a platoon to a side, where that side starts in other matches.</summary>
+    /// <summary>Adds a platoon to a side, where that side starts in other matches or beside those who stand there already.</summary>
     public SandboxPlan AddPlatoon(GameMap map, int player)
     {
-        const float between = 14, behind = 16;
+        const float between = 14, behind = 16, width = 75;
         var start = Armies.Start(map, player);
+        for (var step = 0; step * width / 2 < map.Depth; step++)
+        {
+            var beside = start + new Vector2(0, (step % 2 == 0 ? -1 : 1) * ((step + 1) / 2) * width);
+            if (beside.Y < width / 2 || beside.Y > map.Depth - width / 2 || Squads.Any(squad => Vector2.Distance(squad.Place, beside) < width / 2)) continue;
+            start = beside;
+            break;
+        }
         var facing = player == 0 ? 0 : MathF.PI;
         var (ahead, right) = (Formations.Direction(facing), Formations.Right(facing));
         var plan = this;

@@ -60,8 +60,16 @@ public sealed class EnemyGroups(IGameSession session)
         }
     }
 
+    /// <summary>Somebody who watches both sides sees which men belong together.</summary>
+    private readonly Dictionary<int, EnemyGroup> _squads = [];
+
     private void Update(Snapshot snapshot)
     {
+        if (snapshot.Sandbox is { SeesAll: true })
+        {
+            ShowSquads(snapshot);
+            return;
+        }
         var groups = _groups.Select(group => new Members(group, group.Middle)).ToList();
         foreach (var enemy in EnemiesIn(snapshot))
         {
@@ -75,6 +83,21 @@ public sealed class EnemyGroups(IGameSession session)
         Join(groups);
         foreach (var group in groups) Describe(group);
         _groups = [.. groups.Select(group => group.Group)];
+    }
+
+    private void ShowSquads(Snapshot snapshot)
+    {
+        var armour = snapshot.Vehicles.Where(vehicle => !vehicle.IsWreck).Select(vehicle => vehicle.SquadId).ToHashSet();
+        var types = snapshot.Squads.ToDictionary(squad => squad.Id, squad => squad.Type);
+        _groups = [];
+        foreach (var men in snapshot.Soldiers.Where(man => man.Player != session.Player && man.Wound < Wound.Critical && (!man.IsAboard || armour.Contains(man.SquadId))).GroupBy(man => man.SquadId))
+        {
+            if (!_squads.TryGetValue(men.Key, out var group)) _squads[men.Key] = group = new EnemyGroup { IsTypeKnown = true, IsSeen = true };
+            group.Type = types[men.Key];
+            group.Gather([.. men.Select(man => man.Position)]);
+            group.Middle = group.Place;
+            _groups.Add(group);
+        }
     }
 
     private IEnumerable<Known> EnemiesIn(Snapshot snapshot)

@@ -17,6 +17,10 @@ public enum MatchKind
     Join,
 }
 
+/// <summary>A practice ground to begin with, or to change first.</summary>
+/// <param name="Looks">Where the camera was, to go on from there.</param>
+public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? Looks = null);
+
 /// <summary>
 /// How matches of this program are started. The menus set it, and so does the command
 /// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
@@ -32,6 +36,7 @@ public enum MatchKind
 /// start that lessons, missions and pictures of the developers build on. Who joins plays what the host plays.
 /// </param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
+/// <param name="Sandbox">How the practice ground is set up if that is the mode. Without it the player sets it up first, <c>--mode=sandbox</c>.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
@@ -44,6 +49,7 @@ public sealed record MatchLaunch(
     LoadedMatch? Loaded = null,
     GameMode Mode = GameMode.Operation, DefenceOptions? Defence = null,
     Invite? Invite = null,
+    SandboxLaunch? Sandbox = null,
     IPEndPoint[]? AddressServers = null)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
