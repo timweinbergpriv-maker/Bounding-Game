@@ -20,12 +20,19 @@ public partial class SoldierView : Node3D
     private const float ReleaseShare = 0.68f;
 
     private const float FlinchSeconds = 0.5f;
+    private const float StruckSeconds = 0.95f;
 
     /// <summary>How quickly the shoulder pushes the weapon back after a shot, and how long a fall takes compared with the ready-made one.</summary>
     private const float KickStiffness = 24;
     private const float FallHaste = 1.5f;
 
     private const float Gravity = 9.81f;
+
+    /// <summary>How long a thrown man still moves after he has struck the ground, and how long it takes to get up or lie down.</summary>
+    private const float SettleSeconds = 0.45f;
+    private const float RiseSeconds = 0.95f;
+
+    private static float FlightSeconds(float rise) => 2 * rise / Gravity;
 
     /// <summary>Not farther than this from where the simulation has him, or his comrades would look after an empty place.</summary>
     private const float FarthestThrow = 1.6f;
@@ -136,6 +143,10 @@ public partial class SoldierView : Node3D
     private float _sinceHit = 1000;
     private bool _isProne;
     private bool _isDiving;
+    private bool _rises, _sinks;
+
+    /// <summary>Which way he goes, seen from himself: X to his left, Y ahead.</summary>
+    private Vector2 _heading = Vector2.Down;
     private bool _wasUpright;
     // How far he is being pulled along, and which way he has lain since then.
     private float _drag;
@@ -290,7 +301,7 @@ public partial class SoldierView : Node3D
     public bool IsClose { get; set; }
 
     /// <summary>He stays as he is and does nothing with his hands. From a little farther away nobody sees whether he moves in every picture.</summary>
-    private bool IsCalm(in SoldierState state) => _change >= 1 && _moving == 0 && state.Activity == Activity.Idle && state.Gesture is Gesture.None or Gesture.Resting or Gesture.GivenUp && _sinceShot > 0.6f && _sinceHit > FlinchSeconds;
+    private bool IsCalm(in SoldierState state) => _change >= 1 && _moving == 0 && state.Activity == Activity.Idle && state.Gesture is Gesture.None or Gesture.Resting or Gesture.GivenUp && _sinceShot > 0.6f && _sinceHit > StruckSeconds;
 
     /// <summary>The height of the ground at a place, for a man near enough that his feet can be seen. Null for all others.</summary>
     public System.Func<Vector3, float>? Ground { get; set; }
@@ -372,6 +383,11 @@ public partial class SoldierView : Node3D
         if (_posture is not null && moved < 1) _way += way;
         // He was out of sight for a while.
         else _turn = new BodyTurn();
+        if (moved is > 0.0005f and < 1)
+        {
+            var ahead = new Basis(Vector3.Up, -_yaw) * new Vector3(way.X, 0, way.Y) / moved;
+            _heading = _heading.Lerp(new Vector2(ahead.X, ahead.Z), 1 - Mathf.Exp(-8 * seconds));
+        }
         _travelled += Mathf.Min(moved, 0.5f);
         _covered += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
@@ -435,6 +451,8 @@ public partial class SoldierView : Node3D
                 if (posture == Posture.Steering && HasLaunched) _from = _from with { Tool = Tool.None };
                 if (_moving > 0.5f && !_isProne) _from = BodyPose.Blend(_from, Moving(state with { Stance = Stance.Standing, Activity = Activity.Running }), _moving);
             }
+            _rises = !isFirst && _isProne && _posture is Posture.Prone or Posture.Hugging && posture is Posture.Relaxed or Posture.Aiming;
+            _sinks = !isFirst && !_isProne && _moving <= 0.5f && _posture is Posture.Relaxed or Posture.Aiming && posture is Posture.Prone or Posture.Hugging;
             _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
             _wasUpright = !isFirst && !_isProne;
             _thrown = posture == Posture.Fallen && _sinceBlast < 0.4f && _blastForce > 0.25f && !isFirst
@@ -457,7 +475,7 @@ public partial class SoldierView : Node3D
         _vault = Mathf.MoveToward(_vault, OnWall is not null ? 1 : 0, seconds * 9);
         FeelKick(seconds);
         _aim = Mathf.Lerp(_aim, _sinceShot < ReadySeconds ? _aimsAt : 0, 1 - Mathf.Exp(-9 * seconds));
-        _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? _thrown is { } flight ? 2 * flight.Rise / Gravity + 0.15f : _wasUpright && _fellStanding ? FallSeconds : 0.95f : posture >= Posture.Prone ? 0.7f : 0.45f));
+        _change = Mathf.Min(1, _change + seconds / (posture == Posture.Fallen ? _thrown is { } flight ? FlightSeconds(flight.Rise) + SettleSeconds : _wasUpright && _fellStanding ? FallSeconds : 0.95f : _rises || _sinks ? RiseSeconds : posture >= Posture.Prone ? 0.7f : 0.45f));
         var isMoving = state.Activity != Activity.Idle && posture < Posture.Fallen;
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
@@ -529,7 +547,8 @@ public partial class SoldierView : Node3D
     private BodyPose Shaken(in BodyPose pose)
     {
         var isKicked = _kick.LengthSquared() > 1e-8f;
-        var wince = _sinceHit < FlinchSeconds ? Mathf.Sin(_sinceHit / FlinchSeconds * Mathf.Pi) : 0;
+        if (!_isProne && _sinceHit < StruckSeconds) return (isKicked ? pose.Kicked(_kick.X, _kick.Y, false) : pose).Struck(_sinceHit / StruckSeconds);
+        var wince = _isProne && _sinceHit < FlinchSeconds ? Mathf.Sin(_sinceHit / FlinchSeconds * Mathf.Pi) : 0;
         if (isKicked && wince == 0) return pose.Kicked(_kick.X, _kick.Y, _isProne);
         if (wince == 0) return pose;
         var side = _number % 2 == 0 ? 1 : -1;
@@ -539,7 +558,6 @@ public partial class SoldierView : Node3D
             Weapon = pose.Weapon * BodyPose.Turned(14 * wince),
             Chest = pose.Chest * BodyPose.Turned(12 * wince, 16 * side * wince),
             Head = pose.Head * BodyPose.Turned(16 * wince, -10 * side * wince),
-            HipsAt = pose.HipsAt + Vector3.Down * (_isProne ? 0 : 0.07f * wince),
         };
     }
 
@@ -655,7 +673,18 @@ public partial class SoldierView : Node3D
         if (_change >= 1) return pose;
         // Nobody sinks straight to the ground: he leaps, or his knees give way first.
         if (_isDiving) return Through(BodyPose.Diving, pose, 0.45f);
-        if (posture == Posture.Fallen && _thrown is not null) return BodyPose.Blend(_from, BodyPose.Thrown(FallsBackwards, _change), Mathf.SmoothStep(0, 0.12f, _change));
+        if (posture == Posture.Fallen && _thrown is { } flight)
+        {
+            var landsAt = FlightSeconds(flight.Rise) / (FlightSeconds(flight.Rise) + SettleSeconds);
+            var thrown = BodyPose.Thrown(FallsBackwards, Mathf.Min(1, _change / landsAt), Mathf.Max(0, (_change - landsAt) / (1 - landsAt)));
+            return BodyPose.Blend(_from, thrown, Mathf.SmoothStep(0, 0.1f, _change));
+        }
+        if (_rises || _sinks)
+        {
+            var isKneeling = _height < (KneelingHeight + StandingHeight) / 2;
+            var between = BodyPose.Rising(_rises ? _change : 1 - _change, isKneeling);
+            return BodyPose.Blend(BodyPose.Blend(_from, between, Mathf.SmoothStep(0, 0.22f, _change)), pose, Mathf.SmoothStep(0.62f, 1, _change));
+        }
         if (posture == Posture.Fallen && _wasUpright && !_fellStanding) return Through(BodyPose.Buckling(FallsBackwards), pose, 0.42f);
         if (posture == Posture.Fallen && _wasUpright) return BodyPose.Blend(_from, BodyPose.Falling(FallsBackwards, _change), Mathf.SmoothStep(0, 0.14f, _change));
         return BodyPose.Blend(_from, pose, Mathf.SmoothStep(0, 1, _change));
@@ -701,10 +730,10 @@ public partial class SoldierView : Node3D
         {
             // Whoever is pulled away or carried lies where the simulation has him again.
             _stays = Mathf.MoveToward(_stays, _drag > 0 || _bearing == Bearing.LiesOn ? 0 : 1, 0.03f);
-            var length = 2 * flight.Rise / Gravity;
-            var time = Mathf.Min(_change * (length + 0.15f), length);
+            var length = FlightSeconds(flight.Rise);
+            var time = Mathf.Min(_change * (length + SettleSeconds), length);
             _rig.Position += flight.Way * (time / length) * _stays + Vector3.Up * Mathf.Max(0, flight.Rise * time - Gravity / 2 * time * time);
-            if (flight.Turns > 0 && time < length) Tilt(Mathf.Tau * flight.Turns * Mathf.SmoothStep(0, 1, time / length));
+            if (flight.Turns > 0 && time < length && !FallsBackwards) Tilt(Mathf.Tau * flight.Turns * Mathf.SmoothStep(0, 1, time / length));
             return;
         }
         _stays = 1;
@@ -836,10 +865,18 @@ public partial class SoldierView : Node3D
 
     private BodyPose Going(in SoldierState state)
     {
-        if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 0.8f + _number));
+        if (IsIndoors) return InHisDirection(BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 0.8f + _number)).Stepping(Moves.Creep, _travelled, 1));
         var isRunning = state.Activity == Activity.Running;
         var crouch = Mathf.Clamp((StandingHeight - _height) * 0.5f, 0, 0.32f);
-        return isRunning ? BodyPose.Running(_travelled / BodyPose.Stride(isRunning), crouch) : BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);
+        var going = isRunning ? BodyPose.Running(_travelled / BodyPose.Stride(isRunning), crouch) : BodyPose.Moving(_travelled / BodyPose.Stride(isRunning), isRunning, crouch);
+        return InHisDirection(isRunning ? going : going.Stepping(Moves.Creep, _travelled, Mathf.SmoothStep(0.1f, 0.2f, crouch)));
+    }
+
+    /// <summary>Whoever keeps his eyes on the enemy while he goes back or aside sets his feet that way.</summary>
+    private BodyPose InHisDirection(BodyPose going)
+    {
+        going = going.Stepping(Moves.CreepAside, _travelled, Mathf.SmoothStep(0.55f, 0.85f, Mathf.Abs(_heading.X)), isReversed: _heading.X < 0);
+        return going.Stepping(Moves.BackAway, _travelled, Mathf.SmoothStep(0.35f, 0.7f, -_heading.Y));
     }
 
     private void ShowAlert(in SoldierState state)

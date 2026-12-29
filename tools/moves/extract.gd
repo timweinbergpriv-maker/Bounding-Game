@@ -13,9 +13,9 @@ func q(b): var a = b.orthonormalized().get_rotation_quaternion(); return [snappe
 func _ready():
 	var dir = OS.get_cmdline_user_args()[0]
 	var out = {}
-	for c in [[2, "FallBack"], [3, "FallForward"], [4, "Charge"]]:
+	for c in [["clips/clip2", "FallBack"], ["clips/clip3", "FallForward"], ["clips/clip4", "Charge"], ["clips2/clip0", "BlownAway"], ["clips2/clip1", "Hit"], ["clips2/clip2", "HitLow"], ["clips2/clip3", "ShotInBack"], ["clips2/clip4", "RiseFromBack"], ["clips2/clip5", "RiseFromFace"], ["clips2/clip6", "RiseFromKnee"], ["clips2/clip7", "Creep"], ["clips2/clip8", "CreepAside"], ["clips2/clip9", "BackAway"]]:
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
-		doc.append_from_file(dir + "/clip%d.glb" % c[0], st)
+		doc.append_from_file(dir + "/" + c[0] + ".glb", st)
 		var n = doc.generate_scene(st); add_child(n)
 		var sk = n.find_children("*", "Skeleton3D", true, false)[0]
 		var a = n.find_children("*", "AnimationPlayer", true, false)[0]
@@ -24,7 +24,7 @@ func _ready():
 		var frames = []; var size = 1.003 / sk.get_bone_global_rest(bone(sk, "Hips")).origin.y
 		var count = int(ceil(length * FPS)) + 1
 		var scale = (sk.global_transform.basis.get_scale()).x
-		if c[0] == 2: print("scale ", scale, " skeleton ", sk.global_transform, " hips rest ", sk.get_bone_global_rest(bone(sk, "Hips")))
+		if c[1] == "FallBack": print("scale ", scale, " skeleton ", sk.global_transform, " hips rest ", sk.get_bone_global_rest(bone(sk, "Hips")))
 		for i in range(count):
 			a.seek(length * i / (count - 1), true); sk.force_update_all_bone_transforms()
 			var turn = func(b): return (sk.get_bone_global_pose(b).basis.orthonormalized() * sk.get_bone_global_rest(b).basis.orthonormalized().inverse())
