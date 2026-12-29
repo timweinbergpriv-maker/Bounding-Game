@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using Bounding.Net;
 using Bounding.Sim;
 using Godot;
@@ -20,6 +21,11 @@ public enum MatchKind
 /// How matches of this program are started. The menus set it, and so does the command
 /// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
 /// </summary>
+/// <param name="Invite">The invitation of the host to join by, instead of <paramref name="Address"/>.</param>
+/// <param name="AddressServers">
+/// Whom to ask where the internet sees this game, instead of the public servers: <c>--stun=address:port,address:port</c>.
+/// For the lab of the developers, where two games sit behind routers that lead nowhere.
+/// </param>
 /// <param name="Map">Which map is played, as in <see cref="MatchSetup"/>. Who joins gets the map of the host.</param>
 /// <param name="Mode">
 /// The game is the operation, with bases and supply. <c>--mode=battle</c> starts the bare fight with all squads from the
@@ -36,7 +42,9 @@ public sealed record MatchLaunch(
     MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
     string Map = MatchSetup.Village, Scenario? Scenario = null, Platoon? Platoon = null,
     LoadedMatch? Loaded = null,
-    GameMode Mode = GameMode.Operation, ForceSize Force = ForceSize.Small)
+    GameMode Mode = GameMode.Operation, ForceSize Force = ForceSize.Small,
+    Invite? Invite = null,
+    IPEndPoint[]? AddressServers = null)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
@@ -63,6 +71,7 @@ public sealed record MatchLaunch(
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },
                 "--netlog" => launch with { IsLogged = true },
+                "--stun" => launch with { AddressServers = [.. value.Split(',').Select(server => IPEndPoint.TryParse(server, out var parsed) ? parsed : null).OfType<IPEndPoint>()] },
                 _ => launch,
             };
         }
@@ -72,6 +81,7 @@ public sealed record MatchLaunch(
     private static MatchLaunch WithAddress(MatchLaunch launch, string value)
     {
         if (value.Length == 0) return launch;
+        if (Bounding.Net.Invite.Parse(value) is { IsAnswer: false } invite) return launch with { Invite = invite };
         // What cannot be an address is tried as it stands, and the match then says that nobody answers there.
         return Addresses.Parse(value) is var (host, port) ? launch with { Address = host, Port = port } : launch with { Address = value };
     }
