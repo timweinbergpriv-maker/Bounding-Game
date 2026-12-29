@@ -12,7 +12,7 @@ namespace Bounding.Game;
 /// </summary>
 public partial class IntroScreen : Node
 {
-    public static readonly Color Dark = new("0e1112");
+    public static readonly Color Dark = MenuStyle.Night;
 
     private const float FadeIn = 1.4f;
     private const float FadeOut = 0.3f;

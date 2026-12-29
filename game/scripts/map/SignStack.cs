@@ -141,26 +141,24 @@ public sealed class SignStack
         return Shifts[height] = [.. all.OrderBy(shift => shift.LengthSquared())];
     }
 
-    /// <summary>The name and, below, trouble and what the squad is doing.</summary>
+    /// <summary>The name and, below, trouble and what the squad is doing. Over the ground a dark plate lies under it.</summary>
     private static void DrawNote(CanvasItem canvas, PlacedSign placed, Vector2 corner, int size, bool isOnPaper, bool isWhole)
     {
+        List<(string Text, bool IsAlarm)> lines = [];
+        if (placed.Name.Length > 0) lines.Add((Words.Of(placed.Name), false));
+        if (isWhole && placed.Note.Length > 0) lines.AddRange(placed.Note.Split('\n').Select((line, index) => (Words.Of(line), index == 0 && placed.IsTrouble)));
+        if (lines.Count == 0) return;
         var place = corner + new Vector2(0, size * 0.8f);
-        Write(placed.Name, false);
-        if (!isWhole || placed.Note.Length == 0) return;
-        var isTrouble = placed.IsTrouble;
-        foreach (var line in placed.Note.Split('\n'))
+        if (!isOnPaper)
         {
-            Write(line, isTrouble);
-            isTrouble = false;
+            var width = lines.Max(line => MenuStyle.Bold.GetStringSize(line.Text, fontSize: size).X);
+            canvas.DrawRect(new Rect2(corner + new Vector2(-1, -size * 0.22f), width + 10, lines.Count * (size + 2) + size * 0.25f), new Color(MenuStyle.Night, 0.72f));
+            place.X += 4;
         }
-
-        void Write(string text, bool isAlarm)
+        foreach (var (text, isAlarm) in lines)
         {
-            if (text.Length == 0) return;
-            text = Words.Of(text);
-            var color = isOnPaper ? isAlarm ? MapTroops.Enemy : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
-            var edge = isOnPaper ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
-            canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: edge);
+            var color = isOnPaper ? isAlarm ? MenuStyle.EnemyInk : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
+            if (isOnPaper) canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: new Color(MenuStyle.Paper, 0.85f));
             canvas.DrawString(MenuStyle.Bold, place, text, fontSize: size, modulate: color);
             place += Vector2.Down * (size + 2);
         }

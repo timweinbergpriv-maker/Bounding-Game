@@ -24,7 +24,7 @@ public partial class IntroTitle : Control
     private const int DrawnSize = 270;
     private static string Title => Words.Of("BOUNDING");
 
-    private static readonly Color Ink = new("edefe9");
+    private static readonly Color Ink = MenuStyle.Light;
 
     private readonly AudioStreamPlayer _boom = new() { Stream = Sounds.Cannon.Far.Stream, VolumeDb = 2, Bus = "Battle" };
     private readonly AudioStreamPlayer _beat = new() { Stream = Sounds.MachineGun.Far.Stream, VolumeDb = -5, Bus = "Battle", MaxPolyphony = Dashes };

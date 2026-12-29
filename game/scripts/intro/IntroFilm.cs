@@ -56,7 +56,7 @@ public partial class IntroFilm : Node3D
     public IEnumerable<Node> Parts()
     {
         var earthworks = new Earthworks(_session);
-        var army = new ArmyView(_session, earthworks) { HasMarks = false };
+        var army = new ArmyView(_session, earthworks) { ShowsSigns = false };
         var field = new BattlefieldView(_session.Map, hasFlags: false);
         var blasts = new GrenadeEffects(_session);
         Node[] parts = [field, _camera, new Wreckage(_session, field, blasts), earthworks, army, new FireEffects(_session, army), blasts, new BattleSound(_session, army), new Ambience(_session)];
