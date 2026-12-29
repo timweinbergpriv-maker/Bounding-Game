@@ -10,6 +10,9 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 {
     private const float SignHeight = 8;
 
+    /// <summary>Places that the players of the own side point out to each other, in a network match.</summary>
+    public TeamPointers? Pointers { get; init; }
+
     private Image _picture = null!;
     private ImageTexture _ground = null!;
     private WreckState[] _wrecks = [];
@@ -97,6 +100,8 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
             var isSelected = sign.SquadId is { } id && army.Selected.Contains(id);
             (sign.Sign with { Size = SignSize.None, Strength = null }).Draw(this, Place(sign.Place.ToSim()), SignHeight, halo: isSelected ? MenuStyle.Light : null);
         }
+
+        Pointers?.DrawOn(this, Place);
 
         Vector2[] shown = [.. views.MapCorners().Select(corner => Place(new(corner.X, corner.Y)))];
         if (shown.Length > 0)

@@ -32,12 +32,12 @@ public sealed class Shortcut(string id, string label, string help, Key standard,
     /// <summary>What is printed on the key, on the keyboard of this player.</summary>
     public string KeyName => Controls.NameOf(Key);
 
-    /// <summary>True for the moment the key goes down.</summary>
-    public bool IsPressed(InputEvent input) => Key != Key.None
+    /// <summary>True for the moment the key goes down. Never while the player writes a line of text: then keys are letters.</summary>
+    public bool IsPressed(InputEvent input) => Key != Key.None && !Controls.IsTyping
         && input is InputEventKey { Pressed: true, Echo: false, AltPressed: false } key && key.PhysicalKeycode == Key;
 
     /// <summary>True as long as the key is down, for what lasts while it is held.</summary>
-    public bool IsHeld => Key != Key.None && Input.IsPhysicalKeyPressed(Key);
+    public bool IsHeld => Key != Key.None && !Controls.IsTyping && Input.IsPhysicalKeyPressed(Key);
 }
 
 /// <summary>
@@ -47,6 +47,12 @@ public sealed class Shortcut(string id, string label, string help, Key standard,
 public static class Controls
 {
     private const string Section = "keys";
+
+    /// <summary>
+    /// True while the player writes a line to the others in the middle of a match. No key of the game works then,
+    /// and what reads keys by itself has to ask here first.
+    /// </summary>
+    public static bool IsTyping { get; set; }
 
     public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
     public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
@@ -84,6 +90,11 @@ public static class Controls
 
     public static readonly Shortcut HandOver = new("hand_over", "Trupps übergeben",
         "Gibt die ausgewählten Trupps an deinen Mitspieler ab, wenn ihr zusammen gegen den Computer spielt. Von da an führt er sie.", Key.O);
+
+    public static readonly Shortcut Chat = new("chat", "Nachricht schreiben",
+        "Öffnet im Mehrspieler die Zeile, in der du deinen Mitspielern schreibst. Eingabe schickt die Nachricht ab, Esc bricht ab.", Key.Enter);
+    public static readonly Shortcut PointOut = new("point_out", "Stelle zeigen",
+        "Zeigt deinem Mitspieler auf deiner Seite die Stelle unter der Maus. Bei ihm leuchtet sie im Gelände und auf der Karte kurz auf.", Key.P);
 
     public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
         "Wechselt auf dem Übungsplatz und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
@@ -139,7 +150,7 @@ public static class Controls
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
-        ("Mehrspieler", [HandOver]),
+        ("Mehrspieler", [HandOver, Chat, PointOut]),
         ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
@@ -194,6 +205,7 @@ public static class Controls
     {
         Key.None => "Nicht belegt",
         Key.Space => "Leertaste",
+        Key.Enter => "Eingabe",
         Key.Tab => "Tab",
         Key.Backspace => "Rücktaste",
         Key.Capslock => "Feststelltaste",

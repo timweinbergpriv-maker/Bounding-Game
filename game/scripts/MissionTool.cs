@@ -90,7 +90,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     public override void _Input(InputEvent input)
     {
         // Before the pause menu hears of Escape.
-        if (!IsBusy) return;
+        if (!IsBusy || Controls.IsTyping) return;
         if (input.IsActionPressed("ui_cancel")) Stop();
         else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) FinishLine();
         else if (input is InputEventKey { Pressed: true, Keycode: Key.Backspace } && _points.Count > 0) _points.RemoveAt(_points.Count - 1);

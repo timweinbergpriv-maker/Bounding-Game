@@ -1,3 +1,4 @@
+using System.Numerics;
 using Bounding.Sim;
 
 namespace Bounding.Net;
@@ -25,13 +26,14 @@ public enum Absence : byte
 /// <param name="TicksPerSnapshot">1 sends the state 20 times a second, 2 sends it 10 times.</param>
 /// <param name="MostCommandsPerSecond">More than this from one client is dropped.</param>
 /// <param name="GreetingSeconds">Who has not introduced himself by then is disconnected.</param>
-public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSecond = 30, double GreetingSeconds = 5);
+/// <param name="Name">What the host calls himself towards the others. May be empty.</param>
+public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSecond = 30, double GreetingSeconds = 5, string Name = "");
 
 /// <summary>
 /// The host's side of a network match. It runs the one and only simulation, takes the commands
 /// of the clients and sends each of them what his own men see, and nothing else.
 /// </summary>
-public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLead, IDisposable
+public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLead, ITeamTalk, IDisposable
 {
     /// <summary>How far back a snapshot may lie to still serve as a baseline, on both sides.</summary>
     internal const int HistoryTicks = 64;
@@ -42,6 +44,11 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     private readonly ITransport _transport;
     private readonly HostOptions _options;
     private const int HostSeat = 0;
+
+    /// <summary>How many lines and pointed out places someone may send in one go, and how many more each second after that.</summary>
+    internal const int MostTalkAtOnce = 6;
+    private const double TalkPerSecond = 1;
+    private readonly TalkLog _talk = new();
 
     /// <summary>More squads than a side can ever have. A message that claims more is not ours.</summary>
     internal const int MostSquadsInMessage = 4096;
@@ -81,9 +88,10 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         _options = options ?? new HostOptions();
         _opponents = opponents;
         Player = player;
+        Self = new Member(player, HostSeat, Member.Clean(_options.Name));
         _loop = NewLoop();
         Previous = Current = _loop.Current(player);
-        transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond };
+        transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond, TalkAllowance = MostTalkAtOnce };
         transport.Disconnected += (peer, cause) =>
         {
             if (!_guests.Remove(peer, out var guest) || guest.Player < 0) return;
@@ -135,7 +143,27 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     public bool HasGuest => Players.Any();
 
     /// <summary>Who is in the match and how many more could be.</summary>
-    public Places Places => new(State == HostState.Running, [PeopleOn(0), PeopleOn(1)], [_setup.PlacesOn(0), _setup.PlacesOn(1)]);
+    public Places Places => new(State == HostState.Running, [PeopleOn(0), PeopleOn(1)], [_setup.PlacesOn(0), _setup.PlacesOn(1)],
+        [Self, .. Players.OrderBy(guest => guest.Player).ThenBy(guest => guest.Seat).Select(guest => guest.Member)]);
+
+    public Member Self { get; }
+
+    public IReadOnlyList<Member> Members => Places.Members;
+
+    public IReadOnlyList<Talk> Lines => _talk.Lines;
+
+    public void Say(string text, bool toAll)
+    {
+        if (Talk.Clean(text) is { Length: > 0 } line) Pass(new Talk(Self, toAll, line));
+    }
+
+    public void Point(Vector2 place)
+    {
+        if (TalkLog.IsPlace(place)) Pass(Self, place);
+    }
+
+    public event Action<Talk>? Said;
+    public event Action<Member, Vector2>? Pointed;
 
     private int PeopleOn(int side) => (side == Player ? 1 : 0) + Players.Count(guest => guest.Player == side);
 
@@ -195,6 +223,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         {
             guest.Age += seconds;
             guest.CommandAllowance = Math.Min(guest.CommandAllowance + seconds * _options.MostCommandsPerSecond, _options.MostCommandsPerSecond);
+            guest.TalkAllowance = Math.Min(guest.TalkAllowance + seconds * TalkPerSecond, MostTalkAtOnce);
             if (guest.Player < 0 && guest.Age > _options.GreetingSeconds) Drop(guest);
             // Who has just joined gets the state as it is, also while the match stands still.
             else if (guest.Player >= 0 && guest.IsNew) Report(guest);
@@ -277,6 +306,14 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
                     reader.End();
                     Greet(guest, version);
                     break;
+                case MessageType.Name when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    var name = Member.Clean(reader.Text(4 * Member.LongestName));
+                    reader.End();
+                    if (guest.TalkAllowance < 1) break;
+                    guest.TalkAllowance--;
+                    // Everyone hears of it with the places, which are told anew when they read differently.
+                    guest.Name = name;
+                    break;
                 case MessageType.Command when guest.Player >= 0 && delivery == Delivery.Reliable:
                     var command = CommandWire.Read(reader.Rest());
                     if (guest.CommandAllowance < 1) break;
@@ -289,6 +326,21 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
                     for (var i = 0; i < given.Length; i++) given[i] = reader.UInt(int.MaxValue);
                     reader.End();
                     if (IsSharedOn(guest.Player) && _books[guest.Player]!.HandOver(guest.Seat, given)) AnnounceLead(guest.Player);
+                    break;
+                case MessageType.Say when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    var toAll = reader.Flag();
+                    var line = TalkLog.ReadText(ref reader);
+                    reader.End();
+                    if (line.Length == 0 || guest.TalkAllowance < 1) break;
+                    guest.TalkAllowance--;
+                    Pass(new Talk(guest.Member, toAll, line));
+                    break;
+                case MessageType.Point when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    var place = TalkLog.ReadPlace(ref reader);
+                    reader.End();
+                    if (!TalkLog.IsPlace(place) || guest.TalkAllowance < 1) break;
+                    guest.TalkAllowance--;
+                    Pass(guest.Member, place);
                     break;
                 case MessageType.ChangeSide when guest.Player >= 0 && delivery == Delivery.Reliable:
                     reader.End();
@@ -365,6 +417,32 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         Transmit(guest, _writer.Written, Delivery.Reliable);
     }
 
+    /// <summary>Hands a line on to everyone who may read it, the one who wrote it included.</summary>
+    private void Pass(Talk talk)
+    {
+        foreach (var guest in Players.Where(guest => talk.IsToAll || guest.Player == talk.From.Side))
+        {
+            _writer.Clear();
+            TalkLog.Write(_writer, talk);
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+        if (!talk.IsToAll && talk.From.Side != Player) return;
+        _talk.Add(talk);
+        Said?.Invoke(talk);
+    }
+
+    /// <summary>Shows a place to everyone on the side of who pointed it out, himself included.</summary>
+    private void Pass(Member from, Vector2 place)
+    {
+        foreach (var guest in Players.Where(guest => guest.Player == from.Side))
+        {
+            _writer.Clear();
+            TalkLog.Write(_writer, from, place);
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+        if (from.Side == Player) Pointed?.Invoke(from, place);
+    }
+
     /// <summary>Tells everyone who is in the match, whenever that has changed.</summary>
     private void TellPlaces()
     {
@@ -376,7 +454,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
             if (!isNews && !guest.NeedsPlaces) continue;
             guest.NeedsPlaces = false;
             _writer.Clear();
-            places.Write(_writer);
+            (places with { Seat = guest.Seat }).Write(_writer);
             Transmit(guest, _writer.Written, Delivery.Reliable);
         }
     }
@@ -464,7 +542,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         }
         // Whoever listened did so to the old match. The view is made anew and listens again.
         var restarted = Restarted;
-        (Ticked, Restarted, LeadChanged) = (null, null, null);
+        (Ticked, Restarted, LeadChanged, Said, Pointed) = (null, null, null, null, null);
         restarted?.Invoke();
     }
 
@@ -504,6 +582,14 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
 
         /// <summary>0 for the first on his side, 1 for the one who leads it with him.</summary>
         public int Seat { get; set; }
+
+        /// <summary>What he calls himself. May be empty.</summary>
+        public string Name { get; set; } = "";
+
+        public Member Member => new(Player, Seat, Name);
+
+        /// <summary>How many lines and pointed out places he may still send just now.</summary>
+        public double TalkAllowance { get; set; }
 
         /// <summary>How often he has changed sides. Each time is like another match to his game.</summary>
         public int Round { get; set; }

@@ -12,39 +12,33 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
 
     private readonly Label _problem = MenuStyle.Text("", 18, MenuStyle.Missing);
     private LineEdit _address = null!;
+    private LineEdit _name = null!;
 
     protected override void Fill()
     {
         AddChild(new Label
         {
-            Text = "Zu zweit, über das Internet oder im selben Netzwerk. Einer eröffnet das Spiel, der andere tritt bei.",
+            Text = "Über das Internet oder im selben Netzwerk, zu zweit oder zwei gegen zwei. Einer eröffnet das Spiel, die anderen treten bei.",
             Position = new Vector2(Left, 190),
             LabelSettings = new LabelSettings { Font = MenuStyle.Regular, FontSize = 18, FontColor = MenuStyle.FaintInk },
         });
         var rows = AddColumn(0, 1, top: 250);
+
+        var (called, _) = AddRow(rows, "Dein Name", "Setzt die Schreibmarke in das Feld für deinen Namen.", () => _name.GrabFocus());
+        _name = Field(GameSettings.PlayerName, "Name für deine Mitspieler", Member.LongestName, 260)
+            .Explain("So sehen dich deine Mitspieler: in der Liste, wenn du ihnen schreibst und wenn du ihnen eine Stelle zeigst. Du kannst ihn jederzeit ändern. Ohne Namen heißt du „Host“ oder „Spieler 2“.");
+        _name.TextSubmitted += _ => KeepName();
+        _name.FocusExited += KeepName;
+        called.AddChild(_name);
+        rows.AddChild(Rule());
 
         var (host, open) = AddRow(rows, "Spiel eröffnen", "Öffnet die Auswahl der Karte. Danach wartet das Spiel auf deinen Mitspieler.", OpenHost);
         host.AddChild(Summary("Du wählst, ob ihr gegeneinander spielt oder zusammen gegen den Computer, und suchst die Karte aus. Dann zeigt dir das Spiel eine Einladung für deinen Mitspieler."));
         rows.AddChild(Rule());
 
         var (join, _) = AddRow(rows, "Beitreten", "Verbindet dich mit dem Spiel, zu dem die Einladung rechts gehört.", Join);
-        _address = new LineEdit
-        {
-            Text = GameSettings.HostAddress,
-            PlaceholderText = "Einladung deines Mitspielers",
-            MaxLength = LongestAddress,
-            CustomMinimumSize = new Vector2(420, 0),
-            SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            SelectAllOnFocus = true,
-            ContextMenuEnabled = false,
-        }.Explain("Die Einladung schickt dir, wer das Spiel eröffnet hat. Kopiere sie und füge sie hier ein. Eine Adresse wie 84.12.34.56 geht auch.");
-        var line = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = MenuStyle.Ink, BorderWidthBottom = 1, ContentMarginBottom = 4 };
-        foreach (var state in new[] { "normal", "focus", "read_only" }) _address.AddThemeStyleboxOverride(state, line);
-        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) _address.AddThemeColorOverride(part, MenuStyle.Ink);
-        _address.AddThemeColorOverride("selection_color", new Color(MenuStyle.Ink, 0.18f));
-        _address.AddThemeColorOverride("font_placeholder_color", new Color(MenuStyle.Ink, 0.5f));
-        _address.AddThemeFontOverride("font", MenuStyle.Regular);
-        _address.AddThemeFontSizeOverride("font_size", 20);
+        _address = Field(GameSettings.HostAddress, "Einladung deines Mitspielers", LongestAddress, 420)
+            .Explain("Die Einladung schickt dir, wer das Spiel eröffnet hat. Kopiere sie und füge sie hier ein. Eine Adresse wie 84.12.34.56 geht auch.");
         _address.TextSubmitted += _ => Join();
         _address.TextChanged += _ => _problem.Text = "";
         join.AddChild(_address);
@@ -64,6 +58,36 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
 
         AddAction("Zurück", "Zurück zum Hauptmenü.", Close);
         open.GrabFocus();
+    }
+
+    /// <summary>A line to write in, underlined like everything that can be chosen here.</summary>
+    private static LineEdit Field(string text, string placeholder, int longest, float width)
+    {
+        var field = new LineEdit
+        {
+            Text = text,
+            PlaceholderText = placeholder,
+            MaxLength = longest,
+            CustomMinimumSize = new Vector2(width, 0),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            SelectAllOnFocus = true,
+            ContextMenuEnabled = false,
+        };
+        var line = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = MenuStyle.Ink, BorderWidthBottom = 1, ContentMarginBottom = 4 };
+        foreach (var state in new[] { "normal", "focus", "read_only" }) field.AddThemeStyleboxOverride(state, line);
+        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) field.AddThemeColorOverride(part, MenuStyle.Ink);
+        field.AddThemeColorOverride("selection_color", new Color(MenuStyle.Ink, 0.18f));
+        field.AddThemeColorOverride("font_placeholder_color", new Color(MenuStyle.Ink, 0.5f));
+        field.AddThemeFontOverride("font", MenuStyle.Regular);
+        field.AddThemeFontSizeOverride("font_size", 20);
+        return field;
+    }
+
+    /// <summary>Remembers the name as it will be shown: one short line.</summary>
+    private void KeepName()
+    {
+        GameSettings.ChangePlayerName(_name.Text);
+        if (_name.Text != GameSettings.PlayerName) _name.Text = GameSettings.PlayerName;
     }
 
     private static (HBoxContainer Row, ChoiceEntry Entry) AddRow(Container rows, string title, string help, Action pressed)
@@ -89,6 +113,7 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
 
     private void OpenHost()
     {
+        KeepName();
         MatchScreen screen = null!;
         var focus = GetViewport().GuiGetFocusOwner();
         screen = new MatchScreen(() =>
@@ -115,6 +140,7 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
 
     private void Join()
     {
+        KeepName();
         var typed = _address.Text.Trim();
         var invite = Invite.Parse(typed);
         if (typed.Length == 0) Complain("Füge zuerst die Einladung deines Mitspielers ein.");

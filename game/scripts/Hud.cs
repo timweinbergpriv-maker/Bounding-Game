@@ -87,6 +87,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>A bar of its own below the clock. What else stands there moves down.</summary>
     public Control? BelowClock { get; init; }
 
+    /// <summary>What the players of a network match write to each other. It sits above the buttons in the lower right corner.</summary>
+    public ChatBox? Chat { get; init; }
+
+    /// <summary>Places that the players of the own side point out to each other, for the small map.</summary>
+    public TeamPointers? Pointers { get; init; }
+
     private bool IsSetup => session is SandboxSetup;
 
     /// <summary>Where the commands of the overlay go. During a pause they wait there.</summary>
@@ -132,7 +138,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _top.Add(Corner);
         }
 
-        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize) };
+        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize), Pointers = Pointers };
         Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         var view = new KeyButton(Controls.ToggleMap, ["Ansicht: 3D", "Ansicht: Karte"], () => views.IsMap ? 1 : 0);
@@ -180,6 +186,13 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _missions.OffsetTop = _missions.OffsetBottom = -(Margin + 38);
         GameSettings.Changed += FoldMissions;
         FoldMissions();
+        if (Chat is not null)
+        {
+            // Above both rows of buttons.
+            Add(Chat, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+            Chat.OffsetTop = Chat.OffsetBottom = -(Margin + 2 * 38 + 10);
+            _top.Add(Chat);
+        }
 
         var line = new Color(MenuStyle.Light, 0.9f);
         _box.AddThemeStyleboxOverride("panel", new StyleBoxFlat

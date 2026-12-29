@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs,
+        Online, Together, Pairs, Chat, PointOut,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -94,23 +94,39 @@ public static class Manual
         yield return new(Topic.Online, "Online spielen",
             "Einer eröffnet das Spiel unter „Mehrspieler“ und schickt den anderen seine Einladung, einen kurzen Text. Wer beitritt, fügt sie ein. Alle brauchen dieselbe Fassung des Spiels.",
             "Kommt jemand nicht von allein herein, zeigt ihm sein Spiel eine Antwort. Die schickt er zurück, und wer eröffnet hat, fügt sie ein.",
-            "Bricht eine Verbindung ab, hält die Partie an, und die Spiele versuchen zwei Minuten lang von allein, wieder zusammenzukommen. Schließt der, der eröffnet hat, sein Spiel, ist die Partie für alle zu Ende.")
+            "Bricht eine Verbindung ab, hält die Partie an, und die Spiele versuchen zwei Minuten lang von allein, wieder zusammenzukommen. Schließt der, der eröffnet hat, sein Spiel, ist die Partie für alle zu Ende.",
+            "Unter „Mehrspieler“ trägst du auch deinen Namen ein. So sehen dich die anderen. Ohne Namen heißt du „Host“ oder „Spieler 2“.")
         {
-            Links = [Topic.Together, Topic.Pairs],
+            Links = [Topic.Together, Topic.Pairs, Topic.Chat],
         };
         yield return new(Topic.Together, "Zusammen gegen den Computer",
             "Zwei führen eine Seite zusammen, in der Operation oder in der Verteidigung. Die Trupps sind zwischen ihnen aufgeteilt: Jeder führt seine eigenen, und nur ihnen kann er Befehle geben.",
             "Die Trupps deines Mitspielers stehen in der Truppliste blasser, ihre Soldaten haben einen hellblauen Ring. Bauen, Trupps anfordern und Artillerie rufen können beide, der Nachschub gehört euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.",
             "„Übergeben“ gibt die ausgewählten Trupps an deinen Mitspieler ab. Wer allein spielt, führt alle Trupps.")
         {
-            Key = Controls.HandOver, Links = [Topic.Online, Topic.Pairs],
+            Key = Controls.HandOver, Links = [Topic.Online, Topic.Pairs, Topic.PointOut],
         };
         yield return new(Topic.Pairs, "Zwei gegen zwei",
             "Jede Seite hat zwei Plätze. Wer beitritt, kommt auf die Seite mit weniger Spielern, bei Gleichstand zu dem, der eröffnet hat. Vor dem Beginn kann jeder Mitspieler die Seite wechseln, solange drüben ein Platz frei ist.",
             "Die Partie beginnt, wenn der, der eröffnet hat, „Jetzt beginnen“ wählt. Plätze dürfen frei bleiben: Wer allein auf seiner Seite ist, führt sie allein, und eine Seite ohne Spieler führt der Computer.",
             "Zwei auf einer Seite teilen sich die Trupps wie im Spiel zusammen gegen den Computer.")
         {
-            Links = [Topic.Together, Topic.Online],
+            Links = [Topic.Together, Topic.Online, Topic.Chat],
+        };
+        yield return new(Topic.Chat, "Nachrichten schreiben",
+            "Im Mehrspieler öffnet die Taste eine Zeile unten rechts. Schreib deine Nachricht und schick sie mit der Eingabetaste ab. Esc bricht ab. Die Partie läuft dabei weiter.",
+            "Spielt ihr zwei gegen zwei und hast du einen Mitspieler auf deiner Seite, geht die Nachricht zuerst nur an deine Seite. Mit Tab wechselst du zu „An alle“. Sonst lesen sie immer alle.",
+            "Neue Nachrichten stehen ein paar Sekunden über den Knöpfen unten rechts: deine eigenen weiß, die deiner Seite hellblau, die der Gegner rötlich. Hinter dem Namen steht „(Seite)“, wenn nur die eigene Seite mitliest. Während du schreibst, siehst du die letzten Nachrichten noch einmal.",
+            "Dort steht auch, wer dazugekommen oder gegangen ist.")
+        {
+            Key = Controls.Chat, Links = [Topic.PointOut, Topic.Online],
+        };
+        yield return new(Topic.PointOut, "Stelle zeigen",
+            "Halte die Maus auf eine Stelle im Gelände oder auf der Lagekarte und drück die Taste. Bei deinem Mitspieler auf deiner Seite leuchtet die Stelle ein paar Sekunden lang auf, mit deinem Namen darunter, auch auf der kleinen Karte.",
+            "Liegt die Stelle außerhalb seines Bildes, zeigt ein Pfeil am Bildrand in ihre Richtung. Die Gegner sehen davon nichts.",
+            "Das geht nur, wenn ihr eine Seite zu zweit führt: zusammen gegen den Computer oder zwei gegen zwei.")
+        {
+            Key = Controls.PointOut, Links = [Topic.Chat, Topic.Together],
         };
     }
 

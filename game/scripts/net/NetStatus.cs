@@ -158,7 +158,10 @@ public partial class NetStatus : CanvasLayer
 
     /// <summary>Who is there in a match of two against two, for the one who looks at it from a side.</summary>
     public static string Tell(Places places, int side) => Lines(
-        Words.Of($"Auf deiner Seite: {places.People[side]} von {places.Room[side]}. Auf der anderen Seite: {places.People[1 - side]} von {places.Room[1 - side]}."),
+        Words.Of($"Auf deiner Seite: {PlayerNames.OnSide(places.Members, side)} ({places.People[side]} von {places.Room[side]})."),
+        places.People[1 - side] == 0
+            ? Words.Of($"Auf der anderen Seite ist noch niemand (0 von {places.Room[1 - side]}).")
+            : Words.Of($"Auf der anderen Seite: {PlayerNames.OnSide(places.Members, 1 - side)} ({places.People[1 - side]} von {places.Room[1 - side]})."),
         places.Free > 0 ? "Bleibt ein Platz frei, führt der andere seine Seite allein. Eine Seite ohne Spieler führt der Computer." : "");
 
     /// <summary>The few words beside the clock on who plays whom, among more than two.</summary>
