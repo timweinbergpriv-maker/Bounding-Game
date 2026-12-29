@@ -13,8 +13,8 @@ public class DefenceLab(ITestOutputHelper output)
 {
     internal static readonly string[] Maps =
     [
-        "village", "gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-1", "gen6-400-flat-1.2.3-1.1-8.medium-medium-medium-7",
-        "gen6-600-hilly-0.3.4-0.2-14.medium-medium-medium-3",
+        "village", "gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1", "gen7-400-flat-1.2.3-1.1-8.medium-medium-medium-7",
+        "gen7-600-hilly-0.3.4-0.2-14.medium-medium-medium-3",
     ];
 
     [Fact]
