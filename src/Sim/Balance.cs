@@ -245,9 +245,10 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// <summary>
 /// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
 /// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Fortifies = true);
 
 /// <summary>
 /// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;
@@ -283,10 +284,12 @@ public sealed record AttackerValues(int From, float Worth, float Share, int Most
 /// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
 /// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
 /// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
+/// The strengths multiply the worth of every wave.
 /// </summary>
 public sealed record DefenceValues(
     float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
-    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom, Dictionary<SquadType, AttackerValues> Attackers);
+    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom,
+    Dictionary<BotLevel, float> Strengths, Dictionary<SquadType, AttackerValues> Attackers);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
