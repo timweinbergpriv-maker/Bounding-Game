@@ -89,6 +89,7 @@ internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radi
 
 /// <summary>A hole, a piece of trench, of sandbags or of an obstacle, by its cell. Kind holds the owner in its upper four bits. Progress runs from 0 to 255.</summary>
 internal readonly record struct WireWork(ushort X, ushort Z, byte Kind, byte Progress);
+internal readonly record struct WirePlanned(ushort X, ushort Z, byte Kind, int Plan);
 
 internal readonly record struct WireWreck(ushort X, ushort Z, byte Kind, byte Damage);
 
@@ -130,6 +131,7 @@ internal sealed record WireSnapshot(
 {
     public WireAir Air { get; init; } = WireAir.Empty;
     public WireVehicle[] Vehicles { get; init; } = [];
+    public WirePlanned[] Planned { get; init; } = [];
 }
 
 /// <summary>
@@ -250,6 +252,7 @@ internal static class WireForm
         {
             Air = WireAir.ToWire(snapshot.Air),
             Vehicles = [.. snapshot.Vehicles.Select(WireVehicles.ToWire)],
+            Planned = [.. snapshot.Planned.Select(work => new WirePlanned((ushort)work.X, (ushort)work.Z, (byte)work.Kind, work.Plan))],
         };
     }
 
@@ -380,6 +383,7 @@ internal static class WireForm
             Operation = wire.Operation?.ToState(),
             Air = wire.Air.ToState(),
             Vehicles = [.. wire.Vehicles.Select(WireVehicles.ToState)],
+            Planned = [.. wire.Planned.Select(work => new PlannedWork(work.X, work.Z, Known<WorkKind>(work.Kind), work.Plan))],
         };
     }
 

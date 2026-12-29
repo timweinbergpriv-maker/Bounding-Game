@@ -21,6 +21,7 @@ internal static class SnapshotCodec
     private const byte SameWrecks = 4;
     private const byte SameAir = 8;
     private const byte SameVehicles = 16;
+    private const byte SamePlanned = 32;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
     private const int ActivityBits = 3;
@@ -90,9 +91,10 @@ internal static class SnapshotCodec
         var isSameWorks = baseline is not null && snapshot.Works.AsSpan().SequenceEqual(baseline.Works);
         var isSameWrecks = baseline is not null && snapshot.Wrecks.AsSpan().SequenceEqual(baseline.Wrecks);
         var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
+        var isSamePlanned = baseline is not null && snapshot.Planned.AsSpan().SequenceEqual(baseline.Planned);
         var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
         writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
-            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0)));
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -115,6 +117,17 @@ internal static class SnapshotCodec
                 writer.Fixed16(work.Z);
                 writer.Byte(work.Kind);
                 writer.Byte(work.Progress);
+            }
+        }
+        if (!isSamePlanned)
+        {
+            writer.UInt(snapshot.Planned.Length);
+            foreach (var work in snapshot.Planned)
+            {
+                writer.Fixed16(work.X);
+                writer.Fixed16(work.Z);
+                writer.Byte(work.Kind);
+                writer.UInt(work.Plan);
             }
         }
         if (!isSameWrecks)
@@ -191,7 +204,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles | SamePlanned)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -207,6 +220,12 @@ internal static class SnapshotCodec
         {
             works = new WireWork[reader.UInt(MostWorks)];
             for (var i = 0; i < works.Length; i++) works[i] = new WireWork(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte());
+        }
+        var planned = baseline?.Planned ?? [];
+        if ((same & SamePlanned) == 0)
+        {
+            planned = new WirePlanned[reader.UInt(MostWorks)];
+            for (var i = 0; i < planned.Length; i++) planned[i] = new WirePlanned(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.UInt(HighestNumber));
         }
         var wrecks = baseline?.Wrecks ?? [];
         if ((same & SameWrecks) == 0)
@@ -255,7 +274,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

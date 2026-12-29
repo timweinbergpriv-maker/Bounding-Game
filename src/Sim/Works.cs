@@ -79,6 +79,13 @@ internal sealed class Works(World world)
 
     private readonly SortedDictionary<int, Site> _sites = [];
 
+    /// <summary>How far from a planned piece a click still means it. A net is wider than its pole.</summary>
+    private const float PlanReach = 1.5f;
+    private const float NetPlanReach = 3;
+
+    private readonly List<WorkPlan> _plans = [];
+    private int _nextPlan;
+
     /// <summary>How many nets and nests are finished, so that most matches need not look for any.</summary>
     private int _nets;
     private int _nests;
@@ -267,10 +274,70 @@ internal sealed class Works(World world)
         .Where(pair => pair.Value.IsDone && (pair.Value.Kind == WorkKind.TankTrap || (pair.Value.Kind == WorkKind.TankMine && pair.Value.KnownTo.Contains(player))))
         .Select(pair => world.Map.Centre(pair.Key));
 
+    /// <summary>Marks out a work. Whatever the player had planned there before gives way to it.</summary>
+    public WorkPlan Plan(int player, WorkKind kind, List<int> cells, List<int> roofs, List<int>? front, Vector2 middle, float facing)
+    {
+        HashSet<int> taken = [.. cells, .. roofs];
+        foreach (var plan in _plans.Where(plan => plan.Player == player)) plan.Yield(taken);
+        var made = new WorkPlan(++_nextPlan, player, kind, cells, roofs, front, middle, facing);
+        _plans.Add(made);
+        return made;
+    }
+
+    /// <summary>The unfinished work of the player at a place, or null.</summary>
+    public WorkPlan? PlanAt(int player, Vector2 place) => _plans.Where(plan => plan.Player == player)
+        .Select(plan => (Plan: plan, Left: Left(plan).Select(piece => Vector2.Distance(world.Map.Centre(piece.Cell), place) - (piece.Kind == WorkKind.DroneNet ? NetPlanReach : PlanReach))
+            .DefaultIfEmpty(float.MaxValue).Min()))
+        .Where(found => found.Left <= 0).OrderBy(found => found.Left).ThenBy(found => found.Plan.Id).Select(found => found.Plan).FirstOrDefault();
+
+    /// <summary>A work of others that has all these pieces already, so that a second order for the same line only brings more men.</summary>
+    public WorkPlan? PlanOfOthers(Squad squad, WorkKind kind, List<int> cells) => _plans.Find(plan => plan.Player == squad.Player && plan.Kind == kind
+        && cells.TrueForAll(plan.Cells.Contains) && BuildersOf(plan).Any(other => other != squad));
+
+    public IEnumerable<Squad> BuildersOf(WorkPlan plan) => world.Squads.Where(squad => squad.Tactics.IsAtWorkOn(plan));
+
+    /// <summary>What is still to do.</summary>
+    private IEnumerable<(int Cell, WorkKind Kind)> Left(WorkPlan plan) => plan.Cells.Where(cell => IsOpen(cell, plan.Kind)).Select(cell => (cell, plan.Kind))
+        .Concat(plan.Roofs.Where(cell => IsOpen(cell, WorkKind.Dugout)).Select(cell => (cell, WorkKind.Dugout)));
+
+    /// <summary>Whether nothing of it is left to do. A position goes on to its roofs when the trench is dug.</summary>
+    public bool IsFinished(WorkPlan plan)
+    {
+        do
+        {
+            if (plan.Cells.Exists(cell => IsOpen(cell, plan.Kind))) return false;
+        }
+        while (plan.Advance());
+        return true;
+    }
+
+    /// <summary>All done: the squads spread out along what they have built, side by side.</summary>
+    public void Complete(WorkPlan plan)
+    {
+        _plans.Remove(plan);
+        var sideways = Formations.Right(plan.Facing);
+        var builders = BuildersOf(plan).OrderBy(squad => Vector2.Dot(squad.Centre, sideways)).ThenBy(squad => squad.Id).ToList();
+        for (var i = 0; i < builders.Count; i++) builders[i].Tactics.Settle(plan, i, builders.Count);
+    }
+
+    /// <summary>False as soon as it is finished or given up.</summary>
+    public bool IsPlanned(WorkPlan plan) => _plans.Contains(plan);
+
+    /// <summary>The player no longer wants it. What stands so far stays.</summary>
+    public void GiveUp(WorkPlan plan) => _plans.Remove(plan);
+
+    /// <summary>What the player has planned and what is not finished yet.</summary>
+    public PlannedWork[] PlannedBy(int player, bool all = false) => _plans.Count == 0 ? [] : [.. _plans.Where(plan => all || plan.Player == player)
+        .SelectMany(plan => Left(plan).Select(piece => new PlannedWork(piece.Cell % world.Map.Width, piece.Cell / world.Map.Width, piece.Kind, plan.Id)))];
+
+    /// <summary>Whether men of the player are building something else in this cell, so that a hole dug there would only undo their work.</summary>
+    public bool IsMeantForOther(int player, int cell, WorkKind kind) => _plans.Exists(plan => plan.Player == player
+        && (plan.Cells.Contains(cell) ? plan.Kind != kind : kind != WorkKind.Dugout && plan.Roofs.Contains(cell)) && BuildersOf(plan).Any());
+
     /// <summary>One tick of work by one man. True when the piece is finished.</summary>
     public bool Work(Soldier soldier, int cell, WorkKind kind)
     {
-        if (!IsOpen(cell, kind)) return true;
+        if (!IsOpen(cell, kind) || IsMeantForOther(soldier.Squad.Player, cell, kind)) return true;
         if (!_sites.TryGetValue(cell, out var site) || site.IsDone || site.Kind != kind)
         {
             // A hole that is there already is that much of the trench.
@@ -343,6 +410,8 @@ internal sealed class Works(World world)
     /// <summary>Once a second: whoever has a piece of work in view from now on knows it is there.</summary>
     public void Update()
     {
+        // What has been built or built over by others is no plan any more.
+        if (_plans.Count > 0 && world.Tick % Simulation.TicksPerSecond == 0) _plans.RemoveAll(plan => !BuildersOf(plan).Any() && IsFinished(plan));
         if (_sites.Count == 0) return;
         SetOff();
         if (world.Tick % Simulation.TicksPerSecond != 0) return;
