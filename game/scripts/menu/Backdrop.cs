@@ -102,7 +102,7 @@ public partial class Backdrop : Node
         {
             var earthworks = new Earthworks(_session);
             var army = new ArmyView(_session, earthworks) { ShowsSigns = false };
-            foreach (var part in new Node[] { earthworks, army, new FireEffects(_session, army), new GrenadeEffects(_session), new TacticsView(_session), _camera }) AddChild(part);
+            foreach (var part in new Node[] { earthworks, army, new FireEffects(_session, army), new GrenadeEffects(_session), new TacticsView(_session) { ShowsCalls = false }, _camera }) AddChild(part);
             Place();
         }
 

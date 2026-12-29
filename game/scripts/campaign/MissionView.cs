@@ -31,6 +31,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly Label _speaker = MenuStyle.Caption("", 14, MenuStyle.Amber);
     private readonly Label _line = MenuStyle.Text("", 20, MenuStyle.Light);
     private readonly Queue<SpokenLine> _waiting = [];
+    private readonly SquadNames _names = new(session);
     private GuideMarks _marks = null!;
     private readonly HudPlate _plate = new(Inset, 14);
     private int _heard;
@@ -59,11 +60,13 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _plate.OffsetTop = Margin;
         _goals.AddThemeConstantOverride("separation", 8);
         _actions.AddThemeConstantOverride("separation", 8);
-        _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _text.CustomMinimumSize = new Vector2(TextWidth, 0);
+        _status.AutowrapMode = _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = _text.CustomMinimumSize = new Vector2(TextWidth, 0);
         foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _actions }) _content.AddChild(part);
 
         var plate = HudPlate.Under(_subtitle, 20, 10);
+        // The plate goes when nobody speaks.
+        _subtitle.VisibilityChanged += () => plate.Visible = _subtitle.Visible;
         plate.MouseFilter = Control.MouseFilterEnum.Ignore;
         overlay.AddChild(plate);
         _subtitle.AddThemeConstantOverride("separation", 0);
@@ -105,8 +108,15 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         while (line is not null && (Now - line.Tick) * Simulation.TickSeconds > SecondsWorthShowing);
         _subtitle.Visible = line is not null;
         if (line is null) return;
-        (_speaker.Text, _line.Text) = (line.Speaker, line.Text);
+        (_speaker.Text, _line.Text) = (WhoIs(line), line.Text);
         _untilNextLine = Math.Max(LeastSeconds, line.Text.Length * SecondsPerSign);
+    }
+
+    /// <summary>The name alone says nothing to someone who hears it for the first time, so the squad or the post stands beside it.</summary>
+    private string WhoIs(SpokenLine line)
+    {
+        if (line.SquadId is { } squad && _names.TryGetValue(squad, out var callSign)) return Words.Of($"{line.Speaker}, Trupp {callSign}");
+        return line.Role is { } role ? Words.Of($"{line.Speaker}, {role}") : line.Speaker;
     }
 
     private void Follow()

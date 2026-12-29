@@ -135,23 +135,27 @@ public static class RadioVoices
     public static Sound HitGround { get; } = new("funk/einschlag", 0, pitchSpread: 0.12f);
     public static Sound HitStone { get; } = new("funk/einschlag_stein", 0, pitchSpread: 0.12f);
 
-    /// <summary>One sentence in the voice of a soldier, or null when nobody has recorded it.</summary>
-    /// <param name="isOptional">True for what the message also works without.</param>
-    public static AudioStream? Of(string sentence, int soldierId, Mood mood, bool isOptional = false)
+    /// <summary>
+    /// A whole message in the voice of a soldier. He never changes his mood within it: not every sentence can be said
+    /// calmly or shouted, and when one of them cannot, he says all of it tensely. What nobody has recorded is left out.
+    /// </summary>
+    public static List<AudioStream> Of(IReadOnlyCollection<string> sentences, int soldierId, Mood mood)
     {
-        if (Names.TryGetValue(sentence, out var name))
+        var names = new List<string>();
+        foreach (var sentence in sentences)
         {
-            // Not every sentence can be said calmly.
-            Mood[] moods = [mood, Mood.Tense];
-            foreach (var each in moods)
-            {
-                var path = $"{Folder}de/{Shouts.SpeakerOf(soldierId)}/{FolderOf(each)}/{name}.wav";
-                if (ResourceLoader.Exists(path)) return GD.Load<AudioStream>(path);
-            }
+            if (Names.TryGetValue(sentence, out var name) && ResourceLoader.Exists(PathOf(name, soldierId, Mood.Tense))) names.Add(name);
+            else GD.PushWarning($"Der Funkspruch „{sentence}“ ist nicht vertont");
         }
-        if (!isOptional) GD.PushWarning($"Der Funkspruch „{sentence}“ ist nicht vertont");
-        return null;
+        if (!names.TrueForAll(name => ResourceLoader.Exists(PathOf(name, soldierId, mood)))) mood = Mood.Tense;
+        return names.ConvertAll(name => GD.Load<AudioStream>(PathOf(name, soldierId, mood)));
     }
+
+    /// <summary>True when somebody has recorded this sentence.</summary>
+    public static bool Has(string sentence, int soldierId) =>
+        Names.TryGetValue(sentence, out var name) && ResourceLoader.Exists(PathOf(name, soldierId, Mood.Tense));
+
+    private static string PathOf(string name, int soldierId, Mood mood) => $"{Folder}de/{Shouts.SpeakerOf(soldierId)}/{FolderOf(mood)}/{name}.wav";
 
     private static string FolderOf(Mood mood) => mood switch
     {

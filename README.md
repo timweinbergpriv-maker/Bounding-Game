@@ -167,9 +167,8 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
-| L, B, G oder die Knöpfe neben „Aufträge“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
-| Klick auf „Aufträge“ unten rechts | Die drei Knöpfe ein- und wieder ausklappen. Das Spiel merkt sich das, die Tasten gehen weiter |
+| M oder Knopf „Karte“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| L, B, G oder die Knöpfe unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
@@ -321,7 +320,7 @@ Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
-oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) darunter klappen die Listen auf.
+oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) klappen die Listen auf.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
@@ -402,8 +401,10 @@ gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artil
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
-Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
-unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+Sicht und möglichst seitlich vom direkten Weg. Trupps, die schon nah am Ort sind, gehen von dort aus los. Mit genug Leuten lässt er erst die
+Artillerie auf den Ort schießen, wenn sie bereit und bezahlbar ist, dann gehen alle gemeinsam vor, begleitet von Mörserfeuer. Frische Trupps
+schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigenen Ort, bricht er den Angriff auf den Stützpunkt ab. Reichen die
+Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
@@ -548,7 +549,7 @@ die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat da
 Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben links neben der Uhr steht die
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben in der Mitte bei der Uhr steht die
 Laufzeit zum anderen Rechner, mit `--netlog` auch die Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
@@ -676,11 +677,12 @@ Hilfe braucht.
 - `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und nimmt für beide Ansichten die Maus entgegen. `map/MissionSigns.cs` zeichnet ihre Zeichen auf der Karte. `MissionPlans.cs` fügt
   Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
-- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
+- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte. Jede Tafel ist eine `HudPlate`, jeder Knopf mit Taste ein `KeyButton`.
 - `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude, Nachschubwege und Lastwagen im Gelände und auf der Lagekarte, `TruckView.cs` zeigt die Lastwagen. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
-- `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
-  des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
+- `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
+  Seite erbt von `MenuPage`, Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeigt `Backdrop.cs`
+  zufällige kleine Gefechte in 3D (`src/Sim/Skirmish.cs`).
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse

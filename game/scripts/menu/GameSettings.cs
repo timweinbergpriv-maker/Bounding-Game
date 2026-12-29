@@ -84,8 +84,6 @@ public static class GameSettings
     public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem.");
     public static readonly Setting RadioText = new("radio_text", "Funk mitlesen", ["An", "Aus"], 0, "Zeigt die Funkmeldungen im Gefecht unten links als Text.");
 
-    /// <summary>Whether the buttons for missions are folded away. Chosen in the battle, not in the settings.</summary>
-
     public static readonly IReadOnlyList<Setting> Play = [Language, CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, AutoSave, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];

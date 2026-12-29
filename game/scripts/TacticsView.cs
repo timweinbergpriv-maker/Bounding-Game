@@ -17,6 +17,9 @@ public partial class TacticsView(IGameSession session) : Node3D
 
     private static readonly Color SmokeColor = new("dedbd0");
 
+    /// <summary>Whether what the men call out stands above them.</summary>
+    public bool ShowsCalls { get; init; } = true;
+
     private readonly List<Shout> _calls = [];
     private readonly List<Label3D> _labels = [];
     private MultiMesh _puffs = null!;
@@ -79,6 +82,7 @@ public partial class TacticsView(IGameSession session) : Node3D
 
     private void Collect(Snapshot snapshot)
     {
+        if (!ShowsCalls) return;
         foreach (var call in snapshot.Events.OfType<CallEvent>())
         {
             // A man says one thing at a time.
