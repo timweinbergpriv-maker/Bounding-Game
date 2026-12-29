@@ -69,7 +69,7 @@ public partial class KeyList(Action<string> say) : VBoxContainer
         _waiting = null;
         say("");
         if (key != Key.Escape && Controls.Assign(shortcut, key) is { } loser)
-            say(Words.Of($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ hat jetzt keine Taste mehr."));
+            say(Words.Of($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ liegt jetzt auf {loser.KeyName}."));
         GameSettings.KeysChanged();
         ShowKeys();
     }

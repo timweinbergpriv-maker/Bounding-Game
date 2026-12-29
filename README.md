@@ -62,6 +62,7 @@ Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite
 Bewusstlosen weichen Panzer und Lastwagen aus. Geht das nicht, fahren sie im Schritt, und der Mann wird vorher zur Seite gezogen.
 Lastwagen fahren rechts, weichen vor Hindernissen aus und warten, wo kein Platz ist. Ein eigener Panzer, der auf der Straße steht,
 fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/Sim/Lorries.cs`).
+Auch Panzer fahren um stehende herum. Wer dafür Platz machen musste oder weggeschoben wurde, fährt danach an seine Stelle zurück.
 
 Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
 bei Mörser und Panzergranate zwei, bei Artillerie vier (`throw` in balance.json).
