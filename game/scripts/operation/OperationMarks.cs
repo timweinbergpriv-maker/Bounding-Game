@@ -12,7 +12,7 @@ namespace Bounding.Game;
 /// whose they are, the buildings of the bases, the roads the supply takes, where they are closed,
 /// and the lorries on them.
 /// </summary>
-public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> building)
+public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> building, Func<FireSketch?> aiming)
 {
     /// <summary>Closed points of a road this close to each other are told as one place.</summary>
     private const float SameBlock = 45;
@@ -96,20 +96,44 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             Write(canvas, view.ToScreen(session.Map.ToWorld((tail + tip) / 2) + Vector3.Up * 4), "Angriff erwartet", 14, MenuStyle.Alarm, MenuStyle.Night);
         }
 
-        if (building() is not { } sketch) return;
-        // The rings follow the ground, so that they show on a slope where building ends.
-        const int steps = 72;
-        foreach (var (middle, radius) in Reach(operation, sketch.Kind))
+        foreach (var ring in FireRings(operation))
+            DrawRing(canvas, view, ring.Middle, ring.Radius, ring.IsAlarm ? MenuStyle.Alarm : MenuStyle.Light, ring.IsAlarm ? 2 : 1.6f);
+        if (operation.Artillery.Mission is { } call)
         {
-            Vector2? last = null;
-            for (var i = 0; i <= steps; i++)
-            {
-                var point = session.Map.ToWorld(middle + radius * new SimVector(MathF.Cos(MathF.Tau * i / steps), MathF.Sin(MathF.Tau * i / steps))) + Vector3.Up * 0.3f;
-                Vector2? now = view.IsBehind(point) ? null : view.ToScreen(point);
-                if (last is { } from && now is { } to) canvas.DrawLine(from, to, new Color(MenuStyle.Light, sketch.IsAllowed ? 0.55f : 0.8f), 1.6f, true);
-                last = now;
-            }
+            var place = session.Map.ToWorld(call.Target) + Vector3.Up * 2.5f;
+            if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), Words.Of($"Artillerie: {OperationText.Of(call)}"), 14, call.IsHeld ? MenuStyle.Alarm : MenuStyle.Light, MenuStyle.Night);
         }
+
+        if (building() is not { } sketch) return;
+        foreach (var (middle, radius) in Reach(operation, sketch.Kind))
+            DrawRing(canvas, view, middle, radius, new Color(MenuStyle.Light, sketch.IsAllowed ? 0.55f : 0.8f), 1.6f);
+    }
+
+    /// <summary>The ring follows the ground, so that it shows on a slope where it ends.</summary>
+    private void DrawRing(CanvasItem canvas, IGroundView view, SimVector middle, float radius, Color color, float width)
+    {
+        const int steps = 72;
+        Vector2? last = null;
+        for (var i = 0; i <= steps; i++)
+        {
+            var point = session.Map.ToWorld(middle + radius * new SimVector(MathF.Cos(MathF.Tau * i / steps), MathF.Sin(MathF.Tau * i / steps))) + Vector3.Up * 0.3f;
+            Vector2? now = view.IsBehind(point) ? null : view.ToScreen(point);
+            if (last is { } from && now is { } to) canvas.DrawLine(from, to, color, width, true);
+            last = now;
+        }
+    }
+
+    /// <summary>
+    /// Where the shells of the running call come down, and of the one that is being aimed. For the latter
+    /// the distance that own men have to keep is shown as well.
+    /// </summary>
+    private IEnumerable<(SimVector Middle, float Radius, bool IsAlarm)> FireRings(OperationState operation)
+    {
+        var rules = Balance.Default.Artillery;
+        if (operation.Artillery.Mission is { } call) yield return (call.Target, rules.Calls[call.Kind].Scatter, call.IsHeld);
+        if (aiming() is not { } aim) yield break;
+        yield return (aim.Target, rules.Calls[aim.Kind].Scatter, !aim.IsAllowed);
+        if (aim.Kind == FireKind.Explosive) yield return (aim.Target, rules.OwnMenClearance, true);
     }
 
     /// <summary>
@@ -179,6 +203,10 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 12, color, MenuStyle.Paper);
         }
 
+        foreach (var ring in FireRings(operation))
+            canvas.DrawArc(OnMap(view, ring.Middle), ring.Radius * scale, 0, Mathf.Tau, 64, ring.IsAlarm ? MapTroops.Enemy : MenuStyle.Ink, 1.8f, true);
+        if (operation.Artillery.Mission is { } call)
+            Write(canvas, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MapTroops.Enemy : MenuStyle.Ink, MenuStyle.Paper);
         foreach (var (tail, tip) in Threats(operation))
         {
             Vector2 from = OnMap(view, tail), to = OnMap(view, tip), way = (to - from).Normalized(), along = way * 14, across = along.Orthogonal() * 0.6f;

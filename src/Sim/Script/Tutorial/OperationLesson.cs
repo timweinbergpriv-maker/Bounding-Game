@@ -79,6 +79,13 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
+            new Step("op_artillery", "Weit hinter der Front steht Artillerie, die du mit {key:artillery} rufst. Wähl Sprenggranaten oder Rauch und klick auf das Ziel. "
+                + "Es dauert, bis die ersten Granaten einschlagen, und sie treffen nur genau, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. "
+                + "Halte deine eigenen Leute weit weg. Hörst du selbst Granaten kommen, bring deine Trupps in ein Haus oder in einen Graben.")
+            {
+                PointsAt = ScreenPart.Operation,
+            },
+
             new Step("op_replace", "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. "
                 + "Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. "
                 + "Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht.")

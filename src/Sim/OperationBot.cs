@@ -7,7 +7,7 @@ namespace Bounding.Sim;
 /// from the nearest outwards, clears its roads and goes for the enemy base once it has squads to
 /// spare. Like a player it knows nothing but its snapshot and only sends commands.
 /// </summary>
-public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLevel.Normal) : IBot
+public sealed partial class OperationBot(int player, GameMap map, BotLevel level = BotLevel.Normal) : IBot
 {
     /// <summary>What it likes best in a match depends on when its armoury stands, counted in these steps.</summary>
     private const int TasteTicks = 2 * Simulation.TicksPerSecond;
@@ -117,7 +117,7 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
         var commands = new List<Command>();
-        Provide(snapshot, state, own, units, home, commands);
+        if (!CallArtillery(snapshot, state, units, commands)) Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
         _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
         return commands;
@@ -180,7 +180,7 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
             var from = own.Where(structure => structure.Kind == values.From && (structure.Built >= 1 || structure.Kind == StructureKind.Base) && Line(structure) < Rules.QueueLength)
                 .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
             if (from.Count == 0) continue;
-            if (state.Supply < values.Cost) return;
+            if (state.Supply < values.Cost + Reserve(state, fighters)) return;
             commands.Add(new RecruitCommand(from[0].Id, wanted));
             _nextSquad = snapshot.Tick + World.Ticks(Skill.SecondsBetweenSquads);
             if (wanted.Part() == SquadPart.Armour) _nextVehicle = snapshot.Tick + TicksBetweenVehicles;
