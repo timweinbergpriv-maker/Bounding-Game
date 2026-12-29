@@ -153,6 +153,8 @@ public partial class Main : Node3D
     private void Open(IGameSession session)
     {
         _session = session;
+        (session as LocalSession)?.RunInBackground();
+        (session as HostSession)?.RunInBackground();
         var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;

@@ -357,6 +357,9 @@ Hilfe braucht.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/SimulationLoop.cs`: treibt die Schritte an. Im Spiel rechnet der nächste Schritt schon im Hintergrund, während der letzte
+  angezeigt wird, damit ein langer Schritt kein Bild aufhält. Die Anzeige darf deshalb nur Momentaufnahmen und `IGameSession.Map` lesen, eine
+  Kopie der Karte (`MapMirror.cs`), nie die laufende Simulation. Tests, Tutorial und Missionen rechnen alles auf einem Faden.
 - `src/Sim/StateSchema.cs`: legt fest, was zu einem Spielstand gehört, nämlich jedes Feld der laufenden Partie. Neue Felder sind
   von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
   sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.
