@@ -492,7 +492,7 @@ internal sealed class Works(World world)
             world.Map.Mark(x, z, site.Kind == WorkKind.Mine ? MineKind.Men : MineKind.Vehicles, player, isThere: false);
     }
 
-    public WorkState[] KnownTo(int player) => [.. _sites.Where(pair => pair.Value.KnownTo.Contains(player))
+    public WorkState[] KnownTo(int player, bool all = false) => [.. _sites.Where(pair => all || pair.Value.KnownTo.Contains(player))
         .Select(pair => new WorkState(pair.Key % world.Map.Width, pair.Key / world.Map.Width, pair.Value.Kind,
             pair.Value.IsDone ? 1 : pair.Value.Seconds / SecondsFor(pair.Value.Kind), pair.Value.Player))];
 }

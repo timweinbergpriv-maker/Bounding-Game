@@ -183,6 +183,8 @@ internal sealed class Vehicles(World world)
         Carry(vehicle);
     }
 
+    public void Clear() => _all.Clear();
+
     /// <summary>Sends it to a place. It backs up when that is close behind it.</summary>
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
@@ -468,8 +470,8 @@ internal sealed class Vehicles(World world)
         return FirstInLine(from, to, ref reach, gunner.Vehicle) is not { IsWreck: false } vehicle || vehicle.Squad.Player != gunner.Squad.Player;
     }
 
-    public VehicleState[] Report(int player, HashSet<int> seen) => [.. _all
-        .Where(vehicle => vehicle.Squad.Player == player || (vehicle.IsWreck ? world.IsNearAnyOf(player, vehicle.Position) : seen.Contains(vehicle.Commander.Id)))
+    public VehicleState[] Report(int player, HashSet<int> seen, bool seesAll = false) => [.. _all
+        .Where(vehicle => vehicle.Squad.Player == player || (vehicle.IsWreck ? seesAll || world.IsNearAnyOf(player, vehicle.Position) : seen.Contains(vehicle.Commander.Id)))
         .Select(vehicle => new VehicleState(vehicle.Id, vehicle.Squad.Id, vehicle.Squad.Player, vehicle.Type, vehicle.Position,
             vehicle.Facing, vehicle.TurretFacing, vehicle.Speed, vehicle.Damage, vehicle.IsWreck,
             // Who sits in an enemy vehicle cannot be seen from outside.

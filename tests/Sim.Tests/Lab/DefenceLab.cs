@@ -23,11 +23,12 @@ public class DefenceLab(ITestOutputHelper output)
         if (Environment.GetEnvironmentVariable("BOUNDING_LAB") is null) return;
         var seeds = int.Parse(Environment.GetEnvironmentVariable("BOUNDING_SEEDS") ?? "4");
         var waves = int.Parse(Environment.GetEnvironmentVariable("BOUNDING_WAVES") ?? "8");
+        var level = Enum.Parse<BotLevel>(Environment.GetEnvironmentVariable("BOUNDING_LEVEL") ?? "Normal");
         var isIdle = Environment.GetEnvironmentVariable("BOUNDING_IDLE") is not null;
         var lines = new ConcurrentDictionary<(int, int), string>();
         Parallel.ForEach(Enumerable.Range(0, Maps.Length).SelectMany(map => Enumerable.Range(1, seeds).Select(seed => (map, seed))), game =>
         {
-            var simulation = Create(Maps[game.map], (uint)game.seed, new DefenceOptions(waves));
+            var simulation = Create(Maps[game.map], (uint)game.seed, new DefenceOptions(waves, level));
             IBot[] bots = isIdle ? [new WaveBot(1, simulation.Map)] : [new Sentry().On(simulation.Map), new WaveBot(1, simulation.Map)];
             var log = new System.Text.StringBuilder();
             int wave = 0, began = 0;
