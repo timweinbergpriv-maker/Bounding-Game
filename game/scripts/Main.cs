@@ -345,7 +345,8 @@ public partial class Main : Node3D
             ShowsReach = () => _hud.ShowsReach,
         };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
-        _input.IsClickTaken = () => missions.IsBusy;
+        var aim = new DeedAim(views, _army, _hud, _planning);
+        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive;
         _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
@@ -378,14 +379,16 @@ public partial class Main : Node3D
             _hud.BuildWanted += kind =>
             {
                 fire.Cancel();
+                aim.Cancel();
                 placement.Start(kind);
             };
             _hud.FireWanted += kind =>
             {
                 placement.Cancel();
+                aim.Cancel();
                 fire.Start(kind);
             };
-            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy;
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), .. replay is null ? [new EndScreen(session, _hud, canRestart, _recording is null ? null : WatchAgain)] : Array.Empty<Node>(), placement, fire];
         }
@@ -398,9 +401,9 @@ public partial class Main : Node3D
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
-                report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
+                report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
-            .. operation,
+            .. operation, aim,
             .. setupTool is null ? Array.Empty<Node>() : [setupTool],
             .. pointers is null ? Array.Empty<Node>() : [pointers],
         ];

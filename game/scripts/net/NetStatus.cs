@@ -11,11 +11,11 @@ public partial class NetStatus : CanvasLayer
 {
     private const float Width = 900;
 
-    private readonly TextureRect _shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.82f, 0.62f, 0], new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), radial: true);
+    private readonly HudPlate _plate = new(40, 30) { Visible = false };
     private readonly VBoxContainer _box = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _notice = MenuStyle.BattleText("", 34, MenuStyle.Light, bold: true);
     private readonly Label _details = MenuStyle.BattleText("", 19, MenuStyle.Light);
-    private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
+    private readonly Label _line = MenuStyle.Text("", 15, MenuStyle.FaintLight);
     /// <summary>The small line about the connection, for the battle display to put beside its clock.</summary>
     public HBoxContainer Beside { get; } = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
 
@@ -40,34 +40,30 @@ public partial class NetStatus : CanvasLayer
         Layer = 5;
         ProcessMode = ProcessModeEnum.Always;
 
-        // Keeps the lines readable on bright ground without putting a box around them.
-        _shade.Visible = false;
-        AddChild(_shade);
-        _shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        (_shade.OffsetLeft, _shade.OffsetRight, _shade.OffsetTop, _shade.OffsetBottom) = (-Width * 0.8f, Width * 0.8f, -300, 300);
-
+        AddChild(_plate);
+        _plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        (_plate.OffsetLeft, _plate.OffsetRight) = (-Width / 2, Width / 2);
+        _plate.GrowVertical = Control.GrowDirection.Both;
         _box.AddThemeConstantOverride("separation", 14);
-        AddChild(_box);
-        _box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
-        (_box.OffsetLeft, _box.OffsetRight) = (-Width / 2, Width / 2);
-        _box.GrowVertical = Control.GrowDirection.Both;
+        _plate.AddChild(_box);
+        _box.CustomMinimumSize = new Vector2(Width - 80, 0);
         _notice.HorizontalAlignment = HorizontalAlignment.Center;
         _box.AddChild(_notice);
         _details.HorizontalAlignment = HorizontalAlignment.Center;
         _details.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _box.AddChild(_details);
-        _offers.AddThemeConstantOverride("separation", 48);
+        _offers.AddThemeConstantOverride("separation", 12);
         _box.AddChild(_offers);
-        _copy = new ChoiceEntry("", 20, Copy, isLight: true, isAction: true) { Visible = false }
+        _copy = new ChoiceEntry("", 18, Copy, ButtonLook.Main) { Visible = false }
             .Explain("Legt den Text in die Zwischenablage. So kannst du ihn deinem Mitspieler in eine Nachricht einfügen.");
         _offers.AddChild(_copy);
-        _paste = new ChoiceEntry("", 20, () => _toPaste?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _paste = new ChoiceEntry("", 18, () => _toPaste?.Invoke()) { Visible = false }
             .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
         _offers.AddChild(_paste);
-        _alone = new ChoiceEntry("", 20, () => _toGoOn?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _alone = new ChoiceEntry("", 18, () => _toGoOn?.Invoke()) { Visible = false }
             .Explain("Die Partie läuft ohne die Mitspieler, die noch fehlen. Sie können später mit deiner Einladung dazukommen.");
         _offers.AddChild(_alone);
-        _side = new ChoiceEntry("Seite wechseln", 20, () => _toChangeSide?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _side = new ChoiceEntry("Seite wechseln", 18, () => _toChangeSide?.Invoke()) { Visible = false }
             .Explain("Du wechselst auf die andere Seite. Das geht, solange die Partie nicht begonnen hat und dort ein Platz frei ist.");
         _offers.AddChild(_side);
 
@@ -76,7 +72,7 @@ public partial class NetStatus : CanvasLayer
         _line.VerticalAlignment = VerticalAlignment.Center;
         _line.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         Beside.AddChild(_line);
-        _invite = new ChoiceEntry("Mitspieler einladen", 15, () => _toInvite?.Invoke(), isLight: true, isAction: true) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
+        _invite = new ChoiceEntry("Mitspieler einladen", 14, () => _toInvite?.Invoke()) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
             .Explain("Hält die Partie an und zeigt die Einladung für deinen Mitspieler.");
         Beside.AddChild(_invite);
     }
@@ -99,7 +95,7 @@ public partial class NetStatus : CanvasLayer
         _notice.Text = text;
         _details.Text = details;
         _details.Visible = details.Length > 0;
-        _shade.Visible = text.Length > 0;
+        _plate.Visible = text.Length > 0;
         _toCopy = copy;
         _copy.Visible = copy is not null;
         if (copy is not null) _copy.Text = copy.Text == _copied ? copy.Done : copy.Label;

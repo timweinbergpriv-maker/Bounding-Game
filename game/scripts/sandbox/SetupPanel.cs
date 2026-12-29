@@ -26,12 +26,12 @@ public partial class SetupPanel : VBoxContainer
     {
         (_setup, _tool) = (setup, tool);
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeConstantOverride("separation", 4);
+        AddThemeConstantOverride("separation", 8);
 
         _sides =
         [
-            new PanelChoice("Deine Seite", () => tool.ChooseSide(0), size: 18).Explain("Du stellst jetzt deine eigenen Trupps auf."),
-            new PanelChoice("Gegner", () => tool.ChooseSide(1), size: 18).Explain("Du stellst jetzt die Trupps des Gegners auf."),
+            new PanelChoice("Deine Seite", () => tool.ChooseSide(0), size: 17).Explain("Du stellst jetzt deine eigenen Trupps auf."),
+            new PanelChoice("Gegner", () => tool.ChooseSide(1), size: 17).Explain("Du stellst jetzt die Trupps des Gegners auf."),
         ];
         AddChild(PanelChoice.Line("", _sides));
         _stances =
@@ -62,6 +62,7 @@ public partial class SetupPanel : VBoxContainer
         _undo = new PanelChoice("Zurücknehmen", tool.Undo, Controls.UndoSetup).Explain(Controls.UndoSetup);
         AddChild(PanelChoice.Line("", _remove, _undo));
         _start = new PanelChoice("Übung beginnen", start, size: 22).Explain("Beide Seiten legen los. Du kannst zusehen oder deine Trupps selbst führen.");
+        _start.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         AddChild(PanelChoice.Line("", _start));
         _missing.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(_missing);
@@ -83,6 +84,7 @@ public partial class SetupPanel : VBoxContainer
         _clear.IsEnabled = counts.Count > 0;
         _remove.IsEnabled = _tool.Chosen is not null;
         _undo.IsEnabled = _setup.CanUndo;
+        _start.IsMarked = plan.IsReady;
         _start.IsEnabled = plan.IsReady;
         _missing.Visible = !plan.IsReady;
     }

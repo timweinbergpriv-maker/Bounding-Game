@@ -11,76 +11,52 @@ namespace Bounding.Game;
 /// <summary>Sets up an operation, a defence or the practice ground: which map, what the land is like, and a drawing of what comes out.</summary>
 /// <param name="mode">What is played, unless who hosts chooses that here as well.</param>
 /// <param name="hosts">The match is opened for a second player, against him or with him against the computer.</param>
-public partial class MatchScreen(Action close, GameMode mode = GameMode.Operation, bool hosts = false) : Control
+public partial class MatchScreen(Action close, GameMode mode = GameMode.Operation, bool hosts = false)
+    : MenuPage(hosts ? "Spiel eröffnen" : mode switch { GameMode.Defence => "Verteidigung", GameMode.Sandbox => "Übungsplatz", _ => "Operation" }, close)
 {
-    private const float RowsWidth = 660;
-    private const float RowHeight = 58;
-    private const float LowestRow = 36;
-    private const float SheetTop = 96;
+    private const float RowsWidth = 620;
+    private const float HelpWidth = 290;
+    private const float Gap = 40;
 
     private readonly RowList _rows = new();
-    private readonly HBoxContainer _actions = new();
+    private readonly HBoxContainer _draws = new();
     private readonly MapSheet _sheet = new();
+    private readonly HelpPane _help = new();
     private readonly List<Action> _refresh = [];
     private LineEdit? _number;
 
-    public override void _Ready()
+    protected override void Fill()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var haze = new ColorRect { Color = new Color(MenuStyle.Paper, GetParent() is MenuPage ? 1 : 0.96f) };
-        AddChild(haze);
-        haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading(hosts ? "Spiel eröffnen" : IsDefence ? "Verteidigung" : IsPractice ? "Übungsplatz" : "Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
-
         AddChild(_rows);
         _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
-        _rows.OffsetLeft = 83;
-        _rows.OffsetRight = 83 + RowsWidth;
-        _rows.OffsetTop = 220;
-        _rows.OffsetBottom = -120;
-        ShowChoices();
+        (_rows.OffsetLeft, _rows.OffsetRight, _rows.OffsetTop, _rows.OffsetBottom) = (Left, Left + RowsWidth, Top, -36);
 
         AddChild(_sheet);
-        _sheet.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _sheet.OffsetLeft = 83 + RowsWidth + 80;
-        _sheet.OffsetTop = SheetTop;
-        _sheet.OffsetRight = -80;
-        _sheet.OffsetBottom = -110;
+        _sheet.SetAnchorsPreset(LayoutPreset.FullRect);
+        (_sheet.OffsetLeft, _sheet.OffsetRight, _sheet.OffsetTop, _sheet.OffsetBottom) = (Left + RowsWidth + Gap, -Right - HelpWidth - Gap, Top, -Bottom);
+
+        AddChild(_help);
+        _help.SetAnchorsPreset(LayoutPreset.RightWide);
+        (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (-Right - HelpWidth, -Right, Top, -Bottom);
+        ShowChoices();
+        _help.Show(Choices[0].Setting);
 
         // Below the drawing, because they change what it shows.
-        _actions.AddThemeConstantOverride("separation", 34);
-        _actions.AddChild(new ChoiceEntry("Andere Karte", 20, () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000)), isAction: true)
+        _draws.AddThemeConstantOverride("separation", 10);
+        _draws.AddChild(new MenuEntry("Andere Karte", () => Renumber((uint)Random.Shared.NextInt64(1, 1_000_000))).Fitted()
             .Explain("Erzeugt mit denselben Einstellungen eine neue Karte."));
-        _actions.AddChild(new ChoiceEntry("Alles auslosen", 20, DrawLots, isAction: true).Explain("Wählt alles außer der Größe zufällig aus."));
-        AddChild(_actions);
-        _actions.GrowHorizontal = GrowDirection.Begin;
-        _actions.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight, margin: 60);
-        _actions.OffsetLeft -= 20;
-        _actions.OffsetRight -= 20;
+        _draws.AddChild(new MenuEntry("Alles auslosen", DrawLots).Fitted().Explain("Wählt alles außer der Größe zufällig aus."));
+        AddChild(_draws);
+        _draws.SetAnchorsPreset(LayoutPreset.BottomLeft);
+        _draws.GrowVertical = GrowDirection.Begin;
+        (_draws.OffsetLeft, _draws.OffsetTop, _draws.OffsetBottom) = (Left + RowsWidth + Gap, -36, -36);
 
-        var back = new ChoiceEntry("Zurück", 20, close).Explain(hosts ? "Zurück. Deine Auswahl bleibt gespeichert." : "Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
-        AddChild(back);
-        back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
-        back.OffsetLeft += 23;
-        back.OffsetRight += 23;
-        var start = new MenuEntry(hosts ? "Spiel eröffnen" : IsDefence ? "Verteidigung beginnen" : IsPractice ? "Trupps aufstellen" : "Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(hosts
+        AddMain(hosts ? "Eröffnen" : IsPractice ? "Aufstellen" : "Beginnen", hosts
             ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Einladung, die du ihm schickst."
             : IsDefence ? "Du beginnst mit einem Stützpunkt in einem Ort und fünf Trupps. Die erste Welle kommt nach drei Minuten. Fällt der Stützpunkt, hast du verloren."
             : IsPractice ? "Öffnet diese Karte. Dort stellst du beide Seiten auf. Was du zuletzt auf dieser Karte aufgestellt hast, steht schon da."
-            : "Du beginnst mit einem Stützpunkt, Schützen und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
-        AddChild(start);
-        start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
-        start.OffsetLeft += 220;
-        start.OffsetRight += 220;
-        start.GrabFocus();
+            : "Du beginnst mit einem Stützpunkt, Schützen und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.", Start);
         Refresh();
-    }
-
-    public override void _UnhandledInput(InputEvent input)
-    {
-        if (!input.IsActionPressed("ui_cancel")) return;
-        GetViewport().SetInputAsHandled();
-        close();
     }
 
     /// <summary>Who hosts may lead one side together with the other player, against the computer.</summary>
@@ -97,32 +73,39 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     private void ShowChoices(Setting? after = null)
     {
         var head = Choices.ToList();
-        var kept = after is null ? 0 : head.IndexOf(after) + 1;
+        var kept = after is null ? 0 : head.FindIndex(choice => choice.Setting == after) + 1;
         _rows.KeepFirst(kept);
-        foreach (var setting in head.Skip(kept)) AddChoice(setting);
+        foreach (var (group, setting) in head.Skip(kept)) AddRow(group, setting, new Stepper(setting, choice => Change(setting, choice)));
         ShowLandscape();
     }
 
     private bool IsPractice => mode == GameMode.Sandbox;
 
-    /// <summary>What there is to choose above the landscape. Some of these choices decide which others there are.</summary>
-    private Setting[] Choices =>
+    /// <summary>What there is to choose above the landscape, by group. Some of these choices decide which others there are.</summary>
+    private (string Group, Setting Setting)[] Choices =>
     [
-        .. hosts ? [GameSettings.Rival] : Array.Empty<Setting>(),
-        .. IsTogether ? [GameSettings.SharedMode] : Array.Empty<Setting>(),
-        // Against each other there is no computer to set.
-        .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts && !IsTogether && !IsPairs ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
-        .. IsPractice || IsDefence ? Array.Empty<Setting>() : GameSettings.VictoryChoices,
-        GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind,
-        .. GameSettings.MapKind.Pick(Array.Empty<Setting>(), [GameSettings.MadeMap]),
+        .. In(IsPractice ? "Partie" : hosts ? "Mitspieler und Gegner" : "Gegner",
+        [
+            .. hosts ? [GameSettings.Rival] : Array.Empty<Setting>(),
+            .. IsTogether ? [GameSettings.SharedMode] : Array.Empty<Setting>(),
+            // Against each other there is no computer to set.
+            .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts && !IsTogether && !IsPairs ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
+        ]),
+        .. In("Entscheidung", IsPractice || IsDefence ? [] : GameSettings.VictoryChoices),
+        .. In("Bedingungen", [GameSettings.TimeOfDay, GameSettings.Weather]),
+        .. In(MapGroup, [GameSettings.MapKind, .. GameSettings.MapKind.Pick(Array.Empty<Setting>(), [GameSettings.MadeMap])]),
     ];
+
+    private const string MapGroup = "Karte";
+
+    private static IEnumerable<(string Group, Setting Setting)> In(string group, IEnumerable<Setting> settings) => settings.Select(setting => (group, setting));
 
     private void ShowLandscape()
     {
         _rows.KeepFirst(Choices.Length);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
-        _actions.Visible = isGenerated;
+        _draws.Visible = isGenerated;
         if (!isGenerated) return;
         foreach (var setting in GameSettings.Landscape) AddLandscape(setting);
 
@@ -130,34 +113,26 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         {
             Text = Number(GameSettings.MapNumber),
             MaxLength = 10,
-            Alignment = HorizontalAlignment.Right,
-            CustomMinimumSize = new Vector2(150, 0),
+            Alignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new Vector2(200, 0),
             SizeFlagsVertical = SizeFlags.ShrinkCenter,
             ContextMenuEnabled = false,
         };
-        var line = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = MenuStyle.Ink, BorderWidthBottom = 1, ContentMarginBottom = 4 };
-        foreach (var state in new[] { "normal", "focus", "read_only" }) _number.AddThemeStyleboxOverride(state, line);
-        foreach (var color in new[] { "font_color", "caret_color", "font_selected_color" }) _number.AddThemeColorOverride(color, MenuStyle.Ink);
-        _number.AddThemeColorOverride("selection_color", new Color(MenuStyle.Ink, 0.18f));
-        _number.AddThemeFontOverride("font", MenuStyle.Regular);
-        _number.AddThemeFontSizeOverride("font_size", 18);
+        MenuStyle.Dress(_number, 16);
         _number.TextSubmitted += _ => _number.ReleaseFocus();
         _number.FocusExited += TakeNumber;
-        _rows.Add("Kartennummer", "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.", _number, RowHeight, LowestRow);
+        const string Name = "Kartennummer", Help = "Dieselbe Nummer ergibt mit denselben Einstellungen immer dieselbe Karte.";
+        _rows.Add(MapGroup, Name, _number, () => _help.Show(Name, Help));
     }
 
-    private void AddLandscape(Setting setting)
+    private void AddLandscape(Setting setting) => AddRow(MapGroup, setting, GameSettings.MostOf(setting) is null
+        ? new Stepper(setting, choice => ChangeLandscape(setting, choice))
+        : new DashRow(setting, choice => ChangeLandscape(setting, choice), most: () => GameSettings.MostOf(setting) ?? 0, nothing: "Keine"));
+
+    private void AddRow(string group, Setting setting, Control content)
     {
-        if (GameSettings.MostOf(setting) is null)
-        {
-            var row = new ChoiceRow(setting, 18, choice => ChangeLandscape(setting, choice));
-            _refresh.Add(row.MarkChoice);
-            _rows.Add(setting.Label, setting.Help, row, RowHeight, LowestRow);
-            return;
-        }
-        var number = new DashRow(setting, choice => ChangeLandscape(setting, choice), most: () => GameSettings.MostOf(setting) ?? 0, nothing: "Keine");
-        _refresh.Add(number.QueueRedraw);
-        _rows.Add(setting.Label, setting.Help, number, RowHeight, LowestRow);
+        _refresh.Add(content.QueueRedraw);
+        _rows.Add(group, setting.Label, content, () => _help.Show(setting));
     }
 
     private void ChangeLandscape(Setting setting, int choice)
@@ -167,9 +142,6 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         foreach (var refresh in _refresh) refresh();
         Refresh();
     }
-
-    private void AddChoice(Setting setting) =>
-        _rows.Add(setting.Label, setting.Help, new ChoiceRow(setting, 18, choice => Change(setting, choice)), RowHeight, LowestRow);
 
     private static string Number(uint number) => number.ToString(CultureInfo.InvariantCulture);
 
@@ -213,6 +185,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private void Refresh()
     {
+        _help.Refresh();
         _sheet.Show(GameSettings.MapCode, IsDefence, IsTogether || IsPairs);
     }
 

@@ -12,7 +12,7 @@ public partial class MapSheet : Control
 {
     private const float LineHeight = 40;
 
-    private readonly Label _summary = MenuStyle.Text("", 18, MenuStyle.FaintInk);
+    private readonly Label _summary = MenuStyle.Text("", 16, MenuStyle.FaintLight);
     private readonly Control _frame = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
     private (string Code, bool IsDefence, bool IsShared) _wanted = ("", false, false);
     private (string Code, bool IsDefence, bool IsShared) _making = ("", false, false);
@@ -62,7 +62,7 @@ public partial class MapSheet : Control
         _land?.QueueFree();
         _marks?.QueueFree();
         _map = map;
-        _land = new MapLand(map);
+        _land = new MapLand(map) { Ink = MenuStyle.Light };
         _marks = new Marks(map, made.Position, made.IsShared);
         _frame.AddChild(_land);
         _frame.AddChild(_marks);
@@ -83,7 +83,7 @@ public partial class MapSheet : Control
         if (_map is null) return;
         var side = Mathf.Min(Size.X, Size.Y - LineHeight);
         if (side <= 0) return;
-        _frame.Position = new Vector2(Size.X - side, 0);
+        _frame.Position = Vector2.Zero;
         _frame.Size = new Vector2(side, side);
         _summary.Position = _frame.Position + new Vector2(0, side + 12);
         _land!.Show(Transform2D.Identity.Scaled(Vector2.One * side / _map.Width));
@@ -101,16 +101,16 @@ public partial class MapSheet : Control
         public override void _Draw()
         {
             var scale = Size.X / map.Width;
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Ink, 0.6f), filled: false, width: 2);
+            DrawRect(new Rect2(Vector2.Zero, Size), MenuStyle.Line, filled: false, width: 2);
             foreach (var place in map.CapturePoints.Select(point => new Vector2(point.X, point.Y) * scale))
             {
-                DrawCircle(place, 9, MenuStyle.Paper);
-                DrawArc(place, 9, 0, Mathf.Tau, 32, MenuStyle.Ink, 2.5f, true);
-                DrawCircle(place, 3.5f, MenuStyle.Ink);
+                DrawCircle(place, 9, MenuStyle.Night);
+                DrawArc(place, 9, 0, Mathf.Tau, 32, MenuStyle.Amber, 2.5f, true);
+                DrawCircle(place, 3.5f, MenuStyle.Amber);
             }
             if (position is { } held)
             {
-                DrawArc(held * scale, 16, 0, Mathf.Tau, 40, MenuStyle.Ink, 3, true);
+                DrawArc(held * scale, 16, 0, Mathf.Tau, 40, MenuStyle.Light, 3, true);
                 Name(isShared ? Words.Of("Eure Stellung") : Words.Of("Deine Stellung"), held + new Vector2(0, -32 / scale));
                 return;
             }
@@ -124,8 +124,8 @@ public partial class MapSheet : Control
                 var width = MenuStyle.Bold.GetStringSize(text, fontSize: TextSize).X;
                 var place = start * scale;
                 place.X = Mathf.Clamp(place.X - width / 2, 10, Size.X - width - 10);
-                DrawRect(new Rect2(place + new Vector2(-7, -TextSize), new Vector2(width + 14, TextSize + 10)), new Color(MenuStyle.Paper, 0.92f));
-                DrawString(MenuStyle.Bold, place, text, fontSize: TextSize, modulate: MenuStyle.Ink);
+                DrawRect(new Rect2(place + new Vector2(-7, -TextSize), new Vector2(width + 14, TextSize + 10)), new Color(MenuStyle.Night, 0.92f));
+                DrawString(MenuStyle.Bold, place, text, fontSize: TextSize, modulate: MenuStyle.Light);
             }
         }
     }

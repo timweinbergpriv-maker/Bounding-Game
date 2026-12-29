@@ -28,24 +28,23 @@ public partial class KeyList(Action<string> say) : VBoxContainer
 
     public override void _Ready()
     {
-        AddThemeConstantOverride("separation", 0);
+        AddThemeConstantOverride("separation", 3);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foreach (var (name, shortcuts) in Controls.Groups)
         {
             AddGroup(name);
             foreach (var shortcut in shortcuts)
             {
-                var key = new ChoiceEntry("", 18, () => Wait(shortcut), isAction: true).Explain("Klicken und dann die neue Taste drücken.");
+                var key = new ChoiceEntry("", 16, () => Wait(shortcut)).Explain("Klicken und dann die neue Taste drücken.");
                 // Wide enough to hit, even with a single letter on it.
-                key.CustomMinimumSize = new Vector2(230, 0);
-                key.Alignment = HorizontalAlignment.Right;
+                key.CustomMinimumSize = new Vector2(210, 0);
                 _keys[shortcut] = key;
                 AddRow(shortcut.Label, key).Explain(shortcut.Help);
             }
         }
         AddGroup("Maus und feste Tasten");
-        foreach (var (label, gesture) in Mouse) AddRow(label, MenuStyle.Text(gesture, 18, MenuStyle.FaintInk));
-        AddRow("Menü öffnen", MenuStyle.Text("Esc", 18, MenuStyle.FaintInk));
+        foreach (var (label, gesture) in Mouse) AddRow(label, MenuStyle.Text(gesture, 17, MenuStyle.FaintLight));
+        AddRow("Menü öffnen", MenuStyle.Text("Esc", 17, MenuStyle.FaintLight));
         ShowKeys();
     }
 
@@ -81,7 +80,7 @@ public partial class KeyList(Action<string> say) : VBoxContainer
         {
             entry.Text = shortcut == _waiting ? "Neue Taste drücken …" : shortcut.KeyName;
             entry.Chosen = shortcut == _waiting;
-            if (shortcut.Key == Key.None && shortcut != _waiting) entry.AddThemeColorOverride("font_color", MenuStyle.Missing);
+            if (shortcut.Key == Key.None && shortcut != _waiting) entry.AddThemeColorOverride("font_color", MenuStyle.Alarm);
         }
     }
 
@@ -94,23 +93,24 @@ public partial class KeyList(Action<string> say) : VBoxContainer
 
     private void AddGroup(string name)
     {
-        var title = MenuStyle.Text(name, 20, MenuStyle.Ink);
-        title.LabelSettings.Font = MenuStyle.Bold;
-        title.CustomMinimumSize = new Vector2(0, GetChildCount() == 0 ? 38 : 62);
+        var title = MenuStyle.Caption(name);
+        title.CustomMinimumSize = new Vector2(0, GetChildCount() == 0 ? 28 : 46);
         title.VerticalAlignment = VerticalAlignment.Bottom;
         AddChild(title);
     }
 
-    private HBoxContainer AddRow(string label, Control content)
+    private PanelContainer AddRow(string label, Control content)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 42) };
-        var name = MenuStyle.Text(label, 18, MenuStyle.Ink);
+        var plate = new PanelContainer { CustomMinimumSize = new Vector2(0, 40) };
+        plate.AddThemeStyleboxOverride("panel", MenuStyle.Plate(MenuStyle.Row, across: 16));
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var name = MenuStyle.Text(label, 17, MenuStyle.Light);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         content.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(name);
         row.AddChild(content);
-        AddChild(row);
-        AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore });
-        return row;
+        plate.AddChild(row);
+        AddChild(plate);
+        return plate;
     }
 }
