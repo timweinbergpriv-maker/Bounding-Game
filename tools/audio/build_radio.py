@@ -52,6 +52,8 @@ MESSAGES = {
                         "vorposten_repariert"],
     "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
 }
+# The three groups in one, for the moods in which their first takes had come out far too calm.
+MESSAGES["absprachen"] = MESSAGES["bitte"] + MESSAGES["absage"] + MESSAGES["hilfe"]
 # Nobody loses his leader calmly, and nobody storms that way.
 CALM = {"mangel": ["umgehen_jetzt", "weichen_aus", "munition_knapp", "kein_rauch_mehr", "rauch_nicht_moeglich"]}
 # The rest of these is never reported from the middle of a fight.

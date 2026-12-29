@@ -31,6 +31,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly Label _speaker = MenuStyle.BattleText("", 17, MenuStyle.FaintLight, bold: true);
     private readonly Label _line = MenuStyle.BattleText("", 21, MenuStyle.Light);
     private readonly Queue<SpokenLine> _waiting = [];
+    private readonly SquadNames _names = new(session);
     private GuideMarks _marks = null!;
     private TextureRect _shade = null!;
     private int _heard;
@@ -61,8 +62,8 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _content.OffsetTop = Top;
         _goals.AddThemeConstantOverride("separation", 8);
         _actions.AddThemeConstantOverride("separation", 28);
-        _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _text.CustomMinimumSize = new Vector2(TextWidth, 0);
+        _status.AutowrapMode = _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = _text.CustomMinimumSize = new Vector2(TextWidth, 0);
         foreach (var part in new Control[] { MenuStyle.BattleText(run.Scenario.Title, 14, MenuStyle.FaintLight), _status, _text, _goals, _actions }) _content.AddChild(part);
 
         overlay.AddChild(_subtitle);
@@ -107,8 +108,15 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         while (line is not null && (Now - line.Tick) * Simulation.TickSeconds > SecondsWorthShowing);
         _subtitle.Visible = line is not null;
         if (line is null) return;
-        (_speaker.Text, _line.Text) = (line.Speaker, line.Text);
+        (_speaker.Text, _line.Text) = (WhoIs(line), line.Text);
         _untilNextLine = Math.Max(LeastSeconds, line.Text.Length * SecondsPerSign);
+    }
+
+    /// <summary>The name alone says nothing to someone who hears it for the first time, so the squad or the post stands beside it.</summary>
+    private string WhoIs(SpokenLine line)
+    {
+        if (line.SquadId is { } squad && _names.TryGetValue(squad, out var callSign)) return Words.Of($"{line.Speaker}, Trupp {callSign}");
+        return line.Role is { } role ? Words.Of($"{line.Speaker}, {role}") : line.Speaker;
     }
 
     private void Follow()

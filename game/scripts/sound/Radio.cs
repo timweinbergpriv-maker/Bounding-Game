@@ -172,20 +172,14 @@ public partial class Radio(IGameSession session) : Node
         // Whoever went down in the meantime says nothing any more.
         if (Find(session.Current, next.SoldierId) is not { IsFit: true } sender) return;
 
-        var mood = MoodOf(sender);
-        var recordings = next.Sentences.Select(sentence => RadioVoices.Of(sentence, sender.Id, mood)).OfType<AudioStream>().ToList();
         // A name with nothing behind it would only puzzle. The log shows the words all the same.
-        if (recordings.Count == 0) return;
+        if (!next.Sentences.Exists(sentence => RadioVoices.Has(sentence, sender.Id))) return;
+        List<string> spoken = [];
         // To one squad it is "Alfa von Bravo", to all only the own name.
-        if (next.To is { } to && _callSigns.TryGetValue(to, out var other) && RadioVoices.Of(RadioVoices.From, sender.Id, mood, isOptional: true) is { } from
-            && RadioVoices.Of(other, sender.Id, mood) is { } called)
-        {
-            _sentences.Enqueue(called);
-            _sentences.Enqueue(from);
-        }
-        if (_callSigns.TryGetValue(next.SquadId, out var name) && RadioVoices.Of(name, sender.Id, mood) is { } callSign)
-            _sentences.Enqueue(callSign);
-        foreach (var recording in recordings) _sentences.Enqueue(recording);
+        if (next.To is { } to && _callSigns.TryGetValue(to, out var other)) spoken.AddRange([other, RadioVoices.From]);
+        if (_callSigns.TryGetValue(next.SquadId, out var name)) spoken.Add(name);
+        spoken.AddRange(next.Sentences);
+        foreach (var recording in RadioVoices.Of(spoken, sender.Id, MoodOf(sender))) _sentences.Enqueue(recording);
 
         _sent[next.Text] = (_time, next.SquadId);
         _heard[next.SquadId] = _time;
