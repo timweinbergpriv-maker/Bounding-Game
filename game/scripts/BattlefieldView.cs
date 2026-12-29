@@ -320,7 +320,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
+            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), HasLeaves ? 34 : 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
                 new Detail(Nature.Tree(i + 1, Fineness.Sparse, HasLeaves), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline, HasLeaves), float.PositiveInfinity, false)));
         }
     }

@@ -11,6 +11,9 @@ namespace Bounding.Game;
 /// </summary>
 public partial class SoldierRig : Node3D
 {
+    /// <summary>His fifteen thousand triangles thin out sooner than usual, since there may be hundreds of him.</summary>
+    private const float BodyDetail = 0.35f;
+
     private static PackedScene? _model;
     private static ArrayMesh? _bodyWithoutPack;
 
@@ -47,6 +50,7 @@ public partial class SoldierRig : Node3D
         _skeleton = (Skeleton3D)model.FindChildren("*", nameof(Skeleton3D), owned: false)[0];
         _body = (MeshInstance3D)model.FindChildren("*", nameof(MeshInstance3D), owned: false)[0];
         _bodyWithPack = _body.Mesh;
+        _body.LodBias = BodyDetail;
         if (uniform is not null) _body.MaterialOverride = uniform;
         _skeleton.AddChild(_weapon);
         _skeleton.AddChild(_back);

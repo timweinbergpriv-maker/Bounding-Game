@@ -18,6 +18,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Nearer to the camera than this, every man is drawn anew in every picture.</summary>
     private const float CloseUp = 18;
 
+    /// <summary>With more men than this in view, those farther away move less smoothly.</summary>
+    private const int Crowd = 90;
+
+    private const float OutOfSight = 0.25f;
+
     private const float CrouchedHeight = 1.1f;
 
     private static readonly Color OwnColor = Colors.White;
@@ -140,8 +145,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 continue;
             }
             view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
-            var pause = PauseAt(camera, place);
-            view.Ground = pause == 0 ? _ground : null;
+            var distance = camera?.GlobalPosition.DistanceTo(place) ?? 0;
+            var pause = PauseAt(camera, place, distance, _shown.Count);
+            view.Ground = distance < 80 && pause < OutOfSight ? _ground : null;
             view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
@@ -390,12 +396,14 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 
     /// <summary>Seconds between two changes of the body: far away or out of the picture nobody sees them.</summary>
-    private static float PauseAt(Camera3D? camera, Vector3 place)
+    private static float PauseAt(Camera3D? camera, Vector3 place, float distance, int men)
     {
         if (camera is null) return 0;
-        var distance = camera.GlobalPosition.DistanceTo(place);
-        if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
-        return distance < 80 ? 0 : distance < 120 ? 0.03f : distance < 160 ? 0.06f : 0.1f;
+        if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return OutOfSight;
+        // In a crowd nobody can follow every single man. His place still changes in every picture, only his limbs do not.
+        var isCrowd = men > Crowd;
+        if (distance < (isCrowd ? 30 : 80)) return 0;
+        return distance < 80 ? 0.025f : distance < 120 ? isCrowd ? 0.045f : 0.03f : distance < 160 ? isCrowd ? 0.08f : 0.06f : isCrowd ? 0.14f : 0.1f;
     }
 
     private readonly System.Func<Vector3, float> _ground = place => session.Map.SurfaceAt(place.ToSim());

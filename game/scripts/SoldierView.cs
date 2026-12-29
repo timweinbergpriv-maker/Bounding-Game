@@ -195,6 +195,8 @@ public partial class SoldierView : Node3D
         (Weapon, Gear) = (weapon, gear);
         _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic || gear != GearType.None ? 0.11f : 0;
         _clock = number * 1.7f;
+        // Not all men in the same picture.
+        _waiting = Mathf.PosMod(number * 0.618f, 1) * 0.1f;
         _rig = new SoldierRig(weapon switch { WeaponType.MachineGun => WeaponModel.MachineGun, WeaponType.Marksman => WeaponModel.Marksman, _ => WeaponModel.Rifle }, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
         if (type == SquadType.Drone) _rig.Wear(DroneCase);
