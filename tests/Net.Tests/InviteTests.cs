@@ -11,6 +11,9 @@ public class InviteTests
     private static readonly IPEndPoint Home = IPEndPoint.Parse("192.168.178.20:24680");
     private static readonly IPEndPoint Global = IPEndPoint.Parse("[2a02:810d:1234::5]:24680");
 
+    /// <summary>What a game behind an ordinary router passes on: its address on the internet and at home, both on the port of the game.</summary>
+    private static readonly Invite Usual = new(IPEndPoint.Parse("84.12.34.56:24680"), Home, null);
+
     public static TheoryData<IPEndPoint?, IPEndPoint?, IPEndPoint?, bool> Invites => new()
     {
         { Public, Home, Global, false },
@@ -19,6 +22,16 @@ public class InviteTests
         { null, Home, null, false },
         { null, null, Global, true },
         { Public, null, Global, false },
+        { Usual.Public, Usual.Home, null, false },
+        { Usual.Public, Usual.Home, null, true },
+        // Home networks that do not begin with 192.168, and ports other than the one of the game, in every place.
+        { Usual.Public, IPEndPoint.Parse("10.0.1.7:24680"), null, false },
+        { Usual.Public, IPEndPoint.Parse("172.16.4.9:24680"), null, false },
+        { Usual.Public, IPEndPoint.Parse("192.168.0.255:50000"), IPEndPoint.Parse("[2a02:810d:1234::5]:50000"), false },
+        { IPEndPoint.Parse("255.255.255.255:65535"), IPEndPoint.Parse("192.168.255.255:1"), IPEndPoint.Parse("[ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]:65535"), true },
+        // An address of the other kind in a place is unusual, and still has to come through.
+        { Global, null, Usual.Public, false },
+        { null, Global, null, false },
     };
 
     [Theory]
@@ -29,7 +42,30 @@ public class InviteTests
         Assert.Equal(invite, Invite.Parse(invite.Code));
         // People copy with blanks and line breaks around, and chat programs change the case.
         Assert.Equal(invite, Invite.Parse($"  {invite.Code.ToLowerInvariant().Replace("-", " -\n")} "));
-        Assert.Matches("^[0-9A-Z]{4}(-[0-9A-Z]{1,4})+$", invite.Code);
+        Assert.Matches("^[0-9A-Z]{4}(-[0-9A-Z]{1,4})*$", invite.Code);
+    }
+
+    [Fact]
+    public void The_usual_invitation_is_short()
+    {
+        // Three groups of four: little enough to read out over the phone.
+        Assert.Matches("^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$", Usual.Code);
+        Assert.Equal(12, Signs(Usual with { IsAnswer = true }));
+        // Every address that is out of the ordinary costs something, the IPv6 address most of all.
+        Assert.Equal(6, Signs(new Invite(null, Home, null)));
+        Assert.Equal(16, Signs(new Invite(Public, Home, null)));
+        Assert.Equal(38, Signs(Usual with { Global = Global }));
+        Assert.Equal(41, Signs(new Invite(Public, Home, Global)));
+
+        static int Signs(Invite invite) => invite.Code.Count(char.IsLetterOrDigit);
+    }
+
+    [Fact]
+    public void The_same_addresses_give_the_same_code()
+    {
+        // No server hands out codes: the code is the address, and stays as long as the address does.
+        Assert.Equal(Usual.Code, new Invite(IPEndPoint.Parse("84.12.34.56:24680"), IPEndPoint.Parse("192.168.178.20:24680"), null).Code);
+        Assert.NotEqual(Usual.Code, (Usual with { Public = IPEndPoint.Parse("84.12.34.57:24680") }).Code);
     }
 
     [Fact]
@@ -50,23 +86,49 @@ public class InviteTests
     [InlineData("")]
     [InlineData("84.12.34.56")]
     [InlineData("mein-rechner")]
+    [InlineData("localhost")]
     [InlineData("spiel.example.org:24681")]
     [InlineData("[2a02:810d:1234::5]:5000")]
     [InlineData("ABCD-EFGH")]
+    [InlineData("ABC")]
+    // What the game gave out before the codes got shorter.
+    [InlineData("2F5G-0W8A-C1MC-1A01-09G6-HSR5")]
     public void What_is_no_invite_is_not_taken_for_one(string text) => Assert.Null(Invite.Parse(text));
 
     [Fact]
-    public void A_damaged_code_is_noticed()
+    public void A_code_that_names_no_address_is_none() => Assert.Null(Invite.Parse(new Invite(null, null, null).Code));
+
+    [Theory]
+    [MemberData(nameof(Invites))]
+    public void A_damaged_code_is_noticed(IPEndPoint? reached, IPEndPoint? home, IPEndPoint? global, bool isAnswer)
     {
-        var code = new Invite(Public, Home, Global).Code;
+        var code = new Invite(reached, home, global, isAnswer).Code;
         Assert.Null(Invite.Parse(code[..^1]));
         Assert.Null(Invite.Parse(code + "7"));
+        // One wrong sign never gets through, wherever it is and whatever it became.
         for (var at = 0; at < code.Length; at++)
         {
             if (code[at] == '-') continue;
-            var other = code[at] == '7' ? '8' : '7';
-            Assert.Null(Invite.Parse(code[..at] + other + code[(at + 1)..]));
+            foreach (var other in "0123456789ABCDEFGHJKMNPQRSTVWXYZ".Where(sign => sign != code[at]))
+                Assert.Null(Invite.Parse(code[..at] + other + code[(at + 1)..]));
         }
+    }
+
+    [Fact]
+    public void Two_signs_that_changed_places_are_mostly_noticed()
+    {
+        var (missed, tried) = (0, 0);
+        foreach (var invite in new[] { Usual, Usual with { IsAnswer = true }, new Invite(Public, Home, null), new Invite(Public, Home, Global) })
+        {
+            var signs = invite.Code.Replace("-", "");
+            for (var at = 0; at + 1 < signs.Length; at++)
+            {
+                if (signs[at] == signs[at + 1]) continue;
+                tried++;
+                if (Invite.Parse($"{signs[..at]}{signs[at + 1]}{signs[at]}{signs[(at + 2)..]}") is not null) missed++;
+            }
+        }
+        Assert.True(missed * 10 <= tried, $"{missed} of {tried} swaps went unnoticed.");
     }
 
     [Theory]
@@ -119,13 +181,27 @@ public class InviteTests
         Assert.True(listening.KeepsPort);
         Assert.True(client.IsReady, $"The client did not get in: {client.State}, {client.Problem}.");
         Assert.Equal(listening.PublicEndPoint, listening.Describe().Public);
+        // Seen under its own port, and under the same from everywhere: IPv4 will do, and the long IPv6 address stays out.
+        Assert.True(listening.IsPlainlyReached);
+        Assert.Null(listening.Describe().Global);
+        // An answer follows the invitation: without the host's IPv6 address there is nothing to do with one's own.
+        Assert.Equal((true, null), (listening.Describe(answerTo: Usual).IsAnswer, listening.Describe(answerTo: Usual).Global));
 
         using var other = UdpTransport.Host(port: 0);
         other.AskForAddress([server.EndPoint, liar.EndPoint]);
         Run(5, () => !other.KeepsPort, other);
         // Two servers that see two different ports: this router hands out a new one for everybody.
         Assert.False(other.KeepsPort);
+        Assert.False(other.IsPlainlyReached);
         Assert.Equal(new IPEndPoint(IPAddress.Loopback, other.Port), other.PublicEndPoint);
+
+        using var renumbered = UdpTransport.Host(port: 0);
+        Assert.False(renumbered.IsPlainlyReached);
+        renumbered.AskForAddress([liar.EndPoint]);
+        Run(5, () => renumbered.Search == AddressSearch.Known, renumbered);
+        // One port for everybody, but not the game's own: that is a router of the provider, and nothing to count on.
+        Assert.True(renumbered.KeepsPort);
+        Assert.False(renumbered.IsPlainlyReached);
     }
 
     [Fact]

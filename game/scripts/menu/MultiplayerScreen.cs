@@ -145,7 +145,7 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
         var invite = Invite.Parse(typed);
         if (typed.Length == 0) Complain("Füge zuerst die Einladung deines Mitspielers ein.");
         else if (invite is { IsAnswer: true }) Complain("Das ist eine Antwort, keine Einladung. Die Einladung bekommst du von dem, der das Spiel eröffnet hat.");
-        else if (invite is null && Addresses.Parse(typed) is null) Complain("Das ist keine Einladung. Kopiere sie am besten ganz und füge sie hier ein.");
+        else if (invite is null && Addresses.Parse(typed) is null) Complain("Das ist keine Einladung, oder sie stammt aus einer anderen Fassung des Spiels. Kopiere sie am besten ganz und füge sie hier ein.");
         else
         {
             var (host, port) = invite is null ? Addresses.Parse(typed)!.Value : ("", Protocol.DefaultPort);

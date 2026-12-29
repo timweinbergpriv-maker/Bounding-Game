@@ -16,6 +16,9 @@ internal sealed partial class Mind(World world, Soldier self)
     private const float SuppressSeconds = 20;
     private const float SecondsBetweenSearches = 1.5f;
     private const float SecondsWithoutSpade = 20;
+
+    /// <summary>With an enemy in view this close nobody works on, whoever may be covering him.</summary>
+    private const float NoSpadeMetres = 40;
     private const float FallBackDistance = 35;
     private const float SecondsBeforeBandage = 25;
 
@@ -381,19 +384,27 @@ internal sealed partial class Mind(World world, Soldier self)
     {
         var isMoving = self.OrderedPlace is not null || self.Velocity.Length() > 0.2f;
         if (isMoving || self.Squad.IsInCombat) _restingSince = world.Tick;
-        if (Condition.Pressure > Pressure.Calm || threat is { IsVisible: true } || Condition.Wound >= Wound.Severe) return;
-        // Nobody kneels over a spade while the squad is shot at.
-        if (self.Squad.IsUnderFire(SecondsWithoutSpade)) return;
+        if (Condition.Wound >= Wound.Severe) return;
 
         if (self.Squad.Tactics.WorkOf(self) is { } work)
         {
-            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > Tactics.WorkReach) return;
+            // His piece of the work the squad was ordered to do. Whether he can stay at it is for him to judge:
+            // not with his head pressed to the ground, not with an enemy a few steps away, and with an enemy in
+            // view only while others of the squad keep that one busy. Under fire he goes on only with what
+            // takes him into the ground.
+            if (Condition.Pressure >= Pressure.Pinned || Condition.Spirit == Spirit.Broken) return;
+            if (Condition.Pressure > Pressure.Calm && !(work.Kind.IsDug() && !work.Clears)) return;
+            if (threat is { IsVisible: true } && (IsAtHand(threat) || Vector2.Distance(threat.Position, self.Position) < NoSpadeMetres || !self.Squad.Tactics.IsWorkCovered)) return;
+            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > self.Squad.Tactics.ReachOf(work.Cell)) return;
             Offer(ActionKind.Dig, 1, () => self.Action is DigAction running && running.Cell == work.Cell
                 ? running
                 : new DigAction(world, work.Cell, work.Kind, work.Clears), Rules.RoleBonus);
             return;
         }
 
+        if (Condition.Pressure > Pressure.Calm || threat is { IsVisible: true }) return;
+        // Nobody kneels over a spade of his own accord while the squad is shot at.
+        if (self.Squad.IsUnderFire(SecondsWithoutSpade)) return;
         var rules = Balance.Default.Works;
         var cell = world.Map.CellOf(self.Position);
         if (self.Action is not DigAction && (self.Squad.Order is null || Freedom == Freedom.Tight

@@ -34,6 +34,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>With this many squads beyond those the sites need, the attack on the enemy base begins.</summary>
     private const int SpareForAttack = 3;
 
+    /// <summary>Once it holds all sites, even an easy one sends for so many squads more, or it would never take the enemy base and the operation would not end.</summary>
+    private const int MoreToFinish = 3;
+
     /// <summary>How far crews with equipment stay behind the foremost place.</summary>
     private const float RearMetres = 40;
 
@@ -146,7 +149,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
         var fighters = Enum.GetValues<SquadType>().Where(type => type.IsFighting() && type != SquadType.Engineer).Sum(Count);
         // In a larger operation the same level has as much larger an army.
-        var most = Skill.MostFighters * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
+        var most = (Skill.MostFighters + (state.Sites.All(site => site.Owner == player) ? MoreToFinish : 0)) * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
