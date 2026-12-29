@@ -82,6 +82,9 @@ public static class Controls
     public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
         "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
 
+    public static readonly Shortcut HandOver = new("hand_over", "Trupps übergeben",
+        "Gibt die ausgewählten Trupps an deinen Mitspieler ab, wenn ihr zusammen gegen den Computer spielt. Von da an führt er sie.", Key.O);
+
     public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
         "Wechselt auf dem Übungsplatz und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
     public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht auf dem Übungsplatz und in einer Wiederholung langsamer laufen.", Key.Comma);
@@ -135,6 +138,7 @@ public static class Controls
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
+        ("Mehrspieler", [HandOver]),
         ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
@@ -213,7 +217,7 @@ public static class Controls
     private static string CostOf(WorkKind kind)
     {
         var values = Balance.Default.Works.Engineering[kind];
-        return Words.Later($"Kostet {(Mathf.RoundToInt(values.Line / values.Spacing) + 1) * values.Cost:0} Nachschub.");
+        return Words.Later($"Kostet {ManualFacts.PiecesOf(values) * values.Cost:0} Nachschub.");
     }
 
     private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);

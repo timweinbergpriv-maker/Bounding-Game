@@ -18,6 +18,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
     private MenuEntry _save = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
+    private MenuEntry _manual = null!;
     private MenuEntry _report = null!;
 
     /// <summary>True from saving until the match goes on: then nothing is lost by leaving it.</summary>
@@ -51,6 +52,8 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             menu.Add(_save);
             menu.Add(_load);
         }
+        _manual = Entry("Nachschlagewerk", "Alles über Trupps, Waffen, Fahrzeuge, Gebäude, Befehle und Regeln, mit Zahlen.", () => Open(new ManualScreen(CloseScreen), _manual));
+        menu.Add(_manual);
         menu.Add(_settings);
         if (report is not null)
         {

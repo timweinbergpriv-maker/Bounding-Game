@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Net;
 using Bounding.Sim;
 using Godot;
 using SimVector = System.Numerics.Vector2;
@@ -17,6 +18,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
+    private static readonly Color PartnerColor = new("7fc4e8");
 
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly List<MeshInstance3D> _suspicions = [];
@@ -24,6 +26,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly Dictionary<int, Gathering> _gatherings = [];
     private readonly Material _ownRing = WorldSpace.Marker(WorldSpace.Bright(new Color(OwnColor, 0.6f)));
     private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
+    /// <summary>For the men of the other player on the own side: paler, and blue like the signs of the side.</summary>
+    private readonly Material _partnerRing = WorldSpace.Marker(WorldSpace.Bright(new Color(PartnerColor, 0.4f)));
     private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
     private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
     private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
@@ -66,21 +70,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float ProneReach = 1.25f;
     private const float LegReach = 0.95f;
 
-    public static string TypeName(SquadType type) => type switch
-    {
-        SquadType.Rifle => "Schützen",
-        SquadType.MachineGun => "MG-Trupp",
-        SquadType.Engineer => "Pioniere",
-        SquadType.Medic => "Sanitäter",
-        SquadType.AntiTank => "Panzerabwehr",
-        SquadType.Drone => "Drohnen",
-        SquadType.Jammer => "Störtrupp",
-        SquadType.Mortar => "Mörsertrupp",
-        SquadType.Marksman => "Scharfschützen",
-        SquadType.Carrier => "Transportpanzer",
-        SquadType.Tank => "Kampfpanzer",
-        _ => type.ToString(),
-    };
+    public static string TypeName(SquadType type) => OperationText.NameOf(type);
 
     public override void _Ready()
     {
@@ -160,12 +150,15 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var bearings = Bearings();
         var keepers = StretcherKeepers();
         _shown.Clear();
+        // A squad that has just been handed to the other player leaves the selection.
+        if (_selected.Any(squad => !Leads(squad))) Select([.. _selected]);
         foreach (var now in session.Current.Soldiers)
         {
             // An enemy who comes into view has no earlier place to blend from.
             var last = before.GetValueOrDefault(now.Id, now);
             var type = squads[now.SquadId].Type;
             var view = ViewOf(now, type);
+            if (now.Player == session.Player) view.RingLook = Leads(now.SquadId) ? _ownRing : _partnerRing;
             var bearing = bearings.GetValueOrDefault(now.Id);
             // On a stretcher he is as high as those hold it who carry him.
             _shown.Add(new Shown(now, last.Position, last.Facing, view, bearing.Bearing,
@@ -314,10 +307,15 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
     }
 
+    /// <summary>False for a squad of the own side that the other player leads, where two share a side.</summary>
+    public bool Leads(int squad) => (session as ISharedLead)?.Leads(squad) ?? true;
+
+    /// <summary>Squads that another player leads cannot be selected: they would not follow.</summary>
     public void Select(IEnumerable<int> squads)
     {
+        int[] led = [.. squads.Where(Leads)];
         _selected.Clear();
-        _selected.UnionWith(squads);
+        _selected.UnionWith(led);
         foreach (var soldier in session.Current.Soldiers)
             if (_soldiers.TryGetValue(soldier.Id, out var view)) view.Selected = _selected.Contains(soldier.SquadId);
     }

@@ -39,7 +39,7 @@ public sealed record ClientOptions(int DelayTicks = 0);
 /// A client's side of a network match. It has no simulation: it shows what the host reports
 /// and sends the player's commands there.
 /// </summary>
-public sealed class ClientSession : IGameSession, IRematch, IDisposable
+public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDisposable
 {
     private readonly ITransport _transport;
     private readonly ClientOptions _options;
@@ -59,6 +59,9 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
     private int _newestTick = -1;
     private int _eventsThrough = -1;
 
+    /// <summary>The squads this player leads, or null where he leads every squad of his side.</summary>
+    private HashSet<int>? _led;
+
     public ClientSession(ITransport transport, ClientOptions? options = null)
     {
         _transport = transport;
@@ -70,6 +73,7 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
 
     public event Action<Snapshot>? Ticked;
     public event Action? Restarted;
+    public event Action? LeadChanged;
 
     public ClientState State { get; private set; }
     public ClientProblem Problem { get; private set; }
@@ -87,6 +91,22 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
     public bool WantsRematch { get; private set; }
     public bool OtherWantsRematch { get; private set; }
     public bool CanRematch => State == ClientState.Joined;
+
+    public bool IsShared => _led is not null;
+
+    public bool Leads(int squad) => _led?.Contains(squad) ?? true;
+
+    public void HandOver(int[] squads)
+    {
+        if (State != ClientState.Joined || _led is null) return;
+        int[] own = [.. squads.Where(_led.Contains).Distinct().Take(HostSession.MostSquadsInMessage)];
+        if (own.Length == 0) return;
+        _writer.Clear();
+        _writer.Byte((byte)MessageType.HandOver);
+        _writer.UInt(own.Length);
+        foreach (var squad in own) _writer.UInt(squad);
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
 
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
@@ -207,6 +227,13 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
                 case MessageType.RematchWish when delivery == Delivery.Reliable:
                     OtherWantsRematch = reader.Byte() != 0;
                     break;
+                case MessageType.Lead when delivery == Delivery.Reliable:
+                    var led = new HashSet<int>();
+                    for (var count = reader.UInt(HostSession.MostSquadsInMessage); count > 0; count--) led.Add(reader.UInt(int.MaxValue));
+                    reader.End();
+                    _led = led;
+                    LeadChanged?.Invoke();
+                    break;
                 case MessageType.Text when delivery == Delivery.Reliable:
                     var number = reader.UInt(TextTable.Limit);
                     _texts.Learn(number, reader.Text(4 * TextTable.LongestText));
@@ -239,6 +266,8 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
         (_texts, _pieces) = (new TextTable(), new PieceCollector());
         _kept.Clear();
         (WantsRematch, OtherWantsRematch) = (false, false);
+        // The host says anew which squads are led from here, if he shares them out at all.
+        _led = null;
         State = ClientState.Joined;
         if (_welcome is null)
         {
@@ -262,6 +291,7 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
     {
         var welcome = _welcome!;
         _map = MatchSetup.CreateMap(welcome.Map, welcome.Conditions);
+        _map.KeepRoads();
         _wrecks = [];
         var delay = _options.DelayTicks > 0 ? _options.DelayTicks : 2 * welcome.TicksPerSnapshot + 1;
         _playback = new Playback(welcome.TicksPerSecond, welcome.TicksPerSnapshot, delay);
@@ -305,7 +335,7 @@ public sealed class ClientSession : IGameSession, IRematch, IDisposable
             _playback.Advance(0, null);
             // Whoever listened did so to the old match. The view is made anew and listens again.
             var restarted = Restarted;
-            (Ticked, Restarted) = (null, null);
+            (Ticked, Restarted, LeadChanged) = (null, null, null);
             restarted?.Invoke();
         }
         else

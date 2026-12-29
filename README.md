@@ -79,6 +79,10 @@ dem Marsch, im Gefecht oder bei der Arbeit gehen nicht in Deckung. Unter jedes S
 Wer in einen Graben oder zwischen Deckungslöcher geschickt wird, verteilt sich darin, mit zwei Schritten Abstand, wo der Platz reicht.
 Gräben, die sich berühren, bilden ein Grabensystem: Die Leute verteilen sich auch in die Abzweige.
 
+Gräben sind auch gedeckte Wege. Ein Trupp, der in der letzten halben Minute beschossen wurde, einen Gegner gesehen hat oder in dessen
+Nähe Granaten eingeschlagen sind, läuft durch einen Graben statt über das offene Feld daneben, solange der Weg dadurch höchstens etwa
+um die Hälfte länger wird. Ohne Gefahr gehen die Leute geradeaus.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -107,6 +111,15 @@ mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht ü
   `tools/audio/build_tutorial.py` schneidet die Aufnahmen und meldet Texte, die seitdem geändert wurden.
 
 Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
+
+## Nachschlagewerk
+
+„Nachschlagewerk“ im Hauptmenü und im Menü (Esc) erklärt Trupps, Fahrzeuge, Waffen, Gebäude, Stellungen, Hindernisse, Befehle, Regeln und
+Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/scripts/manual`:
+
+- Zahlen kommen nur aus `balance.json` (`ManualFacts.cs`), Tasten und Befehle aus `Controls.cs`. Nie eine Zahl fest in den Text schreiben.
+- Neue Truppen, Waffen, Gebäude und Stellungen bekommen ihre Seite von selbst, sobald sie einen Namen haben. `ManualTests` meldet, was fehlt.
+  Was sonst dazu zu sagen ist, und die Seiten über Regeln, stehen in `Manual.cs`.
 
 ## Steuerung
 
@@ -426,14 +439,21 @@ Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen
 Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Computer (gemeinsam)“ und darunter die
 Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
 
-- Ihr führt zusammen eine Seite. Beide sehen dasselbe und können jedem Trupp Befehle geben, bauen, Trupps
-  anfordern und in der Verteidigung die nächste Welle rufen. Es gilt der Befehl, der zuletzt kam. Sprecht
-  also ab, wer sich um was kümmert.
+- Ihr führt zusammen eine Seite und seht dasselbe. Die Trupps sind zwischen euch aufgeteilt: Jeder führt
+  seine eigenen, und nur ihnen kann er Befehle geben. Die Trupps deines Mitspielers stehen in der Truppliste
+  blasser, und ihre Soldaten haben im Gelände einen hellblauen Ring statt eines weißen.
+- Beim Start teilt das Spiel die Trupps so auf, dass beide etwa gleich viele Soldaten führen. Unter der Uhr
+  steht, welche du führst.
+- „Übergeben“ (Taste O) gibt die ausgewählten Trupps an deinen Mitspieler ab. So könnt ihr die Aufteilung
+  jederzeit ändern, etwa wenn einer angreift und der andere die Stellung hält.
+- Bauen, Trupps anfordern, Artillerie rufen und in der Verteidigung die nächste Welle rufen können beide.
+  Nachschub und Mannstärke gehören euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.
+- Spielt der Host allein, führt er alle Trupps. Kommt der Mitspieler zurück, bekommt er seine Trupps wieder.
 - Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
   Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
 - Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
   Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
-  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht links neben der Uhr „Mitspieler
+  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht oben neben der Uhr „Mitspieler
   einladen“. Das hält die Partie an und zeigt die Einladung wieder.
 - Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 

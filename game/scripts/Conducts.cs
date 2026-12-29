@@ -13,7 +13,7 @@ public static class Conducts
     private static readonly FireRule[] FireRules = [FireRule.Free, FireRule.OnSight, FireRule.ReturnFire, FireRule.Hold];
     private static readonly Formation[] FormationList = [Formation.Wedge, Formation.Line, Formation.Column];
 
-    private static readonly Setting FormationSetting = new("formation", "Formation", ["Keil", "Linie", "Reihe"], 0, "Wie sich der Trupp am Ziel aufstellt. Gilt ab dem nächsten Befehl.",
+    public static readonly Setting FormationSetting = new("formation", "Formation", ["Keil", "Linie", "Reihe"], 0, "Wie sich der Trupp am Ziel aufstellt. Gilt ab dem nächsten Befehl.",
     [
         "Vorn einer, die anderen seitlich dahinter. Gut nach allen Seiten.",
         "Alle nebeneinander. Nach vorn kann jeder schießen.",

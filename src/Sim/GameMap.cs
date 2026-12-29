@@ -188,6 +188,9 @@ public sealed class GameMap
     /// <summary>Which players know of a mine in the cell: a bit for each, those against vehicles four further up.</summary>
     [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
     private int _traps;
+
+    /// <summary>The cells that were road when the match began, or null before that.</summary>
+    [IfMissing] private int[]? _roads;
     [NotSaved] private int[]? _regions;
     [NotSaved] private int[]? _sides;
 
@@ -228,7 +231,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _traps = _traps };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _traps = _traps, _roads = _roads };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -326,6 +329,17 @@ public sealed class GameMap
         _dug[Index(x, z)] = depth;
         Changed?.Invoke(x, z);
     }
+
+    /// <summary>
+    /// From now on <see cref="Roads"/> stays as it is, whatever is put on a road. To be called as the match begins: who loads
+    /// it or joins later has to find the same roads as the others, also where an obstacle stands on one.
+    /// </summary>
+    public void KeepRoads() => _roads ??= FindRoads();
+
+    /// <summary>The cells of all roads.</summary>
+    internal IReadOnlyList<int> Roads => _roads ?? FindRoads();
+
+    private int[] FindRoads() => [.. Enumerable.Range(0, _terrain.Length).Where(cell => _terrain[cell] == Terrain.Road)];
 
     /// <summary>True where a spade gets into the ground.</summary>
     public bool CanDig(int x, int z) => Contains(x, z) && this[x, z] is Terrain.Grass or Terrain.Field;

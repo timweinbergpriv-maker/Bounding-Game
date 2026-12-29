@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 33;
+    public const int Version = 34;
 
     public const int DefaultPort = 24680;
 }
@@ -20,6 +20,9 @@ internal enum MessageType : byte
 
     /// <summary>One byte: 1 if this player wants another match, 0 if he takes that back.</summary>
     Rematch = 4,
+
+    /// <summary>Squads this player gives to the other one who leads the same side: their number, then each id.</summary>
+    HandOver = 5,
 
     // Host to client
     Welcome = 16,
@@ -36,6 +39,12 @@ internal enum MessageType : byte
     /// one of the new match, which begins counting its ticks from zero again.
     /// </summary>
     SnapshotOdd = 22,
+
+    /// <summary>
+    /// The squads this player leads, of a side that two people lead together: their number, then each id.
+    /// Sent whenever that changes. Without it a player leads every squad of his side.
+    /// </summary>
+    Lead = 23,
 }
 
 public enum Refusal : byte

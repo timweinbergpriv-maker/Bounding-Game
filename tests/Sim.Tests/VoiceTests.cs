@@ -12,15 +12,7 @@ namespace Bounding.Sim.Tests;
 public partial class VoiceTests
 {
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
-    private static readonly string[] Missing =
-    [
-        "Sind auf Minen gestoßen.", "Minen entdeckt.", "Hier gibt es nichts zu räumen.", "Nachschub reicht nicht zum Bauen.",
-        "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
-        "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
-        "Unterstand bauen!", "In den Unterstand!", "Raus, an die Plätze!", "Gegner kommt! Raus, an die Plätze!",
-        "Vorposten steht.", "Vorposten ist repariert.",
-        "Einschlag gesehen.", "Wir korrigieren.", "Einschlag liegt gut.", "Wirkungsfeuer.", "Artillerie!",
-    ];
+    private static readonly string[] Missing = [];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()

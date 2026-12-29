@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Bounding.Sim;
+
+namespace Bounding.Game;
+
+/// <summary>A map symbol with what it stands for.</summary>
+public sealed record ManualSign(TacticalSign Sign, string Name, string Help);
+
+/// <summary>One page of the manual.</summary>
+/// <param name="Topic">What the page is about, a kind of the simulation or a name. Other pages point to it with this.</param>
+/// <param name="Text">Its paragraphs.</param>
+public sealed record ManualPage(object Topic, string Title, params string[] Text)
+{
+    /// <summary>The map symbol beside the title.</summary>
+    public TacticalSign? Sign { get; init; }
+
+    /// <summary>The key that does it, always the present one.</summary>
+    public Shortcut? Key { get; init; }
+
+    public IEnumerable<ManualFact> Facts { get; init; } = [];
+
+    /// <summary>A second table under a caption of its own.</summary>
+    public (string Caption, IEnumerable<ManualFact> Facts)? More { get; init; }
+
+    public IReadOnlyList<ManualSign> Signs { get; init; } = [];
+
+    /// <summary>The topics of pages that belong to it.</summary>
+    public object[] Links { get; init; } = [];
+}
+
+public sealed record ManualChapter(string Name, string Help, IReadOnlyList<ManualPage> Pages);
+
+/// <summary>
+/// What stands in the manual. New kinds of squads, weapons, buildings and works get their page by themselves,
+/// the figures come from <see cref="ManualFacts"/>, keys and commands from <see cref="Controls"/>. Only what
+/// is worth saying beyond that is written here.
+/// </summary>
+public static class Manual
+{
+    /// <summary>Topics that are no kind of the simulation.</summary>
+    private enum Topic
+    {
+        Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
+        Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
+    }
+
+    /// <summary>Put together anew each time, because keys and language may have changed.</summary>
+    public static IReadOnlyList<ManualChapter> Write() =>
+    [
+        new("Truppen", "Alle Trupps zu Fuß.", [.. Enum.GetValues<SquadType>().Where(type => Balance.Default.Squads[type].Vehicle is null).Select(Page)]),
+        new("Fahrzeuge", "Panzer und Lastwagen.",
+        [
+            .. Enum.GetValues<SquadType>().Where(type => Balance.Default.Squads[type].Vehicle is not null).Select(Page),
+            new(Topic.Lorry, "Lastwagen", "Lastwagen bringen deinen Nachschub vom Kartenrand und von deinen Orten zum Hauptstützpunkt. Sie fahren von selbst, Befehle kannst du ihnen nicht geben.",
+                "Vor einer gesperrten Straße warten sie. Steht der Gegner allein am Lastwagen, erbeutet er die Ladung. Umgekehrt kannst du auch die Lastwagen des Gegners abfangen.") { Links = [Topic.Supply, StructureKind.Outpost] },
+        ]),
+        new("Waffen", "Gewehre, schwere Waffen, Granaten, Drohnen und Artillerie.",
+        [
+            .. Enum.GetValues<WeaponType>().Select(Page),
+            new(Topic.HandGrenade, "Handgranate", "Jeder Soldat hat welche. Von selbst wirft er sie auf Gegner in der Nähe und vor dem Säubern in ein Haus. Mit „Handgranate“ auf der Befehlskarte bestimmst du die Stelle.",
+                "Wer eine neben sich landen sieht, springt weg oder wirft sich hin. In Räumen wirkt sie stärker.") { Facts = ManualFacts.OfHandGrenade(), Links = [Deed.Grenade, Topic.Houses] },
+            new(Topic.SmokeGrenade, "Rauchgranate", "Rauch nimmt beiden Seiten die Sicht. Trupps werfen ihn von selbst, wenn sie sich zurückziehen oder Verwundete holen, und auf Befehl dorthin, wo du ihn brauchst.",
+                "Wer durch Rauch läuft, wird erst auf wenige Schritte gesehen.") { Facts = ManualFacts.OfSmokeGrenade(), Links = [Deed.Smoke, FireKind.Smoke] },
+            .. Enum.GetValues<GearType>().Where(type => type != GearType.None).Select(Page),
+            .. Enum.GetValues<DroneKind>().Select(Page),
+            new(Topic.Jammer, "Störsender", "Der Störsender nimmt allen Drohnen im Umkreis den Funk, dann fallen sie herunter. Das trifft auch deine eigenen.",
+                "Der Störtrupp schaltet ihn selbst ein, sobald jemand eine Drohne meldet. Wer sendet, den kann der Gegner anpeilen.")
+                { Facts = [new("Wirkung", Words.Of($"{Balance.Default.Drones.JammerRadius:0} m im Umkreis"))], Links = [SquadType.Jammer, DroneKind.Strike] },
+            .. Enum.GetValues<FireKind>().Select(Page),
+        ]),
+        new("Gebäude", "Was Pioniere am Stützpunkt und an der Straße bauen.", [.. Enum.GetValues<StructureKind>().Select(Page)]),
+        new("Stellungen", "Gräben, Unterstände und andere Deckung.", [.. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page)]),
+        new("Hindernisse", "Was den Gegner aufhält.",
+        [
+            .. Enum.GetValues<WorkKind>().Where(kind => kind.IsObstacle()).Select(Page),
+            Command(Deed.Clear, Controls.ClearObstacles, SquadType.Engineer),
+        ]),
+        new("Befehle", "Was du deinen Trupps sagen kannst.", [.. Commands()]),
+        new("Gefecht", "Wie deine Leute sehen, schießen, Deckung suchen und durchhalten.", [.. Battle()]),
+        new("Operation", "Nachschub, Orte, Mannstärke und Sieg.", [.. Operation()]),
+        new("Zeichen", "Was die Zeichen im Gelände und auf der Lagekarte bedeuten.", [.. Signs()]),
+    ];
+
+    private static ManualPage Page(SquadType type)
+    {
+        string[] more = type switch
+        {
+            SquadType.Rifle => ["Der Trupp geht in zwei Gruppen vor: Eine läuft, die andere gibt Feuerschutz. Er kann Häuser säubern, Orte einnehmen und sich eingraben.",
+                "Fällt der Truppführer, übernimmt nach kurzer Zeit der Nächste."],
+            SquadType.MachineGun => ["Such ihm einen Platz mit freier Sicht. Im Laufen trifft er schlecht, und er stürmt nicht.", "Fällt der Schütze, nimmt ein anderer das Maschinengewehr."],
+            SquadType.Engineer => ["Sie graben und bauen doppelt so schnell wie andere. Nur sie bauen MG-Stellungen, Unterstände, Drohnennetze und Hindernisse, und nur sie räumen Minen."],
+            SquadType.Medic => ["Schwer Verwundete behandeln sie an Ort und Stelle, Bewusstlose bringen sie auf einer Trage ins Sanitätszelt. Lass sie nah hinter den anderen Trupps bleiben."],
+            SquadType.AntiTank => ["Von selbst schießt der Trupp nur, wenn es sich lohnt, und nie in die Nähe eigener Leute. Panzer trifft er am besten von der Seite oder von hinten."],
+            SquadType.Drone => ["Der Trupp klärt von selbst auf und schickt Angriffsdrohnen auf Gegner, die er sicher erkannt hat. Lass ihn weit hinten und unter Deckung."],
+            SquadType.Jammer => ["Den Sender schaltet er selbst ein, sobald eine Drohne gemeldet wird. Stell ihn dorthin, wo viele deiner Leute im Freien stehen."],
+            SquadType.Mortar => ["Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Gegen Leute in Häusern hilft er wenig, und unter einem Dach lässt er sich nicht aufbauen."],
+            SquadType.Marksman => ["Was sie sehen, melden sie über Funk allen anderen. Sie schießen selten, aber genau."],
+            SquadType.Carrier => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Aus dem Panzer heraus lässt sich kein Ort einnehmen.",
+                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus."],
+            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten."],
+            _ => [],
+        };
+        var values = Balance.Default.Squads[type];
+        object[] links = values.Vehicle is not null ? [WeaponType.MachineGun] : [values.Weapon];
+        if (values.Gear != GearType.None) links = [values.Gear, .. links];
+        if (values.Vehicle is { } armed && Balance.Default.Vehicles[armed].Cannon is not null) links = [GearType.Cannon, .. links];
+        links = type switch
+        {
+            SquadType.Rifle => [.. links, Topic.HandGrenade, Topic.SmokeGrenade],
+            SquadType.Engineer => [.. links, WorkKind.GunNest, WorkKind.Wire, WorkKind.TankMine],
+            SquadType.Medic => [Topic.Wounded, .. links],
+            SquadType.Drone => [DroneKind.Scout, DroneKind.Strike, .. links],
+            SquadType.Jammer => [Topic.Jammer, .. links],
+            SquadType.Carrier => [Deed.Dismount, .. links],
+            _ => links,
+        };
+        if (Balance.Default.Operation.Squads.TryGetValue(type, out var recruit)) links = [.. links, recruit.From];
+        return new(type, OperationText.NameOf(type), [OperationText.HelpOf(type), .. more])
+        {
+            Sign = TacticalSign.OfSquad(type),
+            Facts = ManualFacts.Of(type),
+            More = values.Vehicle is { } vehicle ? ("Schaden durch einen Treffer im Schnitt", ManualFacts.ArmourOf(vehicle)) : null,
+            Links = links,
+        };
+    }
+
+    private static ManualPage Page(WeaponType type) => new(type, ManualFacts.NameOf(type), type switch
+    {
+        WeaponType.MachineGun => ["Schießt in Feuerstößen. Es trifft nicht jedes Mal, zwingt aber alle im Umkreis in Deckung.", "Gegen gepanzerte Fahrzeuge richtet es nichts aus."],
+        WeaponType.Marksman => ["Für einzelne gezielte Schüsse auf große Entfernung. Dafür dauert es lange bis zum nächsten."],
+        _ => ["Die Waffe der meisten Soldaten. Gegen gepanzerte Fahrzeuge richtet sie nichts aus."],
+    })
+    {
+        Facts = ManualFacts.Of(type),
+        Links = [.. Enum.GetValues<SquadType>().Where(squad => type != WeaponType.Rifle && Balance.Default.Squads[squad].Weapon == type).Cast<object>(), Topic.Suppression, Topic.Cover],
+    };
+
+    private static ManualPage Page(GearType type) => new(type, ManualFacts.NameOf(type), type switch
+    {
+        GearType.Launcher => ["Für Panzer, Häuser und Stellungen. Eine Rakete geht durch die Außenwand und im Raum dahinter hoch. Der Schütze muss das Ziel sehen.", "Fällt er, nimmt ein anderer das Rohr."],
+        GearType.Mortar => ["Schießt in hohem Bogen über alles hinweg und braucht jemanden, der das Ziel sieht oder gemeldet hat. Wer das Pfeifen hört, wirft sich hin."],
+        _ => ["Die Kanone des Kampfpanzers. Von selbst schießt sie auf Panzer, Maschinengewehre, Gegner in Häusern und Gruppen, auf Befehl auch auf eine Stelle im Gelände."],
+    })
+    {
+        Facts = ManualFacts.Of(type),
+        Links = [type switch { GearType.Launcher => SquadType.AntiTank, GearType.Mortar => SquadType.Mortar, _ => SquadType.Tank }, Deed.Bombard, Topic.Refill],
+    };
+
+    private static ManualPage Page(DroneKind kind) => new(kind, ManualFacts.NameOf(kind), kind switch
+    {
+        DroneKind.Scout => ["Schwebt über einer Stelle und zeigt allen deinen Trupps, wer dort ist. Unter Bäumen und Dächern sieht sie niemanden. Ist der Akku leer, kommt sie zurück."],
+        _ => ["Trägt eine Sprengladung und stürzt sich auf ihr Ziel. Viele gehen daneben oder zünden nicht.", "Dagegen helfen Störsender, Drohnennetze, Bäume und Dächer. Soldaten hören sie kommen, laufen in Deckung und schießen darauf."],
+    })
+    {
+        Facts = ManualFacts.Of(kind),
+        Links = [SquadType.Drone, Topic.Jammer, WorkKind.DroneNet, kind == DroneKind.Scout ? Deed.Scout : Deed.DroneStrike],
+    };
+
+    private static ManualPage Page(FireKind kind) => new(kind, kind == FireKind.Smoke ? "Artillerie: Rauch" : "Artillerie: Sprenggranaten",
+        "Die Geschütze stehen außerhalb der Karte. Du rufst sie in einer Operation und in der Verteidigung und bezahlst mit Nachschub.", OperationText.HelpOf(kind))
+    {
+        Key = Controls.Artillery, Facts = ManualFacts.Of(kind), Links = [WorkKind.Dugout, Topic.Supply],
+    };
+
+    private static ManualPage Page(StructureKind kind) => new(kind, OperationText.NameOf(kind),
+    [
+        OperationText.HelpOf(kind),
+        kind == StructureKind.Base
+            ? "Treffer verbrennen Vorräte, aber ganz zerstören lässt er sich nicht."
+            : "Pioniere bauen, solange sie dort stehen und nicht beschossen werden. Explosionen beschädigen das Gebäude. Dann müssen Pioniere es reparieren, bevor es wieder etwas nützt.",
+    ])
+    {
+        Key = kind == StructureKind.Base ? null : Controls.Build,
+        Facts = ManualFacts.Of(kind),
+        Links = [.. Balance.Default.Operation.Squads.Where(squad => squad.Value.From == kind).Select(squad => (object)squad.Key), .. kind switch
+        {
+            StructureKind.AidStation => [Topic.Wounded],
+            StructureKind.Outpost => [Topic.Refill, StructureKind.AidStation],
+            StructureKind.Base => [Topic.Supply, Topic.Victory],
+            _ => Array.Empty<object>(),
+        }],
+    };
+
+    private static ManualPage Page(WorkKind kind)
+    {
+        var shortcut = OrderCard.ShortcutOf(kind);
+        return new(kind, shortcut.Label, shortcut.Help)
+        {
+            Key = shortcut,
+            Facts = ManualFacts.Of(kind),
+            Links = kind switch
+            {
+                WorkKind.Foxhole => [WorkKind.Trench, Topic.Cover],
+                WorkKind.Trench => [WorkKind.Dugout, Topic.Cover],
+                WorkKind.Sandbags => [Topic.Cover],
+                WorkKind.GunNest => [SquadType.MachineGun, SquadType.Engineer],
+                WorkKind.Dugout => [WorkKind.Trench, FireKind.Explosive, SquadType.Engineer],
+                WorkKind.DroneNet => [DroneKind.Strike, SquadType.Engineer],
+                WorkKind.TankMine or WorkKind.TankTrap => [SquadType.Tank, SquadType.Carrier, SquadType.Engineer, Deed.Clear],
+                _ => [SquadType.Engineer, Deed.Clear],
+            },
+        };
+    }
+
+    private static ManualPage Command(Deed deed, Shortcut shortcut, params object[] links) => new(deed, shortcut.Label, shortcut.Help) { Key = shortcut, Links = links };
+
+    private static ManualPage Choice(Setting setting) => new(setting.Key, setting.Label, setting.Help,
+        "Du stellst es auf der Befehlskarte ein. Der Trupp behält es für alle weiteren Befehle.")
+    {
+        Facts = setting.Options.Select((option, i) => new ManualFact(option, setting.HelpFor(i))),
+        Links = [Topic.Card],
+    };
+
+    private static IEnumerable<ManualPage> Commands()
+    {
+        yield return new(Topic.RightClick, "Rechtsklick",
+            "Ein Rechtsklick schickt die ausgewählten Trupps los. Was sie dort tun, hängt davon ab, worauf du klickst. Es steht schon vorher neben der Maus.",
+            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
+        {
+            Facts =
+            [
+                new("Freies Gelände", "Hingehen, so wie es für den Trupp eingestellt ist"),
+                .. from kind in Enum.GetValues<TargetKind>()
+                   let place = kind switch
+                   {
+                       TargetKind.Enemy => "Gegner",
+                       TargetKind.Wounded => "Verwundeter",
+                       TargetKind.Construction => "Baustelle",
+                       TargetKind.Base => "Gegnerischer Stützpunkt",
+                       TargetKind.Site => "Flagge",
+                       TargetKind.House => "Haus",
+                       TargetKind.Works => "Graben oder Sandsäcke",
+                       TargetKind.Mission => "Raute eines Auftrags",
+                       TargetKind.Vehicle => "Eigener Transportpanzer",
+                       TargetKind.Obstacle => "Hindernis des Gegners",
+                       _ => "Mauer",
+                   }
+                   select new ManualFact(place, TargetHint.NameOf(new OrderTarget(kind, default), 0)),
+            ],
+            Links = [Topic.Card],
+        };
+        yield return new(Topic.Card, Controls.OpenCard.Label, Controls.OpenCard.Help,
+            "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. So gibst du einen direkten Befehl oder stellst ein, wie der Trupp dorthin geht.")
+        {
+            Key = Controls.OpenCard, Links = [Deed.Suppress, Deed.Storm, Deed.BreakAway],
+        };
+        foreach (var setting in new[] { GameSettings.OrderApproach, GameSettings.OrderFreedom, GameSettings.OrderFireRule, Conducts.FormationSetting }) yield return Choice(setting);
+        yield return Command(Deed.Suppress, Controls.Suppress, SquadType.MachineGun, Topic.Suppression);
+        yield return Command(Deed.Smoke, Controls.Smoke, Topic.SmokeGrenade);
+        yield return Command(Deed.Storm, Controls.Storm, SquadType.Rifle, Topic.Houses);
+        yield return Command(Deed.Recover, Controls.Recover, Topic.Wounded, SquadType.Medic);
+        yield return Command(Deed.BreakAway, Controls.BreakAway, Topic.Morale);
+        yield return Command(Deed.Grenade, Controls.Grenade, Topic.HandGrenade) with { Title = "Handgranate werfen" };
+        yield return Command(Deed.Bombard, Controls.Bombard, GearType.Launcher, GearType.Mortar, GearType.Cannon);
+        yield return Command(Deed.Dismount, Controls.Dismount, SquadType.Carrier);
+        yield return Command(Deed.Scout, Controls.Scout, DroneKind.Scout, SquadType.Drone);
+        yield return Command(Deed.DroneStrike, Controls.DroneStrike, DroneKind.Strike, SquadType.Drone) with { Title = "Angriffsdrohne losschicken" };
+        foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
+            yield return new(kind, shortcut.Label, shortcut.Help, "Ein direkter Befehl nimmt einen Trupp aus dem Auftrag heraus. Mit einem Rechtsklick auf die Raute des Auftrags teilst du ihn wieder zu.") { Key = shortcut };
+        foreach (var shortcut in new[] { Controls.Stop, Controls.ShowReach, Controls.ShowPlans, Controls.Pause, Controls.ToggleMap, Controls.HandOver })
+            yield return new(shortcut.Id, shortcut.Label, shortcut.Help) { Key = shortcut };
+    }
+
+    private static IEnumerable<ManualPage> Battle()
+    {
+        yield return new(Topic.Alone, "Was Trupps von selbst tun",
+            "Jeder Trupp hat einen Führer, der selbst entscheidet, wie er deinen Befehl ausführt. Was der Trupp gerade tut, steht unter seinem Rufnamen.",
+            "Wie viel er allein entscheidet, stellst du mit der Eigenständigkeit ein.")
+        {
+            Facts = from drill in Enum.GetValues<Drill>()
+                    where TacticsView.DrillName(drill) is not null
+                    select new ManualFact(TacticsView.DrillName(drill)!, TacticsView.DrillHelp(drill) ?? ""),
+            Links = [GameSettings.OrderFreedom.Key, Topic.Radio],
+        };
+        yield return new(Topic.Radio, "Funk",
+            "Deine Truppführer melden, was sie sehen und was sie brauchen. Unten links kannst du mitlesen. Ein Klick auf eine Meldung wählt den Trupp aus.",
+            "Die Trupps helfen sich auch untereinander: Einer bittet um Feuerschutz, Rauch, Munition, Verstärkung oder Sanitäter. Wer am besten steht, sagt zu.");
+        yield return new(Topic.Sight, "Sehen und hören",
+            "Du siehst nur, was deine Leute sehen. Wer steht oder rennt, fällt schneller auf als jemand, der still am Boden liegt. Schüsse verraten den Schützen.",
+            "Nach hinten sieht ein Soldat fast nichts. Schritte, Motoren und Schüsse hört er aber, dann vermutet er dort einen Gegner.")
+        {
+            Links = [Topic.Weather, Topic.EnemySigns, SquadType.Marksman, DroneKind.Scout],
+        };
+        yield return new(Topic.Weather, "Nacht und Wetter", "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest. Sie gelten für beide Seiten bis zum Ende. Oben im Bild steht, wie weit deine Leute gerade sehen.",
+            "Wärmebildgeräte sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer ist auch nachts weit zu sehen.")
+        {
+            Facts = ManualFacts.OfConditions(), Links = [Topic.Sight, SquadType.Marksman],
+        };
+        yield return new(Topic.Cover, "Deckung",
+            "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",
+            "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
+        {
+            Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
+        };
+        yield return new(Topic.Houses, "Häuser",
+            "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
+            "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.")
+        {
+            Links = [Deed.Storm, Topic.HandGrenade, GearType.Launcher],
+        };
+        yield return new(Topic.Suppression, "Unter Feuer",
+            "Kugeln und Splitter in der Nähe drücken einen Soldaten zu Boden, auch wenn sie ihn nicht treffen. Er zielt schlechter, dann bleibt er liegen, zuletzt ist er starr vor Angst.",
+            "Deckung, Kameraden in der Nähe und der Truppführer helfen. Ist es ruhig, erholt er sich in wenigen Sekunden. Darum gilt: Einer hält den Gegner nieder, der andere geht vor.")
+        {
+            Links = [Deed.Suppress, WeaponType.MachineGun, Topic.Morale],
+        };
+        yield return new(Topic.Morale, "Mut",
+            "Verluste, ein gefallener Truppführer und Beschuss von der Seite nehmen den Leuten den Mut. Ausgeschaltete Gegner und Ruhe geben ihn zurück. Tote Kameraden wirken bis zum Ende nach.",
+            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder.")
+        {
+            Links = [Deed.BreakAway, Topic.Suppression],
+        };
+        yield return new(Topic.Stamina, "Ausdauer", "Rennen macht müde. Wer erschöpft ist, wird langsamer und trifft schlechter. Im Stehen und Liegen erholt er sich. Den Balken siehst du unten bei den Figuren, wenn genau ein Trupp ausgewählt ist.")
+        {
+            Links = [GameSettings.OrderApproach.Key],
+        };
+        yield return new(Topic.Experience, "Erfahrung", "In der Kampagne sammeln deine Leute Erfahrung. Wer schon viele Einsätze hinter sich hat, bleibt unter Feuer ruhiger, sieht Gegner früher und trifft etwas besser. Neue sind nervöser.");
+        yield return new(Topic.Wounded, "Verwundete", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Mit „Bergen“ oder einem Rechtsklick auf ihn schickst du sofort Hilfe.")
+        {
+            Facts =
+            [
+                new("Leicht", "Verbindet er selbst oder ein Kamerad. Danach kämpft er normal weiter."),
+                new("Schwer", Words.Of($"Kann nicht gehen und verblutet nach {Minutes(Balance.Default.Wounds.SevereDeathSeconds)} Minuten. Kameraden stillen die Blutung, ein Sanitäter bringt ihn wieder auf die Beine.")),
+                new("Bewusstlos", Words.Of($"Verblutet schon nach {Minutes(Balance.Default.Wounds.CriticalDeathSeconds)} Minuten. Auch mit Verband kommt er nur im Sanitätszelt wieder zu sich.")),
+            ],
+            Links = [SquadType.Medic, StructureKind.AidStation, Deed.Recover, Topic.MarkSigns],
+        };
+    }
+
+    private static string Minutes(float[] seconds) => Words.Of($"{seconds[0] / 60:0} bis {seconds[1] / 60:0}");
+
+    private static IEnumerable<ManualPage> Operation()
+    {
+        var rules = Balance.Default.Operation;
+        yield return new(Topic.Supply, "Nachschub",
+            "Mit Nachschub bezahlst du Trupps, Gebäude, Hindernisse, Munition und Artillerie. Lastwagen bringen ihn, und erst am Hauptstützpunkt zählt er.",
+            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten.")
+        {
+            Facts = ManualFacts.OfSupply(), Links = [Topic.Sites, Topic.Lorry, Topic.Refill],
+        };
+        yield return new(Topic.Sites, "Orte", "Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub und erlaubt dir mehr Soldaten, solange die Straße zu deinem Stützpunkt frei ist.",
+            "In verbundenen Orten bekommen deine Trupps auch Munition, und Fahrzeuge werden repariert.")
+        {
+            Facts = ManualFacts.OfSites(), Links = [Topic.Supply, Topic.Men, Topic.Victory],
+        };
+        yield return new(Topic.Men, "Mannstärke", "So viele Soldaten darfst du höchstens haben. Wie groß die Armeen werden, wählst du vor der Partie. Mehr Orte erlauben mehr Soldaten.",
+            Words.Of($"Über {rules.MostMen} Soldaten kommt keine Seite. Geschwächte Trupps am Stützpunkt füllen Ersatzleute wieder auf, die mit den Lastwagen kommen."))
+        {
+            Facts = ManualFacts.OfForces(), Links = [Topic.Sites, Topic.Refill],
+        };
+        yield return new(Topic.Refill, "Munition und Ersatz",
+            Words.Of($"Jeder Soldat trägt nur ein paar Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem Vorposten bekommt er neue, wenn er höchstens {rules.RefillRange:0} m entfernt ist. Das geht von selbst und kostet Nachschub."),
+            "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück.")
+        {
+            Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],
+        };
+        yield return new(Topic.Victory, "Sieg und Niederlage",
+            Words.Of($"Eine Operation gewinnst du auf zwei Wegen. Entweder stehen deine Leute {rules.BaseFallSeconds:0} Sekunden lang allein am Hauptstützpunkt des Gegners, oder sein Rückhalt sinkt auf null."),
+            "Rückhalt verliert, wer weniger verbundene Orte hält als der andere. Je größer der Unterschied, desto schneller. Beide Werte stehen rechts oben.")
+        {
+            Links = [Topic.Sites, StructureKind.Base],
+        };
+        yield return new(Topic.Waves, "Verteidigung",
+            "In dieser Spielart hältst du eine Stellung, und der Computer greift in Wellen an. Jede ist stärker als die vorige. Später kommen Mörser, Drohnen und Panzer dazu.",
+            Words.Of($"Eine Welle ist abgewehrt, wenn höchstens {Balance.Default.Defence.BrokenShare * 100:0} % der Angreifer noch kämpfen können. Danach hast du {Balance.Default.Defence.LullSeconds:0} Sekunden Zeit, oder du rufst die nächste sofort."),
+            "Verloren hast du, wenn der Gegner deinen Hauptstützpunkt einnimmt.")
+        {
+            Key = Controls.CallWave, Links = [WorkKind.Trench, WorkKind.Wire, FireKind.Explosive],
+        };
+    }
+
+    private static IEnumerable<ManualPage> Signs()
+    {
+        yield return new(Topic.SquadSigns, "Eigene Trupps", "Ein blaues Rechteck ist ein eigener Trupp, das Zeichen darin seine Art. Ein Punkt darüber steht für einen großen Trupp, ein durchgestrichener Kreis für einen kleinen.",
+            "Hat der Trupp Ausfälle, zeigt ein Balken darunter, wie viele noch kämpfen können: grün, gelb, rot.")
+        {
+            Signs = [.. Enum.GetValues<SquadType>().Select(type => new ManualSign(TacticalSign.OfSquad(type), OperationText.NameOf(type), ""))],
+        };
+        yield return new(Topic.EnemySigns, "Gegner", "Rote Rauten sind Gegner. Stehen mehrere nah beieinander, haben sie ein gemeinsames Zeichen. Die Zeichen darin sind dieselben wie bei deinen Trupps.")
+        {
+            Signs =
+            [
+                new(new(false, SignFrame.Unit, SignContent.Infantry), "In Sicht", "Mindestens einer der Gegner ist gerade zu sehen."),
+                new(new(false, SignFrame.Suspected, SignContent.Infantry), "Vermutet", "Hier wurden sie zuletzt gesehen, gehört oder gemeldet."),
+                new(new(false, SignFrame.Suspected, SignContent.None), "Art unbekannt", "Jemand ist dort, aber niemand weiß, was es ist."),
+            ],
+            Links = [Topic.Sight],
+        };
+        yield return new(Topic.MarkSigns, "Einzelne Soldaten", "Über einzelnen Soldaten stehen Zeichen, wenn etwas nicht stimmt. Ein weißer Ring am Boden ist ein eigener Soldat, ein roter ein Gegner in Sicht.")
+        {
+            Facts =
+            [
+                new("!", "Liegt unter Feuer fest"),
+                new("!!", "In Panik, flieht"),
+                new("+ rot", "Schwer verwundet oder bewusstlos, blutet"),
+                new("+ gelb", "Die Blutung ist gestillt, er braucht noch einen Sanitäter oder das Sanitätszelt"),
+            ],
+            Links = [Topic.Suppression, Topic.Morale, Topic.Wounded],
+        };
+    }
+}
