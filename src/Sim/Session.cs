@@ -35,6 +35,18 @@ public interface IBot
     IEnumerable<Command> Think(Snapshot snapshot);
 }
 
+/// <summary>A match at one moment, ready to be written to a file.</summary>
+public sealed class CapturedMatch
+{
+    private readonly byte[] _state;
+
+    internal CapturedMatch(SaveInfo info, byte[] state) => (Info, _state) = (info, state);
+
+    public SaveInfo Info { get; }
+
+    public void Write(Stream file) => SavedMatch.Write(file, Info, _state);
+}
+
 /// <summary>Runs the simulation on this computer, for single player and later for the host.</summary>
 public sealed class LocalSession : IGameSession
 {
@@ -95,12 +107,18 @@ public sealed class LocalSession : IGameSession
     }
 
     /// <summary>Writes the whole match, including commands that wait for the next step.</summary>
-    public void Save(Stream file, string name, DateTime now, string view = "")
+    public void Save(Stream file, string name, DateTime now, string view = "") => Capture(name, now, view).Write(file);
+
+    /// <summary>
+    /// Holds on to the whole match as it is right now. That takes a few milliseconds. What takes longer is
+    /// <see cref="CapturedMatch.Write"/>, which can happen on another thread while the match goes on.
+    /// </summary>
+    public CapturedMatch Capture(string name, DateTime now, string view = "")
     {
         _loop.Settle();
         var own = Current.Soldiers.Where(soldier => soldier.Player == Player).ToList();
         var info = new SaveInfo(name, now, _simulation.Tick, own.Count(soldier => soldier.Wound < Wound.Critical), own.Count, view);
-        SavedMatch.Write(file, info, _simulation, Player, _bots, Script);
+        return new CapturedMatch(info, SavedMatch.State(_simulation, Player, _bots, Script));
     }
 
     public void Advance(double seconds)
