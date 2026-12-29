@@ -516,7 +516,7 @@ internal sealed class Operation
             var candidates = Enumerable.Range(0, lengths.Length).Where(point => lengths[point] >= inwards && lengths[point] < inwards + 8).ToList();
             side.BasePoint = candidates.Count > 0 ? Roads.NearestOf(candidates, middle) : side.Entry;
             anchor = Roads.Points[side.BasePoint];
-            if (FindFree(anchor, values.Width, values.Depth) is null)
+            if (FindFree(anchor, values.Width, values.Depth, side.Player) is null)
             {
                 // Steep land and woods may leave no room there. Then it lies further down the road, on its own half.
                 var others = Enumerable.Range(0, lengths.Length)
@@ -524,7 +524,7 @@ internal sealed class Operation
                     .OrderBy(point => MathF.Abs(lengths[point] - inwards)).ThenBy(point => point);
                 foreach (var point in others)
                 {
-                    if (FindFree(Roads.Points[point], values.Width, values.Depth) is null) continue;
+                    if (FindFree(Roads.Points[point], values.Width, values.Depth, side.Player) is null) continue;
                     side.BasePoint = point;
                     anchor = Roads.Points[point];
                     break;
@@ -532,15 +532,17 @@ internal sealed class Operation
             }
         }
 
+        // The two sides look around turned towards each other, so that on equal land they come to equal places.
+        var ahead = side.Player == 0 ? 0 : MathF.PI;
         var homes = new List<Home>();
         foreach (var aside in HideSteps)
         {
             for (var turn = 0; turn < (aside == 0 ? 1 : HideTurns); turn++)
             {
-                var wish = anchor + aside * Formations.Direction(MathF.Tau * turn / HideTurns);
+                var wish = anchor + aside * Formations.Direction(ahead + MathF.Tau * turn / HideTurns);
                 // Sideways or back, but not towards the other one: a small map is short enough as it is.
                 if (Vector2.Distance(wish, middle) < Vector2.Distance(anchor, middle) - HideSlack) continue;
-                if (FindFree(wish, values.Width, values.Depth) is not { } place) continue;
+                if (FindFree(wish, values.Width, values.Depth, side.Player) is not { } place) continue;
                 var centre = new Vector2(place.X + values.Width / 2f, place.Z + values.Depth / 2f);
                 var rally = Structure.Outside(centre, values.Width, values.Depth, middle, RallyDistance);
                 // A place that the search has pushed far away, or one whose squads would stand in a wall, is none.
@@ -575,7 +577,8 @@ internal sealed class Operation
 
         float[] seenWest = Exposure(west), seenEast = Exposure(east);
         var pairs = Enumerable.Range(0, west.Count).SelectMany(a => Enumerable.Range(0, east.Count).Select(b => (a, b)))
-            .OrderBy(pair => west[pair.a].Aside + east[pair.b].Aside);
+            .OrderBy(pair => west[pair.a].Aside + east[pair.b].Aside)
+            .ThenBy(pair => MathF.Abs(west[pair.a].Aside - east[pair.b].Aside)).ThenBy(pair => Math.Abs(pair.a - pair.b));
         var best = (west[0], east[0]);
         var least = float.MaxValue;
         foreach (var (a, b) in pairs)
@@ -762,18 +765,21 @@ internal sealed class Operation
     }
 
     /// <summary>The free place for a building closest to the wish, searched in growing rings.</summary>
-    private (int X, int Z)? FindFree(Vector2 wish, int width, int depth)
+    private (int X, int Z)? FindFree(Vector2 wish, int width, int depth, int player = 0)
     {
+        // Of two places equally near the side in the east takes the one that lies as the other side's would, turned around.
+        var way = player == 0 ? 1 : -1;
         int wx = (int)MathF.Round(wish.X - width / 2f), wz = (int)MathF.Round(wish.Y - depth / 2f);
         for (var ring = 0; ring <= Rules.BuildRadius; ring++)
         {
             (int X, int Z)? best = null;
             var nearest = float.MaxValue;
-            for (var z = wz - ring; z <= wz + ring; z++)
+            for (var down = -ring; down <= ring; down++)
             {
-                var step = Math.Abs(z - wz) == ring ? 1 : Math.Max(1, 2 * ring);
-                for (var x = wx - ring; x <= wx + ring; x += step)
+                var step = Math.Abs(down) == ring ? 1 : Math.Max(1, 2 * ring);
+                for (var across = -ring; across <= ring; across += step)
                 {
+                    int x = wx + way * across, z = wz + way * down;
                     var distance = Vector2.DistanceSquared(new Vector2(x + width / 2f, z + depth / 2f), wish);
                     if (distance >= nearest || !IsFree(x, z, width, depth)) continue;
                     (best, nearest) = ((x, z), distance);
