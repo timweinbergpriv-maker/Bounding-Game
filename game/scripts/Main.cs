@@ -334,7 +334,8 @@ public partial class Main : Node3D
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session, _army), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
+        var debris = new Debris(session.Map);
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, debris, new BattleSound(session, _army), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         if (_replayBar is not null) _replayBar.Planning = _planning;
@@ -398,7 +399,7 @@ public partial class Main : Node3D
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), new CrateView(session, earthworks), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts, debris), new CrateView(session, earthworks), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),

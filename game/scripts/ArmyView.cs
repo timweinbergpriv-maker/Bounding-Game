@@ -423,6 +423,20 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             Mathf.Clamp(session.Map.ObstacleHeight(Mathf.FloorToInt(middle.X), Mathf.FloorToInt(middle.Y)), 0.4f, 1.1f));
     }
 
+    /// <summary>Pushes everybody around a blast away from it.</summary>
+    private void NoticeBlast(BlastEvent blast, Snapshot snapshot)
+    {
+        var size = GrenadeEffects.SizeOf(blast.Explosive);
+        var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
+        var reach = 2 + 3 * size;
+        foreach (var man in snapshot.Soldiers)
+        {
+            var distance = SimVector.Distance(man.Position, place.ToSim());
+            if (man.IsAboard || distance > reach || !_soldiers.TryGetValue(man.Id, out var view)) continue;
+            view.Blasted(place, Mathf.Min(3, size * 1.2f * (1 - distance / reach)));
+        }
+    }
+
     /// <summary>The man nearest to where a bullet has struck somebody.</summary>
     private void NoticeHit(ShotEvent shot, Snapshot snapshot)
     {
@@ -437,6 +451,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired(new Vector3(shot.To.X, shot.To.Y, shot.To.Z));
             if (simEvent is ShotEvent { HitSomeone: true } hit) NoticeHit(hit, snapshot);
+            if (simEvent is BlastEvent blast) NoticeBlast(blast, snapshot);
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
             if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }

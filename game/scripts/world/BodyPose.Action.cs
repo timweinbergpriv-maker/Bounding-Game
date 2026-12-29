@@ -103,6 +103,13 @@ public readonly partial record struct BodyPose
         return Blend(pose, end, Mathf.SmoothStep(0.72f, 1, share));
     }
 
+    /// <summary>One moment of being thrown through the air by a blast, from 0 to 1, until he lies as he is found. The way itself is not in it.</summary>
+    public static BodyPose Thrown(bool isBackwards, float share)
+    {
+        var limp = Falling(isBackwards, Mathf.Lerp(0.3f, 0.62f, share));
+        return Blend(limp, isBackwards ? FallenOnBack : FallenOnFace, Mathf.SmoothStep(0.62f, 1, share));
+    }
+
     /// <summary>The same with the weapon and the upper body turned up or down towards the target, in degrees, positive for down.</summary>
     public BodyPose AimedAt(float pitch)
     {
