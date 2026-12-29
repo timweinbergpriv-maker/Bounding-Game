@@ -128,7 +128,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             _standing.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = Control.MouseFilterEnum.Ignore });
         }
         if (session is not { Current: var now }) return;
-        var own = now.Soldiers.Where(man => man.Player == session.Player).ToList();
+        var own = Allies.OwnMen(session);
         var seconds = Second;
         AddLine("Spielzeit", $"{seconds / 60}:{seconds % 60:00}", "");
         if (own.Count > 0) AddLine("Einsatzfähige Soldaten", Words.Of($"{own.Count(man => man.IsFit)} von {own.Count}"), "");

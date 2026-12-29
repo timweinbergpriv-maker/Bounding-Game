@@ -60,7 +60,7 @@ public partial class StandingBar : HudPlate
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _framesPerSecond.Visible = GameSettings.ShowFrameRate.Pick(true, false);
         _framesPerSecond.Text = Words.Of($"{Engine.GetFramesPerSecond():0} Bilder/s");
-        var own = now.Soldiers.Where(man => man.Player == _session.Player).ToList();
+        var own = Allies.OwnMen(_session);
         _strength.Visible = now.Operation is null;
         _strength.Text = now.Sandbox is { } sandbox
             ? Words.Of($"Deine Seite {sandbox.Fit[0]} von {sandbox.Men[0]}, Gegner {sandbox.Fit[1]} von {sandbox.Men[1]}")

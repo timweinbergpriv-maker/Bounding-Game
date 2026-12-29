@@ -114,7 +114,7 @@ public partial class Radio(IGameSession session) : Node
         foreach (var shot in snapshot.Events.OfType<ShotEvent>()) Notice(snapshot, shot);
         foreach (var report in snapshot.Events.OfType<RadioEvent>())
         {
-            if (Find(snapshot, report.SoldierId) is not { } soldier) continue;
+            if (Find(snapshot, report.SoldierId) is not { } soldier || Allies.NameOf(session, soldier.SquadId) is not null) continue;
             var sentences = report.Text.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             // Whoever has more to say does not let go of the key in between.
             if (_waiting.Find(message => message.SoldierId == soldier.Id && message.To == report.ToSquad && _time - message.Time < 1) is { } same)

@@ -48,6 +48,23 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     /// <summary>With fewer than this the campaign could not go on, so replacements come.</summary>
     public const int Least = 28;
 
+    /// <summary>How many of the three groups of the First Platoon got through Kaltenried. They decide how strong it still is.</summary>
+    [field: IfMissing(Groups)]
+    public int FirstPlatoon { get; init; } = Groups;
+
+    /// <summary>How many of its wounded were brought out from the chapel. Some of them come back later.</summary>
+    [field: IfMissing(0)]
+    public int Rescued { get; init; }
+
+    public const int Groups = 3;
+
+    /// <summary>Whether the bridge of Brückmühl was blown up. If it still stands, the enemy comes sooner and with more.</summary>
+    [field: IfMissing(false)]
+    public bool HasBlownBridge { get; init; }
+
+    /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
+    private const int PlentyOfDressings = 2;
+
     private const int AwayWhenLight = 1;
     private const int AwayWhenSevere = 2;
     private const int AwayWhenCritical = 3;
@@ -83,7 +100,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
                 Fights = member.Fights + 1,
                 Away = condition.Wound switch
                 {
-                    Wound.Light => AwayWhenLight,
+                    Wound.Light => Supplies.Dressings switch { 0 => AwayWhenLight + 1, >= PlentyOfDressings => 0, _ => AwayWhenLight },
                     Wound.Severe => AwayWhenSevere,
                     Wound.Critical => AwayWhenCritical,
                     _ => 0,

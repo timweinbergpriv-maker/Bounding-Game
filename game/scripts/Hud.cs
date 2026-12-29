@@ -257,7 +257,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
             : !session.CanCommand ? Words.Of($"Weiter mit: {Controls.Pause.KeyName}.")
             : Words.Of($"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.");
-        var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
+        var own = Allies.OwnMen(session);
         _standing.Refresh();
         ListSquads();
         _operation?.Refresh();
@@ -278,7 +278,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         foreach (var squad in session.Current.Squads)
         {
-            if (squad.Player != session.Player || _squads.ContainsKey(squad.Id)) continue;
+            if (squad.Player != session.Player || _squads.ContainsKey(squad.Id) || Allies.NameOf(session, squad.Id) is not null) continue;
             var entry = new SquadEntry(squad.Type, _names[squad.Id], add => SquadPicked?.Invoke(squad.Id, add));
             _squads[squad.Id] = entry;
             _squadList.Add(entry);

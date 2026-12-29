@@ -13,6 +13,8 @@ public sealed class Stage
 
     private readonly Dictionary<string, int> _names = [];
     private readonly Dictionary<string, int> _notes = [];
+    /// <summary>What the squads are called that fight on the player's side without being led by him.</summary>
+    [IfMissing(From = nameof(NoAllies))] private readonly Dictionary<int, string> _allies;
     private readonly List<Command> _heard = [];
     private readonly List<SpokenLine> _lines = [];
     private readonly Simulation _simulation;
@@ -22,7 +24,10 @@ public sealed class Stage
         Platoon = platoon;
         _simulation = simulation;
         Player = player;
+        _allies = NoAllies();
     }
+
+    private Dictionary<int, string> NoAllies() => [];
 
     public int Player { get; }
     public GameMap Map => _simulation.Map;
@@ -42,8 +47,11 @@ public sealed class Stage
     /// <summary>Seconds since the step began. They go on while the match is held.</summary>
     public float Seconds { get; internal set; }
 
-    /// <summary>The squads of the player.</summary>
-    public IEnumerable<Squad> Squads => _simulation.Squads.Where(squad => squad.Player == Player);
+    /// <summary>The squads the player leads.</summary>
+    public IEnumerable<Squad> Squads => _simulation.Squads.Where(squad => squad.Player == Player && !_allies.ContainsKey(squad.Id));
+
+    /// <summary>The squads on the player's side that only the script leads, with their names.</summary>
+    public IReadOnlyDictionary<int, string> Allies => _allies;
 
     public IEnumerable<Squad> Enemies => _simulation.Squads.Where(squad => squad.Player != Player);
 
@@ -122,6 +130,25 @@ public sealed class Stage
         return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible && men.Contains(contact.EnemyId)));
     }
 
+    /// <summary>
+    /// Whether an enemy who can and wants to shoot has one of these places in view. Smoke hides them, and whoever
+    /// is pinned down does not count.
+    /// </summary>
+    public bool IsUnderThreat(IReadOnlyList<Vector2> places, float rifleRange, float machineGunRange)
+    {
+        foreach (var man in Enemies.SelectMany(squad => squad.Fit))
+        {
+            if (man.Condition is { Spirit: Spirit.Broken } or { Pressure: >= Pressure.Pinned }) continue;
+            var range = man.Weapon.Type == WeaponType.MachineGun ? machineGunRange : rifleRange;
+            foreach (var place in places)
+                if (Vector2.Distance(man.Position, place) < range && _simulation.World.Visibility(man.Eyes, new Vector3(place.X, Map.HeightAt(place) + 1.2f, place.Y)) > 0.15f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether <see cref="IsFirst"/> has not been asked for this name yet.</summary>
+    public bool IsOpen(string name) => Note(name) == 0;
+
     /// <summary>True only the first time it is asked for this name.</summary>
     public bool IsFirst(string name)
     {
@@ -171,6 +198,15 @@ public sealed class Stage
         return squad;
     }
 
+    /// <summary>Puts a squad on the player's side that he sees but does not lead.</summary>
+    /// <param name="title">What the player reads for it.</param>
+    public Squad AddAllies(string name, string title, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit> men)
+    {
+        var squad = Add(name, Player, type, place, facing, men);
+        _allies.Add(squad.Id, title);
+        return squad;
+    }
+
     /// <summary>Gives an order in the name of whoever the squad belongs to.</summary>
     public void Order(string squad, Order order) => _simulation.Submit(this[squad].Player, new MoveCommand([_names[squad]], order));
 
@@ -179,6 +215,27 @@ public sealed class Stage
 
     /// <summary>Takes a man out of action, as if he had been hit.</summary>
     public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
+
+    /// <summary>Bandages a wounded man so far that he can walk again, slowly.</summary>
+    public void Treat(Soldier man) => man.Condition.Treat();
+
+    /// <summary>Gives every man of a squad so many smoke grenades.</summary>
+    public void GiveSmoke(string squad, int grenades)
+    {
+        foreach (var man in this[squad].Members) man.SmokeGrenades = grenades;
+    }
+
+    /// <summary>Blows up a bridge with charges on its piers, and whoever is on it.</summary>
+    public void Blow(Bridge bridge)
+    {
+        foreach (var man in _simulation.World.Soldiers.Where(man => man.Condition.IsAlive && GameMap.IsSpan(bridge, (int)man.Position.X, (int)man.Position.Y)
+            && man.Position.X >= bridge.X && man.Position.Y >= bridge.Z && man.Position.X < bridge.X + bridge.Width && man.Position.Y < bridge.Z + bridge.Depth).ToList())
+            Wound(man, Sim.Wound.Dead);
+        const int charges = 3;
+        var (start, along) = bridge.RunsAlongX ? (new Vector2(bridge.X, bridge.Centre.Y), new Vector2(bridge.Width, 0)) : (new Vector2(bridge.Centre.X, bridge.Z), new Vector2(0, bridge.Depth));
+        for (var i = 1; i <= charges; i++) _simulation.World.Grenades.Burst(start + along * i / (charges + 1), Explosive.Shell, Player);
+        Map.BringDown(bridge);
+    }
 
     /// <summary>Has a wounded man carried off the map.</summary>
     public void Evacuate(Soldier man) => man.Evacuate();

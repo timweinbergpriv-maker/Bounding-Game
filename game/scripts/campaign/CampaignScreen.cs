@@ -10,8 +10,7 @@ public partial class CampaignScreen(Action close) : MenuPage("Zwölf Kilometer",
     /// <summary>They follow in the story but cannot be played yet.</summary>
     private static readonly (string Title, string Summary)[] Coming =
     [
-        ("Kaltenried", "Das Dorf räumen, solange die Straße noch frei ist. Kommt später."),
-        ("Brückmühl", "Die Brücke halten, bis alle drüben sind. Kommt später."),
+        ("Höhe 214", "Mai. Der Zug gräbt sich über dem Tal ein. Kommt später."),
     ];
 
     protected override void Fill()

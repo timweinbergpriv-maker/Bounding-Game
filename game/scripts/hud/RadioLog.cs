@@ -73,7 +73,7 @@ public partial class RadioLog : HudPlate
         foreach (var message in snapshot.Events.OfType<RadioEvent>())
         {
             var sender = snapshot.Soldiers.FirstOrDefault(soldier => soldier.Id == message.SoldierId);
-            if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name)) continue;
+            if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name) || Allies.NameOf(_session, sender.SquadId) is not null) continue;
             _digest.Add(snapshot.Tick * Simulation.TickSeconds, sender.SquadId, name, message.ToSquad, message.Text, RadioWeights.Of(message.Text));
         }
         for (; Said is { } said && _said < said.Count; _said++)
