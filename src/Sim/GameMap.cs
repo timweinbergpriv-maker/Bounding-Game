@@ -218,6 +218,9 @@ public readonly record struct Bridge(int X, int Z, int Width, int Depth)
 {
     public const int DeckWidth = 5;
 
+    /// <summary>So much of either end stays on the bank when it is blown up.</summary>
+    public const int EndLength = 4;
+
     /// <summary>Of the deck above the water.</summary>
     public const float DeckHeight = 1.1f;
 
@@ -450,6 +453,29 @@ public sealed class GameMap
             Terrain.LowWall => IsOnBridge(x, z),
             _ => _houses[Index(x, z)] is not null,
         };
+    }
+
+    /// <summary>Whether a bridge has been blown up, so that only its ends are left on the banks.</summary>
+    public bool IsDown(Bridge bridge) => this[(int)bridge.Centre.X, (int)bridge.Centre.Y] == Terrain.Water;
+
+    /// <summary>Drops the part of a bridge that spans the river into the water.</summary>
+    public void BringDown(Bridge bridge)
+    {
+        for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+            for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                if (IsSpan(bridge, x, z)) Set(x, z, Terrain.Water);
+        for (var z = bridge.Z; z <= bridge.Z + bridge.Depth; z++)
+            for (var x = bridge.X; x <= bridge.X + bridge.Width; x++)
+                if (IsSpan(bridge, x, z) && IsSpan(bridge, x - 1, z)) SetVertexHeight(x, z, WaterLevel - BrokenDepth);
+    }
+
+    private const float BrokenDepth = 1;
+
+    /// <summary>Whether the cell belongs to the part of a bridge that does not rest on a bank.</summary>
+    public static bool IsSpan(Bridge bridge, int x, int z)
+    {
+        var (along, length) = bridge.RunsAlongX ? (x - bridge.X, bridge.Width) : (z - bridge.Z, bridge.Depth);
+        return along >= Bridge.EndLength && along < length - Bridge.EndLength;
     }
 
     private bool IsOnBridge(int x, int z)

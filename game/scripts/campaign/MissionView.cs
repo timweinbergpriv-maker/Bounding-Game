@@ -27,6 +27,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly Label _status = MenuStyle.BattleText("", 20, MenuStyle.Light, bold: true);
     private readonly Label _text = MenuStyle.BattleText("", 17, MenuStyle.FaintLight);
     private readonly VBoxContainer _goals = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _doubt = MenuStyle.BattleText("", 17, MenuStyle.Amber);
     private readonly HBoxContainer _actions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly VBoxContainer _subtitle = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _speaker = MenuStyle.Caption("", 14, MenuStyle.Amber);
@@ -39,6 +40,10 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private double _untilNextLine;
     private (SpokenLine Line, double Length)? _announced;
     private bool _canLeave;
+    private int _offered;
+
+    /// <summary>What the player wants to do and has been asked about once more.</summary>
+    private MissionAction? _doubted;
 
     private int Now => session.Current.Tick;
 
@@ -62,9 +67,9 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _plate.OffsetTop = Margin;
         _goals.AddThemeConstantOverride("separation", 8);
         _actions.AddThemeConstantOverride("separation", 8);
-        _status.AutowrapMode = _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _status.CustomMinimumSize = _text.CustomMinimumSize = new Vector2(TextWidth, 0);
-        foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _actions }) _content.AddChild(part);
+        _status.AutowrapMode = _text.AutowrapMode = _doubt.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _status.CustomMinimumSize = _text.CustomMinimumSize = _doubt.CustomMinimumSize = new Vector2(TextWidth, 0);
+        foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _doubt, _actions }) _content.AddChild(part);
 
         var plate = HudPlate.Under(_subtitle, 20, 10);
         // The plate goes when nobody speaks.
@@ -94,7 +99,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         run.Update(new PlayerView(), (float)delta);
         _status.Text = run.Status;
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
-        if (_canLeave != run.CanLeave) ShowActions();
+        if (_canLeave != run.CanLeave || _offered != run.Actions.Count) ShowActions();
         _marks.Show([.. run.Marks]);
         ShowLines(delta);
     }
@@ -168,12 +173,29 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private void ShowActions()
     {
         _canLeave = run.CanLeave;
+        _offered = run.Actions.Count;
+        if (_doubted is not null && !run.Actions.Contains(_doubted)) _doubted = null;
+        _doubt.Text = _doubted is { } doubted ? run.DoubtAbout(doubted) ?? "" : "";
+        _doubt.Visible = _doubt.Text.Length > 0;
         foreach (var action in _actions.GetChildren())
         {
             _actions.RemoveChild(action);
             action.QueueFree();
         }
-        if (_canLeave) AddAction("Abrücken", "Beendet den Einsatz. Wer dann noch nicht am Sägewerk ist, bleibt zurück und gilt als vermisst.", run.GoOn);
+        foreach (var action in run.Actions)
+        {
+            if (action == _doubted)
+            {
+                AddAction(Words.Of($"Trotzdem {action.Text.ToLowerInvariant()}"), action.Help, () => Do(action));
+                AddAction("Noch warten", "Es bleibt alles, wie es ist.", () => Ask(null));
+            }
+            else AddAction(action.Text, action.Help, () =>
+            {
+                if (run.DoubtAbout(action) is null) Do(action);
+                else Ask(action);
+            });
+        }
+        if (_canLeave) AddAction("Abrücken", "Beendet den Einsatz. Wer dann noch nicht am Ziel ist, bleibt zurück und gilt als vermisst.", run.GoOn);
         if (run.Outcome == Outcome.Open) return;
         if (run.Outcome == Outcome.Won && run.Ending!.Platoon is not null)
         {
@@ -186,6 +208,19 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
             GetTree().ChangeSceneToFile(Main.Scene);
         });
         AddAction("Hauptmenü", "Beendet den Einsatz.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene));
+    }
+
+    private void Do(MissionAction action)
+    {
+        _doubted = null;
+        run.Do(action);
+        ShowActions();
+    }
+
+    private void Ask(MissionAction? action)
+    {
+        _doubted = action;
+        ShowActions();
     }
 
     private void AddAction(string text, string help, Action pressed) => _actions.AddChild(

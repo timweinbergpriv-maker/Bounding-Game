@@ -147,7 +147,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             AddText(conditions);
             AddGap(28);
         }
-        var own = now.Soldiers.Where(man => man.Player == session.Player).ToList();
+        var own = Allies.OwnMen(session);
         if (own.Count == 0) return;
         _standing.AddChild(MenuStyle.Caption("Deine Leute"));
         AddGap(8);
