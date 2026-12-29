@@ -1130,9 +1130,10 @@ internal sealed class Operation
     /// first. Each of them costs supply, at an outpost out of its stock, and the side cannot have
     /// more men than it can keep. Returns how many got off.
     /// </summary>
-    private int Reinforce(Simulation simulation, Side side, Structure place, int seats, Vector2? from = null)
+    private int Reinforce(Simulation simulation, Side side, Structure? place, int seats, Vector2? from = null)
     {
-        if (!place.Serves) return 0;
+        // A side without a base, as the attackers of a defence, has nowhere to get them.
+        if (place is not { Serves: true }) return 0;
         var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
         var arrived = 0;
         while (arrived < seats && side.Men < side.MenLimit)
