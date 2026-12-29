@@ -137,6 +137,37 @@ public class OperationBotTests
     }
 
     [Fact]
+    public void A_harder_one_brings_more_men_and_an_easy_one_takes_its_time()
+    {
+        var levels = Enum.GetValues<BotLevel>();
+        var men = new int[levels.Length];
+        var first = new int[levels.Length];
+        Parallel.For(0, levels.Length, i =>
+        {
+            var simulation = Operation(Generated, 1);
+            IBot[] bots = [new OperationBot(1, simulation.Map, levels[i])];
+            Play(simulation, 10, bots);
+            first[i] = simulation.TakeReplay().Commands.Count;
+            Play(simulation, 440, bots);
+            men[i] = simulation.Soldiers.Count(man => man.Squad.Player == 1 && man.Squad.Type.IsFighting());
+        });
+        Assert.Equal(0, first[(int)BotLevel.Easy]);
+        Assert.True(first[(int)BotLevel.Normal] > 0);
+        Assert.True(men[(int)BotLevel.Easy] < men[(int)BotLevel.Normal] && men[(int)BotLevel.Normal] <= men[(int)BotLevel.Hard], string.Join(", ", men));
+    }
+
+    [Fact]
+    public void A_saved_operation_keeps_how_well_the_computer_plays()
+    {
+        var simulation = Operation("village", 1);
+        var session = new LocalSession(simulation, 0, new OperationBot(1, simulation.Map, BotLevel.Hard));
+        using var file = new MemoryStream();
+        session.Save(file, "Operation", new DateTime(2026, 12, 29, 12, 0, 0));
+        file.Position = 0;
+        Assert.Equal(BotLevel.Hard, LocalSession.Load(file).Session.Level);
+    }
+
+    [Fact]
     public void Against_nobody_it_wins_the_operation()
     {
         var simulation = Operation("village", 1);

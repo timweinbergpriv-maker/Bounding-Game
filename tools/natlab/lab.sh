@@ -103,20 +103,40 @@ world() {
   sleep 1
 }
 
-# play <where the joining game runs> <answers: yes|no>: 0 if both heard each other
+# play <where the joining game runs> <answers: yes|no> [outage: no|line|routers]: 0 if both heard each other.
+# With an outage the line between the homes is dead for 12 seconds once the two have met, and they have to
+# find each other again by themselves. "routers" also makes both routers forget who was talking to whom,
+# as after a restart.
 play() {
-  local folder
+  local folder outage=${3:-no}
   folder=$(mktemp -d -p "$WORK")
+  export NATLAB_OUTAGE=$([ "$outage" = no ] && echo 0 || echo 1)
   ip netns exec lab-a dotnet "$BIN/natlab.dll" host "$folder" 203.0.113.1 203.0.113.2 &
   local host=$!
-  NATLAB_NO_ANSWER=$([ "$2" = no ] && echo 1 || echo 0) in_ns "$1" dotnet "$BIN/natlab.dll" join "$folder" 203.0.113.1 203.0.113.2
+  NATLAB_NO_ANSWER=$([ "$2" = no ] && echo 1 || echo 0) ip netns exec "lab-$1" dotnet "$BIN/natlab.dll" join "$folder" 203.0.113.1 203.0.113.2 &
+  local join=$!
+  if [ "$outage" != no ]; then
+    for _ in $(seq 150); do [ -e "$folder/met" ] && break; sleep 0.2; done
+    sleep 1
+    echo "-- the line is dead"
+    in_ns inet ip link set br0 down
+    sleep 12
+    if [ "$outage" = routers ]; then
+      in_ns ra conntrack -F 2>/dev/null
+      in_ns rb conntrack -F 2>/dev/null
+      echo "-- both routers have forgotten everything"
+    fi
+    in_ns inet ip link set br0 up
+    echo "-- the line is back"
+  fi
+  wait "$join"
   local joined=$?
   wait "$host"
   [ $? -eq 0 ] && [ "$joined" -eq 0 ]
 }
 
 failures=0
-# check <name> <expected: through|blocked> <router a> <router b> <ipv6> <joining computer> <answers>
+# check <name> <expected: through|blocked> <router a> <router b> <ipv6> <joining computer> <answers> [outage]
 check() {
   local name=$1 expected=$2
   if [ ${#WANTED[@]} -gt 0 ] && [[ ! " ${WANTED[*]} " == *" $name "* ]]; then return; fi
@@ -124,7 +144,7 @@ check() {
   echo "== $name: router a $3, router b $4, IPv6 $5, joining from $6, answer $7"
   world "$3" "$4" "$5"
   local result=blocked
-  play "$6" "$7" && result=through
+  play "$6" "$7" "${8:-no}" && result=through
   if [ "$result" = "$expected" ]; then echo "== $name: $result, as expected"; else echo "== $name: $result, EXPECTED $expected"; failures=$((failures + 1)); fi
 }
 
@@ -147,6 +167,8 @@ check symmetric-host  blocked symmetric cone      no  b  yes
 check symmetric-join  blocked cone      symmetric no  b  yes
 check ipv6            through symmetric symmetric yes b  yes
 check ipv6-no-answer  blocked symmetric symmetric yes b  no
+check outage          through cone      cone      no  b  yes line
+check outage-routers  through cone      cone      no  b  yes routers
 
 echo "$failures unexpected"
 exit "$failures"
