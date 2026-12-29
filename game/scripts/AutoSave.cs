@@ -12,13 +12,14 @@ namespace Bounding.Game;
 /// <param name="noteSave">To be called before the player saves.</param>
 public partial class AutoSave(LocalSession session, Func<ViewState> view, Action noteSave) : CanvasLayer
 {
-    private const double SecondsShown = 2.5;
+    private const double LeastSeconds = 2.5;
+    private const double SecondsPerSign = 0.09;
     private const double SecondsFading = 0.6;
 
     private readonly Label _notice = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private Task<Exception?>? _writing;
     private bool _isQuick;
-    private double _shownFor = SecondsShown;
+    private double _left;
     private int _savedAt;
 
     /// <summary>True after a step of the match has failed.</summary>
@@ -71,8 +72,8 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
     public override void _Process(double delta)
     {
         if (_writing is { IsCompleted: true }) Finish();
-        _shownFor += delta;
-        _notice.Modulate = new Color(1, 1, 1, (float)Mathf.Clamp((SecondsShown - _shownFor) / SecondsFading, 0, 1));
+        _left -= delta;
+        _notice.Modulate = new Color(1, 1, 1, (float)Mathf.Clamp(_left / SecondsFading, 0, 1));
 
         var interval = GameSettings.AutoSave.Pick(0, 2, 5, 10) * 60 * Simulation.TicksPerSecond;
         if (_writing is null && IsWanted && session.Current.Tick - _savedAt >= interval) Start(isQuick: false);
@@ -153,9 +154,10 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
         }
     }
 
-    private void Say(string text)
+    /// <summary>Shows a line for a moment.</summary>
+    public void Say(string text)
     {
         _notice.Text = text;
-        _shownFor = 0;
+        _left = Mathf.Max(LeastSeconds, text.Length * SecondsPerSign);
     }
 }

@@ -59,6 +59,9 @@ public sealed class LocalSession : IGameSession
         return (new LocalSession(simulation, player, script, bots), info);
     }
 
+    /// <summary>Tells apart versions of the game whose saved matches differ.</summary>
+    public static string StateFingerprint => StateSchema.Match.Fingerprint;
+
     public static SaveInfo ReadInfo(Stream file) => SavedMatch.ReadInfo(file);
 
     public LocalSession(Simulation simulation, int player, params IBot[] bots) : this(simulation, player, null, bots)

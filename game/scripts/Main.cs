@@ -29,6 +29,7 @@ public partial class Main : Node3D
     private Planning? _planning;
     private Guide? _guide;
     private AutoSave? _autoSave;
+    private int _errorsBefore;
 
     /// <summary>The map of this match, or null for a loaded one that does not say.</summary>
     private string? _map;
@@ -42,6 +43,8 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        RunLog.Start(GetTree());
+        _errorsBefore = RunLog.Failures;
         _map = _launch.Loaded is { } saved ? saved.View?.Map : _launch.Map;
         switch (_launch.Kind)
         {
@@ -112,6 +115,12 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
+        if (_autoSave is not null && RunLog.Failures > _errorsBefore)
+        {
+            // Once is enough, however many follow.
+            _errorsBefore = int.MaxValue;
+            _autoSave.Say("Es ist ein Fehler aufgetreten. Im Menü (Esc) kannst du ihn melden.");
+        }
         if (!_stands && _planning is not { IsHolding: true })
         {
             // Stays set when a step fails: what is left of the match then must not take the place of a sound one.
@@ -205,7 +214,8 @@ public partial class Main : Node3D
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep),
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep,
+                report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
         ];

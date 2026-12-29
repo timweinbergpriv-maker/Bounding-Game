@@ -193,6 +193,13 @@ ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas 
 Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
 `BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
 
+## Fehler melden
+
+„Fehler melden“ im Hauptmenü und im Menü (Esc) schreibt eine Zip-Datei: die Beschreibung des Spielers, Angaben zu Spiel und Rechner, die
+Fehler seit dem Start, die Protokolle der letzten beiden Starts und auf Wunsch den Spielstand. Das Spiel verschickt nichts. Benutzername und
+Netzwerkadressen werden entfernt (`src/Net/Discretion.cs`). Endete das Spiel beim letzten Mal unerwartet, weist das Hauptmenü darauf hin;
+beim Start aus dem Editor nur mit `-- --watch-ending`. Den beiliegenden Spielstand öffnet `-- --load=Spielstand.bounding`.
+
 ## Karten erzeugen
 
 „Operation“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit

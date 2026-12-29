@@ -10,13 +10,15 @@ namespace Bounding.Game;
 /// <param name="canRestart">Whether it is known how the match began.</param>
 /// <param name="save">Saves the match under a name, in place of an older one if given. Without it there is no saving.</param>
 /// <param name="keep">Saves the match by itself before it is left. False if it does not, and then the player is asked first.</param>
-public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true, Action<string, SavedGame?>? save = null, Func<bool>? keep = null) : CanvasLayer
+/// <param name="report">Creates the page to report an error, which closes itself with the given action.</param>
+public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true, Action<string, SavedGame?>? save = null, Func<bool>? keep = null, Func<Action, Control>? report = null) : CanvasLayer
 {
     private readonly Control _front = new();
     private MenuEntry _continue = null!;
     private MenuEntry _save = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
+    private MenuEntry _report = null!;
 
     /// <summary>True from saving until the match goes on: then nothing is lost by leaving it.</summary>
     private bool _isSaved;
@@ -50,6 +52,11 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             menu.Add(_load);
         }
         menu.Add(_settings);
+        if (report is not null)
+        {
+            _report = Entry("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", () => Open(report(CloseScreen), _report));
+            menu.Add(_report);
+        }
         if (canRestart) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
         menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Spiel und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
     }
