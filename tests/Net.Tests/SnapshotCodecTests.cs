@@ -431,7 +431,7 @@ public class SnapshotCodecTests
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted", "IsWaiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown",
             // Worked out from the wound and the gesture, so there is nothing to send.
