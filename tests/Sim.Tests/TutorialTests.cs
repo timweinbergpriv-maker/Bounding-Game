@@ -92,6 +92,10 @@ public partial class TutorialTests
                     Send(Tutorial.Bravo, new Order(PracticeGround.Hedge));
                     Send(Tutorial.Charlie, new Order(PracticeGround.Wall));
                     break;
+                case "reach":
+                    Select(Tutorial.Charlie);
+                    View = View with { ShowsReach = true };
+                    break;
                 case "plans": View = View with { ShowsPlans = true }; break;
                 case "go_on": View = View with { IsHeld = false }; break;
                 case "save": View = View with { Saves = View.Saves + 1 }; break;
