@@ -127,6 +127,9 @@ public enum Deed : byte
 
     /// <summary>Lets the squad inside a vehicle get out.</summary>
     Dismount,
+
+    /// <summary>Has engineers take away the wire, tank traps and mines they know of around the place.</summary>
+    Clear,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>

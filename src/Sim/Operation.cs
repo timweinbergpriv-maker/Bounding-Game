@@ -182,6 +182,8 @@ internal sealed class Side(int player)
 /// </summary>
 internal sealed class Operation
 {
+    /// <summary>A point of the road this close to a tank trap or a known mine is closed.</summary>
+    private const float LorryClearance = 4;
     private const int RoadInterval = Simulation.TicksPerSecond / 2;
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
@@ -710,6 +712,7 @@ internal sealed class Operation
         {
             var closed = new bool[count];
             for (var point = 0; point < count; point++) closed[point] = side.ClosedUntil[point] > _world.Tick;
+            foreach (var place in _world.Works.ClosedToLorries(side.Player)) roads.Near(place, LorryClearance, point => closed[point] = true);
             foreach (var site in Sites)
                 if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
 
