@@ -32,6 +32,7 @@ public enum MatchKind
 /// start that lessons, missions and pictures of the developers build on. Who joins plays what the host plays.
 /// </param>
 /// <param name="Force">How many men each side of an operation can bring up. <c>--force=large</c> on the command line.</param>
+/// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
@@ -43,7 +44,7 @@ public sealed record MatchLaunch(
     MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
     string Map = MatchSetup.Village, Scenario? Scenario = null, Platoon? Platoon = null,
     LoadedMatch? Loaded = null,
-    GameMode Mode = GameMode.Operation, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small,
+    GameMode Mode = GameMode.Operation, BotLevel Level = BotLevel.Normal, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small,
     Invite? Invite = null,
     IPEndPoint[]? AddressServers = null)
 {
@@ -69,6 +70,7 @@ public sealed record MatchLaunch(
                 "--map" when MatchSetup.Knows(value) => launch with { Map = value },
                 "--mode" when Enum.TryParse<GameMode>(value, ignoreCase: true, out var mode) => launch with { Mode = mode },
                 "--force" when Enum.TryParse<ForceSize>(value, ignoreCase: true, out var force) => launch with { Force = force },
+                "--level" when Enum.TryParse<BotLevel>(value, ignoreCase: true, out var level) && Enum.IsDefined(level) => launch with { Level = level },
                 "--waves" => launch with { Defence = new DefenceOptions(Number(value, new DefenceOptions().Waves)) },
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },

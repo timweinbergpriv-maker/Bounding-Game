@@ -91,6 +91,13 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
+    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 1, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    [
+        "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
+        "Der Computer baut zügig auf und kämpft um jeden Ort.",
+        "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
+    ]);
+
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
@@ -138,7 +145,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Force).Append(Waves).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

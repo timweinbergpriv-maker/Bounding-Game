@@ -71,6 +71,7 @@ public partial class Main : Node3D
                         Map = _map ?? _launch.Map,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
+                        Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
                     };
@@ -91,7 +92,7 @@ public partial class Main : Node3D
                 [
                     simulation.Mode switch
                     {
-                        GameMode.Operation => new OperationBot(1, simulation.Map),
+                        GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
                         GameMode.Defence => new WaveBot(1, simulation.Map),
                         _ => new GarrisonBot(1, simulation.Map),
                     },
