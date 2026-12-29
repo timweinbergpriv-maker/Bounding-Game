@@ -11,8 +11,14 @@ public sealed class SandboxBot(int player, GameMap map, Vector2[] enemyPlaces) :
 {
     private const int TicksBetweenThoughts = 3 * Simulation.TicksPerSecond;
 
-    /// <summary>Squads that go for enemies this close together attack as one.</summary>
+    /// <summary>So many squads go together. More beside each other would not fit on a small map.</summary>
+    private const int MostTogether = 4;
+
+    /// <summary>Enemies this close together count as the same goal.</summary>
     private const float SameEnemy = 35;
+
+    /// <summary>So many metres farther another group goes to attack somebody else.</summary>
+    private const float Detour = 40;
 
     /// <summary>A place counts as searched once a man has come this near.</summary>
     private const float Searched = 18;
@@ -45,20 +51,23 @@ public sealed class SandboxBot(int player, GameMap map, Vector2[] enemyPlaces) :
 
         var enemies = snapshot.Soldiers.Where(man => man.Player != player && man.Wound < Wound.Critical).Select(man => man.Position)
             .Concat(snapshot.Suspicions.Where(suspicion => suspicion.Uncertainty <= MostUncertain).Select(suspicion => suspicion.Position)).ToList();
-        var attacks = new List<(Vector2 Enemy, List<int> Squads)>();
+        var places = enemies.Count > 0 ? enemies : _left;
+        var free = snapshot.Squads.Where(squad => men[squad.Id].Any() && IsFree(squad, snapshot.Tick))
+            .Select(squad => (squad.Id, Centre: men[squad.Id].Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men[squad.Id].Count())).ToList();
+        var goals = new List<Vector2>();
         var commands = new List<Command>();
-        foreach (var squad in snapshot.Squads)
+        while (free.Count > 0 && places.Count > 0)
         {
-            if (!men[squad.Id].Any() || !IsFree(squad, snapshot.Tick)) continue;
-            var centre = men[squad.Id].Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men[squad.Id].Count();
-            var isKnown = enemies.Count > 0;
-            var goal = (isKnown ? enemies : _left).MinBy(place => Vector2.DistanceSquared(place, centre));
-            _orderedAt[squad.Id] = snapshot.Tick;
-            if (!attacks.Exists(attack => Vector2.Distance(attack.Enemy, goal) < SameEnemy)) attacks.Add((goal, []));
-            attacks.Find(attack => Vector2.Distance(attack.Enemy, goal) < SameEnemy).Squads.Add(squad.Id);
+            var middle = free[0].Centre;
+            var group = free.OrderBy(squad => Vector2.DistanceSquared(squad.Centre, middle)).Take(MostTogether).ToList();
+            free.RemoveAll(group.Contains);
+            // Where others already go is farther for them than it looks, so that not everybody runs to the same enemy.
+            var goal = places.MinBy(place => Vector2.Distance(place, middle) + Detour * goals.Count(taken => Vector2.Distance(taken, place) < SameEnemy));
+            goals.Add(goal);
+            int[] squads = [.. group.Select(squad => squad.Id)];
+            foreach (var squad in squads) _orderedAt[squad] = snapshot.Tick;
+            commands.Add(enemies.Count > 0 ? new AttackCommand(squads, new Order(goal)) : new MoveCommand(squads, new Order(goal)));
         }
-        foreach (var (enemy, squads) in attacks)
-            commands.Add(enemies.Count > 0 ? new AttackCommand([.. squads], new Order(enemy)) : new MoveCommand([.. squads], new Order(enemy)));
         return commands;
     }
 

@@ -122,6 +122,15 @@ public class SandboxTests
     }
 
     [Fact]
+    public void Many_attackers_all_find_a_way()
+    {
+        var plan = Platoons(SandboxStance.Attack, SandboxStance.Hold).AddPlatoon(Map, 0).AddPlatoon(Map, 0);
+        var (_, session) = Begin(plan);
+        Run(session, 2);
+        Assert.DoesNotContain(session.Current.Squads, squad => squad.Trouble == "Findet keinen Weg zum Ziel");
+    }
+
+    [Fact]
     public void An_order_of_the_player_stands()
     {
         var plan = SandboxPlan.Empty.Add(0, SquadType.Rifle, new(30, 30), 0).Add(1, SquadType.Rifle, new(170, 170), MathF.PI);
