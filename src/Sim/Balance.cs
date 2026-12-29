@@ -219,6 +219,13 @@ public sealed record StructureValues(float Cost, float Seconds, int Width, int D
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
 
 /// <summary>
+/// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
+/// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// </summary>
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
+
+/// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
 /// a road is closed for a while after an enemy stood within the block range. Every so many seconds
 /// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
@@ -285,6 +292,7 @@ public sealed record Balance(
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,
+    Dictionary<BotLevel, OpponentValues> Opponents,
     DefenceValues Defence,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
