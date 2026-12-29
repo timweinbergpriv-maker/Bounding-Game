@@ -83,6 +83,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(PlayOnCommand), "playOn")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 [JsonDerivedType(typeof(WatchCommand), "watch")]
+[JsonDerivedType(typeof(QueueCommand), "queue")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -107,6 +108,36 @@ public sealed record ConductCommand(
         Formation ?? conduct.Formation, Approach ?? conduct.Approach, Freedom ?? conduct.Freedom, FireRule ?? conduct.FireRule);
 
     internal bool IsValid => Order.IsKnown(Formation) && Order.IsKnown(Approach) && Order.IsKnown(Freedom) && Order.IsKnown(FireRule);
+}
+
+/// <summary>
+/// An order for later: every squad takes it up on its own as soon as it is done with what it was told before. A squad
+/// that has nothing to do begins at once. Any order that comes without this ends what still waits.
+/// </summary>
+/// <param name="Next">The order itself. The squads it names itself do not count.</param>
+public sealed record QueueCommand(int[] SquadIds, Command Next) : Command(SquadIds)
+{
+    /// <summary>The same command for later, or the command itself if it takes effect at once in any case.</summary>
+    public static Command Of(Command command) => CanWait(command) ? new QueueCommand(command.SquadIds, command with { SquadIds = [] }) : command;
+
+    /// <summary>The order as it was before it was put off.</summary>
+    [JsonIgnore]
+    public Command Order => Next with { SquadIds = SquadIds };
+
+    /// <summary>What a command asks for, no matter whether now or later.</summary>
+    public static Command Plain(Command command) => command is QueueCommand queue ? queue.Order : command;
+
+    public static bool CanWait(Command command) => command is MoveCommand or AttackCommand or ActCommand or FortifyCommand or BuildCommand;
+
+    internal bool IsValid => Next switch
+    {
+        MoveCommand move => move.Order is { IsValid: true },
+        AttackCommand attack => attack.Order is { IsValid: true },
+        ActCommand act => act.IsValid,
+        FortifyCommand build => build.IsValid,
+        BuildCommand => true,
+        _ => false,
+    };
 }
 
 /// <summary>Something a squad does at once, whatever its freedom allows.</summary>

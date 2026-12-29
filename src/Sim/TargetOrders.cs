@@ -62,7 +62,7 @@ public readonly record struct OrderTarget(TargetKind Kind, Vector2 Place, int Ow
 /// </summary>
 public static class TargetOrders
 {
-    private const float FlagMetres = 3;
+    internal const float FlagMetres = 3;
     private const float WorksMetres = 1.5f;
 
     /// <summary>A net is much wider than its pole.</summary>
