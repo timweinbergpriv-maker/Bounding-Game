@@ -83,9 +83,9 @@ public static class Controls
         "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
 
     public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
-        "Wechselt auf dem Übungsplatz zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
-    public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht auf dem Übungsplatz langsamer laufen.", Key.Comma);
-    public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht auf dem Übungsplatz schneller laufen, bis zu viermal so schnell.", Key.Period);
+        "Wechselt auf dem Übungsplatz und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
+    public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht auf dem Übungsplatz und in einer Wiederholung langsamer laufen.", Key.Comma);
+    public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht auf dem Übungsplatz und in einer Wiederholung schneller laufen, bis zu viermal so schnell.", Key.Period);
     public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Übungsplatz, solange du noch aufstellst.", Key.Delete);
     public static readonly Shortcut UndoSetup = new("undo_setup", "Aufstellen zurücknehmen", "Nimmt die letzte Änderung an der Aufstellung zurück.", Key.Backspace);
 
