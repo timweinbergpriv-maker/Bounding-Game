@@ -101,6 +101,9 @@ public sealed class Stage
     /// <summary>How many finished pieces of this kind stand around a place, whoever put them there.</summary>
     public int Works(WorkKind kind, Vector2 place, float radius) => _simulation.World.Works.Count(kind, place, radius);
 
+    /// <summary>How many men of the squad who can still fight are in a nest.</summary>
+    public int InNest(string squad) => this[squad].Fit.Count(man => _simulation.World.Works.IsNest(Map.CellOf(man.Position)));
+
     /// <summary>Whether someone in this squad has an enemy in view.</summary>
     public bool SeesEnemy(string squad) => this[squad].Fit.Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
 
