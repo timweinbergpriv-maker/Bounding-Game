@@ -259,7 +259,7 @@ public static class Manual
         yield return Command(Deed.DroneStrike, Controls.DroneStrike, DroneKind.Strike, SquadType.Drone) with { Title = "Angriffsdrohne losschicken" };
         foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
             yield return new(kind, shortcut.Label, shortcut.Help, "Ein direkter Befehl nimmt einen Trupp aus dem Auftrag heraus. Mit einem Rechtsklick auf die Raute des Auftrags teilst du ihn wieder zu.") { Key = shortcut };
-        foreach (var shortcut in new[] { Controls.Stop, Controls.ShowReach, Controls.ShowPlans, Controls.Pause, Controls.ToggleMap })
+        foreach (var shortcut in new[] { Controls.Stop, Controls.ShowReach, Controls.ShowPlans, Controls.Pause, Controls.ToggleMap, Controls.HandOver })
             yield return new(shortcut.Id, shortcut.Label, shortcut.Help) { Key = shortcut };
     }
 
