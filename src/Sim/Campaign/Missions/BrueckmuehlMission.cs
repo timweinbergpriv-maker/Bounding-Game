@@ -40,6 +40,7 @@ internal static class BrueckmuehlMission
     private const float TooHot = 30;
     private const string Work = "Arbeit";
     private const string Disturbed = "gestört seit";
+    private const string Assigned = "Pioniere auf die Brücke geschickt";
 
     private const float ReindersLate = 360;
     private const float CompanyAsks = 610;
@@ -172,11 +173,15 @@ internal static class BrueckmuehlMission
         var engineers = Workers(stage.Has(Engineers) ? [stage[Engineers]] : []);
         var isExpert = engineers.Count >= WorkersNeeded;
         var men = isExpert ? engineers : AreEngineersOut(stage) ? Workers(stage.Squads) : [];
-        if (men.Count < WorkersNeeded) return;
+        if (men.Count < WorkersNeeded)
+        {
+            CallBack(stage, second);
+            return;
+        }
         if (men.Average(man => man.Condition.Suppression) > TooHot)
         {
             if (stage.Note(Disturbed) == 0) stage.Note(Disturbed, second);
-            if (second > stage.Note(Disturbed) + 4) SayFrom(stage, Engineers, "stopped", "Wir liegen auf der Brücke unter Feuer und können nicht weiterarbeiten. Vertreibt den Gegner am Ostufer.");
+            if (second > stage.Note(Disturbed) + 4) SayStopped(stage);
             return;
         }
         stage.Note(Disturbed, 0);
@@ -185,6 +190,20 @@ internal static class BrueckmuehlMission
         if (stage.Note(Work) >= WorkNeeded / 2) SayFrom(stage, Engineers, "half", "Die Hälfte der Ladungen sitzt.");
         if (IsCharged(stage)) SayFrom(stage, Engineers, "charged", "Alle Ladungen sitzen. Ab jetzt könnt ihr die Brücke jederzeit sprengen.");
     }
+
+    /// <summary>Under fire they run for cover off the bridge. As long as they are not sent elsewhere they come back as soon as it is quieter.</summary>
+    private static void CallBack(Stage stage, int second)
+    {
+        if (!stage.Has(Engineers) || AreEngineersOut(stage)) return;
+        var squad = stage[Engineers];
+        if (squad.Order is { } order) stage.Note(Assigned, Vector2.Distance(order.Target, BrueckmuehlGround.Bridge.Centre) < WorkReach ? 1 : 0);
+        if (stage.Note(Assigned) == 0 || stage.Note(Work) == 0) return;
+        if (squad.IsInCombat) SayStopped(stage);
+        if (second % 15 == 0 && squad.Fit.Average(man => man.Condition.Suppression) <= TooHot) stage.Order(Engineers, new Order(BrueckmuehlGround.Bridge.Centre, Approach: Approach.Fast));
+    }
+
+    private static void SayStopped(Stage stage) =>
+        SayFrom(stage, Engineers, "stopped", "Wir liegen auf der Brücke unter Feuer und können nicht weiterarbeiten. Vertreibt den Gegner am Ostufer.");
 
     private static List<Soldier> Workers(IEnumerable<Squad> squads) =>
         [.. squads.SelectMany(squad => squad.Fit).Where(man => man.Condition.Spirit != Spirit.Broken && Vector2.Distance(man.Position, BrueckmuehlGround.Bridge.Centre) < WorkReach)];
