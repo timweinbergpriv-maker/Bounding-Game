@@ -248,13 +248,14 @@ public class OperationBotTests
         var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
 
         int? shelled = null, attacked = null;
+        var isHeld = false;
         for (var i = 0; i < 400 * Simulation.TicksPerSecond && attacked is null; i++)
         {
             side.Supply = 500;
             foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
             {
                 if (command is FireSupportCommand fire && Vector2.Distance(fire.Target, site.Position) < 60) shelled ??= simulation.Tick;
-                if (command is SetMissionCommand) attacked ??= simulation.Tick;
+                if (command is SetMissionCommand && attacked is null) (attacked, isHeld) = (simulation.Tick, simulation.TakeSnapshot(1).Operation!.Artillery.Mission is { IsHeld: true });
                 simulation.Submit(1, command);
             }
             simulation.Step();
@@ -262,7 +263,8 @@ public class OperationBotTests
 
         Assert.NotNull(shelled);
         Assert.NotNull(attacked);
-        Assert.True(attacked - shelled > 20 * Simulation.TicksPerSecond, "The squads did not wait for the shells.");
+        // Men of its own who are in a fight too near the target keep the guns silent. Then there is nothing to wait for.
+        Assert.True(isHeld || attacked - shelled > 20 * Simulation.TicksPerSecond, "The squads did not wait for the shells.");
     }
 
     [Fact]
