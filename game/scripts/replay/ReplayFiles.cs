@@ -19,7 +19,7 @@ public sealed record RecordedGame(string Path, RecordingInfo? Info, DateTime Cha
 /// <summary>The recorded matches in the user folder. The game writes them by itself and keeps the last few.</summary>
 public static class ReplayFiles
 {
-    /// <summary>So many are kept. Each takes well below a megabyte.</summary>
+    /// <summary>So many are kept. Each takes from a third of a megabyte to about five, depending on the size of the map.</summary>
     public const int Most = 20;
 
     private const string Ending = ".replay";

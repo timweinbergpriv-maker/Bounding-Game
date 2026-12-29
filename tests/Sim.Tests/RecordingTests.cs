@@ -87,6 +87,19 @@ public class RecordingTests
     }
 
     [Fact]
+    public void The_states_kept_for_jumps_stay_within_a_limit()
+    {
+        var (recording, seen) = Battle(4000);
+        // No room for more than one: the spacing doubles each time a second one comes.
+        using var reel = new ReplayReel(recording, mostBytes: 1);
+        WaitFor(() => reel.Reached == recording.Info.LastTick);
+        Assert.True(reel.Frames.Length <= 1, string.Join(' ', reel.Frames));
+        var replay = reel.Open(3499);
+        Run(replay, 1);
+        Assert.Equal(seen[3500], Describe(replay.Current));
+    }
+
+    [Fact]
     public void A_match_that_was_loaded_is_recorded_from_there_on()
     {
         var simulation = VillageMatch.Create(5);

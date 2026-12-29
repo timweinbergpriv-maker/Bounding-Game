@@ -380,7 +380,7 @@ public partial class Main : Node3D
     {
         try
         {
-            if (_recording?.Write() is { } game) ReplayFiles.Watch(GetTree(), game);
+            if (_recording?.Write(isWanted: true) is { } game) ReplayFiles.Watch(GetTree(), game);
         }
         catch (Exception problem)
         {

@@ -3,24 +3,33 @@ using System.IO.Compression;
 namespace Bounding.Sim;
 
 /// <summary>
-/// Plays a recording ahead of the player on a thread of its own and keeps the state of the match every half minute, so
+/// Plays a recording ahead of the player on a thread of its own and keeps the state of the match every half minute or so, so
 /// that any moment can be reached quickly. On the way it compares the match with the recording: where they part,
 /// for example because the rules have changed since, the recording ends.
 /// </summary>
 public sealed class ReplayReel : IDisposable
 {
-    internal const int TicksPerFrame = 30 * Simulation.TicksPerSecond;
+    private const int TicksPerFrame = 30 * Simulation.TicksPerSecond;
+
+    /// <summary>On the largest maps a state takes about five megabytes.</summary>
+    private const long MostBytes = 128L << 20;
 
     private readonly CancellationTokenSource _stop = new();
     private readonly List<(int Tick, byte[] State)> _frames = [];
+    private readonly long _mostBytes;
     private readonly Thread _worker;
     private volatile int _reached;
     private volatile int _lastTick;
     private volatile bool _hasParted;
 
     /// <summary>Throws a <see cref="SaveException"/> when this version of the game cannot show even the beginning.</summary>
-    public ReplayReel(MatchRecording recording)
+    public ReplayReel(MatchRecording recording) : this(recording, MostBytes)
     {
+    }
+
+    internal ReplayReel(MatchRecording recording, long mostBytes)
+    {
+        _mostBytes = mostBytes;
         Recording = recording;
         _reached = FirstTick;
         _lastTick = recording.Info.LastTick;
@@ -38,6 +47,14 @@ public sealed class ReplayReel : IDisposable
     public MatchRecording Recording { get; }
 
     public int FirstTick => Recording.Info.FirstTick;
+
+    internal int[] Frames
+    {
+        get
+        {
+            lock (_frames) return [.. _frames.Select(frame => frame.Tick)];
+        }
+    }
 
     /// <summary>The last moment that can be shown. It comes earlier than recorded if <see cref="HasParted"/>.</summary>
     public int LastTick => _lastTick;
@@ -81,6 +98,7 @@ public sealed class ReplayReel : IDisposable
     {
         try
         {
+            var spacing = TicksPerFrame;
             while (simulation.Tick < Recording.Info.LastTick && !_stop.IsCancellationRequested)
             {
                 simulation.Step();
@@ -94,10 +112,10 @@ public sealed class ReplayReel : IDisposable
                         return;
                     }
                 }
-                if (passed % TicksPerFrame == 0)
+                if (passed % spacing == 0)
                 {
                     var frame = (simulation.Tick, Pack(SavedMatch.State(simulation, Recording.Info.Player, [], null)));
-                    lock (_frames) _frames.Add(frame);
+                    if (Keep(frame, spacing)) spacing *= 2;
                 }
                 _reached = simulation.Tick;
             }
@@ -106,6 +124,18 @@ public sealed class ReplayReel : IDisposable
         {
             // Only a match that has gone astray can fail where the recorded one did not.
             Part(_reached - (_reached - FirstTick) % MatchRecording.TicksPerCheck);
+        }
+    }
+
+    /// <summary>In a long match on a large map every other state goes to make room. True if so.</summary>
+    private bool Keep((int Tick, byte[] State) frame, int spacing)
+    {
+        lock (_frames)
+        {
+            _frames.Add(frame);
+            if (_frames.Sum(kept => (long)kept.State.Length) <= _mostBytes) return false;
+            _frames.RemoveAll(kept => (kept.Tick - FirstTick) % (2 * spacing) != 0);
+            return true;
         }
     }
 

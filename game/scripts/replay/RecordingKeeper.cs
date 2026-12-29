@@ -34,12 +34,13 @@ public sealed class RecordingKeeper
         if (_session.Current.Tick >= _decidedAt + TicksAfterEnd) _whole = _match.TakeRecording(DateTime.Now);
     }
 
-    /// <summary>The recording as a file. Null if there is none worth it.</summary>
-    public RecordedGame? Write()
+    /// <summary>The recording as a file. Null if there is none, or none worth it.</summary>
+    /// <param name="isWanted">The player has asked for it, however short it is.</param>
+    public RecordedGame? Write(bool isWanted = false)
     {
         if (_written is not null) return _written;
         var recording = _whole ?? _match.TakeRecording(DateTime.Now);
-        if (recording is null || recording.Info.Ticks < LeastTicks) return null;
+        if (recording is null || (!isWanted && recording.Info.Ticks < LeastTicks)) return null;
         return _written = ReplayFiles.Write(recording);
     }
 
