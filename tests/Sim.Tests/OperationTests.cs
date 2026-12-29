@@ -47,6 +47,25 @@ public class OperationTests
         throw new InvalidOperationException("No room at the base.");
     }
 
+    /// <summary>Steep land leaves no room for the base at its road, and where rivers meet a bridge may lose one of its ends.</summary>
+    [Theory]
+    [InlineData("gen4-400-steep-1.0.2-2.0-12.large-much-little-932")]
+    [InlineData("gen4-200-steep-1.2.0-0.1-4.large-little-little-644")]
+    [InlineData("gen4-400-steep-1.6.0-2.3-12.large-medium-medium-653")]
+    [InlineData("gen4-400-steep-1.6.0-2.3-12.small-little-little-476")]
+    public void An_operation_begins_on_difficult_land_as_well(string code)
+    {
+        var simulation = new Simulation(MapGenerator.Create(MapSettings.FromCode(code)!), 1);
+        simulation.BeginOperation();
+        simulation.Step();
+
+        var map = simulation.Map;
+        var bases = simulation.World.Operation!.Sides.Select(side => side.Base.Centre).ToList();
+        Assert.True(Vector2.Distance(bases[0], bases[1]) > map.Width * 0.4f);
+        Assert.All(simulation.World.Soldiers, soldier => Assert.True(map.AreConnected(map.CellOf(soldier.Position), map.CellOf(map.CapturePoints[0]))));
+        for (var player = 0; player < 2; player++) Assert.True(StateOf(simulation, player).IsBaseLinked);
+    }
+
     /// <summary>Puts every man of the squad around the place at once, without the walk.</summary>
     private static void Put(Squad squad, Vector2 place)
     {
