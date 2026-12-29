@@ -32,6 +32,11 @@ namespace Bounding.Tests
             for (var tick = 0; tick < 40 * Simulation.TicksPerSecond; tick++) session.Advance(Simulation.TickSeconds);
             Assert.Equal(info.Tick + 40 * Simulation.TicksPerSecond, session.Current.Tick);
 
+            // What came into the game later can be used in it.
+            var middle = new System.Numerics.Vector2(session.Map.Width / 2f, session.Map.Depth / 2f);
+            session.Map.Mark((int)middle.X, (int)middle.Y, MineKind.Men, 0, isThere: true);
+            Assert.True(session.Map.IsMineKnown(session.Map.CellOf(middle), MineKind.Men, 0));
+
             // And from then on it is a match of this version.
             using var again = new MemoryStream();
             session.Save(again, "Test", DateTime.Now);
