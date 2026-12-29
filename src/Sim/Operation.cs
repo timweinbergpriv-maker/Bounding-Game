@@ -84,6 +84,9 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     /// <summary>An outpost: for how many seconds an enemy has stood at it with nobody to defend it.</summary>
     public float HeldSeconds { get; set; }
 
+    /// <summary>The base and outposts: how many men the squads that wait at it are short of.</summary>
+    public int Wanted { get; set; }
+
     public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
     public bool IsDone => Built >= 1;
 
@@ -128,6 +131,9 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
     /// <summary>It has just unloaded at the base and can take a load for an outpost along.</summary>
     public bool IsAtBase { get; set; }
 
+    /// <summary>How many men for squads that have lost some it can still bring. Only lorries from the edge of the map bring any.</summary>
+    public int Seats { get; set; }
+
     /// <summary>The point of the supply roads it passed last, and the one it is driving to, or -1 while it stands at a point.</summary>
     public int Point { get; set; } = point;
 
@@ -149,7 +155,7 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
     {
         Position += Formations.Direction(Facing + MathF.PI / 2) * metres;
         Facing += 0.5f;
-        (Load, IsHeld, IsWreck, Outpost) = (0, false, true, -1);
+        (Load, IsHeld, IsWreck, Outpost, Seats) = (0, false, true, -1, 0);
     }
 }
 
@@ -306,11 +312,15 @@ internal sealed class Operation
         Build();
         Train(simulation);
         foreach (var side in Sides) Provide(side);
-        Haul();
+        Haul(simulation);
         Medical.Update();
         Refill();
         Service();
-        if (_world.Tick % Simulation.TicksPerSecond == 0) Guard();
+        if (_world.Tick % Simulation.TicksPerSecond == 0)
+        {
+            Guard();
+            Muster();
+        }
         if (!IsLesson) Judge();
     }
 
@@ -367,7 +377,7 @@ internal sealed class Operation
         var queue = isOwn ? new SquadQueue([.. structure.Orders]) : default;
         return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
             structure.Raised, structure.Built, queue, isOwn ? structure.Trained : 0, structure.HasStood && !structure.IsDone,
-            isOwn ? structure.Stock : 0, isOwn && structure.IsLinked);
+            isOwn ? structure.Stock : 0, isOwn && structure.IsLinked, isOwn ? structure.Wanted : 0);
     }
 
     private void Found(Simulation simulation)
@@ -964,22 +974,27 @@ internal sealed class Operation
     /// of the map and leaves there, so none appears or is gone in the middle of the map. On its
     /// way back it first takes a load from the base to an outpost that needs one.
     /// </summary>
-    private void Haul()
+    private void Haul(Simulation simulation)
     {
         var roads = Roads;
         foreach (var side in Sides.Where(side => side.HasBase))
         {
             if (roads.Points.Count == 0)
             {
-                // Without roads nothing can drive, so supply simply arrives.
+                // Without roads nothing can drive, so supply simply arrives, and new men with it.
                 side.Supply += side.Inflow / 60 * Step;
+                side.Loading += Step;
+                if (side.Loading < Rules.TruckSeconds) continue;
+                side.Loading -= Rules.TruckSeconds;
+                Reinforce(simulation, side, side.Base, Rules.Replacements.PerLorry);
                 continue;
             }
             side.Loading = side.IsBaseLinked ? side.Loading + Step : 0;
             if (side.Loading >= Rules.TruckSeconds)
             {
                 side.Loading -= Rules.TruckSeconds;
-                Send(side, side.Entry, Rules.BaseInflow);
+                // Where the road comes in at the base itself, there is no way to drive.
+                if (!Send(side, side.Entry, Rules.BaseInflow)) Reinforce(simulation, side, side.Base, Rules.Replacements.PerLorry);
             }
             foreach (var site in Sites)
             {
@@ -990,18 +1005,27 @@ internal sealed class Operation
                 Send(side, site.Point, Rules.SiteInflow[site.Kind]);
             }
         }
-        foreach (var truck in Trucks.Where(truck => !truck.IsWreck).ToArray()) Drive(truck, roads);
+        foreach (var truck in Trucks.Where(truck => !truck.IsWreck).ToArray()) Drive(simulation, truck, roads);
     }
 
-    /// <summary>A lorry with what came in at the given rate per minute since the last one.</summary>
-    private void Send(Side side, int from, float perMinute)
+    /// <summary>
+    /// A lorry with what came in at the given rate per minute since the last one. One from the
+    /// edge of the map has room for new men as well. False when there is no way to drive, so
+    /// that the load is simply there.
+    /// </summary>
+    private bool Send(Side side, int from, float perMinute)
     {
         var load = perMinute * Rules.TruckSeconds / 60;
-        if (from < 0 || from == side.BasePoint) side.Supply += load;
-        else Trucks.Add(new Truck(_trucksSent++, side.Player, from, Roads.Points[from], load));
+        if (from < 0 || from == side.BasePoint)
+        {
+            side.Supply += load;
+            return false;
+        }
+        Trucks.Add(new Truck(_trucksSent++, side.Player, from, Roads.Points[from], load) { Seats = from == side.Entry ? Rules.Replacements.PerLorry : 0 });
+        return true;
     }
 
-    private void Drive(Truck truck, SupplyRoads roads)
+    private void Drive(Simulation simulation, Truck truck, SupplyRoads roads)
     {
         var side = Sides[truck.Player];
         int foes = 0, guards = 0;
@@ -1042,12 +1066,14 @@ internal sealed class Operation
         var outpost = truck.Outpost < 0 ? null : Structures.FirstOrDefault(structure => structure.Id == truck.Outpost);
         if (outpost is null) truck.Outpost = -1;
 
+        // It is on its way with a load, or to an outpost where men are waited for. Otherwise it drives home.
+        var isBound = !truck.IsEmpty || outpost is not null;
         var left = Rules.TruckSpeed * Step;
         while (left > 0)
         {
             if (truck.Next < 0)
             {
-                if (!truck.IsEmpty && truck.Point == (outpost?.Point ?? side.BasePoint))
+                if (isBound && truck.Point == (outpost?.Point ?? side.BasePoint))
                 {
                     if (outpost is null)
                     {
@@ -1063,15 +1089,16 @@ internal sealed class Operation
                     }
                     (truck.Load, truck.Outpost) = (0, -1);
                     truck.Unloading = Rules.UnloadSeconds;
+                    truck.Seats -= Reinforce(simulation, side, outpost ?? side.Base, truck.Seats, truck.Position);
                     return;
                 }
-                if (truck.IsEmpty && (truck.Point == side.Entry || side.Entry < 0))
+                if (!isBound && (truck.Point == side.Entry || side.Entry < 0))
                 {
                     Trucks.Remove(truck);
                     return;
                 }
                 // Where the road is closed it waits for it to open again or for another way.
-                var ways = truck.IsEmpty ? side.ToEntry : outpost?.WaysHere ?? side.ToBase;
+                var ways = !isBound ? side.ToEntry : outpost?.WaysHere ?? side.ToBase;
                 var next = truck.Point < ways.Length ? ways[truck.Point] : -1;
                 if (next < 0 || next == truck.Point) return;
                 truck.Next = next;
@@ -1148,14 +1175,74 @@ internal sealed class Operation
     private void LoadFor(Truck truck, Side side)
     {
         float Coming(Structure outpost) => outpost.Stock + Trucks.Where(other => other.Outpost == outpost.Id).Sum(other => other.Load);
-        var neediest = Structures
+        var outposts = Structures
             .Where(structure => structure.Kind == StructureKind.Outpost && structure.Player == side.Player && structure.IsDone && structure.IsLinked)
-            .MinBy(Coming);
+            .ToList();
+        // Men it still has aboard go to the outpost where most are waited for, unless a lorry is on its way there with them already.
+        var waiting = truck.Seats == 0 || side.Men >= side.MenLimit ? null : outposts
+            .Where(outpost => outpost.Wanted > Trucks.Where(other => other.Outpost == outpost.Id).Sum(other => other.Seats))
+            .MaxBy(outpost => outpost.Wanted);
+        var neediest = waiting ?? outposts.MinBy(Coming);
         if (neediest is null) return;
         var load = MathF.Min(MathF.Min(Rules.Outpost.Load, Rules.Outpost.Stock - Coming(neediest)), side.Supply - Rules.Outpost.Reserve);
-        if (load < 1) return;
-        side.Supply -= load;
-        (truck.Load, truck.Outpost) = (load, neediest.Id);
+        if (load >= 1)
+        {
+            side.Supply -= load;
+            truck.Load = load;
+        }
+        else if (waiting is null) return;
+        truck.Outpost = neediest.Id;
+    }
+
+    /// <summary>The range around the base or an outpost in which squads get new men.</summary>
+    private float MusterRange(Structure place) => place.Kind == StructureKind.Outpost ? Rules.Outpost.Range : Rules.RefillRange;
+
+    private static int Missing(Squad squad) =>
+        Balance.Default.Squads[squad.Type].Size - squad.Members.Count(member => member.Condition.IsAlive);
+
+    /// <summary>
+    /// The squads on foot that stand at the base or the outpost and have lost men. Crews of
+    /// vehicles are not among them: their place is in the vehicle, and that does not come by lorry.
+    /// </summary>
+    private IEnumerable<Squad> Waiting(Structure place)
+    {
+        var range = MusterRange(place);
+        return _world.Squads.Where(squad => squad.Player == place.Player && Balance.Default.Squads[squad.Type].Vehicle is null && Missing(squad) > 0
+            && squad.Members.Any(member => member is { IsAway: false, Vehicle: null, Condition.IsConscious: true } && place.DistanceTo(member.Position) <= range));
+    }
+
+    /// <summary>Counts once a second how many men are waited for at the base and at every outpost, for lorries and for the display.</summary>
+    private void Muster()
+    {
+        foreach (var structure in Structures)
+        {
+            if (structure.Kind is not (StructureKind.Base or StructureKind.Outpost)) continue;
+            structure.Wanted = structure.Serves ? Waiting(structure).Sum(Missing) : 0;
+        }
+    }
+
+    /// <summary>
+    /// New men get off at the base or an outpost, for the squads that wait there, the weakest
+    /// first. Each of them costs supply, at an outpost out of its stock, and the side cannot have
+    /// more men than it can keep. Returns how many got off.
+    /// </summary>
+    private int Reinforce(Simulation simulation, Side side, Structure? place, int seats, Vector2? from = null)
+    {
+        // A side without a base, as the attackers of a defence, has nowhere to get them.
+        if (place is not { Serves: true }) return 0;
+        var middle = new Vector2(_world.Map.Width, _world.Map.Depth) / 2;
+        var arrived = 0;
+        while (arrived < seats && side.Men < side.MenLimit)
+        {
+            var squad = Waiting(place).MaxBy(Missing);
+            if (squad is null || !Draw(side.Player, place.Centre, Rules.Replacements.Cost)) break;
+            simulation.Join(squad, from ?? place.Outside(middle, RallyDistance));
+            side.Men++;
+            arrived++;
+        }
+        if (arrived > 0) Tell(side.Player, News.MenArrived, from ?? place.Centre);
+        place.Wanted = Math.Max(0, place.Wanted - arrived);
+        return arrived;
     }
 
     /// <summary>

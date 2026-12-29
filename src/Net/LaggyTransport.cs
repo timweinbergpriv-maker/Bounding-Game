@@ -39,6 +39,10 @@ public sealed class LaggyTransport : ITransport
         _inner.Disconnected += (peer, cause) =>
         {
             _lastReliable.Remove(peer);
+            // What was still on its way is from a line that is no more. A later one may get the same number.
+            var rest = _held.UnorderedItems.Where(held => held.Element.Peer != peer).ToList();
+            _held.Clear();
+            _held.EnqueueRange(rest);
             Disconnected?.Invoke(peer, cause);
         };
         _inner.Received += Hold;
@@ -64,6 +68,8 @@ public sealed class LaggyTransport : ITransport
     public void Flush() => _inner.Flush();
 
     public void Disconnect(int peer) => _inner.Disconnect(peer);
+
+    public bool Rejoin() => _inner.Rejoin();
 
     public int MaxUnreliableSize(int peer) => _inner.MaxUnreliableSize(peer);
 
