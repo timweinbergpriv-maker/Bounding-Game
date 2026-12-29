@@ -49,7 +49,6 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         var own = session.Current.Squads.Where(squad => squad.Player == session.Player && Allies.NameOf(session, squad.Id) is null);
         foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
         hud.Groups = _groups;
-        hud.CardWanted += ToggleCard;
         hud.HandOverWanted += HandOver;
         hud.OrderCard.EngineersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Engineer && squads.Contains(squad.Id)).Select(squad => squad.Id)];
         hud.OrderCard.FliersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Drone && squads.Contains(squad.Id)).Select(squad => squad.Id)];
@@ -91,7 +90,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
-        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], ConductsOfSelected(), army.HasHeavyWeapon, army.CanDismount, planning.Send);
+        hud.OrderCard.OpenAt(_orderFrom, target.ToSim(), [.. army.Selected], army.HasHeavyWeapon, planning.Send);
     }
 
     public override void _UnhandledInput(InputEvent input)
@@ -250,15 +249,18 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
             var next = (Formation)(((int)ConductsOfSelected()[0].Formation + 1) % 3);
             planning.Send(new ConductCommand([.. army.Selected], Formation: next));
             hud.Refresh();
-            ShowSelectionOnCard();
         }
         else if (Controls.OpenCard.IsPressed(key))
         {
-            ToggleCard();
+            hud.ToggleConduct();
         }
         else if (Controls.Stop.IsPressed(key) && army.Selected.Count > 0)
         {
             planning.Send(new StopCommand([.. army.Selected]));
+        }
+        else if (new[] { Deed.Recover, Deed.BreakAway, Deed.Dismount }.FirstOrDefault(deed => SquadPlate.ShortcutOf(deed)!.IsPressed(key)) is var deed and not default(Deed))
+        {
+            hud.Do(deed);
         }
         else if (Controls.HandOver.IsPressed(key))
         {
@@ -281,7 +283,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         {
             if (squad.Player != session.Player || Allies.NameOf(session, squad.Id) is not null || !_knownSquads.Add(squad.Id)) continue;
             var preset = Conducts.Preset;
-            if (preset != Conduct.Standard) planning.Send(new ConductCommand([squad.Id], null, preset.Approach, preset.Freedom, preset.FireRule));
+            if (preset != Conduct.Standard) planning.Send(new ConductCommand([squad.Id], preset.Formation, preset.Approach, preset.Freedom, preset.FireRule));
             if (_groups.Values.Any(group => group.Contains(squad.Id))) continue;
             var free = Enumerable.Range(1, Controls.Squads.Count).FirstOrDefault(key => !_groups.ContainsKey(key));
             if (free > 0) _groups[free] = [squad.Id];
@@ -292,24 +294,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     {
         army.Select(squads.ToArray());
         hud.Refresh();
-        ShowSelectionOnCard();
     }
 
     private Conduct[] ConductsOfSelected() => [.. army.Selected.Select(session.ConductOf)];
-
-    private void ToggleCard()
-    {
-        if (hud.OrderCard.IsOpen) hud.OrderCard.Close();
-        else if (army.Selected.Count > 0 && session.CanCommand) OpenCard();
-    }
-
-    private void OpenCard() => hud.OrderCard.OpenAbove(hud.CardCorner, [.. army.Selected], ConductsOfSelected(), army.CanDismount, planning.Send);
-
-    /// <summary>The card without a target always shows the squads that are selected now.</summary>
-    private void ShowSelectionOnCard()
-    {
-        if (!hud.OrderCard.IsOpen || hud.OrderCard.HasTarget) return;
-        if (army.Selected.Count > 0) OpenCard();
-        else hud.OrderCard.Close();
-    }
 }

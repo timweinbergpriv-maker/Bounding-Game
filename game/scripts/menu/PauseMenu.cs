@@ -48,9 +48,9 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         _front.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
-        _front.AddChild(new Heading(matchGoesOn ? "Menü" : "Pause", 112, MenuStyle.Light) { Position = new Vector2(60, 60) });
+        _front.AddChild(new Heading("Menü", 112, MenuStyle.Light) { Position = new Vector2(60, 60) });
         _standing.Position = new Vector2(60, 226);
-        _standing.CustomMinimumSize = new Vector2(400, 0);
+        _standing.CustomMinimumSize = new Vector2(440, 0);
         _standing.AddThemeConstantOverride("separation", 0);
         _front.AddChild(_standing);
 
@@ -70,7 +70,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             _save = menu.Add("Speichern", "Speichert das Spiel unter einem Namen.", OpenSaving);
             _load = menu.Add("Laden", "Öffnet ein gespeichertes Spiel.", OpenLoading);
         }
-        _settings = menu.Add("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
+        _settings = menu.Add("Einstellungen", "Spiel, Bild, Ton und Steuerung.", OpenSettings);
         _manual = menu.Add("Nachschlagewerk", "Alles über Trupps, Waffen, Fahrzeuge, Gebäude, Befehle und Regeln, mit Zahlen.", () => Open(new ManualScreen(CloseScreen), _manual));
         if (report is not null)
             _report = menu.Add("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", () => Open(report(CloseScreen), _report));
@@ -112,7 +112,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         if (Visible && matchGoesOn && Second != _shownSecond) ShowStanding();
     }
 
-    /// <summary>How the match stands, as far as the player can know it.</summary>
+    /// <summary>What the display of the battle leaves out: how the match is won, and what it has cost so far.</summary>
     private void ShowStanding()
     {
         foreach (var child in _standing.GetChildren())
@@ -125,43 +125,61 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         if (matchGoesOn)
         {
             _standing.AddChild(MenuStyle.Text("Die Partie läuft weiter.", 18, MenuStyle.Amber));
-            _standing.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = Control.MouseFilterEnum.Ignore });
+            AddGap(14);
         }
         if (session is not { Current: var now }) return;
-        var own = Allies.OwnMen(session);
-        var seconds = Second;
-        AddLine("Spielzeit", $"{seconds / 60}:{seconds % 60:00}", "");
-        if (own.Count > 0) AddLine("Einsatzfähige Soldaten", Words.Of($"{own.Count(man => man.IsFit)} von {own.Count}"), "");
-        if (now.Operation is not { } operation) return;
-        if (operation.Defence is { } defence)
+        if (now.Operation is { } operation)
         {
-            AddLine("Welle", defence.Waves == 0 ? $"{defence.Wave}" : Words.Of($"{defence.Wave} von {defence.Waves}"), "");
-            return;
+            _standing.AddChild(MenuStyle.Caption("So gewinnst du"));
+            AddGap(6);
+            AddText(operation.Defence is { } defence
+                ? defence.Waves == 0 ? "Halte deinen Stützpunkt, solange du kannst. Es zählt, wie viele Wellen du abwehrst."
+                    : Words.Of($"Halte deinen Stützpunkt, bis alle {defence.Waves} Wellen abgewehrt sind.")
+                : VictoryText.Explain(operation.Victory));
+            if (operation is { Defence: null, Victory.LimitMinutes: > 0 and var limit })
+                AddText(Words.Of($"Nach {limit} Minuten gewinnt, wer mehr Orte hält."));
+            AddGap(28);
         }
-        _standing.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26), MouseFilter = Control.MouseFilterEnum.Ignore });
-        AddLine("Stand", "Du", "Gegner", isHead: true);
-        AddLine("Orte", $"{operation.Sites.Count(site => site.Owner == session.Player)}", $"{operation.Sites.Count(site => site.Owner == 1 - session.Player)}");
-        AddLine("Rückhalt", $"{Mathf.CeilToInt(operation.Support)}", $"{Mathf.CeilToInt(operation.EnemySupport)}");
+        if (ConditionText.Of(session.Map) is { } conditions)
+        {
+            _standing.AddChild(MenuStyle.Caption("Wetter"));
+            AddGap(6);
+            AddText(conditions);
+            AddGap(28);
+        }
+        var own = Allies.OwnMen(session);
+        if (own.Count == 0) return;
+        _standing.AddChild(MenuStyle.Caption("Deine Leute"));
+        AddGap(8);
+        AddLine("Einsatzfähig", own.Count(man => man.IsFit));
+        AddLine("Verwundet", own.Count(man => man.Wound != Wound.Dead && !man.IsFit && man.Gesture != Gesture.GivenUp));
+        if (own.Count(man => man.Gesture == Gesture.GivenUp) is > 0 and var captured) AddLine("Gefangen", captured);
+        AddLine("Gefallen", own.Count(man => man.Wound == Wound.Dead));
     }
 
-    private void AddLine(string what, string mine, string theirs, bool isHead = false)
+    private void AddGap(float height) => _standing.AddChild(new Control { CustomMinimumSize = new Vector2(0, height), MouseFilter = Control.MouseFilterEnum.Ignore });
+
+    private void AddText(string text)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, isHead ? 30 : 40), MouseFilter = Control.MouseFilterEnum.Ignore };
-        var name = isHead ? MenuStyle.Caption(what) : MenuStyle.Text(what, 18, MenuStyle.Light);
+        var label = MenuStyle.Text(text, 18, MenuStyle.Light);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _standing.AddChild(label);
+    }
+
+    private void AddLine(string what, int count)
+    {
+        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, 40), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var name = MenuStyle.Text(what, 18, MenuStyle.Light);
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        row.AddChild(name);
-        // Without a figure for the other side the own one takes its place.
-        foreach (var (text, color) in theirs.Length == 0 ? [(mine, MenuStyle.Light)] : new[] { (mine, TacticalSign.Own), (theirs, TacticalSign.Enemy) })
+        var figure = MenuStyle.Text($"{count}", 21, MenuStyle.Light);
+        figure.LabelSettings.Font = MenuStyle.Bold;
+        foreach (var label in new[] { name, figure })
         {
-            var figure = isHead ? MenuStyle.Caption(text) : MenuStyle.Text(text, 20, color);
-            if (!isHead) figure.LabelSettings.Font = MenuStyle.Bold;
-            figure.HorizontalAlignment = HorizontalAlignment.Right;
-            figure.CustomMinimumSize = new Vector2(80, 0);
-            row.AddChild(figure);
+            label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            row.AddChild(label);
         }
-        foreach (var label in row.GetChildren()) ((Label)label).SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        _standing.AddChild(row);
         _standing.AddChild(MenuStyle.Rule());
+        _standing.AddChild(row);
     }
 
     private void Close()
@@ -200,7 +218,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
     /// <summary>Whether nothing is lost by leaving the match now.</summary>
     private bool IsKept() => _isSaved || (_isSaved = keep?.Invoke() == true);
 
-    private void OpenSettings() => Open(new SettingsScreen(CloseScreen), _settings);
+    private void OpenSettings() => Open(new SettingsScreen(CloseScreen, isInMatch: true), _settings);
 
     private void Open(Control screen, MenuEntry from)
     {

@@ -20,7 +20,7 @@ internal static class WoundedLesson
         },
 
         new Step("radio", "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. "
-            + "Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber. "
+            + "Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du in den Einstellungen unter „Ton“. "
             + "Die Trupps sprechen auch miteinander: Einer bittet um Feuerschutz oder Sanitäter, ein anderer sagt zu oder nennt den Grund, warum es nicht geht.")
         {
             PointsAt = ScreenPart.Radio,
@@ -43,14 +43,14 @@ internal static class WoundedLesson
             Next = stage => stage[Alfa].Members[^1].Condition.IsAlive ? "saved" : "bled",
         },
 
-        new Step("saved", "Er wird es schaffen. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, "
+        new Step("saved", "Er wird es schaffen. Mit {key:recover} oder dem Knopf „Bergen“ unten schickst du sofort jemanden zu einem Verwundeten, "
             + "auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter.")
         {
             Next = _ => "stages",
         },
 
         new Step("bled", "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. "
-            + "Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer."),
+            + "Mit {key:recover} oder dem Knopf „Bergen“ unten schickst du sofort jemanden los, auch unter Feuer."),
 
         new Step("stages", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Leichte Wunden verbinden die Männer sich selbst oder gegenseitig. "
             + "Bei schweren Wunden können Kameraden nur die Blutung stillen, dann wird das Kreuz gelb. Ein Sanitäter behandelt den Mann an Ort und Stelle, danach kämpft er wieder. "
