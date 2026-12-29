@@ -50,6 +50,36 @@ public class SessionTests(ITestOutputHelper output)
         Assert.All(table.Host.Current.Soldiers, soldier => Assert.Equal(0, soldier.Player));
     }
 
+    [Fact]
+    public void A_host_that_works_in_the_background_sends_the_same_match()
+    {
+        // Pictures as long as a step wait for it, so both hosts are at the same tick after each of them.
+        List<Snapshot> plain = Play(inBackground: false), background = Play(inBackground: true);
+        Assert.Equal(plain.Count, background.Count);
+        foreach (var (expected, shown) in plain.Zip(background))
+        {
+            Table.AssertSameState(expected, shown);
+            Assert.Equal(expected.Events, shown.Events);
+        }
+
+        static List<Snapshot> Play(bool inBackground)
+        {
+            using var table = new Table();
+            if (inBackground) table.Host.RunInBackground();
+            var client = table.Join();
+            var shown = new List<Snapshot>();
+            client.Ticked += shown.Add;
+            for (var i = 0; i < 600; i++)
+            {
+                // A command counts one step later in the background.
+                if (i == (inBackground ? 20 : 21)) table.StartBattle();
+                table.Host.Advance(Simulation.TickSeconds);
+                client.Advance(Simulation.TickSeconds);
+            }
+            return shown;
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

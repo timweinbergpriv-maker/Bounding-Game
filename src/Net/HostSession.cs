@@ -26,16 +26,14 @@ public sealed class HostSession : IGameSession, IDisposable
     /// <summary>Events that could not be delivered for this long are given up.</summary>
     internal const int EventTicks = 2 * Simulation.TicksPerSecond;
 
-    private const int MaxStepsPerFrame = 5;
-
     private readonly Simulation _simulation;
+    private readonly SimulationLoop _loop;
     private readonly ITransport _transport;
     private readonly HostOptions _options;
     private readonly MatchSetup _setup;
     private readonly Dictionary<int, Guest> _guests = [];
     private readonly ByteWriter _writer = new();
     private readonly ByteWriter _scratch = new();
-    private double _elapsed;
 
     public HostSession(MatchSetup setup, ITransport transport, int player = 0, HostOptions? options = null)
     {
@@ -44,7 +42,8 @@ public sealed class HostSession : IGameSession, IDisposable
         _transport = transport;
         _options = options ?? new HostOptions();
         Player = player;
-        Previous = Current = _simulation.TakeSnapshot(player);
+        _loop = new SimulationLoop(_simulation, [.. Enumerable.Range(0, setup.Players)]);
+        Previous = Current = _loop.Current(player);
         transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond };
         transport.Disconnected += (peer, _) => _guests.Remove(peer);
         transport.Received += Receive;
@@ -53,10 +52,10 @@ public sealed class HostSession : IGameSession, IDisposable
     public event Action<Snapshot>? Ticked;
 
     public int Player { get; }
-    public GameMap Map => _simulation.Map;
+    public GameMap Map => _loop.Map;
     public Snapshot Previous { get; private set; }
     public Snapshot Current { get; private set; }
-    public float Blend => (float)(_elapsed / Simulation.TickSeconds);
+    public float Blend => _loop.Blend;
 
     public HostState State => _guests.Values.Count(guest => guest.Player >= 0) == _setup.Players - 1
         ? HostState.Running
@@ -72,7 +71,10 @@ public sealed class HostSession : IGameSession, IDisposable
     public int RoundTripMs => _guests.Values.Where(guest => guest.Player >= 0)
         .Select(guest => _transport.RoundTripMs(guest.Peer)).DefaultIfEmpty(-1).Max();
 
-    public void Send(Command command) => _simulation.Submit(Player, command);
+    public void Send(Command command) => _loop.Submit(Player, command);
+
+    /// <summary>Works out the steps on another thread from now on. To be called before the view is made.</summary>
+    public void RunInBackground() => _loop.RunInBackground();
 
     public void Advance(double seconds)
     {
@@ -90,23 +92,18 @@ public sealed class HostSession : IGameSession, IDisposable
 
         if (State != HostState.Running)
         {
-            _elapsed = 0;
+            _loop.Rest();
             _transport.Flush();
             return;
         }
 
-        // After a long hitch the match falls behind instead of freezing the picture.
-        _elapsed = Math.Min(_elapsed + seconds, MaxStepsPerFrame * Simulation.TickSeconds);
-        while (_elapsed >= Simulation.TickSeconds)
+        _loop.Advance(seconds, () =>
         {
-            _elapsed -= Simulation.TickSeconds;
-            _simulation.Step();
-            Previous = Current;
-            Current = _simulation.TakeSnapshot(Player);
+            (Previous, Current) = (Current, _loop.Current(Player));
             Ticked?.Invoke(Current);
             foreach (var guest in _guests.Values)
                 if (guest.Player >= 0) Report(guest);
-        }
+        });
         _transport.Flush();
     }
 
@@ -117,7 +114,7 @@ public sealed class HostSession : IGameSession, IDisposable
     {
         // Each client is shown the match through the eyes of his own men. This is the one place
         // where the state leaves the host, so nothing a player must not know can get out.
-        var snapshot = _simulation.TakeSnapshot(guest.Player);
+        var snapshot = _loop.Current(guest.Player);
         WireForm.ToWire(snapshot, guest.Events, guest.Texts);
         if (!guest.IsNew && snapshot.Tick % _options.TicksPerSnapshot != 0) return;
 
@@ -165,7 +162,7 @@ public sealed class HostSession : IGameSession, IDisposable
                     if (guest.CommandAllowance < 1) break;
                     guest.CommandAllowance--;
                     // Whether the squads are his own is checked by the simulation.
-                    _simulation.Submit(guest.Player, command);
+                    _loop.Submit(guest.Player, command);
                     break;
                 case MessageType.Received when guest.Player >= 0:
                     var confirmed = reader.UInt(int.MaxValue) - 1;
