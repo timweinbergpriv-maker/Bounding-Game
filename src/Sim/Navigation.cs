@@ -19,6 +19,10 @@ internal sealed class Navigation(GameMap map)
     /// shared; a few steps to the next wall are not, or a man would first walk where his comrade went.
     /// </summary>
     private const float SharedShare = 0.25f;
+    private static readonly float[] Closer = [1, 0.5f, 0];
+    private const float WidestSpread = 14;
+    private const float Interval = 2.5f;
+    private const float IntervalPush = 0.4f;
 
     [NotSaved] private readonly Pathfinder _pathfinder = new(map);
     /// <summary>Only made once there is a vehicle.</summary>
@@ -82,12 +86,14 @@ internal sealed class Navigation(GameMap map)
             }
             if (Shared(soldier) is { } shared)
             {
+                shared = Spread(soldier, request.Action, shared);
                 request.Action.SetPath(shared);
                 Note(request.Action, soldier, shared);
                 continue;
             }
             var path = _pathfinder.FindPath(soldier.Position, soldier.Destination);
             if (path is not null) _trunks[soldier.Squad.Id] = (soldier.Position, soldier.Destination, path);
+            if (path is not null) path = Spread(soldier, request.Action, path);
             request.Action.SetPath(path);
             if (path is not null) Note(request.Action, soldier, path);
         }
@@ -112,6 +118,41 @@ internal sealed class Navigation(GameMap map)
     }
 
     /// <summary>
+    /// A searched way leads round the same corners for everyone, and a squad that follows it
+    /// walks in a bunch from the first corner on. So each man goes round a corner at his own
+    /// place beside it, where the squad is to stand at the end. Through a gap too narrow for that
+    /// they go one after the other and draw apart again on the way to the next corner.
+    /// </summary>
+    private List<Vector2> Spread(Soldier soldier, MoveAction action, List<Vector2> path)
+    {
+        var squad = soldier.Squad;
+        if (action.Kind != ActionKind.FollowOrder || !squad.HasDestination || path.Count < 2) return path;
+        var beside = soldier.Destination - squad.OrderCentre;
+        if (beside.Length() is < 0.5f or > WidestSpread) return path;
+
+        // Whatever he does, from where he is he can always walk straight to the next corner of
+        // the searched way, so that the way never leads into a wall.
+        var spread = new List<Vector2>(path.Count + 2);
+        var from = soldier.Position;
+        for (var i = 0; i < path.Count - 1; i++)
+        {
+            Vector2 corner = path[i], next = path[i + 1], place = corner + beside;
+            // Not where it would mean walking past the next corner and back to it.
+            if (Vector2.Dot(place - from, next - place) > 0
+                && _pathfinder.IsLineClear(corner, place) && _pathfinder.IsLineClear(from, place) && _pathfinder.IsLineClear(place, next))
+            {
+                spread.Add(place);
+                from = place;
+                continue;
+            }
+            spread.Add(corner);
+            from = corner;
+        }
+        spread.Add(path[^1]);
+        return spread;
+    }
+
+    /// <summary>
     /// The way of a comrade, moved over so that it starts and ends where this man does. A squad
     /// then walks side by side on one search, as long as nothing stands in the shifted way.
     /// </summary>
@@ -126,10 +167,21 @@ internal sealed class Navigation(GameMap map)
         var last = soldier.Position;
         for (var i = 0; i < trunk.Path.Count; i++)
         {
-            var point = trunk.Path[i] + Vector2.Lerp(atStart, atGoal, (i + 1f) / trunk.Path.Count);
-            if (!_pathfinder.IsLineClear(last, point)) return null;
-            path.Add(point);
-            last = point;
+            // Where something stands beside the comrade's way, he closes up to it for that stretch.
+            var beside = Vector2.Lerp(atStart, atGoal, (i + 1f) / trunk.Path.Count);
+            Vector2? point = null;
+            foreach (var share in Closer)
+            {
+                var place = trunk.Path[i] + beside * share;
+                if (!_pathfinder.IsLineClear(last, place)) continue;
+                point = place;
+                break;
+            }
+            // The end is his own place and no other.
+            if (i == trunk.Path.Count - 1 && point != soldier.Destination) return null;
+            if (point is not { } next) return null;
+            path.Add(next);
+            last = next;
         }
         return path;
     }
@@ -174,7 +226,35 @@ internal sealed class Navigation(GameMap map)
             }
         }
         var strength = push.Length();
-        return strength < 0.001f ? Vector2.Zero : push / strength * MathF.Min(strength, 0.7f) * speed;
+        var giving = strength < 0.001f ? Vector2.Zero : push / strength * MathF.Min(strength, 0.7f) * speed;
+        return giving + KeepInterval(soldier, ahead) * speed;
+    }
+
+    /// <summary>
+    /// Men of a squad who walk the same way do not tread on each other's heels or rub shoulders:
+    /// whoever has a comrade closer than a few steps drifts sideways, away from him, as long as
+    /// there is room. Only sideways, so that nobody is held up or hurried by it.
+    /// </summary>
+    private Vector2 KeepInterval(Soldier soldier, Vector2 ahead)
+    {
+        var side = new Vector2(-ahead.Y, ahead.X);
+        var drift = 0f;
+        var members = soldier.Squad.Members;
+        for (var i = 0; i < members.Count; i++)
+        {
+            var other = members[i];
+            if (other == soldier || other.IsAway || other.Velocity.LengthSquared() < 0.25f || Vector2.Dot(other.Velocity, ahead) <= 0) continue;
+            var away = soldier.Position - other.Position;
+            var distance = away.Length();
+            if (distance >= Interval) continue;
+            var across = Vector2.Dot(away, side);
+            // One right behind the other: the one with the lower number steps to the left.
+            var sign = MathF.Abs(across) > 0.2f ? MathF.Sign(across) : soldier.Id < other.Id ? 1 : -1;
+            drift += sign * (1 - distance / Interval);
+        }
+        if (MathF.Abs(drift) < 0.01f) return Vector2.Zero;
+        drift = Math.Clamp(drift, -1, 1) * IntervalPush;
+        return map.IsPassable(soldier.Position + side * MathF.Sign(drift) * 1.5f) ? side * drift : Vector2.Zero;
     }
 
     /// <summary>Moves the body as its action wants: with inertia, and never through walls.</summary>

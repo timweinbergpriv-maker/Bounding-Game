@@ -17,6 +17,7 @@ internal sealed class Detours
 
     /// <summary>Ground in view of the enemy costs this many times more than hidden ground.</summary>
     private const float SeenCost = 5;
+    private const float Leeway = 1.1f;
 
     /// <summary>Nodes looked at per tick while a search is running.</summary>
     private const int NodesPerTick = 120;
@@ -181,17 +182,80 @@ internal sealed class Detours
         List<Vector2> route = [_goal];
         for (var node = _cameFrom[to]; node != from; node = _cameFrom[node]) route.Add(Centre(node));
         route.Reverse();
+        route = Straighten(route);
 
         float length = 0, seen = 0;
         var last = _start;
         foreach (var point in route)
         {
             var stretch = Vector2.Distance(last, point);
+            var parts = Math.Max(1, (int)MathF.Ceiling(stretch / Step));
+            for (var part = 1; part <= parts; part++)
+                seen += stretch / parts * _world.Exposure.At(Vector2.Lerp(last, point, (float)part / parts), _spots);
             length += stretch;
-            seen += stretch * _world.Exposure.At(point, _spots);
             last = point;
         }
         return new Detour(route, length, seen);
+    }
+
+    /// <summary>
+    /// The search goes from block to block and so knows eight directions only: its ways run in
+    /// steps and right angles even across an open field. Where a man can just as well walk
+    /// straight across, without being seen more for it, the corners in between are left out.
+    /// </summary>
+    private List<Vector2> Straighten(List<Vector2> route)
+    {
+        List<Vector2> straight = [];
+        var from = _start;
+        for (var i = 0; i < route.Count;)
+        {
+            var reach = i;
+            var round = Weigh(from, route[i]) ?? default;
+            for (var next = i + 1; next < route.Count; next++)
+            {
+                var stretch = Weigh(route[next - 1], route[next]) ?? default;
+                round = (round.Weight + stretch.Weight, round.Seen + stretch.Seen);
+                if (Weigh(from, route[next]) is not { } across || across.Weight > round.Weight * Leeway || across.Seen > round.Seen + 0.1f) break;
+                reach = next;
+            }
+            straight.Add(route[reach]);
+            from = route[reach];
+            i = reach + 1;
+        }
+        return straight;
+    }
+
+    /// <summary>
+    /// What a straight stretch costs as the search counts it, and how many metres of it the enemy
+    /// sees, or null where something stands in it.
+    /// </summary>
+    private (float Weight, float Seen)? Weigh(Vector2 from, Vector2 to)
+    {
+        var map = _world.Map;
+        var length = Vector2.Distance(from, to);
+        var parts = Math.Max(1, (int)MathF.Ceiling(length / Step));
+        float weight = 0, seen = 0, effort = 0;
+        var part = 1;
+        for (var walked = Sample / 2; walked < length; walked += Sample)
+        {
+            var point = Vector2.Lerp(from, to, walked / length);
+            if (!map.IsPassable(point)) return null;
+            if (walked > length * part / parts)
+            {
+                Count(Vector2.Lerp(from, to, (float)part / parts));
+                (effort, part) = (0, part + 1);
+            }
+            effort += Sample / GameMap.Values(map.TerrainAt(point)).Speed;
+        }
+        Count(to);
+        return (weight, seen);
+
+        void Count(Vector2 end)
+        {
+            var exposure = _world.Exposure.At(end, _spots);
+            weight += effort * (1 + (SeenCost - 1) * exposure);
+            seen += length / parts * exposure;
+        }
     }
 
     private int NodeOf(Vector2 p) =>
