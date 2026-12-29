@@ -13,5 +13,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Sim/Sim.csproj" />
+    <ProjectReference Include="../../tools/texts/Texts.csproj" />
+    <Compile Include="../../game/scripts/text/Words.cs" Link="Words.cs" />
   </ItemGroup>
 </Project>
