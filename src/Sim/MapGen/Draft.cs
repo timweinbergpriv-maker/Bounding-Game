@@ -29,11 +29,13 @@ internal sealed class Draft
     private readonly float[] _roadDistance;
     private readonly float[] _waterDistance;
 
-    public Draft(MapSettings settings, uint seed)
+    public Draft(MapSettings settings, uint seed) : this((int)settings.Size, seed) => Settings = settings;
+
+    /// <summary>For a map that is laid out by hand instead of from settings.</summary>
+    public Draft(int size, uint seed)
     {
-        Settings = settings;
         Seed = seed;
-        Size = (int)settings.Size;
+        Size = size;
         _ground = new Terrain[Size * Size];
         Heights = new float[(Size + 1) * (Size + 1)];
         _roadDistance = new float[Size * Size];
@@ -42,7 +44,7 @@ internal sealed class Draft
         Array.Fill(_waterDistance, FarAway);
     }
 
-    public MapSettings Settings { get; }
+    public MapSettings Settings { get; } = MapSettings.Default;
 
     /// <summary>The seed of this attempt.</summary>
     public uint Seed { get; }
@@ -105,6 +107,66 @@ internal sealed class Draft
             for (var cx = Math.Max(0, x - reach); cx <= Math.Min(Size - 1, x + reach); cx++)
                 if (this[cx, cz] == terrain) return true;
         return false;
+    }
+
+    /// <summary>Every house stands on level ground that runs out into the slope around it.</summary>
+    public void LevelBuildings()
+    {
+        const int fringe = 5;
+        var levels = new List<float>();
+        var isLevel = new bool[Heights.Length];
+        foreach (var house in Buildings)
+        {
+            var sum = 0f;
+            for (var z = house.Z; z <= house.Z + house.Depth; z++)
+                for (var x = house.X; x <= house.X + house.Width; x++)
+                    sum += Height(x, z);
+            levels.Add(sum / ((house.Width + 1) * (house.Depth + 1)));
+        }
+        for (var i = 0; i < levels.Count; i++)
+        {
+            var house = Buildings[i];
+            for (var z = house.Z; z <= house.Z + house.Depth; z++)
+            {
+                for (var x = house.X; x <= house.X + house.Width; x++)
+                {
+                    Height(x, z) = levels[i];
+                    isLevel[z * (Size + 1) + x] = true;
+                }
+            }
+        }
+        for (var i = 0; i < levels.Count; i++)
+        {
+            var house = Buildings[i];
+            for (var z = Math.Max(0, house.Z - fringe); z <= Math.Min(Size, house.Z + house.Depth + fringe); z++)
+            {
+                for (var x = Math.Max(0, house.X - fringe); x <= Math.Min(Size, house.X + house.Width + fringe); x++)
+                {
+                    if (isLevel[z * (Size + 1) + x]) continue;
+                    var dx = Math.Max(Math.Max(house.X - x, x - house.X - house.Width), 0);
+                    var dz = Math.Max(Math.Max(house.Z - z, z - house.Z - house.Depth), 0);
+                    var share = MathF.Max(0, 1 - (Math.Max(dx, dz) - 1) / (float)fringe);
+                    Height(x, z) += (levels[i] - Height(x, z)) * share;
+                }
+            }
+        }
+    }
+
+    /// <summary>Plants on open ground, but keeps roads and doors clear and leaves room between the trunks.</summary>
+    public void Plant(int x, int z, Terrain plant)
+    {
+        if (!IsOpen(x, z) || RoadDistance(x, z) < 1.2f || IsNear(x, z, 2, Terrain.Building)) return;
+        if (plant == Terrain.Tree && (IsNear(x, z, 1, Terrain.Tree) || IsNear(x, z, 1, Terrain.LowWall))) return;
+        this[x, z] = plant;
+    }
+
+    /// <summary>In the draft the whole house counts as built up; its rooms are laid out with the finished map.</summary>
+    public void Put(Building building)
+    {
+        Buildings.Add(building);
+        for (var z = building.Z; z < building.Z + building.Depth; z++)
+            for (var x = building.X; x < building.X + building.Width; x++)
+                this[x, z] = Terrain.Building;
     }
 
     /// <summary>Writes the finished draft down as a map.</summary>

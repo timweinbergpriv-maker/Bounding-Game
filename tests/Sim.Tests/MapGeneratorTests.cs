@@ -244,7 +244,7 @@ public class MapGeneratorTests
         return heights.Max() - heights.Min();
     }
 
-    private static ulong Fingerprint(GameMap map)
+    internal static ulong Fingerprint(GameMap map)
     {
         var hash = 14695981039346656037UL;
         for (var z = 0; z <= map.Depth; z++)

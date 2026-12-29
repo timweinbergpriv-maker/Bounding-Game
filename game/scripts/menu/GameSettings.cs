@@ -115,7 +115,18 @@ public static class GameSettings
         "Ihr haltet einen Stützpunkt. Der Computer greift in Wellen an, jede stärker als die vorige.",
     ]);
 
-    public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
+    public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Fertig"], 0, "Woher die Karte kommt.",
+    [
+        "Eine zufällig erzeugte Karte. Größe, Gelände, Orte und Bewuchs stellst du selbst ein.",
+        "Eine von Hand gestaltete Karte zum direkten Losspielen.",
+    ]);
+
+    /// <summary>Which of the maps made by hand.</summary>
+    public static readonly Setting MadeMap = new("map_made", "Fertige Karte", [.. MapCatalog.All.Select(map => map.Name)], 0, "Jede dieser Karten ist für beide Seiten gleich gut.",
+        [.. MapCatalog.All.Select(map => map.Description)]);
+
+    /// <summary>What a match passes on to say which map is played.</summary>
+    public static string MapCode => MapKind.Pick(Map.ToCode(), MapCatalog.All[MadeMap.Choice].Code);
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 1, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
         "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
@@ -190,7 +201,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 
