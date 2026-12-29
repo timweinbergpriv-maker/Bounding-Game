@@ -80,9 +80,6 @@ public static class Controls
     public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
         "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.J);
 
-    public static readonly Shortcut TrialShell = new("trial_shell", "Testeinschlag",
-        "Lässt eine schwere Granate dort einschlagen, wo die Maus ist. Nur zum Ausprobieren und nur im Einzelspiel.", Key.K);
-
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -129,7 +126,6 @@ public static class Controls
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
-        ("Ausprobieren", [TrialShell]),
     ];
 
     private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);

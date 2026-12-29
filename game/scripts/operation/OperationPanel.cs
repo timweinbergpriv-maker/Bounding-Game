@@ -12,8 +12,8 @@ namespace Bounding.Game;
 /// </summary>
 public partial class OperationPanel : VBoxContainer
 {
-    private const int TextSize = 13;
-    private const int SmallText = 12;
+    private const int TextSize = 15;
+    private const int SmallText = 14;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation, StructureKind.Outpost];

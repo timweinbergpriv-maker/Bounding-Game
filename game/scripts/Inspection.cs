@@ -97,6 +97,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
     }
 
+    /// <summary>True when the game was started to take pictures or to measure.</summary>
+    public static bool IsWanted => OS.GetCmdlineUserArgs().Any(argument => argument.StartsWith("--shot", StringComparison.Ordinal) || argument.StartsWith("--measure", StringComparison.Ordinal));
+
     public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, BattleViews views, ArmyView army)
     {
         var wishes = OS.GetCmdlineUserArgs().Where(argument => argument.StartsWith("--", StringComparison.Ordinal))
@@ -155,7 +158,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : view[0] != "piloting" && WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
-        camera.Show(focus, numbers[^2], numbers[^1]);
+        // "--view=start" leaves the camera where the match begins.
+        if (view[0] != "start") camera.Show(focus, numbers[^2], numbers[^1]);
 
         // In an operation squads have joined by now.
         own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
