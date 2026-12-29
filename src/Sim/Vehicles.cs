@@ -133,6 +133,9 @@ internal sealed class Vehicles(World world)
     private const float MostUncertain = 12;
     private const float AlignedDegrees = 3;
     private const float FirePlaceSeconds = 12;
+
+    /// <summary>There is no direction to a place this near.</summary>
+    private const float NoDirectionMetres = 1;
     private const float BombardSeconds = 60;
 
     /// <summary>So many men this close together are worth a shell.</summary>
@@ -263,6 +266,7 @@ internal sealed class Vehicles(World world)
     {
         var (commander, isMoving) = (vehicle.Commander, vehicle.Way is not null);
         var distance = Vector2.Distance(vehicle.Position, target);
+        if (distance < NoDirectionMetres) return Reasons.TooFarOrNear(distance, NoDirectionMetres, float.MaxValue);
         if (!isShell)
         {
             return isMoving ? null : distance > commander.Weapon.Values.Range ? "Zu weit weg zum Schießen"
@@ -626,7 +630,8 @@ internal sealed class Vehicles(World world)
     private void Aim(Vehicle vehicle)
     {
         var commander = vehicle.Commander;
-        if (vehicle.FirePlace is not null && world.Tick >= vehicle.FirePlaceUntil) vehicle.FirePlace = null;
+        // Driving over the place it was told to fire at, it has no direction to fire in.
+        if (vehicle.FirePlace is { } spot && (world.Tick >= vehicle.FirePlaceUntil || Vector2.Distance(spot, vehicle.Position) < NoDirectionMetres)) vehicle.FirePlace = null;
         // What stands right in front of him counts more than a place he was told to fire at.
         var isSeen = vehicle.Target is { IsVisible: true };
         var place = isSeen || vehicle.FirePlace is null ? vehicle.Target?.Position : vehicle.FirePlace;
