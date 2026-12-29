@@ -90,6 +90,7 @@ public static class OperationText
             News.OutpostLost => "Du hast einen Vorposten verloren.",
             News.OutpostTaken => "Du hast einen Vorposten des Gegners eingenommen. Sein Vorrat gehört jetzt dir.",
             News.OutpostEmpty => "Ein Vorposten hat keinen Vorrat mehr.",
+            News.MenArrived => "Ersatzleute sind angekommen und gehen zu ihren Trupps.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),

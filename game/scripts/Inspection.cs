@@ -24,7 +24,7 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built, "selected,12,0" at their heavy weapon after the order; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
-/// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
+/// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6"; with "--near" and no order they count from the first man of the selected squads.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,rhold:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand.
@@ -220,8 +220,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         if (wishes.TryGetValue("--shells", out var shells))
         {
+            // With "--near" and no order they count from the first man of the selected squads, to show losses.
+            var from = wishes.ContainsKey("--near") && !wishes.ContainsKey("--order")
+                ? session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position : default;
             foreach (var shell in shells.Split('/').Select(place => place.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray()))
-                session.Send(new TrialShellCommand(new SimVector(shell[0], shell[1])));
+                session.Send(new TrialShellCommand(new SimVector(shell[0] + from.X, shell[1] + from.Y)));
             // The match stands still for the picture, but its dust is to settle when a time is given.
             if (wishes.ContainsKey("--after")) Engine.TimeScale = 10;
             var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
@@ -571,6 +574,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private SimVector? WaitFor(string kind)
     {
         if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
+        if (kind == "base" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Base && one.Player == session.Player).ToArray() is [var home, ..]) return OperationText.Middle(home);
         if (kind == "outpost" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Outpost).ToArray() is [var outpost, ..]) return OperationText.Middle(outpost);
         Func<SoldierState, bool>? isMeant = kind switch
         {
