@@ -44,6 +44,9 @@ internal sealed partial class Mind(World world, Soldier self)
     /// <summary>The enemy he could shoot at right now, found anew in every decision.</summary>
     [NotSaved] private Contact? _inSight;
     private int _nextSearch;
+
+    /// <summary>The next look round for cover. It has a clock of its own, so that it does not hold up a man who runs.</summary>
+    private int _nextCoverSearch;
     private int _restingSince;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
@@ -101,6 +104,7 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderDuty();
         ConsiderFallingBack(threat);
         ConsiderCover(threat);
+        ConsiderLeavingHouse(threat);
         ConsiderSelfAid();
         ConsiderFire();
         ConsiderGrenade();
@@ -171,6 +175,8 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self is { OrderedPlace: null, Climbed: not null, Duty: null } && self.Action is not MoveAction)
             (self.OrderedPlace, self.OrderedStorey) = (self.Position, self.Storey);
         if (self.OrderedPlace is not { } place) return;
+        // Nobody goes to a window a tank has under its gun.
+        if (world.Map.HouseAt(place) is { } ordered && IsDeathTrap(ordered)) return;
         // Whoever is being bandaged holds still.
         if (self.Rescuer is not null) return;
         // Whoever has lost his nerve only follows when the squad falls back anyway.
@@ -184,7 +190,8 @@ internal sealed partial class Mind(World world, Soldier self)
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
         if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
-            && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
+            && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom]
+            && (ProtectionAt(self.Position, threat) >= 60 || world.Map.HouseAt(self.Position) is not null))
         {
             self.OrderedPlace = null;
             return;
@@ -258,21 +265,42 @@ internal sealed partial class Mind(World world, Soldier self)
         return choice;
     }
 
+    /// <summary>So long after the last bullets close by he still counts himself as shot at.</summary>
+    private const float ShotAtSeconds = 20;
+
+    /// <summary>After so many seconds without a bullet close by the fire has slackened: the moment for a longer run.</summary>
+    private const float LullSeconds = 2;
+
+    /// <summary>Cover this close is better than any house further off.</summary>
+    private const float CoverAtHandMetres = 4.5f;
+
     private void ConsiderCover(Contact? threat)
     {
-        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch) return;
+        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextCoverSearch) return;
         var danger = MathF.Max(Condition.Suppression / 60, threat.IsVisible ? 0.6f : threat.Uncertainty <= UncertainContactLimit ? 0.35f : 0);
+        // Bullets close by are danger enough, also from someone he has not made out. Whoever is out
+        // to fetch a man or carries one has other things on his mind, and in a house or a trench he
+        // is where he wants to be.
+        var wasShotAt = Condition.SecondsSinceFire < ShotAtSeconds && self.Duty is null && !world.IsSheltered(self.Position);
+        if (wasShotAt) danger = MathF.Max(danger, 0.6f);
         var factor = MathF.Min(1, danger) * (1 - ProtectionAt(self.Position, threat) / 100f);
         if (factor < 0.2f) return;
 
-        _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
-        if (FindCover(threat) is not { } place) return;
+        _nextCoverSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
+        var found = FindCover(threat);
+        var facing = found is { } spot ? Formations.Facing(threat.Position - spot) : 0;
+        // With nothing to get behind within a few steps, a house close by is the better choice. The way
+        // there is long, so he waits for the fire to slacken.
+        var isLull = Condition.SecondsSinceFire >= LullSeconds;
+        if (wasShotAt && isLull && Condition.Pressure < Pressure.Pinned && (found is null || Vector2.Distance(found.Value, self.Position) > CoverAtHandMetres)
+            && FindHouse(threat) is { } room)
+            (found, facing) = (room.Place, room.Facing);
+        if (found is not { } place) return;
         var floor = Floor;
         Offer(ActionKind.TakeCover, factor, () =>
         {
             world.Places.Reserve(self, place, storey: floor);
-            return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
-                Formations.Facing(threat.Position - place), "Geht in Deckung");
+            return new MoveAction(world, ActionKind.TakeCover, Approach.Fast, facing, "Geht in Deckung");
         });
     }
 

@@ -72,18 +72,22 @@ public class RocketTests
         Assert.Empty(Run(simulation, 10).OfType<RocketEvent>());
     }
 
-    /// <summary>Behind a wall and beside a rifle squad, as a leader would place them. Upstairs a machine gun is easier to hit with bullets, too.</summary>
+    /// <summary>
+    /// Behind a wall and beside a rifle squad, as a leader would place them. Upstairs a machine gun is easier to hit with bullets, too.
+    /// Whoever lives through a rocket gets out of the house, so fewer of them fall in it than before they did that.
+    /// </summary>
     [Theory]
-    [InlineData(4, 0.25f)]
+    [InlineData(4, 0.1f)]
     [InlineData(6, 0.1f)]
     public void Rockets_drive_a_machine_gun_out_of_a_house_when_bullets_do_not(float height, float more)
     {
-        var (with, without) = (LossesInside(hasLauncher: true, height), LossesInside(hasLauncher: false, height));
-        Assert.True(with > without + more, $"{with:P0} statt {without:P0} Ausfälle");
+        var (with, without) = (Fight(hasLauncher: true, height), Fight(hasLauncher: false, height));
+        Assert.True(with.Losses > without.Losses + more, $"{with.Losses:P0} statt {without.Losses:P0} Ausfälle");
+        Assert.True(with.StillInside < without.StillInside * 0.7f, $"{with.StillInside:P0} statt {without.StillInside:P0} der Einsatzfähigen sind noch im Haus");
 
-        static float LossesInside(bool hasLauncher, float height)
+        static (float Losses, float StillInside) Fight(bool hasLauncher, float height)
         {
-            var losses = 0;
+            int losses = 0, fit = 0, inside = 0;
             Parallel.For(1, Runs + 1, seed =>
             {
                 var (simulation, house, squad) = Meadow((uint)seed, height: height);
@@ -93,8 +97,10 @@ public class RocketTests
                 if (!hasLauncher) foreach (var man in squad.Members) man.Gear = null;
                 Run(simulation, 90);
                 Interlocked.Add(ref losses, enemy.Members.Count(man => !man.Condition.IsConscious));
+                Interlocked.Add(ref fit, enemy.Fit.Count());
+                Interlocked.Add(ref inside, enemy.Fit.Count(man => simulation.Map.HouseAt(man.Position) is not null));
             });
-            return losses / (3f * Runs);
+            return (losses / (3f * Runs), fit == 0 ? 0 : inside / (float)fit);
         }
     }
 

@@ -77,6 +77,16 @@ internal sealed class Destruction(World world)
     private readonly SortedDictionary<int, Wreck> _houses = [];
     private readonly SortedDictionary<int, Wreck> _cells = [];
 
+    /// <summary>The tick at which a gun or a launcher last hit each house.</summary>
+    private readonly SortedDictionary<int, int> _shelled = [];
+
+    /// <summary>True when a tank gun or a rocket has hit the house within so many seconds: whoever is in there knows he is its target.</summary>
+    public bool IsShelled(Building house, float seconds)
+    {
+        var number = world.Map.Buildings.IndexOf(house);
+        return number >= 0 && _shelled.TryGetValue(number, out var tick) && world.Tick - tick <= World.Ticks(seconds);
+    }
+
     private sealed class Wreck
     {
         public float Damage { get; set; }
@@ -126,7 +136,11 @@ internal sealed class Destruction(World world)
 
         world.Works.Blow(place, charge);
         foreach (var cell in broken) Break(cell);
-        foreach (var (number, force) in strain) Strain(number, force);
+        foreach (var (number, force) in strain)
+        {
+            if (explosive is Explosive.TankShell or Explosive.Rocket) _shelled[number] = world.Tick;
+            Strain(number, force);
+        }
     }
 
     /// <summary>Once a second: whoever has a damaged thing in view from now on knows its present state.</summary>
