@@ -238,14 +238,11 @@ internal sealed class Works(World world)
         .Where(pair => pair.Value.IsDone && (pair.Value.Kind == WorkKind.TankTrap || (pair.Value.Kind == WorkKind.TankMine && pair.Value.KnownTo.Contains(player))))
         .Select(pair => world.Map.Centre(pair.Key));
 
-    /// <summary>Marks out a work. What was planned there before for the same thing goes over to it.</summary>
+    /// <summary>Marks out a work. Whatever the player had planned there before gives way to it.</summary>
     public WorkPlan Plan(int player, WorkKind kind, List<int> cells, List<int> roofs, List<int>? front, Vector2 middle, float facing)
     {
-        foreach (var plan in _plans.Where(plan => plan.Player == player))
-        {
-            plan.Yield(kind, cells);
-            plan.Yield(WorkKind.Dugout, roofs);
-        }
+        HashSet<int> taken = [.. cells, .. roofs];
+        foreach (var plan in _plans.Where(plan => plan.Player == player)) plan.Yield(taken);
         var made = new WorkPlan(++_nextPlan, player, kind, cells, roofs, front, middle, facing);
         _plans.Add(made);
         return made;
@@ -294,10 +291,14 @@ internal sealed class Works(World world)
     public PlannedWork[] PlannedBy(int player, bool all = false) => _plans.Count == 0 ? [] : [.. _plans.Where(plan => all || plan.Player == player)
         .SelectMany(plan => Left(plan).Select(piece => new PlannedWork(piece.Cell % world.Map.Width, piece.Cell / world.Map.Width, piece.Kind, plan.Id)))];
 
+    /// <summary>Whether men of the player are building something else in this cell, so that a hole dug there would only undo their work.</summary>
+    public bool IsMeantForOther(int player, int cell, WorkKind kind) => _plans.Exists(plan => plan.Player == player
+        && (plan.Cells.Contains(cell) ? plan.Kind != kind : kind != WorkKind.Dugout && plan.Roofs.Contains(cell)) && BuildersOf(plan).Any());
+
     /// <summary>One tick of work by one man. True when the piece is finished.</summary>
     public bool Work(Soldier soldier, int cell, WorkKind kind)
     {
-        if (!IsOpen(cell, kind)) return true;
+        if (!IsOpen(cell, kind) || IsMeantForOther(soldier.Squad.Player, cell, kind)) return true;
         if (!_sites.TryGetValue(cell, out var site) || site.IsDone || site.Kind != kind)
         {
             // A hole that is there already is that much of the trench.

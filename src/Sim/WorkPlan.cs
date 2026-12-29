@@ -35,9 +35,9 @@ internal sealed class WorkPlan(int id, int player, WorkKind kind, List<int> cell
     }
 
     /// <summary>These pieces are part of another plan from now on.</summary>
-    public void Yield(WorkKind work, IReadOnlyCollection<int> to)
+    public void Yield(IReadOnlyCollection<int> to)
     {
-        if (work == Kind) Cells = [.. Cells.Where(cell => !to.Contains(cell))];
-        if (work == WorkKind.Dugout) Roofs = [.. Roofs.Where(cell => !to.Contains(cell))];
+        Cells = [.. Cells.Where(cell => !to.Contains(cell))];
+        Roofs = [.. Roofs.Where(cell => !to.Contains(cell))];
     }
 }

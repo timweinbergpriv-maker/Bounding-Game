@@ -634,6 +634,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         if (Drill != Drill.Build) return;
         _work.Clear();
+        _beside.Clear();
         (_hasWork, _coverers, _plan) = (false, [], null);
         world.Report(squad, "Nachschub reicht nicht zum Bauen.");
         Report = "Bau abgebrochen: zu wenig Nachschub";
@@ -687,6 +688,8 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     private void GiveWork(Soldier man)
     {
+        // With the piece of the man before him all was done.
+        if (!_hasWork) return;
         _beside.Remove(man.Id);
         // What they come across while they clear goes with the rest.
         if (_clears) _sites = [.. _sites.Union(world.Works.ObstaclesNear(_workMiddle, Balance.Default.Works.ClearRadius, squad.Player))];
@@ -695,8 +698,7 @@ internal sealed partial class Tactics(World world, Squad squad)
 
         if (_plan is { } plan)
         {
-            var isDone = world.Works.IsFinished(plan);
-            if (isDone)
+            if (world.Works.IsFinished(plan))
             {
                 world.Works.Complete(plan);
                 return;
@@ -772,7 +774,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         var sites = (plan.Front ?? plan.Cells).OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         var share = sites[(sites.Count * part / parts)..(sites.Count * (part + 1) / parts)];
-        SpreadAlong(share.Count > 0 ? share : sites, part > 0 ? null : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
+        SpreadAlong(share.Count > 0 ? share : sites, part > 0 || sites.Count == 0 ? null : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
     }
 
     /// <summary>
@@ -822,6 +824,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         else if (!_hasUpperHand || IsHardPressed(fit, able))
         {
             _work.Clear();
+            _beside.Clear();
             (_coverers, _hasUpperHand) = ([], false);
             _calmSince = world.Tick;
             if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
@@ -852,6 +855,7 @@ internal sealed partial class Tactics(World world, Squad squad)
                 _coverers.Add(man.Id);
                 // His piece goes to whoever is free next. He fights from where he is.
                 _work.Remove(man.Id);
+                _beside.Remove(man.Id);
                 if (man.OrderedPlace is not null && man.Climbed is null) man.OrderedPlace = null;
                 man.Reconsider();
             }
@@ -864,7 +868,11 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // Whoever lost his piece of work to a wound or a fight leaves it to the others.
-        foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
+        foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList())
+        {
+            _work.Remove(id);
+            _beside.Remove(id);
+        }
         foreach (var man in fit.Where(m => IsAble(m) && !_coverers.Contains(m.Id) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null))
         {
             GiveWork(man);
@@ -903,6 +911,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         Report = null;
         _isSetBack = false;
         _work.Clear();
+        _beside.Clear();
         (_coverers, _ableAtWork) = ([], 0);
         if (squad.Leader is { } leader && Certain(leader).Count == 0) world.Say(leader, "Weiterbauen!");
         ContinueWork(fit, Certain(squad.Leader));

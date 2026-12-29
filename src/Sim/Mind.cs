@@ -436,7 +436,7 @@ internal sealed partial class Mind(World world, Soldier self)
         var cell = world.Map.CellOf(self.Position);
         if (self.Action is not DigAction && (self.Squad.Order is null || Freedom == Freedom.Tight
             || world.Tick - _restingSince < World.Ticks(rules.RestSeconds))) return;
-        if (world.IsSheltered(self.Position) || !world.Works.IsOpen(cell, WorkKind.Foxhole)) return;
+        if (world.IsSheltered(self.Position) || !world.Works.IsOpen(cell, WorkKind.Foxhole) || world.Works.IsMeantForOther(self.Squad.Player, cell, WorkKind.Foxhole)) return;
         if (world.Cover.Protection(cell, Formations.Direction(self.OrderedFacing), Stance.Kneeling) >= 50) return;
         Offer(ActionKind.Dig, 1, () => self.Action as DigAction ?? new DigAction(world, cell, WorkKind.Foxhole));
     }
