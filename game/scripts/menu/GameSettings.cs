@@ -141,8 +141,15 @@ public static class GameSettings
         "Die Angriffe hören nicht auf. Es zählt, wie viele du abwehrst.",
     ]);
 
+    public static readonly Setting Attackers = new("defence_level", "Angreifer", ["Leicht", "Normal", "Schwer"], 1, "Wie stark die Wellen sind.",
+    [
+        "Jede Welle hat etwa ein Drittel weniger Soldaten.",
+        "Die Wellen wachsen von rund 15 auf über 50 Soldaten.",
+        "Jede Welle hat etwa ein Drittel mehr Soldaten.",
+    ]);
+
     /// <summary>How the next defence is set up.</summary>
-    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
+    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0), Attackers.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard));
 
     public static readonly Setting TimeOfDay = new("time_of_day", "Tageszeit", ["Tag", "Dämmerung", "Nacht"], 0, "Wie hell es während der Partie ist.",
     [
@@ -177,7 +184,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 
