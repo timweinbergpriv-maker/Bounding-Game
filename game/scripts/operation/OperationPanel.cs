@@ -214,7 +214,7 @@ public partial class OperationPanel : VBoxContainer
     {
         var engineers = _session.Current.Squads.Where(squad => squad.Player == _session.Player && squad.Type == SquadType.Engineer)
             .Select(squad => squad.Id).ToHashSet();
-        return _session.Current.Soldiers.Any(man => man.Wound < Wound.Critical && engineers.Contains(man.SquadId));
+        return _session.Current.Soldiers.Any(man => man.IsFit && engineers.Contains(man.SquadId));
     }
 
     private void Toggle(VBoxContainer list)

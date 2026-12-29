@@ -106,6 +106,12 @@ public enum News : byte
 
     /// <summary>New men have come for squads that had lost some.</summary>
     MenArrived,
+
+    /// <summary>One of the own men has given himself up to the enemy.</summary>
+    GaveUp,
+
+    /// <summary>An enemy has given himself up to the player's men.</summary>
+    Captured,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -157,7 +163,7 @@ public enum ForceSize : byte
 /// What an operation has cost and brought one side. Out counts the men who could no longer fight when it
 /// ended, the dead among them. Sites are those that counted for the side at the end.
 /// </summary>
-public readonly record struct SideResult(int Squads, int Men, int Out, int Dead, int VehiclesLost, int LorriesLost, int Sites);
+public readonly record struct SideResult(int Squads, int Men, int Out, int Dead, int VehiclesLost, int LorriesLost, int Sites, int Captured = 0);
 
 /// <summary>How it all stood in the moment the operation was decided, one entry for each player. Then nothing is a secret any more.</summary>
 public sealed record OperationResult(int Tick, SideResult[] Sides);

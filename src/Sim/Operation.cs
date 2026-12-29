@@ -986,7 +986,7 @@ internal sealed class Operation
 
     private void Provide(Side side)
     {
-        side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive);
+        side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive && soldier.Captor < 0);
         var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
         side.Inflow = Force.Supply * ((side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]));
         side.MenLimit = Math.Min(Rules.MostMen, (Defence is null ? Force.StartMen : Balance.Default.Defence.StartMen) + Force.MenPerSite * linked.Count);
@@ -1384,9 +1384,9 @@ internal sealed class Operation
         var men = _world.Soldiers.Where(man => man.Squad.Player == side.Player).ToList();
         return new SideResult(
             _world.Squads.Count(squad => squad.Player == side.Player), men.Count,
-            men.Count(man => man.Condition.Wound >= Wound.Critical), men.Count(man => !man.Condition.IsAlive),
+            men.Count(man => man.Condition.Wound >= Wound.Critical || man.Captor >= 0), men.Count(man => !man.Condition.IsAlive),
             _world.Vehicles.All.Count(vehicle => vehicle.IsWreck && vehicle.Squad.Player == side.Player), side.LorriesLost,
-            Sites.Count(site => site.Owner == side.Player && site.IsLinked));
+            Sites.Count(site => site.Owner == side.Player && site.IsLinked), men.Count(man => man.Captor >= 0));
     }
 
     private void Tell(int player, News news, Vector2 place) => _world.Events.Add(new NewsEvent(player, news, place));

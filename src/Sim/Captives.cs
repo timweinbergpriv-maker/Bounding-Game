@@ -1,0 +1,111 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// Giving up. A man whose nerve is gone, with an enemy a few steps in front of him, or a little further
+/// off if he cannot run, and nobody steady of his own side near, puts his hands up. From then on he takes no part in the fight: nobody shoots at
+/// him, and he walks to the rear of the side that took him, where he leaves the match.
+/// </summary>
+internal static class Captives
+{
+    /// <summary>An enemy this near who sees him is one he cannot get away from.</summary>
+    private const float GiveUpMetres = 12;
+
+    /// <summary>The same for a man who cannot run: pinned, badly wounded, or in a house or a trench he would have to leave across the open.</summary>
+    private const float StuckMetres = 25;
+
+    /// <summary>A steady man of his own side this near keeps him in the fight.</summary>
+    private const float ComradeMetres = 25;
+
+    /// <summary>This near the rear of his captors he is taken off the field.</summary>
+    private const float CustodyMetres = 8;
+    private const float SecondsBetweenTries = 10;
+    private const string OnHisWay = "Geht in Gefangenschaft";
+
+    /// <summary>How many men of other sides the player has taken.</summary>
+    public static int TakenBy(World world, int player) => world.Soldiers.Count(soldier => soldier.Captor == player);
+
+    /// <summary>Once a second: who has no way out any more gives himself up.</summary>
+    public static void Update(World world)
+    {
+        if (world.Tick % Simulation.TicksPerSecond != 0) return;
+        foreach (var soldier in world.Soldiers)
+        {
+            if (soldier.Condition is not { IsConscious: true, Spirit: Spirit.Broken } || soldier.Vehicle is not null || soldier.IsCarried) continue;
+            if (CaptorOf(world, soldier) is { } captor) GiveUp(world, soldier, captor);
+        }
+    }
+
+    /// <summary>The nearest enemy on foot who has him in front of his rifle, unless one of his own still stands by him.</summary>
+    private static Soldier? CaptorOf(World world, Soldier soldier)
+    {
+        Soldier? captor = null;
+        var isStuck = soldier.Condition.Pressure >= Pressure.Pinned || soldier.Condition.Wound == Wound.Severe || world.IsSheltered(soldier.Position);
+        var nearest = isStuck ? StuckMetres : GiveUpMetres;
+        foreach (var other in world.Soldiers)
+        {
+            if (other == soldier || !IsSteady(other)) continue;
+            var distance = Vector2.Distance(other.Position, soldier.Position);
+            if (other.Squad.Player == soldier.Squad.Player)
+            {
+                if (distance <= ComradeMetres) return null;
+                continue;
+            }
+            if (distance > nearest || other.Vehicle is not null || other.Knowledge.About(soldier.Id) is not { IsVisible: true }) continue;
+            (captor, nearest) = (other, distance);
+        }
+        return captor;
+    }
+
+    private static bool IsSteady(Soldier man) =>
+        man.Condition is { IsConscious: true, Spirit: not Spirit.Broken, Wound: < Wound.Severe, Pressure: < Pressure.Paralysed } && !man.IsCarried;
+
+    private static void GiveUp(World world, Soldier soldier, Soldier captor)
+    {
+        var wasLeader = soldier == soldier.Squad.Leader;
+        soldier.GiveUp(captor.Squad.Player);
+        world.Places.Release(soldier);
+        // His own take it as they take a man wounded, and whoever sees it from the other side takes heart.
+        foreach (var other in world.Soldiers)
+        {
+            if (other == soldier || !other.Condition.IsConscious) continue;
+            if (other.Squad.Player != soldier.Squad.Player)
+            {
+                if (other.Knowledge.About(soldier.Id) is { IsVisible: true }) other.Condition.ChangeMorale(Balance.Default.Morale.EnemyDown);
+            }
+            else if (other.Squad == soldier.Squad)
+            {
+                other.Condition.ChangeMorale(wasLeader ? Balance.Default.Morale.LeaderLost : Balance.Default.Morale.ComradeWounded);
+            }
+        }
+        soldier.Squad.LosesLeader(soldier);
+        soldier.Squad.Tactics.Reconsider();
+        world.Events.Add(new NewsEvent(soldier.Squad.Player, News.GaveUp, soldier.Position));
+        world.Events.Add(new NewsEvent(captor.Squad.Player, News.Captured, soldier.Position));
+    }
+
+    /// <summary>
+    /// What a captive does instead of thinking: he sets out for where his captors collect their prisoners,
+    /// their base or where they came onto the map, and is gone there.
+    /// </summary>
+    public static void Lead(World world, Soldier captive)
+    {
+        // Badly wounded he cannot walk: he stays where he lies.
+        if (captive.Condition.Wound == Wound.Severe) return;
+        var home = world.Operation?.Sides.FirstOrDefault(side => side.Player == captive.Captor) is { HasBase: true } side ? side.Base : null;
+        var rear = home is null ? Armies.Start(world.Map, captive.Captor) : new Vector2(home.X + home.Width / 2f, home.Z + home.Depth / 2f);
+        if ((home?.DistanceTo(captive.Position) ?? Vector2.Distance(captive.Position, rear)) <= CustodyMetres)
+        {
+            world.Places.Release(captive);
+            captive.Evacuate();
+            return;
+        }
+        // A way that does not open yet is tried again after a while: until then he stands where he is.
+        if (captive.Action is null && (world.Tick + captive.Id) % World.Ticks(SecondsBetweenTries) == 0)
+        {
+            world.Places.Reserve(captive, rear);
+            captive.Begin(new MoveAction(world, ActionKind.FallBack, Approach.Careful, Formations.Facing(rear - captive.Position + new Vector2(0.01f, 0)), OnHisWay));
+        }
+    }
+}
