@@ -445,8 +445,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var reach = 2 + 3 * size;
         foreach (var man in snapshot.Soldiers)
         {
-            var distance = SimVector.Distance(man.Position, place.ToSim());
-            if (man.IsAboard || distance > reach || !_soldiers.TryGetValue(man.Id, out var view)) continue;
+            // Whoever is thrown away lies elsewhere by now. What counts is where he was seen last.
+            if (man.IsAboard || !_soldiers.TryGetValue(man.Id, out var view)) continue;
+            var distance = SimVector.Distance(view.Position.ToSim(), place.ToSim());
+            if (distance > reach) continue;
             view.Blasted(place, Mathf.Min(3, size * 1.2f * (1 - distance / reach)));
         }
     }

@@ -34,9 +34,6 @@ public partial class SoldierView : Node3D
 
     private static float FlightSeconds(float rise) => 2 * rise / Gravity;
 
-    /// <summary>Not farther than this from where the simulation has him, or his comrades would look after an empty place.</summary>
-    private const float FarthestThrow = 1.6f;
-
     /// <summary>Seconds between two changes of a man who hardly moves.</summary>
     private const float CalmPause = 0.06f;
 
@@ -133,8 +130,9 @@ public partial class SoldierView : Node3D
     private float _blastForce;
     private float _sinceBlast = 1000;
 
-    /// <summary>Set for a man whom a blast has thrown through the air: how fast he went up, how far he comes, and how often he turns over.</summary>
-    private (float Rise, Vector3 Way, float Turns)? _thrown;
+    /// <summary>Set for a man whom a blast has thrown through the air: how fast he went up, where that was, and how often he turns over.</summary>
+    private (float Rise, Vector3 From, float Turns)? _thrown;
+    private Vector3 _blastedAt;
     private bool _fellStanding;
     private float _yaw;
     private float _speed;
@@ -290,7 +288,7 @@ public partial class SoldierView : Node3D
     {
         var way = (Position - blast) with { Y = 0 };
         way = way.Length() < 0.1f ? new Basis(Vector3.Up, _yaw) * Vector3.Forward : way.Normalized();
-        (_blastWay, _blastForce, _sinceBlast) = (way, force, 0);
+        (_blastWay, _blastForce, _sinceBlast, _blastedAt) = (way, force, 0, Position);
         Struck(way);
     }
 
@@ -407,14 +405,15 @@ public partial class SoldierView : Node3D
         Lean(step);
         Pose(state, lift, step);
         _rig.Basis = new Basis(_slope) * new Basis(Vector3.Up, _yaw);
-        BeBlasted(step);
+        BeBlasted();
     }
 
     /// <summary>Whoever is pulled along while he is down comes to lie on his back with his head towards his helper.</summary>
     private void BeDragged(in SoldierState state, float yaw, float seconds)
     {
         var speed = seconds > 0 ? _way.Length() / seconds : 0;
-        var isDragged = _posture == Posture.Fallen && state.Wound >= Wound.Critical && speed > 0.15f;
+        var isFlying = _thrown is not null && _change < 1;
+        var isDragged = !isFlying && _posture == Posture.Fallen && state.Wound >= Wound.Critical && speed > 0.15f;
         // On a stretcher he lies as it does.
         if (state.IsFit || _bearing == Bearing.LiesOn) _lie = null;
         if (isDragged) _lie = Mathf.LerpAngle(_lie ?? yaw, Mathf.Atan2(-_way.X, -_way.Y), 1 - Mathf.Exp(-5 * seconds));
@@ -455,8 +454,8 @@ public partial class SoldierView : Node3D
             _sinks = !isFirst && !_isProne && _moving <= 0.5f && _posture is Posture.Relaxed or Posture.Aiming && posture is Posture.Prone or Posture.Hugging;
             _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
             _wasUpright = !isFirst && !_isProne;
-            _thrown = posture == Posture.Fallen && _sinceBlast < 0.4f && _blastForce > 0.25f && !isFirst
-                ? (Mathf.Min(6.6f, 2.1f + 1.9f * _blastForce), _blastWay * Mathf.Min(FarthestThrow, 0.4f + 0.6f * _blastForce), _blastForce > 1.5f ? 1 : 0) : null;
+            _thrown = posture == Posture.Fallen && _sinceBlast < 0.4f && !isFirst
+                ? (Mathf.Min(6.6f, 2.1f + 1.9f * _blastForce), _blastedAt, _blastForce > 1.5f ? 1 : 0) : null;
             if (posture == Posture.Fallen) _fellStanding = _height > (KneelingHeight + StandingHeight) / 2 || _moving > 0.5f;
             _change = isFirst ? 1 : 0;
             // Whoever comes into view at his mortar has set it up long ago.
@@ -724,20 +723,18 @@ public partial class SoldierView : Node3D
     }
 
     /// <summary>Throws him through the air, or only pushes him.</summary>
-    private void BeBlasted(float seconds)
+    private void BeBlasted()
     {
         _rig.Position = _stands;
         if (_thrown is { } flight)
         {
-            // Whoever is pulled away or carried lies where the simulation has him again.
-            _stays = Mathf.MoveToward(_stays, _drag > 0 || _bearing == Bearing.LiesOn ? 0 : 1, seconds * 1.8f);
             var length = FlightSeconds(flight.Rise);
             var time = Mathf.Min(_change * (length + SettleSeconds), length);
-            _rig.Position += flight.Way * (time / length) * _stays + Vector3.Up * Mathf.Max(0, flight.Rise * time - Gravity / 2 * time * time);
+            // The simulation has him at once where he comes down.
+            _rig.Position += (flight.From - Position) * (1 - time / length) + Vector3.Up * Mathf.Max(0, flight.Rise * time - Gravity / 2 * time * time);
             if (flight.Turns > 0 && time < length && !FallsBackwards) Tilt(Mathf.Tau * flight.Turns * Mathf.SmoothStep(0, 1, time / length));
             return;
         }
-        _stays = 1;
         // Whoever keeps on his feet staggers.
         if (_sinceBlast > 1.2f || _posture == Posture.Fallen) return;
         var push = Mathf.Min(1, _blastForce) * Mathf.Exp(-3.5f * _sinceBlast) * Mathf.Sin(Mathf.Min(1, _sinceBlast * 7) * Mathf.Pi / 2);
@@ -753,8 +750,6 @@ public partial class SoldierView : Node3D
             _rig.Position += middle - turn * middle;
         }
     }
-
-    private float _stays = 1;
 
     /// <summary>Where he is drawn as long as no blast moves him.</summary>
     private Vector3 _stands;
