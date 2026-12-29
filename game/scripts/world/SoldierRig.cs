@@ -75,6 +75,9 @@ public partial class SoldierRig : Node3D
         return worn;
     }
 
+    /// <summary>How worn his uniform is, from -1 for new to 1.</summary>
+    public void Wear(float share) => _body.SetInstanceShaderParameter("wear", share);
+
     /// <summary>What he takes out of a box of ammunition, if it is not a magazine for his weapon.</summary>
     public Mesh? Round { get; set; }
 

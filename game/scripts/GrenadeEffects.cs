@@ -178,7 +178,11 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         var place = blast.Place + (flown + Wind * age + Vector3.Down * fall) * scale + Vector3.Up * 0.15f;
         var size = piece.Size * (0.45f + 1.1f * Mathf.Sqrt(share) + 0.4f * share) * scale;
         _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * size), place));
-        _puffs.SetInstanceColor(index, new Color(first.Lerp(last, Mathf.Min(1, share * 2)), alpha));
+        var color = first.Lerp(last, Mathf.Min(1, share * 2));
+        // For a moment what is thrown up still glows from within.
+        var heat = blast.Flashes && (number < Jets || number >= Jets + Skirts) ? Mathf.Exp(-age * 5) : 0;
+        if (heat > 0.02f) color = color with { R = 1 + 3 * heat };
+        _puffs.SetInstanceColor(index, new Color(color, Mathf.Min(1, alpha * (1 + heat))));
     }
 
     private void ShowLump(int index, Blast blast, in Piece piece)

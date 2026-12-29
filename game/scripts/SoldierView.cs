@@ -201,6 +201,7 @@ public partial class SoldierView : Node3D
             _slung.AddChild(new MeshInstance3D { Mesh = WeaponModel.MortarLegs, Transform = WeaponModel.LegsAt(0) });
         }
         AddChild(_rig);
+        _rig.Wear(Mathf.PosMod(number * 0.618f, 1) * 2 - 1);
         _ring = new MeshInstance3D
         {
             Mesh = Ring,
