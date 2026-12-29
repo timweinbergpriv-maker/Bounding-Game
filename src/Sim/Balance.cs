@@ -186,7 +186,7 @@ public sealed record WorkValues(
     float RestSeconds, int LongestLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
     float PowerThatBlowsMines, float ClearRadius, float PowerThatBreaksRoofs,
     float NestReach, float NestStopsBullet, float NestStopsSplinter, float NestSteadiness, float NetRadius, float NetHeight, float NetCatches, float NetTears, float NetView,
-    float PowerThatBreaksDugouts, float DugoutReach, float ShelterRange, float ShelterSeconds, float ShelterAlarmRange, float ShelterEnemyRange, int OpenWayCost,
+    float PowerThatBreaksDugouts, float DugoutReach, float ShelterRange, float ShelterSeconds, float ShelterAlarmRange, float ShelterEnemyRange, int OpenWayCost, int PositionFront, float PositionAtOutpost,
     Dictionary<WorkKind, EngineeringValues> Engineering);
 
 /// <summary>

@@ -71,7 +71,11 @@ public static class Manual
             .. Enum.GetValues<FireKind>().Select(Page),
         ]),
         new("Gebäude", "Was Pioniere am Stützpunkt und an der Straße bauen.", [.. Enum.GetValues<StructureKind>().Select(Page)]),
-        new("Stellungen", "Gräben, Unterstände und andere Deckung.", [.. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page)]),
+        new("Stellungen", "Gräben, Unterstände und andere Deckung.",
+        [
+            .. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page),
+            Command(Deed.Entrench, Controls.Entrench, WorkKind.Trench, WorkKind.Dugout, StructureKind.Outpost, SquadType.Engineer),
+        ]),
         new("Hindernisse", "Was den Gegner aufhält.",
         [
             .. Enum.GetValues<WorkKind>().Where(kind => kind.IsObstacle()).Select(Page),
