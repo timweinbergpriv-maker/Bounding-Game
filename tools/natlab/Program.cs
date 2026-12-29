@@ -12,9 +12,13 @@ using Bounding.Net;
 //   natlab join <folder> <server>...    reads <folder>/invite and writes <folder>/answer
 //
 // NATLAB_NO_ANSWER=1 keeps the joining side from answering, which must fail behind routers.
+// NATLAB_OUTAGE=1 goes on after the two have met: the host writes <folder>/met, both wait for the line
+// to break, and are only content when they hear each other a second time without a new invitation.
 
 const int StunPort = 3478;
 const double Patience = 25;
+const double OutagePatience = 90;
+var comesBack = Environment.GetEnvironmentVariable("NATLAB_OUTAGE") == "1";
 
 if (args is ["stun", .. var addresses] && addresses.Length > 0)
 {
@@ -46,14 +50,20 @@ else
 
 using (transport)
 {
-    var (peer, heard, written, knocked) = (-1, false, false, false);
+    var (peer, heard, written, knocked, meetings, broke) = (-1, false, false, false, 0, false);
     transport.Connected += who =>
     {
         peer = who;
         Say("connected");
         transport.Send(who, Encoding.UTF8.GetBytes($"hello from {role}"), Delivery.Reliable);
     };
-    transport.Disconnected += (_, cause) => Say($"disconnected: {cause}");
+    transport.Disconnected += (_, cause) =>
+    {
+        Say($"disconnected: {cause}");
+        if (!comesBack || cause != DisconnectCause.TimedOut || meetings != 1) return;
+        broke = true;
+        if (!isHost) Say(transport.Rejoin() ? "calls again" : "has no way to call again");
+    };
     transport.Received += (_, message, _) =>
     {
         Say($"heard \"{Encoding.UTF8.GetString(message)}\"");
@@ -80,6 +90,20 @@ using (transport)
             Say($"knocks at {string.Join(", ", answer.EndPoints)}");
             transport.Knock(answer.EndPoints);
         }
+    }
+    if (heard && comesBack)
+    {
+        meetings = 1;
+        heard = false;
+        if (isHost) File.WriteAllText(Path.Combine(folder, "met"), "");
+        var since = watch.Elapsed.TotalSeconds;
+        while (watch.Elapsed.TotalSeconds - since < OutagePatience && !(broke && heard))
+        {
+            transport.Poll();
+            transport.Flush();
+            Thread.Sleep(10);
+        }
+        if (!broke) return Fail("the line never broke");
     }
     // The last word should still get out.
     for (var rounds = 0; rounds < 30; rounds++)

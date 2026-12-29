@@ -374,7 +374,16 @@ Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spi
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
 Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
+zum anderen Rechner und Datenmenge.
+
+Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
+zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
+ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen. Klappt es nicht, oder hat der
+Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
+sein Spiel, ist die Partie zu Ende.
+
+Das Netzmodul kann eine Revanche: Wünschen sie sich beide, beginnt über dieselbe Verbindung eine neue Partie
+auf derselben Karte, ohne neue Einladung. Den Knopf dafür bekommt der Bildschirm am Spielende.
 
 ### Zum Testen auf einem Rechner
 
@@ -388,6 +397,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
 | `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+| `--rematch=20` | Wünscht sich nach 20 Sekunden jeder Partie eine Revanche. Bei beiden Programmen angegeben, beginnt alle 20 Sekunden eine neue Partie über dieselbe Verbindung. |
 | `--stun=203.0.113.1:3478` | Fragt diese Adresse statt der öffentlichen Dienste, wo das Spiel von außen zu sehen ist. Mehrere mit Komma. Für das Router-Labor unten. |
 
 Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ (englisch „Customize Run
@@ -399,7 +409,7 @@ Einzelspiel das Kreuz wieder entfernen.
 
 `tools/natlab` stellt auf einem Linux-Rechner zwei Heimnetze mit je einem Router nach und prüft, ob zwei
 Spiele dahinter zusammenfinden: mit und ohne Antwort, im selben Heimnetz, mit Portfreigabe, mit Routern,
-die den Port wechseln, und über IPv6. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
+die den Port wechseln, über IPv6, und nach zwölf Sekunden toter Leitung, auch wenn beide Router dabei alles vergessen. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
 verlässt den Rechner.
 
 ```
@@ -490,7 +500,8 @@ Hilfe braucht.
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
   eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat). `Invite.cs` ist die Einladung als
   kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
-  Router dessen Antwort durchlässt.
+  Router dessen Antwort durchlässt. `Rejoin` ruft den Host nach einem Abbruch wieder an. `IRematch`
+  (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
