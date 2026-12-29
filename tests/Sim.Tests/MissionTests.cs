@@ -169,12 +169,22 @@ public class MissionTests
     [Fact]
     public void The_crates_behind_the_village_are_used_and_last_until_the_fourth_truck()
     {
-        var commander = new Commander(4, trucks: 6);
-        var full = commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates);
+        // Whether a squad finds a quiet moment to send a man depends on how the fight goes: in about
+        // four of ten missions one does. So several are played, and none may leave the crates empty.
+        uint[] seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+        var left = new int[seeds.Length];
+        var full = 0;
+        Parallel.For(0, seeds.Length, i =>
+        {
+            var commander = new Commander(seeds[i], trucks: 6);
+            full = commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates);
+            commander.Play(640);
+            left[i] = commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates);
+            Assert.Contains(commander.Run.Lines, line => line.Id == "ammunition");
+        });
         Assert.True(full > 0);
-        commander.Play(640);
-        Assert.InRange(commander.Run.Stage.AmmunitionAt(OberlauveMission.Crates), 1, full - 1);
-        Assert.Contains(commander.Run.Lines, line => line.Id == "ammunition");
+        Assert.All(left, rest => Assert.InRange(rest, 1, full));
+        Assert.True(left.Any(rest => rest < full), $"Von den Kisten ist übrig: {string.Join(", ", left)} von {full}");
     }
 
     [Fact]
