@@ -177,7 +177,7 @@ internal static class OberlauveMission
         var clock = stage.Clock;
         var trucks = TrucksOut(stage);
         if (clock > 3) FromSoltau("start", "Wir sind 21 Leute. Die Torländer kommen von Osten über die Straße. Geht in die Häuser und wartet dort auf sie.");
-        if (clock > 40) SayFrom(stage, Alfa, "fog", "Im Nebel sehen wir nur rund hundert Meter weit. Wahrscheinlich hören wir sie, bevor wir sie sehen.");
+        if (clock > 40) SayFrom(stage, Alfa, "fog", "Im Nebel sehen wir nur rund hundert Meter weit. Achtet auf Geräusche.");
 
         if (stage.IsInSight(Scouts) && stage.IsFirst("Spähtrupp gesehen"))
         {
