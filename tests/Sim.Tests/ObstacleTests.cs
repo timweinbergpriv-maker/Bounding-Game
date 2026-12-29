@@ -19,7 +19,7 @@ public class ObstacleTests
     private static Simulation Barred(WorkKind kind, uint seed = 2, int gap = 0)
     {
         var simulation = new Simulation(new GameMap(120, 40), seed);
-        for (var z = 0.5f; z < 40 - gap; z += Balance.Default.Works.Obstacles[kind].Spacing) simulation.World.Works.Raise(0, kind, new(60.5f, z));
+        for (var z = 0.5f; z < 40 - gap; z += Balance.Default.Works.Engineering[kind].Spacing) simulation.World.Works.Raise(0, kind, new(60.5f, z));
         return simulation;
     }
 
