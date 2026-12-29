@@ -307,13 +307,23 @@ public partial class Main : Node3D
         {
             // It hears clicks before the selection and Escape before the menu, so it comes last.
             var placement = new BuildPlacement(session, views, _army, _planning);
-            var marks = new OperationMarks(session, () => placement.Sketch);
+            var fire = new FirePlacement(session, views, _planning);
+            var marks = new OperationMarks(session, () => placement.Sketch, () => fire.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             marks.Overlay = () => _hud.Areas;
-            _hud.BuildWanted += placement.Start;
-            _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
+            _hud.BuildWanted += kind =>
+            {
+                fire.Cancel();
+                placement.Start(kind);
+            };
+            _hud.FireWanted += kind =>
+            {
+                placement.Cancel();
+                fire.Start(kind);
+            };
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart), placement, fire];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;

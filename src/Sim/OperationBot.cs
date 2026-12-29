@@ -117,7 +117,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
         var commands = new List<Command>();
-        Provide(snapshot, state, own, units, home, commands);
+        if (!CallArtillery(snapshot, state, units, commands)) Provide(snapshot, state, own, units, home, commands);
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
         _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
@@ -182,7 +182,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             var from = own.Where(structure => structure.Kind == values.From && (structure.Built >= 1 || structure.Kind == StructureKind.Base) && Line(structure) < Rules.QueueLength)
                 .OrderBy(Line).ThenBy(structure => structure.Id).ToList();
             if (from.Count == 0) continue;
-            if (state.Supply < values.Cost) return;
+            if (state.Supply < values.Cost + Reserve(state, fighters)) return;
             commands.Add(new RecruitCommand(from[0].Id, wanted));
             _nextSquad = snapshot.Tick + World.Ticks(Skill.SecondsBetweenSquads);
             if (wanted.Part() == SquadPart.Armour) _nextVehicle = snapshot.Tick + TicksBetweenVehicles;

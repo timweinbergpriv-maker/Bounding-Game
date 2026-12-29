@@ -136,6 +136,43 @@ public class OperationBotTests
         Assert.Equal(0, least);
     }
 
+    /// <summary>A squad of the enemy stands in the open where a squad of the computer player can see it, but too far off to be hit by its shells.</summary>
+    [Theory]
+    [InlineData(125, true)]
+    [InlineData(70, false)]
+    public void It_fires_its_artillery_at_men_in_the_open_but_not_beside_its_own(float distance, bool isExpected)
+    {
+        var simulation = new Simulation(new GameMap(200, 200), 3);
+        simulation.BeginOperation();
+        var place = new Vector2(80, 30);
+        simulation.AddSquad(0, SquadType.Rifle, place, 0);
+        simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(0, distance), 0);
+        simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(20, distance), 0);
+        foreach (var squad in simulation.Squads)
+            simulation.Submit(squad.Player, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
+        for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
+        simulation.World.Operation!.Sides[1].Supply = 500;
+
+        // Only its thoughts are asked for, so that nobody moves in the meantime. While it has other wishes it spends its supply on them.
+        var bot = new OperationBot(1, simulation.Map);
+        var calls = new List<FireSupportCommand>();
+        for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++)
+        {
+            var commands = bot.Think(simulation.TakeSnapshot(1)).ToList();
+            calls.AddRange(commands.OfType<FireSupportCommand>());
+            foreach (var command in commands.Where(command => command is BuildCommand or RecruitCommand)) simulation.Submit(1, command);
+            simulation.Step();
+        }
+
+        Assert.Equal(isExpected, calls.Count > 0);
+        var men = simulation.TakeSnapshot(1).Soldiers;
+        Assert.All(calls, call =>
+        {
+            Assert.True(men.Count(man => man.Player == 0 && Vector2.Distance(man.Position, call.Target) < 20) >= 5);
+            Assert.DoesNotContain(men, man => man.Player == 1 && Vector2.Distance(man.Position, call.Target) < Balance.Default.Artillery.OwnMenClearance);
+        });
+    }
+
     [Fact]
     public void A_harder_one_brings_more_men_and_an_easy_one_takes_its_time()
     {
