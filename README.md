@@ -355,6 +355,11 @@ vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten
 gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
+Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
+Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
+unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
+
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
 Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
@@ -402,8 +407,24 @@ Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`
 
 ## Mehrspieler
 
-Zwei spielen gegeneinander. Einer eröffnet das Spiel (der Host, sein Rechner rechnet die Partie), der
-andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+Zwei spielen gegeneinander oder zusammen gegen den Computer. Einer eröffnet das Spiel (der Host, sein
+Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+
+### Zusammen gegen den Computer
+
+Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Computer (gemeinsam)“ und darunter die
+Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
+
+- Ihr führt zusammen eine Seite. Beide sehen dasselbe und können jedem Trupp Befehle geben, bauen, Trupps
+  anfordern und in der Verteidigung die nächste Welle rufen. Es gilt der Befehl, der zuletzt kam. Sprecht
+  also ab, wer sich um was kümmert.
+- Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
+  Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
+- Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
+  Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
+  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht links neben der Uhr „Mitspieler
+  einladen“. Das hält die Partie an und zeigt die Einladung wieder.
+- Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
 ### Online spielen
 
@@ -435,8 +456,8 @@ die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat da
 Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge.
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben links neben der Uhr steht die
+Laufzeit zum anderen Rechner, mit `--netlog` auch die Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
 zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
@@ -454,6 +475,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |

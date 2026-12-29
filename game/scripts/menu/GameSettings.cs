@@ -100,6 +100,20 @@ public static class GameSettings
         "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
     ]);
 
+    /// <summary>Whom two players who meet over the network play against.</summary>
+    public static readonly Setting Rival = new("host_rival", "Gegner", ["Mitspieler", "Computer (gemeinsam)"], 0, "Gegen wen ihr spielt.",
+    [
+        "Ihr spielt gegeneinander. Jeder führt eine Seite.",
+        "Ihr führt zusammen eine Seite gegen den Computer. Beide können allen Trupps Befehle geben.",
+    ]);
+
+    /// <summary>What the two play together against the computer.</summary>
+    public static readonly Setting SharedMode = new("host_mode", "Spielart", ["Operation", "Verteidigung"], 0, "Was ihr zusammen spielt.",
+    [
+        "Ihr baut euren Stützpunkt auf, nehmt Orte ein und sichert den Nachschub. Der Computer tut dasselbe.",
+        "Ihr haltet einen Stützpunkt. Der Computer greift in Wellen an, jede stärker als die vorige.",
+    ]);
+
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
@@ -170,7 +184,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

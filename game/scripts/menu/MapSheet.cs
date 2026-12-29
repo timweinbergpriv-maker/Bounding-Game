@@ -8,16 +8,15 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>A whole map as a drawing, with both armies and the points to take, and a line that sums it up.</summary>
-/// <param name="isDefence">Shows the position to hold instead of where the armies start.</param>
-public partial class MapSheet(bool isDefence = false) : Control
+public partial class MapSheet : Control
 {
     private const float LineHeight = 40;
 
     private readonly Label _summary = MenuStyle.Text("", 18, MenuStyle.FaintInk);
     private readonly Control _frame = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
-    private string _wanted = "";
-    private string _making = "";
-    private Task<(GameMap Map, Vector2? Position)>? _task;
+    private (string Code, bool IsDefence, bool IsShared) _wanted = ("", false, false);
+    private (string Code, bool IsDefence, bool IsShared) _making = ("", false, false);
+    private Task<(GameMap Map, Vector2? Position, bool IsShared)>? _task;
     private GameMap? _map;
     private MapLand? _land;
     private Marks? _marks;
@@ -31,7 +30,9 @@ public partial class MapSheet(bool isDefence = false) : Control
     }
 
     /// <summary>Draws the map with this code as soon as it is made.</summary>
-    public void Show(string code) => _wanted = code;
+    /// <param name="isDefence">Shows the position to hold instead of where the armies start.</param>
+    /// <param name="isShared">Two people lead the own side, so the drawing speaks to both.</param>
+    public void Show(string code, bool isDefence = false, bool isShared = false) => _wanted = (code, isDefence, isShared);
 
     public override void _Process(double delta)
     {
@@ -42,8 +43,8 @@ public partial class MapSheet(bool isDefence = false) : Control
             if (_making == _wanted) Present(done.Result);
         }
         if (_task is not null || _making == _wanted) return;
-        var code = _making = _wanted;
-        _task = Task.Run(() => (MatchSetup.CreateMap(code), isDefence ? PositionOn(code) : (Vector2?)null));
+        var (code, isDefence, isShared) = _making = _wanted;
+        _task = Task.Run(() => (MatchSetup.CreateMap(code), isDefence ? PositionOn(code) : (Vector2?)null, isShared));
     }
 
     /// <summary>Where the base of the defender will stand.</summary>
@@ -55,14 +56,14 @@ public partial class MapSheet(bool isDefence = false) : Control
         return new Vector2(place.X, place.Y);
     }
 
-    private void Present((GameMap Map, Vector2? Position) made)
+    private void Present((GameMap Map, Vector2? Position, bool IsShared) made)
     {
         var map = made.Map;
         _land?.QueueFree();
         _marks?.QueueFree();
         _map = map;
         _land = new MapLand(map);
-        _marks = new Marks(map, made.Position);
+        _marks = new Marks(map, made.Position, made.IsShared);
         _frame.AddChild(_land);
         _frame.AddChild(_marks);
         _summary.Text = string.Join(", ", Facts(map));
@@ -91,7 +92,7 @@ public partial class MapSheet(bool isDefence = false) : Control
     }
 
     /// <summary>What matters for the match, on top of the land.</summary>
-    private partial class Marks(GameMap map, Vector2? position) : Control
+    private partial class Marks(GameMap map, Vector2? position, bool isShared) : Control
     {
         private const int TextSize = 18;
 
@@ -110,10 +111,10 @@ public partial class MapSheet(bool isDefence = false) : Control
             if (position is { } held)
             {
                 DrawArc(held * scale, 16, 0, Mathf.Tau, 40, MenuStyle.Ink, 3, true);
-                Name(Words.Of("Deine Stellung"), held + new Vector2(0, -32 / scale));
+                Name(isShared ? Words.Of("Eure Stellung") : Words.Of("Deine Stellung"), held + new Vector2(0, -32 / scale));
                 return;
             }
-            Name(Words.Of("Du"), At(0));
+            Name(isShared ? Words.Of("Ihr") : Words.Of("Du"), At(0));
             Name(Words.Of("Gegner"), At(1));
 
             Vector2 At(int player) => Armies.Start(map, player) is var start ? new Vector2(start.X, start.Y) : default;

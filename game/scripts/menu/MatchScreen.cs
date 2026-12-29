@@ -9,7 +9,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Sets up an operation, a defence or the practice ground: which map, what the land is like, and a drawing of what comes out.</summary>
-/// <param name="hosts">The match is opened for a second player instead of played against the computer.</param>
+/// <param name="mode">What is played, unless who hosts chooses that here as well.</param>
+/// <param name="hosts">The match is opened for a second player, against him or with him against the computer.</param>
 public partial class MatchScreen(Action close, GameMode mode = GameMode.Operation, bool hosts = false) : Control
 {
     private const float RowsWidth = 660;
@@ -19,7 +20,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private readonly RowList _rows = new();
     private readonly HBoxContainer _actions = new();
-    private readonly MapSheet _sheet = new(isDefence: mode == GameMode.Defence);
+    private readonly MapSheet _sheet = new();
     private readonly List<Action> _refresh = [];
     private LineEdit? _number;
 
@@ -37,8 +38,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        foreach (var choice in Choices) AddChoice(choice);
-        ShowLandscape();
+        ShowChoices();
 
         AddChild(_sheet);
         _sheet.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -83,14 +83,32 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         close();
     }
 
-    private bool IsDefence => mode == GameMode.Defence;
+    /// <summary>Who hosts may lead one side together with the other player, against the computer.</summary>
+    private bool IsTogether => hosts && GameSettings.Rival.Pick(false, true);
+
+    private GameMode Mode => IsTogether ? GameSettings.SharedMode.Pick(GameMode.Operation, GameMode.Defence) : mode;
+
+    private bool IsDefence => Mode == GameMode.Defence;
+
+    /// <param name="after">The choice that was changed. It and those above it stay as they are, so that it keeps the focus.</param>
+    private void ShowChoices(Setting? after = null)
+    {
+        var head = Choices.ToList();
+        var kept = after is null ? 0 : head.IndexOf(after) + 1;
+        _rows.KeepFirst(kept);
+        foreach (var setting in head.Skip(kept)) AddChoice(setting);
+        ShowLandscape();
+    }
 
     private bool IsPractice => mode == GameMode.Sandbox;
 
-    /// <summary>What there is to choose above the landscape.</summary>
+    /// <summary>What there is to choose above the landscape. Some of these choices decide which others there are.</summary>
     private Setting[] Choices =>
     [
-        .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
+        .. hosts ? [GameSettings.Rival] : Array.Empty<Setting>(),
+        .. IsTogether ? [GameSettings.SharedMode] : Array.Empty<Setting>(),
+        // Against each other there is no computer to set.
+        .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts && !IsTogether ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
         GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind,
     ];
 
@@ -186,13 +204,14 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     private void Change(Setting setting, int choice)
     {
         GameSettings.Change(GetWindow(), setting, choice);
-        if (setting == GameSettings.MapKind) ShowLandscape();
+        if (setting == GameSettings.Rival || setting == GameSettings.SharedMode) ShowChoices(after: setting);
+        else if (setting == GameSettings.MapKind) ShowLandscape();
         Refresh();
     }
 
     private void Refresh()
     {
-        _sheet.Show(Code);
+        _sheet.Show(Code, IsDefence, IsTogether);
     }
 
     private void Start()
@@ -201,7 +220,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Conditions = GameSettings.Conditions, Mode = mode, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Map = Code, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
             Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
