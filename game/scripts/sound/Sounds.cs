@@ -81,7 +81,7 @@ public static class Sounds
     public static readonly Sound Collapse = new("collapse", 9, reach: 38, pitchSpread: 0.06f);
 
     /// <summary>A shell from far away in the last second and a half before it strikes.</summary>
-    public static readonly Sound Incoming = new("incoming", 3, reach: 35, pitchSpread: 0.08f);
+    public static readonly Sound Incoming = new("incoming", 5, reach: 35, pitchSpread: 0.08f);
 
     public static readonly Sound Casing = new("casing", -8, reach: 4);
     public static readonly Sound Reload = new("reload", -2, reach: 6);

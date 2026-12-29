@@ -395,10 +395,33 @@ def collapse(speed, order, number):
     return drive(high(mix(length, *layers), 32), 6)
 
 
+def falling(sound, length, first, last):
+    """Plays a sound ever slower, as something that rushes past sounds deeper the further it has come."""
+    speeds = np.linspace(first, last, samples(length))
+    places = np.cumsum(speeds) - speeds[0]
+    return np.interp(places, np.arange(len(sound)), sound)
+
+
+def incoming(tear, take, start, whistle, speed):
+    """
+    A heavy shell in its last moments: the air it tears apart, the deep rush of its body and a
+    trace of a whistle. It swells right up to the strike, where the explosion takes over.
+    """
+    length = 1.6
+    air = high(mono(load("freesound/647511.ogg"))[samples(tear):][:samples(3)], 500)
+    body = high(mono(load(f"freesound/{take}.ogg"))[samples(start):], 90)
+    body = np.pad(body, (0, samples(3)))
+    howl = high(mono(load("freesound/486026.ogg"))[samples(whistle):][:samples(3)], 900)
+    shot = mix(length, (falling(air, length, 1.45 * speed, 1.0 * speed), 0, 0), (body[:samples(length)], -3, 0),
+               (falling(howl, length, 1.05 * speed, 0.8 * speed), -13, 0))
+    time = np.arange(len(shot)) / RATE
+    swell = 10 ** (np.interp(time, [0, 0.8, 1.35, length], [-30, -13, -3, 0]) / 20)
+    return drive(bell(shot, 2600, 3, 2) * swell, 5)
+
+
 def build_incoming():
-    """A heavy shell rushing down. The deep rumble of the recordings would be lost under everything else."""
-    takes = [high(mono(cut(f"freesound/{name}.ogg", start, 1.5, search=0)), 110) for name, start in ((241838, 0.35), (241839, 0.1))]
-    save("incoming", [fade(pitch(take, speed), 0.35, 0.3) for speed in (1.0, 0.92) for take in takes], -12, 0.1)
+    save("incoming", [incoming(*take) for take in [(10.6, 241838, 0.0, 4.4, 1.0), (12.6, 241839, 0.0, 5.0, 0.92), (13.9, 241837, 0.0, 4.7, 1.06),
+                                                   (11.6, 241840, 0.0, 5.2, 0.96), (14.6, 241838, 0.1, 4.6, 0.88)]], -11, 0.05)
 
 
 def build_houses():
