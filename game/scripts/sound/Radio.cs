@@ -37,6 +37,9 @@ public partial class Radio(IGameSession session) : Node
     /// <summary>As far as the microphone of the sender picks up a shot, in metres.</summary>
     private const float MicrophoneRange = 90;
     private const float VoiceVolume = 4;
+
+    /// <summary>In place of a soldier: someone whose surroundings are not heard.</summary>
+    private const int NobodyOnMap = -1;
     private const float ShotVolume = -8;
     private const float ImpactVolume = -6;
     private const float SpeedOfSound = 343;
@@ -54,6 +57,7 @@ public partial class Radio(IGameSession session) : Node
     private readonly Dictionary<string, (double Time, int Squad)> _sent = [];
     private readonly Dictionary<int, double> _heard = [];
     private int? _sender;
+    private AudioStream? _announcement;
     private int _nextPlayer;
     private float _wait;
     private double _time;
@@ -98,6 +102,12 @@ public partial class Radio(IGameSession session) : Node
         else if (_sentences.TryDequeue(out var sentence)) Speak(sentence);
         else Finish();
     }
+
+    /// <summary>True while an announced recording still waits for the channel to be free.</summary>
+    public bool IsAnnouncing => _announcement is not null;
+
+    /// <summary>Puts a recording on the air as the next message, before all reports of the squads. It is not bound to anyone on the map.</summary>
+    public void Announce(AudioStream recording) => _announcement = recording;
 
     private void Listen(Snapshot snapshot)
     {
@@ -164,6 +174,14 @@ public partial class Radio(IGameSession session) : Node
 
     private void StartNext()
     {
+        if (_announcement is { } announcement)
+        {
+            _announcement = null;
+            _sentences.Enqueue(announcement);
+            PressKey(NobodyOnMap, pitch: 1);
+            return;
+        }
+
         _waiting.RemoveAll(message => _time - message.Time > (message.Weight == RadioWeight.Routine && !IsAwaited(message) ? SecondsRoutineIsWorthSending : SecondsWorthSending)
             || IsRepeat(message));
         // A call and its answer belong together. Otherwise the weightiest comes first, and of those the oldest.
@@ -183,8 +201,13 @@ public partial class Radio(IGameSession session) : Node
 
         _sent[next.Text] = (_time, next.SquadId);
         _heard[next.SquadId] = _time;
-        _sender = sender.Id;
-        _voice.PitchScale = Shouts.PitchOf(sender.Id);
+        PressKey(sender.Id, Shouts.PitchOf(sender.Id));
+    }
+
+    private void PressKey(int sender, float pitch)
+    {
+        _sender = sender;
+        _voice.PitchScale = pitch;
         _key.Stream = RadioVoices.KeyDown;
         _key.Play();
         _hiss.Play();

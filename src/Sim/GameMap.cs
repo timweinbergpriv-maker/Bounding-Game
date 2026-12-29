@@ -88,6 +88,9 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     private const float DamagedFrom = 0.08f;
     private const float ShatteredFrom = 0.5f;
 
+    [field: IfMissing(HouseLook.Farmhouse)]
+    public HouseLook Look { get; init; }
+
     /// <summary>1 or 2.</summary>
     public int Storeys { get; init; } = 1;
 
@@ -283,7 +286,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _roads = _roads };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, Scenery = Scenery, _roads = _roads };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -311,6 +314,8 @@ public sealed class GameMap
 
     /// <summary>Time of day and weather. To be set before a match begins on the map.</summary>
     public Conditions Conditions { get; set; }
+
+    public Scenery Scenery { get; init; }
 
     /// <summary>Height of the surface wherever there is water.</summary>
     public float WaterLevel { get; init; }
