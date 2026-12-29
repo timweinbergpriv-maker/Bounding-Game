@@ -60,7 +60,10 @@ public sealed class Stage
     public Squad this[string name] => _simulation.Squads[_names[name]];
 
     /// <summary>The commands of the player since the step began.</summary>
-    public IEnumerable<T> Heard<T>() where T : Command => _heard.OfType<T>();
+    public IEnumerable<T> Heard<T>() where T : Command => _heard.Select(QueueCommand.Plain).OfType<T>();
+
+    /// <summary>How many commands the player has given for later since the step began.</summary>
+    public int Queued => _heard.OfType<QueueCommand>().Count();
 
     /// <summary>Whether the player has told this squad since the step began to do that.</summary>
     public bool HasOrdered(string squad, Deed deed) =>

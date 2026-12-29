@@ -26,6 +26,11 @@ public partial class WorldLight(GameMap map) : Node3D
 
     private const float Haze = 0.0004f;
 
+    /// <summary>How dark corners are. From so many metres above the ground nobody can see it any more, and it takes the graphics card a sixth of its time.</summary>
+    private const float CornerShade = 3.4f;
+    private const float ShadeFadesFrom = 50;
+    private const float ShadeFadesUntil = 78;
+
     /// <summary>What the air leaves at the end of sight is a twentieth.</summary>
     private const float FogOverSight = 3;
 
@@ -92,7 +97,7 @@ public partial class WorldLight(GameMap map) : Node3D
             AdjustmentSaturation = look.Saturation,
             SsaoEnabled = true,
             SsaoRadius = 0.9f,
-            SsaoIntensity = 3.4f,
+            SsaoIntensity = CornerShade,
             FogEnabled = true,
             FogLightColor = new Color(look.Veil),
             FogDensity = Haze,
@@ -107,6 +112,8 @@ public partial class WorldLight(GameMap map) : Node3D
         if (GetViewport().GetCamera3D() is not { } camera) return;
         var height = camera.GlobalPosition.Y;
         _sun.DirectionalShadowMaxDistance = Mathf.Max(Mathf.Clamp(height * 2.4f, 70, 240), height * 1.5f);
+        _air.SsaoIntensity = CornerShade * (1 - Mathf.SmoothStep(ShadeFadesFrom, ShadeFadesUntil, height));
+        _air.SsaoEnabled = height < ShadeFadesUntil;
         // Seen from high above, the haze would cover the whole land.
         _air.FogDensity = IsVeiled ? Thickness * Mathf.Min(FogOverSight / _sight, FogOverHeight / Mathf.Max(height, 1)) : Haze * Mathf.Min(1, 130 / Mathf.Max(height, 1));
     }

@@ -24,6 +24,9 @@ internal sealed class DroneTeam(World world, Squad squad)
     private readonly List<(Vector2 Place, int Until)> _jammed = [];
     private Vector2? _area;
     private Vector2? _strikeAt;
+
+    /// <summary>True from when a drone is sent to the area the player has named.</summary>
+    private bool _isWatching;
     private int _scoutFrom;
     private int _strikeFrom;
     private int _refillFrom;
@@ -37,7 +40,7 @@ internal sealed class DroneTeam(World world, Squad squad)
     public void Watch(Vector2 place)
     {
         if (IsTooFar(DroneKind.Scout, place)) return;
-        _area = place;
+        (_area, _hasWatched, _isWatching) = (place, false, false);
         _jammed.Clear();
         // The drone over the old place comes home and the next one goes to the new one.
         foreach (var drone in Own(DroneKind.Scout).Where(drone => drone.Phase is DronePhase.Outbound or DronePhase.OnStation))
@@ -71,6 +74,14 @@ internal sealed class DroneTeam(World world, Squad squad)
         squad.Reasons.Refuse("Zu weit für die Drohne");
         return true;
     }
+
+    /// <summary>False from when the player names an area to watch until a drone has been there and is back.</summary>
+    [IfMissing(true)]
+    private bool _hasWatched = true;
+
+    /// <summary>True while a flight the player has ordered is still to be made or under way, unless nothing can come of it.</summary>
+    public bool IsFlyingForPlayer => squad.Fit.Any(man => man.Duty is FlyDroneDuty { Drone: DroneKind.Strike, IsDirect: true })
+        || (Obstacle is null && (_strikeAt is not null && Strikes > 0 || _area is not null && !_hasWatched && (Scouts > 0 || Own(DroneKind.Scout).Any())));
 
     /// <summary>What keeps the team from flying where the player wants it to, or null.</summary>
     public string? Obstacle { get; private set; }
@@ -110,10 +121,12 @@ internal sealed class DroneTeam(World world, Squad squad)
         if (new[] { _strikeAt, _area }.OfType<Vector2>().Any(wanted => IsBlocked(pilots[0], wanted))) Obstacle = "Ein Störsender hält die Drohne ab";
 
         var isScoutUp = Own(DroneKind.Scout).Any() || squad.Fit.Any(man => man.Duty is FlyDroneDuty { Drone: DroneKind.Scout });
+        if (_isWatching && !isScoutUp) (_isWatching, _hasWatched) = (false, true);
         if (!isScoutUp && Scouts > 0 && world.Tick >= _scoutFrom && ScoutTarget(leader) is { } place && !IsBlocked(pilots[0], place))
         {
             Send(pilots[0], DroneKind.Scout, place, isDirect: _area is not null);
             _flights++;
+            _isWatching = _area is not null && !_hasWatched;
             pilots.RemoveAt(0);
         }
         if (pilots.Count == 0 || Strikes == 0 || world.Tick < _strikeFrom) return;

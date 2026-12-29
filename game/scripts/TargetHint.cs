@@ -73,7 +73,8 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
                 Line([.. Enumerable.Range(0, 41).Select(i => middle + Vector2.FromAngle(Mathf.Tau * i / 40) * radius)], color, edge);
             }
 
-            var text = Words.Of(NameOf(target, hint.Player, hint.Help));
+            var name = Words.Of(NameOf(target, hint.Player, hint.Help));
+            var text = Planning.IsQueueing ? Words.Of($"Danach: {name}") : name;
             var size = MenuStyle.Bold.GetStringSize(text, fontSize: FontSize);
             var window = GetViewportRect().Size;
             // Beside the pointer, on the other side of it at the right edge of the window.

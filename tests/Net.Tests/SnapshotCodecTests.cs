@@ -22,7 +22,8 @@ public class SnapshotCodecTests
             new SquadState(1, 1, SquadType.MachineGun, Formation.Column, Drill.Flank, "Niedergehalten",
                 new SquadPlan([new Vector2(120.5f, 40), new Vector2(150.25f, 80.5f), new Vector2(140.75f, 60)],
                     Deed.Storm, new Vector2(130, 62.5f), new Vector2(160, 70.25f), 0, Approach.Stealthy),
-                new Conduct(Formation.Column, Approach.Stealthy, Freedom.Free, FireRule.Hold)),
+                new Conduct(Formation.Column, Approach.Stealthy, Freedom.Free, FireRule.Hold),
+                [new QueuedStep(StepKind.Fortify, (byte)WorkKind.Trench, new Vector2(150.5f, 71.25f)), new QueuedStep(StepKind.Act, (byte)Deed.BreakAway, null)]),
             new SquadState(7, 0, SquadType.Engineer, Formation.Line, Drill.Support, null, null),
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
@@ -67,6 +68,7 @@ public class SnapshotCodecTests
             [
                 new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, new SquadQueue(SquadType.Engineer, SquadType.Rifle), 0.6f),
                 new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, default, 0, IsDamaged: true),
+                new StructureState(702, 0, StructureKind.Armoury, 60, 90, 7, 5, 0.6f, 0, default, 0, IsWaiting: true),
                 new StructureState(701, 0, StructureKind.Outpost, 90, 120, 6, 5, 2.4f, 1, default, 0, Stock: 87, IsLinked: true, Wanted: 3),
             ],
             Roads: [0, 1, 1, 2, 0],
@@ -430,13 +432,14 @@ public class SnapshotCodecTests
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted", "IsWaiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown",
             // Worked out from the wound and the gesture, so there is nothing to send.
             "IsFit");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs", "Experience");
-        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
+        AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct", "Next");
+        AssertFields<QueuedStep>(hint, "Kind", "Detail", "Place");
         AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");
         AssertFields<Suspicion>(hint, "Kind", "Position", "Uncertainty");

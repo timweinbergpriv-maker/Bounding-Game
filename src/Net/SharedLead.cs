@@ -62,7 +62,7 @@ internal sealed class LeadBook(int side)
         int[] led = [.. command.SquadIds.Where(squad => Leads(seat, squad))];
         if (led.Length == command.SquadIds.Length) return command;
         // A building site and a mission on the map are there for both, with or without squads of one's own.
-        return led.Length == 0 && command is not (BuildCommand or SetMissionCommand) ? null : command with { SquadIds = led };
+        return led.Length == 0 && command is not (BuildCommand or SetMissionCommand or QueueCommand { Next: BuildCommand }) ? null : command with { SquadIds = led };
     }
 
     /// <summary>Moves squads from one seat to the other. True if any changed hands.</summary>
