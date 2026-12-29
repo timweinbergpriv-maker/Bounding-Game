@@ -248,13 +248,20 @@ internal sealed class Operation
     [NotSaved] private SupplyRoads? _roads;
     private bool _roadsAreDue = true;
 
-    private Operation(World world)
+    private Operation(World world, uint seed)
     {
         _world = world;
         Medical = new Medical(world, Structures);
+        Artillery = new Artillery(world, this, seed);
     }
 
     public Medical Medical { get; }
+
+    /// <summary>The guns off the map that both sides can call.</summary>
+    [field: IfMissing(From = nameof(NewArtillery))]
+    public Artillery Artillery { get; }
+
+    private Artillery NewArtillery() => new(_world, this, 1);
 
     public Side[] Sides { get; } = [new(0), new(1)];
     public List<Locality> Sites { get; } = [];
@@ -299,7 +306,7 @@ internal sealed class Operation
     /// <param name="force">How large the armies become.</param>
     public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small)
     {
-        var operation = new Operation(simulation.World) { IsLesson = isLesson, Size = force };
+        var operation = new Operation(simulation.World, simulation.Seed) { IsLesson = isLesson, Size = force };
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -308,7 +315,7 @@ internal sealed class Operation
     /// <summary>Sets up a defence: one side has a position with a base in it, the other comes in waves.</summary>
     public static Operation Begin(Simulation simulation, DefenceOptions options, uint seed)
     {
-        var operation = new Operation(simulation.World);
+        var operation = new Operation(simulation.World, simulation.Seed);
         simulation.World.Operation = operation;
         operation.Entrench(simulation, options, seed);
         return operation;
@@ -325,6 +332,7 @@ internal sealed class Operation
         foreach (var side in Sides) Provide(side);
         Haul(simulation);
         Medical.Update();
+        Artillery.Update();
         Refill();
         Service();
         if (_world.Tick % Simulation.TicksPerSecond == 0)
@@ -339,6 +347,8 @@ internal sealed class Operation
     {
         BuildCommand build => Order(player, build),
         RecruitCommand recruit => Order(player, recruit),
+        FireSupportCommand { IsValid: true } call => Artillery.Call(player, call),
+        CeaseFireCommand => Artillery.CeaseFire(player),
         CallWaveCommand => Defence?.Call(player) == true,
         _ => false,
     };
@@ -370,7 +380,7 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)], Defence = Defence?.Report(player, Winner >= 0), Result = Result };
+            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)], Defence = Defence?.Report(player, Winner >= 0), Result = Result, Artillery = Artillery.Report(player) };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers

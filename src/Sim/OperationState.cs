@@ -13,6 +13,9 @@ public enum GameMode : byte
 
     /// <summary>One side holds a position with a base against waves of the other.</summary>
     Defence,
+
+    /// <summary>The practice ground: the player has put both sides on the map himself and watches them.</summary>
+    Sandbox,
 }
 
 /// <summary>A place to take, by the houses around it.</summary>
@@ -84,6 +87,18 @@ public enum News : byte
 
     /// <summary>The stock of an outpost is used up.</summary>
     OutpostEmpty,
+
+    /// <summary>The guns off the map take a call from now on.</summary>
+    ArtilleryReady,
+
+    /// <summary>Nobody has seen where the first shell came down, so the guns fire without being corrected.</summary>
+    ArtilleryBlind,
+
+    /// <summary>Own men have come too close to the target, and the guns wait for them to leave.</summary>
+    ArtilleryHeld,
+
+    /// <summary>The guns have broken off. What was not fired is paid back.</summary>
+    ArtilleryStopped,
 
     /// <summary>The next wave of a defence is on its way.</summary>
     WaveComes,
@@ -166,6 +181,9 @@ public sealed record OperationState(
 
     /// <summary>What a site of that kind brings per minute.</summary>
     public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
+
+    /// <summary>The guns off the map as they stand for this player.</summary>
+    public ArtilleryState Artillery { get; init; }
 
     /// <summary>Null while the operation goes on.</summary>
     public OperationResult? Result { get; init; }

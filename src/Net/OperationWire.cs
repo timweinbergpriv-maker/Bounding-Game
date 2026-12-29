@@ -16,6 +16,45 @@ internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort 
 /// <summary>Patient is one more than the number of the man on it, 0 stands for nobody.</summary>
 internal readonly record struct WireStretcher(int Id, byte Player, ushort X, ushort Y, ushort Facing, int Patient, bool IsCarried);
 
+/// <summary>The guns off the map: whole seconds until they are ready, and the call they work on in tenths of a second. Kind is one more than the kind, 0 stands for no call.</summary>
+internal readonly record struct WireArtillery(byte ReadyIn, byte Kind, ushort X, ushort Y, byte Phase, byte Seconds, byte Left, bool IsWatched, bool IsHeld)
+{
+    private const float Tenths = 10;
+
+    public static WireArtillery ToWire(ArtilleryState state)
+    {
+        // Rounded up, so that they never seem ready too soon.
+        var readyIn = (byte)WireOperation.Whole(MathF.Ceiling(state.ReadyIn), 255);
+        return state.Mission is not { } mission ? new WireArtillery(readyIn, 0, 0, 0, 0, 0, 0, false, false)
+            : new WireArtillery(readyIn, (byte)(mission.Kind + 1), WireOperation.Place(mission.Target.X), WireOperation.Place(mission.Target.Y), (byte)mission.Phase,
+                (byte)WireOperation.Whole(mission.Seconds * Tenths, 255), (byte)WireOperation.Whole(mission.Left, 255), mission.IsWatched, mission.IsHeld);
+    }
+
+    public ArtilleryState ToState() => new(ReadyIn, Kind == 0 ? null
+        : new FireMissionState(WireForm.Known<FireKind>((byte)(Kind - 1)), new Vector2(X, Y) / WireForm.PlaceSteps, WireForm.Known<FirePhase>(Phase), Seconds / Tenths, Left, IsWatched, IsHeld));
+
+    public void Write(ByteWriter writer)
+    {
+        writer.Byte(ReadyIn);
+        writer.Byte(Kind);
+        if (Kind == 0) return;
+        writer.Fixed16(X);
+        writer.Fixed16(Y);
+        writer.Byte(Phase);
+        writer.Byte(Seconds);
+        writer.Byte(Left);
+        writer.Flag(IsWatched);
+        writer.Flag(IsHeld);
+    }
+
+    public static WireArtillery Read(ref ByteReader reader)
+    {
+        var (readyIn, kind) = (reader.Byte(), reader.Byte());
+        return kind == 0 ? new WireArtillery(readyIn, 0, 0, 0, 0, 0, 0, false, false)
+            : new WireArtillery(readyIn, kind, reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Flag(), reader.Flag());
+    }
+}
+
 /// <summary>How the operation ended. It is there only once it is over.</summary>
 internal sealed record WireResult(int Tick, SideResult[] Sides)
 {
@@ -72,7 +111,7 @@ internal sealed record WireDefence(ushort Wave, ushort Waves, byte Phase, ushort
 internal sealed record WireOperation(
     ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
     byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending, WireResult? Result, WireDefence? Defence,
-    WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers)
+    WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers, WireArtillery Artillery)
 {
     public const int MostSites = 256;
     public const int LongestQueue = 64;
@@ -97,7 +136,7 @@ internal sealed record WireOperation(
         && Defence == other.Defence
         && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
         && Roads.AsSpan().SequenceEqual(other.Roads) && Trucks.AsSpan().SequenceEqual(other.Trucks)
-        && Stretchers.AsSpan().SequenceEqual(other.Stretchers);
+        && Stretchers.AsSpan().SequenceEqual(other.Stretchers) && Artillery == other.Artillery;
 
     public override int GetHashCode() => HashCode.Combine(Supply, Men, Sites.Length, Structures.Length, Roads.Length);
 
@@ -140,7 +179,8 @@ internal sealed record WireOperation(
             (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
             Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)((byte)state.Force << ForceShift | (byte)state.Ending),
-            state.Result is { } result ? new WireResult(result.Tick, result.Sides) : null, ToWire(state.Defence), sites, structures, state.Roads, trucks, stretchers);
+            state.Result is { } result ? new WireResult(result.Tick, result.Sides) : null, ToWire(state.Defence), sites, structures, state.Roads, trucks, stretchers,
+            WireArtillery.ToWire(state.Artillery));
     }
 
     private static WireDefence? ToWire(DefenceState? state) => state is null ? null : new WireDefence(
@@ -187,6 +227,7 @@ internal sealed record WireOperation(
             Force = WireForm.Known<ForceSize>((byte)(Ending >> ForceShift)),
             Trucks = trucks,
             Stretchers = stretchers,
+            Artillery = Artillery.ToState(),
             Result = Result is { } result ? new OperationResult(result.Tick, result.Sides) : null,
             Defence = Defence is not { } defence ? null : new DefenceState(defence.Wave, defence.Waves, WireForm.Known<WavePhase>(defence.Phase),
                 defence.SecondsLeft, [.. defence.Axes.Select(axis => new Vector2(axis.X, axis.Y) / WireForm.PlaceSteps)], defence.Fallen),
@@ -208,6 +249,7 @@ internal sealed record WireOperation(
         writer.Byte(now.EnemyBaseFall);
         writer.Byte(now.Winner);
         writer.Byte(now.Ending);
+        now.Artillery.Write(writer);
         writer.Flag(now.Result is not null);
         now.Result?.Write(writer);
         writer.Flag(now.Defence is not null);
@@ -314,6 +356,7 @@ internal sealed record WireOperation(
         var enemyBaseFall = reader.Byte();
         var winner = reader.Byte();
         var ending = reader.Byte();
+        var artillery = WireArtillery.Read(ref reader);
         var result = reader.Flag() ? WireResult.Read(ref reader) : null;
         var defence = reader.Flag() ? ReadDefence(ref reader) : null;
         var trucks = new WireTruck[reader.UInt(MostTrucks)];
@@ -353,7 +396,7 @@ internal sealed record WireOperation(
 
         if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
         return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending, result, defence,
-            sites, structures, roads, trucks, stretchers);
+            sites, structures, roads, trucks, stretchers, artillery);
     }
 
     private static WireDefence ReadDefence(ref ByteReader reader)
@@ -375,11 +418,11 @@ internal sealed record WireOperation(
         return new SquadQueue(types);
     }
 
-    private static ushort Place(float metres) => (ushort)Whole(metres * WireForm.PlaceSteps, ushort.MaxValue);
+    internal static ushort Place(float metres) => (ushort)Whole(metres * WireForm.PlaceSteps, ushort.MaxValue);
 
     private static byte Share(float share) => (byte)Whole(share * ShareSteps, 255);
 
     private static byte Player(int player) => (byte)Whole(player + 1, 255);
 
-    private static int Whole(float value, int most) => float.IsNaN(value) ? 0 : (int)Math.Clamp(MathF.Round(value), 0, most);
+    internal static int Whole(float value, int most) => float.IsNaN(value) ? 0 : (int)Math.Clamp(MathF.Round(value), 0, most);
 }

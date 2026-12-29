@@ -33,6 +33,7 @@ namespace Bounding.Game;
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
+/// "--aim=Explosive" begins to aim the artillery under the mouse, "--fire=100,80,20" has it fire there and lets 20 seconds go by.
 /// "--again=3" gives the order again after so many seconds, over and over.
 /// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
@@ -48,6 +49,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private readonly Queue<Vector3> _lastShots = new();
     private readonly List<double> _times = [];
+    private readonly System.Diagnostics.Stopwatch _watch = new();
+    private double _code, _drawing, _card;
+    private bool _isWeighing;
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
@@ -176,6 +180,17 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
+        if (wishes.TryGetValue("--aim", out var fire)) Callable.From(() =>
+        {
+            GetParent().GetChildren().OfType<FirePlacement>().FirstOrDefault()?.Start(Enum.Parse<FireKind>(fire));
+            GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
+        }).CallDeferred();
+        if (wishes.TryGetValue("--fire", out var call))
+        {
+            var spot = call.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            session.Send(new FireSupportCommand(FireKind.Explosive, new SimVector(spot[0], spot[1])));
+            for (var time = 0f; time < spot[2]; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        }
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
         if (wishes.TryGetValue("--poses", out var moment)) ShowPoses(focus, moment);
         if (wishes.TryGetValue("--vehicles", out var vehicles)) ShowVehicles(focus, Enum.Parse<VehicleKind>(vehicles));
@@ -566,12 +581,26 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         _clock += delta;
         if (_clock > WarmUp) _times.Add(delta * 1000);
+        if (_clock > WarmUp) Weigh();
         if (_clock < WarmUp + Measured) return;
         _times.Sort();
-        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, "
+        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, of it game code {_code / _times.Count:0.00} ms, drawing on the processor {_drawing / _times.Count:0.00} ms and on the graphics card {_card / _times.Count:0.00} ms, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
         GetTree().Quit();
+    }
+
+    /// <summary>Adds up where the time of a picture goes: all _Process and _Draw together, and the two halves of the drawing.</summary>
+    private void Weigh()
+    {
+        var viewport = GetViewport().GetViewportRid();
+        _drawing += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu();
+        _card += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        if (_isWeighing) return;
+        _isWeighing = true;
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        GetTree().ProcessFrame += _watch.Restart;
+        RenderingServer.FramePreDraw += () => _code += _watch.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>

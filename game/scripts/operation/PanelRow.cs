@@ -15,6 +15,7 @@ public partial class PanelRow : Control
     private readonly Label _note = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
+    private bool _isMarked;
 
     public PanelRow(string name, Action pick)
     {
@@ -35,10 +36,21 @@ public partial class PanelRow : Control
         MouseExited += QueueRedraw;
     }
 
-    /// <param name="isEnabled">Whether a click does something just now. Otherwise the line stands back.</param>
-    public void Show(float cost, string note, bool isEnabled, bool isAlarm = false)
+    /// <summary>Underlined, for a line that has been chosen and stays so.</summary>
+    public bool IsMarked
     {
-        _cost.Text = $"{cost:0}";
+        set
+        {
+            if (_isMarked == value) return;
+            _isMarked = value;
+            QueueRedraw();
+        }
+    }
+
+    /// <param name="isEnabled">Whether a click does something just now. Otherwise the line stands back.</param>
+    public void Show(float? cost, string note, bool isEnabled, bool isAlarm = false)
+    {
+        _cost.Text = cost is { } supply ? $"{supply:0}" : "";
         _note.Text = note;
         _note.LabelSettings.FontColor = isAlarm ? MenuStyle.Alarm : MenuStyle.FaintLight;
         _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.5f);
@@ -57,6 +69,6 @@ public partial class PanelRow : Control
 
     public override void _Draw()
     {
-        if (_isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
+        if (_isMarked || _isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
     }
 }

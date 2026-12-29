@@ -136,6 +136,43 @@ public class OperationBotTests
         Assert.Equal(0, least);
     }
 
+    /// <summary>A squad of the enemy stands in the open where a squad of the computer player can see it, but too far off to be hit by its shells.</summary>
+    [Theory]
+    [InlineData(125, true)]
+    [InlineData(70, false)]
+    public void It_fires_its_artillery_at_men_in_the_open_but_not_beside_its_own(float distance, bool isExpected)
+    {
+        var simulation = new Simulation(new GameMap(200, 200), 3);
+        simulation.BeginOperation();
+        var place = new Vector2(80, 30);
+        simulation.AddSquad(0, SquadType.Rifle, place, 0);
+        simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(0, distance), 0);
+        simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(20, distance), 0);
+        foreach (var squad in simulation.Squads)
+            simulation.Submit(squad.Player, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
+        for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
+        simulation.World.Operation!.Sides[1].Supply = 500;
+
+        // Only its thoughts are asked for, so that nobody moves in the meantime. While it has other wishes it spends its supply on them.
+        var bot = new OperationBot(1, simulation.Map);
+        var calls = new List<FireSupportCommand>();
+        for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++)
+        {
+            var commands = bot.Think(simulation.TakeSnapshot(1)).ToList();
+            calls.AddRange(commands.OfType<FireSupportCommand>());
+            foreach (var command in commands.Where(command => command is BuildCommand or RecruitCommand)) simulation.Submit(1, command);
+            simulation.Step();
+        }
+
+        Assert.Equal(isExpected, calls.Count > 0);
+        var men = simulation.TakeSnapshot(1).Soldiers;
+        Assert.All(calls, call =>
+        {
+            Assert.True(men.Count(man => man.Player == 0 && Vector2.Distance(man.Position, call.Target) < 20) >= 5);
+            Assert.DoesNotContain(men, man => man.Player == 1 && Vector2.Distance(man.Position, call.Target) < Balance.Default.Artillery.OwnMenClearance);
+        });
+    }
+
     [Fact]
     public void A_harder_one_brings_more_men_and_an_easy_one_takes_its_time()
     {
@@ -154,6 +191,82 @@ public class OperationBotTests
         Assert.Equal(0, first[(int)BotLevel.Easy]);
         Assert.True(first[(int)BotLevel.Normal] > 0);
         Assert.True(men[(int)BotLevel.Easy] < men[(int)BotLevel.Normal] && men[(int)BotLevel.Normal] <= men[(int)BotLevel.Hard], string.Join(", ", men));
+    }
+
+    /// <summary>Gives one site to the enemy of the computer player and puts squads of theirs there. All others are its own.</summary>
+    private static SiteState Garrisoned(Simulation simulation, params SquadType[] types)
+    {
+        var operation = simulation.World.Operation!;
+        var home = operation.Sides[1].Base.Centre;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ElementAt(1);
+        foreach (var other in operation.Sites) other.Owner = other.KnownOwner[0] = other.KnownOwner[1] = other == site ? 0 : 1;
+        var facing = Formations.Facing(home - site.Position);
+        for (var i = 0; i < types.Length; i++) simulation.AddSquad(0, types[i], site.Position + Formations.Direction(facing + i * 1.2f) * 12, facing);
+        return StateOf(simulation, 0).Sites.Single(state => state.Position == site.Position);
+    }
+
+    [Fact]
+    public void A_hard_one_gathers_out_of_sight_before_it_storms_a_site()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var site = Garrisoned(simulation, SquadType.Rifle);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        for (var i = 0; i < 3; i++) simulation.AddSquad(1, SquadType.Rifle, home + new Vector2(-20, 12 * i - 12), 0);
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+
+        SetMissionCommand? attack = null;
+        for (var i = 0; i < 400 * Simulation.TicksPerSecond && attack is null; i++)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
+            {
+                attack ??= command as SetMissionCommand;
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+
+        Assert.NotNull(attack);
+        Assert.Equal(site.Position, attack.Points[0]);
+        var men = attack.SquadIds.SelectMany(id => simulation.Squads[id].Fit).ToList();
+        Assert.True(men.Count >= 11, $"Only {men.Count} men attack.");
+        // They set out together and not from right in front of the site.
+        var middle = men.Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men.Count;
+        Assert.True(Vector2.Distance(middle, site.Position) > 45, "They came together too close to the enemy.");
+        Assert.True(men.Average(man => Vector2.Distance(man.Position, middle)) < 35, "They are not together.");
+    }
+
+    [Theory]
+    [InlineData(BotLevel.Easy, false)]
+    [InlineData(BotLevel.Normal, true)]
+    public void A_carrier_takes_a_new_squad_to_the_front(BotLevel level, bool rides)
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        foreach (var squad in simulation.Squads.Where(squad => squad.Player == 0)) foreach (var man in squad.Members) man.Condition.Evacuate();
+        simulation.AddSquad(1, SquadType.Carrier, simulation.World.Operation.Sides[1].Base.Outside(new Vector2(200, 200), 8), 0);
+        var bot = new OperationBot(1, simulation.Map, level);
+
+        var hasRidden = false;
+        for (var i = 0; i < 240 * Simulation.TicksPerSecond && !hasRidden; i++)
+        {
+            Step(simulation, bot);
+            hasRidden = simulation.World.Vehicles.All.Any(vehicle => vehicle.Riders is not null && Vector2.Distance(vehicle.Position, home) > 80);
+        }
+        Assert.Equal(rides, hasRidden);
+        if (!rides) return;
+
+        var riders = simulation.World.Vehicles.All.Single().Riders!;
+        for (var i = 0; i < 120 * Simulation.TicksPerSecond && riders.Ride is not null; i++) Step(simulation, bot);
+        Assert.Null(riders.Ride);
+        Assert.Contains(riders.Fit, man => man.Vehicle is null);
+
+        static void Step(Simulation simulation, OperationBot bot)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1))) simulation.Submit(1, command);
+            simulation.Step();
+        }
     }
 
     [Fact]

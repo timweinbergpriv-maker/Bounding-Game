@@ -130,6 +130,7 @@ public partial class BattleSound(IGameSession session) : Node3D
             if (simEvent is CasualtyEvent { Wound: >= Wound.Critical } casualty) HearFall(snapshot, casualty.SoldierId);
             if (simEvent is CallEvent call) HearCall(snapshot, call);
             if (simEvent is BlastEvent blast) HearBlast(blast);
+            if (simEvent is IncomingEvent coming) Send(_blasts, Sounds.Incoming, new Vector3(coming.Position.X, coming.Position.Y + 12, coming.Position.Z));
             // Steel tells a hit from one beside the vehicle, and whether it went through.
             if (simEvent is ArmourEvent hit) Send(_blasts, hit.IsThrough ? Sounds.ArmourHit : Sounds.ArmourBounce, new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z));
             if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket.From);

@@ -54,7 +54,7 @@ public sealed class StoneWalls(Func<Vector3, float> ground)
 
     public void BuildInto(Node3D parent)
     {
-        var material = WorldMaterials.Surface(0.4f, 0.8f);
+        var material = WorldMaterials.Surface(0.4f, 0.8f, openToSky: 1);
         for (var i = 0; i < Shapes; i++)
             Scatter.InTiles(parent, _stones[i], _tints[i], 20, new Detail(Stone(i, 3), 32), new Detail(Stone(i, 1), float.PositiveInfinity));
 

@@ -76,8 +76,11 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
+[JsonDerivedType(typeof(FireSupportCommand), "fireSupport")]
+[JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
 [JsonDerivedType(typeof(CallWaveCommand), "callWave")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
+[JsonDerivedType(typeof(WatchCommand), "watch")]
 public abstract record Command(int[] SquadIds);
 
 /// <summary>Move squads to a target. Without a facing they look the way they came.</summary>
@@ -158,6 +161,9 @@ public sealed record TrialShellCommand(Vector2 Target) : Command([])
     internal bool IsValid => float.IsFinite(Target.X) && float.IsFinite(Target.Y);
 }
 
+/// <summary>Shows both sides or only what the own men know. Only on the practice ground.</summary>
+public sealed record WatchCommand(bool SeesAll) : Command([]);
+
 /// <summary>
 /// Sets up a mission on the map or changes the one with the same key. The sender picks the key,
 /// so that he can change or remove a mission before the simulation has even seen it. The named
@@ -192,6 +198,15 @@ public sealed record BuildCommand(int[] SquadIds, StructureKind Kind, Vector2 Po
 
 /// <summary>Asks for a new squad from a building of the own base. Only in an operation.</summary>
 public sealed record RecruitCommand(int StructureId, SquadType Type) : Command([]);
+
+/// <summary>Calls for fire of the guns off the map at a place. Only in an operation.</summary>
+public sealed record FireSupportCommand(FireKind Kind, Vector2 Target) : Command([])
+{
+    internal bool IsValid => Enum.IsDefined(Kind) && float.IsFinite(Target.X) && float.IsFinite(Target.Y);
+}
+
+/// <summary>Stops the guns off the map.</summary>
+public sealed record CeaseFireCommand() : Command([]);
 
 /// <summary>Lets the next wave come before its time. Only during a lull of a defence, and only for the one who defends.</summary>
 public sealed record CallWaveCommand() : Command([]);

@@ -117,6 +117,12 @@ internal sealed class Drones(World world)
         if (squad.Type == SquadType.Jammer) _jammers[squad.Id] = new Jammer(world, squad);
     }
 
+    public void Clear()
+    {
+        _teams.Clear();
+        _jammers.Clear();
+    }
+
     public DroneTeam? TeamOf(Squad squad) => _teams.GetValueOrDefault(squad.Id);
 
     public Drone Launch(Soldier pilot, DroneKind kind, Vector2 target)
@@ -170,8 +176,13 @@ internal sealed class Drones(World world)
         var openness = Openness(man.Position);
         if (openness < 0.05f) return 0;
         if (world.Map.DugAt((int)man.Position.X, (int)man.Position.Y) >= 0.5f) openness *= DugInShare;
-        return openness * world.Visibility(drone.Position, man.Top);
+        return openness * world.Visibility(drone.Position, man.Top, Light.Thermal);
     }
+
+    /// <summary>A scout drone of the player that has the place in its picture, or null.</summary>
+    public Drone? WatcherOf(int player, Vector2 place) => _flying.Find(drone => drone.Player == player && drone is { Kind: DroneKind.Scout, IsFlown: true }
+        && Vector2.Distance(drone.Place, place) <= Rules.ViewRadius && IsLinked(drone)
+        && world.Visibility(drone.Position, new Vector3(place.X, world.Map.HeightAt(place) + 1, place.Y)) > 0.3f);
 
     public bool Sees(int player, int soldierId) =>
         _flying.Any(drone => drone.Player == player && drone.IsFlown && drone.Attention.GetValueOrDefault(soldierId) >= 1);
@@ -223,11 +234,11 @@ internal sealed class Drones(World world)
         }
     }
 
-    public AirState Report(int player)
+    public AirState Report(int player, bool seesAll = false)
     {
         if (_flying.Count + _teams.Count + _jammers.Count == 0) return AirState.Empty;
         return new AirState(
-            [.. _flying.Where(drone => drone.Player == player || IsKnownTo(player, drone)).Select(drone => new DroneState(
+            [.. _flying.Where(drone => seesAll || drone.Player == player || IsKnownTo(player, drone)).Select(drone => new DroneState(
                 drone.Id, drone.Player, drone.Kind, drone.Phase, drone.Position, drone.Facing,
                 drone.Player == player ? Math.Clamp(1 - drone.Seconds / drone.Values.FlightSeconds, 0, 1) : 1))],
             [.. _jammers.Values.Where(jammer => jammer.Squad.Player == player && jammer is { IsOn: true, Carrier: not null })
@@ -473,7 +484,7 @@ internal sealed class Drones(World world)
         {
             if (soldier.Squad.Player == drone.Player || !soldier.Condition.IsConscious) continue;
             var distance = Vector3.Distance(soldier.Top, drone.Position);
-            var range = drone.Values.HeardFrom * (soldier.Squad.IsInCombat ? 0.6f : 1) * (world.Map.HouseAt(soldier.Position) is null ? 1 : 0.5f);
+            var range = drone.Values.HeardFrom * world.Hearing * (soldier.Squad.IsInCombat ? 0.6f : 1) * (world.Map.HouseAt(soldier.Position) is null ? 1 : 0.5f);
             if (distance > range) continue;
             if (!Knows(soldier, drone))
             {

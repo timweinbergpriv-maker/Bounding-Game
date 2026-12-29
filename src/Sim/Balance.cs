@@ -24,7 +24,7 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 /// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null, bool Thermal = false)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
@@ -67,6 +67,19 @@ public sealed record MortarValues(
     float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
     float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
+/// <summary>What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.</summary>
+public sealed record FireCallValues(float Cost, int Shells, float Scatter);
+
+/// <summary>
+/// The guns off the map. The first shell misses by up to the first error; whoever watches brings the error down to
+/// the corrected share of it, until it is good enough or the most ranging shells are fired. They break off when own
+/// men stay within the clearance for the hold seconds.
+/// </summary>
+public sealed record ArtilleryValues(
+    Dictionary<FireKind, FireCallValues> Calls, float FirstReadySeconds, float ReadySeconds, float PrepareSeconds, float FlightSeconds,
+    float CorrectSeconds, float SecondsBetweenShells, float FirstError, float RangingScatter, float Correction, float GoodEnough, int MostRangingShells,
+    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange);
+
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
 /// how far own men have to be from the target. He fires only at what is known this closely.
@@ -106,6 +119,17 @@ public sealed record PerceptionValues(
 /// the uncertainty back down to <see cref="ShotConfirmsWithin"/>.
 /// </summary>
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
+
+/// <summary>
+/// What the time of day does. Sight is the distance in metres at which a man can no longer be made out with the naked eye,
+/// thermal sight the same through a thermal sight; without a number the light does not limit it.
+/// </summary>
+public sealed record DaylightValues(float Hearing, float? Sight = null, float? ThermalSight = null);
+
+/// <summary>What rain, fog or snow in the air do. This sight also holds for thermal sights and muzzle flashes.</summary>
+public sealed record WeatherValues(float Hearing, float ShotError, float? Sight = null);
+
+public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
@@ -234,9 +258,12 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// <summary>
 /// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
 /// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// Storms: it goes for a defended site with gathered force instead of squad by squad, and sends for a mortar early for that.
+/// Rides: its carriers bring squads to the front.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides, bool Fortifies = true);
 
 /// <summary>
 /// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;
@@ -272,10 +299,12 @@ public sealed record AttackerValues(int From, float Worth, float Share, int Most
 /// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
 /// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
 /// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
+/// The strengths multiply the worth of every wave.
 /// </summary>
 public sealed record DefenceValues(
     float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
-    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom, Dictionary<SquadType, AttackerValues> Attackers);
+    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom,
+    Dictionary<BotLevel, float> Strengths, Dictionary<SquadType, AttackerValues> Attackers);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
@@ -287,6 +316,7 @@ public sealed record Balance(
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,
+    ConditionRules Conditions,
     TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,
@@ -300,6 +330,7 @@ public sealed record Balance(
     GrenadeValues Grenades,
     LauncherValues Launcher,
     MortarValues Mortar,
+    ArtilleryValues Artillery,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,

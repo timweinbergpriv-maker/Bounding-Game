@@ -24,7 +24,7 @@ public partial class MultiplayerScreen(Action close) : MenuPage("Mehrspieler", c
         var rows = AddColumn(0, 1, top: 250);
 
         var (host, open) = AddRow(rows, "Spiel eröffnen", "Öffnet die Auswahl der Karte. Danach wartet das Spiel auf deinen Mitspieler.", OpenHost);
-        host.AddChild(Summary("Du suchst die Karte aus. Dann zeigt dir das Spiel eine Einladung, die du deinem Mitspieler schickst."));
+        host.AddChild(Summary("Du wählst, ob ihr gegeneinander spielt oder zusammen gegen den Computer, und suchst die Karte aus. Dann zeigt dir das Spiel eine Einladung für deinen Mitspieler."));
         rows.AddChild(Rule());
 
         var (join, _) = AddRow(rows, "Beitreten", "Verbindet dich mit dem Spiel, zu dem die Einladung rechts gehört.", Join);

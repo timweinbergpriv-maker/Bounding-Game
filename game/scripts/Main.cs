@@ -87,11 +87,13 @@ public partial class Main : Node3D
                     {
                         Loaded = null,
                         Map = _map ?? _launch.Map,
+                        Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
+                        Sandbox = loaded.Session.Current.Sandbox is { } practice ? new SandboxLaunch(practice.Plan, IsSetup: false) : null,
                         Level = loaded.Session.Level ?? _launch.Level,
-                        Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
-                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
+                        Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
+                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
                     Restore(loaded.View);
@@ -102,19 +104,15 @@ public partial class Main : Node3D
                     Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next(), platoon: _launch.Platoon));
                     break;
                 }
+                if (_launch.Mode == GameMode.Sandbox)
+                {
+                    OpenSandbox();
+                    break;
+                }
                 var simulation = NewSetup().CreateSimulation();
                 Inspection.AddSquads(simulation);
                 simulation.AllowsTrials = Inspection.IsWanted;
-                // An operation needs an opponent who builds up and takes sites as well.
-                IBot[] opponents = Inspection.IsAlone ? [] :
-                [
-                    simulation.Mode switch
-                    {
-                        GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
-                        GameMode.Defence => new WaveBot(1, simulation.Map),
-                        _ => new GarrisonBot(1, simulation.Map),
-                    },
-                ];
+                IBot[] opponents = Inspection.IsAlone ? [] : Opponents(simulation);
                 Open(new LocalSession(simulation, player: 0, [.. opponents, .. Inspection.Staging()]));
                 break;
             case MatchKind.Host:
@@ -128,7 +126,8 @@ public partial class Main : Node3D
                     _status.Say("Hier läuft schon ein eröffnetes Spiel.", Words.Of($"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}"));
                     break;
                 }
-                Open(new HostSession(NewSetup(), Line(_line)));
+                // Two people on one side need the computer on the other, which the host then leads for both.
+                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether }, Line(_line), opponents: _launch.IsTogether ? Opponents : null));
                 // Two ways in for a player from the internet: the router passes the port on when asked,
                 // or both games call each other at the same time, for which each has to know its own address.
                 _router = RouterPort.Open(_launch.Port);
@@ -203,10 +202,44 @@ public partial class Main : Node3D
         GetWindow().Title = title;
         // The session has to go on while a menu holds everything else.
         ProcessMode = ProcessModeEnum.Always;
+        _status.ShowsTraffic = _launch.IsLogged;
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force);
+    /// <summary>The computer on the other side. Every match needs one of its own, because it remembers what it has seen.</summary>
+    private IBot[] Opponents(Simulation simulation) =>
+    [
+        simulation.Mode switch
+        {
+            // An operation needs an opponent who builds up and takes sites as well.
+            GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
+            GameMode.Defence => new WaveBot(1, simulation.Map),
+            _ => new GarrisonBot(1, simulation.Map),
+        },
+    ];
+
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
+
+    /// <summary>The practice ground: first to be set up, then as a match.</summary>
+    private void OpenSandbox()
+    {
+        var map = MatchSetup.CreateMap(_launch.Map, _launch.Conditions);
+        if (_launch.Sandbox is { IsSetup: false } ready)
+        {
+            var match = new Simulation(map, (uint)Random.Shared.Next());
+            match.BeginSandbox(ready.Plan);
+            Open(new LocalSession(match, player: 0, SandboxBot.For(map, ready.Plan)));
+        }
+        else Open(new SandboxSetup(map, _launch.Sandbox?.Plan ?? SandboxFile.Read(_launch.Map)));
+        if (_launch.Sandbox?.Looks is { } looks) _camera!.Looks = looks;
+    }
+
+    private void ChangeSandbox(SandboxPlan plan, bool isSetup)
+    {
+        SandboxFile.Write(_map!, plan);
+        MatchLaunch.Next = _launch with { Loaded = null, Map = _map!, Mode = GameMode.Sandbox, Sandbox = new SandboxLaunch(plan, isSetup, _camera!.Looks) };
+        GetTree().ReloadCurrentScene();
+    }
 
     private void Open(IGameSession session)
     {
@@ -230,7 +263,16 @@ public partial class Main : Node3D
         var situation = new Situation(session, _army);
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
-        _hud = new Hud(session, _army, situation, views);
+        var setup = session as SandboxSetup;
+        var setupTool = setup is null ? null : new SetupTool(setup, views, _army);
+        var practice = session.Current.Sandbox;
+        _hud = new Hud(session, _army, situation, views)
+        {
+            Corner = setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
+                : practice is null ? null
+                : new SandboxPanel(session, session.Send, _map is null ? null : isSetup => ChangeSandbox(practice.Plan, isSetup)),
+            BesideClock = practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null,
+        };
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
@@ -262,7 +304,7 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
-        var canRestart = !_launch.IsNetwork && (_map is not null || script is not null);
+        var canRestart = !_launch.IsNetwork && setup is null && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -270,27 +312,51 @@ public partial class Main : Node3D
         {
             // It hears clicks before the selection and Escape before the menu, so it comes last.
             var placement = new BuildPlacement(session, views, _army, _planning);
-            var marks = new OperationMarks(session, () => placement.Sketch);
+            var fire = new FirePlacement(session, views, _planning);
+            var marks = new OperationMarks(session, () => placement.Sketch, () => fire.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
             marks.Overlay = () => _hud.Areas;
-            _hud.BuildWanted += placement.Start;
-            _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
+            _hud.BuildWanted += kind =>
+            {
+                fire.Cancel();
+                placement.Start(kind);
+            };
+            _hud.FireWanted += kind =>
+            {
+                placement.Cancel();
+                fire.Start(kind);
+            };
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart), placement, fire];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
-        var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
+        var field = new BattlefieldView(session.Map, hasFlags: !isOperation && practice is null);
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep,
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
+            .. setupTool is null ? Array.Empty<Node>() : [setupTool],
         ];
+        if (setup is not null)
+        {
+            // Nobody can be led yet, and nothing goes on that could be held.
+            foreach (var part in new Node[] { _input, _planning, missions }) part.ProcessMode = ProcessModeEnum.Disabled;
+            views.RoomForText = 400;
+            _camera.Looks = new CameraPlace(middle.X, middle.Y, WorldSpace.ToYaw(0), session.Map.Width * 0.45f);
+        }
+
+        bool KeepSetup()
+        {
+            SandboxFile.Write(_map!, setup!.Plan);
+            return true;
+        }
         foreach (var part in parts)
         {
             // In a network match only this node keeps going during a menu, not the view.
@@ -363,7 +429,9 @@ public partial class Main : Node3D
                 : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
                 : NetStatus.AdviseHost(_launch.Port);
             _status.Say(NetStatus.Waiting(host.Missing), note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
-                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null);
+                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null,
+                // Against the computer nobody has to wait for the other one.
+                _launch.IsTogether ? (NetStatus.GoOnAlone(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true) : null);
         }
         else if (host is not null)
         {
@@ -386,6 +454,8 @@ public partial class Main : Node3D
         {
             _status.Say("");
         }
+        // Who went on alone gets the other player back with the same invitation.
+        _status.OfferInvite(!isDecided && host is { State: HostState.Running, PlaysAlone: true, HasGuest: false } ? () => host.PlaysAlone = false : null);
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 

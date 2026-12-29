@@ -100,6 +100,20 @@ public static class GameSettings
         "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
     ]);
 
+    /// <summary>Whom two players who meet over the network play against.</summary>
+    public static readonly Setting Rival = new("host_rival", "Gegner", ["Mitspieler", "Computer (gemeinsam)"], 0, "Gegen wen ihr spielt.",
+    [
+        "Ihr spielt gegeneinander. Jeder führt eine Seite.",
+        "Ihr führt zusammen eine Seite gegen den Computer. Beide können allen Trupps Befehle geben.",
+    ]);
+
+    /// <summary>What the two play together against the computer.</summary>
+    public static readonly Setting SharedMode = new("host_mode", "Spielart", ["Operation", "Verteidigung"], 0, "Was ihr zusammen spielt.",
+    [
+        "Ihr baut euren Stützpunkt auf, nehmt Orte ein und sichert den Nachschub. Der Computer tut dasselbe.",
+        "Ihr haltet einen Stützpunkt. Der Computer greift in Wellen an, jede stärker als die vorige.",
+    ]);
+
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
@@ -127,8 +141,31 @@ public static class GameSettings
         "Die Angriffe hören nicht auf. Es zählt, wie viele du abwehrst.",
     ]);
 
+    public static readonly Setting Attackers = new("defence_level", "Angreifer", ["Leicht", "Normal", "Schwer"], 1, "Wie stark die Wellen sind.",
+    [
+        "Jede Welle hat etwa ein Drittel weniger Soldaten.",
+        "Die Wellen wachsen von rund 15 auf über 50 Soldaten.",
+        "Jede Welle hat etwa ein Drittel mehr Soldaten.",
+    ]);
+
     /// <summary>How the next defence is set up.</summary>
-    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
+    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0), Attackers.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard));
+
+    public static readonly Setting TimeOfDay = new("time_of_day", "Tageszeit", ["Tag", "Dämmerung", "Nacht"], 0, "Wie hell es während der Partie ist.",
+    [
+        "Freie Sicht.",
+        "Man sieht nicht mehr ganz so weit wie am Tag. Schritte und Motoren sind etwas weiter zu hören.",
+        "Ohne Wärmebild erkennt man niemanden, der weiter als 100 Meter weg ist. Wer schießt, verrät sich durch das Mündungsfeuer. Fahrzeuge, Drohnen und Scharfschützen sehen auch im Dunkeln.",
+    ]);
+    public static readonly Setting Weather = new("weather", "Wetter", ["Klar", "Regen", "Nebel", "Schnee"], 0, "Das Wetter bleibt die ganze Partie über gleich.",
+    [
+        "Freie Sicht.",
+        "Regen nimmt etwas Sicht. Vor allem übertönt er Schritte und Motoren, so kommt man näher heran.",
+        "Man sieht kaum 100 Meter weit. Auch Wärmebild hilft nicht.",
+        "Schneefall halbiert die Sicht und schluckt Geräusche.",
+    ]);
+
+    public static Conditions Conditions => new((Daylight)TimeOfDay.Choice, (Bounding.Sim.Weather)Weather.Choice);
 
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =
@@ -147,7 +184,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

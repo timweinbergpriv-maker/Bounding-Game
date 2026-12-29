@@ -47,6 +47,7 @@ public class SnapshotCodecTests
             new GrenadeEvent(-1, new Vector3(1, 2, 3), new Vector3(4, 5, 6), 0.5f),
             new RocketEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 1.5f),
             new MortarEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 11.5f),
+            new IncomingEvent(new Vector3(131, 1.5f, 40.25f), 1.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new CannonEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 0.3f),
             new ArmourEvent(new Vector3(131, 1.5f, 40.25f), true),
@@ -73,6 +74,7 @@ public class SnapshotCodecTests
             Force = ForceSize.Large,
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
+            Artillery = new ArtilleryState(120, new FireMissionState(FireKind.Smoke, new Vector2(88.5f, 71.25f), FirePhase.Ranging, 6.5f, 6, true, true)),
             Result = new OperationResult(24_600, [new SideResult(6, 41, 12, 5, 1, 2, 3), new SideResult(7, 44, 30, 21, 0, 4, 1)]),
             Defence = new DefenceState(4, 8, WavePhase.Assault, 45, [new Vector2(6, 120.25f), new Vector2(140, 193.5f)], 61),
         },
@@ -405,7 +407,9 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles");
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles",
+            // The practice ground is for one player alone, so this never goes over the net.
+            "Sandbox");
         AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");
         AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
         AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");
@@ -414,7 +418,9 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force", "Defence", "Result");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force", "Artillery", "Defence", "Result");
+        AssertFields<ArtilleryState>(hint, "ReadyIn", "Mission");
+        AssertFields<FireMissionState>(hint, "Kind", "Target", "Phase", "Seconds", "Left", "IsWatched", "IsHeld");
         AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");
         AssertFields<OperationResult>(hint, "Tick", "Sides");
         AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites");
@@ -440,6 +446,7 @@ public class SnapshotCodecTests
         AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<CannonEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<ArmourEvent>(hint, "Position", "IsThrough");
+        AssertFields<IncomingEvent>(hint, "Position", "Seconds");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
         AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 

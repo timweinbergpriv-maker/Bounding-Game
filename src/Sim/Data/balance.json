@@ -19,7 +19,7 @@
     "Drone": { "size": 3, "fireteams": 1, "part": "Rear" },
     "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" },
     "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" },
-    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6 },
+    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6, "thermal": true },
     "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" },
     "Tank": { "size": 4, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Tank" }
   },
@@ -97,6 +97,19 @@
     "allRoundRange": 8, "behind": 0.05, "smokeSight": 4, "inShadow": 0.3,
     "vehicleRange": 1.8, "vehicleSize": 5
   },
+  "conditions": {
+    "daylight": {
+      "Day": { "hearing": 1 },
+      "Dusk": { "sight": 260, "hearing": 1.2 },
+      "Night": { "sight": 100, "thermalSight": 500, "hearing": 1.5 }
+    },
+    "weather": {
+      "Clear": { "hearing": 1, "shotError": 1 },
+      "Rain": { "sight": 400, "hearing": 0.5, "shotError": 1.3 },
+      "Fog": { "sight": 120, "hearing": 1, "shotError": 1 },
+      "Snow": { "sight": 200, "hearing": 0.6, "shotError": 1.2 }
+    }
+  },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
     "exponent": 1.2, "behindCover": 0.6, "behindWalls": 0.25, "alone": 1.4, "nearLeader": 0.85,
@@ -153,6 +166,15 @@
     "shortestRange": 20, "range": 220, "speed": 140, "dispersion": 6, "aimSeconds": 2, "reloadSeconds": 10, "aimHeight": 1,
     "ownMenClearance": 14, "mostUncertain": 6
   },
+  "artillery": {
+    "calls": {
+      "Explosive": { "cost": 120, "shells": 8, "scatter": 20 },
+      "Smoke": { "cost": 50, "shells": 6, "scatter": 15 }
+    },
+    "firstReadySeconds": 180, "readySeconds": 150, "prepareSeconds": 15, "flightSeconds": 8, "correctSeconds": 5, "secondsBetweenShells": 2,
+    "firstError": 40, "rangingScatter": 4, "correction": 0.4, "goodEnough": 14, "mostRangingShells": 2,
+    "spotterRange": 300, "ownMenClearance": 65, "holdSeconds": 20, "whistleSeconds": 1.6, "whistleRange": 70
+  },
   "mortar": {
     "shortestRange": 60, "range": 450, "flightSeconds": 7, "longerSeconds": 7, "setUpSeconds": 7, "secondsBetweenBombs": 3,
     "pauseSeconds": 25, "bombsPerMission": 4, "bombsOrdered": 6, "scatter": 16, "leastScatter": 5, "correction": 0.65, "spotterRange": 250,
@@ -208,9 +230,9 @@
     "deputySeconds": 5, "pinnedDeputySeconds": 15, "nextManSeconds": 20, "followingTeamGap": 15
   },
   "opponents": {
-    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2 },
-    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99 },
-    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99 }
+    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2, "fortifies": false, "storms": false, "rides": false },
+    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99, "fortifies": true, "storms": false, "rides": true },
+    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99, "fortifies": true, "storms": true, "rides": true }
   },
   "operation": {
     "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
@@ -255,6 +277,7 @@
     "startSupply": 350, "startMen": 40, "garrison": ["Rifle", "MachineGun", "Rifle", "Engineer", "Medic"],
     "firstLullSeconds": 180, "lullSeconds": 90, "longestSeconds": 300, "brokenShare": 0.3, "supplyPerWave": 150,
     "firstWorth": 16, "worthPerWave": 6, "mostWorth": 130, "secondAxisFrom": 4,
+    "strengths": { "Easy": 0.7, "Normal": 1, "Hard": 1.35 },
     "attackers": {
       "Rifle": { "from": 1, "worth": 8, "share": 4 },
       "MachineGun": { "from": 1, "worth": 4, "share": 2 },

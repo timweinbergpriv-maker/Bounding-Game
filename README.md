@@ -82,7 +82,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in vierzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in fünfzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -134,9 +134,11 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | J gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf unten rechts |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
-| K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
 | U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
+| H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
+| K, Komma und Punkt auf dem Übungsplatz | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
+| R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
@@ -249,6 +251,17 @@ Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
 (200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
 
+## Tageszeit und Wetter
+
+`Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit oder neblig ist. Beides bleibt eine Partie lang gleich. Die Werte stehen in `balance.json` unter `conditions`:
+
+- **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
+- **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
+
+In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts. `Ambience` spielt bei Regen das Prasseln und ab der Dämmerung Grillen statt Vögel.
+
+Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
+
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
@@ -291,6 +304,15 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
+- Artillerie: „Artillerie“ (H) ruft Geschütze, die weit außerhalb der Karte stehen. Sie sind nach drei Minuten zum ersten
+  Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50. Nach
+  gut 20 Sekunden schlägt die erste Granate ein, meist daneben. Sieht ein eigener Trupp (bis 300 Meter) oder eine
+  Aufklärungsdrohne das Ziel, wird das Feuer korrigiert, dann folgen acht Granaten in einem Umkreis von 20 Metern. Sieht
+  niemand das Ziel, bleibt der Fehler. Den Blitz der Einschläge sieht man auch nachts, durch dichten Nebel nicht. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
+  später ins Ziel, warten die Geschütze und brechen nach 20 Sekunden ab. Was nicht verschossen ist, kommt als Nachschub zurück.
+  Granaten pfeifen kurz vor dem Einschlag, wer es rechtzeitig hört, wirft sich hin. Von acht Schützen fallen im Freien im
+  Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
+  `balance.json` unter `artillery`.
 - Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
   Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
   kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
@@ -315,13 +337,25 @@ Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er 
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
 vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
-übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Artillerie ruft er auf Gruppen ab vier Mann, die im Freien stehen und die er sieht oder
+gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
+
+Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
+Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
+unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
+
+Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
+feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
+Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
+wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
+die Pioniere ab.
 
 ## Verteidigung
 
 „Verteidigung“ im Hauptmenü ist die zweite Spielart gegen den Computer: eine Stellung halten, während er in Wellen angreift.
-Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelten die Regeln der Operation.
+Karte, Zahl der Wellen (5, 8, 12 oder ohne Ende) und Stärke der Angreifer (leicht, normal, schwer) stehen zur Wahl. Sonst gelten die Regeln der Operation.
 
 - Stellung: Hauptstützpunkt und Baracke stehen in einem Ort mit Abstand zum Kartenrand, dazu zwei Trupps Schützen und je ein Trupp MG,
   Pioniere und Sanitäter. Der Nachschub kommt über eine Straße. Orte in der Nähe einzunehmen lohnt sich weiterhin.
@@ -336,12 +370,47 @@ Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelte
 
 Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, die Zahlen in `balance.json` unter `defence`. Wie weit ein
 einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
-Direkt starten lässt sie sich mit `-- --mode=defence --waves=5`.
+Direkt starten lässt sie sich mit `-- --mode=defence --waves=5 --level=easy`.
+
+## Übungsplatz
+
+„Übungsplatz“ im Hauptmenü ist zum Ausprobieren: beide Seiten selbst aufstellen und zusehen, wie das Gefecht ausgeht. Nach der Wahl der
+Karte steht alles still, bis du „Übung beginnen“ drückst.
+
+- Aufstellen: Rechts oben die Seite und einen Trupp wählen, dann auf das Gelände klicken. Ziehen beim Klicken legt die Blickrichtung fest.
+  Rechtsklick hört auf. Das geht auch auf der Lagekarte. „Zug dazustellen“ stellt einen ganzen Zug an den Rand dieser Seite.
+- Ändern: Einen Trupp anklicken und ziehen verschiebt ihn, R dreht ihn, Entf nimmt ihn weg, die Rücktaste nimmt die letzte Änderung zurück.
+- Aufgabe: Jede Seite greift an oder hält. Wer angreift, sucht den Gegner auf der ganzen Karte. Trupps, denen du selbst einen Befehl gibst,
+  folgen dir.
+- Zusehen: Oben stehen die Stärke beider Seiten und das Tempo, von halb bis viermal so schnell. K wechselt zwischen allen Soldaten
+  und dem, was deine Trupps sehen. Die Soldaten selbst wissen immer nur, was sie sehen und hören.
+- Eine Seite gilt als geschlagen, wenn höchstens ein Fünftel ihrer Soldaten noch kämpfen kann. Das Gefecht läuft trotzdem weiter.
+- „Noch einmal“ beginnt mit derselben Aufstellung von vorn, „Aufstellung ändern“ geht zurück zum Aufstellen. Das Spiel merkt sich
+  die letzte Aufstellung.
+
+Höchstens 150 Soldaten passen auf eine Seite. Aufstellung und Auswertung stehen in `Sandbox.cs`, das Aufstellen in `SandboxSetup.cs`, die
+Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`. Direkt starten lässt er sich mit `-- --mode=sandbox`.
 
 ## Mehrspieler
 
-Zwei spielen gegeneinander. Einer eröffnet das Spiel (der Host, sein Rechner rechnet die Partie), der
-andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+Zwei spielen gegeneinander oder zusammen gegen den Computer. Einer eröffnet das Spiel (der Host, sein
+Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+
+### Zusammen gegen den Computer
+
+Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Computer (gemeinsam)“ und darunter die
+Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
+
+- Ihr führt zusammen eine Seite. Beide sehen dasselbe und können jedem Trupp Befehle geben, bauen, Trupps
+  anfordern und in der Verteidigung die nächste Welle rufen. Es gilt der Befehl, der zuletzt kam. Sprecht
+  also ab, wer sich um was kümmert.
+- Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
+  Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
+- Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
+  Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
+  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht links neben der Uhr „Mitspieler
+  einladen“. Das hält die Partie an und zeigt die Einladung wieder.
+- Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
 ### Online spielen
 
@@ -373,8 +442,8 @@ die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat da
 Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge.
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben links neben der Uhr steht die
+Laufzeit zum anderen Rechner, mit `--netlog` auch die Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
 zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
@@ -382,8 +451,8 @@ ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen.
 Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
 sein Spiel, ist die Partie zu Ende.
 
-Das Netzmodul kann eine Revanche: Wünschen sie sich beide, beginnt über dieselbe Verbindung eine neue Partie
-auf derselben Karte, ohne neue Einladung. Den Knopf dafür bekommt der Bildschirm am Spielende.
+Am Ende einer Operation gibt es den Knopf „Revanche“. Wollen beide, beginnt über dieselbe Verbindung eine neue
+Partie auf derselben Karte, ohne neue Einladung.
 
 ### Zum Testen auf einem Rechner
 
@@ -392,6 +461,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |

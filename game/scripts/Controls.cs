@@ -75,10 +75,19 @@ public static class Controls
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
     public static readonly Shortcut Build = new("build", "Gebäude bauen",
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
-    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Auf dem Übungsplatz dreht die Taste den angeklickten Trupp.", Key.R);
 
+    public static readonly Shortcut Artillery = new("artillery", "Artillerie anfordern",
+        "Klappt die Liste der Artillerie auf oder zu. Danach klickst du auf das Ziel.", Key.H);
     public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
         "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
+
+    public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
+        "Wechselt auf dem Übungsplatz zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
+    public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht auf dem Übungsplatz langsamer laufen.", Key.Comma);
+    public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht auf dem Übungsplatz schneller laufen, bis zu viermal so schnell.", Key.Period);
+    public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Übungsplatz, solange du noch aufstellst.", Key.Delete);
+    public static readonly Shortcut UndoSetup = new("undo_setup", "Aufstellen zurücknehmen", "Nimmt die letzte Änderung an der Aufstellung zurück.", Key.Backspace);
 
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
@@ -124,7 +133,8 @@ public static class Controls
     [
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
-        ("Operation", [Recruit, Build, TurnBuilding, CallWave]),
+        ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
+        ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
