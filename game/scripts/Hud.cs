@@ -214,7 +214,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _pausedHint.Text = Controls.Pause.Key == Key.None
             ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
             : Words.Of($"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.");
-        var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
+        var seconds = (int)((session.Current.Operation?.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _strength.Text = Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");

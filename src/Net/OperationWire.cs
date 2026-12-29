@@ -16,13 +16,50 @@ internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort 
 /// <summary>Patient is one more than the number of the man on it, 0 stands for nobody.</summary>
 internal readonly record struct WireStretcher(int Id, byte Player, ushort X, ushort Y, ushort Facing, int Patient, bool IsCarried);
 
+/// <summary>How the operation ended. It is there only once it is over.</summary>
+internal sealed record WireResult(int Tick, SideResult[] Sides)
+{
+    private const int MostSides = 8;
+
+    public bool Equals(WireResult? other) => other is not null && Tick == other.Tick && Sides.AsSpan().SequenceEqual(other.Sides);
+
+    public override int GetHashCode() => HashCode.Combine(Tick, Sides.Length);
+
+    public void Write(ByteWriter writer)
+    {
+        writer.UInt(Tick);
+        writer.UInt(Sides.Length);
+        foreach (var side in Sides)
+        {
+            writer.UInt(side.Squads);
+            writer.UInt(side.Men);
+            writer.UInt(side.Out);
+            writer.UInt(side.Dead);
+            writer.UInt(side.VehiclesLost);
+            writer.UInt(side.LorriesLost);
+            writer.UInt(side.Sites);
+        }
+    }
+
+    public static WireResult Read(ref ByteReader reader)
+    {
+        var tick = reader.UInt(int.MaxValue);
+        var sides = new SideResult[reader.UInt(MostSides)];
+        for (var i = 0; i < sides.Length; i++)
+            sides[i] = new SideResult(Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader));
+        return new WireResult(tick, sides);
+
+        static int Number(ref ByteReader reader) => reader.UInt(int.MaxValue);
+    }
+}
+
 /// <summary>
 /// The operation as it travels. The figures, the lorries and the stretchers change all the time and are always sent; sites,
 /// structures and roads are sent only when they differ from the baseline.
 /// </summary>
 internal sealed record WireOperation(
     ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
-    byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending,
+    byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending, WireResult? Result,
     WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers)
 {
     public const int MostSites = 256;
@@ -41,6 +78,7 @@ internal sealed record WireOperation(
         && (Supply, Inflow, Men, MenLimit, Support, EnemySupport, IsBaseLinked, BaseFall, EnemyBaseFall, Winner, Ending)
             == (other.Supply, other.Inflow, other.Men, other.MenLimit, other.Support, other.EnemySupport, other.IsBaseLinked,
                 other.BaseFall, other.EnemyBaseFall, other.Winner, other.Ending)
+        && Result == other.Result
         && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
         && Roads.AsSpan().SequenceEqual(other.Roads) && Trucks.AsSpan().SequenceEqual(other.Trucks)
         && Stretchers.AsSpan().SequenceEqual(other.Stretchers);
@@ -85,7 +123,8 @@ internal sealed record WireOperation(
             (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
             (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
-            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, sites, structures, state.Roads, trucks, stretchers);
+            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending,
+            state.Result is { } result ? new WireResult(result.Tick, result.Sides) : null, sites, structures, state.Roads, trucks, stretchers);
     }
 
     /// <summary>Back to what the view works with. Fails when the host sent a value no enum knows.</summary>
@@ -126,6 +165,7 @@ internal sealed record WireOperation(
         {
             Trucks = trucks,
             Stretchers = stretchers,
+            Result = Result is { } result ? new OperationResult(result.Tick, result.Sides) : null,
         };
     }
 
@@ -144,6 +184,8 @@ internal sealed record WireOperation(
         writer.Byte(now.EnemyBaseFall);
         writer.Byte(now.Winner);
         writer.Byte(now.Ending);
+        writer.Flag(now.Result is not null);
+        now.Result?.Write(writer);
         writer.UInt(now.Trucks.Length);
         foreach (var truck in now.Trucks)
         {
@@ -232,6 +274,7 @@ internal sealed record WireOperation(
         var enemyBaseFall = reader.Byte();
         var winner = reader.Byte();
         var ending = reader.Byte();
+        var result = reader.Flag() ? WireResult.Read(ref reader) : null;
         var trucks = new WireTruck[reader.UInt(MostTrucks)];
         for (var i = 0; i < trucks.Length; i++)
             trucks[i] = new WireTruck(reader.UInt(int.MaxValue), reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16(),
@@ -268,7 +311,7 @@ internal sealed record WireOperation(
         }
 
         if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
-        return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending,
+        return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending, result,
             sites, structures, roads, trucks, stretchers);
     }
 

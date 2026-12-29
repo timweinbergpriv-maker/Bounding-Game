@@ -5,8 +5,9 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Appears when the operation is decided: who has won, why, and a few numbers about it.</summary>
+/// <param name="hud">It makes room as long as this screen is open.</param>
 /// <param name="canRestart">A match against the computer can begin anew from here.</param>
-public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLayer
+public partial class EndScreen(IGameSession session, Hud hud, bool canRestart) : CanvasLayer
 {
     private bool _wasShown;
 
@@ -31,7 +32,7 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(new Heading(hasWon ? "Gewonnen" : "Verloren", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
 
-        var lines = new VBoxContainer { Position = new Vector2(83, 310) };
+        var lines = new VBoxContainer { Position = new Vector2(83, 300) };
         lines.AddThemeConstantOverride("separation", 6);
         AddChild(lines);
         lines.AddChild(MenuStyle.Text((hasWon, operation.Ending) switch
@@ -42,19 +43,15 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
             _ => "Du hast zu lange zu wenige Orte gehalten. Deine Führung bricht die Operation ab.",
         }, 22, MenuStyle.Light));
 
-        var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
-        var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
-        var sites = operation.Sites;
-        lines.AddChild(MenuStyle.Text(
-            Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
-            + $"Du hältst {sites.Count(site => site.Owner == session.Player)} von {sites.Length} Orten, "
-            + $"der Gegner {sites.Count(site => site.Owner >= 0 && site.Owner != session.Player)}. "
-            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen."),
-            18, MenuStyle.FaintLight));
+        var seconds = (int)((operation.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
+        lines.AddChild(MenuStyle.Text(Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}"), 18, MenuStyle.FaintLight));
+        // A match that was saved after its end by an older version has no figures.
+        if (operation.Result is { Sides: [_, _] sides }) lines.AddChild(Table(sides[session.Player], sides[1 - session.Player]));
 
-        var menu = new VBoxContainer { Position = new Vector2(83, 430) };
+        lines.AddChild(new Control { CustomMinimumSize = new Vector2(0, 26) });
+        var menu = new VBoxContainer();
         menu.AddThemeConstantOverride("separation", 8);
-        AddChild(menu);
+        lines.AddChild(menu);
         MenuEntry first;
         if (canRestart)
         {
@@ -67,9 +64,46 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
             first = Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene));
             menu.AddChild(first);
         }
-        menu.AddChild(Entry("Schlachtfeld ansehen", "Schließt diese Übersicht. Über das Menü kommst du jederzeit zurück zum Hauptmenü.", () => Visible = false));
-        Visible = true;
+        menu.AddChild(Entry("Schlachtfeld ansehen", "Schließt diese Übersicht. Über das Menü kommst du jederzeit zurück zum Hauptmenü.", () => ShowOver(false)));
+        ShowOver(true);
         first.GrabFocus();
+    }
+
+    private void ShowOver(bool isOpen)
+    {
+        Visible = isOpen;
+        hud.Visible = !isOpen;
+    }
+
+    /// <summary>What it cost both sides, the own figures first.</summary>
+    private static GridContainer Table(SideResult own, SideResult enemy)
+    {
+        var table = new GridContainer { Columns = 3 };
+        table.AddThemeConstantOverride("h_separation", 44);
+        table.AddThemeConstantOverride("v_separation", 2);
+        Row("", "Du", "Gegner", MenuStyle.FaintLight);
+        Count("Eingesetzte Soldaten", own.Men, enemy.Men);
+        Count("Davon ausgefallen", own.Out, enemy.Out);
+        Count("Davon gefallen", own.Dead, enemy.Dead);
+        Count("Eingesetzte Trupps", own.Squads, enemy.Squads);
+        Count("Verlorene Fahrzeuge", own.VehiclesLost, enemy.VehiclesLost);
+        Count("Verlorene Lastwagen", own.LorriesLost, enemy.LorriesLost);
+        Count("Gehaltene Orte am Ende", own.Sites, enemy.Sites);
+        return table;
+
+        void Count(string what, int mine, int theirs) => Row(what, mine.ToString(), theirs.ToString(), MenuStyle.Light);
+
+        void Row(string what, string mine, string theirs, Color color)
+        {
+            table.AddChild(MenuStyle.Text(what, 18, MenuStyle.FaintLight));
+            foreach (var figure in new[] { mine, theirs })
+            {
+                var label = MenuStyle.Text(figure, 18, color);
+                label.HorizontalAlignment = HorizontalAlignment.Right;
+                label.CustomMinimumSize = new Vector2(64, 0);
+                table.AddChild(label);
+            }
+        }
     }
 
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>

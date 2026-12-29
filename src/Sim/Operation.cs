@@ -193,6 +193,9 @@ internal sealed class Side(int player)
     /// <summary>For how many seconds supply has come together at the edge of the map since the last lorry left.</summary>
     public float Loading { get; set; }
 
+    /// <summary>Lorries that the enemy has taken or destroyed.</summary>
+    public int LorriesLost { get; set; }
+
     /// <summary>For how many seconds the enemy has stood in the base with no defender left.</summary>
     public float FallSeconds { get; set; }
 }
@@ -264,6 +267,9 @@ internal sealed class Operation
 
     public Ending Ending { get; private set; }
 
+    /// <summary>Null while the operation goes on.</summary>
+    public OperationResult? Result { get; private set; }
+
     private SupplyRoads Roads => _roads ??= SupplyRoads.Of(_world.Map);
 
     /// <summary>Sets up both sides: a base on the own road near the edge of the map, riflemen and engineers.</summary>
@@ -326,7 +332,7 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)] };
+            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)], Result = Result };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers
@@ -920,6 +926,7 @@ internal sealed class Operation
         truck.HeldSeconds = foes > 0 && guards == 0 ? truck.HeldSeconds + Step : 0;
         if (truck.HeldSeconds >= Rules.AmbushSeconds)
         {
+            Sides[truck.Player].LorriesLost++;
             // An empty one is taken as well, but there is nothing on it to tell of.
             if (!truck.IsEmpty)
             {
@@ -1115,6 +1122,7 @@ internal sealed class Operation
         foreach (var truck in Trucks.Where(truck => !truck.IsWreck && Vector2.Distance(truck.Position, place) < within))
         {
             truck.Wreck(WreckMetres);
+            Sides[truck.Player].LorriesLost++;
             Tell(truck.Player, News.TruckWrecked, truck.Position);
         }
     }
@@ -1166,6 +1174,17 @@ internal sealed class Operation
     {
         if (Winner >= 0) return;
         (Winner, Ending) = (winner, ending);
+        Result = new OperationResult(_world.Tick, [.. Sides.Select(Sum)]);
+    }
+
+    private SideResult Sum(Side side)
+    {
+        var men = _world.Soldiers.Where(man => man.Squad.Player == side.Player).ToList();
+        return new SideResult(
+            _world.Squads.Count(squad => squad.Player == side.Player), men.Count,
+            men.Count(man => man.Condition.Wound >= Wound.Critical), men.Count(man => !man.Condition.IsAlive),
+            _world.Vehicles.All.Count(vehicle => vehicle.IsWreck && vehicle.Squad.Player == side.Player), side.LorriesLost,
+            Sites.Count(site => site.Owner == side.Player && site.IsLinked));
     }
 
     private void Tell(int player, News news, Vector2 place) => _world.Events.Add(new NewsEvent(player, news, place));

@@ -191,7 +191,7 @@ public partial class Main : Node3D
             _hud.BuildWanted += placement.Start;
             _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, canRestart: !_launch.IsNetwork), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart: !_launch.IsNetwork), placement];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
