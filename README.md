@@ -383,8 +383,12 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
   Pioniere lassen sich weiter anfordern, aber jeder Treffer verbrennt Vorräte. Neue Waffen melden Treffer über
   `Operation.Hit(x, z, Wucht)`, die Festigkeit steht in `balance.json` unter `operation.structures`.
-- Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
-  Rückhalt sinkt bei dem, der weniger Orte hält.
+- Sieg (`src/Sim/Victory.cs`): Wodurch eine Operation endet, wählen die Spieler vorher. „Stützpunkt“ (Vorgabe): Wer drei
+  Minuten allein am Hauptstützpunkt des Gegners steht, gewinnt. „Rückhalt“: Außerdem verliert, wer zu lange weniger Orte
+  hält; wer mehr hält, gewinnt Rückhalt zurück. „Letzter Mann“: Der gefallene Stützpunkt bekommt nur keinen Nachschub
+  mehr, verloren ist erst, wenn höchstens vier Mann noch kämpfen können. „Ohne Ende“: Nichts entscheidet. Dazu kommt auf
+  Wunsch ein Zeitlimit, nach dem die Zahl der Orte zählt. Startparameter: `--victory=base`, `baseOrSupport`, `lastMan`
+  oder `endless`, dazu `--limit=30` in Minuten. Nach dem Ende geht es gegen den Computer mit „Weiterspielen“ weiter.
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.

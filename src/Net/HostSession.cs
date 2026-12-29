@@ -193,6 +193,8 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     /// <summary>Passes a command on to the simulation, as far as its sender leads the squads it is for.</summary>
     private void Submit(int side, int seat, Command command)
     {
+        // One player alone must not take the end of a match away from the others.
+        if (command is PlayOnCommand) return;
         // Who is alone on his side leads all of it. The book still notes who ordered what.
         var allowed = _books[side]?.Allow(seat, command);
         if (!IsSharedOn(side)) allowed = command;

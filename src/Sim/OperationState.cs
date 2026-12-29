@@ -51,6 +51,12 @@ public enum Ending : byte
 
     /// <summary>The winner has beaten off every wave.</summary>
     Held,
+
+    /// <summary>The loser had lost his base and hardly anybody was left to fight.</summary>
+    WipedOut,
+
+    /// <summary>The time was up and the winner held more sites.</summary>
+    TimeUp,
 }
 
 /// <summary>Something about the operation that a player should hear of.</summary>
@@ -172,7 +178,7 @@ public sealed record OperationResult(int Tick, SideResult[] Sides);
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
 /// travels on and 2 where a way he needs is closed. BaseFall and EnemyBaseFall run from 0 to 1 while
-/// a base is in the hands of the other side; at 1 it is lost.
+/// a base is in the hands of the other side; at 1 it is lost, which <see cref="Victory"/> may let its side survive.
 /// </summary>
 public sealed record OperationState(
     float Supply, float Inflow, int Men, int MenLimit, float Support, float EnemySupport, bool IsBaseLinked,
@@ -184,6 +190,9 @@ public sealed record OperationState(
     public StretcherState[] Stretchers { get; init; } = [];
 
     public ForceSize Force { get; init; }
+
+    /// <summary>What decides this operation.</summary>
+    public VictoryRules Victory { get; init; } = new();
 
     /// <summary>What a site of that kind brings per minute.</summary>
     public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;

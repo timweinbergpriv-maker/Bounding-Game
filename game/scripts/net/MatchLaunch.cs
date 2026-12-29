@@ -36,6 +36,7 @@ public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? 
 /// start that lessons, missions and pictures of the developers build on. Who joins plays what the host plays.
 /// </param>
 /// <param name="Force">How many men each side of an operation can bring up. <c>--force=large</c> on the command line.</param>
+/// <param name="Victory">What decides an operation, instead of the usual rules: <c>--victory=lastman</c>, <c>--limit=30</c> in minutes.</param>
 /// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
 /// <param name="Sandbox">How the practice ground is set up if that is the mode. Without it the player sets it up first, <c>--mode=sandbox</c>.</param>
@@ -64,7 +65,8 @@ public sealed record MatchLaunch(
     ReplayLaunch? Replay = null,
     bool IsTogether = false,
     bool IsPairs = false,
-    string? Name = null)
+    string? Name = null,
+    VictoryRules? Victory = null)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
@@ -90,6 +92,8 @@ public sealed record MatchLaunch(
                 "--time" when Enum.TryParse<Daylight>(value, ignoreCase: true, out var daylight) => launch with { Conditions = launch.Conditions with { Daylight = daylight } },
                 "--weather" when Enum.TryParse<Weather>(value, ignoreCase: true, out var weather) => launch with { Conditions = launch.Conditions with { Weather = weather } },
                 "--force" when Enum.TryParse<ForceSize>(value, ignoreCase: true, out var force) => launch with { Force = force },
+                "--victory" when Enum.TryParse<VictoryGoal>(value, ignoreCase: true, out var goal) => launch with { Victory = (launch.Victory ?? new()) with { Goal = goal } },
+                "--limit" => launch with { Victory = (launch.Victory ?? new()) with { LimitMinutes = Number(value, 0) } },
                 "--level" when Enum.TryParse<BotLevel>(value, ignoreCase: true, out var level) && Enum.IsDefined(level) => launch with { Level = level, Defence = (launch.Defence ?? new DefenceOptions()) with { Level = level } },
                 "--waves" => launch with { Defence = (launch.Defence ?? new DefenceOptions()) with { Waves = Number(value, new DefenceOptions().Waves) } },
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },

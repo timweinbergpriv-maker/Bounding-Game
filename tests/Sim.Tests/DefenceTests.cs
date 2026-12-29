@@ -193,7 +193,7 @@ public class DefenceTests
         TakeOut(simulation, player: 0);
         var home = simulation.World.Operation!.Sides[0].Base.Centre;
         foreach (var man in MenOf(simulation, 1)) man.Position = man.Destination = home + new Vector2(8, 0);
-        Run(simulation, Balance.Default.Operation.BaseFallSeconds + 2);
+        Run(simulation, Balance.Default.Defence.BaseFallSeconds + 2);
 
         var end = StateOf(simulation);
         Assert.Equal((1, Ending.BaseTaken), (end.Winner, end.Ending));
