@@ -14,13 +14,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private const int Margin = 15;
     private const int MiniMapSize = MiniMap.Side;
 
-    /// <summary>What the line with the arrow needs on a plate.</summary>
-    private const float HeadHeight = 34;
-
-    /// <summary>What the radio needs above the small map when it is full, with a gap.</summary>
-    private const float RadioRoom = 200;
-
     private readonly SquadScroll _squadList = new();
+    private List<SquadEntry> _listed = [];
+    private RadioLog _radio = null!;
     private readonly HudStack _squadPart = new(2);
     private readonly Label _squadCaption = MenuStyle.Caption("Deine Trupps", 11);
     private readonly List<Rect2> _areas = [];
@@ -135,11 +131,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _top.Add(corner);
         }
 
-        var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
+        var radio = _radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
         var (land, view) = CreateMap();
         var corners = new HudStack(6);
         corners.AddChild(radio);
         corners.AddChild(land);
+        corners.ItemRectChanged += ShareEdge;
         Add(corners, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         _plate = new SquadPlate(session, army, _names);
@@ -306,12 +303,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.IsFit), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id));
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
-        var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
-        _squadList.Arrange(listed, _squadList.GetViewportRect().Size.Y - 2 * Margin - 2 * HeadHeight
-            - (Fold.Map.IsShut ? 0 : MiniMapSize) - (Fold.Radio.IsShut ? HeadHeight : RadioRoom), Fold.Squads.IsShut);
+        _listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
+        ShareEdge();
         _squadCaption.Text = Fold.Squads.IsShut ? "" : "Deine Trupps";
-        _squadPart.Visible = !IsSetup && listed.Count > 0;
+        _squadPart.Visible = !IsSetup && _listed.Count > 0;
         _plate.Show(IsSetup ? [] : [.. army.Selected.SelectMany(squad => men[squad])]);
+    }
+
+    /// <summary>The list of squads takes what the radio below it leaves. The radio grows with every message, so this follows it at once.</summary>
+    private void ShareEdge()
+    {
+        var top = _squadList.GlobalPosition.Y;
+        _radio.Room = LeftEdge.ForMessages(_radio.End - _radio.HeadHeight - top, SquadScroll.LeastHeight(_listed.Count));
+        _squadList.Arrange(_listed, LeftEdge.ForList(top, _radio.GlobalPosition.Y), Fold.Squads.IsShut);
     }
 
     /// <summary>Gives every own squad its line. In an operation squads join while it runs.</summary>

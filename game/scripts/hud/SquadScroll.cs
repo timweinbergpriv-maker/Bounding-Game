@@ -26,6 +26,9 @@ public partial class SquadScroll : ScrollContainer
         MenuStyle.MakePlain(GetVScrollBar());
     }
 
+    /// <summary>What so many squads need with their lines close together.</summary>
+    public static float LeastHeight(int squads) => squads * (LowestLine + Gap);
+
     public void Add(SquadEntry entry) => _content.AddChild(entry);
 
     /// <param name="listed">The entries that show.</param>
@@ -41,5 +44,6 @@ public partial class SquadScroll : ScrollContainer
         VerticalScrollMode = isLong ? ScrollMode.Auto : ScrollMode.Disabled;
         var width = listed.Select(entry => entry.CustomMinimumSize.X).DefaultIfEmpty().Max();
         CustomMinimumSize = new Vector2(width + (isLong ? BarSpace : 0), Mathf.Min(room, listed.Count * (height + Gap)));
+        ResetSize();
     }
 }

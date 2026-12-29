@@ -45,6 +45,7 @@ internal sealed class World
         Vehicles = new Vehicles(this);
         Hulls = new Hulls(this);
         Bodies = new Bodies(this);
+        Lorries = new Lorries(this);
         Ammunition = new Ammunition(this);
     }
 
@@ -72,6 +73,8 @@ internal sealed class World
     public Hulls Hulls { get; }
     [field: NotSaved]
     public Bodies Bodies { get; }
+    [field: NotSaved]
+    public Lorries Lorries { get; }
 
     [field: IfMissing(From = nameof(NoAmmunition))]
     public Ammunition Ammunition { get; }

@@ -52,7 +52,7 @@ public partial class SquadEntry : Control
     public void Arrange(float height, bool isShut)
     {
         var width = isShut ? ShutWidth : _state.Text.Length == 0 ? PlainWidth
-            : Mathf.Min(MostWidth, StateAt + MenuStyle.Regular.GetStringSize(Tr(_state.Text), fontSize: _state.LabelSettings.FontSize).X + 10);
+            : Mathf.Min(MostWidth, StateAt + MenuStyle.Regular.GetStringSize(_state.Text, fontSize: _state.LabelSettings.FontSize).X + 10);
         CustomMinimumSize = new Vector2(width, height);
         Put(_key, 7, 12);
         _callSign.Visible = _count.Visible = _state.Visible = width > ShutWidth;
@@ -71,12 +71,14 @@ public partial class SquadEntry : Control
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         var size = Balance.Default.Squads[_type].Size;
         TooltipText = Hints.Compose(Words.Of($"{ArmyView.TypeName(_type)}, {men} von {size} einsatzfähig.")) + "\n\n"
+            + (trouble is null ? "" : $"{Hints.Compose(trouble)}\n\n")
             + (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
             + (isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut)
                 : Hints.Compose("Diesen Trupp führt dein Mitspieler. Er kann ihn dir übergeben."));
         MouseDefaultCursorShape = isLed ? CursorShape.PointingHand : CursorShape.Arrow;
         _count.Text = $"{men}";
-        _state.Text = trouble ?? TacticsView.DrillName(drill) ?? stock ?? "";
+        // The reason after the comma is too long for the list.
+        _state.Text = Tr(trouble ?? TacticsView.DrillName(drill) ?? stock ?? "").Split(',')[0];
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : isLed ? 1 : 0.6f);
         var share = Mathf.Clamp((float)men / size, 0, 1);

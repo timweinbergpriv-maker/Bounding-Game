@@ -16,7 +16,7 @@ public abstract partial class MenuPage(string title, Action close) : Control
     protected const int Top = TopBar.Height + 36;
 
     private const int ActionHeight = 50;
-    private const float Haze = 0.88f;
+    private const float Haze = 0.94f;
 
     private readonly HBoxContainer _actions = new() { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
 

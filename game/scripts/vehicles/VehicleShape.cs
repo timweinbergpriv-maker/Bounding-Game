@@ -24,7 +24,8 @@ public sealed record VehiclePaint(Color Armour, Color Metal, Color Rubber, Color
     /// <summary>The road leaves its dust on everything up to this height, on nothing if it is 0.</summary>
     public MeshSketch Sketch(float dustHeight = 0) => new() { Paint = Armour, Dust = dustHeight > 0 ? (IsBurnt ? new Color("4c3526") : Dust, 0.1f, dustHeight) : null };
 
-    public static ShaderMaterial Surface() => WorldMaterials.Surface(0.3f, 2.2f, 0.78f);
+    /// <param name="isHigh">On top of the hull, where the road throws no mud.</param>
+    public static ShaderMaterial Surface(bool isHigh = false) => WorldMaterials.Vehicle(isHigh);
 }
 
 /// <summary>

@@ -6,7 +6,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>First screen of the game: the main menu above a small battle. Every tab is a page, and the first one offers the next thing to do.</summary>
+/// <summary>First screen of the game: the main menu above a map on which a small battle takes place. Every tab is a page, and the first one offers the next thing to do.</summary>
 public partial class TitleScreen : Control
 {
     public const string Scene = "res://scenes/Title.tscn";
@@ -16,6 +16,7 @@ public partial class TitleScreen : Control
 
     /// <summary>The name and the button, which only the first tab shows.</summary>
     private readonly Control _start = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly MapBackdrop _backdrop = new();
     private readonly TopBar _bar = new();
     private Label? _cutOff;
     private MenuEntry _next = null!;
@@ -38,19 +39,11 @@ public partial class TitleScreen : Control
         RunLog.Start(GetTree());
         MenuSound.Start(GetTree());
 
-        AddChild(new Backdrop());
+        AddChild(_backdrop);
+        _backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_start);
         _start.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        // Darker on the side of the button and below, so that the picture stays clear where something happens.
-        var side = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0.85f, 0.45f, 0], Vector2.Zero, Vector2.Right);
-        _start.AddChild(side);
-        side.SetAnchorsPreset(LayoutPreset.FullRect);
-        side.AnchorRight = 0.64f;
-        var foot = MenuStyle.Fade(MenuStyle.Night, [0, 1], [0, 0.7f], Vector2.Zero, Vector2.Down);
-        _start.AddChild(foot);
-        foot.SetAnchorsPreset(LayoutPreset.FullRect);
-        foot.AnchorTop = 0.62f;
-        _start.AddChild(new Heading("BOUNDING", 158, MenuStyle.Light) { Position = new Vector2(Side, 122) });
+        _start.AddChild(new Heading("BOUNDING", 158, MenuStyle.Ink) { Position = new Vector2(Side, 122) });
 
         var corner = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         corner.AddThemeConstantOverride("separation", 16);
@@ -61,7 +54,7 @@ public partial class TitleScreen : Control
         if (RunLog.WasCutOff)
         {
             _cutOff = MenuStyle.Text("Das Spiel wurde beim letzten Mal unerwartet beendet. Was automatisch gesichert wurde, findest du unter „Spielstände“. "
-                + "Einen Fehlerbericht erstellst du unter „Einstellungen“ auf der Seite „Über“.", 16, MenuStyle.Light);
+                + "Einen Fehlerbericht erstellst du unter „Einstellungen“ auf der Seite „Über“.", 16, MenuStyle.Ink);
             _cutOff.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             corner.AddChild(_cutOff);
         }

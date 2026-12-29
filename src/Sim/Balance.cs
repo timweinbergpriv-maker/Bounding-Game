@@ -208,9 +208,9 @@ public sealed record EngineeringValues(float Line, float Spacing, float Seconds,
 
 /// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
-/// which a hand grenade hits, stuns and suppresses men.
+/// which a hand grenade hits, stuns and suppresses men. Throw is how many metres a man flies who stood right beside it.
 /// </summary>
-public sealed record ChargeValues(float Power, float Radius, float Reach, float WrecksLorry);
+public sealed record ChargeValues(float Power, float Radius, float Reach, float WrecksLorry, float Throw);
 
 /// <summary>
 /// Toughness is the power that breaks one cell, summed up over all hits. What is not listed

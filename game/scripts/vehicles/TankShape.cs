@@ -169,7 +169,7 @@ internal static class TankShape
         turret.Paint = paint.Armour;
         VehicleShape.DrawAerial(turret, new(-1.85f, 0.76f, 0.85f), 2.1f, paint);
         VehicleShape.DrawAerial(turret, new(-1.85f, 0.76f, -0.85f), 2.1f, paint);
-        return turret.Build(VehiclePaint.Surface());
+        return turret.Build(VehiclePaint.Surface(isHigh: true));
     }
 
     private static ArrayMesh Mantlet(VehiclePaint paint)
@@ -179,7 +179,7 @@ internal static class TankShape
         mantlet.Lathe([new(0.7f, 0.17f), new(0.92f, 0.16f), new(0.95f, 0.13f), new(0.95f, 0)], 20);
         mantlet.Paint = paint.Metal;
         mantlet.Rod(new(0.7f, 0.05f, 0.2f), new(0.86f, 0.05f, 0.2f), 0.02f);
-        return mantlet.Build(VehiclePaint.Surface());
+        return mantlet.Build(VehiclePaint.Surface(isHigh: true));
     }
 
     private static ArrayMesh Tube(VehiclePaint paint)
@@ -192,7 +192,7 @@ internal static class TankShape
         tube.Paint = paint.Metal;
         tube.Lathe([new(4.84f, 0.082f), new(5f, 0.08f), new(5f, 0.06f), new(4.7f, 0.06f), new(4.7f, 0)], 20);
         tube.Box(new(4.92f, 0.095f, 0), new(0.1f, 0.04f, 0.05f));
-        return tube.Build(VehiclePaint.Surface());
+        return tube.Build(VehiclePaint.Surface(isHigh: true));
     }
 
     private static ArrayMesh Wheel(VehiclePaint paint)

@@ -24,6 +24,14 @@ public partial class RadioLog : HudPlate
     private readonly VBoxContainer _list = new();
     private int _said;
 
+    /// <summary>How high the messages may get. The oldest ones make room.</summary>
+    public float Room { get; set; } = float.MaxValue;
+
+    /// <summary>Where the plate ends, and what it needs without a message.</summary>
+    public float End => GlobalPosition.Y + Size.Y;
+
+    public float HeadHeight => GetCombinedMinimumSize().Y - (_list.Visible ? _list.GetCombinedMinimumSize().Y : 0);
+
     /// <summary>What the people of a mission say. They need not be on the map.</summary>
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
@@ -95,5 +103,8 @@ public partial class RadioLog : HudPlate
             line.Update();
             line.Modulate = new Color(1, 1, 1, time - entry.Time > SecondsUntilFaint ? FaintShare : 1);
         }
+        var lines = _digest.Entries.Select(entry => _lines[entry]).ToList();
+        var fitting = LeftEdge.Fitting([.. lines.Select(line => line.GetCombinedMinimumSize().Y)], Room);
+        for (var i = 0; i < lines.Count; i++) lines[i].Visible = i >= lines.Count - fitting;
     }
 }
