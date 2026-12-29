@@ -302,7 +302,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private bool IsBySandbags(SimVector position)
     {
         var works = session.Current.Works.Where(work => work.Progress < 1).ToArray();
-        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind is WorkKind.Sandbags or WorkKind.TankTrap;
+        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind is WorkKind.Sandbags or WorkKind.TankTrap or WorkKind.DroneNet;
     }
 
     private void Gather(float seconds)
