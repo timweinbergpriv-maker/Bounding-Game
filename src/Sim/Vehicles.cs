@@ -423,12 +423,19 @@ internal sealed class Vehicles(World world)
         foreach (var vehicle in _all)
         {
             if (vehicle.IsWreck || !vehicle.Values.Hits.TryGetValue(explosive, out var hit) || vehicle.DistanceTo(place) > hit.Within) continue;
-            var local = vehicle.Local(place) / new Vector2(vehicle.Values.Length, vehicle.Values.Width);
-            var share = MathF.Abs(local.X) < MathF.Abs(local.Y) ? hit.Side : local.X > 0 ? hit.Front : hit.Rear;
+            var share = Harm(vehicle, place, explosive);
             if (share <= 0) continue;
             world.Events.Add(new ArmourEvent(new Vector3(place.X, world.Map.HeightAt(vehicle.Position) + vehicle.Values.Height / 2, place.Y), share >= LeastThrough));
             Suffer(vehicle, share * (0.7f + 0.6f * vehicle.Commander.Random.Next()), place);
         }
+    }
+
+    /// <summary>The share of the vehicle an explosion of this kind takes that strikes it from the place: front, side and rear differ.</summary>
+    internal float Harm(Vehicle vehicle, Vector2 place, Explosive explosive)
+    {
+        if (!vehicle.Values.Hits.TryGetValue(explosive, out var hit)) return 0;
+        var local = vehicle.Local(place) / new Vector2(vehicle.Values.Length, vehicle.Values.Width);
+        return MathF.Abs(local.X) < MathF.Abs(local.Y) ? hit.Side : local.X > 0 ? hit.Front : hit.Rear;
     }
 
     /// <summary>True when a vehicle or a wreck would stop a bullet on its way.</summary>
