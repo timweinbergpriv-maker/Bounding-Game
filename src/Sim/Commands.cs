@@ -134,6 +134,9 @@ public enum Deed : byte
 
     /// <summary>Has engineers take away the wire, tank traps and mines they know of around the place.</summary>
     Clear,
+
+    /// <summary>Has engineers build a whole position at the place: a trench and a roofed way behind it. Next to an own outpost it goes in front of the outpost.</summary>
+    Entrench,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>

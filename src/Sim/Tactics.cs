@@ -544,6 +544,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         Reset();
         Enter(Drill.Build);
         (_sites, _workKind, _clears, _workFacing, _workMiddle) = (cells, kind, clears, facing, middle);
+        (_frontTrench, _roofsNext) = (null, null);
         squad.Head(middle, facing);
         _work.Clear();
         foreach (var man in squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(facing)))) GiveWork(man);
@@ -593,11 +594,24 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (_work.Count > 0) return;
 
+        // The trench of a position is dug: now the roofs behind it.
+        if (_roofsNext is { } roofs)
+        {
+            (_sites, _workKind, _roofsNext) = (roofs, WorkKind.Dugout, null);
+            if (squad.Leader is { } foreman) world.Say(foreman, "Unterstand bauen!");
+            foreach (var builder in squad.Fit.Where(IsAble))
+            {
+                if (Drill == Drill.Build) GiveWork(builder);
+            }
+            return;
+        }
+
         // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle,
         // and a nest is left to the gun it was built for.
         var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
-        var sites = _sites.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        var sites = (_frontTrench ?? _sites).OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        _frontTrench = null;
         for (var i = 0; i < fit.Count; i++)
             fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
         if (squad.Leader is { } leader) world.Say(leader, _clears ? "Weg ist frei!" : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");

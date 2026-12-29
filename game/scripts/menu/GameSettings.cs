@@ -101,10 +101,11 @@ public static class GameSettings
     ]);
 
     /// <summary>Whom two players who meet over the network play against.</summary>
-    public static readonly Setting Rival = new("host_rival", "Gegner", ["Mitspieler", "Computer (gemeinsam)"], 0, "Gegen wen ihr spielt.",
+    public static readonly Setting Rival = new("host_rival", "Gegner", ["Mitspieler", "Computer (gemeinsam)", "2 gegen 2"], 0, "Gegen wen ihr spielt.",
     [
         "Ihr spielt gegeneinander. Jeder führt eine Seite.",
-        "Ihr führt zusammen eine Seite gegen den Computer. Beide können allen Trupps Befehle geben.",
+        "Ihr führt zusammen eine Seite gegen den Computer. Die Trupps sind zwischen euch aufgeteilt.",
+        "Jede Seite hat zwei Plätze, und die beiden teilen sich ihre Trupps. Bleibt ein Platz frei, führt der andere seine Seite allein. Eine Seite ohne Spieler führt der Computer.",
     ]);
 
     /// <summary>What the two play together against the computer.</summary>
