@@ -42,6 +42,8 @@ public partial class WorldLight(GameMap map) : Node3D
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
     };
 
+    private static readonly Color Dust = new("cdb189");
+
     private readonly float _sight = map.Sight;
     private Environment _air = null!;
 
@@ -70,7 +72,9 @@ public partial class WorldLight(GameMap map) : Node3D
         _sun.ShadowOpacity = look.ShadowOpacity;
         AddChild(_sun);
         WorldMaterials.SetSun(_sun.Basis.Z, look.ShadowOpacity * 0.85f);
-        var horizon = new Color(look.Horizon);
+        // Over the desert the wind carries dust, and fog there is nothing but dust.
+        var dust = map.Scenery != Scenery.Desert || daylight == Daylight.Night ? 0 : IsVeiled ? 0.75f : 0.35f;
+        var horizon = new Color(look.Horizon).Lerp(Dust, dust);
         var sky = new ProceduralSkyMaterial
         {
             SkyTopColor = new Color(look.SkyTop),
@@ -94,7 +98,7 @@ public partial class WorldLight(GameMap map) : Node3D
             SsaoRadius = 0.9f,
             SsaoIntensity = 3.4f,
             FogEnabled = true,
-            FogLightColor = new Color(look.Veil),
+            FogLightColor = new Color(look.Veil).Lerp(Dust, dust),
             FogDensity = Haze,
             FogSkyAffect = IsVeiled ? 1 : 0,
         };

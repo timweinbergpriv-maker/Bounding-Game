@@ -72,10 +72,13 @@ public partial class HouseModel(
         public MeshSketch Walls { get; } = new();
         public MeshSketch Wood { get; } = new();
         public MeshSketch Glass { get; } = new() { Paint = HouseModel.Glass };
+        /// <summary>Slats and other small things that nobody makes out from afar.</summary>
+        public MeshSketch Trifles { get; } = new();
+
         /// <summary>Bare brick, where a wall is broken.</summary>
         public MeshSketch Brick { get; } = new();
 
-        public Transform3D Place { set => Walls.Place = Wood.Place = Glass.Place = Brick.Place = value; }
+        public Transform3D Place { set => Walls.Place = Wood.Place = Trifles.Place = Glass.Place = Brick.Place = value; }
     }
 
     // From the ground up. Without an upper floor to enter there is nothing between the lowest and the top.
@@ -181,6 +184,7 @@ public partial class HouseModel(
             AddChild(slice.Node);
             Add(slice.Node, slice.Walls, plasterMaterial);
             Add(slice.Node, slice.Wood, woodMaterial);
+            if (Add(slice.Node, slice.Trifles, woodMaterial) is { } trifles) trifles.VisibilityRangeEnd = 60;
             Add(slice.Node, slice.Glass, glassMaterial);
             Add(slice.Node, slice.Brick, brickMaterial);
         }
@@ -459,8 +463,8 @@ public partial class HouseModel(
         {
             wood.Paint = shutters;
             wood.Box(new Vector3(x, o.Bottom + o.Height / 2, 0.045f), new Vector3(0.48f, o.Height, 0.04f));
-            wood.Paint = shutters.Darkened(0.14f);
-            for (var y = o.Bottom + 0.12f; y < o.Top - 0.08f; y += 0.11f) wood.Box(new Vector3(x, y, 0.07f), new Vector3(0.36f, 0.05f, 0.03f));
+            above.Trifles.Paint = shutters.Darkened(0.14f);
+            for (var y = o.Bottom + 0.12f; y < o.Top - 0.08f; y += 0.11f) above.Trifles.Box(new Vector3(x, y, 0.07f), new Vector3(0.36f, 0.05f, 0.03f));
         }
     }
 
@@ -549,7 +553,8 @@ public partial class HouseModel(
                 _top.Wood.Paint = OldTimber.Lightened(_random.NextSingle() * 0.12f);
                 _top.Wood.Beam(OnRoof(x, 0, side, -0.04f), OnRoof(x, SlopeLength - 0.05f, side, -0.04f), 0.09f, 0.14f);
             }
-            for (var down = 0.12f; down < SlopeLength; down += TileStep)
+            // The battens only show where tiles are missing.
+            for (var down = 0.12f; down < SlopeLength && damage > 0; down += TileStep)
             {
                 _top.Wood.Paint = Timber.Lightened(_random.NextSingle() * 0.1f);
                 // Where a shell came through, the battens are broken as well.
@@ -609,12 +614,39 @@ public partial class HouseModel(
             places.Add(new Transform3D(new Basis(Vector3.Forward * 1.5f, Vector3.Up * 2.2f, Vector3.Right), new Vector3(x - 0.18f, wallHeight + RidgeHeight + 0.1f, 0)));
             colors.Add(warm.Darkened(_random.NextSingle() * 0.15f));
         }
-        Scatter.InTiles(_top.Node, places, colors, 100, new Detail(Tile(5), 75), new Detail(Tile(2), float.PositiveInfinity));
+        if (damage > 0)
+        {
+            Scatter.InTiles(_top.Node, places, colors, 100, new Detail(Tile(5), 45), new Detail(Tile(2), float.PositiveInfinity));
+        }
+        else
+        {
+            const float untilSheet = 115;
+            Scatter.InTiles(_top.Node, places, colors, 100, new Detail(Tile(5), 45), new Detail(Tile(2), untilSheet));
+            AddSheet(untilSheet);
+        }
         // What fell off stays on the ground when the roof is taken off.
         var shards = new List<Transform3D>();
         var shardColors = new List<Color>();
         AddShards(shards, shardColors, warm);
         Scatter.InTiles(this, shards, shardColors, 100, new Detail(Tile(5), 75), new Detail(Tile(2), float.PositiveInfinity));
+    }
+
+    /// <summary>From far away the tiles of a sound roof are one sheet, darker from row to row.</summary>
+    private void AddSheet(float from)
+    {
+        var sheet = new MeshSketch();
+        var reach = length / 2 + style.GableOverhang;
+        const int rows = 8;
+        foreach (var side in new[] { -1f, 1f })
+        {
+            for (var row = 0; row < rows; row++)
+            {
+                sheet.Paint = style.Tiles.Lerp(style.PaleTiles, 0.5f).Darkened(0.08f + row % 2 * 0.07f);
+                float high = SlopeLength * row / rows, low = SlopeLength * (row + 1) / rows;
+                sheet.Quad(OnRoof(-side * reach, high, side, 0.12f), OnRoof(side * reach, high, side, 0.12f), OnRoof(side * reach, low, side, 0.12f), OnRoof(-side * reach, low, side, 0.12f));
+            }
+        }
+        _top.Node.AddChild(new MeshInstance3D { Mesh = sheet.Build(WorldMaterials.Surface(0.35f, 0.6f, 0.85f, openToSky: 1)), VisibilityRangeBegin = from });
     }
 
     /// <summary>What fell off the roof lies along the walls.</summary>

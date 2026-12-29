@@ -14,9 +14,9 @@ public static class MapCatalog
         new("river-town-2", "Lauvebrück", "Eine Stadt zu beiden Seiten des Flusses und eine Insel mittendrin, 600 Meter breit. Wer die Brücken hält, hält die Stadt.", RiverTownMap.Create),
         new("ridge-2", "Klosterberg", "Ein kahler Höhenzug mit einem Kloster darauf, 800 Meter breit. Oben sieht man weit, über zwei Pässe führen Straßen hinüber.", RidgeMap.Create),
         new("forest-2", "Finstergrund", "Dichter Wald mit einem Sägewerk in der Mitte, 400 Meter breit. Man sieht kaum weiter als bis zur nächsten Lichtung.", ForestMap.Create),
-        new("old-town-1", "Altenwall", "Eine deutsche Altstadt hinter den Resten ihrer Stadtmauer, 600 Meter breit. Enge Gassen, Häuser Wand an Wand und ein Marktplatz zwischen Kirche und Rathaus. Draußen liegen Vorstadt, Gutshof und Fabrik.", OldTownMap.Create),
-        new("winter-1", "Kaltenkar", "Ein verschneites Hochtal zwischen zwei Bergen, 600 Meter breit. In der Mitte liegt ein zugefrorener See mit einer Kapelle auf der Insel: Das Eis trägt, aber es bietet keine Deckung.", WinterValleyMap.Create),
-        new("desert-1", "Ain Sahra", "Eine Oasenstadt aus Lehm zwischen Dünen und Tafelbergen, 800 Meter breit. Man sieht weit. Gedeckt kommt nur heran, wer durch die trockenen Flussbetten geht.", DesertMap.Create),
+        new("old-town-1", "Altenwall", "Eine deutsche Altstadt hinter den Resten ihrer Stadtmauer, 600 Meter breit. In den engen Gassen steht Haus an Haus, draußen liegen Vorstädte, Gutshöfe und Fabriken.", OldTownMap.Create),
+        new("winter-1", "Kaltenkar", "Ein verschneites Hochtal mit einem zugefrorenen See, 600 Meter breit. Das Eis trägt, aber es bietet keine Deckung.", WinterValleyMap.Create),
+        new("desert-1", "Ain Sahra", "Eine Oasenstadt aus Lehm zwischen Dünen und Tafelbergen, 800 Meter breit. Man sieht weit, gedeckt kommt man nur durch die trockenen Flussbetten heran. Hier regnet und schneit es nie.", DesertMap.Create),
     ];
 
     public static FixedMap? Find(string code) => All.FirstOrDefault(map => map.Code == code);

@@ -36,6 +36,15 @@ public class MapCatalogTests
     public void It_is_the_same_everywhere_and_stays_as_it_is(string code) =>
         Assert.Equal(Fingerprints[code], MapGeneratorTests.Fingerprint(Make(code)));
 
+    [Fact]
+    public void The_weather_suits_the_land()
+    {
+        Assert.Equal(Weather.Clear, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Weather);
+        Assert.Equal(Daylight.Dusk, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Daylight);
+        Assert.Equal(Weather.Snow, Scenery.Winter.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
+        Assert.Equal(Weather.Rain, Scenery.Temperate.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
+    }
+
     /// <summary>Houses may stand wall to wall there.</summary>
     [Theory]
     [InlineData("old-town-1")]

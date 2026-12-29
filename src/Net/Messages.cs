@@ -124,7 +124,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
         var land = MapCatalog.Find(map) is { } made ? made.Create()
             : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
             : throw new ArgumentException($"Unknown map {map}.");
-        land.Conditions = conditions;
+        land.Conditions = land.Scenery.Fit(conditions);
         return land;
     }
 }
