@@ -89,7 +89,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>What there is to know about a man for one step of the simulation. Worked out once for all the pictures until the next.</summary>
     private readonly record struct Shown(
-        SoldierState Now, SimVector LastPosition, float LastFacing, SoldierView View, SoldierView.Bearing Bearing, float Raised);
+        SoldierState Now, SimVector LastPosition, float LastFacing, float LastLift, SoldierView View, SoldierView.Bearing Bearing, float Raised);
 
     private readonly List<Shown> _shown = [];
     private Snapshot? _shownStep;
@@ -99,11 +99,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (!ReferenceEquals(_shownStep, session.Current)) LookAtStep();
         var camera = GetViewport().GetCamera3D();
         var destinations = 0;
-        foreach (var (now, lastPosition, lastFacing, view, bearing, raised) in _shown)
+        foreach (var (now, lastPosition, lastFacing, lastLift, view, bearing, raised) in _shown)
         {
             var position = SimVector.Lerp(lastPosition, now.Position, session.Blend);
             var facing = Mathf.LerpAngle(lastFacing, now.Facing, session.Blend);
-            var place = session.Map.ToWorld(position);
+            // On the stairs and on the upper floor of a house. Holes are only seen in the pose of the man.
+            var place = session.Map.ToWorld(position) + Vector3.Up * Mathf.Max(0, Mathf.Lerp(lastLift, now.Lift, session.Blend));
             if (WalkOf(now, place) is { } walk)
             {
                 if (walk.Step((float)delta, place))
@@ -134,7 +135,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || !now.IsFit) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
             _destinations.SetInstanceTransform(destinations++,
-                new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * 0.08f));
+                new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * (details.GoesUpstairs ? Building.StoreyHeight + 0.08f : 0.08f)));
         }
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
@@ -161,7 +162,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (now.Player == session.Player) view.RingLook = Leads(now.SquadId) ? _ownRing : _partnerRing;
             var bearing = bearings.GetValueOrDefault(now.Id);
             // On a stretcher he is as high as those hold it who carry him.
-            _shown.Add(new Shown(now, last.Position, last.Facing, view, bearing.Bearing,
+            _shown.Add(new Shown(now, last.Position, last.Facing, last.Lift, view, bearing.Bearing,
                 bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
             if (now.IsAboard) continue;
             view.IsIndoors = IsIndoors(now.Position);

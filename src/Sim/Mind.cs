@@ -174,7 +174,7 @@ internal sealed partial class Mind(World world, Soldier self)
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
         if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
-            && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
+            && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom] && ProtectionAt(self.Position, threat) >= 60)
         {
             self.OrderedPlace = null;
             return;
@@ -185,7 +185,7 @@ internal sealed partial class Mind(World world, Soldier self)
         Offer(ActionKind.FollowOrder, factor, () =>
         {
             if (self.Action is MoveAction { Kind: ActionKind.FollowOrder } running) return running;
-            world.Places.Reserve(self, place);
+            world.Places.Reserve(self, place, storey: self.OrderedStorey);
             return new MoveAction(world, ActionKind.FollowOrder, approach, self.OrderedFacing, advance.Reason, advance.Limit, advance.Route);
         }, Rules.RoleBonus);
     }
@@ -226,7 +226,7 @@ internal sealed partial class Mind(World world, Soldier self)
     /// <summary>The nearest place behind cover that lies further from the enemy than he does now, or null.</summary>
     private Vector2? FindRefuge(Contact threat)
     {
-        var here = world.Map.CellOf(self.Position);
+        var here = world.Map.CellOf(self.WayOut);
         var gap = Vector2.Distance(self.Position, threat.Position);
         Vector2? choice = null;
         var least = float.MaxValue;
@@ -257,9 +257,10 @@ internal sealed partial class Mind(World world, Soldier self)
 
         _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
         if (FindCover(threat) is not { } place) return;
+        var floor = Floor;
         Offer(ActionKind.TakeCover, factor, () =>
         {
-            world.Places.Reserve(self, place);
+            world.Places.Reserve(self, place, storey: floor);
             return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
                 Formations.Facing(threat.Position - place), "Geht in Deckung");
         });
@@ -269,14 +270,21 @@ internal sealed partial class Mind(World world, Soldier self)
     private int ProtectionAt(Vector2 position, Contact threat) =>
         world.Cover.Protection(world.Map.CellOf(position), threat.Position - position, Stance.Kneeling);
 
+    /// <summary>The floor on which he looks for places nearby.</summary>
+    private int Floor => self.Climbed is null ? self.Storey : 0;
+
+    private bool CanStandAt(Building? house, int x, int z) => Floor > 0 && house is not null ? Places.CanStandUpstairs(house, x, z) : world.Places.CanStandAt(x, z);
+
     private Vector2? FindCover(Contact threat)
     {
         var radius = Rules.CoverRadius[Freedom];
         if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
         if (Condition.Pressure >= Pressure.Pinned) radius = MathF.Min(radius, 4);
 
-        var here = world.Map.CellOf(self.Position);
+        var here = world.Map.CellOf(self.WayOut);
         var house = world.Map.HouseAt(self.Position);
+        // Upstairs he looks for it upstairs, and from the stairs he comes down first.
+        var floor = Floor;
         var candidates = new List<(float Distance, int Cell)>();
         int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
         for (var z = cz - reach; z <= cz + reach; z++)
@@ -284,12 +292,12 @@ internal sealed partial class Mind(World world, Soldier self)
             for (var x = cx - reach; x <= cx + reach; x++)
             {
                 // Nobody runs round a house to its door, or out of it, just to get behind something.
-                if (!world.Map.Contains(x, z) || !world.Places.CanStandAt(x, z) || world.Map.HouseAt(x, z) != house) continue;
+                if (!world.Map.Contains(x, z) || world.Map.HouseAt(x, z) != house || !CanStandAt(house, x, z)) continue;
                 var cell = world.Map.Index(x, z);
                 var centre = world.Map.Centre(cell);
                 var distance = Vector2.Distance(centre, self.Position);
                 if (distance > radius || ProtectionAt(centre, threat) < 50) continue;
-                if (world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell)) candidates.Add((distance, cell));
+                if (world.Places.IsFreeFor(cell, self, floor) && (floor > 0 || world.Map.AreOnOneSide(here, cell))) candidates.Add((distance, cell));
             }
         }
 
@@ -318,13 +326,13 @@ internal sealed partial class Mind(World world, Soldier self)
         }
         var points = 0.4f * protection / weight;
 
-        var eyes = new Vector3(place.X, world.Map.HeightAt(place) + Balance.Default.Postures.EyeHeights[^2], place.Y);
-        var target = new Vector3(mainThreat.Position.X, world.Map.HeightAt(mainThreat.Position) + 1, mainThreat.Position.Y);
+        var eyes = new Vector3(place.X, world.Map.HeightAt(place) + Floor * Building.StoreyHeight + Balance.Default.Postures.EyeHeights[^2], place.Y);
+        var target = new Vector3(mainThreat.Position.X, world.Map.HeightAt(mainThreat.Position) + mainThreat.Lift + 1, mainThreat.Position.Y);
         if (Trace.Reach(world.Map, eyes, target, () => true) > 0.95f) points += 20;
 
         var nearest = 5f;
         foreach (var member in self.Squad.Fit)
-            if (member != self) nearest = MathF.Min(nearest, Vector2.Distance(member.Destination, place));
+            if (member != self && member.DestinationStorey == Floor) nearest = MathF.Min(nearest, Vector2.Distance(member.Destination, place));
         return points + 2 * nearest - 30 * distance / radius;
     }
 
@@ -345,14 +353,18 @@ internal sealed partial class Mind(World world, Soldier self)
         if (world.Tick - self.Squad.LastGrenadeTick < World.Ticks(rules.FuseSeconds)) return;
         var target = self.Knowledge.Contacts
             .Where(c => !c.IsArmoured && c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
-            .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && distance > rules.SafeDistance)
+            .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && (distance > rules.SafeDistance || IsOnAnotherFloor(c)))
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
-            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance) && world.Grenades.CanReach(self, c.Position));
+            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey));
         if (target is null || world.Grenades.IsLiveNear(target.Position, rules.HalfRadius)) return;
-        var place = target.Position;
-        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place));
+        var (place, storey) = (target.Position, target.Storey);
+        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey));
     }
+
+    /// <summary>A floor lies between them: what goes off there does nothing to him.</summary>
+    private bool IsOnAnotherFloor(Contact contact) =>
+        contact.Storey != self.Storey && world.Map.HouseAt(contact.Position) is { } house && house == world.Map.HouseAt(self.Position);
 
     /// <summary>
     /// Digs when the leader has given him a piece of work, and on his own when he has been
@@ -431,7 +443,7 @@ internal sealed partial class Mind(World world, Soldier self)
             var isAtHand = IsAtHand(contact);
             if (isCowed && Vector2.Distance(contact.Position, self.Position) > CorneredRange) continue;
             if (!mayFire && !(isAtHand && mayDefend)) continue;
-            if (world.Combat.FiringHeight(self, contact.Position, contact.Height - 0.12f, mustSee: true) is not { } height) continue;
+            if (world.Combat.FiringHeight(self, contact.Position, contact.Lift + contact.Height - 0.12f, mustSee: true) is not { } height) continue;
             _inSight = contact;
             aimed = () => Fire(contact, height, ActionKind.AimedFire, isAtHand ? "Schießt auf nächste Entfernung" : "Schießt gezielt");
             Offer(ActionKind.AimedFire, HitChance(contact) * calm * OwnProtection(contact), aimed,
@@ -448,7 +460,7 @@ internal sealed partial class Mind(World world, Soldier self)
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
         {
             var age = (world.Tick - contact.Tick) * Simulation.TickSeconds;
-            if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, 1) is not { } height) continue;
+            if (age > SuppressSeconds || world.Combat.FiringHeight(self, contact.Position, contact.Lift + 1) is not { } height) continue;
             if (IsNearOwnMen(contact.Position)) continue;
             var worth = (1 - age / SuppressSeconds * 0.5f) * calm * OwnProtection(contact);
             // An enemy in plain view comes before one who is only suspected somewhere: the fire
@@ -498,12 +510,17 @@ internal sealed partial class Mind(World world, Soldier self)
         return worth / (1 + 0.5f * others);
     }
 
-    private bool IsNearOwnMen(Vector2 place, float? within = null)
+    /// <param name="place">Where it is to hit.</param>
+    /// <param name="within">The clearance, or none for the usual one of rifle fire.</param>
+    /// <param name="storey">When it stays on one floor of a house, those on the other are in no danger.</param>
+    private bool IsNearOwnMen(Vector2 place, float? within = null, int? storey = null)
     {
+        var house = storey is null ? null : world.Map.HouseAt(place);
         var clearance = within ?? MathF.Min(OwnMenClearance, LeastOwnMenClearance + ClearancePerMetre * Vector2.Distance(place, self.Position));
         foreach (var other in world.Soldiers)
         {
             if (other == self || other.Squad.Player != self.Squad.Player || !other.Condition.IsAlive) continue;
+            if (house is not null && other.Storey != storey && world.Map.HouseAt(other.Position) == house) continue;
             if (Vector2.Distance(other.Position, place) < clearance) return true;
         }
         return false;

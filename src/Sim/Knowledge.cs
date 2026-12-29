@@ -27,6 +27,12 @@ public sealed class Contact
     /// <summary>Height above the ground of what can be seen of him.</summary>
     public float Height { get; set; } = 1;
 
+    /// <summary>How high above the ground of his place he stands: more than 0 upstairs in a house.</summary>
+    public float Lift { get; internal set; }
+
+    /// <summary>The floor that belongs to it.</summary>
+    internal int Storey => Lift > Building.StoreyHeight / 2 ? 1 : 0;
+
     public bool IsVisible { get; set; }
 
     /// <summary>
@@ -91,13 +97,14 @@ public sealed class Knowledge
     }
 
     /// <summary>Takes in a report, unless he knows better already.</summary>
-    internal bool Learn(int enemyId, ContactKind kind, Vector2 position, float uncertainty, int tick)
+    internal bool Learn(int enemyId, ContactKind kind, Vector2 position, float uncertainty, int tick, float lift = 0)
     {
         _down.Remove(enemyId);
         if (_contacts.TryGetValue(enemyId, out var known))
         {
             if (known.IsVisible || known.Uncertainty <= uncertainty) return false;
             known.Position = position;
+            known.Lift = lift;
             known.Uncertainty = uncertainty;
             known.Tick = tick;
             if (kind != ContactKind.Unknown) known.Kind = kind;
@@ -108,6 +115,7 @@ public sealed class Knowledge
             EnemyId = enemyId,
             Kind = kind,
             Position = position,
+            Lift = lift,
             Uncertainty = uncertainty,
             Tick = tick,
         };

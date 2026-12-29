@@ -7,24 +7,34 @@ internal sealed class Places(GameMap map)
 {
     private readonly Dictionary<int, int> _owners = [];
 
-    public bool IsFreeFor(int cell, Soldier soldier) =>
-        !_owners.TryGetValue(cell, out var owner) || owner == soldier.Id;
+    public bool IsFreeFor(int cell, Soldier soldier, int storey = 0) =>
+        !_owners.TryGetValue(cell + storey * Upstairs, out var owner) || owner == soldier.Id;
+
+    /// <summary>The places of the upper floors are numbered on from those on the ground.</summary>
+    private int Upstairs => map.Width * map.Depth;
 
     /// <summary>True when someone stands there or is on his way there.</summary>
     public bool IsTaken(int cell) => _owners.ContainsKey(cell);
 
     public void Release(Soldier soldier)
     {
-        var cell = map.CellOf(soldier.Destination);
+        var cell = map.CellOf(soldier.Destination) + soldier.DestinationStorey * Upstairs;
         if (_owners.TryGetValue(cell, out var owner) && owner == soldier.Id) _owners.Remove(cell);
     }
 
     /// <summary>Gives up the old place and takes the nearest free and reachable one to the wish.</summary>
     /// <param name="staysAshore">He does not go over a bridge for it.</param>
-    public void Reserve(Soldier soldier, Vector2 wish, bool staysAshore = false)
+    /// <param name="storey">1 for the upper floor of the house there. When that is full, the ground floor has to do.</param>
+    public void Reserve(Soldier soldier, Vector2 wish, bool staysAshore = false, int storey = 0)
     {
         Release(soldier);
-        var here = map.CellOf(soldier.Position);
+        var here = map.CellOf(soldier.WayOut);
+        if (storey > 0 && TakeUpstairs(soldier, wish) is { } above)
+        {
+            (soldier.Destination, soldier.DestinationStorey) = (above, 1);
+            return;
+        }
+        soldier.DestinationStorey = 0;
         soldier.Destination = Take(soldier, wish, cell => staysAshore ? map.AreOnOneSide(here, cell) : map.AreConnected(here, cell));
     }
 
@@ -48,8 +58,36 @@ internal sealed class Places(GameMap map)
     public void Clear() => _owners.Clear();
 
     /// <summary>First place of a soldier who is not on the map yet.</summary>
-    public void Deploy(Soldier soldier, Vector2 wish) =>
+    public void Deploy(Soldier soldier, Vector2 wish)
+    {
+        (soldier.Storey, soldier.Climbed, soldier.DestinationStorey) = (0, null, 0);
         soldier.Position = soldier.Destination = Take(soldier, wish, _ => true);
+    }
+
+    /// <summary>The nearest free place to the wish on the upper floor of the house there, or null.</summary>
+    private Vector2? TakeUpstairs(Soldier soldier, Vector2 wish)
+    {
+        if (map.HouseAt(wish) is not { Stairs: { } stairs } house) return null;
+        if (!map.AreConnected(map.CellOf(soldier.WayOut), map.CellOf(stairs.Foot))) return null;
+        var (best, least) = (-1, float.MaxValue);
+        for (var z = house.Z; z < house.Z + house.Depth; z++)
+        {
+            for (var x = house.X; x < house.X + house.Width; x++)
+            {
+                var cell = map.Index(x, z);
+                var distance = Vector2.DistanceSquared(map.Centre(cell), wish);
+                if (distance >= least || !CanStandUpstairs(house, x, z) || _owners.ContainsKey(cell + Upstairs)) continue;
+                (best, least) = (cell, distance);
+            }
+        }
+        if (best < 0) return null;
+        _owners[best + Upstairs] = soldier.Id;
+        return map.Centre(best);
+    }
+
+    /// <summary>At a window or anywhere in a room, but not where the stairs come up.</summary>
+    public static bool CanStandUpstairs(Building house, int x, int z) =>
+        house.UpstairsAt(x, z) is Terrain.Floor or Terrain.Window && (x, z) != (house.Stairs!.HeadX, house.Stairs.HeadZ);
 
     /// <summary>Nobody stops on a wall or in a doorway.</summary>
     public bool CanStandAt(int x, int z) => map.IsPassable(x, z) && !map.IsBarrier(x, z) && map[x, z] is not (Terrain.Door or Terrain.Breach);

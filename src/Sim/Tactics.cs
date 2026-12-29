@@ -99,6 +99,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>The man the player wants fetched, until nobody can do more for him.</summary>
     private Soldier? _awaited;
     private Building? _taken;
+    private int _noStairsUntil;
+    private const float SureOfFloor = 3;
+    private const float SecondsBetweenStairs = 25;
     private readonly Dictionary<int, int> _work = [];
     private List<int> _sites = [];
     private Vector2 _workMiddle;
@@ -387,8 +390,15 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>A hand grenade at a place named by the player, thrown by the nearest man who can get it there.</summary>
     public void ThrowGrenade(Vector2 target)
     {
+        // In a house with two floors the one he is on himself counts, and only then the other.
+        var hasFloors = world.Map.HouseAt(target)?.Stairs is not null;
+        int? FloorOf(Soldier man)
+        {
+            var first = hasFloors ? man.Storey : 0;
+            return world.Grenades.CanReach(man, target, first) ? first : hasFloors && world.Grenades.CanReach(man, target, 1 - first) ? 1 - first : null;
+        }
         var thrower = squad.Fit
-            .Where(m => m.Grenades > 0 && m.Condition.Pressure < Pressure.Paralysed && world.Grenades.CanReach(m, target))
+            .Where(m => m.Grenades > 0 && m.Condition.Pressure < Pressure.Paralysed && FloorOf(m) is not null)
             .MinBy(m => Vector2.Distance(m.Position, target));
         if (thrower is null)
         {
@@ -399,7 +409,7 @@ internal sealed partial class Tactics(World world, Squad squad)
             if (squad.Leader is { } leader) world.Say(leader, holders.Count > 0 ? "Handgranate: kein Wurf möglich!" : "Keine Handgranaten mehr!");
             return;
         }
-        thrower.Duty = new ThrowGrenadeDuty(world, target, isDirect: true);
+        thrower.Duty = new ThrowGrenadeDuty(world, target, FloorOf(thrower)!.Value, isDirect: true);
         thrower.Reconsider();
     }
 
@@ -850,6 +860,17 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
 
+        // The upper floor is the squad's, and the enemy is below: it comes down on him over the stairs.
+        if (Drill is Drill.March or Drill.Bounding && world.Tick >= _noStairsUntil && HouseToTakeFromAbove(fit, threats) is { } shared)
+        {
+            Enter(Drill.Clear);
+            Report = null;
+            _movers = [.. fit.Where(IsAble)];
+            _clearing.BeginInside(shared, _movers, 0);
+            if (squad.Leader is { } leader) world.Say(leader, "Wir nehmen das Haus!");
+            return;
+        }
+
         if (!hasContact)
         {
             if (Drill != Drill.March) Enter(Drill.Regroup);
@@ -1069,7 +1090,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         var nearest = threats.OrderBy(c => Vector2.DistanceSquared(c.Position, squad.Centre)).Take(ThreatsToAimAt).ToList();
         var able = fit.Count(man => nearest.Exists(c => (!c.IsArmoured || man.Gear is { Type: GearType.Launcher, Left: > 0 }) &&
             Vector2.Distance(c.Position, man.Position) < man.Weapon.Values.Range
-            && world.Combat.FiringHeight(man, c.Position, 1) is not null));
+            && world.Combat.FiringHeight(man, c.Position, c.Lift + 1) is not null));
         return able * 2 >= fit.Count;
     }
 
@@ -1292,6 +1313,22 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (squad.Leader is { } leader) world.Say(leader, "Wir nehmen das Haus!");
     }
 
+    /// <summary>
+    /// The house in which most of the squad is upstairs and nobody below, where the enemy is, or null. The other way round
+    /// it is no good idea, as measured: grenades fall on all who gather at the foot of the stairs.
+    /// </summary>
+    private Building? HouseToTakeFromAbove(List<Soldier> fit, List<Contact> threats)
+    {
+        foreach (var contact in threats)
+        {
+            if (contact.Uncertainty > SureOfFloor || contact.Storey > 0 || world.Map.HouseAt(contact.Position) is not { Stairs: not null } house) continue;
+            var able = fit.Where(IsAble).ToList();
+            var inside = able.Where(m => world.Map.HouseAt(m.Position) == house).ToList();
+            if (inside.Count >= 2 && inside.Count * 2 > able.Count && inside.TrueForAll(m => m.Storey > 0)) return house;
+        }
+        return null;
+    }
+
     private void ContinueClearing()
     {
         if (!_clearing.House.IsEnterable)
@@ -1308,6 +1345,12 @@ internal sealed partial class Tactics(World world, Squad squad)
                 if (_taken is { } house && !squad.HasDestination)
                     squad.Head(new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f), squad.OrderFacing);
                 Resume();
+                break;
+            case ClearingState.Failed when _clearing.IsFromInside:
+                // The floor it has is still a good place.
+                _noStairsUntil = world.Tick + World.Ticks(SecondsBetweenStairs);
+                if (squad.HasDestination) Resume();
+                else Enter(Drill.March);
                 break;
             case ClearingState.Failed:
                 BreakAway($"Haus nicht genommen: {_clearing.Failure}");
@@ -1494,7 +1537,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Across open ground under the eyes of the enemy a weapon stays where it is.</summary>
     private bool IsWorthFetching(Soldier heir, Soldier fallen, List<Contact> threats) =>
         Vector2.Distance(heir.Position, fallen.Position) is var distance
-        && distance <= 40 && (distance <= 6 || !world.IsSeenByAny(fallen.Position, threats));
+        && distance <= 40 && (distance <= 6 || !world.IsSeenByAny(fallen.Position, threats, lift: fallen.Lift));
 
     private void TakeOverMachineGun(List<Contact> threats)
     {

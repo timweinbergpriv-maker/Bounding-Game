@@ -84,7 +84,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     {
         var (building, place) = (house.Building, house.Place);
         var plaster = PlasterColors[house.Number % PlasterColors.Length];
-        var wasOpen = house.Model is { IsOpen: true };
+        var wasOpen = house.Model?.Open ?? HouseFloors.None;
         house.Drawn?.QueueFree();
         if (damage >= 1)
         {
@@ -95,11 +95,12 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         {
             float length = Math.Max(building.Width, building.Depth), span = SpanOf(building);
             // Bullets stop at the height of the building, which is a little above the eaves.
-            var walls = Mathf.Max(2.7f, building.Height - HouseModel.RidgeOver(span) * 0.35f);
+            // Where men walk about upstairs they need a ceiling above their heads.
+            var walls = house.Layout?.Stairs is not null ? HouseModel.WallsOverUpperFloor : Mathf.Max(2.7f, building.Height - HouseModel.RidgeOver(span) * 0.35f);
             var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
             house.Drawn = house.Model = new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, plaster,
                 beside => Ground(place * beside) - place.Origin.Y, layout, damage)
-            { Transform = place, IsOpen = wasOpen };
+            { Transform = place, Open = wasOpen };
         }
         AddChild(house.Drawn);
     }
@@ -113,8 +114,9 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         foreach (var (x, z) in breaches)
         {
             var centre = LocalTo(place, x, z);
+            var isInside = building.Outward(x, z) == (0, 0);
             holes.RemoveAll(hole => !hole.IsUpstairs && hole.Centre.DistanceTo(centre) < 0.5f);
-            holes.Add(new HouseModel.Hole(centre, false, false, building.Outward(x, z) == (0, 0), IsBreach: true));
+            holes.Add(new HouseModel.Hole(centre, false, false, isInside, IsBreach: true));
         }
         return sound with { Holes = holes };
     }
@@ -174,7 +176,31 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         var innerWalls = new List<Vector3>();
         foreach (var (x, z) in building.InnerWalls) innerWalls.Add(LocalTo(place, x, z));
-        return new HouseModel.Layout(holes, innerWalls);
+        return new HouseModel.Layout(holes, innerWalls, building.Stairs is { } stairs ? FlightOf(building, stairs, place) : null);
+    }
+
+    private static HouseModel.Flight FlightOf(Building building, Stairs stairs, Transform3D place)
+    {
+        var cells = new List<Vector3>();
+        var rails = new List<(Vector3 From, Vector3 To)>();
+        for (var i = 0; i < Stairs.Cells; i++)
+        {
+            int x = stairs.X + stairs.StepX * i, z = stairs.Z + stairs.StepZ * i;
+            var middle = LocalTo(place, x, z);
+            cells.Add(middle);
+            // A rail wherever somebody upstairs could fall into the hole.
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                var isHead = i == Stairs.Cells - 1 && (x + dx, z + dz) == (stairs.HeadX, stairs.HeadZ);
+                if (isHead || stairs.Covers(x + dx, z + dz) || building.IsWall(x + dx, z + dz)) continue;
+                var (out_, along) = (new Vector3(dx, 0, dz) * 0.5f, new Vector3(dz, 0, dx) * 0.5f);
+                var basis = place.Basis.Inverse();
+                rails.Add((middle + basis * (out_ - along), middle + basis * (out_ + along)));
+            }
+        }
+        return new HouseModel.Flight(Local(stairs.Bottom), Local(stairs.Top), cells, rails);
+
+        Vector3 Local(System.Numerics.Vector2 point) => place.AffineInverse() * new Vector3(point.X, place.Origin.Y, point.Y);
     }
 
     private void AddWalls()

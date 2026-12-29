@@ -34,11 +34,12 @@ internal sealed partial class Mind
         if (world.Tick - _blindSince < World.Ticks(SecondsOfPatience) || world.Tick < _nextPositionSearch) return;
         _nextPositionSearch = world.Tick + World.Ticks(SecondsBetweenPositionSearches);
         if (FindFiringPosition(target) is not { } place) return;
+        var floor = Floor;
 
         Offer(ActionKind.TakeCover, 0.5f, () =>
         {
             _blindSince = -1;
-            world.Places.Reserve(self, place);
+            world.Places.Reserve(self, place, storey: floor);
             return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
                 Formations.Facing(target.Position - place), "Wechselt die Stellung");
         });
@@ -54,7 +55,7 @@ internal sealed partial class Mind
             if (contact.Uncertainty > UncertainContactLimit) continue;
             if (!contact.IsVisible && (world.Tick - contact.Tick) * Simulation.TickSeconds > SuppressSeconds) continue;
             if (Vector2.Distance(contact.Position, self.Position) >= self.Weapon.Values.Range) continue;
-            if (world.Combat.FiringHeight(self, contact.Position, 1) is not null) return null;
+            if (world.Combat.FiringHeight(self, contact.Position, contact.Lift + 1) is not null) return null;
             var urgency = Urgency(contact, self.Position);
             if (urgency <= most) continue;
             (target, most) = (contact, urgency);
@@ -71,7 +72,7 @@ internal sealed partial class Mind
         var radius = Rules.CoverRadius[Freedom];
         if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
 
-        var here = world.Map.CellOf(self.Position);
+        var here = world.Map.CellOf(self.WayOut);
         var covered = new List<(float Distance, int Cell)>();
         int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
         for (var z = cz - reach; z <= cz + reach; z++)
@@ -133,19 +134,22 @@ internal sealed partial class Mind
         foreach (var (_, place) in rated.OrderByDescending(r => r.Points).Take(MostWaysMeasured))
         {
             var straight = Vector2.Distance(self.Position, place);
-            if (world.Navigation.WayLength(self.Squad.Player, self.Position, place) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
+            if (world.Navigation.WayLength(self, place, Floor) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
         }
         return null;
     }
 
     private bool IsOpenTo(int cell, int here) =>
-        world.Places.CanStandAt(cell % world.Map.Width, cell / world.Map.Width)
-        && world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell);
+        Floor > 0
+            ? world.Map.HouseAt(world.Map.Centre(cell)) is { } house && house == world.Map.HouseAt(self.Position)
+                && Places.CanStandUpstairs(house, cell % world.Map.Width, cell / world.Map.Width) && world.Places.IsFreeFor(cell, self, Floor)
+            : world.Places.CanStandAt(cell % world.Map.Width, cell / world.Map.Width)
+                && world.Places.IsFreeFor(cell, self) && world.Map.AreOnOneSide(here, cell);
 
     private bool CanFireFrom(Vector2 place, Contact target)
     {
-        var aim = new Vector3(target.Position.X, world.Map.HeightAt(target.Position) + 1, target.Position.Y);
-        var ground = world.Map.HeightAt(place);
+        var aim = new Vector3(target.Position.X, world.Map.HeightAt(target.Position) + target.Lift + 1, target.Position.Y);
+        var ground = world.Map.HeightAt(place) + Floor * Building.StoreyHeight;
         foreach (var height in Balance.Default.Postures.EyeHeights)
             if (Trace.Reach(world.Map, new Vector3(place.X, ground + height, place.Y), aim, () => true) > 0.97f) return true;
         return false;

@@ -42,7 +42,7 @@ internal sealed class Medical(World world, List<Structure> structures)
     /// <summary>The nearest aid station of his side, or null when there is none he could be brought to.</summary>
     public Structure? StationFor(Soldier man) => structures
         .Where(structure => structure.Player == man.Squad.Player && IsServing(structure))
-        .Where(structure => world.Map.AreConnected(world.Map.CellOf(man.Position), world.Map.CellOf(PlaceAt(structure, man.Position))))
+        .Where(structure => world.Map.AreConnected(world.Map.CellOf(man.WayOut), world.Map.CellOf(PlaceAt(structure, man.Position))))
         .MinBy(structure => structure.DistanceTo(man.Position));
 
     /// <summary>True while he lies at a tent, where the men of the station look after him.</summary>
@@ -166,7 +166,7 @@ internal sealed class Medical(World world, List<Structure> structures)
             patient.Position = stretcher.Position;
             patient.Facing = patient.WantedFacing = stretcher.Facing;
         }
-        else if (stretcher.Keeper?.Fit.LastOrDefault() is { } bearer) stretcher.Position = bearer.Position;
+        else if (stretcher.Keeper?.Fit.LastOrDefault() is { } bearer) stretcher.Position = bearer.WayOut;
     }
 
     private static bool HoldsOn(Soldier bearer, StretcherRun run) =>
