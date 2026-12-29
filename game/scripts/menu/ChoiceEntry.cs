@@ -3,25 +3,21 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>One of several alternatives side by side. The chosen one is underlined. An action stands in full color, because nothing is chosen.</summary>
+/// <summary>A button with a word on it. As one of several alternatives it shows whether it is the chosen one.</summary>
 public partial class ChoiceEntry : Button
 {
-    private readonly Color _color;
-    private readonly Color _faint;
+    private readonly int _size;
+    private readonly ButtonLook _look;
     private bool _chosen;
 
-    public ChoiceEntry(string text, int size, Action pressed, bool isLight = false, bool isAction = false)
+    public ChoiceEntry(string text, int size, Action pressed, ButtonLook look = ButtonLook.Plate)
     {
-        _color = isLight ? MenuStyle.Light : MenuStyle.Ink;
-        _faint = isAction ? _color : isLight ? MenuStyle.FaintLight : MenuStyle.FaintInk;
+        (_size, _look) = (size, look);
         Text = text;
-        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        MenuStyle.MakePlain(this, size, _faint, _faint, marginBelow: 6, marginAbove: 6);
-        AddThemeColorOverride("font_hover_color", _color);
-        AddThemeColorOverride("font_focus_color", _color);
+        SizeFlagsHorizontal = look == ButtonLook.Line ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
+        Alignment = look == ButtonLook.Line ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        MenuStyle.Dress(this, size, look);
         Pressed += pressed;
-        MouseEntered += QueueRedraw;
-        MouseExited += QueueRedraw;
     }
 
     public bool Chosen
@@ -29,17 +25,9 @@ public partial class ChoiceEntry : Button
         get => _chosen;
         set
         {
+            if (_chosen == value) return;
             _chosen = value;
-            AddThemeColorOverride("font_color", value ? _color : _faint);
-            QueueRedraw();
+            MenuStyle.Dress(this, _size, _look, value);
         }
-    }
-
-    public override void _Draw()
-    {
-        var pointedAt = HasFocus() || IsHovered();
-        if (!_chosen && !pointedAt) return;
-        var thickness = _chosen ? pointedAt ? 4 : 2.5f : 1;
-        DrawRect(new Rect2(0, Size.Y - 4, Size.X, thickness), _color);
     }
 }

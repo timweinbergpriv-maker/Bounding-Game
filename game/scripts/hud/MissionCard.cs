@@ -97,7 +97,7 @@ public partial class MissionCard : PanelContainer
 
     private void Add(string text, MissionDeed deed, string help)
     {
-        var entry = new ChoiceEntry(text, 16, () => Do(deed), isLight: true, isAction: true).Explain(help);
+        var entry = new ChoiceEntry(text, 16, () => Do(deed)).Explain(help);
         // The arrow keys belong to the camera during a battle.
         entry.FocusMode = FocusModeEnum.None;
         _deeds.AddChild(entry);

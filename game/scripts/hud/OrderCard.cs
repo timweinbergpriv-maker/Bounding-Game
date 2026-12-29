@@ -244,7 +244,7 @@ public partial class OrderCard : PanelContainer
     private static Control Entry(Shortcut shortcut, Action press)
     {
         var text = shortcut.Key == Key.None ? shortcut.Label : Words.Of($"{shortcut.KeyName} {shortcut.Label}");
-        return new ChoiceEntry(text, 16, press, isLight: true, isAction: true).Explain(shortcut);
+        return new ChoiceEntry(text, 16, press).Explain(shortcut);
     }
 
     private void AddRow(Setting setting, Func<int, ConductCommand> change)
@@ -258,7 +258,7 @@ public partial class OrderCard : PanelContainer
         {
             setting.Choice = choice;
             _send?.Invoke(change(choice));
-        }, isLight: true)));
+        })));
         _rows.AddChild(row);
     }
 
@@ -266,7 +266,7 @@ public partial class OrderCard : PanelContainer
     {
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         row.AddThemeConstantOverride("separation", 30);
-        row.AddChild(new ChoiceEntry("Schließen", 16, Close, isLight: true).Explain("Schließt die Karte. Was du eingestellt hast, gilt weiter."));
+        row.AddChild(new ChoiceEntry("Schließen", 16, Close).Explain("Schließt die Karte. Was du eingestellt hast, gilt weiter."));
         _rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
         _rows.AddChild(WithoutFocus(row));
         if (_target is null) return;

@@ -58,16 +58,16 @@ public partial class NetStatus : CanvasLayer
         _box.AddChild(_details);
         _offers.AddThemeConstantOverride("separation", 48);
         _box.AddChild(_offers);
-        _copy = new ChoiceEntry("", 20, Copy, isLight: true, isAction: true) { Visible = false }
+        _copy = new ChoiceEntry("", 20, Copy) { Visible = false }
             .Explain("Legt den Text in die Zwischenablage. So kannst du ihn deinem Mitspieler in eine Nachricht einfügen.");
         _offers.AddChild(_copy);
-        _paste = new ChoiceEntry("", 20, () => _toPaste?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _paste = new ChoiceEntry("", 20, () => _toPaste?.Invoke()) { Visible = false }
             .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
         _offers.AddChild(_paste);
-        _alone = new ChoiceEntry("", 20, () => _toGoOn?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _alone = new ChoiceEntry("", 20, () => _toGoOn?.Invoke()) { Visible = false }
             .Explain("Die Partie läuft ohne die Mitspieler, die noch fehlen. Sie können später mit deiner Einladung dazukommen.");
         _offers.AddChild(_alone);
-        _side = new ChoiceEntry("Seite wechseln", 20, () => _toChangeSide?.Invoke(), isLight: true, isAction: true) { Visible = false }
+        _side = new ChoiceEntry("Seite wechseln", 20, () => _toChangeSide?.Invoke()) { Visible = false }
             .Explain("Du wechselst auf die andere Seite. Das geht, solange die Partie nicht begonnen hat und dort ein Platz frei ist.");
         _offers.AddChild(_side);
 
@@ -76,7 +76,7 @@ public partial class NetStatus : CanvasLayer
         _line.VerticalAlignment = VerticalAlignment.Center;
         _line.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         Beside.AddChild(_line);
-        _invite = new ChoiceEntry("Mitspieler einladen", 15, () => _toInvite?.Invoke(), isLight: true, isAction: true) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
+        _invite = new ChoiceEntry("Mitspieler einladen", 15, () => _toInvite?.Invoke()) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
             .Explain("Hält die Partie an und zeigt die Einladung für deinen Mitspieler.");
         Beside.AddChild(_invite);
     }

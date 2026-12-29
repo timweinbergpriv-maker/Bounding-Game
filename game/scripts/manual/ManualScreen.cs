@@ -12,7 +12,6 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
     private const float EntryShare = 0.4f;
     private const float LabelWidth = 230;
     private const float SignHeight = 34;
-    private const int BarSpace = 14;
 
     private readonly IReadOnlyList<ManualChapter> _chapters = Manual.Write();
 
@@ -25,14 +24,11 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
 
     protected override void Fill()
     {
-        _list = AddColumn(0, ChapterShare, separation: 8);
-        _entries = AddColumn(ChapterShare, EntryShare, separation: 2);
-        _page = AddColumn(EntryShare, 1, separation: 14);
-        // The bar for scrolling stands beside the text, not on it.
-        _page.GetParent<ScrollContainer>().AddThemeConstantOverride("scrollbar_h_separation", BarSpace);
-        foreach (var chapter in _chapters) _list.AddChild(new ChoiceEntry(chapter.Name, 25, () => OpenChapter(chapter)).Explain(chapter.Help));
+        _list = AddColumn(0, ChapterShare, separation: 3, bottom: 36);
+        _entries = AddColumn(ChapterShare, EntryShare, separation: 3, bottom: 36);
+        _page = AddColumn(EntryShare, 1, separation: 14, bottom: 36);
+        foreach (var chapter in _chapters) _list.AddChild(new ChoiceEntry(chapter.Name, 19, () => OpenChapter(chapter), ButtonLook.Line).Explain(chapter.Help));
         AddSearch();
-        AddAction("Zurück", "Schließt das Nachschlagewerk.", Close);
 
         OpenChapter(_chapters[0]);
         _list.GetChild<ChoiceEntry>(0).GrabFocus();
@@ -40,21 +36,11 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
 
     private void AddSearch()
     {
-        foreach (var state in new[] { "normal", "focus" })
-            _search.AddThemeStyleboxOverride(state, new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(MenuStyle.Ink, state == "focus" ? 1 : 0.4f), BorderWidthBottom = 2, ContentMarginBottom = 4 });
-        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) _search.AddThemeColorOverride(part, MenuStyle.Ink);
-        _search.AddThemeColorOverride("selection_color", new Color(MenuStyle.Ink, 0.16f));
-        _search.AddThemeColorOverride("font_placeholder_color", new Color(MenuStyle.Ink, 0.5f));
-        _search.AddThemeFontOverride("font", MenuStyle.Regular);
-        _search.AddThemeFontSizeOverride("font_size", 20);
+        MenuStyle.Dress(_search, 17);
+        _search.CustomMinimumSize = new Vector2(300, 0);
         _search.Explain("Zeigt alle Seiten, in denen das Wort vorkommt.");
         _search.TextChanged += Search;
-        AddChild(_search);
-        _search.SetAnchorsPreset(LayoutPreset.TopRight);
-        _search.OffsetLeft = -Right - 300;
-        _search.OffsetRight = -Right;
-        _search.OffsetTop = 116;
-        _search.OffsetBottom = 152;
+        Bar.AddRight(_search);
     }
 
     private void OpenChapter(ManualChapter chapter)
@@ -87,7 +73,7 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         else
         {
             Clear(_page);
-            _page.AddChild(Paragraph("Dazu gibt es keine Seite.", 18, MenuStyle.FaintInk));
+            _page.AddChild(Paragraph("Dazu gibt es keine Seite.", 18, MenuStyle.FaintLight));
         }
     }
 
@@ -103,7 +89,7 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         _shown.Clear();
         foreach (var page in pages)
         {
-            var entry = new ChoiceEntry(page.Title, 20, () => Open(page));
+            var entry = new ChoiceEntry(page.Title, 17, () => Open(page), ButtonLook.Line);
             _entries.AddChild(entry);
             _shown.Add(page);
         }
@@ -123,11 +109,11 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         for (var i = 0; i < _shown.Count; i++) _entries.GetChild<ChoiceEntry>(i).Chosen = _shown[i] == page;
         Clear(_page);
         AddTitle(page);
-        foreach (var text in page.Text) _page.AddChild(Paragraph(text, 18, MenuStyle.Ink));
+        foreach (var text in page.Text) _page.AddChild(Paragraph(text, 18, MenuStyle.Light));
         AddTable(page.Facts);
         if (page.More is { } more)
         {
-            _page.AddChild(Paragraph(more.Caption, 18, MenuStyle.Ink, isBold: true));
+            _page.AddChild(Paragraph(more.Caption, 18, MenuStyle.Light, isBold: true));
             AddTable(more.Facts);
         }
         foreach (var sign in page.Signs) AddSign(sign);
@@ -139,13 +125,13 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 20);
         if (page.Sign is { } sign) row.AddChild(new SignPicture(sign, SignHeight));
-        var title = MenuStyle.Text(page.Title, 34, MenuStyle.Ink);
+        var title = MenuStyle.Text(page.Title, 34, MenuStyle.Light);
         title.LabelSettings.Font = MenuStyle.Bold;
         row.AddChild(title);
         _page.AddChild(row);
         if (page.Key is not { } key) return;
         var where = key.Place == KeyPlace.Card ? Words.Of($"Taste auf der Befehlskarte: {key.KeyName}") : Words.Of($"Taste: {key.KeyName}");
-        _page.AddChild(Paragraph(where, 18, MenuStyle.FaintInk));
+        _page.AddChild(Paragraph(where, 18, MenuStyle.FaintLight));
     }
 
     private void AddTable(IEnumerable<ManualFact> facts)
@@ -156,11 +142,11 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 20);
-            var label = Paragraph(fact.Label, 18, MenuStyle.FaintInk);
+            var label = Paragraph(fact.Label, 18, MenuStyle.FaintLight);
             label.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
             label.CustomMinimumSize = new Vector2(LabelWidth, 0);
             row.AddChild(label);
-            row.AddChild(Paragraph(fact.Value, 18, MenuStyle.Ink));
+            row.AddChild(Paragraph(fact.Value, 18, MenuStyle.Light));
             table.AddChild(row);
             table.AddChild(Rule());
         }
@@ -173,10 +159,10 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 24);
         row.AddChild(new SignPicture(sign.Sign, SignHeight));
-        var name = MenuStyle.Text(sign.Name, 18, MenuStyle.Ink);
+        var name = MenuStyle.Text(sign.Name, 18, MenuStyle.Light);
         name.CustomMinimumSize = new Vector2(170, 0);
         row.AddChild(name);
-        if (sign.Help.Length > 0) row.AddChild(Paragraph(sign.Help, 18, MenuStyle.FaintInk));
+        if (sign.Help.Length > 0) row.AddChild(Paragraph(sign.Help, 18, MenuStyle.FaintLight));
         _page.AddChild(row);
     }
 
@@ -184,26 +170,26 @@ public partial class ManualScreen(Action close) : MenuPage("Nachschlagewerk", cl
     {
         if (topics.Length == 0) return;
         var row = new HFlowContainer();
-        row.AddThemeConstantOverride("h_separation", 26);
-        var caption = MenuStyle.Text("Siehe auch", 18, MenuStyle.FaintInk);
+        row.AddThemeConstantOverride("h_separation", 10);
+        var caption = MenuStyle.Text("Siehe auch", 18, MenuStyle.FaintLight);
         caption.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(caption);
         foreach (var topic in topics.Distinct())
         {
             var page = _chapters.SelectMany(chapter => chapter.Pages).First(page => page.Topic.Equals(topic));
-            row.AddChild(new ChoiceEntry(page.Title, 18, () => Follow(page), isAction: true).Explain("Öffnet diese Seite."));
+            row.AddChild(new ChoiceEntry(page.Title, 16, () => Follow(page)).Explain("Öffnet diese Seite."));
         }
         _page.AddChild(row);
     }
 
-    private static void Clear(Container column)
+    private static void Clear(VBoxContainer column)
     {
         foreach (var child in column.GetChildren())
         {
             column.RemoveChild(child);
             child.QueueFree();
         }
-        column.GetParent<ScrollContainer>().ScrollVertical = 0;
+        ToTop(column);
     }
 
     /// <summary>A map symbol as part of a page.</summary>

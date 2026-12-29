@@ -160,7 +160,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     }
 
     private void AddAction(string text, string help, Action pressed) => _actions.AddChild(
-        new ChoiceEntry(text, 20, pressed, isLight: true, isAction: true)
+        new ChoiceEntry(text, 20, pressed)
         {
             // The keys belong to the match.
             FocusMode = Control.FocusModeEnum.None,

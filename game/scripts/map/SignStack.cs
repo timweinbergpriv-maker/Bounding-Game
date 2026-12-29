@@ -158,7 +158,7 @@ public sealed class SignStack
         {
             if (text.Length == 0) return;
             text = Words.Of(text);
-            var color = isOnPaper ? isAlarm ? MapTroops.Enemy : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
+            var color = isOnPaper ? isAlarm ? MenuStyle.EnemyInk : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
             var edge = isOnPaper ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
             canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: edge);
             canvas.DrawString(MenuStyle.Bold, place, text, fontSize: size, modulate: color);

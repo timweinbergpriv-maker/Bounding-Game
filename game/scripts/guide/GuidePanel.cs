@@ -97,7 +97,7 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
     }
 
     private void AddAction(string text, string help, Action pressed, bool isFaint = false) => _actions.AddChild(
-        new ChoiceEntry(text, isFaint ? 16 : 20, pressed, isLight: true, isAction: !isFaint)
+        new ChoiceEntry(text, isFaint ? 16 : 20, pressed)
         {
             // The keys belong to the match.
             FocusMode = FocusModeEnum.None,

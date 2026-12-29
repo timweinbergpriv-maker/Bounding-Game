@@ -3,16 +3,18 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>One line of the operation panel that can be clicked: a note about its state, a name and what it costs.</summary>
+/// <summary>One line of a panel that can be clicked: a name, a note about its state and what it costs.</summary>
 public partial class PanelRow : Control
 {
-    private const float Width = 390;
-    private const float NameAt = 224;
-    private const float Gap = 14;
+    private const float Width = 364;
+    private const float Height = 30;
+    private const float Inset = 10;
+    private const float CostWidth = 44;
+    private const float NoteWidth = 196;
 
-    private readonly Label _name = MenuStyle.BattleText("", 15, MenuStyle.Light);
-    private readonly Label _cost = MenuStyle.BattleText("", 15, MenuStyle.Light);
-    private readonly Label _note = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
+    private readonly Label _name = MenuStyle.Text("", 16, MenuStyle.Light);
+    private readonly Label _cost = MenuStyle.Text("", 16, MenuStyle.Amber);
+    private readonly Label _note = MenuStyle.Text("", 14, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
     private bool _isMarked;
@@ -20,23 +22,25 @@ public partial class PanelRow : Control
     public PanelRow(string name, Action pick)
     {
         _pick = pick;
-        CustomMinimumSize = new Vector2(Width, 25);
+        CustomMinimumSize = new Vector2(Width, Height);
         _name.Text = name;
-        _cost.HorizontalAlignment = HorizontalAlignment.Right;
-        _cost.Size = new Vector2(Width - NameAt, 0);
-        _note.HorizontalAlignment = HorizontalAlignment.Right;
-        _note.Size = new Vector2(NameAt - Gap, 0);
-        AddChild(_name);
-        AddChild(_cost);
-        AddChild(_note);
-        _name.Position = new Vector2(NameAt, 1);
-        _cost.Position = new Vector2(NameAt, 1);
-        _note.Position = new Vector2(0, 2);
+        _cost.LabelSettings.Font = MenuStyle.Bold;
+        _cost.HorizontalAlignment = _note.HorizontalAlignment = HorizontalAlignment.Right;
+        Put(_name, Inset, Width - CostWidth);
+        Put(_note, Width - Inset - CostWidth - NoteWidth, NoteWidth);
+        Put(_cost, Width - Inset - CostWidth, CostWidth);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
+
+        void Put(Label label, float x, float width)
+        {
+            label.VerticalAlignment = VerticalAlignment.Center;
+            (label.Position, label.Size) = (new Vector2(x, 0), new Vector2(width, Height));
+            AddChild(label);
+        }
     }
 
-    /// <summary>Underlined, for a line that has been chosen and stays so.</summary>
+    /// <summary>For a line that has been chosen and stays so.</summary>
     public bool IsMarked
     {
         set
@@ -53,7 +57,7 @@ public partial class PanelRow : Control
         _cost.Text = cost is { } supply ? $"{supply:0}" : "";
         _note.Text = note;
         _note.LabelSettings.FontColor = isAlarm ? MenuStyle.Alarm : MenuStyle.FaintLight;
-        _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.5f);
+        _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.45f);
         MouseDefaultCursorShape = isEnabled ? CursorShape.PointingHand : CursorShape.Arrow;
         if (isEnabled == _isEnabled) return;
         _isEnabled = isEnabled;
@@ -69,6 +73,9 @@ public partial class PanelRow : Control
 
     public override void _Draw()
     {
-        if (_isMarked || _isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(new Rect2(NameAt, Size.Y - 2, Width - NameAt, 1.5f), MenuStyle.Light);
+        var place = new Rect2(0, 1, Size.X, Size.Y - 2);
+        DrawRect(place, _isMarked ? new Color(MenuStyle.Amber, 0.18f) : MenuStyle.Row);
+        if (_isMarked) DrawRect(place with { Size = new Vector2(3, place.Size.Y) }, MenuStyle.Amber);
+        if (_isEnabled && GetGlobalRect().HasPoint(GetGlobalMousePosition())) DrawRect(place, new Color(1, 1, 1, 0.09f));
     }
 }
