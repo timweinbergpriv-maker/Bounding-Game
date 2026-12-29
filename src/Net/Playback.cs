@@ -43,6 +43,9 @@ internal sealed class Playback(int ticksPerSecond, int ticksPerSnapshot, int del
         _sinceNewest = 0;
     }
 
+    /// <summary>The wait for the next snapshot does not count as a hiccup of the line, for a line that was down altogether.</summary>
+    public void Forgive() => _sinceNewest = 0;
+
     /// <summary>Moves the clock on. Every snapshot that comes into use is reported once, in order.</summary>
     public void Advance(double seconds, Action<Snapshot>? ticked)
     {

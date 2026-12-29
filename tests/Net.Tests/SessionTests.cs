@@ -439,7 +439,7 @@ public class SessionTests(ITestOutputHelper output)
         table.Host.Dispose();
         client.Advance(Table.Frame);
         Assert.Equal(ClientState.Lost, client.State);
-        Assert.Equal(ClientProblem.ConnectionLost, client.Problem);
+        Assert.Equal(ClientProblem.HostLeft, client.Problem);
         // What was last seen stays on the screen.
         Assert.True(client.IsReady);
         client.Advance(1);

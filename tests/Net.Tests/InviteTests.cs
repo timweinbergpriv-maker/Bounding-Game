@@ -180,6 +180,34 @@ public class InviteTests
         Assert.Equal(ClientState.Joined, client.State);
     }
 
+    [Fact]
+    public void After_a_dead_line_the_client_comes_back_by_itself()
+    {
+        using var listening = UdpTransport.Host(port: 0);
+        using var host = new HostSession(new MatchSetup(MatchSetup.Village, 3), listening);
+        using var relay = new Relay(listening.Port);
+        using var client = new ClientSession(UdpTransport.Join([new IPEndPoint(IPAddress.Loopback, relay.Port)], TimeSpan.FromSeconds(5)));
+        Run(5, () => client.IsReady && host.State == HostState.Running, host, client);
+        Assert.True(client.IsReady, $"The client did not get in: {client.State}, {client.Problem}.");
+
+        // Both sides give the other one up after five seconds of silence.
+        relay.IsDown = true;
+        Run(10, () => client.State == ClientState.Rejoining && host.State == HostState.WaitingForPlayers, host, client);
+        Assert.Equal(ClientState.Rejoining, client.State);
+        Assert.Equal(Absence.LineBroke, host.Missing);
+        // The host calls at the door of the one who is gone, so that his own router lets him back in.
+        Assert.True(listening.IsKnocking);
+        Assert.True(client.IsReady);
+        var tick = client.Current.Tick;
+
+        relay.IsDown = false;
+        Run(6, () => client.State == ClientState.Joined && client.Current.Tick > tick + 10, host, client);
+        Assert.Equal(ClientState.Joined, client.State);
+        Assert.Equal(HostState.Running, host.State);
+        Assert.True(client.Current.Tick > tick + 10, "The match did not go on.");
+        Assert.False(listening.IsKnocking);
+    }
+
     private static void Run(double seconds, Func<bool>? until, params object[] parts)
     {
         var watch = Stopwatch.StartNew();
@@ -231,6 +259,44 @@ public class InviteTests
         {
             _stop.Cancel();
             _socket.Dispose();
+        }
+    }
+
+    /// <summary>A stretch of line between a client and the host that can go dead.</summary>
+    private sealed class Relay : IDisposable
+    {
+        private readonly UdpClient _socket = new(new IPEndPoint(IPAddress.Loopback, 0));
+        private readonly IPEndPoint _host;
+        private IPEndPoint? _client;
+
+        public Relay(int hostPort)
+        {
+            _host = new IPEndPoint(IPAddress.Loopback, hostPort);
+            _ = Task.Run(Carry);
+        }
+
+        public int Port => ((IPEndPoint)_socket.Client.LocalEndPoint!).Port;
+        public volatile bool IsDown;
+
+        public void Dispose() => _socket.Dispose();
+
+        private async Task Carry()
+        {
+            try
+            {
+                while (true)
+                {
+                    var packet = await _socket.ReceiveAsync();
+                    var fromHost = packet.RemoteEndPoint.Equals(_host);
+                    if (!fromHost) _client = packet.RemoteEndPoint;
+                    if (IsDown || _client is null) continue;
+                    await _socket.SendAsync(packet.Buffer, fromHost ? _client : _host);
+                }
+            }
+            catch (Exception problem) when (problem is ObjectDisposedException or SocketException)
+            {
+                // The test is over.
+            }
         }
     }
 }

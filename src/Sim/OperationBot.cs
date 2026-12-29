@@ -222,7 +222,7 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
             free.Remove(crew);
         }
         // What is left of a squad that was shot to pieces guards the base.
-        foreach (var worn in free.Where(unit => unit.Fit * 3 <= Balance.Default.Squads[unit.Type].Size).ToList())
+        foreach (var worn in free.Where(unit => IsWorn(snapshot, unit, state, home)).ToList())
         {
             Send(snapshot, worn, new Order(Place(worn, home)), commands);
             free.Remove(worn);
@@ -385,6 +385,19 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
         var spare = unit.Men.Sum(man => man.Details?.SpareMagazines ?? 0);
         var full = unit.Men.Sum(man => Balance.Default.Weapons[man.Weapon].SpareMagazines);
         return spare < unit.Men.Count || (isThere && spare * 4 < full * 3);
+    }
+
+    /// <summary>
+    /// True for what is left of a squad that was shot to pieces. Once it stands at the base, it
+    /// stays there until the lorries have brought it new men, as long as any can come.
+    /// </summary>
+    private bool IsWorn(Snapshot snapshot, Unit unit, OperationState state, Vector2 home)
+    {
+        var size = Balance.Default.Squads[unit.Type].Size;
+        if (unit.Fit * 3 <= size) return true;
+        if (unit.Type.Part() == SquadPart.Armour || Vector2.Distance(unit.Centre, home) > Rules.RefillRange) return false;
+        var alive = snapshot.Soldiers.Count(man => man.Player == player && man.SquadId == unit.Id && man.Wound < Wound.Dead);
+        return alive < size && state.IsBaseLinked && state.Men < state.MenLimit && state.Supply >= Rules.Replacements.Cost;
     }
 
     /// <summary>How many squads of the type are on their way.</summary>

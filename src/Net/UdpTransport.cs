@@ -32,6 +32,12 @@ public sealed class UdpTransport : ITransport
     private const double AskEvery = 15;
     private const double AnswerWithin = 3;
 
+    /// <summary>
+    /// How long both sides keep calling each other after the line broke. Long enough for a router
+    /// that starts anew, short enough that nobody waits in front of a match that will not come back.
+    /// </summary>
+    public const double RejoinSeconds = 120;
+
     private static readonly byte[] KnockMessage = "Bounding"u8.ToArray();
 
     private readonly EventBasedNetListener _listener = new();
@@ -39,6 +45,7 @@ public sealed class UdpTransport : ITransport
     private readonly NetManager _manager;
     private readonly Dictionary<int, NetPeer> _peers = [];
     private readonly List<NetPeer> _attempts = [];
+    private readonly List<IPEndPoint> _ways = [];
     private readonly List<(IPEndPoint To, double Until)> _knocks = [];
     private readonly Dictionary<IPEndPoint, IPEndPoint> _seenBy = [];
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -68,6 +75,10 @@ public sealed class UdpTransport : ITransport
             _knocks.RemoveAll(knock => knock.To.Address.Equals(peer.Address) && knock.To.Port == peer.Port);
             if (_joins)
             {
+                // The way that worked is the first to try should the line break.
+                var way = new IPEndPoint(peer.Address, peer.Port);
+                _ways.Remove(way);
+                _ways.Insert(0, way);
                 // One way in is enough. The others are given up without a word.
                 _attempts.Remove(peer);
                 var others = _attempts.ToList();
@@ -90,6 +101,9 @@ public sealed class UdpTransport : ITransport
             var id = peer?.Id ?? 0;
             if (_peers.Remove(id) || !_joins)
             {
+                // He did not say goodbye, so he may try to come back. A router in front of this game
+                // only lets him in again while this game keeps calling at his door.
+                if (!_joins && cause == DisconnectCause.TimedOut && peer is not null) Knock([new IPEndPoint(peer.Address, peer.Port)], RejoinSeconds);
                 Disconnected?.Invoke(id, cause);
                 return;
             }
@@ -150,7 +164,11 @@ public sealed class UdpTransport : ITransport
         try
         {
             if (!transport._manager.Start()) throw new InvalidOperationException("No free port.");
-            if (transport._manager.Connect(address, port, Key) is { } attempt) transport._attempts.Add(attempt);
+            if (transport._manager.Connect(address, port, Key) is { } attempt)
+            {
+                transport._attempts.Add(attempt);
+                transport._ways.Add(new IPEndPoint(attempt.Address, attempt.Port));
+            }
         }
         catch (Exception problem) when (problem is SocketException or ArgumentException or InvalidOperationException)
         {
@@ -172,7 +190,8 @@ public sealed class UdpTransport : ITransport
         try
         {
             if (!transport._manager.Start()) throw new InvalidOperationException("No free port.");
-            foreach (var way in ways.Distinct())
+            transport._ways.AddRange(ways.Distinct());
+            foreach (var way in transport._ways)
                 if (transport._manager.Connect(way, Key) is { } attempt) transport._attempts.Add(attempt);
         }
         catch (Exception problem) when (problem is SocketException or ArgumentException or InvalidOperationException)
@@ -181,6 +200,29 @@ public sealed class UdpTransport : ITransport
         }
         if (transport._attempts.Count == 0) transport._failedToConnect = true;
         return transport;
+    }
+
+    /// <summary>
+    /// Calls the host again from the same port, so that the routers on the way still know this game.
+    /// The way that worked last is tried along with all others.
+    /// </summary>
+    public bool Rejoin()
+    {
+        if (!_joins || _peers.Count > 0 || _attempts.Count > 0 || _ways.Count == 0) return false;
+        _manager.MaxConnectAttempts = Math.Max(1, (int)(RejoinSeconds * 1000 / _manager.ReconnectDelay));
+        _worstFailure = DisconnectCause.Unreachable;
+        foreach (var way in _ways)
+        {
+            try
+            {
+                if (_manager.Connect(way, Key) is { } attempt) _attempts.Add(attempt);
+            }
+            catch (Exception problem) when (problem is SocketException or ArgumentException or InvalidOperationException)
+            {
+                // A way this computer cannot try any more, such as one over a network that is gone.
+            }
+        }
+        return _attempts.Count > 0;
     }
 
     /// <summary>
