@@ -71,6 +71,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
+    [IfMissing(From = nameof(NewEngineers))] private readonly EngineerBot _engineers = new(player, map);
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
@@ -81,6 +82,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
     private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
+
+    private EngineerBot NewEngineers() => new(player, map);
 
     public int Player => player;
     public BotLevel Level => _level;
@@ -116,6 +119,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var commands = new List<Command>();
         if (!CallArtillery(snapshot, state, units, commands)) Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
+        _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
         return commands;
     }
 

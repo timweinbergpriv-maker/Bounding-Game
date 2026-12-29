@@ -43,6 +43,9 @@ public partial class SoldierView : Node3D
     private static readonly Mesh DroneCase = CreateDroneCase();
     private static readonly Mesh JammerPack = CreateJammerPack();
 
+    /// <summary>One for all men, so that the graphics card draws all rings of a colour at once.</summary>
+    private static readonly Mesh Ring = new TorusMesh { InnerRadius = 0.62f, OuterRadius = 0.68f, Rings = 40, RingSegments = 4 };
+
     private readonly SoldierRig _rig;
     private readonly int _number;
     private readonly float _gearDepth;
@@ -155,7 +158,7 @@ public partial class SoldierView : Node3D
         AddChild(_rig);
         _ring = new MeshInstance3D
         {
-            Mesh = new TorusMesh { InnerRadius = 0.62f, OuterRadius = 0.68f, Rings = 40, RingSegments = 4 },
+            Mesh = Ring,
             Position = Vector3.Up * 0.06f,
             Scale = new Vector3(1, 0.3f, 1),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -503,7 +506,12 @@ public partial class SoldierView : Node3D
 
     private void ShowAlert(in SoldierState state)
     {
-        (_alert.Text, _alert.Modulate) = AlertOf(state);
+        var alert = AlertOf(state);
+        // Most men have none, and even an empty one would cost something in every picture.
+        _alert.Visible = alert.Text.Length > 0;
+        if (!_alert.Visible) return;
+        if (_alert.Text != alert.Text) _alert.Text = alert.Text;
+        _alert.Modulate = alert.Color;
         _alert.Position = Vector3.Up * (state.Height + 0.55f);
     }
 
