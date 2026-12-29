@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Bounding.Sim;
 using Godot;
 
@@ -16,6 +17,8 @@ public partial class BriefingScreen(Scenario mission, Platoon platoon, Action cl
         text.AddChild(Paragraph(briefing.Date, 18, MenuStyle.FaintInk));
         text.AddChild(Paragraph(briefing.BriefedBy, 18, MenuStyle.Ink, isBold: true));
         foreach (var paragraph in briefing.Briefing) text.AddChild(Paragraph(paragraph, 21, MenuStyle.Ink));
+
+        AddChild(new Conversation(briefing.Briefing.Select(paragraph => (briefing.BriefedBy, paragraph))));
 
         var map = new BriefingMap(mission.CreateMap(), briefing.Notes);
         AddChild(map);
