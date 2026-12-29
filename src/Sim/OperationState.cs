@@ -135,11 +135,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// explosions have brought down from one that is still going up. Which squads it has been asked
 /// for and how far the first of them is, is only told to its owner. So are the stock of an
 /// outpost, whether a road from the base to it is free, and how many men the squads that
-/// wait at the base or the outpost are short of.
+/// wait at the base or the outpost are short of. IsWaiting tells him that no engineers
+/// have taken on a new building yet.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0)
+    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0, bool IsWaiting = false)
 {
     public float DistanceTo(Vector2 place) =>
         Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));

@@ -345,7 +345,9 @@ oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rück
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
-  Rechtsklick auf die Baustelle wieder an die Arbeit.
+  Rechtsklick auf die Baustelle wieder an die Arbeit. Mehrere Gebäude baut ein Trupp in der Reihenfolge, in der sie gesetzt
+  wurden: Ein neues holt niemanden von einer angefangenen Baustelle oder Stellung weg und zeigt „wartet auf Pioniere“, bis
+  jemand Zeit hat. Ein Rechtsklick auf eine Baustelle zieht sie vor, jeder andere Befehl beendet das Weiterbauen.
 - Anfordern: Schützen und Scharfschützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Mörser, Drohnentrupps, Störtrupps, Transportpanzer und Kampfpanzer aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
   Pioniere aus dem Hauptstützpunkt.
 - Verwundete: Leichte Wunden verbinden die Männer sich selbst oder gegenseitig, danach hindern sie nicht mehr. Schwer

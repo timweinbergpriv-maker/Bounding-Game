@@ -436,6 +436,15 @@ public sealed class Squad
     /// <summary>The mission the squad takes part in, which then gives it its orders.</summary>
     internal DrawnMission? Mission { get; set; }
 
+    /// <summary>
+    /// True for engineers from the order to put up a building until no building is left to be put
+    /// up, or until they get another order. In between they go from one site to the next.
+    /// </summary>
+    internal bool IsBuilding { get; private set; }
+
+    /// <summary>The number of the building they are at or on their way to, or -1.</summary>
+    [field: IfMissing(-1)] internal int Site { get; private set; } = -1;
+
     /// <summary>Middle and facing of the last order, to return to after a fight.</summary>
     internal Vector2 OrderCentre { get; private set; }
     internal float OrderFacing { get; private set; }
@@ -520,6 +529,7 @@ public sealed class Squad
 
     internal void Follow(Order order, Vector2 centre, float facing)
     {
+        LeaveSites();
         if (Ride is not null)
         {
             _world.Vehicles.LetOut(this, order, centre, facing);
@@ -533,6 +543,12 @@ public sealed class Squad
         Assign([.. Fit], centre, facing, Formation);
     }
 
+    /// <summary>Takes on a building, or with -1 whichever comes next once the squad has finished what it is at.</summary>
+    internal void TakeSite(int structure) => (IsBuilding, Site) = (true, structure);
+
+    /// <summary>The squad has been told to do something else, or nothing is left to be put up.</summary>
+    internal void LeaveSites() => (IsBuilding, Site) = (false, -1);
+
     /// <summary>Sets where the squad is to end up, without telling anyone to go yet.</summary>
     internal void Head(Vector2 centre, float facing)
     {
@@ -543,6 +559,7 @@ public sealed class Squad
 
     internal void Halt()
     {
+        LeaveSites();
         if (Ride is not null && !_world.Vehicles.StopBoarding(this)) return;
         HasDestination = false;
         Way = null;
