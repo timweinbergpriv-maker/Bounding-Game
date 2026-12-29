@@ -53,6 +53,9 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         hud.HandOverWanted += HandOver;
         hud.OrderCard.EngineersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Engineer && squads.Contains(squad.Id)).Select(squad => squad.Id)];
         hud.OrderCard.FliersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Drone && squads.Contains(squad.Id)).Select(squad => squad.Id)];
+        var names = new SquadNames(session);
+        hud.OrderCard.CallSignOf = squad => names.TryGetValue(squad, out var name) ? name : "";
+        hud.OrderCard.DistanceTo = (squads, place) => squads.Min(squad => System.Numerics.Vector2.Distance(army.PlaceOf(squad), place));
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
     }
 

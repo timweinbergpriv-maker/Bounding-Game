@@ -191,6 +191,9 @@ public partial class SoldierView : Node3D
         AddChild(_alert);
     }
 
+    /// <summary>False leaves out the ring and the marks above him.</summary>
+    public bool ShowsSigns { get; init; } = true;
+
     /// <summary>The ring he wears while he is not selected. It tells whose man he is.</summary>
     public Material RingLook
     {
@@ -288,8 +291,8 @@ public partial class SoldierView : Node3D
         _travelled += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.IsFit && !IsOnRamp;
-        ShowAlert(state);
+        _ring.Visible = ShowsSigns && state.IsFit && !IsOnRamp;
+        if (ShowsSigns) ShowAlert(state);
 
         _waiting += seconds;
         if (_posture is not null && _waiting < pause) return;

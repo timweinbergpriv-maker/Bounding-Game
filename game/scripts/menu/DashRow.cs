@@ -22,12 +22,12 @@ public partial class DashRow : Control
     public DashRow(Setting setting, Action<int> pick, bool isSmall = false, Func<int>? most = null, string nothing = "Aus")
     {
         (_setting, _pick, _most, _nothing) = (setting, pick, most, nothing);
-        (_widestStep, _textSize) = isSmall ? (11, 13) : (30, 18);
-        (_color, _faint) = isSmall ? (MenuStyle.Light, MenuStyle.FaintLight) : (MenuStyle.Ink, MenuStyle.FaintInk);
+        (_widestStep, _textSize) = isSmall ? (9, 13) : (21, 16);
+        (_color, _faint) = isSmall ? (MenuStyle.Light, new Color(MenuStyle.Light, 0.4f)) : (MenuStyle.Amber, new Color(MenuStyle.Light, 0.4f));
         _width = 10 * _widestStep;
-        CustomMinimumSize = new Vector2(_width + NumberWidth, 2 * _textSize);
+        CustomMinimumSize = new Vector2(_width + NumberWidth + (isSmall ? 0 : 14), 1.9f * _textSize);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        this.Explain(setting.Help);
+        if (isSmall) this.Explain(setting.Help);
         FocusMode = isSmall ? FocusModeEnum.None : FocusModeEnum.All;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         FocusEntered += QueueRedraw;
@@ -78,7 +78,7 @@ public partial class DashRow : Control
         }
         var text = Words.Of(_setting.Choice == 0 ? _nothing : _setting.Options[_setting.Choice]);
         DrawString(MenuStyle.Regular, new Vector2(_width, middle + _textSize / 3f), text, HorizontalAlignment.Right,
-            NumberWidth, _textSize, pointedAt ? _color : _faint);
+            NumberWidth, _textSize, MenuStyle.Light);
     }
 
     /// <summary>Left of the first dash is nothing.</summary>

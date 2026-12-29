@@ -157,13 +157,13 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         var scale = view.Scale.X;
         DrawWays(operation, (from, to, isClosed) =>
             canvas.DrawLine(OnMap(view, _roads.Points[from]), OnMap(view, _roads.Points[to]),
-                isClosed ? MapTroops.Enemy : new Color(MenuStyle.Ink, 0.85f), isClosed ? 4 : 3.2f, true));
+                isClosed ? MenuStyle.EnemyInk : new Color(MenuStyle.Ink, 0.85f), isClosed ? 4 : 3.2f, true));
         foreach (var block in Blocks(operation))
         {
             var middle = OnMap(view, block);
             foreach (var turn in new[] { -1, 1 })
-                canvas.DrawLine(middle + new Vector2(-7, -7 * turn), middle + new Vector2(7, 7 * turn), MapTroops.Enemy, 3, true);
-            Write(canvas, middle + new Vector2(0, -12), "Weg gesperrt", 13, MapTroops.Enemy, MenuStyle.Paper);
+                canvas.DrawLine(middle + new Vector2(-7, -7 * turn), middle + new Vector2(7, 7 * turn), MenuStyle.EnemyInk, 3, true);
+            Write(canvas, middle + new Vector2(0, -12), "Weg gesperrt", 13, MenuStyle.EnemyInk, MenuStyle.Paper);
         }
 
         foreach (var site in operation.Sites)
@@ -175,7 +175,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
             canvas.DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
+            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 13, isCut ? MenuStyle.EnemyInk : color, MenuStyle.Paper);
             if (site.Taker >= 0 && site.Progress is > 0.01f and < 1)
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
@@ -183,7 +183,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         foreach (var truck in operation.Trucks.Where(truck => !truck.IsWreck))
         {
             var isOwn = truck.Player == session.Player;
-            var color = truck.IsHeld && isOwn ? MapTroops.Enemy : Tint(truck.Player, isOnPaper: true);
+            var color = truck.IsHeld && isOwn ? MenuStyle.EnemyInk : Tint(truck.Player, isOnPaper: true);
             DrawLorry(canvas, OnMap(view, truck.Position), truck.Facing, Mathf.Clamp(scale * TruckModel.Length, 14, 30), MenuStyle.Paper.Lerp(color, 0.2f), color);
             if (truck.IsHeld && isOwn) Write(canvas, OnMap(view, truck.Position) + new Vector2(0, -9), "Lastwagen wird aufgehalten", 12, color, MenuStyle.Paper);
         }
@@ -204,22 +204,22 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         }
 
         foreach (var ring in FireRings(operation))
-            canvas.DrawArc(OnMap(view, ring.Middle), ring.Radius * scale, 0, Mathf.Tau, 64, ring.IsAlarm ? MapTroops.Enemy : MenuStyle.Ink, 1.8f, true);
+            canvas.DrawArc(OnMap(view, ring.Middle), ring.Radius * scale, 0, Mathf.Tau, 64, ring.IsAlarm ? MenuStyle.EnemyInk : MenuStyle.Ink, 1.8f, true);
         if (operation.Artillery.Mission is { } call)
-            Write(canvas, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MapTroops.Enemy : MenuStyle.Ink, MenuStyle.Paper);
+            Write(canvas, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MenuStyle.EnemyInk : MenuStyle.Ink, MenuStyle.Paper);
         foreach (var (tail, tip) in Threats(operation))
         {
             Vector2 from = OnMap(view, tail), to = OnMap(view, tip), way = (to - from).Normalized(), along = way * 14, across = along.Orthogonal() * 0.6f;
-            canvas.DrawLine(from, to - along, MapTroops.Enemy, 4, true);
-            canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MapTroops.Enemy);
-            Write(canvas, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MapTroops.Enemy, MenuStyle.Paper);
+            canvas.DrawLine(from, to - along, MenuStyle.EnemyInk, 4, true);
+            canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MenuStyle.EnemyInk);
+            Write(canvas, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MenuStyle.EnemyInk, MenuStyle.Paper);
         }
 
         if (building() is not { } sketch) return;
         foreach (var (middle, radius) in Reach(operation, sketch.Kind))
             canvas.DrawArc(OnMap(view, middle), radius * scale, 0, Mathf.Tau, 64, new Color(MenuStyle.Ink, 0.6f), 1.4f, true);
         var place = new Rect2(view * new Vector2(sketch.X, sketch.Z), new Vector2(sketch.Width, sketch.Depth) * scale);
-        var ink = sketch.IsAllowed ? MenuStyle.Ink : MapTroops.Enemy;
+        var ink = sketch.IsAllowed ? MenuStyle.Ink : MenuStyle.EnemyInk;
         canvas.DrawRect(place, new Color(ink, 0.3f));
         canvas.DrawRect(place, ink, false, 1.8f);
     }
@@ -241,7 +241,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     public Color Tint(int owner, bool isOnPaper) =>
         owner < 0 ? isOnPaper ? new Color(MenuStyle.Ink, 0.5f) : MenuStyle.FaintLight
         : owner == session.Player ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light
-        : isOnPaper ? MapTroops.Enemy : TacticalSign.Enemy;
+        : isOnPaper ? MenuStyle.EnemyInk : TacticalSign.Enemy;
 
     private static string SiteLabel(in SiteState site, OperationState operation) => Words.Of($"{OperationText.NameOf(site.Kind)} +{operation.InflowOf(site.Kind):0}");
 

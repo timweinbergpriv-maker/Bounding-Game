@@ -13,9 +13,7 @@ public sealed record FireSketch(FireKind Kind, SimVector Target, bool IsAllowed)
 /// </summary>
 public partial class FirePlacement(IGameSession session, BattleViews views, Planning planning) : Node
 {
-    private readonly CanvasLayer _layer = new() { Layer = 1 };
-    private readonly Label _hint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
-    private readonly Label _problem = MenuStyle.BattleText("", 15, MenuStyle.Alarm, bold: true);
+    private readonly ClickHint _hint = new();
     private FireKind? _kind;
 
     /// <summary>What is being aimed at right now, for the map and the overlay to draw.</summary>
@@ -23,43 +21,25 @@ public partial class FirePlacement(IGameSession session, BattleViews views, Plan
 
     public bool IsActive => _kind is not null;
 
-    public override void _Ready()
-    {
-        AddChild(_layer);
-        var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        lines.AddThemeConstantOverride("separation", 4);
-        _hint.HorizontalAlignment = _problem.HorizontalAlignment = HorizontalAlignment.Center;
-        lines.AddChild(_problem);
-        lines.AddChild(_hint);
-        _layer.AddChild(lines);
-        lines.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom, margin: 20);
-        lines.GrowHorizontal = Control.GrowDirection.Both;
-        lines.GrowVertical = Control.GrowDirection.Begin;
-        lines.OffsetBottom = lines.OffsetTop = -150;
-        _layer.Visible = false;
-    }
+    public override void _Ready() => AddChild(_hint);
 
-    public void Start(FireKind kind)
-    {
-        _kind = kind;
-        _layer.Visible = true;
-    }
+    public void Start(FireKind kind) => _kind = kind;
 
     public void Cancel()
     {
         _kind = null;
         Sketch = null;
-        _layer.Visible = false;
+        _hint.Visible = false;
     }
 
     public override void _Process(double delta)
     {
         if (_kind is not { } kind || session.Current.Operation is not { } operation) return;
-        _hint.Text = Words.Of($"{OperationText.NameOf(kind)}: Ein Klick fordert das Feuer an. Rechtsklick bricht ab.");
+        var hint = Words.Of($"{OperationText.NameOf(kind)}: Ein Klick fordert das Feuer an. Rechtsklick bricht ab.");
         if (views.GroundAt(GetViewport().GetMousePosition()) is not { } ground)
         {
             Sketch = null;
-            _problem.Text = "";
+            _hint.Say(hint);
             return;
         }
         var target = ground.ToSim();
@@ -67,10 +47,10 @@ public partial class FirePlacement(IGameSession session, BattleViews views, Plan
         var problem = FireRules.Check(session.Map, session.Current, session.Player, kind, target);
         var isAllowed = problem == FireProblem.None && operation.Supply >= cost;
         Sketch = new FireSketch(kind, target, isAllowed);
-        _problem.Text = problem != FireProblem.None ? OperationText.Explain(problem)
+        _hint.Say(hint, problem != FireProblem.None ? OperationText.Explain(problem)
             : !isAllowed ? Words.Of($"Dafür fehlt Nachschub. Du brauchst {cost:0}.")
             : FireRules.IsWatched(session.Map, session.Current, session.Player, target) ? ""
-            : "Von deinen Leuten sieht niemand diese Stelle. Das Feuer kann weit danebenliegen.";
+            : "Von deinen Leuten sieht niemand diese Stelle. Das Feuer kann weit danebenliegen.");
     }
 
     public override void _UnhandledInput(InputEvent input)
