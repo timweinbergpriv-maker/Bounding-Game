@@ -174,15 +174,17 @@ public sealed class Ragdoll
         // In the air his muscles still hold the limbs a little, on the ground they give way.
         if (_age > _flight && _age - seconds <= _flight)
             for (var i = (int)Part.Head + 1; i < Parts; i++) _bodies[i].AngularDamp = 0.9f;
-        // While it slides it is drawn a little to where the simulation has him.
+        // The simulation has him where he comes down, so in the air and as he slides he is led there, no harder than anybody would notice.
         var hips = _bodies[(int)Part.Hips];
         var chest = _bodies[(int)Part.Chest];
-        if (_age > _flight * 0.8f && _age < _flight + 1.2f)
-        {
-            var pull = ((_goal - hips.GlobalPosition) with { Y = 0 } * 5).LimitLength(4.5f);
-            hips.ApplyCentralForce(pull * hips.Mass);
-            chest.ApplyCentralForce(pull * chest.Mass);
-        }
+        var missing = (_goal - hips.GlobalPosition) with { Y = 0 };
+        var speed = (hips.LinearVelocity * hips.Mass + chest.LinearVelocity * chest.Mass) / (hips.Mass + chest.Mass);
+        speed.Y = 0;
+        var left = _flight - _age;
+        var pull = left > 0.1f ? ((missing / left - speed) * 5).LimitLength(12) : _age < _flight + 1.5f ? (missing * 14 - speed * 5).LimitLength(10) : Vector3.Zero;
+        for (var i = 0; i < Parts; i++) _bodies[i].ApplyCentralForce(pull * _bodies[i].Mass);
+        // Nobody stays kneeling on his face.
+        if (left < -0.3f && hips.GlobalPosition.Y > ground(hips.GlobalPosition) + 0.27f) hips.ApplyCentralForce(Vector3.Down * hips.Mass * 25);
         _still = fastest < RestsBelow ? _still + seconds : 0;
     }
 

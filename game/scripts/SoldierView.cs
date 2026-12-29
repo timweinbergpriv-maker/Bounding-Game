@@ -415,7 +415,7 @@ public partial class SoldierView : Node3D
         _covered += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = ShowsSigns && state.IsFit && !IsOnRamp;
+        _ring.Visible = ShowsSigns && state.IsFit && !IsOnRamp && _doll is null;
         if (ShowsSigns) ShowAlert(state);
 
         _waiting += seconds;
