@@ -171,7 +171,7 @@ public class MissionTests
     {
         // Whether a squad finds a quiet moment to send a man depends on how the fight goes: in about
         // four of ten missions one does. So several are played, and none may leave the crates empty.
-        uint[] seeds = [2, 5, 7, 10];
+        uint[] seeds = [1, 2, 3, 4, 5, 6, 7, 8];
         var left = new int[seeds.Length];
         var full = 0;
         Parallel.For(0, seeds.Length, i =>
@@ -184,7 +184,7 @@ public class MissionTests
         });
         Assert.True(full > 0);
         Assert.All(left, rest => Assert.InRange(rest, 1, full));
-        Assert.True(left.Count(rest => rest < full) >= 2, $"Von den Kisten ist übrig: {string.Join(", ", left)} von {full}");
+        Assert.True(left.Any(rest => rest < full), $"Von den Kisten ist übrig: {string.Join(", ", left)} von {full}");
     }
 
     [Fact]

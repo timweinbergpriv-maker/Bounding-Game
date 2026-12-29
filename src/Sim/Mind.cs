@@ -279,12 +279,14 @@ internal sealed partial class Mind(World world, Soldier self)
         // to fetch a man or carries one has other things on his mind, and in a house or a trench he
         // is where he wants to be.
         var wasShotAt = Condition.SecondsSinceFire < ShotAtSeconds && self.Duty is null && !world.IsSheltered(self.Position);
+        // Who has not made out the shooter takes what is close by: he does not leave his place for it.
+        var isBlind = wasShotAt && danger < 0.6f;
         if (wasShotAt) danger = MathF.Max(danger, 0.6f);
         var factor = MathF.Min(1, danger) * (1 - ProtectionAt(self.Position, threat) / 100f);
         if (factor < 0.2f) return;
 
         _nextSearch = world.Tick + World.Ticks(SecondsBetweenSearches);
-        var found = FindCover(threat);
+        var found = FindCover(threat, isBlind ? Rules.CoverRadiusUnderFire : float.MaxValue);
         var facing = found is { } spot ? Formations.Facing(threat.Position - spot) : 0;
         // With nothing to get behind within a few steps, a house close by is the better choice. The way
         // there is long, so he waits for the fire to slacken.
@@ -310,9 +312,9 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private bool CanStandAt(Building? house, int x, int z) => Floor > 0 && house is not null ? Places.CanStandUpstairs(house, x, z) : world.Places.CanStandAt(x, z);
 
-    private Vector2? FindCover(Contact threat)
+    private Vector2? FindCover(Contact threat, float reach = float.MaxValue)
     {
-        var radius = Rules.CoverRadius[Freedom];
+        var radius = MathF.Min(Rules.CoverRadius[Freedom], reach);
         if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
         if (Condition.Pressure >= Pressure.Pinned) radius = MathF.Min(radius, 4);
 
@@ -321,10 +323,10 @@ internal sealed partial class Mind(World world, Soldier self)
         // Upstairs he looks for it upstairs, and from the stairs he comes down first.
         var floor = Floor;
         var candidates = new List<(float Distance, int Cell)>();
-        int cx = (int)self.Position.X, cz = (int)self.Position.Y, reach = (int)radius;
-        for (var z = cz - reach; z <= cz + reach; z++)
+        int cx = (int)self.Position.X, cz = (int)self.Position.Y, cells = (int)radius;
+        for (var z = cz - cells; z <= cz + cells; z++)
         {
-            for (var x = cx - reach; x <= cx + reach; x++)
+            for (var x = cx - cells; x <= cx + cells; x++)
             {
                 // Nobody runs round a house to its door, or out of it, just to get behind something.
                 if (!world.Map.Contains(x, z) || world.Map.HouseAt(x, z) != house || !CanStandAt(house, x, z)) continue;
