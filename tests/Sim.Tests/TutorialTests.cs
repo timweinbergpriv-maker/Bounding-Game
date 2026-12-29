@@ -142,6 +142,9 @@ public partial class TutorialTests
                 case "dig" when turn == 1:
                     Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
                     break;
+                case "draw" when turn == 1 && mark is not null:
+                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Trench, mark.Value - new Vector2(0, 5), mark.Value + new Vector2(0, 5)));
+                    break;
                 case "rocket" when turn == 1: Do(Tutorial.Alfa, Deed.Bombard, mark!.Value); break;
                 case "board" when turn == 1: Do(Tutorial.Alfa, Deed.Board, mark!.Value); break;
                 case "ride" when turn == 1: Send(Tutorial.Bravo, new Order(mark!.Value)); break;

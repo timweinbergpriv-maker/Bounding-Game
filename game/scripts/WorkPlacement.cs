@@ -158,6 +158,9 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     /// <summary>A nest is only turned. Everything else follows the line.</summary>
     private static bool CanBend(WorkWish wish) => wish.Kind != WorkKind.GunNest;
 
+    /// <summary>Whether it matters which side looks to the enemy.</summary>
+    private static bool HasFront(WorkKind kind) => kind is WorkKind.Trench or WorkKind.Sandbags or WorkKind.Dugout or WorkKind.Foxhole;
+
     private int[] Builders(WorkWish wish) => [.. session.Current.Squads
         .Where(squad => wish.Squads.Contains(squad.Id) && session.Current.Soldiers.Any(man => man.SquadId == squad.Id && man.IsFit)).Select(squad => squad.Id)];
 
@@ -250,7 +253,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
             * (kind == WorkKind.Dugout ? cells.Average(cell => done.GetValueOrDefault(cell) == WorkKind.Trench ? 1 - WorkKinds.DugShare : 1) : 1) / speed;
         var seconds = Work(wish.Kind, open) + Work(WorkKind.Dugout, covered);
         var minutes = Mathf.RoundToInt(seconds / 60);
-        facts.Add(seconds < 55 ? Words.Of($"etwa {MathF.Ceiling(seconds / 10) * 10:0} Sekunden") : minutes <= 1 ? "etwa 1 Minute" : Words.Of($"etwa {minutes} Minuten"));
+        facts.Add(seconds <= 50 ? Words.Of($"etwa {MathF.Ceiling(seconds / 10) * 10:0} Sekunden") : minutes <= 1 ? "etwa 1 Minute" : Words.Of($"etwa {minutes} Minuten"));
         return string.Join(", ", facts.Select(fact => Words.Of(fact)));
     }
 
@@ -272,7 +275,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         if (_draft?.Outpost is not null) return Words.Of($"{name}: Ein Klick baut sie vor dem Vorposten, Ziehen legt die Linie selbst fest. Rechtsklick bricht ab.");
         if (!CanBend(wish)) return Words.Of($"{name}: Ein Klick baut sie hier, Ziehen legt fest, wohin sie schaut. Rechtsklick bricht ab.");
         if (_corners.Count > 0) return Words.Of($"{name}: Ein Klick beendet die Linie, mit Umschalt setzt er noch eine Ecke. Rechtsklick bricht ab.");
-        var turn = Controls.TurnBuilding.Key == Key.None ? "" : Words.Of($" {Controls.TurnBuilding.KeyName} dreht sie um.");
+        var turn = !HasFront(wish.Kind) || Controls.TurnBuilding.Key == Key.None ? "" : Words.Of($" {Controls.TurnBuilding.KeyName} dreht sie um.");
         return Words.Of($"{name}: Linie ziehen oder für die übliche Länge klicken. Umschalt setzt Ecken.{turn} Rechtsklick bricht ab.");
     }
 
@@ -319,7 +322,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
             {
                 Way(draft.Path);
                 // Every stretch of a bent line has its own front.
-                for (var i = 1; i < draft.Path.Length; i++) Ticks(draft.Path[i - 1], draft.Path[i], ahead);
+                for (var i = 1; i < draft.Path.Length && HasFront(draft.Kind); i++) Ticks(draft.Path[i - 1], draft.Path[i], ahead);
             }
             if (draft.Text.Length > 0) Write(draft.Text, tool._mouse + new Vector2(22, -14));
         }

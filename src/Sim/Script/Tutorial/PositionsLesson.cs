@@ -20,6 +20,9 @@ internal static class PositionsLesson
     private static readonly Vector2 GrenadePlace = Middle(Own) + new Vector2(22, 0);
     private static readonly Vector2 DigPlace = new(36, 98);
 
+    /// <summary>Where the trench may begin, in front of the holes.</summary>
+    private static readonly Vector2 TrenchFrom = new(9, 0);
+
     public static Scenario Create() => new("tutorial_positions", "Häuser und Stellungen",
         "Ein Haus besetzen und stürmen, Handgranaten werfen und Stellungen graben.", CreateMap,
         stage =>
@@ -68,13 +71,25 @@ internal static class PositionsLesson
                 new Goal("Warten, bis die Löcher fertig sind", stage => DugIn(stage, Bravo) >= 5))
             {
                 Marks = _ => [new Mark(DigPlace, 6, "Eingraben")],
-                Hint = "Die Zeile „Stellung bauen“ steht nur auf der Karte, wenn du sie an einem Ziel öffnest: rechte Maustaste am Ring gedrückt halten.",
+                Hint = "Nach der Taste zeigt dir das Spiel, wo die Löcher hinkommen. Klick dann mit links in den Ring.",
                 HintAfter = 40,
             },
 
             new Step("works", "Mit {key:dig_trench} hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. "
                 + "Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. "
                 + "Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."),
+
+            new Step("draw", "Wo der Graben verläuft und wie lang er wird, bestimmst du selbst. Wähl Bravo aus, öffne die Befehlskarte mit {key:order_card} und drück {key:dig_trench}. "
+                + "Zieh dann mit gedrückter linker Maustaste eine Linie am Ring vorbei. Die Striche zeigen, wohin die Stellung schaut, {key:turn_building} dreht sie um. "
+                + "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter.",
+                new Goal("Bravo einen Graben entlang einer Linie ausheben lassen", stage => stage.Heard<FortifyCommand>().Any(command =>
+                    command.Kind == WorkKind.Trench && command.SquadIds.Contains(stage[Bravo].Id) && WorkLayout.Length(command.Path) >= 4)),
+                new Goal("Warten, bis der Graben fertig ist", stage => stage.Works(WorkKind.Trench, DigPlace, 60) >= 4 && stage.IsDoneBuilding(Bravo)))
+            {
+                Marks = _ => [new Mark(DigPlace + TrenchFrom, 4, "Graben")],
+                Hint = "Klickst du nur, statt zu ziehen, baut der Trupp die übliche Länge. Ein Rechtsklick bricht das Ziehen ab.",
+                HintAfter = 40,
+            },
         ])
     {
         WhenWon = "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
