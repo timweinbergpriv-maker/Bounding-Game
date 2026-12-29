@@ -96,6 +96,41 @@ public class RocketTests
         }
     }
 
+    /// <summary>The carrier holds its fire, so nothing but the order keeps the gunner from firing.</summary>
+    [Fact]
+    public void On_the_march_the_gunner_stops_for_armour_in_view_but_for_nothing_else()
+    {
+        int atArmour = 0, atHouse = 0;
+        for (var seed = 1u; seed <= 20; seed++)
+        {
+            atArmour += RocketsOnTheWay(seed, SquadType.Carrier);
+            atHouse += RocketsOnTheWay(seed, SquadType.MachineGun);
+        }
+        Assert.True(atArmour >= 18, $"{atArmour} rockets at the carrier in 20 marches");
+        Assert.Equal(0, atHouse);
+
+        static int RocketsOnTheWay(uint seed, SquadType enemies)
+        {
+            var map = new GameMap(320, 120);
+            var house = Houses.Plan(170, 20, 10, 8, 6, -1, 0);
+            map.AddBuilding(house);
+            var simulation = new Simulation(map, seed);
+            var squad = simulation.AddSquad(0, SquadType.AntiTank, new(30, 90), 0);
+            var enemy = simulation.AddSquad(1, enemies, enemies == SquadType.Carrier ? new(170, 50) : Middle(house), MathF.PI);
+            simulation.Submit(1, new ConductCommand([enemy.Id], FireRule: FireRule.Hold));
+            simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(300, 90))));
+            // Counted only while the gunner still has a way to go.
+            var rockets = 0;
+            for (var tick = 0; tick < 30 * Simulation.TicksPerSecond; tick++)
+            {
+                simulation.Step();
+                var gunner = squad.Members.First(man => man.Gear is not null);
+                if (gunner.OrderedPlace is not null) rockets += simulation.Events.OfType<RocketEvent>().Count();
+            }
+            return rockets;
+        }
+    }
+
     [Fact]
     public void The_next_man_takes_over_the_launcher()
     {
