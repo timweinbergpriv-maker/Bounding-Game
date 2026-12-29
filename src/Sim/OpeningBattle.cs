@@ -3,50 +3,31 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>
-/// The engagement of the film before the title: machine gunners hold down a village at dusk while riflemen bound forward
-/// over the open field, until a shell brings down a house. Always the same, on a map made for the camera, which looks
-/// north into the low sun.
+/// What the simulation does in the film before the title: the land at dusk and the shells that bring down a house. The
+/// men are actors of the film and not in here. The map is made for the camera, which looks north into the low sun.
 /// </summary>
 public sealed class OpeningBattle : IBot
 {
-    /// <summary>Seconds of the match at which the machine guns open fire, the riflemen get up, the shells land and the last of them does.</summary>
-    public const float FireAt = 4.4f, BoundAt = 5.4f, ShellAt = 12, LastShellAt = 14.2f;
+    /// <summary>Seconds of the match at which the last shell lands. By then the house is down.</summary>
+    public const float LastShellAt = 2.2f;
 
     private const int Width = 190, Depth = 190;
     private const uint Seed = 11;
 
-    private readonly Queue<(float At, Command Command)> _orders;
+    private readonly Queue<(float At, Command Command)> _orders = new([
+        (0, new TrialShellCommand(ShelledHouse)),
+        (0.7f, new TrialShellCommand(ShelledHouse + new Vector2(-2, 2))),
+        (0.8f, new TrialShellCommand(ShelledHouse + new Vector2(3, -1))),
+        (LastShellAt, new TrialShellCommand(LastShell)),
+    ]);
 
-    public OpeningBattle()
-    {
-        Simulation = new Simulation(CreateMap(), Seed) { AllowsTrials = true };
-        const float north = -MathF.PI / 2;
-        Gunners = Simulation.AddSquad(0, SquadType.MachineGun, new Vector2(74, 121.5f), north).Id;
-        Riflemen = Simulation.AddSquad(0, SquadType.Rifle, new Vector2(88, 112), north).Id;
-        Simulation.AddSquad(1, SquadType.Rifle, new Vector2(88, 69), -north);
-        _orders = new([
-            (0, new ConductCommand([Gunners, Riflemen], Freedom: Freedom.Tight, FireRule: FireRule.Hold)),
-            (FireAt, new ConductCommand([Gunners, Riflemen], Freedom: Freedom.Tight, FireRule: FireRule.Free)),
-            (FireAt, new ActCommand([Gunners], Deed.Suppress, new Vector2(88, 69))),
-            (BoundAt, new MoveCommand([Riflemen], new Order(new Vector2(86, 84), north, Formation.Line, Approach.Fast, Freedom.Tight))),
-            (ShellAt, new TrialShellCommand(ShelledHouse)),
-            (ShellAt + 0.7f, new TrialShellCommand(ShelledHouse + new Vector2(-2, 2))),
-            (ShellAt + 0.8f, new TrialShellCommand(ShelledHouse + new Vector2(3, -1))),
-            (LastShellAt, new TrialShellCommand(LastShell)),
-        ]);
-    }
-
-    public Simulation Simulation { get; }
-
-    /// <summary>The squad behind the wall and the one that crosses the field.</summary>
-    public int Gunners { get; }
-    public int Riflemen { get; }
+    public Simulation Simulation { get; } = new(CreateMap(), Seed) { AllowsTrials = true };
 
     /// <summary>The middle of the house that falls in.</summary>
-    public static Vector2 ShelledHouse { get; } = new(111, 66);
+    public static Vector2 ShelledHouse => new(111, 66);
 
-    /// <summary>Between the house and the camera. Its earth ends the film.</summary>
-    private static Vector2 LastShell { get; } = new(97, 83);
+    /// <summary>Between the house and the camera. Its earth ends the picture.</summary>
+    private static Vector2 LastShell => new(97, 83);
 
     int IBot.Player => 0;
 

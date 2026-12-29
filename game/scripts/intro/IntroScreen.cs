@@ -7,8 +7,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// The short film before the title: a call over the radio in the dark, the engagement it asks for, and the name of
-/// the game. Any key leads on to the title screen. The dark beginning also hides that the scene is still being built.
+/// The short film before the title screen, with its own sound. Any key leads on. It begins in the dark, which also hides that
+/// the scene is still being built.
 /// </summary>
 public partial class IntroScreen : Node
 {
@@ -18,18 +18,19 @@ public partial class IntroScreen : Node
     private const float FadeOut = 0.3f;
     private const float HintAfter = 1.5f;
 
-    /// <summary>The last word has died away before the name appears.</summary>
-    private const float Silence = 0.75f;
+    private const string Sound = "res://audio/intro.ogg";
+
+    /// <summary>So quiet that nobody hears it.</summary>
+    private const float Silent = -60;
 
     private readonly ColorRect _cover = new() { Color = Dark, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _hint = MenuStyle.Text("Beliebige Taste: überspringen", 16, new Color(Colors.White, 0.5f));
-    private readonly IntroRadio _radio = new();
+    private readonly AudioStreamPlayer _sound = new() { Bus = "Battle" };
     private readonly Queue<Action> _build = [];
     private Task<OpeningBattle>? _battle;
     private IntroFilm? _film;
     private IntroTitle? _title;
     private float _time;
-    private float _sinceCut;
     private bool _isLeaving;
 
     public override void _Ready()
@@ -48,13 +49,13 @@ public partial class IntroScreen : Node
         layer.AddChild(_cover);
         _cover.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(new IntroBars());
-        layer.AddChild(_radio);
+        AddChild(_sound);
+        _sound.Stream = GD.Load<AudioStream>(Sound);
         layer.AddChild(_hint);
         _hint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight, margin: 30);
         _hint.GrowHorizontal = Control.GrowDirection.Begin;
         _hint.Modulate = Colors.Transparent;
         _battle = Task.Run(() => new OpeningBattle());
-        _radio.Say(from: 0, to: 1, "Erbitten Feuerschutz", Mood.Calm);
     }
 
     public override void _ExitTree()
@@ -77,13 +78,10 @@ public partial class IntroScreen : Node
         else if (_build.TryDequeue(out var part)) part();
         else if (!_film.IsRunning)
         {
-            if (!_radio.IsBusy) _film.Start(_radio);
+            _film.Start();
+            _sound.Play();
         }
-        else if (!_film.IsOver)
-        {
-            _cover.Color = new Color(Dark, 1 - Mathf.SmoothStep(0, FadeIn, _film.Time));
-        }
-        else ShowTitle(seconds);
+        else Play(_film, seconds);
     }
 
     public override void _Input(InputEvent input)
@@ -99,24 +97,33 @@ public partial class IntroScreen : Node
     {
         _film = new IntroFilm(battle);
         AddChild(_film);
-        // One after the other, so that the voice in the dark goes on and a key is heard in between.
-        foreach (var part in _film.Parts()) _build.Enqueue(() => _film.AddChild(part));
+        // One after the other, so that a key is heard in between.
+        foreach (var part in _film.Parts()) _build.Enqueue(part);
     }
 
-    private void ShowTitle(float seconds)
+    private void Play(IntroFilm film, float seconds)
     {
-        _sinceCut += seconds;
-        _cover.Color = Dark;
-        _hint.Hide();
-        // Only its sounds are still wanted.
-        _film!.Hide();
+        // The picture follows the sound, which goes on when the computer cannot keep up.
+        if (_sound.Playing)
+        {
+            var heard = (float)(_sound.GetPlaybackPosition() + AudioServer.GetTimeSinceLastMix());
+            seconds *= Mathf.Clamp(1 + (heard - film.Time - seconds) * 0.8f, 0.85f, 1.3f);
+        }
         if (_title is null)
         {
-            if (_sinceCut < Silence) return;
-            _title = new IntroTitle();
+            film.Play(seconds);
+            _cover.Color = new Color(Dark, 1 - Mathf.SmoothStep(0, FadeIn, film.Time));
+            if (film.Time < IntroFilm.TitleAt) return;
+            _hint.Hide();
+            _title = new IntroTitle(film);
             _cover.AddSibling(_title);
             _title.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+            return;
         }
+        // Below the dashes the men march on until it is dark.
+        _cover.Color = new Color(Dark, _title.Darkness);
+        if (_title.Darkness < 1) film.Play(seconds);
+        else film.Hide();
         if (_title.IsOver) GoOn();
     }
 
@@ -126,11 +133,10 @@ public partial class IntroScreen : Node
         if (_isLeaving) return;
         _isLeaving = true;
         _hint.Hide();
-        _radio.Stop();
         var fade = CreateTween().SetParallel();
         fade.TweenProperty(_cover, "color", Dark, FadeOut);
         if (_title is not null) fade.TweenProperty(_title, "modulate:a", 0, FadeOut);
-        if (_film is not null) fade.TweenMethod(Callable.From<float>(_film.Hush), 0f, 1f, FadeOut);
+        fade.TweenProperty(_sound, "volume_db", Silent, FadeOut).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
         fade.Chain().TweenCallback(Callable.From(GoOn));
     }
 

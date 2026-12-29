@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using Bounding.Sim;
+using Godot;
+using SimVector = System.Numerics.Vector2;
+
+namespace Bounding.Game;
+
+/// <summary>
+/// An actor of the intro. He goes from mark to mark by the clock of his picture, fires when he is told to and is shown
+/// like any soldier of the game.
+/// </summary>
+public partial class IntroMan : Node3D
+{
+    private const float Upright = 1.67f, OnKnee = 1.07f, Flat = 0.4f;
+
+    /// <summary>He has been at it for so long when the picture begins.</summary>
+    private const float RunUp = 2;
+    private const float RunUpStep = 1 / 30f;
+
+    /// <summary>Whoever is faster than this runs.</summary>
+    private const float FastestWalk = 2.6f;
+
+    /// <summary>
+    /// Where he is at a second of the picture and how he stays there until he leaves for the next mark. Turn is in degrees
+    /// clockwise from north. While he moves he looks where he goes. Height is for a man who is neither upright nor on his knee.
+    /// </summary>
+    public sealed record Mark(float At, float X, float Z, float Turn = 0, Stance Stance = Stance.Standing, float? Height = null);
+
+    private readonly GameMap _map;
+    private readonly Mark[] _marks;
+    private readonly SoldierView _view;
+    private readonly WeaponType _weapon;
+    private float _time = -RunUp;
+
+    public IntroMan(GameMap map, int number, Material uniform, Mark[] marks, WeaponType weapon = WeaponType.Rifle)
+    {
+        (_map, _marks, _weapon, Number) = (map, marks, weapon, number);
+        _view = new SoldierView(number, SquadType.Rifle, weapon, GearType.None, uniform, uniform, uniform)
+        {
+            ShowsSigns = false,
+            IsClose = true,
+            Ground = at => _map.ToWorld(new SimVector(at.X, at.Z)).Y,
+        };
+        AddChild(_view);
+        Visible = false;
+    }
+
+    public int Number { get; }
+
+    /// <summary>The seconds at which he fires, and at what.</summary>
+    public float[] Shots { get; init; } = [];
+    public Vector3 Target { get; init; }
+
+    /// <summary>What he does with his hands and his head, by the second of the picture.</summary>
+    public Func<float, BodyPose, BodyPose>? Acting { get; init; }
+
+    public Vector3 Place => _view.Position;
+
+    /// <summary>He gets into his stride before anybody sees him.</summary>
+    public void Rehearse()
+    {
+        if (Acting is { } acting) _view.Acting = pose => acting(_time, pose);
+        while (_time < 0) Play(RunUpStep, null);
+        _time = 0;
+    }
+
+    public void Play(float seconds, FireEffects? effects)
+    {
+        var before = _time;
+        _time += seconds;
+        foreach (var shot in Shots)
+        {
+            if (shot <= before || shot > _time) continue;
+            // Nobody holds quite still.
+            var target = Target + new Vector3(Mathf.Sin(shot * 91), Mathf.Sin(shot * 57), Mathf.Sin(shot * 73)) * 0.7f;
+            _view.Fired(target);
+            effects?.ShowShot(_view.Muzzle, target);
+        }
+        var (place, facing, state) = Now();
+        _view.Show(_map.ToWorld(place), facing, state, 0, seconds, 0);
+    }
+
+    private (SimVector Place, float Facing, SoldierState State) Now()
+    {
+        var number = Math.Max(0, Array.FindLastIndex(_marks, mark => mark.At <= _time));
+        var mark = _marks[number];
+        var place = new SimVector(mark.X, mark.Z);
+        var facing = Mathf.DegToRad(mark.Turn - 90);
+        var activity = Activity.Idle;
+        if (number + 1 < _marks.Length && (_marks[number + 1].X, _marks[number + 1].Z) != (mark.X, mark.Z))
+        {
+            var next = _marks[number + 1];
+            var way = new SimVector(next.X, next.Z) - place;
+            activity = way.Length() / (next.At - mark.At) > FastestWalk ? Activity.Running : Activity.Walking;
+            facing = MathF.Atan2(way.Y, way.X);
+            place += way * (_time - mark.At) / (next.At - mark.At);
+        }
+        var stance = activity == Activity.Idle ? mark.Stance : Stance.Standing;
+        var height = stance switch { Stance.Standing => Upright, Stance.Kneeling => mark.Height ?? OnKnee, _ => Flat };
+        return (place, facing, new SoldierState(Number, 0, 0, _weapon, place, facing, stance, height, activity, Wound.None, null));
+    }
+}

@@ -7,122 +7,307 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>The engagement of the intro, played by the simulation and filmed from fixed positions among the men.</summary>
+/// <summary>
+/// The pictures of the intro, staged by hand: a squad marches in a staggered column, comes under fire and bounds forward,
+/// one covering while the other runs, always by turns. In the end it marches on, and seen from above the long shadows of the
+/// men are the dashes below the name of the game. The sound is one recording, mixed for these times by tools/audio/build_intro.py.
+/// </summary>
 public partial class IntroFilm : Node3D
 {
-    /// <summary>Seconds of the match that have passed before the first picture, so that all have taken up their places.</summary>
-    private const float RunUp = 1.6f;
+    /// <summary>The seconds at which the pictures begin. The sound is made for them.</summary>
+    private const float March = 0, Contact = 6, Glance = 9, Cover = 12, Bound = 14, Halt = 17, Swap = 19, Squad = 22, SquadBack = 23.5f, Strike = 25, Onward = 28;
 
-    /// <summary>So long the film is, until the last shell cuts it off.</summary>
-    private const float Length = OpeningBattle.LastShellAt - RunUp + 0.3f;
+    /// <summary>From here on the title draws over the last picture, until nothing is left of it.</summary>
+    public const float TitleAt = Onward + 5;
 
-    /// <summary>One position of the camera until the next cut. All values run from the first to the second.</summary>
-    private sealed record Shot(float From, float Fov, Func<float, (Vector3 Eye, Vector3 Target)> Place);
+    /// <summary>The name of the game appears.</summary>
+    public const float NameAt = TitleAt + 2.6f;
 
-    private readonly OpeningBattle _battle;
+    private const float ShellsAt = Strike + 0.4f;
+
+    private const float WalkSpeed = 1.4f;
+    private const int ColumnMen = 8;
+    private const float ColumnGap = 3.4f;
+
+    /// <summary>In the last picture the sun stands straight ahead of the column, and so high that a shadow is as long as a dash.</summary>
+    private static readonly Vector3 LastSun = new(0, -0.56f, 1);
+    private const float LastSunGain = 1.7f;
+    private const float ManHeight = 1.75f;
+
+    /// <summary>One position of the camera until the next cut, by the seconds since the last one.</summary>
+    private sealed record Shot(float From, float Fov, Func<float, Transform3D> Camera, IntroMan[] Men)
+    {
+        /// <summary>Rounds of the enemy: when, from where and to where.</summary>
+        public (float At, Vector3 From, Vector3 To)[] Incoming { get; init; } = [];
+    }
+
     private readonly LocalSession _session;
-    private readonly Shot[] _shots;
     private readonly Camera3D _camera = new() { Far = 600, Near = 0.08f };
-    private IntroRadio? _radio;
-    private Vector3 _runners;
+    private readonly Material _uniform = WorldMaterials.Uniform(new Color("54553f"));
+    private readonly List<Shot> _shots = [];
+    private FireEffects _fire = null!;
+    private GrenadeEffects _blasts = null!;
+    private Node3D _light = null!;
+    private Shot? _now;
     private float _jolt;
-    private int _said;
 
     public IntroFilm(OpeningBattle battle)
     {
-        _battle = battle;
         _session = new LocalSession(battle.Simulation, player: 0, battle);
-        while (_session.Current.Tick < RunUp * Simulation.TicksPerSecond) _session.Advance(Simulation.TickSeconds);
         _session.Ticked += Feel;
-        _runners = MiddleOf(battle.Riflemen);
-        _shots =
-        [
-            // Behind the machine gunners, against the last light.
-            new(0, 36, way => (On(80 - way * 1.4f, 126.2f - way * 0.7f, 1.35f), On(69.5f, 94, 2.6f))),
-            // Along the wall while the machine guns fire.
-            new(OpeningBattle.FireAt - RunUp + 0.7f, 30, way => (On(65.5f + way * 0.8f, 122.6f, 1.2f), On(76, 120.4f, 0.95f))),
-            // With the riflemen over the field.
-            new(OpeningBattle.BoundAt - RunUp + 1.7f, 38, way => (Beside(new Vector3(4.2f - way * 1.4f, 1.15f, 5.4f)), Beside(new Vector3(-1.5f, 1.1f, -3)))),
-            // Over their shoulders, as the shells come down on the village.
-            new(OpeningBattle.ShellAt - RunUp - 1, 25, way => (Beside(new Vector3(-7 + way * 0.8f, 1.35f, 9 - way * 0.8f)), On(105.5f, 68, 3.4f))),
-        ];
     }
 
-    public bool IsRunning => _radio is not null;
+    public bool IsRunning { get; private set; }
     public float Time { get; private set; }
-    public bool IsOver => Time >= Length;
 
-    /// <summary>What the scene is made of, the largest piece first.</summary>
-    public IEnumerable<Node> Parts()
+    /// <summary>The shadows of the men in the last picture on the screen, from the rear of the column to its head.</summary>
+    public IEnumerable<(Vector2 From, Vector2 To)> Shadows()
     {
-        var earthworks = new Earthworks(_session);
-        var army = new ArmyView(_session, earthworks) { ShowsSigns = false };
+        var length = ManHeight / -LastSun.Y * LastSun.Z;
+        return _shots[^1].Men.Reverse().Select(man => (_camera.UnprojectPosition(man.Place + Vector3.Back * length), _camera.UnprojectPosition(man.Place)));
+    }
+
+    /// <summary>What the scene is made of, the largest piece first. Each is built in its own frame.</summary>
+    public IEnumerable<Action> Parts()
+    {
         var field = new BattlefieldView(_session.Map, hasFlags: false);
-        var blasts = new GrenadeEffects(_session);
-        Node[] parts = [field, _camera, new Wreckage(_session, field, blasts), earthworks, army, new FireEffects(_session, army), blasts, new BattleSound(_session, army), new Ambience(_session)];
-        return parts;
+        yield return () => AddChild(field);
+        yield return () =>
+        {
+            AddChild(_camera);
+            var earthworks = new Earthworks(_session);
+            AddChild(earthworks);
+            AddChild(_blasts = new GrenadeEffects(_session));
+            AddChild(new Wreckage(_session, field, _blasts));
+            AddChild(_fire = new FireEffects(_session, new ArmyView(_session, earthworks)));
+            _light = field.FindChildren("*", nameof(DirectionalLight3D), owned: false).Cast<Node3D>().First();
+        };
+        foreach (var stage in new Func<Shot>[] { Marching, UnderFire, Glancing, Covering, Bounding, Halting, Swapping, () => SquadBounds(isBack: false), () => SquadBounds(isBack: true), Striking, MarchingOn })
+            yield return () =>
+            {
+                var shot = stage();
+                _shots.Add(shot);
+                foreach (var man in shot.Men)
+                {
+                    AddChild(man);
+                    man.Rehearse();
+                }
+            };
     }
 
-    public void Start(IntroRadio radio)
+    public void Start()
     {
-        _radio = radio;
-        Aim();
+        IsRunning = true;
+        Show(0);
     }
 
-    /// <summary>Lets the sounds of the battle die away, from 0 to 1. The settings are applied again afterwards.</summary>
-    public void Hush(float share)
+    /// <summary>Goes on by so many seconds.</summary>
+    public void Play(float seconds)
     {
-        foreach (var player in FindChildren("*", "AudioStreamPlayer3D", owned: false).Cast<AudioStreamPlayer3D>())
-            if (player.Playing) player.VolumeDb -= share * 6;
+        Time += seconds;
+        if (Time >= ShellsAt) _session.Advance(Mathf.Min(seconds, Time - ShellsAt));
+        _jolt *= Mathf.Exp(-5 * seconds);
+        Show(seconds);
     }
 
-    public override void _Process(double delta)
+    private void Show(float seconds)
     {
-        if (_radio is null) return;
-        Time += (float)delta;
-        if (IsOver) return;
-        _session.Advance(delta);
-        _runners = _runners.Lerp(MiddleOf(_battle.Riflemen), 1 - Mathf.Exp(-6 * (float)delta));
-        if (_said == 0 && Time > 0.9f) Say(1, "Feuerschutz steht", Mood.Calm);
-        if (_said == 1 && Time > OpeningBattle.BoundAt - RunUp + 0.5f) Say(0, "Rücken vor", Mood.Tense);
-        _jolt *= Mathf.Exp(-5 * (float)delta);
-        Aim();
+        var shot = _shots.FindLast(shot => shot.From <= Time)!;
+        if (shot != _now)
+        {
+            foreach (var man in _now?.Men ?? []) man.Hide();
+            foreach (var man in shot.Men) man.Show();
+            _now = shot;
+            _camera.Fov = shot.Fov;
+            if (shot == _shots[^1])
+            {
+                _light.LookAtFromPosition(Vector3.Zero, LastSun);
+                ((DirectionalLight3D)_light).LightEnergy *= LastSunGain;
+            }
+        }
+        var since = Time - shot.From;
+        foreach (var man in shot.Men) man.Play(seconds, _fire);
+        foreach (var (at, from, to) in shot.Incoming)
+        {
+            if (at > since - seconds && at <= since)
+            {
+                _fire.ShowRound(from, to);
+                _blasts.RaiseDust(to, 0.22f);
+            }
+        }
+        var view = shot.Camera(since);
+        // A camera that somebody holds is never quite still, and the ground shakes it when a shell strikes. In the end it floats.
+        var hold = shot == _shots[^1] ? 0 : 1;
+        var sway = new Vector3(Mathf.Sin(Time * 1.7f), Mathf.Sin(Time * 2.3f + 1), Mathf.Sin(Time * 1.3f + 2)) * 0.012f * hold;
+        var turn = new Vector3(Mathf.Sin(Time * 1.9f), Mathf.Sin(Time * 1.1f + 3), 0) * 0.004f * hold + new Vector3(Mathf.Sin(Time * 61), Mathf.Sin(Time * 73 + 1), Mathf.Sin(Time * 67 + 2)) * _jolt * 0.03f;
+        _camera.GlobalTransform = new Transform3D(view.Basis * Basis.FromEuler(turn), view.Origin + sway);
     }
 
-    /// <summary>The ground shakes the camera when a shell strikes, the more the nearer it is.</summary>
+    /// <summary>The nearer a shell strikes, the more the camera shakes.</summary>
     private void Feel(Snapshot snapshot)
     {
         foreach (var blast in snapshot.Events.OfType<BlastEvent>())
             _jolt = Mathf.Max(_jolt, 7 / Mathf.Max(10, _camera.GlobalPosition.DistanceTo(new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z))));
     }
 
-    private void Say(int squad, string sentence, Mood mood)
+    private Vector3 On(float x, float z, float height = 0) => _session.Map.ToWorld(new SimVector(x, z)) + Vector3.Up * height;
+
+    private static Transform3D Look(Vector3 eye, Vector3 target) => new(Basis.LookingAt(target - eye), eye);
+
+    private IntroMan Man(int number, params IntroMan.Mark[] marks) => new(_session.Map, number, _uniform, marks);
+
+    /// <summary>Several bursts of a few rounds each.</summary>
+    private static float[] Bursts(int rounds, params float[] starts) => [.. starts.SelectMany(start => Enumerable.Range(0, rounds).Select(i => start + i * 0.09f))];
+
+    private Vector3 Enemy => On(88, 71, 1.4f);
+
+    // The pictures, in their order.
+
+    /// <summary>Between the two rows of the column, whose last men go past the camera.</summary>
+    private Shot Marching() => new(March, 40, t => Look(On(99.5f, 141 - 0.45f * t, 0.5f), On(99.3f, 118 - 0.45f * t, 1.6f)), Column(122.4f));
+
+    /// <summary>The first round cracks over them, and two men run for the wall.</summary>
+    private Shot UnderFire()
     {
-        _said++;
-        _radio!.Say(squad, null, sentence, mood);
+        return new(Contact, 38, t => Look(On(83.6f - 0.1f * t, 122.7f, 0.85f), On(88.5f - 0.5f * t, 121, 0.95f)),
+        [
+            Man(3, new(-2, 93.4f, 125.8f), new(0.55f, 93, 122.2f), new(1.85f, 86.1f, 120.5f, 0, Stance.Kneeling)),
+            Man(4, new(-2, 95.4f, 127.6f), new(0.7f, 95, 124), new(2.2f, 87.9f, 120.55f, 0, Stance.Kneeling)),
+        ])
+        {
+            Incoming = [(0.4f, Enemy, On(90.5f, 125, 0.1f)), (0.95f, Enemy, On(89.3f, 119.1f, 0.7f)), (1.4f, Enemy, On(93, 124, 0.1f)), (1.9f, Enemy, On(87.2f, 119.1f, 0.9f)), (2.02f, Enemy, On(88.6f, 119.1f, 0.85f)), (2.6f, Enemy, On(85, 119.1f, 0.8f))],
+        };
     }
 
-    private void Aim()
+    /// <summary>Two men behind the wall: I cover, you go. The other nods.</summary>
+    private Shot Glancing() => new(Glance, 30, t => Look(On(87, 123.5f - 0.12f * t, 1), On(87, 120.5f, 0.86f)),
+        [
+            Actor(3, (t, pose) => Signing(pose, t), new IntroMan.Mark(-2, 86.1f, 120.5f, 82, Stance.Kneeling)),
+            Actor(4, (t, pose) => Nodding(pose, t), new IntroMan.Mark(-2, 87.9f, 120.55f, 278, Stance.Kneeling)),
+        ])
+        { Incoming = [(0.7f, Enemy, On(88.2f, 119.1f, 0.95f)), (2.2f, Enemy, On(85.4f, 119.1f, 0.9f))] };
+
+    /// <summary>The first comes up and fires over the wall.</summary>
+    private Shot Covering() => new(Cover, 34, t => Look(On(88, 121.5f - 0.08f * t, 1.45f), On(85.6f, 118.4f, 1.2f)),
+        [new IntroMan(_session.Map, 3, _uniform, [new(-2, 86.1f, 120.3f, 0, Stance.Kneeling, 0.95f), new(0.15f, 86.1f, 120.3f, 0, Stance.Kneeling, 1.4f)])
+        {
+            Acting = (t, pose) => BodyPose.Blend(Lowered(pose), pose, Mathf.SmoothStep(0.1f, 0.5f, t)),
+            Shots = Bursts(3, 0.6f, 1.2f, 1.7f),
+            Target = Enemy,
+        }]);
+
+    /// <summary>The other runs, and the camera runs ahead of him through the corn.</summary>
+    private Shot Bounding() => new(Bound, 38, t => Look(On(92.1f, 113.6f - 4.7f * t, 1), On(89.6f, 118.4f - 4.7f * t, 1.15f)),
+        [
+            Man(4, new(-2, 90.6f, 127.6f), new(3.5f, 89.4f, 101.75f)),
+            Firing(3, Bursts(3, 0.15f, 0.75f, 1.35f, 1.95f, 2.55f), new IntroMan.Mark(-2, 86.1f, 120.2f, 0, Stance.Kneeling, 1.4f)),
+        ])
+        { Incoming = [(0.5f, Enemy, On(88, 113, 0.1f)), (1.1f, Enemy, On(91.4f, 111.5f, 0.1f)), (1.7f, Enemy, On(88.6f, 107, 0.1f)), (2.4f, Enemy, On(90.6f, 104.6f, 0.1f))] };
+
+    /// <summary>He drops on his knee and fires.</summary>
+    private Shot Halting() => new(Halt, 36, t => Look(On(90, 103.7f - 0.1f * t, 1.3f), On(88.6f, 100.3f, 1.05f)),
+        [Firing(4, Bursts(3, 1.05f, 1.6f), new(-2, 89.5f, 113.6f), new(0.45f, 88.9f, 101.6f, 0, Stance.Kneeling))]);
+
+    /// <summary>Now the first runs past him, drops and takes over.</summary>
+    private Shot Swapping() => new(Swap, 40, t => Look(On(90.6f, 104.6f - 0.15f * t, 1.3f), On(86.9f, 99.6f - 0.2f * t, 1.05f)),
+        [
+            Firing(4, Bursts(3, 0.1f, 0.65f, 1.2f, 1.75f), new IntroMan.Mark(-2, 88.9f, 101.6f, 0, Stance.Kneeling)),
+            Firing(3, Bursts(3, 2.45f, 2.8f), new(-2, 84.6f, 117.6f), new(2, 84.4f, 98.2f, 0, Stance.Kneeling)),
+        ])
+        { Incoming = [(0.8f, Enemy, On(87.4f, 102, 0.1f)), (1.5f, Enemy, On(85, 99.4f, 0.1f))] };
+
+    /// <summary>The whole squad from the side: two cover, two run. Then from the other side, with the parts changed.</summary>
+    private Shot SquadBounds(bool isBack)
     {
-        var number = Array.FindLastIndex(_shots, shot => shot.From <= Time);
-        var shot = _shots[number];
-        var end = number + 1 < _shots.Length ? _shots[number + 1].From : Length;
-        var (eye, target) = shot.Place((Time - shot.From) / (end - shot.From));
-        // A camera that somebody holds is never quite still.
-        eye += new Vector3(Mathf.Sin(Time * 1.7f), Mathf.Sin(Time * 2.3f + 1), Mathf.Sin(Time * 1.3f + 2)) * 0.012f;
-        target += new Vector3(Mathf.Sin(Time * 1.1f + 3), Mathf.Sin(Time * 1.9f), 0) * 0.05f;
-        target += new Vector3(Mathf.Sin(Time * 61), Mathf.Sin(Time * 73 + 1), Mathf.Sin(Time * 67 + 2)) * _jolt * eye.DistanceTo(target) * 0.05f;
-        _camera.Fov = shot.Fov;
-        _camera.LookAtFromPosition(eye, target);
+        float front = 96.5f, rear = 103.5f;
+        if (isBack)
+            return new(SquadBack, 25, t => Look(On(58.5f, 97 - 0.8f * t, 1.5f), On(74, 97 - 0.8f * t, 1.15f)),
+            [
+                Firing(5, Bursts(2, 0.05f, 0.4f, 0.75f, 1.1f), new IntroMan.Mark(-2, 72.6f, front, 0, Stance.Kneeling)),
+                Firing(6, Bursts(2, 0.22f, 0.57f, 0.92f, 1.27f), new IntroMan.Mark(-2, 74.6f, front - 1.3f, 0, Stance.Kneeling)),
+                Man(7, new(-2, 75.6f, rear + 9.6f), new(2, 75.6f, rear - 9.6f)),
+                Man(8, new(-2, 73.4f, rear + 11.6f), new(2, 73.4f, rear - 7.6f)),
+            ]);
+        return new(Squad, 26, t => Look(On(91, 99.8f - 1.4f * t, 1.6f), On(74, 99.2f - 1.4f * t, 1.15f)),
+        [
+            Firing(7, Bursts(2, 0.1f, 0.5f, 0.9f, 1.3f), new IntroMan.Mark(-2, 74.4f, rear + 0.6f, 0, Stance.Kneeling)),
+            Firing(8, Bursts(2, 0.3f, 0.7f, 1.1f), new IntroMan.Mark(-2, 76, rear - 0.7f, 0, Stance.Kneeling)),
+            Man(5, new(-2, 72.6f, rear + 5.2f), new(1.4f, 72.6f, front - 4), new(3, 72.6f, front - 4)),
+            Man(6, new(-2, 74.6f, rear + 2.8f), new(1.4f, 74.6f, front - 6.4f), new(3, 74.6f, front - 6.4f)),
+        ]);
     }
 
-    private Vector3 On(float x, float z, float height) => _session.Map.ToWorld(new SimVector(x, z)) + Vector3.Up * height;
+    /// <summary>Shells come down on the village, over the heads of the men.</summary>
+    private Shot Striking() => new(Strike, 25, t => Look(On(80 + 0.27f * t, 97 - 0.27f * t, 1.35f), On(105.5f, 68, 3.4f)),
+        [
+            Man(3, new(-2, 87.6f, 91.4f, 20, Stance.Kneeling), new(1.35f, 87.6f, 91.4f, 20, Stance.Prone)),
+            Man(4, new(-2, 85.4f, 88.6f, 20, Stance.Kneeling), new(0.8f, 85.4f, 88.6f, 20, Stance.Prone)),
+            Man(5, new(-2, 90.6f, 87.4f, 10, Stance.Kneeling), new(1.1f, 90.6f, 87.4f, 10, Stance.Prone)),
+        ]);
 
-    private Vector3 Beside(Vector3 offset) => On(_runners.X + offset.X, _runners.Z + offset.Z, offset.Y);
-
-    private Vector3 MiddleOf(int squad)
+    /// <summary>
+    /// The column again. The camera rises from behind it until it looks straight down, always at the middle of the column,
+    /// and turns until north is to the right.
+    /// </summary>
+    private Shot MarchingOn()
     {
-        var men = _session.Current.Soldiers.Where(man => man.SquadId == squad && man.IsFit).Select(man => man.Position).ToArray();
-        return men.Length == 0 ? _runners : _session.Map.ToWorld(men.Aggregate(SimVector.Zero, (sum, place) => sum + place) / men.Length);
+        const float middle = (ColumnMen - 1) * ColumnGap / 2;
+        const float front = 122.5f;
+        return new(Onward, 24, t =>
+        {
+            var centre = On(99.5f, front + middle + 1.6f - WalkSpeed * t, 1);
+            var steepness = Mathf.Lerp(9, 90, Mathf.SmoothStep(0.2f, 4.2f, t));
+            var roll = Mathf.SmoothStep(1.6f, 4.8f, t) * 90;
+            var turn = new Basis(Vector3.Right, -Mathf.DegToRad(steepness)) * new Basis(Vector3.Back, Mathf.DegToRad(roll));
+            return new Transform3D(turn, centre + turn.Z * Mathf.Lerp(23, 38, Mathf.SmoothStep(0.5f, 4.6f, t)));
+        }, Column(front));
+    }
+
+    /// <summary>Eight men on both sides of the road, always by turns. The last one goes on the left.</summary>
+    private IntroMan[] Column(float front) =>
+    [
+        .. Enumerable.Range(0, ColumnMen).Select(i =>
+        {
+            var (x, z) = (i % 2 == 1 ? 98.1f : 100.9f, front + i * ColumnGap);
+            const float until = 12;
+            // On his own side he looks out for whatever may come from there.
+            return Actor(20 + i, (t, pose) => pose with { Head = BodyPose.Turned(0, (i % 2 == 1 ? 1 : -1) * 32 * Mathf.SmoothStep(0.1f, 0.6f, Mathf.Sin(t * 0.8f + i * 1.9f))) * pose.Head },
+                new(-2.5f, x, z + 2.5f * WalkSpeed), new(until, x, z - until * WalkSpeed));
+        }),
+    ];
+
+    private IntroMan Actor(int number, Func<float, BodyPose, BodyPose> acting, params IntroMan.Mark[] marks) => new(_session.Map, number, _uniform, marks) { Acting = acting };
+
+    private IntroMan Firing(int number, float[] shots, params IntroMan.Mark[] marks) => new(_session.Map, number, _uniform, marks) { Shots = shots, Target = Enemy };
+
+    /// <summary>On his knee with the weapon in front of his chest.</summary>
+    private static BodyPose Lowered(in BodyPose pose) => pose with
+    {
+        Chest = BodyPose.Turned(16, -8),
+        Head = BodyPose.Turned(4),
+        WeaponAt = new(-0.1f, -0.2f, 0.24f),
+        Weapon = BodyPose.Turned(42, 42),
+        LeftElbow = BodyPose.Ready.LeftElbow,
+        RightElbow = BodyPose.Ready.RightElbow,
+    };
+
+    /// <summary>He points at himself and then over the wall, which is to his left.</summary>
+    private static BodyPose Signing(in BodyPose pose, float t)
+    {
+        var self = new HandHold(new(0.16f, 0.03f, 0.27f), new(-0.8f, 0.1f, -0.6f), Vector3.Up);
+        var ahead = new HandHold(new(0.56f, 0.2f, 0.22f), new(1, 0.12f, 0.15f), Vector3.Up);
+        var way = Mathf.SmoothStep(1.05f, 1.45f, t);
+        var hand = new HandHold(self.Wrist.Lerp(ahead.Wrist, way), self.Fingers.Slerp(ahead.Fingers.Normalized(), way), Vector3.Up,
+            Mathf.SmoothStep(0.25f, 0.65f, t) - Mathf.SmoothStep(2.1f, 2.6f, t));
+        var low = Lowered(pose);
+        return hand.Share <= 0 ? low : low with { LeftHandFree = hand };
+    }
+
+    /// <summary>He watches the sign and nods twice.</summary>
+    private static BodyPose Nodding(in BodyPose pose, float t)
+    {
+        var nod = t is > 1.65f and < 2.45f ? Mathf.Sin((t - 1.65f) / 0.8f * Mathf.Tau - Mathf.Pi / 2) * 0.5f + 0.5f : 0;
+        var low = Lowered(pose);
+        return low with { Head = BodyPose.Turned(4 + 15 * nod) };
     }
 }
