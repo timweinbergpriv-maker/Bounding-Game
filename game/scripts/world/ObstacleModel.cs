@@ -14,6 +14,7 @@ public static class ObstacleModel
     private static readonly Color Steel = new("6f6a63");
     private static readonly Color Rust = new("6b4f3c");
     private static readonly Color Bark = new("6e5a43");
+    private static readonly Color Soil = new("877759");
     private static readonly Color Cord = new("4d4f3a");
     private static readonly Color Cloth = new("6f6b45");
     private static readonly Color Olive = new("5a5d41");
@@ -92,6 +93,47 @@ public static class ObstacleModel
             sketch.Rod(new Vector3(x, height, -0.95f - random.NextSingle() * 0.15f), new Vector3(x + 0.02f, height, 0.95f + random.NextSingle() * 0.15f), 0.075f + random.NextSingle() * 0.012f, 8);
         }
         return sketch.Build(WorldMaterials.Surface(0.05f, 0.7f));
+    }
+
+    /// <summary>One metre of the roof over a dugout, along X: logs across the trench at the height of the ground, with a heap of earth on them.</summary>
+    public static ArrayMesh DugoutRoof()
+    {
+        const float height = 0.12f;
+        var random = new System.Random(11);
+        var sketch = new MeshSketch { Paint = Bark };
+        for (var i = 0; i < 5; i++)
+        {
+            sketch.Paint = Bark.Lightened(random.NextSingle() * 0.12f);
+            var x = -0.4f + i * 0.2f;
+            sketch.Rod(new Vector3(x, height, -1.3f - random.NextSingle() * 0.2f), new Vector3(x + 0.02f, height, 1.3f + random.NextSingle() * 0.2f), 0.09f + random.NextSingle() * 0.012f, 8);
+        }
+        // The earth on them is one heap, highest over the middle of the trench. Along the trench its edges are even, so that one metre joins the next.
+        const int across = 10, along = 4;
+        const float half = 1.2f;
+        var heights = new float[along + 1, across + 1];
+        for (var i = 0; i <= along; i++)
+            for (var j = 0; j <= across; j++)
+            {
+                var z = Mathf.Lerp(-1f, 1f, (float)j / across);
+                var bump = i is 0 or along || j is 0 or across ? 0 : (random.NextSingle() - 0.5f) * 0.09f;
+                heights[i, j] = height + 0.05f + 0.4f * Mathf.Pow(Mathf.Cos(z * Mathf.Pi / 2), 0.7f) + bump;
+            }
+        Vector3 At(int i, int j) => new(Mathf.Lerp(-0.5f, 0.5f, (float)i / along), heights[i, j], Mathf.Lerp(-half, half, (float)j / across));
+        for (var i = 0; i < along; i++)
+            for (var j = 0; j < across; j++)
+            {
+                sketch.Paint = Soil.Darkened(random.NextSingle() * 0.05f);
+                sketch.Quad(At(i, j), At(i + 1, j), At(i + 1, j + 1), At(i, j + 1));
+            }
+        // The ends of the heap, which show where the roof stops.
+        sketch.Paint = Soil.Darkened(0.2f);
+        for (var j = 0; j < across; j++)
+        {
+            Vector3 Foot(int i, int k) => At(i, k) with { Y = height };
+            sketch.Quad(At(0, j + 1), At(0, j), Foot(0, j), Foot(0, j + 1));
+            sketch.Quad(At(along, j), At(along, j + 1), Foot(along, j + 1), Foot(along, j));
+        }
+        return sketch.Build(WorldMaterials.Surface(0.02f, 0.95f));
     }
 
     /// <summary>A net seven metres square on five poles, a little slack between them, with strips of cloth in it.</summary>

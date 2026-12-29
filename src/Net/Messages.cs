@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 32;
+    public const int Version = 33;
 
     public const int DefaultPort = 24680;
 }
@@ -53,14 +53,21 @@ public enum Refusal : byte
 /// Which match is played. The map is the village or the code of a generated one, from which every
 /// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up, Conditions are the time of day and the weather.
 /// </summary>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default)
+/// <param name="Together">Both people lead side 0 together against the computer, instead of one side each against each other.</param>
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false)
 {
     public const string Village = "village";
 
     public static bool Knows(string map) => map == Village || MapSettings.FromCode(map) is not null;
 
-    /// <summary>The players of the map, numbered from 0.</summary>
+    /// <summary>The sides of the map, numbered from 0.</summary>
     public int Players => 2;
+
+    /// <summary>How many people play, the host included.</summary>
+    public int People => 2;
+
+    /// <summary>The sides that people lead. The others are left to the computer or to nobody.</summary>
+    public int[] Led => Together ? [0] : [.. Enumerable.Range(0, Players)];
 
     public Simulation CreateSimulation()
     {

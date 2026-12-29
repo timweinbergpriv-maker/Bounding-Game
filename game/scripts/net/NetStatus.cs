@@ -11,6 +11,9 @@ public partial class NetStatus : CanvasLayer
 {
     private const float Width = 900;
 
+    /// <summary>How far left of the middle the line about the connection ends, so that it stays clear of the clock and the strength beside it.</summary>
+    private const float BesideClock = 170;
+
     private readonly TextureRect _shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.82f, 0.62f, 0], new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), radial: true);
     private readonly VBoxContainer _box = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _notice = MenuStyle.BattleText("", 34, MenuStyle.Light, bold: true);
@@ -19,8 +22,12 @@ public partial class NetStatus : CanvasLayer
     private readonly HBoxContainer _offers = new() { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
     private ChoiceEntry _copy = null!;
     private ChoiceEntry _paste = null!;
+    private ChoiceEntry _alone = null!;
+    private ChoiceEntry _invite = null!;
     private Offer? _toCopy;
     private Action? _toPaste;
+    private Action? _toGoOn;
+    private Action? _toInvite;
     private string? _copied;
 
     /// <summary>A text for the player to pass on, with the name of the button that copies it and what the button says afterwards.</summary>
@@ -55,19 +62,29 @@ public partial class NetStatus : CanvasLayer
         _paste = new ChoiceEntry("", 20, () => _toPaste?.Invoke(), isLight: true, isAction: true) { Visible = false }
             .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
         _offers.AddChild(_paste);
+        _alone = new ChoiceEntry("", 20, () => _toGoOn?.Invoke(), isLight: true, isAction: true) { Visible = false }
+            .Explain("Die Partie läuft ohne deinen Mitspieler. Er kann später mit deiner Einladung dazukommen.");
+        _offers.AddChild(_alone);
 
-        AddChild(_line);
-        // Below the clock: the corners belong to the battle display.
-        _line.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-        _line.GrowHorizontal = Control.GrowDirection.Both;
-        _line.HorizontalAlignment = HorizontalAlignment.Center;
-        _line.OffsetTop = 48;
+        // Left of the clock, in its line: the corners belong to the battle display, and below the clock it tells its news.
+        var beside = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore };
+        beside.AddThemeConstantOverride("separation", 26);
+        _invite = new ChoiceEntry("Mitspieler einladen", 15, () => _toInvite?.Invoke(), isLight: true, isAction: true) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
+            .Explain("Hält die Partie an und zeigt die Einladung für deinen Mitspieler.");
+        beside.AddChild(_invite);
+        _line.VerticalAlignment = VerticalAlignment.Center;
+        beside.AddChild(_line);
+        AddChild(beside);
+        beside.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        beside.GrowHorizontal = Control.GrowDirection.Begin;
+        (beside.OffsetRight, beside.OffsetTop, beside.OffsetBottom) = (-BesideClock, 18, 44);
     }
 
     /// <summary>The large line in the middle, with what to do about it below. An empty text takes both away.</summary>
     /// <param name="copy">A text the player passes on, offered for the clipboard.</param>
     /// <param name="paste">A button that takes what the other player sent back.</param>
-    public void Say(string text, string details = "", Offer? copy = null, (string Label, Action Pressed)? paste = null)
+    /// <param name="alone">A button that lets the match go on without the other player.</param>
+    public void Say(string text, string details = "", Offer? copy = null, (string Label, Action Pressed)? paste = null, (string Label, Action Pressed)? alone = null)
     {
         _notice.Text = text;
         _details.Text = details;
@@ -79,10 +96,24 @@ public partial class NetStatus : CanvasLayer
         _toPaste = paste?.Pressed;
         _paste.Visible = paste is not null;
         if (paste is not null) _paste.Text = paste.Value.Label;
+        _toGoOn = alone?.Pressed;
+        _alone.Visible = alone is not null;
+        if (alone is not null) _alone.Text = alone.Value.Label;
     }
 
-    public void Report(string role, int roundTripMs, Traffic received, Traffic sent) => _line.Text =
-        Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s");
+    /// <summary>A small entry below the clock for someone who plays on alone and would like the other player back. Null takes it away.</summary>
+    public void OfferInvite(Action? invite)
+    {
+        _toInvite = invite;
+        _invite.Visible = invite is not null;
+    }
+
+    /// <summary>Whether the line about the connection also says how much data goes each way. Only developers have a use for that.</summary>
+    public bool ShowsTraffic { get; set; }
+
+    public void Report(string role, int roundTripMs, Traffic received, Traffic sent) => _line.Text = ShowsTraffic
+        ? Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s")
+        : Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms");
 
     /// <param name="byInvite">True if he came with an invitation instead of a bare address.</param>
     public static string Explain(ClientProblem problem, bool byInvite = false) => problem switch
@@ -108,6 +139,9 @@ public partial class NetStatus : CanvasLayer
         _ when byInvite => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt mit seiner Einladung neu bei.",
         _ => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt neu bei.",
     };
+
+    /// <summary>What the button is called that lets a match against the computer go on without the other player.</summary>
+    public static string GoOnAlone(bool hasBegun) => hasBegun ? "Allein weiterspielen" : "Allein beginnen";
 
     /// <summary>What a host is told in large letters while a place in his match is empty.</summary>
     public static string Waiting(Absence missing) => missing switch

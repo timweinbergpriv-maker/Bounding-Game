@@ -68,6 +68,17 @@ drei Mann: Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schie
 die Grube bleibt. Ein Drohnennetz fängt etwa vier von fünf Angriffsdrohnen ab und erschwert Aufklärungsdrohnen die Sicht. Jeder zweite
 Einschlag zerreißt es.
 
+Ein Unterstand ist ein Stück Graben unter einem Dach aus Baumstämmen und Erde. Pioniere bauen ihn neu oder legen das Dach über einen
+Graben, den es schon gibt. Wer darunter sitzt, wird von Drohnen nicht gesehen und von Splittern und Kugeln von außen nicht getroffen,
+sieht und schießt aber selbst nur ein paar Meter weit. Nur eine schwere Granate genau auf das Dach bricht es auf, dann bleibt der
+Graben. Eine Handgranate, die im offenen Graben davor liegt, wirkt hinein. Schlägt in der Nähe eine Granate, eine Mörsergranate oder
+eine Drohne ein, läuft ein Trupp, der seinen Platz hält, von selbst unter ein freies Dach in bis zu 30 Metern. Ein Mann bleibt als Posten
+im Graben daneben. Ist es 20 Sekunden ruhig oder kommt der Gegner auf 60 Meter heran, geht der Trupp zurück an seine Plätze. Trupps auf
+dem Marsch, im Gefecht oder bei der Arbeit gehen nicht in Deckung. Unter jedes Stück Dach passt ein Mann.
+
+Wer in einen Graben oder zwischen Deckungslöcher geschickt wird, verteilt sich darin, mit zwei Schritten Abstand, wo der Platz reicht.
+Gräben, die sich berühren, bilden ein Grabensystem: Die Leute verteilen sich auch in die Abzweige.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -111,7 +122,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
-| G und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung bauen oder Drohnennetze spannen |
+| G, U und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung oder einen Unterstand bauen oder Drohnennetze spannen |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
@@ -341,6 +352,11 @@ vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten
 gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
+Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
+Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
+unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
+
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
 Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
@@ -388,8 +404,24 @@ Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`
 
 ## Mehrspieler
 
-Zwei spielen gegeneinander. Einer eröffnet das Spiel (der Host, sein Rechner rechnet die Partie), der
-andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+Zwei spielen gegeneinander oder zusammen gegen den Computer. Einer eröffnet das Spiel (der Host, sein
+Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+
+### Zusammen gegen den Computer
+
+Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Computer (gemeinsam)“ und darunter die
+Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
+
+- Ihr führt zusammen eine Seite. Beide sehen dasselbe und können jedem Trupp Befehle geben, bauen, Trupps
+  anfordern und in der Verteidigung die nächste Welle rufen. Es gilt der Befehl, der zuletzt kam. Sprecht
+  also ab, wer sich um was kümmert.
+- Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
+  Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
+- Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
+  Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
+  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht links neben der Uhr „Mitspieler
+  einladen“. Das hält die Partie an und zeigt die Einladung wieder.
+- Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
 ### Online spielen
 
@@ -421,8 +453,8 @@ die Adresse des Anschlusses, wie jede Internetseite. Einen eigenen Server hat da
 Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spiel eröffnet ist, und
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge.
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben links neben der Uhr steht die
+Laufzeit zum anderen Rechner, mit `--netlog` auch die Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
 zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
@@ -440,6 +472,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
@@ -489,6 +522,7 @@ echte Spiel zu starten. Wie, steht oben in der Datei.
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
 | Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
+| Erdhaufen auf Baumstämmen über einem Graben | Unterstand. Auf der Lagekarte ist das überdeckte Stück des Grabens schwarz gefüllt |
 | Fähnchen im Boden | Eine Mine, die du kennst: helles Fähnchen eigene, rotes feindliche |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
 
