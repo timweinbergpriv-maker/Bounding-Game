@@ -174,12 +174,16 @@ public class OutpostTests
         Assert.True(simulation.World.Operation.IsSupplied(0, riflemen.Centre));
 
         var news = new List<NewsEvent>();
+        var wasSeen = false;
         for (var tick = 0; tick < 60 * Simulation.TicksPerSecond; tick++)
         {
             simulation.Step();
+            wasSeen |= simulation.TakeSnapshot(0).Soldiers.Any(man => man.SquadId == riflemen.Id && man.Gesture == Gesture.Refilling);
             news.AddRange(simulation.Events.OfType<NewsEvent>().Where(told => told.Player == 0));
             side.Supply = 0;
         }
+        Assert.True(wasSeen, "Nobody was seen putting a magazine away.");
+        Assert.DoesNotContain(simulation.TakeSnapshot(0).Soldiers, man => man.Gesture == Gesture.Refilling);
         Assert.Equal(5 / Rules.MagazineCost, riflemen.Members.Sum(man => man.Weapon.SpareMagazines));
         Assert.Equal(0, outpost.Stock, 0.01f);
         Assert.Single(news, told => told.News == News.OutpostEmpty);

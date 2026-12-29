@@ -64,6 +64,10 @@ public static class ObstacleModel
 
     public static ArrayMesh TankMine() => Disc(0.19f, 0.11f);
 
+    /// <summary>The same in the hands of the man who lays them.</summary>
+    public static Mesh HeldMine { get; } = Mine();
+    public static Mesh HeldTankMine { get; } = TankMine();
+
     /// <summary>A pennant on a wire, whose cloth takes the colour of the instance.</summary>
     public static ArrayMesh Flag()
     {

@@ -266,13 +266,13 @@
  },
  {
   "name": "tutorial_positions/house",
-  "shown": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster.",
-  "spoken": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und stellt sich an die Fenster."
+  "shown": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und besetzt die Fenster auf beiden Stockwerken.",
+  "spoken": "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. Der Trupp geht durch die Tür und besetzt die Fenster auf beiden Stockwerken."
  },
  {
   "name": "tutorial_positions/inside",
-  "shown": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen.",
-  "spoken": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."
+  "shown": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Eine Treppe führt ins Obergeschoss. Von oben sehen deine Leute über Mauern und Hecken hinweg, werden aber auch leichter gesehen. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen.",
+  "spoken": "Sind deine Leute drin, siehst du ohne Dach ins Haus. Eine Treppe führt ins Obergeschoss. Von oben sehen deine Leute über Mauern und Hecken hinweg, werden aber auch leichter gesehen. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."
  },
  {
   "name": "tutorial_positions/grenade",
@@ -528,6 +528,11 @@
   "name": "tutorial_obstacles/dugout",
   "shown": "Gegen Artillerie hilft nur ein Dach über dem Kopf. Mit {key:build_dugout} bauen Pioniere einen Unterstand, am besten als Stück eines Grabens. Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau.",
   "spoken": "Gegen Artillerie hilft nur ein Dach über dem Kopf. Mit der Taste, die hier steht, bauen Pioniere einen Unterstand, am besten als Stück eines Grabens. Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau."
+ },
+ {
+  "name": "tutorial_obstacles/position",
+  "shown": "Am schnellsten geht es mit {key:entrench}: Dann heben Pioniere einen Graben aus und bauen den Unterstand gleich dahinter. Klickst du dafür auf einen Vorposten, entsteht die Stellung vor ihm.",
+  "spoken": "Am schnellsten geht es mit der Taste, die hier steht: Dann heben Pioniere einen Graben aus und bauen den Unterstand gleich dahinter. Klickst du dafür auf einen Vorposten, entsteht die Stellung vor ihm."
  },
  {
   "name": "tutorial_obstacles/tank_mines",
