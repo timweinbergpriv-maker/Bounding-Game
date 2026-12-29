@@ -89,6 +89,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     {
         DrawGrid();
         _works.Draw(this, _view, session.Current.Works);
+        _works.DrawPlanned(this, _view, SiteCourse.Known(session, Planning), session.Current.Works);
         // On the practice ground there is nothing to take.
         if (Operation is null)
             foreach (var point in session.Current.Sandbox is null ? session.Map.CapturePoints : []) DrawFlag(OnScreen(point));

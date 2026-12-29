@@ -39,6 +39,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
         MoveCommand move => NameOf(move.Order.Approach),
         AttackCommand => TargetHint.NameOf(new OrderTarget(TargetKind.Enemy, default), 0),
         ActCommand act => OrderCard.NameOf(act.Deed),
+        FortifyCommand { Joins: true } => TargetHint.NameOf(new OrderTarget(TargetKind.WorkSite, default), 0),
         FortifyCommand build => OrderCard.NameOf(build.Kind),
         SetMissionCommand set => MissionPlans.NameOf(set.Kind),
         JoinMissionCommand => "Schließt sich dem Auftrag an",

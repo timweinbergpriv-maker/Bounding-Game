@@ -1,4 +1,5 @@
 using System.Numerics;
+using static Bounding.Sim.Telling;
 
 namespace Bounding.Sim;
 
@@ -249,18 +250,6 @@ internal static class OberlauveMission
         return $"{trucks} von 6 Wagen weg, der nächste fährt in {left / 60}:{left % 60:00}";
     }
 
-    /// <summary>The leader of the squad says it, whoever that is by now. If nobody there is left, another squad does.</summary>
-    private static void SayFrom(Stage stage, string name, string id, string text)
-    {
-        if (stage.HasSaid(id)) return;
-        foreach (var squad in new[] { name, Alfa, Bravo, Charlie, Delta }.Where(stage.Has).Select(each => stage[each]))
-        {
-            if (squad.Leader is not { Condition: { IsConscious: true, Spirit: not Spirit.Broken } } leader) continue;
-            stage.Say(id, Surname(leader.Name!), text, squad);
-            return;
-        }
-    }
-
     /// <summary>Whoever only runs away may still come to his senses, so he counts.</summary>
     private static bool IsAnyoneLeft(Stage stage) => stage.Squads.Any(squad => squad.Fit.Any());
 
@@ -272,8 +261,6 @@ internal static class OberlauveMission
     private static bool HasArrived(Stage stage) =>
         stage.Squads.SelectMany(squad => squad.Members).Where(man => man.Condition is { IsAlive: true, IsEvacuated: false }).ToList() is { Count: > 0 } men && men.All(IsAtSawmill);
     private static bool IsHelpless(Soldier man) => man.Condition is { IsAlive: true, IsEvacuated: false, Wound: >= Wound.Severe };
-
-    private static string Surname(string name) => name[(name.LastIndexOf(' ') + 1)..];
 
     private static MissionEnding End(Stage stage)
     {
@@ -302,22 +289,8 @@ internal static class OberlauveMission
 
     private static List<SceneLine> Scene(List<Soldier> men, Platoon after)
     {
-        var deployed = men.Select(man => man.Name).ToHashSet();
-        var roll = after.Members.Where(member => deployed.Contains(member.Name)).ToList();
-        var fallen = roll.Count(member => member.Fate == Fate.Fallen);
-        var missing = roll.Count(member => member.Fate == Fate.Missing);
-        var wounded = roll.Count(member => member is { Fate: Fate.Serving, Away: > 0 });
-        var present = roll.Count - fallen - missing;
-        var strength = fallen + missing + wounded == 0
-            ? "Niemand fehlt. Schreib ich trotzdem auf."
-            : string.Join(" ", new[]
-            {
-                present switch { 0 => "Keiner ist da.", 1 => "Einer ist da.", _ => $"{Capital(InWords(present))} sind da." },
-                wounded > 0 ? $"{Capital(InWords(wounded))} verwundet." : "",
-                fallen > 0 ? $"{Capital(InWords(fallen))} gefallen." : "",
-                missing > 0 ? $"{Capital(InWords(missing))} vermisst." : "",
-            }.Where(part => part.Length > 0));
-        var scene = new List<SceneLine> { new(Soltau, strength) };
+        var roll = Roll(men, after);
+        var scene = new List<SceneLine> { new(Soltau, StrengthOf(roll)) };
         // The gallery comes up again later, so whoever plays on has to know what it is.
         scene.Add(new(Thaler, "Unter dem Damm liegt der Stollen, aus dem das ganze Tal sein Trinkwasser hat. Ich war heute früh noch dort und hätte ihn zudrehen können."));
         scene.Add(new(Soltau, "Und warum hast du nicht?"));
@@ -338,13 +311,4 @@ internal static class OberlauveMission
 
         bool IsHere(string name) => roll.Any(member => member.Name == name && member.Fate == Fate.Serving);
     }
-
-    private static string InWords(int number) => number switch
-    {
-        0 => "keiner", 1 => "einer", 2 => "zwei", 3 => "drei", 4 => "vier", 5 => "fünf", 6 => "sechs", 7 => "sieben", 8 => "acht", 9 => "neun",
-        10 => "zehn", 11 => "elf", 12 => "zwölf", 13 => "dreizehn", 14 => "vierzehn", 15 => "fünfzehn", 16 => "sechzehn", 17 => "siebzehn",
-        18 => "achtzehn", 19 => "neunzehn", 20 => "zwanzig", 21 => "einundzwanzig", _ => number.ToString(),
-    };
-
-    private static string Capital(string word) => char.ToUpper(word[0]) + word[1..];
 }
