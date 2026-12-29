@@ -16,10 +16,13 @@ public partial class TitleScreen : Control
     private MenuEntry _campaign = null!;
     private MenuEntry _load = null!;
     private MenuEntry _settings = null!;
+    private MenuEntry _report = null!;
+    private Label? _cutOff;
 
     public override void _Ready()
     {
         GameSettings.Load(GetWindow());
+        RunLog.Start(GetTree());
         MenuSound.Start(GetTree());
 
         var backdrop = new MapBackdrop();
@@ -46,7 +49,15 @@ public partial class TitleScreen : Control
         menu.Add(_campaign);
         menu.Add(_load);
         menu.Add(_settings);
+        _report = Entry("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", OpenReport);
+        menu.Add(_report);
         menu.Add(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
+        if (RunLog.WasCutOff)
+        {
+            _cutOff = MenuStyle.Text("Das Spiel wurde beim letzten Mal unerwartet beendet. Was automatisch gesichert wurde, steht unter „Spiel laden“.\nMit „Fehler melden“ kannst du eine Datei darüber erstellen.", 18, MenuStyle.Ink);
+            _front.AddChild(_cutOff);
+            _cutOff.Position = new Vector2(83, 270);
+        }
         // Whoever has never played finds the way in here.
         (LessonProgress.IsNew ? _tutorial : _operation).GrabFocus();
         if (CampaignFile.Latest is not { } latest) return;
@@ -87,6 +98,13 @@ public partial class TitleScreen : Control
     {
         _front.Show();
         _multiplayer.GrabFocus();
+    });
+
+    private void OpenReport() => Show(close => new ReportScreen(close), () =>
+    {
+        _front.Show();
+        if (_cutOff is not null) _cutOff.Visible = RunLog.WasCutOff;
+        _report.GrabFocus();
     });
 
     private void OpenCampaign() => Show(close => new CampaignScreen(close), () =>

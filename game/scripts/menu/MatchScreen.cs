@@ -65,7 +65,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
         var start = new MenuEntry(hosts ? "Spiel eröffnen" : IsDefence ? "Verteidigung beginnen" : "Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(hosts
-            ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Adresse, die er zum Beitreten braucht."
+            ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Einladung, die du ihm schickst."
             : IsDefence ? "Du beginnst mit einem Stützpunkt in einem Ort und fünf Trupps. Die erste Welle kommt nach drei Minuten. Fällt der Stützpunkt, hast du verloren."
             : "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
         AddChild(start);
