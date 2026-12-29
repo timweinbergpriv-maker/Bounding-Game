@@ -31,7 +31,7 @@ public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSe
 /// The host's side of a network match. It runs the one and only simulation, takes the commands
 /// of the clients and sends each of them what his own men see, and nothing else.
 /// </summary>
-public sealed class HostSession : IGameSession, IRematch, IDisposable
+public sealed class HostSession : IGameSession, IRematch, ISharedLead, IDisposable
 {
     /// <summary>How far back a snapshot may lie to still serve as a baseline, on both sides.</summary>
     internal const int HistoryTicks = 64;
@@ -41,9 +41,19 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
 
     private readonly ITransport _transport;
     private readonly HostOptions _options;
+    private const int HostSeat = 0;
+    private const int GuestSeat = 1;
+
+    /// <summary>More squads than a side can ever have. A message that claims more is not ours.</summary>
+    internal const int MostSquadsInMessage = 4096;
+
     private readonly Func<Simulation, IBot[]>? _opponents;
     private Simulation _simulation;
     private SimulationLoop _loop;
+
+    /// <summary>Who leads which squad, if two people lead one side together.</summary>
+    private LeadBook? _book;
+    private bool _wasShared;
     private MatchSetup _setup;
     private int _match;
     private bool _runsInBackground;
@@ -94,6 +104,17 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     /// </summary>
     public bool PlaysAlone { get; set; }
 
+    public bool IsShared => _book is not null && HasGuest;
+
+    public bool Leads(int squad) => !IsShared || _book!.Leads(HostSeat, squad);
+
+    public void HandOver(int[] squads)
+    {
+        if (IsShared && _book!.HandOver(HostSeat, squads)) AnnounceLead();
+    }
+
+    public event Action? LeadChanged;
+
     /// <summary>True while somebody else is in the match.</summary>
     public bool HasGuest => Players.Any();
 
@@ -116,7 +137,16 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     public int RoundTripMs => _guests.Values.Where(guest => guest.Player >= 0)
         .Select(guest => _transport.RoundTripMs(guest.Peer)).DefaultIfEmpty(-1).Max();
 
-    public void Send(Command command) => _loop.Submit(Player, command);
+    public void Send(Command command) => Submit(HostSeat, command);
+
+    /// <summary>Passes a command on to the simulation, as far as its sender leads the squads it is for.</summary>
+    private void Submit(int seat, Command command)
+    {
+        // While the host is alone, everything is his to lead. The book still notes who ordered what.
+        var allowed = _book?.Allow(seat, command);
+        if (_book is null || !HasGuest) allowed = command;
+        if (allowed is not null) _loop.Submit(Player, allowed);
+    }
 
     /// <summary>Works out the steps on another thread from now on. To be called before the view is made.</summary>
     public void RunInBackground()
@@ -159,6 +189,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
         _loop.Advance(seconds, () =>
         {
             (Previous, Current) = (Current, _loop.Current(Player));
+            NoteLead();
             Ticked?.Invoke(Current);
             foreach (var guest in _guests.Values)
                 if (guest.Player >= 0) Report(guest);
@@ -220,8 +251,15 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
                     var command = CommandWire.Read(reader.Rest());
                     if (guest.CommandAllowance < 1) break;
                     guest.CommandAllowance--;
-                    // Whether the squads are his own is checked by the simulation.
-                    _loop.Submit(guest.Player, command);
+                    // Whether the squads are of his side is checked by the simulation.
+                    if (_book is null) _loop.Submit(guest.Player, command);
+                    else Submit(GuestSeat, command);
+                    break;
+                case MessageType.HandOver when guest.Player >= 0 && delivery == Delivery.Reliable && _book is not null:
+                    var given = new int[reader.UInt(MostSquadsInMessage)];
+                    for (var i = 0; i < given.Length; i++) given[i] = reader.UInt(int.MaxValue);
+                    reader.End();
+                    if (_book.HandOver(GuestSeat, given)) AnnounceLead();
                     break;
                 case MessageType.Rematch when guest.Player >= 0 && delivery == Delivery.Reliable:
                     guest.WantsRematch = reader.Byte() != 0;
@@ -288,7 +326,42 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     }
 
     /// <summary>The same players and the same map again, with other luck.</summary>
-    private SimulationLoop NewLoop() => new(_simulation, _setup.Led, _opponents?.Invoke(_simulation) ?? []);
+    private SimulationLoop NewLoop()
+    {
+        _book = _setup.Together ? new LeadBook(Player) : null;
+        return new(_simulation, _setup.Led, _opponents?.Invoke(_simulation) ?? []);
+    }
+
+    /// <summary>Keeps the book of who leads which squad up to date with the tick that has just been worked out.</summary>
+    private void NoteLead()
+    {
+        if (_book is null) return;
+        var changed = _book.Update(Current, IsShared);
+        // Who comes in and has nothing to lead gets his share of what is there.
+        if (IsShared && !_book.HasAny(GuestSeat) && _book.HasAny(HostSeat))
+        {
+            _book.ShareOut();
+            changed = true;
+        }
+        if (changed || IsShared != _wasShared || Players.Any(guest => guest.NeedsLead)) AnnounceLead();
+    }
+
+    /// <summary>Tells the other player which squads he leads, and the view of the host that something has changed.</summary>
+    private void AnnounceLead()
+    {
+        _wasShared = IsShared;
+        foreach (var guest in Players)
+        {
+            var squads = _book!.Of(GuestSeat);
+            guest.NeedsLead = false;
+            _writer.Clear();
+            _writer.Byte((byte)MessageType.Lead);
+            _writer.UInt(squads.Length);
+            foreach (var squad in squads) _writer.UInt(squad);
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+        LeadChanged?.Invoke();
+    }
 
     private void Restart()
     {
@@ -310,7 +383,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
         }
         // Whoever listened did so to the old match. The view is made anew and listens again.
         var restarted = Restarted;
-        (Ticked, Restarted) = (null, null);
+        (Ticked, Restarted, LeadChanged) = (null, null, null);
         restarted?.Invoke();
     }
 
@@ -357,6 +430,9 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
 
         public int ConfirmableFrom { get; set; }
         public bool WantsRematch { get; set; }
+
+        /// <summary>True until he has been told which squads he leads, on this line and in this match.</summary>
+        public bool NeedsLead { get; set; } = true;
         public List<WireSnapshot> Sent { get; } = [];
         public List<WireEvent> Events { get; } = [];
         public TextTable Texts { get; private set; } = new();
@@ -365,7 +441,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
         /// <summary>Forgets everything about the match that is over. The line and its piece numbers stay.</summary>
         public void BeginAnew()
         {
-            (IsNew, Confirmed, ConfirmableFrom, WantsRematch) = (true, -1, 0, false);
+            (IsNew, Confirmed, ConfirmableFrom, WantsRematch, NeedsLead) = (true, -1, 0, false, true);
             Sent.Clear();
             Events.Clear();
             Texts = new TextTable();
