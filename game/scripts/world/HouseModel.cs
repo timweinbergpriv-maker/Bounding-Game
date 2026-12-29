@@ -26,7 +26,7 @@ public enum HouseFloors
 /// about to fall in. The ruin itself is a <see cref="RuinModel"/>.
 /// </summary>
 public partial class HouseModel(
-    float length, float span, float wallHeight, int seed, Color plaster, Func<Vector3, float> ground, HouseModel.Layout? layout = null,
+    float length, float span, float wallHeight, int seed, HouseStyle style, Func<Vector3, float> ground, HouseModel.Layout? layout = null,
     float damage = 0) : Node3D
 {
     /// <summary>A door, a window or a hole blown into the wall, as the simulation has it: the middle of its cell on the floor, as seen from the house.</summary>
@@ -49,7 +49,6 @@ public partial class HouseModel(
     private const float InnerThickness = 0.2f;
 
     private const float Thickness = 0.36f;
-    private const float Pitch = 0.84f;
     private const float Overhang = 0.35f;
     private const float Foundation = 2.5f;
     private const float Storey = 2.4f;
@@ -106,13 +105,12 @@ public partial class HouseModel(
     /// <summary>Added to the noise that says where the roof is open. Far below zero no tile is missing.</summary>
     private readonly float _ruin = damage <= 0 ? -10 : Mathf.Lerp(-0.4f, 0.32f, damage);
 
-    private float RidgeHeight => RidgeOver(span);
+    private float RidgeHeight => style.RidgeOver(span);
+    private float Pitch => style.Pitch;
     private bool HasUpperFloor => layout?.Stairs is not null;
     private float StoreyAbove => HasUpperFloor ? UpperFloor : Storey;
 
     private Slice SliceAt(float height) => height < CutHeight ? _low : !HasUpperFloor ? _top : height < UpperFloor ? _middle : height < UpperCut ? _upper : _top;
-
-    public static float RidgeOver(float span) => span / 2 * Pitch;
 
     /// <summary>The floors that can be looked into just now. Only for a house with a layout.</summary>
     public HouseFloors Open
@@ -163,10 +161,18 @@ public partial class HouseModel(
     public override void _Ready()
     {
         AddWalls();
-        AddRoofTimber();
-        AddTiles();
-        AddChimney();
-        var plasterMaterial = WorldMaterials.Plaster(-0.3f + 0.07f * (seed % 3) + 0.95f * damage, seed * 1.7f);
+        if (style.IsFlat)
+        {
+            AddFlatRoof();
+        }
+        else
+        {
+            AddRoofTimber();
+            AddTiles();
+            AddTower();
+        }
+        if (style.HasChimney) AddChimney();
+        var plasterMaterial = WorldMaterials.Plaster(style.IsBrick ? 1.6f : -0.3f + 0.07f * (seed % 3) + 0.95f * damage, seed * 1.7f);
         var woodMaterial = WorldMaterials.Surface(0.45f, 0.7f);
         var glassMaterial = WorldMaterials.Surface(0.1f, 2, 0.12f);
         var brickMaterial = WorldMaterials.Plaster(1.6f, seed);
@@ -184,12 +190,12 @@ public partial class HouseModel(
             // Bare brick where the wall is cut.
             var cutMaterial = WorldMaterials.Surface(0.5f, 0.5f);
             _cutFace = Add(this, _cut, cutMaterial);
-            _inside = HouseInterior.Furnish(this, length, span, layout, CutHeight, plaster, seed);
+            _inside = HouseInterior.Furnish(this, length, span, layout, CutHeight, style.Plaster, seed);
             if (HasUpperFloor)
             {
                 _upperCutFace = Add(this, _upperCut, cutMaterial);
                 AddFloorBetween(layout.Stairs!, woodMaterial);
-                _insideUpper = HouseInterior.Furnish(_upper.Node, length, span, Upstairs(layout), CutHeight, plaster, seed + 101, _between, UpperFloor);
+                _insideUpper = HouseInterior.Furnish(_upper.Node, length, span, Upstairs(layout), CutHeight, style.Plaster, seed + 101, _between, UpperFloor);
             }
         }
         Uncover(isGradual: false);
@@ -265,8 +271,11 @@ public partial class HouseModel(
         // Boards where the rooms can be looked into, so that a man stands out against them.
         _low.Wood.Paint = layout is null ? Dark : Boards;
         _low.Wood.Box(new Vector3(0, 0.02f, 0), new Vector3(length - 0.3f, 0.1f, span - 0.3f));
-        AddGable(length / 2, 1);
-        AddGable(-length / 2, -1);
+        if (!style.IsFlat)
+        {
+            AddGable(length / 2, 1);
+            AddGable(-length / 2, -1);
+        }
         for (var x = -length / 2 + 0.3f; x < length / 2 - 0.3f; x += 0.23f)
         {
             if (_random.NextSingle() < 0.4f * damage) continue;
@@ -315,7 +324,7 @@ public partial class HouseModel(
     /// <summary>Walls between the rooms run across the house. Where a door of theirs is, only the part above it is built.</summary>
     private void AddInnerWalls(Layout rooms)
     {
-        var paint = plaster.Darkened(0.06f);
+        var paint = style.Plaster.Darkened(0.06f);
         foreach (var cell in rooms.InnerWalls)
         {
             bool isDoor = false, isBreach = false;
@@ -349,7 +358,7 @@ public partial class HouseModel(
     {
         var place = new Transform3D(new Basis(Vector3.Up, yaw), corner);
         PutAt(place);
-        foreach (var slice in new[] { _low, _middle, _upper, _top }) slice.Walls.Paint = plaster;
+        foreach (var slice in new[] { _low, _middle, _upper, _top }) slice.Walls.Paint = style.Plaster;
         _cut.Paint = _upperCut.Paint = HouseInterior.Brick;
 
         var columns = new SortedSet<float> { 0, width };
@@ -379,6 +388,7 @@ public partial class HouseModel(
             }
         }
         foreach (var opening in openings) AddOpening(opening);
+        DressWall(width, openings);
         PutAt(Transform3D.Identity);
     }
 
@@ -412,11 +422,11 @@ public partial class HouseModel(
         var middle = o.Left + o.Width / 2;
         // Frames, shutters and the door go with what is above the cut. Only the step in front of the door stays.
         var wood = above.Wood;
-        wood.Paint = Timber;
+        wood.Paint = style.Frames;
         wood.Box(new Vector3(middle, o.Top + 0.07f, 0.01f), new Vector3(o.Width + 0.36f, 0.15f, 0.08f));
         const float frame = 0.07f;
         const float depth = -0.12f;
-        wood.Paint = Timber.Darkened(0.12f);
+        wood.Paint = style.Frames.Darkened(0.12f);
         wood.Box(new Vector3(o.Left + frame / 2, o.Bottom + o.Height / 2, depth), new Vector3(frame, o.Height, 0.1f));
         wood.Box(new Vector3(o.Right - frame / 2, o.Bottom + o.Height / 2, depth), new Vector3(frame, o.Height, 0.1f));
         wood.Box(new Vector3(middle, o.Top - frame / 2, depth), new Vector3(o.Width, frame, 0.1f));
@@ -439,7 +449,7 @@ public partial class HouseModel(
         // Every window keeps its own fate, so that a shutter hangs until it is torn off for good.
         var wall = wood.Place.Origin;
         var fate = new Random(seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10));
-        if (fate.Next(4) < 3)
+        if (style.Shutters is { } shutters && fate.Next(4) < 3)
         {
             if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Left - 0.27f);
             if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Right + 0.27f);
@@ -447,9 +457,9 @@ public partial class HouseModel(
 
         void AddShutter(float x)
         {
-            wood.Paint = new Color("5f6a52");
+            wood.Paint = shutters;
             wood.Box(new Vector3(x, o.Bottom + o.Height / 2, 0.045f), new Vector3(0.48f, o.Height, 0.04f));
-            wood.Paint = new Color("515b46");
+            wood.Paint = shutters.Darkened(0.14f);
             for (var y = o.Bottom + 0.12f; y < o.Top - 0.08f; y += 0.11f) wood.Box(new Vector3(x, y, 0.07f), new Vector3(0.36f, 0.05f, 0.03f));
         }
     }
@@ -458,7 +468,7 @@ public partial class HouseModel(
     private void AddBrokenEdge(Opening o)
     {
         const float brick = 0.077f;
-        foreach (var slice in new[] { _low, _middle, _upper, _top }) slice.Brick.Paint = plaster;
+        foreach (var slice in new[] { _low, _middle, _upper, _top }) slice.Brick.Paint = style.Plaster;
         for (var y = 0f; y < o.Top; y += brick * 2)
         {
             var part = SliceAt(y).Brick;
@@ -493,7 +503,7 @@ public partial class HouseModel(
 
     private void AddGable(float x, float side)
     {
-        _top.Walls.Paint = plaster;
+        _top.Walls.Paint = style.Plaster;
         var top = new Vector3(x, wallHeight + RidgeHeight, 0);
         var front = new Vector3(x, wallHeight, span / 2);
         var back = new Vector3(x, wallHeight, -span / 2);
@@ -508,6 +518,7 @@ public partial class HouseModel(
             _top.Walls.Triangle(top, front, back);
             _top.Walls.Triangle(top + inwards, back + inwards, front + inwards);
         }
+        DressGable(x, side);
         // An attic hatch.
         var height = wallHeight + RidgeHeight * 0.38f;
         _top.Wood.Paint = Dark.Darkened(0.4f);
@@ -528,7 +539,7 @@ public partial class HouseModel(
 
     private void AddRoofTimber()
     {
-        var reach = length / 2 + Overhang * 0.6f;
+        var reach = length / 2 + style.GableOverhang * 0.6f;
         _top.Wood.Paint = OldTimber;
         _top.Wood.Beam(new Vector3(-reach, wallHeight + RidgeHeight - 0.05f, 0), new Vector3(reach, wallHeight + RidgeHeight - 0.05f, 0), 0.14f, 0.16f);
         foreach (var side in new[] { -1f, 1f })
@@ -567,9 +578,8 @@ public partial class HouseModel(
     {
         var places = new List<Transform3D>();
         var colors = new List<Color>();
-        var warm = new Color("a75f43");
-        var pale = new Color("b7775a");
-        var reach = length / 2 + Overhang;
+        var (warm, pale) = (style.Tiles, style.PaleTiles);
+        var reach = length / 2 + style.GableOverhang;
         foreach (var side in new[] { -1f, 1f })
         {
             var down = (OnRoof(0, 1, side) - OnRoof(0, 0, side)).Normalized();
@@ -661,7 +671,7 @@ public partial class HouseModel(
     {
         var foot = new Vector3(length * 0.2f, wallHeight + RidgeHeight * 0.55f, -span * 0.09f);
         // Bare brick: the plaster shader shows bricks where it finds no plaster at all.
-        var sketch = new MeshSketch { Paint = plaster };
+        var sketch = new MeshSketch { Paint = style.Plaster };
         sketch.Box(foot + Vector3.Up * 0.95f, new Vector3(0.62f, 1.9f, 0.62f));
         _top.Node.AddChild(new MeshInstance3D { Mesh = sketch.Build(WorldMaterials.Plaster(1.6f, seed)) });
         _top.Wood.Paint = new Color("8f8779");

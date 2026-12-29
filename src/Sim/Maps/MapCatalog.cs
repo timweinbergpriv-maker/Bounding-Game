@@ -14,6 +14,7 @@ public static class MapCatalog
         new("river-town-2", "Lauvebrück", "Eine Stadt zu beiden Seiten des Flusses und eine Insel mittendrin, 600 Meter breit. Wer die Brücken hält, hält die Stadt.", RiverTownMap.Create),
         new("ridge-2", "Klosterberg", "Ein kahler Höhenzug mit einem Kloster darauf, 800 Meter breit. Oben sieht man weit, über zwei Pässe führen Straßen hinüber.", RidgeMap.Create),
         new("forest-2", "Finstergrund", "Dichter Wald mit einem Sägewerk in der Mitte, 400 Meter breit. Man sieht kaum weiter als bis zur nächsten Lichtung.", ForestMap.Create),
+        new("old-town-1", "Altenwall", "Eine deutsche Altstadt hinter den Resten ihrer Stadtmauer, 600 Meter breit. Enge Gassen, Häuser Wand an Wand und ein Marktplatz zwischen Kirche und Rathaus. Draußen liegen Vorstadt, Gutshof und Fabrik.", OldTownMap.Create),
     ];
 
     public static FixedMap? Find(string code) => All.FirstOrDefault(map => map.Code == code);

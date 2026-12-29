@@ -12,8 +12,6 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     /// <summary>Plants are drawn in squares of this size. On large maps they are larger, or there would be too many of them.</summary>
     private static float PlantTileOn(GameMap map) => map.Width <= 400 ? 20 : 32;
 
-    private static readonly Color[] PlasterColors = [new("d8cfba"), new("d3c8ae"), new("cbbfa6")];
-
     private readonly Random _random = new(21);
     private readonly List<House> _houses = [];
     private readonly Node3D _walls = new();
@@ -91,22 +89,20 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     private void Draw(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null)
     {
         var (building, place) = (house.Building, house.Place);
-        var plaster = PlasterColors[house.Number % PlasterColors.Length];
+        var style = HouseStyle.Of(building.Look, house.Number);
         var wasOpen = house.Model?.Open ?? HouseFloors.None;
         house.Drawn?.QueueFree();
         if (damage >= 1)
         {
             house.Model = null;
-            house.Drawn = new RuinModel(building, house.Number + 1, plaster, Ground);
+            house.Drawn = new RuinModel(building, house.Number + 1, style.Plaster, Ground);
         }
         else
         {
             float length = Math.Max(building.Width, building.Depth), span = SpanOf(building);
-            // Bullets stop at the height of the building, which is a little above the eaves.
-            // Where men walk about upstairs they need a ceiling above their heads.
-            var walls = house.Layout?.Stairs is not null ? HouseModel.WallsOverUpperFloor : Mathf.Max(2.7f, building.Height - HouseModel.RidgeOver(span) * 0.35f);
+            var walls = style.WallHeight(building, span);
             var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
-            house.Drawn = house.Model = new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, plaster,
+            house.Drawn = house.Model = new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, style,
                 beside => Ground(place * beside) - place.Origin.Y, layout, damage)
             { Transform = place, Open = wasOpen };
         }
