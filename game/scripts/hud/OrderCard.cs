@@ -34,7 +34,7 @@ public partial class OrderCard : PanelContainer
         (Controls.DroneStrike, Deed.DroneStrike),
     ];
 
-    /// <summary>What a squad can build at the target.</summary>
+    /// <summary>What every squad can build.</summary>
     private static readonly (Shortcut Shortcut, WorkKind Kind)[] Works =
     [
         (Controls.DigHoles, WorkKind.Foxhole),
@@ -149,7 +149,7 @@ public partial class OrderCard : PanelContainer
     {
         (_target, _squads, _send) = (target, squads, send);
         _fliers = target is null ? [] : FliersAmong(squads);
-        _engineers = target is null ? [] : EngineersAmong(squads);
+        _engineers = EngineersAmong(squads);
         var whom = squads.Length == 1 ? CallSignOf(squads[0]) : Words.Of($"{squads.Length} Trupps");
         _distance.Text = target is { } place ? Words.Of($"{DistanceTo(squads, place):0} m") : "";
         _title.Text = target is null ? Words.Of($"Einstellungen für {whom}") : Words.Of($"Befehl für {whom}");
@@ -178,11 +178,11 @@ public partial class OrderCard : PanelContainer
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
         else if (_fliers.Length > 0 && Array.FindIndex(Flights, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var flight) Fly(Flights[flight].Deed);
-        else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(_squads, Works[work].Kind);
+        else if (Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(_squads, Works[work].Kind);
         else if (_engineers.Length > 0 && Array.FindIndex(Shelters, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var shelter) Build(_engineers, Shelters[shelter].Kind);
         else if (_engineers.Length > 0 && Array.FindIndex(Obstacles, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var obstacle) Build(_engineers, Obstacles[obstacle].Kind);
-        else if (_engineers.Length > 0 && Controls.ClearObstacles.IsPressed(input)) Clear();
-        else if (_engineers.Length > 0 && _target is not null && Controls.Entrench.IsPressed(input)) Entrench();
+        else if (_engineers.Length > 0 && _target is not null && Controls.ClearObstacles.IsPressed(input)) Clear();
+        else if (_engineers.Length > 0 && Controls.Entrench.IsPressed(input)) Entrench();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -205,16 +205,19 @@ public partial class OrderCard : PanelContainer
         if (_target is { } target) Send(new MoveCommand(_squads, new Order(target, null, null, null, null, null)));
     }
 
-    /// <summary>A single point: the squad lays the line through it, as long as it needs.</summary>
-    private void Build(int[] squads, WorkKind kind)
+    /// <summary>Called when squads are to build something. Where and how long the player draws on the ground.</summary>
+    public event Action<WorkWish>? WorkWanted;
+
+    private void Build(int[] squads, WorkKind kind, bool isPosition = false)
     {
-        if (_target is { } target) Send(new FortifyCommand(squads, kind, target, target));
+        Close();
+        WorkWanted?.Invoke(new WorkWish(squads, kind, isPosition));
     }
 
     private void Clear() => Send(new ActCommand(_engineers, Deed.Clear, _target ?? default));
 
     /// <summary>A whole position at the place: the trench and the roofed way behind it.</summary>
-    private void Entrench() => Send(new ActCommand(_engineers, Deed.Entrench, _target ?? default));
+    private void Entrench() => Build(_engineers, WorkKind.Trench, isPosition: true);
 
     private void Send(Command command)
     {
@@ -233,12 +236,13 @@ public partial class OrderCard : PanelContainer
         }
         AddGrid("", [.. Deeds.Where(entry => IsPossible(entry.Deed)).Select(entry => Entry(entry.Shortcut, () => Send(entry.Deed)))]);
         if (_fliers.Length > 0) AddGrid("Drohnen", [.. Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed)))]);
-        // A position is built at a place, so this needs a target.
-        if (_target is not null) AddGrid("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
+        // The place for these is drawn afterwards, so they need no target.
+        AddGrid("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
             .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),
             .. _engineers.Length > 0 ? new[] { Entry(Controls.Entrench, Entrench) } : []]);
         if (_engineers.Length > 0)
-            AddGrid("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
+            AddGrid("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),
+                .. _target is null ? Array.Empty<Control>() : [Entry(Controls.ClearObstacles, Clear)]]);
         AddTitle("Verhalten");
     }
 

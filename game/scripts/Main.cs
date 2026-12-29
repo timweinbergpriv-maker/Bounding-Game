@@ -346,7 +346,14 @@ public partial class Main : Node3D
         };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
         var aim = new DeedAim(views, _army, _hud, _planning);
-        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive;
+        var works = new WorkPlacement(session, views, _planning) { IsInterrupted = () => missions.IsBusy || aim.IsActive };
+        works.Began = () =>
+        {
+            missions.Stop();
+            aim.Cancel();
+        };
+        _hud.OrderCard.WorkWanted += works.Start;
+        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive || works.IsActive;
         _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
@@ -380,15 +387,22 @@ public partial class Main : Node3D
             {
                 fire.Cancel();
                 aim.Cancel();
+                works.Cancel();
                 placement.Start(kind);
             };
             _hud.FireWanted += kind =>
             {
                 placement.Cancel();
                 aim.Cancel();
+                works.Cancel();
                 fire.Start(kind);
             };
-            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive;
+            works.Began += () =>
+            {
+                placement.Cancel();
+                fire.Cancel();
+            };
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive || works.IsActive;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), .. replay is null ? [new EndScreen(session, _hud, canRestart, _recording is null ? null : WatchAgain)] : Array.Empty<Node>(), placement, fire];
         }
@@ -403,7 +417,7 @@ public partial class Main : Node3D
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
-            .. operation, aim,
+            .. operation, aim, works,
             .. setupTool is null ? Array.Empty<Node>() : [setupTool],
             .. pointers is null ? Array.Empty<Node>() : [pointers],
         ];
