@@ -211,7 +211,8 @@
       "Base": { "cost": 0, "seconds": 60, "width": 8, "depth": 6, "height": 3.0, "strength": 30 },
       "Barracks": { "cost": 150, "seconds": 40, "width": 10, "depth": 6, "height": 3.0, "strength": 14 },
       "Armoury": { "cost": 120, "seconds": 40, "width": 6, "depth": 6, "height": 3.0, "strength": 20 },
-      "AidStation": { "cost": 100, "seconds": 30, "width": 7, "depth": 5, "height": 2.8, "strength": 12 }
+      "AidStation": { "cost": 100, "seconds": 30, "width": 7, "depth": 5, "height": 2.8, "strength": 12 },
+      "Outpost": { "cost": 120, "seconds": 60, "width": 6, "depth": 5, "height": 2.4, "strength": 16 }
     },
     "squads": {
       "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks" },
@@ -231,6 +232,8 @@
     "blockRange": 20, "blockSeconds": 20,
     "truckSeconds": 30, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
     "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10, "unloadSeconds": 4,
+    "outpost": { "roadRange": 18, "spacing": 60, "most": 3, "stock": 120, "load": 40, "reserve": 60, "range": 30, "fallRange": 12, "fallSeconds": 20 },
+    "magazineCost": 0.5, "magazineSeconds": 4,
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "terrain": {

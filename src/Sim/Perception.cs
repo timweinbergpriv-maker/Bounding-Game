@@ -76,7 +76,7 @@ internal sealed class Perception(World world)
     /// <summary>Keeps the eyes on enemies already in view.</summary>
     private void Follow(Soldier soldier)
     {
-        foreach (var contact in soldier.Knowledge.Contacts)
+        foreach (var contact in soldier.Knowledge.All)
         {
             if (!contact.IsVisible) continue;
             var enemy = world.Soldiers[contact.EnemyId];
@@ -114,12 +114,12 @@ internal sealed class Perception(World world)
             if (known is { IsVisible: false } && Vector2.Distance(known.Position, enemy.Position) <= known.Uncertainty + 2)
                 rate *= Tracking.LookingAtHisPlace;
             var key = (soldier.Id, enemy.Id);
-            var attention = _attention.GetValueOrDefault(key);
-            attention = rate > 0
-                ? MathF.Min(1, attention + rate * LookSeconds * glances)
-                : MathF.Max(0, attention - LookSeconds * glances / AttentionSeconds);
+            var had = _attention.GetValueOrDefault(key);
+            var attention = rate > 0
+                ? MathF.Min(1, had + rate * LookSeconds * glances)
+                : MathF.Max(0, had - LookSeconds * glances / AttentionSeconds);
             if (attention > 0) _attention[key] = attention;
-            else _attention.Remove(key);
+            else if (had > 0) _attention.Remove(key);
 
             if (rate > 0 && attention >= 1) See(soldier, enemy);
             else if (known is not null) known.IsVisible = false;
