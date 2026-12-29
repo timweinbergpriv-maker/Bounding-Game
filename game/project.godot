@@ -45,6 +45,14 @@ brightness={
 "type": "float",
 "value": 1.0
 }
+sunward={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+sunlit={
+"type": "float",
+"value": 0.8
+}
 men={
 "type": "sampler2D",
 "value": ""

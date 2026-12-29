@@ -8,7 +8,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Keeps houses, walls, hedges and trees looking the way the player last saw them.</summary>
-public partial class Wreckage(IGameSession session, BattlefieldView field, GrenadeEffects effects) : Node
+public partial class Wreckage(IGameSession session, BattlefieldView field, GrenadeEffects effects, Debris? debris = null) : Node
 {
     /// <summary>A house is built anew in the picture only when it looks different by about this much.</summary>
     private const float DamageStep = 0.08f;
@@ -38,6 +38,15 @@ public partial class Wreckage(IGameSession session, BattlefieldView field, Grena
     {
         var began = Stopwatch.GetTimestamp();
         while (ShowNext() && Stopwatch.GetElapsedTime(began).TotalMilliseconds < MostMilliseconds) { }
+    }
+
+    /// <summary>Plaster, bricks and tiles come off where a house has been hit.</summary>
+    private void ThrowBricks(Building building)
+    {
+        var middle = session.Map.ToWorld(new System.Numerics.Vector2(building.X + building.Width / 2f, building.Z + building.Depth / 2f));
+        if (effects.BlastNear(middle) is not { } blast) return;
+        var edge = new Vector3(Mathf.Clamp(blast.Place.X, building.X, building.X + building.Width), middle.Y, Mathf.Clamp(blast.Place.Z, building.Z, building.Z + building.Depth));
+        debris?.Throw(edge + Vector3.Up * 1.5f, middle, 0.5f + 0.15f * blast.Size, 14, new Color("a4654a"), 0.13f, 1.6f, 1.2f);
     }
 
     private void Follow(Snapshot snapshot) => Show(snapshot, isNew: true);
@@ -71,6 +80,25 @@ public partial class Wreckage(IGameSession session, BattlefieldView field, Grena
         }
     }
 
+    /// <summary>What has just been hit is seen flying apart. What was broken before lies there already.</summary>
+    private void ShowWreck(int x, int z)
+    {
+        var place = session.Map.ToWorld(new System.Numerics.Vector2(x + 0.5f, z + 0.5f));
+        var blast = effects.BlastNear(place);
+        var kind = field.ShowWreck(x, z, blast?.Place, fallen => effects.RaiseDust(fallen, 0.8f));
+        if (blast is not { } burst || debris is null) return;
+        var force = 0.6f + 0.25f * burst.Size;
+        switch (kind)
+        {
+            case Terrain.LowWall: debris.Throw(place, burst.Place, force, 16, new Color("a39c8b"), 0.17f); break;
+            case Terrain.Tree:
+                debris.Throw(place, burst.Place, force, 14, new Color("a88c62"), 0.05f, 6);
+                debris.Throw(place + Vector3.Up * 2.5f, burst.Place, force, 16, new Color("5f7034"), 0.09f, 1.6f, 1.6f);
+                break;
+            case Terrain.Hedge: debris.Throw(place, burst.Place, force, 16, new Color("55672f"), 0.07f, 2.5f, 0.6f); break;
+        }
+    }
+
     /// <summary>Builds one more thing anew. False when nothing is left to do.</summary>
     private bool ShowNext()
     {
@@ -80,13 +108,15 @@ public partial class Wreckage(IGameSession session, BattlefieldView field, Grena
             _waitingHouses.Remove(house);
             var building = house.Building;
             field.ShowDamage(building, damage, breaches);
+            if (isNew && damage < 1) ThrowBricks(building);
             if (damage < 1 || !isNew) return true;
             var middle = new System.Numerics.Vector2(building.X + building.Width / 2f, building.Z + building.Depth / 2f);
+            debris?.Throw(session.Map.ToWorld(middle) + Vector3.Up, session.Map.ToWorld(middle), 1.1f, 60, new Color("9a5d42"), 0.15f, 1.5f, Math.Min(building.Width, building.Depth) * 0.5f);
             effects.RaiseDust(session.Map.ToWorld(middle) + Vector3.Up, Math.Max(building.Width, building.Depth) * 0.45f);
             return true;
         }
         if (!_waitingCells.TryDequeue(out var cell)) return false;
-        field.ShowWreck(cell.X, cell.Z);
+        ShowWreck(cell.X, cell.Z);
         return true;
     }
 }

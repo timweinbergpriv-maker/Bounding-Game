@@ -50,6 +50,8 @@ public static class Nature
             sketch.Paint = Bark.Lerp(Twig, 1 - levels / 5f).Darkened(random.NextSingle() * 0.1f);
             // Whatever is left out still takes its random numbers, so the boughs are the same from near and far.
             var (least, thicker) = fineness switch { Fineness.Coarse => (1, 1f), Fineness.Sparse => (2, 1.35f), _ => (3, 1.8f) };
+            // Among leaves nobody sees the last twigs, and they are more than half of the tree.
+            if (hasLeaves && levels == 0) return;
             if (fineness == Fineness.Fine) sketch.Tube(points, radii, levels switch { 5 => 9, 4 => 7, 3 => 5, _ => 3 });
             else if (levels >= least) sketch.Tube([points[0], points[^1]], [radii[0] * thicker, radii[^1] * thicker], fineness == Fineness.Coarse && levels > 3 ? 5 : 3);
             if (levels == ripe) ends.Add(points[^1]);
