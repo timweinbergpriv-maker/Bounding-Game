@@ -43,6 +43,8 @@ internal sealed class World
         Missions = new Missions(this);
         Drones = new Drones(this);
         Vehicles = new Vehicles(this);
+        Hulls = new Hulls(this);
+        Bodies = new Bodies(this);
     }
 
     public GameMap Map { get; }
@@ -65,6 +67,10 @@ internal sealed class World
     public Missions Missions { get; }
     public Drones Drones { get; }
     public Vehicles Vehicles { get; }
+    [field: NotSaved]
+    public Hulls Hulls { get; }
+    [field: NotSaved]
+    public Bodies Bodies { get; }
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

@@ -132,6 +132,9 @@ public sealed class Soldier
     /// </summary>
     public bool IsAway { get; internal set; }
 
+    /// <summary>The tick at which he last went down.</summary>
+    internal int FellAt { get; private set; }
+
     /// <summary>Until this tick he puts away the ammunition that he was last given.</summary>
     internal int RefillsUntil { get; set; }
 
@@ -250,6 +253,7 @@ public sealed class Soldier
     {
         Drop();
         LeaveStairs();
+        FellAt = _world.Tick;
         Stance = Stance.Prone;
         WantedVelocity = Velocity = Vector2.Zero;
         Activity = Activity.Idle;

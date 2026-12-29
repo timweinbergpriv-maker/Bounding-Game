@@ -241,7 +241,6 @@ public sealed class GameMap
 
     /// <summary>Which players know of a mine in the cell: a bit for each, those against vehicles four further up.</summary>
     [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
-    private int _traps;
 
     /// <summary>The cells that were road when the match began, or null before that.</summary>
     [IfMissing] private int[]? _roads;
@@ -275,7 +274,6 @@ public sealed class GameMap
     internal void Write(int cell, CellState state)
     {
         if (GroundOf(_terrain[cell]) != GroundOf(state.Terrain)) _regions = _sides = null;
-        _traps += (state.Terrain == Terrain.TankTrap ? 1 : 0) - (_terrain[cell] == Terrain.TankTrap ? 1 : 0);
         (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _gaps[cell])
             = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Mines, state.Gaps);
         if (!state.HasHouse) _houses[cell] = null;
@@ -285,7 +283,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _traps = _traps, _roads = _roads };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _roads = _roads };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -420,13 +418,26 @@ public sealed class GameMap
 
     internal static int MineBit(MineKind kind, int player) => 1 << (player + (kind == MineKind.Vehicles ? 4 : 0));
 
-    /// <summary>True where a tank trap stands so close that the hull of a vehicle would strike it.</summary>
-    public bool IsTrapped(int x, int z)
+    /// <summary>
+    /// What no vehicle gets through or over: houses and what still stands of them, water, tank traps and the
+    /// parapets of bridges. Everything else it drives over or pushes down.
+    /// </summary>
+    public bool StopsVehicles(int x, int z)
     {
-        if (_traps == 0) return false;
-        for (var cz = z - 1; cz <= z + 1; cz++)
-            for (var cx = x - 1; cx <= x + 1; cx++)
-                if (Contains(cx, cz) && this[cx, cz] == Terrain.TankTrap) return true;
+        if (!Contains(x, z)) return false;
+        var terrain = this[x, z];
+        return terrain switch
+        {
+            Terrain.Building or Terrain.Water or Terrain.TankTrap or Terrain.Stump => true,
+            Terrain.LowWall => IsOnBridge(x, z),
+            _ => _houses[Index(x, z)] is not null,
+        };
+    }
+
+    private bool IsOnBridge(int x, int z)
+    {
+        foreach (var bridge in Bridges)
+            if (x >= bridge.X && z >= bridge.Z && x < bridge.X + bridge.Width && z < bridge.Z + bridge.Depth) return true;
         return false;
     }
 
@@ -455,7 +466,6 @@ public sealed class GameMap
     public void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
-        _traps += (terrain == Terrain.TankTrap ? 1 : 0) - (this[x, z] == Terrain.TankTrap ? 1 : 0);
         // A building that only grows or a hedge that is gone closes no way and opens none.
         if (GroundOf(this[x, z]) != GroundOf(terrain)) _regions = _sides = null;
         _terrain[Index(x, z)] = terrain;
