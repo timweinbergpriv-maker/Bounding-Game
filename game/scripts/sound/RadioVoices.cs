@@ -135,6 +135,12 @@ public static class RadioVoices
     public static Sound HitGround { get; } = new("funk/einschlag", 0, pitchSpread: 0.12f);
     public static Sound HitStone { get; } = new("funk/einschlag_stein", 0, pitchSpread: 0.12f);
 
+    /// <summary>Loads what may be heard around a sender, so that the first shot near him does not hold up the picture. It may run beside the game.</summary>
+    public static void LoadSurroundings()
+    {
+        foreach (var sound in new[] { Rifle, MachineGun, Crack, HitGround, HitStone }) _ = sound.Stream;
+    }
+
     /// <summary>
     /// A whole message in the voice of a soldier. He never changes his mood within it: not every sentence can be said
     /// calmly or shouted, and when one of them cannot, he says all of it tensely. What nobody has recorded is left out.

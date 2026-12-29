@@ -132,6 +132,7 @@ public static class Sounds
             Hammer, Wire, Scoop, Fuse,
         ];
         foreach (var sound in all) _ = sound.Stream;
+        Shouts.LoadAll();
     }
 
     public static readonly Sound MenuMove = new("menu_move", 0, pitchSpread: 0.03f);
