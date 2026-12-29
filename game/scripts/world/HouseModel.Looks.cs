@@ -166,8 +166,8 @@ public partial class HouseModel
     {
         const float parapet = 0.55f, thick = 0.34f;
         var clay = _top.Walls;
-        clay.Paint = style.Plaster.Lightened(0.06f);
-        clay.Box(new Vector3(0, wallHeight - 0.02f, 0), new Vector3(length - 0.1f, 0.16f, span - 0.1f));
+        _top.Wood.Paint = style.Plaster.Darkened(0.04f + seed % 4 * 0.04f);
+        _top.Wood.Box(new Vector3(0, wallHeight - 0.02f, 0), new Vector3(length - 0.1f, 0.16f, span - 0.1f));
         clay.Paint = style.Plaster;
         // Worn unevenly, and with a gap where the rain runs off.
         foreach (var side in new[] { -1, 1 })

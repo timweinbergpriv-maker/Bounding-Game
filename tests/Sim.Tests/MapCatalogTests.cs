@@ -36,6 +36,13 @@ public class MapCatalogTests
     public void It_is_the_same_everywhere_and_stays_as_it_is(string code) =>
         Assert.Equal(Fingerprints[code], MapGeneratorTests.Fingerprint(Make(code)));
 
+    /// <summary>Houses may stand wall to wall there.</summary>
+    [Theory]
+    [InlineData("old-town-1")]
+    [InlineData("winter-1")]
+    [InlineData("desert-1")]
+    public void Nothing_grows_or_runs_where_it_should_not(string code) => Assert.Empty(MapFaults.Of(Make(code)).Where(fault => !fault.StartsWith("houses")));
+
     [Theory]
     [MemberData(nameof(Drawn))]
     public void It_is_fair_and_nothing_is_cut_off(string code)

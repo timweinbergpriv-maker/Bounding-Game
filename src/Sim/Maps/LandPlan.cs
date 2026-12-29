@@ -331,6 +331,27 @@ internal sealed class LandPlan
     }
 
     /// <summary>
+    /// Clears away what nobody would leave like that: corn right at a tree, a wall or a hedge, and fences that cross.
+    /// To be called when all is drawn, before the halves are made the same.
+    /// </summary>
+    public void Tidy()
+    {
+        for (var z = 0; z < _draft.Size; z++)
+        {
+            for (var x = 0; x < _draft.Size; x++)
+            {
+                if (IsFence(x, z) && (IsFence(x - 1, z) || IsFence(x + 1, z)) && (IsFence(x, z - 1) || IsFence(x, z + 1))
+                    && Around(x, z) > 2) _draft[x, z] = Terrain.Grass;
+                if (_draft[x, z] != Terrain.Field) continue;
+                if (_draft.IsNear(x, z, 2, Terrain.Tree) || _draft.IsNear(x, z, 1, Terrain.Hedge) || _draft.IsNear(x, z, 1, Terrain.LowWall)) _draft[x, z] = Terrain.Grass;
+            }
+        }
+
+        int Around(int x, int z) => (IsFence(x - 1, z) ? 1 : 0) + (IsFence(x + 1, z) ? 1 : 0) + (IsFence(x, z - 1) ? 1 : 0) + (IsFence(x, z + 1) ? 1 : 0);
+        bool IsFence(int x, int z) => _draft.Contains(x, z) && _draft[x, z] is Terrain.LowWall or Terrain.Hedge;
+    }
+
+    /// <summary>
     /// Makes one half the same as the other, turned around the middle: ground, heights, bridges and houses to the last cell.
     /// Even a hedge or a house that stands better on one side shows in who wins. To be called when all is drawn.
     /// </summary>

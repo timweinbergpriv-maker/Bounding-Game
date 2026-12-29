@@ -36,7 +36,7 @@ public static class Evergreens
                 var foot = Vector3.Up * (y + 0.15f);
                 var middle = foot + (out_ + Vector3.Up * hang * 0.7f) * length * 0.55f;
                 var tip = foot + (out_ + Vector3.Up * hang) * length + Vector3.Up * 0.08f;
-                var color = new Color("3f5638").Lerp(new Color("55693f"), random.NextSingle()).Darkened(0.12f * random.NextSingle());
+                var color = new Color("35532f").Lerp(new Color("4c6b38"), random.NextSingle()).Darkened(0.12f * random.NextSingle());
                 cards.Strip(isBent ? [foot, middle, tip] : [foot, tip], wide, out_ * 0.8f + Vector3.Up * 0.8f, color);
             }
         }

@@ -82,7 +82,9 @@ void fragment() {
 	float rocky = has_rock ? smoothstep(0.92, 0.82, flat_normal.y + (middle - 0.5) * 0.14) : 0.0;
 	vec2 rock_tilt = vec2(0.0);
 	if (rocky > 0.01) {
-		vec3 stone = textureGrad(rock_photo, p / 5.0, px / 5.0, py / 5.0).rgb;
+		// A second, larger picture turned against the first one hides that both repeat.
+		mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) / 17.0;
+		vec3 stone = mix(textureGrad(rock_photo, p / 5.0, px / 5.0, py / 5.0).rgb, textureGrad(rock_photo, turn * p, turn * px, turn * py).rgb, 0.35 + 0.4 * smoothstep(0.4, 0.6, middle));
 		rock_tilt = textureGrad(rock_bumps, p / 5.0, px / 5.0, py / 5.0).xy * 2.0 - 1.0;
 		color = mix(color, stone * mix(vec3(1.0), vec3(1.25, 1.02, 0.78), dunes) * (0.7 + 0.5 * broad), rocky);
 	}
@@ -90,7 +92,7 @@ void fragment() {
 	float paved = smoothstep(0.35, 0.65, laid.r + (middle - 0.5) * 0.35) * step(0.02, laid.r);
 	// Drifts of snow lie on the ice, and long cracks run through it.
 	float frozen = smoothstep(0.4, 0.6, laid.g + (middle - 0.5) * 0.3) * step(0.02, laid.g);
-	float drift = smoothstep(0.47, 0.6, texture(noise, p / vec2(47.0, 21.0)).r + (middle - 0.5) * 0.25);
+	float drift = smoothstep(0.5, 0.6, texture(noise, p / vec2(210.0, 130.0)).r + (texture(noise, p / vec2(47.0, 21.0)).r - 0.5) * 0.35 + (middle - 0.5) * 0.12);
 	float icy = frozen * (1.0 - drift);
 	vec2 stone_tilt = vec2(0.0);
 	if (paved > 0.01) {

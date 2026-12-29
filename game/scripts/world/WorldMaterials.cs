@@ -89,10 +89,10 @@ public static class WorldMaterials
         // The mean colours of the two photographs, and the colours of the land itself.
         material.SetShaderParameter("grass_mean", new Vector3(0.381f, 0.305f, 0.161f));
         material.SetShaderParameter("earth_mean", new Vector3(0.195f, 0.116f, 0.047f));
-        material.SetShaderParameter("grass", new Color("c9a877"));
-        material.SetShaderParameter("dry_grass", new Color("d6b98a"));
-        material.SetShaderParameter("earth", new Color("b8956a"));
-        material.SetShaderParameter("track", new Color("a98a64"));
+        material.SetShaderParameter("grass", new Color("b99a70"));
+        material.SetShaderParameter("dry_grass", new Color("c6aa80"));
+        material.SetShaderParameter("earth", new Color("a98660"));
+        material.SetShaderParameter("track", new Color("9a7b58"));
         material.SetShaderParameter("stubble", new Color("7f8449"));
         material.SetShaderParameter("dunes", 1f);
         return material;

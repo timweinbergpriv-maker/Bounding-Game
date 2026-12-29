@@ -51,6 +51,7 @@ internal static class OldTownMap
 
         plan.Twice(() => Enclose(plan));
         plan.Twice(() => Plant(plan));
+        plan.Tidy();
         plan.Mirror(fromWest: true);
         plan.Point(300, 300);
         return plan.ToMap();

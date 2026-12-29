@@ -36,7 +36,7 @@ void fragment() {
 	vec3 leaf = pow(COLOR.rgb, vec3(2.2)) * mix(vec3(0.85, 1.05, 0.8), vec3(1.25, 1.08, 0.85), smoothstep(0.35, 0.65, shade));
 	ALBEDO = leaf * (0.65 + 0.6 * texture(twig, UV).r) * (1.0 - 0.25 * wet);
 	// Snow lies in clumps on what reaches out flat.
-	if (snow > 0.0) ALBEDO = mix(ALBEDO, vec3(0.72, 0.76, 0.82), snow * smoothstep(0.35, 0.6, texture(noise, up_at.xy / 1.9).r + (up_at.z - 0.55) * 0.5 + (0.5 - UV.y) * 0.35));
+	if (snow > 0.0) ALBEDO = mix(ALBEDO, vec3(0.72, 0.76, 0.82), snow * smoothstep(0.5, 0.72, texture(noise, up_at.xy / 1.9).r + (up_at.z - 0.55) * 0.5 + (0.5 - UV.y) * 0.35));
 	ROUGHNESS = mix(0.85, 0.5, wet);
 	SPECULAR = 0.2;
 	BACKLIGHT = leaf * 0.9 * (1.0 - 0.6 * snow);

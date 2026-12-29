@@ -33,6 +33,7 @@ internal static class DesertMap
 
         plan.Twice(() => Enclose(plan));
         plan.Twice(() => Plant(plan));
+        plan.Tidy();
         plan.Mirror(fromWest: true);
         plan.Point(400, 400);
         return plan.ToMap();
