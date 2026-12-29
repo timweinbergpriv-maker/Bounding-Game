@@ -82,10 +82,11 @@ public class PathfinderTests
         // A yard with a wall all around, and the goal in the middle of it.
         for (var i = 280; i <= 320; i++)
             foreach (var (x, z) in new[] { (i, 280), (i, 320), (280, i), (320, i) }) map.Set(x, z, Terrain.Building, 4);
-        var pathfinder = new Pathfinder(map, clearance: 1);
+        var pathfinder = new Pathfinder(map, clearance: 2);
         var path = pathfinder.FindPath(new(100.5f, 300.5f), new(285.5f, 300.5f));
         Assert.NotNull(path);
-        Assert.Equal(new Vector2(279.5f, 300.5f), path[^1]);
+        // With its middle there its hull is right at the wall.
+        Assert.Equal(new Vector2(278.5f, 300.5f), path[^1]);
         Assert.True(pathfinder.Effort < 20_000, $"{pathfinder.Effort} cells for a place that cannot be reached.");
 
         // Once the wall has a breach it gets in.
