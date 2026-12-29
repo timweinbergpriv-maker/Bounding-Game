@@ -28,7 +28,7 @@ public partial class SettingsScreen(Action close) : Control
         _tabs.Position = new Vector2(83, 256);
         _tabs.AddThemeConstantOverride("separation", 8);
         AddChild(_tabs);
-        AddTab("Spiel", "Kamera, Pause und Schriftgröße.", () => ShowSettings(GameSettings.Play), GameSettings.Play);
+        AddTab("Spiel", "Sprache, Kamera, Pause und Schriftgröße.", () => ShowSettings(GameSettings.Play), GameSettings.Play);
         AddTab("Befehle", "Damit gehen deine Trupps ins Gefecht. Dort kannst du es für jeden Trupp auf der Befehlskarte ändern.", () => ShowSettings(GameSettings.Orders), GameSettings.Orders);
         AddTab("Grafik", "Anzeige und Bildqualität.", () => ShowSettings(GameSettings.Graphics), GameSettings.Graphics);
         AddTab("Ton", "Lautstärken und Funk.", ShowVolumes, [.. GameSettings.Sound, .. GameSettings.Radio]);

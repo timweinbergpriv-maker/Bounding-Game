@@ -35,6 +35,27 @@ public class VehicleTests
         Assert.All(squad.Members, man => Assert.Equal(vehicle.Position, man.Position));
     }
 
+    [Theory]
+    [InlineData("gen4-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
+    [InlineData("gen4-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    public void Between_trees_and_houses_vehicles_get_wherever_they_are_sent(string code)
+    {
+        var map = MapGenerator.Create(MapSettings.FromCode(code)!);
+        var simulation = new Simulation(map, 1);
+        var random = new Random(1);
+        Vector2 Somewhere() => simulation.World.Navigation.NearestDrivable(new(random.Next(5, map.Width - 5), random.Next(5, map.Depth - 5)));
+        var goals = new Dictionary<Squad, Vector2>();
+        for (var i = 0; i < 6; i++) goals[simulation.AddSquad(0, i % 2 == 0 ? SquadType.Tank : SquadType.Carrier, Somewhere(), 0)] = default;
+        for (var round = 0; round < 6; round++)
+        {
+            foreach (var squad in goals.Keys) Go(simulation, squad, goals[squad] = Somewhere());
+            Run(simulation, 1);
+            for (var i = 0; i < 300 && goals.Keys.Any(squad => squad.Vehicle!.Way is not null); i++) Run(simulation, 1);
+            foreach (var (squad, goal) in goals)
+                Assert.True(Vector2.Distance(squad.Vehicle!.Position, goal) < 5, $"Round {round}: {squad.Type} {squad.Id} at {squad.Vehicle.Position} instead of {goal}");
+        }
+    }
+
     [Fact]
     public void Two_carriers_meeting_head_on_get_past_each_other()
     {

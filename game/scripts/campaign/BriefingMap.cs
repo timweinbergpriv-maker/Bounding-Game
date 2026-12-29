@@ -54,12 +54,13 @@ public partial class BriefingMap(GameMap map, IReadOnlyList<MapNote> notes) : Co
     {
         const int size = 18;
         var place = Screen(note.Place);
-        var width = MenuStyle.Bold.GetStringSize(note.Name, fontSize: size).X;
+        var name = Words.Of(note.Name);
+        var width = MenuStyle.Bold.GetStringSize(name, fontSize: size).X;
         // Beside the sign, on the side where there is room.
         var isLeft = place.X + width + 30 > _notes.Size.X;
         var corner = place + new Vector2(isLeft ? -width - 18 : 18, 6);
         _notes.DrawRect(new Rect2(corner + new Vector2(-6, -size), new Vector2(width + 12, size + 8)), new Color(MenuStyle.Paper, 0.94f));
-        _notes.DrawString(MenuStyle.Bold, corner, note.Name, fontSize: size, modulate: ColorOf(note.Kind));
+        _notes.DrawString(MenuStyle.Bold, corner, name, fontSize: size, modulate: ColorOf(note.Kind));
         _notes.DrawCircle(place, 8, MenuStyle.Paper);
         if (note.Kind == MapNoteKind.Place) _notes.DrawArc(place, 6, 0, Mathf.Tau, 28, MenuStyle.Ink, 2.5f, true);
         else _notes.DrawCircle(place, 6, ColorOf(note.Kind), antialiased: true);

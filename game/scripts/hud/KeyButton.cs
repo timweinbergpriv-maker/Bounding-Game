@@ -61,7 +61,7 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
         DrawString(MenuStyle.Regular, place, KeyText, fontSize: KeySize, modulate: MenuStyle.FaintLight);
     }
 
-    private string KeyText => shortcut.Key == Key.None ? "" : shortcut.KeyName;
+    private string KeyText => shortcut.Key == Key.None ? "" : Words.Of(shortcut.KeyName);
 
     private float KeyWidth() => MenuStyle.Regular.GetStringSize(KeyText, fontSize: KeySize).X;
 
@@ -70,7 +70,7 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
         var beside = KeyText.Length > 0 ? KeyGap + KeyWidth() : 0;
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
             GetThemeStylebox(state).ContentMarginRight = beside;
-        var widest = texts.Max(text => MenuStyle.Regular.GetStringSize(text, fontSize: TextSize).X);
+        var widest = texts.Max(text => MenuStyle.Regular.GetStringSize(Words.Of(text), fontSize: TextSize).X);
         CustomMinimumSize = new Vector2(Mathf.Ceil(widest + beside), TextSize + 6 + 2 * Air);
         QueueRedraw();
     }

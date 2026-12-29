@@ -64,7 +64,7 @@ public sealed partial class SourceTexts
             // Texts broken over several lines are one text for the compiler and one for the translator.
             if (Whole(expression) is not { } whole) continue;
             var key = whole.Key.Trim();
-            if (!IsText(key)) continue;
+            if (!IsText(key) && !(IsAskedFor(expression) && Word().IsMatch(key))) continue;
             var line = node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
             _texts.Add(new(key, file, line));
             if (file.StartsWith("game/", StringComparison.Ordinal) && RemedyFor(whole.Node, whole.Key.Contains("{0}")) is { } remedy) _slips.Add(new(file, line, key, remedy));
@@ -75,7 +75,7 @@ public sealed partial class SourceTexts
     /// <summary>A plain text is looked up by the label that shows it. Everything else has to ask for itself.</summary>
     private static string? RemedyFor(ExpressionSyntax text, bool hasGaps)
     {
-        if (Asks(text.Parent)) return text is BinaryExpressionSyntax && hasGaps ? "Lücken und + vertragen sich nicht: einen einzigen Text mit $\"…\" daraus machen" : null;
+        if (Asks(text.Parent)) return hasGaps && text is BinaryExpressionSyntax sum && sum.DescendantNodes(node => node is BinaryExpressionSyntax).Any(part => part is LiteralExpressionSyntax) ? "Lücken und + vertragen sich nicht: einen einzigen Text mit $\"…\" daraus machen" : null;
         if (hasGaps) return "Words.Of($\"…\") darum setzen";
         for (var node = (SyntaxNode)text; node.Parent is ParenthesizedExpressionSyntax or ConditionalExpressionSyntax or SwitchExpressionArmSyntax
             or SwitchExpressionSyntax or BinaryExpressionSyntax or InterpolationSyntax; node = node.Parent)
@@ -85,6 +85,10 @@ public sealed partial class SourceTexts
         }
         return null;
     }
+
+    /// <summary>Whatever stands inside <c>Words.Of(…)</c> is a text, even a single small word.</summary>
+    private static bool IsAskedFor(ExpressionSyntax text) =>
+        text.AncestorsAndSelf().TakeWhile(node => node is not StatementSyntax and not MemberDeclarationSyntax).Any(node => Asks(node.Parent));
 
     private static bool Asks(SyntaxNode? parent) => parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call }
         && call.Expression.ToString() is "Words.Of" or "Words.Later";
