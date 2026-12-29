@@ -473,7 +473,7 @@ public class OperationTests
         Assert.DoesNotContain(StateOf(simulation, 1).Structures, structure => structure.Kind == StructureKind.Barracks);
         Assert.Equal(supply + Rules.Squads[SquadType.Rifle].Cost, StateOf(simulation, 0).Supply, 1f);
         Assert.True(simulation.Map.IsPassable(Middle(barracks)));
-        Assert.Equal(0, simulation.Map.ObstacleHeight(barracks.X + 1, barracks.Z + 1));
+        Assert.True(simulation.Map[barracks.X + 1, barracks.Z + 1] is Terrain.Grass or Terrain.Field);
 
         // The place is free again, and the new one is not mistaken for the old one.
         Assert.True(simulation.CanBuild(0, StructureKind.Barracks, Middle(barracks)));
