@@ -187,6 +187,8 @@ internal sealed class Vehicles(World world)
 
     /// <summary>So near to the ramp a man can climb in.</summary>
     private const float RampMetres = 3;
+    /// <summary>A squad told to get in at a place means the vehicle this near to it.</summary>
+    internal const float BoardReach = 6;
     private const float SecondsPerMan = 0.75f;
 
     /// <summary>The ramp stays down for so long after the last man.</summary>
@@ -388,9 +390,8 @@ internal sealed class Vehicles(World world)
     /// <summary>Has a squad get into the own vehicle at the place, if there is room for all of it.</summary>
     public void Board(Squad squad, Vector2 place)
     {
-        const float reach = 6;
         if (squad.Vehicle is not null) return;
-        var vehicle = _all.Where(vehicle => !vehicle.IsWreck && vehicle.Squad.Player == squad.Player && vehicle.DistanceTo(place) <= reach)
+        var vehicle = _all.Where(vehicle => !vehicle.IsWreck && vehicle.Squad.Player == squad.Player && vehicle.DistanceTo(place) <= BoardReach)
             .MinBy(vehicle => vehicle.DistanceTo(place));
         if (squad.Ride is not null && vehicle != squad.Ride) squad.Reasons.Refuse("Sitzt schon in einem Fahrzeug");
         if (vehicle is null && squad.Ride is null) squad.Reasons.Refuse("Dort steht kein eigenes Fahrzeug");
@@ -487,7 +488,13 @@ internal sealed class Vehicles(World world)
             return;
         }
         (riders.Ride, vehicle.Riders, vehicle.Riding) = (null, null, Riding.None);
-        if (vehicle.AfterRide is var (order, centre, facing)) riders.Follow(order, centre, facing);
+        if (vehicle.AfterRide is var (order, centre, facing))
+        {
+            // Engineers who got out to put up a building are still to do that.
+            var (isBuilding, site) = (riders.IsBuilding, riders.Site);
+            riders.Follow(order, centre, facing);
+            if (isBuilding) riders.TakeSite(site);
+        }
         else riders.Tactics.Reset();
         vehicle.AfterRide = null;
     }

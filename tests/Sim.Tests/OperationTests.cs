@@ -866,6 +866,86 @@ public class OperationTests
     }
 
     [Fact]
+    public void A_new_building_waits_until_the_engineers_have_finished_the_one_they_are_at()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        foreach (var kind in new[] { StructureKind.Barracks, StructureKind.AidStation, StructureKind.Armoury })
+        {
+            simulation.World.Operation!.Sides[0].Supply = 1000;
+            simulation.Submit(0, new BuildCommand([engineers.Id], kind, RoomFor(simulation, 0, kind)));
+            Run(simulation, 1);
+        }
+        Assert.Equal([false, true, true], Sites().Select(site => site.IsWaiting));
+
+        // One after the other, in the order they were asked for, and nobody has to be told again.
+        for (var next = 0; next < 3; next++)
+        {
+            for (var second = 0; second < 150 && Sites()[next].Built < 1; second++)
+            {
+                Assert.All(Sites().Skip(next + 1), site => Assert.InRange(site.Built, 0, 0.01f));
+                Run(simulation, 1);
+            }
+            Assert.Equal(1, Sites()[next].Built);
+        }
+        Run(simulation, 1);
+        Assert.False(engineers.IsBuilding);
+
+        StructureState[] Sites() => [.. StateOf(simulation, 0).Structures.Where(structure => structure.Player == 0 && structure.Kind != StructureKind.Base).OrderBy(structure => structure.Id)];
+    }
+
+    [Fact]
+    public void Engineers_leave_a_building_only_when_they_are_told_to()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        simulation.World.Operation!.Sides[0].Supply = 1000;
+        var first = RoomFor(simulation, 0, StructureKind.Barracks);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, first));
+        Run(simulation, 1);
+        var second = RoomFor(simulation, 0, StructureKind.AidStation);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.AidStation, second));
+        Run(simulation, 1);
+
+        // Sent to the second one they begin there, and afterwards go back to the first by themselves.
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(second)));
+        Run(simulation, 1);
+        Assert.True(Site(StructureKind.Barracks).IsWaiting);
+        Assert.False(Site(StructureKind.AidStation).IsWaiting);
+        for (var i = 0; i < 250 && Site(StructureKind.Barracks).Built < 1; i++) Run(simulation, 1);
+        Assert.Equal(1, Site(StructureKind.AidStation).Built);
+        Assert.Equal(1, Site(StructureKind.Barracks).Built);
+
+        // Any other order ends it: they stay where they were sent.
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Armoury, RoomFor(simulation, 0, StructureKind.Armoury)));
+        Run(simulation, 1);
+        simulation.Submit(0, new StopCommand([engineers.Id]));
+        Run(simulation, 20);
+        Assert.True(Site(StructureKind.Armoury).IsWaiting);
+        Assert.False(engineers.IsBuilding);
+
+        StructureState Site(StructureKind kind) => StateOf(simulation, 0).Structures.Single(structure => structure.Player == 0 && structure.Kind == kind);
+    }
+
+    [Fact]
+    public void Engineers_finish_a_position_before_they_go_to_a_new_building()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        var here = engineers.Centre;
+        simulation.Submit(0, new FortifyCommand([engineers.Id], WorkKind.Sandbags, here, here + new Vector2(4, 0)));
+        Run(simulation, 1);
+        Assert.True(engineers.Tactics.HasWork);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+        Run(simulation, 1);
+        Assert.True(engineers.Tactics.HasWork);
+
+        for (var i = 0; i < 400 && StateOf(simulation, 0).Structures.Any(structure => structure is { Player: 0, Built: < 1 }); i++) Run(simulation, 1);
+        Assert.Contains(StateOf(simulation, 0).Structures, structure => structure is { Player: 0, Kind: StructureKind.Barracks, Built: 1 });
+        Assert.DoesNotContain(StateOf(simulation, 0).Structures, structure => structure.IsWaiting);
+    }
+
+    [Fact]
     public void An_operation_can_be_saved_and_goes_on_the_same_way()
     {
         var simulation = Village(5);

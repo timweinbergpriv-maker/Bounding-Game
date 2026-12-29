@@ -118,7 +118,8 @@ internal sealed class Table : IDisposable
         Assert.Equal(expected.Length, actual.Length);
         foreach (var (wanted, found) in expected.Zip(actual))
         {
-            Assert.Equal(wanted with { Plan = null }, found with { Plan = null });
+            Assert.Equal(wanted with { Plan = null, Next = null }, found with { Plan = null, Next = null });
+            Assert.Equal(wanted.Next, found.Next);
             Assert.Equal(wanted.Plan is null, found.Plan is null);
             if (wanted.Plan is null || found.Plan is null) continue;
             Assert.Equal(wanted.Plan.Way, found.Plan.Way);
