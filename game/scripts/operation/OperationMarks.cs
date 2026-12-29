@@ -80,6 +80,19 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
                 note.Length > 0 || !isOwn || isAttacked ? color : new Color(color, 0.7f), MenuStyle.Night);
         }
 
+        foreach (var (tail, tip) in Threats(operation))
+        {
+            const float width = 3;
+            var along = SimVector.Normalize(tip - tail);
+            var across = new SimVector(-along.Y, along.X) * width;
+            var neck = tip - along * 10;
+            SimVector[] outline = [tail - across, neck - across, neck - 2.4f * across, tip, neck + 2.4f * across, neck + across, tail + across];
+            var corners = outline.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.4f).ToArray();
+            if (corners.Any(view.IsBehind)) continue;
+            canvas.DrawPolyline([.. corners.Append(corners[0]).Select(view.ToScreen)], new Color(MenuStyle.Alarm, 0.8f), 2.2f, true);
+            Write(canvas, view.ToScreen(session.Map.ToWorld((tail + tip) / 2) + Vector3.Up * 4), "Angriff erwartet", 14, MenuStyle.Alarm, MenuStyle.Night);
+        }
+
         if (building() is not { } sketch) return;
         if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is not { Width: > 0 } home) return;
         // The ring follows the ground, so that it shows on a slope where building ends.
@@ -147,6 +160,14 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 12, color, MenuStyle.Paper);
         }
 
+        foreach (var (tail, tip) in Threats(operation))
+        {
+            Vector2 from = OnMap(view, tail), to = OnMap(view, tip), along = (to - from).Normalized() * 14, across = along.Orthogonal() * 0.6f;
+            canvas.DrawLine(from, to - along, MapTroops.Enemy, 4, true);
+            canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MapTroops.Enemy);
+            Write(canvas, (from + to) / 2 + new Vector2(0, -12), "Angriff erwartet", 13, MapTroops.Enemy, MenuStyle.Paper);
+        }
+
         if (building() is not { } sketch) return;
         if (operation.Structures.FirstOrDefault(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base) is { Width: > 0 } home)
             canvas.DrawArc(OnMap(view, OperationText.Middle(home)), Rules.BuildRadius * scale, 0, Mathf.Tau, 64, new Color(MenuStyle.Ink, 0.6f), 1.4f, true);
@@ -154,6 +175,19 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         var ink = sketch.IsAllowed ? MenuStyle.Ink : MapTroops.Enemy;
         canvas.DrawRect(place, new Color(ink, 0.3f));
         canvas.DrawRect(place, ink, false, 1.8f);
+    }
+
+    /// <summary>Arrows from the edge of the map towards the position, where the next wave is expected. Once it is there, the men show it themselves.</summary>
+    private static IEnumerable<(SimVector Tail, SimVector Tip)> Threats(OperationState operation)
+    {
+        const float shortest = 30, longest = 60;
+        if (operation is not { Winner: < 0, Defence: { Phase: WavePhase.Lull } defence }) yield break;
+        var home = OperationText.Middle(operation.Structures.FirstOrDefault(structure => structure.Kind == StructureKind.Base));
+        foreach (var axis in defence.Axes)
+        {
+            var way = home - axis;
+            yield return (axis, axis + way / way.Length() * Math.Clamp(way.Length() * 0.4f, shortest, longest));
+        }
     }
 
     /// <summary>Own in the colour of the text, the enemy in red, nobody's faint.</summary>

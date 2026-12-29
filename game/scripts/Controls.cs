@@ -70,6 +70,9 @@ public static class Controls
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
     public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
 
+    public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
+        "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.J);
+
     public static readonly Shortcut TrialShell = new("trial_shell", "Testeinschlag",
         "Lässt eine schwere Granate dort einschlagen, wo die Maus ist. Nur zum Ausprobieren und nur im Einzelspiel.", Key.K);
 
@@ -114,7 +117,7 @@ public static class Controls
     [
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
-        ("Operation", [Recruit, Build, TurnBuilding]),
+        ("Operation", [Recruit, Build, TurnBuilding, CallWave]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),

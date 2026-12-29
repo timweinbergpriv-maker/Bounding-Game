@@ -49,7 +49,8 @@ public partial class Main : Node3D
                         Loaded = null,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
-                        Mode = loaded.Session.Current.Operation is null ? GameMode.Battle : GameMode.Operation,
+                        Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
+                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
                     };
                     Open(loaded.Session);
                     Restore(loaded.View);
@@ -64,7 +65,15 @@ public partial class Main : Node3D
                 Inspection.AddSquads(simulation);
                 simulation.AllowsTrials = true;
                 // An operation needs an opponent who builds up and takes sites as well.
-                IBot[] opponents = Inspection.IsAlone ? [] : [simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map)];
+                IBot[] opponents = Inspection.IsAlone ? [] :
+                [
+                    simulation.Mode switch
+                    {
+                        GameMode.Operation => new OperationBot(1, simulation.Map),
+                        GameMode.Defence => new WaveBot(1, simulation.Map),
+                        _ => new GarrisonBot(1, simulation.Map),
+                    },
+                ];
                 Open(new LocalSession(simulation, player: 0, [.. opponents, .. Inspection.Staging()]));
                 break;
             case MatchKind.Host:
@@ -127,7 +136,7 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence);
 
     private void Open(IGameSession session)
     {

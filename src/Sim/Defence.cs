@@ -61,7 +61,6 @@ internal sealed class Defence
     private readonly Vector2[] _entries;
 
     private Vector2[] _axes = [];
-    private int _beaten;
     private int _until;
     private int _strengthAtStart;
 
@@ -121,12 +120,13 @@ internal sealed class Defence
             Attack(simulation);
             return News.WaveComes;
         }
-        var isSpent = Fit() <= _strengthAtStart * Rules.BrokenShare;
+        var isSpent = Fit(Attacker) <= _strengthAtStart * Rules.BrokenShare;
         if (!isSpent && (_world.Tick < _until || isBaseInDanger)) return null;
 
         // A wave that hangs on too long is joined by the next one. After the last one that means the enemy has given up.
-        _beaten++;
-        if (_options.Waves > 0 && _beaten >= _options.Waves)
+        // With nobody left to hold the position, it is only a matter of time until they walk in.
+        if (!isSpent && IsLast && Fit(Defender) == 0) return null;
+        if (IsLast)
         {
             IsHeld = true;
             return News.WaveBeaten;
@@ -159,7 +159,7 @@ internal sealed class Defence
             var number = squads.Take(i).Index().Count(other => (_axes.Length > 1 && other.Index % 3 == 2 ? 1 : 0) == axis);
             simulation.AddSquad(Attacker, squads[i], PlaceAt(_axes[axis], number), Formations.Facing(_position - _axes[axis]));
         }
-        _strengthAtStart = Fit();
+        _strengthAtStart = Fit(Attacker);
         var way = _axes.Max(axis => Vector2.Distance(axis, _position));
         _until = _world.Tick + World.Ticks(Rules.LongestSeconds + way / Balance.Default.Movement.Speeds[Approach.Careful]);
     }
@@ -171,7 +171,7 @@ internal sealed class Defence
     private List<SquadType> Compose()
     {
         var worth = (Rules.FirstWorth + Rules.WorthPerWave * (Wave - 1)) * _options.Strength;
-        worth = MathF.Min(worth, Rules.MostWorth) - Fit();
+        worth = MathF.Min(worth, Rules.MostWorth) - Fit(Attacker);
         var kinds = Rules.Attackers.Where(kind => kind.Value.From <= Wave).ToList();
         var squads = new List<SquadType> { SquadType.Rifle };
         worth -= Rules.Attackers[SquadType.Rifle].Worth;
@@ -247,8 +247,10 @@ internal sealed class Defence
     private float AngleBetween(Vector2 a, Vector2 b) =>
         MathF.Abs(MathF.IEEERemainder(Formations.Facing(a - _position) - Formations.Facing(b - _position), MathF.Tau));
 
-    /// <summary>The attackers who can still go on.</summary>
-    private int Fit() => _world.Soldiers.Count(soldier => soldier.Squad.Player == Attacker
+    private bool IsLast => _options.Waves > 0 && Wave >= _options.Waves;
+
+    /// <summary>The men of a player who can still go on.</summary>
+    private int Fit(int player) => _world.Soldiers.Count(soldier => soldier.Squad.Player == player
         && soldier.Condition is { Wound: < Wound.Severe, IsConscious: true, Spirit: not Spirit.Broken });
 
     private int Fallen() => _world.Soldiers.Count(soldier => soldier.Squad.Player == Attacker && !soldier.Condition.IsConscious);

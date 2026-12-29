@@ -71,6 +71,7 @@ public class SnapshotCodecTests
         {
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
+            Defence = new DefenceState(4, 8, WavePhase.Assault, 45, [new Vector2(6, 120.25f), new Vector2(140, 193.5f)], 61),
         },
         Air = new AirState(
             [
@@ -158,7 +159,9 @@ public class SnapshotCodecTests
 
     private static void AssertSame(OperationState expected, OperationState actual)
     {
-        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [] }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [] });
+        Assert.Equal(expected with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null }, actual with { Sites = [], Structures = [], Roads = [], Trucks = [], Stretchers = [], Defence = null });
+        Assert.Equal(expected.Defence! with { Axes = [] }, actual.Defence! with { Axes = [] });
+        Assert.Equal(expected.Defence!.Axes, actual.Defence!.Axes);
         Assert.Equal(expected.Trucks.Length, actual.Trucks.Length);
         foreach (var (truck, arrived) in expected.Trucks.Zip(actual.Trucks))
         {
@@ -406,7 +409,8 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Defence");
+        AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
