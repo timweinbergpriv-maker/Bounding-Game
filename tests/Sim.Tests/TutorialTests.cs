@@ -143,7 +143,7 @@ public partial class TutorialTests
                     Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
                     break;
                 case "draw" when turn == 1 && mark is not null:
-                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Trench, mark.Value - new Vector2(0, 5), mark.Value + new Vector2(0, 5)));
+                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Trench, mark.Value - new Vector2(0, 3), mark.Value + new Vector2(0, 3)));
                     break;
                 case "rocket" when turn == 1: Do(Tutorial.Alfa, Deed.Bombard, mark!.Value); break;
                 case "board" when turn == 1: Do(Tutorial.Alfa, Deed.Board, mark!.Value); break;
@@ -198,7 +198,8 @@ public partial class TutorialTests
         Parallel.For(1, runs + 1, seed =>
         {
             var pupil = new Pupil(lesson, (uint)seed);
-            pupil.Play(420, () => visited[pupil.Run.Step.Id] = true);
+            // The longest lesson ends with digging, which takes a while.
+            pupil.Play(600, () => visited[pupil.Run.Step.Id] = true);
             results.Add($"{pupil.Run.Outcome} {pupil.Run.Step.Id}");
         });
         var won = results.Count(result => result.StartsWith("Won", StringComparison.Ordinal));

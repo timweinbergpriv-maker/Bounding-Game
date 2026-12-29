@@ -154,7 +154,7 @@ public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Com
 /// <param name="Bends">Where the line bends between its two ends.</param>
 /// <param name="HasCoveredWay">Behind the middle of a trench goes a way under a roof. Only engineers build that.</param>
 public sealed record FortifyCommand(
-    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, bool HasCoveredWay = false) : Command(SquadIds)
+    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false) : Command(SquadIds)
 {
     public const int MostBends = 14;
 

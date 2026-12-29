@@ -68,7 +68,9 @@ internal static class PositionsLesson
                 + "Dann gräbt sich jeder Soldat ein Loch. Das dauert etwa eine Minute.",
                 new Goal("Bravo im Ring eingraben lassen", stage => stage.Heard<FortifyCommand>().Any(command =>
                     command.Kind == WorkKind.Foxhole && command.SquadIds.Contains(stage[Bravo].Id))),
-                new Goal("Warten, bis die Löcher fertig sind", stage => DugIn(stage, Bravo) >= 5))
+                new Goal("Warten, bis die Löcher fertig sind", stage => DugIn(stage, Bravo) >= 5
+                    // The storm before may have cost so many men that there are never five holes.
+                    || (stage.IsDoneBuilding(Bravo) && stage.Works(WorkKind.Foxhole, DigPlace, 15) > 0)))
             {
                 Marks = _ => [new Mark(DigPlace, 6, "Eingraben")],
                 Hint = "Nach der Taste zeigt dir das Spiel, wo die Löcher hinkommen. Klick dann mit links in den Ring.",
