@@ -282,6 +282,7 @@ public sealed class Squad
         Player = player;
         Type = type;
         Tactics = new Tactics(world, this);
+        Reasons = NewReasons();
     }
 
     public int Id { get; }
@@ -340,6 +341,12 @@ public sealed class Squad
     internal Vector2 Start { get; set; }
 
     internal Tactics Tactics { get; }
+
+    /// <summary>What to tell the player when the squad does not do what he asked.</summary>
+    [field: IfMissing(From = nameof(NewReasons))]
+    internal Reasons Reasons { get; }
+
+    private Reasons NewReasons() => new(_world, this);
 
     /// <summary>True after the leader fell, until the next man has taken over.</summary>
     public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;
@@ -407,6 +414,7 @@ public sealed class Squad
     {
         (OrderCentre, OrderFacing) = (centre, facing);
         HasDestination = true;
+        Reasons.NoteGoal(centre);
     }
 
     internal void Halt()
