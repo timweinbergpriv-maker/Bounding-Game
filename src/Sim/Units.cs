@@ -124,6 +124,10 @@ public sealed class Soldier
     /// <summary>True when an enemy watched him go down, who then knows where he lies.</summary>
     internal bool WasSeenFalling { get; private set; }
 
+    /// <summary>The side he has given himself up to, or -1.</summary>
+    [field: IfMissing(-1)]
+    public int Captor { get; private set; } = -1;
+
     /// <summary>Takes the stance and height that bring his eyes to the given level.</summary>
     internal void RaiseTo(float eyeHeight)
     {
@@ -160,6 +164,13 @@ public sealed class Soldier
 
     internal void Act()
     {
+        if (Condition is { IsCaptive: true, Wound: < Wound.Critical, IsEvacuated: false })
+        {
+            Captives.Lead(_world, this);
+            if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed) Drop();
+            if (Action is null) WantedVelocity = Vector2.Zero;
+            return;
+        }
         if (!Condition.IsConscious || Vehicle is not null) return;
         if (IsCarried)
         {
@@ -212,6 +223,19 @@ public sealed class Soldier
         Duty = null;
         WasSeenFalling = _world.Soldiers.Any(other =>
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
+    }
+
+    /// <summary>He puts his hands up for the given side. The squad goes on without him.</summary>
+    internal void GiveUp(int captor)
+    {
+        Condition.GiveUp();
+        Drop();
+        (Captor, IsAway, WasSeenFalling) = (captor, true, true);
+        if (Condition.Wound < Wound.Severe) (Stance, RaisedTo) = (Stance.Standing, null);
+        WantedVelocity = Velocity = Vector2.Zero;
+        Activity = Activity.Idle;
+        OrderedPlace = null;
+        Duty = null;
     }
 
     /// <summary>Others carry him away. Whoever follows him in the squad takes over the lead.</summary>

@@ -58,7 +58,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
     public List<PlanSketch> Sketch(bool all)
     {
         var men = session.Current.Soldiers
-            .Where(man => man.Player == session.Player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+            .Where(man => man.Player == session.Player && man.IsFit).ToLookup(man => man.SquadId);
         var squads = session.Current.Squads
             .Where(squad => squad.Player == session.Player && men.Contains(squad.Id)).ToList();
         // The simulation spreads several squads by these. What is drawn begins where most of the men are.

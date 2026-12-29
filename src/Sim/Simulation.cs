@@ -192,6 +192,7 @@ public sealed class Simulation
         _world.Missions.Update();
         _world.Drones.Update();
         _world.Vehicles.Update();
+        Captives.Update(_world);
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
@@ -259,7 +260,7 @@ public sealed class Simulation
     private void Live(Soldier soldier)
     {
         if (!soldier.Condition.IsAlive) return;
-        if (soldier.Condition.IsConscious && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
+        if ((soldier.Condition.IsConscious || soldier.Condition is { IsCaptive: true, Wound: < Wound.Critical, IsEvacuated: false }) && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
         var squad = soldier.Squad;
         var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !HasCompany(soldier);
         var hasDied = soldier.Condition.Pass(TickSeconds, soldier.Velocity.Length(),

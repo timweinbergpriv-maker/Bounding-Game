@@ -164,6 +164,8 @@ public static class OperationText
             News.MenArrived => "Ersatzleute sind angekommen und gehen zu ihren Trupps.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
+            News.GaveUp => "Einer deiner Soldaten hat sich ergeben.",
+            News.Captured => "Ein Gegner hat sich ergeben und geht in Gefangenschaft.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
             News.ArtilleryReady => "Die Artillerie ist bereit.",
             News.ArtilleryBlind => "Niemand sieht, wo die Granaten einschlagen. Die Artillerie schießt nach Karte und trifft schlechter.",
@@ -178,7 +180,7 @@ public static class OperationText
 
     /// <summary>Bad news stand out.</summary>
     public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked
-        or News.OutpostLost or News.OutpostEmpty or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes;
+        or News.OutpostLost or News.OutpostEmpty or News.GaveUp or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

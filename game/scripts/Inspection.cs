@@ -614,10 +614,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (kind == "outpost" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Outpost).ToArray() is [var outpost, ..]) return OperationText.Middle(outpost);
         Func<SoldierState, bool>? isMeant = kind switch
         {
-            "enemy" => soldier => soldier.Player != session.Player && soldier.Wound < Wound.Critical,
+            "enemy" => soldier => soldier.Player != session.Player && soldier.IsFit,
             "climbing" => soldier => soldier.Activity == Activity.Climbing && session.Map.TerrainAt(soldier.Position) == Terrain.LowWall,
             "crawling" => soldier => soldier.Activity != Activity.Idle && soldier.Stance == Stance.Prone,
             "fallen" => soldier => soldier.Wound >= Wound.Critical,
+            "captive" => soldier => soldier.Gesture == Gesture.GivenUp,
             "carrying" => soldier => session.Current.Operation is { } field && field.Stretchers.Any(one => one.IsCarried && one.PatientId == soldier.Id),
             "loading" => soldier => soldier is { Gesture: Gesture.Treating, Details.Action: ActionKind.CarryStretcher },
             "medics" => soldier => session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Medic),
@@ -667,7 +668,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 _followed = wishes.ContainsKey("--follow") ? first.Id : null;
                 return first.Position;
             }
-            if (kind is "carrying" or "loading" && (int)(time / Simulation.TickSeconds) % (15 * Simulation.TicksPerSecond) == 0 && session.Current.Soldiers.All(man => man.Wound < Wound.Critical)
+            if (kind is "carrying" or "loading" && (int)(time / Simulation.TickSeconds) % (15 * Simulation.TicksPerSecond) == 0 && session.Current.Soldiers.All(man => man.IsFit)
                 && session.Current.Soldiers.Where(man => session.Current.Squads.Any(squad => squad.Id == man.SquadId && squad.Player == session.Player && squad.Type == SquadType.Rifle)).ToArray() is [.., var target])
             {
                 GD.Print($"Shell at {time} s: {string.Join(' ', session.Current.Soldiers.Where(man => man.Player == session.Player).Select(man => man.Wound))}");

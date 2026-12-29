@@ -150,6 +150,7 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         Count("Eingesetzte Soldaten", own.Men, enemy.Men);
         Count("Davon ausgefallen", own.Out, enemy.Out);
         Count("Davon gefallen", own.Dead, enemy.Dead);
+        Count("Davon in Gefangenschaft", own.Captured, enemy.Captured);
         Count("Eingesetzte Trupps", own.Squads, enemy.Squads);
         Count("Verlorene Fahrzeuge", own.VehiclesLost, enemy.VehiclesLost);
         Count("Verlorene Lastwagen", own.LorriesLost, enemy.LorriesLost);
@@ -168,6 +169,7 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         Count("Eigene Soldaten", own.Men);
         Count("Davon ausgefallen", own.Out);
         Count("Davon gefallen", own.Dead);
+        Count("Davon in Gefangenschaft", own.Captured);
         Count("Verlorene Fahrzeuge", own.VehiclesLost);
         Count("Verlorene Lastwagen", own.LorriesLost);
         return table;

@@ -278,7 +278,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _strength.Text = session.Current.Sandbox is { } sandbox
             ? Words.Of($"Deine Seite {sandbox.Fit[0]} von {sandbox.Men[0]}, Gegner {sandbox.Fit[1]} von {sandbox.Men[1]}")
-            : Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");
+            : Words.Of($"Einsatzfähig {own.Count(man => man.IsFit)} von {own.Count}");
         _framesPerSecond.Visible = GameSettings.ShowFrameRate.Pick(true, false);
         _framesPerSecond.Text = Words.Of($"{Engine.GetFramesPerSecond():0} Bilder/s");
 
@@ -288,7 +288,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id));
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.IsFit), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id));
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
         var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();

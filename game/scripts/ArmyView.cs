@@ -126,12 +126,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             }
             var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
-            var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
+            var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
             var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + raised;
             view.Show(place, facing, shown, lift, (float)delta, PauseAt(camera, place), bearing);
 
-            if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
+            if (now.Details is not { } details || !_selected.Contains(now.SquadId) || !now.IsFit) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
             _destinations.SetInstanceTransform(destinations++,
                 new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * 0.08f));
@@ -165,7 +165,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
             if (now.IsAboard) continue;
             view.IsIndoors = IsIndoors(now.Position);
-            view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(now.Position, now.Facing) : 0;
+            view.Crowded = now.Stance == Stance.Prone && now.IsFit ? CrowdedBy(now.Position, now.Facing) : 0;
             view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
                 && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
             view.HasStretcher = keepers.Contains(now.Id);
@@ -238,7 +238,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (hasChanged)
         {
             _walks.Remove(man.Id);
-            if (man.Wound < Wound.Critical && Vehicles?.CarrierNear(place) is { } vehicle) _walks[man.Id] = new RampWalk(vehicle, man.IsAboard, _soldiers[man.Id].Position);
+            if (man.IsFit && Vehicles?.CarrierNear(place) is { } vehicle) _walks[man.Id] = new RampWalk(vehicle, man.IsAboard, _soldiers[man.Id].Position);
         }
         return _walks.GetValueOrDefault(man.Id);
     }
@@ -300,7 +300,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     private void Gather(float seconds)
     {
-        foreach (var men in session.Current.Soldiers.Where(man => man.Player == session.Player && man.Wound < Wound.Critical).GroupBy(man => man.SquadId))
+        foreach (var men in session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).GroupBy(man => man.SquadId))
         {
             if (!_gatherings.TryGetValue(men.Key, out var gathering)) _gatherings[men.Key] = gathering = new Gathering();
             gathering.Update([.. men.Select(man => PlaceOf(man).ToSim())], seconds);
@@ -321,7 +321,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     }
 
     /// <summary>Whether a man of the selected squads could still get into a vehicle.</summary>
-    public bool IsAnyOnFoot => session.Current.Soldiers.Any(man => man is { IsAboard: false, Wound: < Wound.Critical } && Selected.Contains(man.SquadId));
+    public bool IsAnyOnFoot => session.Current.Soldiers.Any(man => man is { IsAboard: false, IsFit: true } && Selected.Contains(man.SquadId));
 
     /// <summary>Whether one of the selected squads rides in a vehicle, or a selected vehicle has passengers.</summary>
     public bool CanDismount => session.Current.Vehicles.Any(vehicle => vehicle.Aboard > 0 && Selected.Contains(vehicle.SquadId))
@@ -332,7 +332,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
-        _selected.Contains(man.SquadId) && man is { Wound: < Wound.Critical, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon });
+        _selected.Contains(man.SquadId) && man is { IsFit: true, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon });
 
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>
@@ -340,7 +340,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>Own men who can still act, without the passengers of vehicles, with the point that selection tests against: the chest.</summary>
     public IEnumerable<(int SquadId, Vector3 Chest)> OwnSoldiers() =>
-        session.Current.Soldiers.Where(soldier => soldier.Player == session.Player && soldier.Wound < Wound.Critical)
+        session.Current.Soldiers.Where(soldier => soldier.Player == session.Player && soldier.IsFit)
             .Where(soldier => _soldiers.ContainsKey(soldier.Id) && !IsPassenger(soldier))
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 

@@ -52,7 +52,11 @@ public sealed record SoldierDetails(
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
-    GearType Gear = GearType.None, bool IsAboard = false);
+    GearType Gear = GearType.None, bool IsAboard = false)
+{
+    /// <summary>True for a man who takes part in the fight: neither out of action nor a prisoner.</summary>
+    public bool IsFit => Wound < Wound.Critical && Gesture != Gesture.GivenUp;
+}
 
 /// <summary>
 /// What an own squad is about to do. Way holds the corners of the way it is taking, from where it

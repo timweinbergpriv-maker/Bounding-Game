@@ -72,7 +72,7 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
         var picture = GetViewportRect().Grow(100);
         foreach (var man in session.Current.Soldiers)
         {
-            if (man.Wound >= Wound.Critical || !army.Selected.Contains(man.SquadId)) continue;
+            if (!man.IsFit || !army.Selected.Contains(man.SquadId)) continue;
             var head = army.PlaceOf(man) + Vector3.Up * (man.Height + 0.25f);
             var alpha = Mathf.InverseLerp(ManGone, ManFades, eye.GlobalPosition.DistanceTo(head));
             if (alpha <= 0 || camera.IsBehind(head)) continue;

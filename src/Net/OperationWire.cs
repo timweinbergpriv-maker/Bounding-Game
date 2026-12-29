@@ -77,6 +77,7 @@ internal sealed record WireResult(int Tick, SideResult[] Sides)
             writer.UInt(side.VehiclesLost);
             writer.UInt(side.LorriesLost);
             writer.UInt(side.Sites);
+            writer.UInt(side.Captured);
         }
     }
 
@@ -85,7 +86,7 @@ internal sealed record WireResult(int Tick, SideResult[] Sides)
         var tick = reader.UInt(int.MaxValue);
         var sides = new SideResult[reader.UInt(MostSides)];
         for (var i = 0; i < sides.Length; i++)
-            sides[i] = new SideResult(Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader));
+            sides[i] = new SideResult(Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader), Number(ref reader));
         return new WireResult(tick, sides);
 
         static int Number(ref ByteReader reader) => reader.UInt(int.MaxValue);
