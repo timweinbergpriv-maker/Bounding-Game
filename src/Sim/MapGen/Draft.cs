@@ -28,6 +28,7 @@ internal sealed class Draft
     private readonly Terrain[] _ground;
     private readonly float[] _roadDistance;
     private readonly float[] _waterDistance;
+    private readonly bool[] _isYard;
 
     public Draft(MapSettings settings, uint seed) : this((int)settings.Size, seed) => Settings = settings;
 
@@ -40,6 +41,7 @@ internal sealed class Draft
         Heights = new float[(Size + 1) * (Size + 1)];
         _roadDistance = new float[Size * Size];
         _waterDistance = new float[(Size + 1) * (Size + 1)];
+        _isYard = new bool[Size * Size];
         Array.Fill(_roadDistance, FarAway);
         Array.Fill(_waterDistance, FarAway);
     }
@@ -76,7 +78,10 @@ internal sealed class Draft
     /// <summary>Metres from the corner of a cell to the middle of the nearest river or stream.</summary>
     public ref float WaterDistance(int x, int z) => ref _waterDistance[z * (Size + 1) + x];
 
-    /// <summary>The same for places between the corners and outside of the map.</summary>
+    /// <summary>True on the ground that a wall or hedge encloses for a house. The generator marks it, a map made by hand does not.</summary>
+    public ref bool IsYard(int x, int z) => ref _isYard[z * Size + x];
+
+    /// <summary>Like <see cref="WaterDistance"/>, for places between the corners and outside of the map.</summary>
     public float WaterDistanceAt(Vector2 p) =>
         WaterDistance(Math.Clamp((int)(p.X + 0.5f), 0, Size), Math.Clamp((int)(p.Y + 0.5f), 0, Size));
 

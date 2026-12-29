@@ -300,7 +300,7 @@ nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen5-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
+Startparameter `--map=gen6-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
