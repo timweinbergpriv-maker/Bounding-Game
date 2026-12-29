@@ -98,8 +98,8 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
     {
         MenuEntry entry = null!;
         var ask = new SecondClick(() => entry, () => IsKept() ? null : save is null
-            ? $"{text}? Der Stand geht verloren."
-            : $"{text}? Was nicht gespeichert ist, geht verloren.");
+            ? Words.Of($"{text}? Der Stand geht verloren.")
+            : Words.Of($"{text}? Was nicht gespeichert ist, geht verloren."));
         entry = Entry(text, help, () => ask.Press(() =>
         {
             GetTree().Paused = false;

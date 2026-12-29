@@ -130,7 +130,7 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
             return;
         }
         GD.PushWarning($"Speichern: {problem}");
-        Say($"Speichern fehlgeschlagen. {SaveFiles.Explain(problem)}");
+        Say(Words.Of($"Speichern fehlgeschlagen. {SaveFiles.Explain(problem)}"));
     }
 
     private void LoadQuick()
@@ -150,7 +150,7 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
         catch (Exception problem)
         {
             GD.PushWarning($"Schnell laden: {problem}");
-            Say($"Laden fehlgeschlagen. {SaveFiles.Explain(problem)}");
+            Say(Words.Of($"Laden fehlgeschlagen. {SaveFiles.Explain(problem)}"));
         }
     }
 

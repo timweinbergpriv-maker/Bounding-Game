@@ -119,9 +119,9 @@ public partial class SavesScreen : Control
         // Saving over a match that can no longer be used is fine, loading it is not.
         var isUsable = _save is not null || game.Info is { IsLoadable: true };
         ChoiceEntry entry = null!;
-        var ask = new SecondClick(() => entry, () => _save is not null ? $"„{game.Name}“ überschreiben?"
-            : _losesMatch() ? "Laden? Was nicht gespeichert ist, geht verloren." : null);
-        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter }
+        var ask = new SecondClick(() => entry, () => _save is not null ? Words.Of($"„{game.Name}“ überschreiben?")
+            : _losesMatch() ? Words.Of("Laden? Was nicht gespeichert ist, geht verloren.") : null);
+        entry = new ChoiceEntry(game.Name, 22, () => ask.Press(() => Pick(game)), isAction: isUsable) { SizeFlagsVertical = SizeFlags.ShrinkCenter, AutoTranslateMode = AutoTranslateModeEnum.Disabled }
             .Explain(_save is not null ? "Überschreibt diesen Spielstand mit dem jetzigen Stand." : isUsable ? "Lädt diesen Spielstand. Das Spiel beginnt in der Pause." : "Dieser Spielstand lässt sich nicht mehr laden.");
         ask.Watch();
         if (isUsable)
@@ -168,20 +168,20 @@ public partial class SavesScreen : Control
         if (!info.IsLoadable) return "Aus einer älteren Version, lässt sich nicht mehr laden";
         var seconds = (int)(info.Tick * Simulation.TickSeconds);
         return info.IsFromOtherVersion
-            ? $"Aus einer anderen Version, Spielzeit {seconds / 60}:{seconds % 60:00}"
-            : $"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig";
+            ? Words.Of($"Aus einer anderen Version, Spielzeit {seconds / 60}:{seconds % 60:00}")
+            : Words.Of($"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig");
     }
 
     private static string When(DateTime time) =>
-        time.Date == DateTime.Today ? $"heute, {time:HH:mm}"
-        : time.Date == DateTime.Today.AddDays(-1) ? $"gestern, {time:HH:mm}"
+        time.Date == DateTime.Today ? Words.Of($"heute, {time:HH:mm}")
+        : time.Date == DateTime.Today.AddDays(-1) ? Words.Of($"gestern, {time:HH:mm}")
         : $"{time:dd.MM.yyyy, HH:mm}";
 
     private string FreeName()
     {
         var number = 1;
-        while (_games.Any(game => game.Name == $"Spielstand {number}")) number++;
-        return $"Spielstand {number}";
+        while (_games.Any(game => game.Name == Words.Of($"Spielstand {number}"))) number++;
+        return Words.Of($"Spielstand {number}");
     }
 
     private void Pick(SavedGame game)
@@ -221,7 +221,7 @@ public partial class SavesScreen : Control
         catch (Exception problem)
         {
             GD.PushWarning($"{what}: {problem}");
-            _message.Text = $"{what} fehlgeschlagen. " + SaveFiles.Explain(problem);
+            _message.Text = Words.Of($"{what} fehlgeschlagen.") + " " + Words.Of(SaveFiles.Explain(problem));
             return false;
         }
     }

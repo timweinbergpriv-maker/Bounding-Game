@@ -102,7 +102,7 @@ public static class Controls
     /// <summary>Selects squads. With Ctrl the key saves the selection instead.</summary>
     public static readonly IReadOnlyList<Shortcut> Squads =
     [
-        .. Enumerable.Range(1, 9).Select(number => new Shortcut($"squad_{number}", $"Trupp oder Gruppe {number}",
+        .. Enumerable.Range(1, 9).Select(number => new Shortcut($"squad_{number}", Words.Later($"Trupp oder Gruppe {number}"),
             "Wählt den Trupp oder die Gruppe aus. Mit Strg speicherst du die aktuelle Auswahl auf dieser Taste.", Key.Key0 + number)),
     ];
 
@@ -175,7 +175,7 @@ public static class Controls
         Key.End => "Ende",
         Key.Pageup => "Bild auf",
         Key.Pagedown => "Bild ab",
-        >= Key.Kp0 and <= Key.Kp9 => $"Num {(int)(key - Key.Kp0)}",
+        >= Key.Kp0 and <= Key.Kp9 => Words.Of($"Num {(int)(key - Key.Kp0)}"),
         _ => Printed(key),
     };
 

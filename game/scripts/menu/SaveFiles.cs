@@ -37,8 +37,8 @@ public sealed record SavedGame(string Path, SaveInfo? Info, DateTime ChangedAt)
 
     public string Name => Kind switch
     {
-        SaveKind.Quick => "Schnellspeicher",
-        SaveKind.Automatic => "Automatisch gesichert",
+        SaveKind.Quick => Words.Of("Schnellspeicher"),
+        SaveKind.Automatic => Words.Of("Automatisch gesichert"),
         _ => Info?.Name ?? System.IO.Path.GetFileNameWithoutExtension(Path),
     };
 }

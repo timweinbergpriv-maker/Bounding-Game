@@ -55,6 +55,8 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
 
         var right = AddColumn(0.5f, 1, separation: 10);
         right.AddChild(Paragraph("Das steht im Bericht, dazu kommen die Protokolle der letzten beiden Starts:", 16, MenuStyle.Ink));
+        // The report itself stays German, for those who read it.
+        _preview.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         right.AddChild(_preview);
         Refresh();
 
@@ -79,7 +81,7 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
                 : null;
             _path = ErrorReport.Write(ErrorReport.Compose(_words.Text, session), match);
             RunLog.Settle();
-            _message.Text = $"Fertig: {Path.GetFileName(_path)}";
+            _message.Text = Words.Of($"Fertig: {Path.GetFileName(_path)}");
             _show!.Visible = true;
             _show.GrabFocus();
         }
