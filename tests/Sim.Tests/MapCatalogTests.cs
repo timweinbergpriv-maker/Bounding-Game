@@ -13,9 +13,9 @@ public class MapCatalogTests
     /// A map that is laid out anew gets another code, such as a higher number at its end.</summary>
     private static readonly Dictionary<string, ulong> Fingerprints = new()
     {
-        ["river-town-1"] = 7969320090700753815,
-        ["ridge-1"] = 16702195661100184062,
-        ["forest-1"] = 13108486720264089305,
+        ["river-town-2"] = 13443819139391450125,
+        ["ridge-2"] = 13244952420290728069,
+        ["forest-2"] = 10873766012814648654,
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();
@@ -93,5 +93,21 @@ public class MapCatalogTests
         defence.BeginDefence();
         for (var i = 0; i < 40; i++) defence.Step();
         Assert.NotNull(defence.TakeSnapshot(0).Operation!.Defence);
+    }
+
+    /// <summary>A few houses more on one side, or eleven metres of difference between the bases, once let one side come out ahead in three matches out of four.</summary>
+    [Theory]
+    [MemberData(nameof(Drawn))]
+    public void Both_halves_are_the_same_and_both_bases_lie_alike(string code)
+    {
+        var map = Make(code);
+        for (var z = 0; z < map.Depth; z++)
+            for (var x = 0; x < map.Width; x++) Assert.Equal(map[x, z], map[map.Width - 1 - x, map.Depth - 1 - z]);
+
+        var match = new Simulation(map, 1);
+        match.BeginOperation(ForceSize.Medium);
+        var bases = Enumerable.Range(0, 2).Select(player => match.TakeSnapshot(player).Operation!.Structures.Single(structure => structure.Player == player && structure.Kind == StructureKind.Base)).ToList();
+        Assert.InRange(MathF.Abs(bases[0].X + bases[0].Width + bases[1].X - map.Width), 0, 3);
+        Assert.InRange(MathF.Abs(bases[0].Z + bases[0].Depth + bases[1].Z - map.Depth), 0, 3);
     }
 }

@@ -649,9 +649,9 @@ Hilfe braucht.
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
 - `src/Sim/Maps`: die fertigen Karten. `MapCatalog.cs` nennt alle, `LandPlan.cs` ist das Werkzeug zum Zeichnen (Flüsse, Brücken, Straßen,
   Häuser, Wälder). Was mit `Twice` gezeichnet wird, erscheint um 180 Grad gedreht auch auf der anderen Hälfte, damit beide Seiten gleich
-  gut stehen. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
+  gut stehen. Zum Schluss macht `Mirror` auch Häuser und Bewuchs gleich. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
   dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
-  ohne Menü: `--map=river-town-1`.
+  ohne Menü: `--map=river-town-2`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und

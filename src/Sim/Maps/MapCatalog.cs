@@ -11,9 +11,9 @@ public static class MapCatalog
     public static IReadOnlyList<FixedMap> All { get; } =
     [
         new("village", "Dorf am Kreuz", "Ein kleines Dorf an einer Kreuzung, 200 Meter breit. Die Stützpunkte liegen in Schussweite, es geht sofort los.", VillageMatch.CreateMap),
-        new("river-town-1", "Lauvebrück", "Eine Stadt zu beiden Seiten des Flusses und eine Insel mittendrin, 600 Meter breit. Wer die Brücken hält, hält die Stadt.", RiverTownMap.Create),
-        new("ridge-1", "Klosterberg", "Ein kahler Höhenzug mit einem Kloster darauf, 800 Meter breit. Oben sieht man weit, über zwei Pässe führen Straßen hinüber.", RidgeMap.Create),
-        new("forest-1", "Finstergrund", "Dichter Wald mit einem Sägewerk in der Mitte, 400 Meter breit. Man sieht kaum weiter als bis zur nächsten Lichtung.", ForestMap.Create),
+        new("river-town-2", "Lauvebrück", "Eine Stadt zu beiden Seiten des Flusses und eine Insel mittendrin, 600 Meter breit. Wer die Brücken hält, hält die Stadt.", RiverTownMap.Create),
+        new("ridge-2", "Klosterberg", "Ein kahler Höhenzug mit einem Kloster darauf, 800 Meter breit. Oben sieht man weit, über zwei Pässe führen Straßen hinüber.", RidgeMap.Create),
+        new("forest-2", "Finstergrund", "Dichter Wald mit einem Sägewerk in der Mitte, 400 Meter breit. Man sieht kaum weiter als bis zur nächsten Lichtung.", ForestMap.Create),
     ];
 
     public static FixedMap? Find(string code) => All.FirstOrDefault(map => map.Code == code);
