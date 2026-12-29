@@ -708,8 +708,11 @@ Hilfe braucht.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
   Seite erbt von `MenuPage`, Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeigt `Backdrop.cs`
   zufällige kleine Gefechte in 3D (`src/Sim/Skirmish.cs`).
-- `game/scripts/intro`: der kurze Film beim Start. Er ist kein Video: `src/Sim/OpeningBattle.cs` spielt jedes Mal dasselbe Gefecht auf einer
-  eigenen Karte, `IntroFilm.cs` legt die Einstellungen der Kamera fest. `OpeningBattleTests` prüft, dass alles rechtzeitig passiert.
+- `game/scripts/intro`: der kurze Film beim Start. Er ist kein Video, sondern läuft im Spiel und ist von Hand gestellt: `IntroFilm.cs`
+  enthält jede Einstellung mit Kamera, Wegen, Schüssen und Gesten, `IntroMan.cs` spielt einen Mann nach dieser Vorgabe. Nur der
+  Beschuss des Dorfs ist gerechnet (`src/Sim/OpeningBattle.cs`, geprüft von `OpeningBattleTests`). Der Ton ist eine einzige Aufnahme
+  (`game/audio/intro.ogg`, gemischt von `tools/audio/build_intro.py`), das Bild folgt ihm. Wer eine Zeit im Film ändert, ändert sie auch dort.
+  `IntroTitle.cs` macht aus den Schatten der Kolonne die Striche des Namens und bringt ihn an seinen Platz im Hauptmenü.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse

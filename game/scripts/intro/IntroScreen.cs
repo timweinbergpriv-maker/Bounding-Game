@@ -24,6 +24,7 @@ public partial class IntroScreen : Node
     private const float Silent = -60;
 
     private readonly ColorRect _cover = new() { Color = Dark, MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly IntroBars _bars = new();
     private readonly Label _hint = MenuStyle.Text("Beliebige Taste: überspringen", 16, new Color(Colors.White, 0.5f));
     private readonly AudioStreamPlayer _sound = new() { Bus = "Battle" };
     private readonly Queue<Action> _build = [];
@@ -48,7 +49,7 @@ public partial class IntroScreen : Node
         AddChild(layer);
         layer.AddChild(_cover);
         _cover.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        layer.AddChild(new IntroBars());
+        layer.AddChild(_bars);
         AddChild(_sound);
         _sound.Stream = GD.Load<AudioStream>(Sound);
         layer.AddChild(_hint);
@@ -123,7 +124,12 @@ public partial class IntroScreen : Node
         // Below the dashes the men march on until it is dark.
         _cover.Color = new Color(Dark, _title.Darkness);
         if (_title.Darkness < 1) film.Play(seconds);
-        else film.Hide();
+        else
+        {
+            film.Hide();
+            // On the dark nobody sees them any more, on the paper they would be in the way.
+            _bars.Hide();
+        }
         if (_title.IsOver) GoOn();
     }
 
@@ -134,7 +140,8 @@ public partial class IntroScreen : Node
         _isLeaving = true;
         _hint.Hide();
         var fade = CreateTween().SetParallel();
-        fade.TweenProperty(_cover, "color", Dark, FadeOut);
+        fade.TweenProperty(_cover, "color", IntroTitle.MenuPaper, FadeOut);
+        fade.TweenProperty(_bars, "modulate:a", 0, FadeOut);
         if (_title is not null) fade.TweenProperty(_title, "modulate:a", 0, FadeOut);
         fade.TweenProperty(_sound, "volume_db", Silent, FadeOut).SetEase(Tween.EaseType.In).SetTrans(Tween.TransitionType.Quad);
         fade.Chain().TweenCallback(Callable.From(GoOn));
@@ -143,6 +150,7 @@ public partial class IntroScreen : Node
     private void GoOn()
     {
         _isLeaving = true;
+        RenderingServer.SetDefaultClearColor(IntroTitle.MenuPaper);
         Callable.From(() => GetTree().ChangeSceneToFile(TitleScreen.Scene)).CallDeferred();
     }
 }

@@ -95,6 +95,13 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 563765 | Fire Auto - car on fire | florianreichelt | Brennende Fahrzeuge |
 | 393728 | Steady rain in Zeist | hz37 | Regen |
 | 364860 | Japan_Kashiwa_Field_Crickets_Midnight.wav | RutgerMuller | Grillen in der Dämmerung und nachts |
+| 854495 | Isolated footstep sounds on gravel // Walking on rough gravel road // 18 takes | serøutōnin--deprivəd | Intro: Schritte der Kolonne |
+| 456037 | heavy breathing while running | florianreichelt | Intro: Atem beim Laufen |
+| 163383 | Heavy Breathing | Under7dude | Intro: Atem hinter der Mauer |
+| 240914 | Wheat in the Wind | bdvictor | Intro: Wind im Korn |
+| 611146 | Hiking Through Tall Dry Grass & Gravel.wav | EverydayEldritch | Intro: Lauf durch das Korn |
+| 608429 | TGN Boom FX 01.wav | TGN.LiveOrganism | Intro: Schlag beim Namen |
+| 866003 | Sub Bass Impact 40 Hz | heavenscalamity | Intro: Schlag beim Namen |
 
 Die Fahrzeugaufnahmen von qubodup (169743, 182793, 184275, 187676, 239135) stammen laut ihren Seiten aus Videos von
 Behörden der USA. Deren Werke sind gemeinfrei, eingestellt sind sie unter CC0.
@@ -135,6 +142,19 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
 dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
+
+### Intro
+
+`intro.ogg` ist der Ton des Films beim Start. `tools/audio/build_intro.py` mischt ihn auf die Sekunde genau zu den Bildern in
+`game/scripts/intro/IntroFilm.cs`: Schüsse und Einschläge aus den Dateien des Spiels, dazu eigene Aufnahmen (oben, „Intro“).
+Puls und Pfeifen im Ohr rechnet das Skript. Die drei Rufe sind mit Eleven v4 über Higgsfield erzeugt (29.12.2026), die
+Originale liegen in `tools/audio/intro/`. Es gelten dieselben Bedingungen.
+
+| Ruf | Stimme | Angabe |
+| --- | --- | --- |
+| „Kontakt!“ | Holden | `[shouting] [native German speaker, alert soldier] Wir haben Kontakt! [shouting] Kontakt!` |
+| „Ich decke!“ | Callum | `[native German speaker, soldier, low, firm, focused] Du springst. [firm] Ich decke!` |
+| „Und vor!“ | Bram | `[shouting] [native German speaker, soldier] Weiter vor! [shouting] Und vor!` |
 
 ### Tutorial
 
