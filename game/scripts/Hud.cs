@@ -31,6 +31,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private Control _topShade = null!;
     private Control _bottomShade = null!;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
+    private readonly Button _reach = new KeyButton(Controls.ShowReach, [Controls.ShowReach.Label]);
     private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
@@ -46,6 +47,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     /// <summary>True as long as the player holds the button or the key for the plans of all squads.</summary>
     public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
+
+    /// <summary>True as long as the player wants to see how far the selected squads can fire.</summary>
+    public bool ShowsReach => _reach.ButtonPressed || Controls.ShowReach.IsHeld;
 
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups { get; set; } = new Dictionary<int, int[]>();
@@ -94,6 +98,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         view.Pressed += () => views.Switch(!views.IsMap);
         var buttons = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         buttons.AddThemeConstantOverride("separation", 28);
+        buttons.AddChild(_reach);
         buttons.AddChild(_plans);
         buttons.AddChild(view);
         Add(buttons, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
@@ -149,7 +154,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
             (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, selection),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ViewButton, view), (ScreenPart.CardButton, card),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ReachButton, _reach), (ScreenPart.ViewButton, view), (ScreenPart.CardButton, card),
             (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         if (_operation is not null) _parts[ScreenPart.Operation] = _operation;

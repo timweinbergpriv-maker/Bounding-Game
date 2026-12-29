@@ -55,6 +55,9 @@ public static class Controls
         "Öffnet die Befehlskarte für die ausgewählten Trupps, ohne dass du ein Ziel brauchst. Was du dort einstellst, behalten sie für alle weiteren Befehle.", Key.Tab);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
+    public static readonly Shortcut ShowReach = new("show_reach", "Schussfeld zeigen",
+        "Zeigt, solange du drückst, wie weit die ausgewählten Trupps schießen können und was sie von dort aus treffen. Mit Umschalt siehst du dasselbe für die Stelle unter der Maus.", Key.J);
+
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
     public static readonly Shortcut MissionLine = new("mission_line", "Auftrag: Linie halten",
@@ -63,6 +66,10 @@ public static class Controls
         "Klicke auf die Mitte eines Bereichs. Die freien Trupps in der Nähe gehen hinein und sichern ihn nach allen Seiten.", Key.B);
     public static readonly Shortcut MissionAttack = new("mission_attack", "Auftrag: Ziel angreifen",
         "Klicke auf ein Ziel. Die freien Trupps in der Nähe greifen es an: ein Teil gibt Feuerschutz, die anderen gehen vor.", Key.G);
+
+    public static readonly Shortcut QuickSave = new("quick_save", "Schnell speichern",
+        "Speichert das Spiel sofort, ohne Menü. Der vorige Schnellspeicher wird dabei ersetzt. Nur im Einzelspiel.", Key.F5);
+    public static readonly Shortcut QuickLoad = new("quick_load", "Schnell laden", "Geht zurück zum letzten Schnellspeicher. Nur im Einzelspiel.", Key.F9);
 
     public static readonly Shortcut Recruit = new("recruit", "Trupps anfordern",
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
@@ -109,10 +116,11 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
+        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
