@@ -2,6 +2,7 @@ shader_type spatial;
 
 // Old lime plaster that has come off in places, down to the bricks.
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D photo : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float damage = 0.36;
 uniform float seed = 0.0;
 
@@ -37,6 +38,9 @@ void fragment() {
 	brick_color = mix(brick_color, vec3(0.42, 0.37, 0.30), mortar * 0.8) * (0.75 + fine * 0.5);
 
 	vec3 plaster_color = pow(COLOR.rgb, vec3(2.2)) * (0.86 + 0.28 * texture(noise, at / 4.0).r) * (0.95 + fine * 0.1);
+	// Stains and trowel marks from a photograph, without its colour.
+	float stain = dot(mix(texture(photo, at / 2.3).rgb, texture(photo, at.yx / 6.1 + seed).rgb, 0.5), vec3(0.33)) / 0.242;
+	plaster_color *= mix(1.0, clamp(stain, 0.3, 1.5), 0.9);
 	plaster_color = mix(plaster_color, plaster_color * vec3(1.12, 1.1, 1.05), edge);
 	float dirt = smoothstep(0.9, 0.0, at.y + (rough - 0.5) * 0.9);
 	plaster_color = mix(plaster_color, vec3(0.30, 0.235, 0.155), dirt * 0.6);

@@ -42,6 +42,10 @@ public readonly partial record struct BodyPose
     public Vector3 RightKnee { get; init; }
     public Vector3 WeaponAt { get; init; }
     public Quaternion Weapon { get; init; }
+
+    /// <summary>So far, from 0 to 1, the weapon has slipped out of his hands and lies at this place, seen from his feet.</summary>
+    public float WeaponLies { get; init; }
+    public Transform3D WeaponGround { get; init; }
     public Vector3 LeftElbow { get; init; }
     public Vector3 RightElbow { get; init; }
 
@@ -758,27 +762,6 @@ public readonly partial record struct BodyPose
         RightHandFree = new(new(-0.34f, -0.26f, 0.2f), new(-0.2f, -0.8f, 0.5f), new(0.6f, 0.2f, 0.6f)),
     };
 
-    /// <summary>One moment of getting over a wall, from 0 to 1: a hand on its top and one leg after the other.</summary>
-    public static BodyPose Vaulting(float share)
-    {
-        var over = Mathf.Sin(Mathf.Clamp(share, 0, 1) * Mathf.Pi);
-        return Ready with
-        {
-            HipsAt = new(-0.03f, 0.5f + 0.08f * over, Mathf.Lerp(-0.12f, 0.1f, share)),
-            Hips = Turned(26, -18, -10),
-            Chest = Turned(42, -14, -8),
-            Head = Turned(14),
-            LeftFoot = new(0.17f, Mathf.Lerp(0, 0.12f, over) + Ankle, Mathf.Lerp(-0.55f, 0.24f, Mathf.SmoothStep(0.35f, 1, share))),
-            RightFoot = new(-0.2f, Mathf.Lerp(0, 0.2f, over) + Ankle, Mathf.Lerp(-0.3f, 0.5f, Mathf.SmoothStep(0, 0.6f, share))),
-            LeftFootTurn = Turned(30 * (1 - share), 10),
-            LeftKnee = new(0.7f, 0.5f, 1),
-            RightKnee = new(-0.5f, 0.6f, 1),
-            WeaponAt = new(-0.14f, -0.1f, 0.26f),
-            Weapon = Turned(10, 34, 20),
-            LeftHandFree = new(new(0.24f, -0.44f, 0.2f), new(0.1f, -0.5f, 0.9f), new(-1, 0, 0)),
-            LeftElbow = new(1, 0.2f, -0.4f),
-        };
-    }
     /// <summary>One moment of throwing on one knee: the right arm swings from behind the head to the front.</summary>
     public static BodyPose Throwing(float share)
     {
@@ -963,6 +946,8 @@ public readonly partial record struct BodyPose
         RightKnee = a.RightKnee.Lerp(b.RightKnee, share),
         WeaponAt = a.WeaponAt.Lerp(b.WeaponAt, share),
         Weapon = a.Weapon.Slerp(b.Weapon, share),
+        WeaponLies = Mathf.Lerp(a.WeaponLies, b.WeaponLies, share),
+        WeaponGround = a.WeaponLies > 0 && (share < 0.5f || b.WeaponLies == 0) ? a.WeaponGround : b.WeaponGround,
         LeftElbow = a.LeftElbow.Lerp(b.LeftElbow, share),
         RightElbow = a.RightElbow.Lerp(b.RightElbow, share),
         LeftHandFree = Blend(a.LeftHandFree, b.LeftHandFree, share),
