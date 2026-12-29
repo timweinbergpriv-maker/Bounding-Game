@@ -50,4 +50,5 @@ public sealed record SceneLine(string Speaker, string Text);
 /// <summary>Something said over the radio during a mission, whether by a squad on the map or by someone far away.</summary>
 /// <param name="Id">Unique in its mission and for good: a recording is found by it.</param>
 /// <param name="SquadId">The squad of the speaker, if it is on the map.</param>
-public sealed record SpokenLine(string Id, int Tick, string Speaker, string Text, int? SquadId = null);
+/// <param name="Role">Who the speaker is to the player, for those who lead no squad.</param>
+public sealed record SpokenLine(string Id, int Tick, string Speaker, string Text, int? SquadId = null, string? Role = null);
