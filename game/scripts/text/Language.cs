@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Godot;
 
 namespace Bounding.Game;
@@ -15,14 +16,26 @@ public static class Language
     private static readonly Translation Translator = new WordsTranslation();
     private static int _current = -1;
 
+    /// <summary>Whether a file of texts is on trial. Then every text without a translation is printed.</summary>
+    public static bool IsOnTrial => TrialFile is not null;
+
+    private static string? TrialFile => OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith(FileArgument, StringComparison.Ordinal))?[FileArgument.Length..];
+
     /// <param name="choice">The choice of <see cref="GameSettings.Language"/>.</param>
     public static void Apply(Window window, int choice)
     {
         if (choice == _current) return;
         _current = choice;
         TranslationServer.RemoveTranslation(Translator);
-        var file = OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith(FileArgument, StringComparison.Ordinal));
-        if (file is not null) Words.Use(Words.Read(File.ReadAllText(file[FileArgument.Length..])), CultureInfo.GetCultureInfo("en-GB"));
+        if (TrialFile is { } file)
+        {
+            Words.Unknown = text =>
+            {
+                // What is already translated comes by once more on its way through the label.
+                if (!text.Contains('[') && !text.Contains(']') && Regex.IsMatch(text, @"\p{L}{2,}")) GD.Print($"[text] {text.ReplaceLineEndings(" / ")}");
+            };
+            Words.Use(Words.Read(File.ReadAllText(file)), CultureInfo.GetCultureInfo("en-GB"));
+        }
         else if (choice == 0) Words.UseGerman();
         else Words.Use(Words.Read(ReadResource("text.en.json")), CultureInfo.GetCultureInfo("en-GB"));
 
@@ -30,7 +43,8 @@ public static class Language
         Translator.Locale = Words.IsGerman ? "de" : "en";
         if (!Words.IsGerman) TranslationServer.AddTranslation(Translator);
         TranslationServer.SetLocale(Translator.Locale);
-        // Labels and buttons hear of it by themselves, what is drawn by hand does not.
+        // The engine tells nobody when it has been in that language already, and what is drawn by hand hears of nothing.
+        window.PropagateNotification((int)Node.NotificationTranslationChanged);
         window.PropagateCall(CanvasItem.MethodName.QueueRedraw);
     }
 
