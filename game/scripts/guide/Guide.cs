@@ -71,6 +71,7 @@ public partial class Guide(
             Selected = [.. army.Selected],
             Groups = input.Groups.ToDictionary(),
             IsCardOpen = hud.OrderCard.IsOpen,
+            IsConductOpen = hud.IsConductOpen,
             IsMap = views.IsMap,
             ShowsPlans = hud.ShowsAllPlans,
             ShowsReach = hud.ShowsReach && army.Selected.Count > 0,

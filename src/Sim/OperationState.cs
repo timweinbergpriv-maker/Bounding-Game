@@ -26,6 +26,21 @@ public enum SiteKind : byte
     Town,
 }
 
+/// <summary>What makes a place a farm, a village or a town, for whoever wants to know before a match begins.</summary>
+public static class SiteKinds
+{
+    /// <summary>It goes by the houses around the point.</summary>
+    public static SiteKind Of(GameMap map, Vector2 point)
+    {
+        var rules = Balance.Default.Operation;
+        var near = map.Buildings.Count(house => Vector2.Distance(new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f), point) <= rules.HouseRange);
+        return near >= rules.TownHouses ? SiteKind.Town : near >= rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
+    }
+
+    /// <summary>What such a place brings its owner in supply per minute.</summary>
+    public static float InflowOf(SiteKind kind, ForceSize force) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[force].Supply;
+}
+
 public enum StructureKind : byte
 {
     /// <summary>The main base at the own edge of the map. Supply arrives here, and losing it ends the operation.</summary>
@@ -196,7 +211,7 @@ public sealed record OperationState(
     public VictoryRules Victory { get; init; } = new();
 
     /// <summary>What a site of that kind brings per minute.</summary>
-    public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
+    public float InflowOf(SiteKind kind) => SiteKinds.InflowOf(kind, Force);
 
     /// <summary>The guns off the map as they stand for this player.</summary>
     public ArtilleryState Artillery { get; init; }

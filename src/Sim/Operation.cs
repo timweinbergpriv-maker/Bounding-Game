@@ -439,13 +439,7 @@ internal sealed class Operation
         var map = _world.Map;
         map.KeepRoads();
         if (!IsLesson) _world.Navigation.ExpectVehicles();
-        var houses = map.Buildings.Select(house => new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f)).ToList();
-        foreach (var point in map.CapturePoints)
-        {
-            var near = houses.Count(house => Vector2.Distance(house, point) <= Rules.HouseRange);
-            var kind = near >= Rules.TownHouses ? SiteKind.Town : near >= Rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
-            Sites.Add(new Locality(point, kind, Roads.NearestTo(point)));
-        }
+        foreach (var point in map.CapturePoints) Sites.Add(new Locality(point, SiteKinds.Of(map, point), Roads.NearestTo(point)));
     }
 
     /// <summary>
