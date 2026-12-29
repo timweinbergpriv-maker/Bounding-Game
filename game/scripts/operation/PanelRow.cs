@@ -36,9 +36,9 @@ public partial class PanelRow : Control
     }
 
     /// <param name="isEnabled">Whether a click does something just now. Otherwise the line stands back.</param>
-    public void Show(float cost, string note, bool isEnabled, bool isAlarm = false)
+    public void Show(float? cost, string note, bool isEnabled, bool isAlarm = false)
     {
-        _cost.Text = $"{cost:0}";
+        _cost.Text = cost is { } supply ? $"{supply:0}" : "";
         _note.Text = note;
         _note.LabelSettings.FontColor = isAlarm ? MenuStyle.Alarm : MenuStyle.FaintLight;
         _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.5f);

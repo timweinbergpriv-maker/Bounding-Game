@@ -79,6 +79,13 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
+            new Step("op_artillery", "Weit hinter der Front steht Artillerie, die du mit {key:artillery} rufst. Wähl Sprenggranaten oder Rauch und klick auf das Ziel. "
+                + "Es dauert, bis die ersten Granaten einschlagen, und sie treffen nur genau, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. "
+                + "Halte deine eigenen Leute weit weg. Hörst du selbst Granaten kommen, bring deine Trupps in ein Haus oder in einen Graben.")
+            {
+                PointsAt = ScreenPart.Operation,
+            },
+
             new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
                 + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
             {

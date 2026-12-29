@@ -7,7 +7,7 @@ namespace Bounding.Sim;
 /// from the nearest outwards, clears its roads and goes for the enemy base once it has squads to
 /// spare. Like a player it knows nothing but its snapshot and only sends commands.
 /// </summary>
-public sealed class OperationBot(int player, GameMap map) : IBot
+public sealed partial class OperationBot(int player, GameMap map) : IBot
 {
     private const int TicksBetweenThoughts = 2 * Simulation.TicksPerSecond;
 
@@ -104,6 +104,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         var commands = new List<Command>();
         Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
+        CallArtillery(snapshot, state, units, commands);
         return commands;
     }
 

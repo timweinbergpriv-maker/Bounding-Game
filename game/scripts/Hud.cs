@@ -62,6 +62,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
 
+    /// <summary>Raised in an operation when the player wants to choose a target for the artillery.</summary>
+    public event Action<FireKind>? FireWanted;
+
     /// <summary>Where the commands of the overlay go. During a pause they wait there.</summary>
     public Action<Command> Send { get; set; } = session.Send;
 
@@ -253,6 +256,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
         _operation = new OperationPanel(session) { Send = command => Send(command) };
         _operation.BuildWanted += kind => BuildWanted?.Invoke(kind);
+        _operation.FireWanted += kind => FireWanted?.Invoke(kind);
         Add(_operation, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
 
         _news = new NewsLines(session);

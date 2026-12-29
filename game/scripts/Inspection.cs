@@ -172,6 +172,17 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<BuildPlacement>().FirstOrDefault()?.Start(Enum.Parse<StructureKind>(placed));
             GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
         }).CallDeferred();
+        if (wishes.TryGetValue("--aim", out var fire)) Callable.From(() =>
+        {
+            GetParent().GetChildren().OfType<FirePlacement>().FirstOrDefault()?.Start(Enum.Parse<FireKind>(fire));
+            GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size * new Vector2(0.5f, 0.45f));
+        }).CallDeferred();
+        if (wishes.TryGetValue("--fire", out var call))
+        {
+            var spot = call.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            session.Send(new FireSupportCommand(FireKind.Explosive, new SimVector(spot[0], spot[1])));
+            for (var time = 0f; time < spot[2]; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
+        }
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
         if (wishes.TryGetValue("--poses", out var moment)) ShowPoses(focus, moment);
         if (wishes.TryGetValue("--vehicles", out var vehicles)) ShowVehicles(focus, Enum.Parse<VehicleKind>(vehicles));
