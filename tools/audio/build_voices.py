@@ -34,14 +34,17 @@ SHOUTS = {
     "drohne": ["drohne_ist_unten", "drohne_deckung", "drohne_ueber_uns", "angriffsdrohne_im_anflug"],
     "schwere_waffen": ["keine_raketen_mehr", "keine_granaten_mehr", "eigene_leute"],
     "panzer": ["panzer", "panzer", "panzer"],
+    "hindernisse": ["draht_ziehen", "sperren_aufstellen", "minen_legen", "hindernis_raeumen", "weg_ist_frei", "sperre_steht",
+                    "mg_stellung_bauen", "netz_spannen", "artillerie", "unterstand_bauen", "in_den_unterstand", "raus_an_die_plaetze",
+                    "gegner_kommt_raus"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.
 VOICE_RATE = 32000
 LOUDNESS = -12
 PAUSE = 0.3
-# After "Kehrt", "Handgranate" and "Feuer" the speakers wait longer than that, although the shout goes on.
-LONGER_PAUSES = {"front": 0.5, "handgranate": 0.5, "feuer": 0.5}
+# After "Kehrt", "Handgranate", "Feuer" and "Gegner kommt" the speakers wait longer than that, although the shout goes on.
+LONGER_PAUSES = {"front": 0.5, "handgranate": 0.5, "feuer": 0.5, "hindernisse": 0.42}
 
 
 def split(sound, pause=PAUSE):
