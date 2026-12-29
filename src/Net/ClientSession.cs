@@ -108,6 +108,22 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
         Transmit(_writer.Written, Delivery.Reliable);
     }
 
+    /// <summary>Who is in the match, once the host has said so.</summary>
+    public Places? Places { get; private set; }
+
+    /// <summary>True while this player may still go over to the other side: before the match begins, if a place is free there.</summary>
+    public bool CanChangeSide => State == ClientState.Joined && IsReady && Current.Tick == 0
+        && Places is { IsRunning: false } places && places.People[1 - Player] < places.Room[1 - Player];
+
+    /// <summary>Asks the host for a place on the other side. If he gives it, the match comes anew, seen from there.</summary>
+    public void ChangeSide()
+    {
+        if (!CanChangeSide) return;
+        _writer.Clear();
+        _writer.Byte((byte)MessageType.ChangeSide);
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
+
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
 
@@ -227,11 +243,15 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
                 case MessageType.RematchWish when delivery == Delivery.Reliable:
                     OtherWantsRematch = reader.Byte() != 0;
                     break;
+                case MessageType.Places when delivery == Delivery.Reliable:
+                    Places = Places.Read(ref reader);
+                    break;
                 case MessageType.Lead when delivery == Delivery.Reliable:
+                    var isShared = reader.Byte() != 0;
                     var led = new HashSet<int>();
                     for (var count = reader.UInt(HostSession.MostSquadsInMessage); count > 0; count--) led.Add(reader.UInt(int.MaxValue));
                     reader.End();
-                    _led = led;
+                    _led = isShared ? led : null;
                     LeadChanged?.Invoke();
                     break;
                 case MessageType.Text when delivery == Delivery.Reliable:

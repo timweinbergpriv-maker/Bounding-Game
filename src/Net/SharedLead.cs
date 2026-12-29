@@ -26,8 +26,8 @@ public interface ISharedLead
 }
 
 /// <summary>
-/// Who leads which squad of the side that two people lead together. The host keeps it. Seat 0 is
-/// the host, seat 1 the player who joined.
+/// Who leads which squad of a side that two people lead together. The host keeps it, one for each
+/// such side. Seat 0 is who came first to the side, on his own side the host, and seat 1 who joined him.
 /// </summary>
 internal sealed class LeadBook(int side)
 {
@@ -96,10 +96,10 @@ internal sealed class LeadBook(int side)
 
     /// <summary>
     /// Takes in the state after a tick. A new squad goes to who ordered it, and one that nobody
-    /// ordered to who has fewer men, or to the host while he is alone. True if a squad of the
-    /// guest came or went.
+    /// ordered to who has fewer men, or to the one who is there while he is alone. True if a squad came.
     /// </summary>
-    public bool Update(Snapshot snapshot, bool isShared)
+    /// <param name="present">The seat that is taken while only one of the two is there.</param>
+    public bool Update(Snapshot snapshot, bool isShared, int present = 0)
     {
         _tick = snapshot.Tick;
         _men.Clear();
@@ -112,9 +112,9 @@ internal sealed class LeadBook(int side)
         {
             if (squad.Player != side || _seats.ContainsKey(squad.Id)) continue;
             // On a tie the guest comes first, as when everything is dealt out at once.
-            var seat = Deliver(squad.Type) ?? (isShared && MenOf(1) <= MenOf(0) ? 1 : 0);
+            var seat = Deliver(squad.Type) ?? (!isShared ? present : MenOf(1) <= MenOf(0) ? 1 : 0);
             _seats[squad.Id] = seat;
-            changed |= seat == 1;
+            changed = true;
         }
 
         // What is new at the end of a queue was ordered by who asked for it last.
@@ -125,7 +125,7 @@ internal sealed class LeadBook(int side)
             while (orders.Count < structure.Queue.Count)
             {
                 var asked = _asked.FindIndex(wish => wish.Structure == structure.Id);
-                orders.Add(asked < 0 ? 0 : _asked[asked].Seat);
+                orders.Add(asked < 0 ? present : _asked[asked].Seat);
                 if (asked >= 0) _asked.RemoveAt(asked);
             }
             _queues[structure.Id] = structure.Queue;
