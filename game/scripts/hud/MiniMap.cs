@@ -64,8 +64,9 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.6f));
+        DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Night, 0.8f));
         DrawTextureRect(_ground, new Rect2(Vector2.Zero, Size), false);
+        DrawRect(new Rect2(Vector2.Zero, Size).Grow(-0.5f), MenuStyle.Line, false, 1);
 
         // Not from the land itself: that would give away what the enemy has built unseen.
         var cell = Vector2.One * Mathf.Max(1.5f, Size.X / session.Map.Width);

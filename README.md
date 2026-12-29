@@ -54,6 +54,11 @@ Leute. Seine Panzerung ist vorn am dicksten, deshalb dreht er sich im Stand zu d
 vorn etwa fünf Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
 und holt sich gegen deine eine Panzerabwehr.
 
+Panzer brauchen Platz: Durch Häuser, Wasser, Panzersperren und andere Fahrzeuge kommen sie nicht, auch nicht mit einer Ecke. In
+einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Niedrige Mauern, Hecken, Sandsäcke und Bäume drücken sie
+nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
+Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -167,9 +172,8 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| M oder Knopf „Ansicht“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
-| L, B, G oder die Knöpfe neben „Aufträge“ unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
-| Klick auf „Aufträge“ unten rechts | Die drei Knöpfe ein- und wieder ausklappen. Das Spiel merkt sich das, die Tasten gehen weiter |
+| M oder Knopf „Karte“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| L, B, G oder die Knöpfe unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
@@ -321,7 +325,7 @@ Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
-oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) darunter klappen die Listen auf.
+oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) klappen die Listen auf.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
@@ -568,7 +572,7 @@ beim Verlassen nimmt das Spiel die Freigabe zurück.
 
 Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Wer mit Esc das Menü öffnet, sieht das
 Gefecht dahinter weiterlaufen, und im Menü steht „Die Partie läuft weiter.“ Seine Tasten gelten erst wieder,
-wenn er es schließt. Oben links neben der Uhr steht die Laufzeit zum anderen Rechner, mit `--netlog` auch die
+wenn er es schließt. Oben in der Mitte bei der Uhr steht die Laufzeit zum anderen Rechner, mit `--netlog` auch die
 Datenmenge.
 
 Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
@@ -696,11 +700,12 @@ Hilfe braucht.
 - `game/scripts/MissionTool.cs`: zeichnet die Aufträge in 3D und nimmt für beide Ansichten die Maus entgegen. `map/MissionSigns.cs` zeichnet ihre Zeichen auf der Karte. `MissionPlans.cs` fügt
   Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
-- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte.
+- `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte. Jede Tafel ist eine `HudPlate`, jeder Knopf mit Taste ein `KeyButton`.
 - `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude, Nachschubwege und Lastwagen im Gelände und auf der Lagekarte, `TruckView.cs` zeigt die Lastwagen. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
-- `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
-  des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
+- `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
+  Seite erbt von `MenuPage`, Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeigt `Backdrop.cs`
+  zufällige kleine Gefechte in 3D (`src/Sim/Skirmish.cs`).
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse

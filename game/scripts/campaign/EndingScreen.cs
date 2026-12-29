@@ -13,18 +13,18 @@ public partial class EndingScreen(Scenario mission, Platoon before, MissionEndin
     protected override void Fill()
     {
         var text = AddColumn(0, TextShare, separation: 14);
-        text.AddChild(Paragraph(ending.Text, 21, MenuStyle.Ink));
+        text.AddChild(Paragraph(ending.Text, 21, MenuStyle.Light));
         text.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        text.AddChild(Paragraph(ending.Title, 18, MenuStyle.FaintInk));
+        text.AddChild(Paragraph(ending.Title, 18, MenuStyle.FaintLight));
         foreach (var line in ending.Scene)
         {
             var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            var speaker = MenuStyle.Text(line.Speaker, 19, MenuStyle.Ink);
+            var speaker = MenuStyle.Text(line.Speaker, 19, MenuStyle.Light);
             speaker.LabelSettings.Font = MenuStyle.Bold;
             speaker.CustomMinimumSize = new Vector2(110, 0);
             speaker.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             row.AddChild(speaker);
-            row.AddChild(Paragraph(line.Text, 19, MenuStyle.Ink));
+            row.AddChild(Paragraph(line.Text, 19, MenuStyle.Light));
             text.AddChild(row);
         }
 
@@ -44,10 +44,10 @@ public partial class EndingScreen(Scenario mission, Platoon before, MissionEndin
         {
             var members = (title == "Neu im Zug" ? platoon.Members : changed).Where(isMeant).ToList();
             if (members.Count == 0) continue;
-            list.AddChild(Paragraph(title, 18, MenuStyle.Ink, isBold: true));
+            list.AddChild(Paragraph(title, 18, MenuStyle.Light, isBold: true));
             list.AddChild(Rule());
             foreach (var member in members)
-                list.AddChild(Paragraph(title == "Verwundet" ? Words.Of($"{member.Name}, {(member.Away == 1 ? "fehlt einen Einsatz" : Words.Of($"fehlt {member.Away} Einsätze"))}") : member.Name, 17, MenuStyle.Ink));
+                list.AddChild(Paragraph(title == "Verwundet" ? Words.Of($"{member.Name}, {(member.Away == 1 ? "fehlt einen Einsatz" : Words.Of($"fehlt {member.Away} Einsätze"))}") : member.Name, 17, MenuStyle.Light));
             list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 18) });
         }
 
