@@ -55,5 +55,5 @@ internal static class CameraLesson
         new Step("squads", "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. "
             + "Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.") { PointsAt = ScreenPart.SquadList });
 
-    private static bool HasMoved(Stage stage) => Vector2.Distance(stage.View.Focus, stage.ViewBefore.Focus) > Moved;
+    internal static bool HasMoved(Stage stage) => Vector2.Distance(stage.View.Focus, stage.ViewBefore.Focus) > Moved;
 }
