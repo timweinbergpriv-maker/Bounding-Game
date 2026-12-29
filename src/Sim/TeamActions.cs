@@ -247,7 +247,7 @@ internal sealed class SuppressPlaceAction(World world, Soldier shooter, Vector2 
         if (_fire is null || world.Tick >= _until) return ActionStatus.Done;
         var weapon = soldier.Weapon;
         if (weapon.Rounds > 0) return _fire.Step(soldier) == ActionStatus.Failed ? ActionStatus.Failed : ActionStatus.Running;
-        if (weapon.SpareMagazines == 0) return ActionStatus.Failed;
+        if (weapon.NextMagazine == 0) return ActionStatus.Failed;
 
         // Changing the magazine is part of the task.
         soldier.LowerTo(soldier.EyeHeight);

@@ -45,6 +45,7 @@ internal sealed class World
         Vehicles = new Vehicles(this);
         Hulls = new Hulls(this);
         Bodies = new Bodies(this);
+        Ammunition = new Ammunition(this);
     }
 
     public GameMap Map { get; }
@@ -71,6 +72,11 @@ internal sealed class World
     public Hulls Hulls { get; }
     [field: NotSaved]
     public Bodies Bodies { get; }
+
+    [field: IfMissing(From = nameof(NoAmmunition))]
+    public Ammunition Ammunition { get; }
+
+    private Ammunition NoAmmunition() => new(this);
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

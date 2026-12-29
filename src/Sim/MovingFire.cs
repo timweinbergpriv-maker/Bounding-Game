@@ -132,7 +132,7 @@ internal sealed class MovingFire(World world)
     private void Reload(Soldier soldier)
     {
         var weapon = soldier.Weapon;
-        if (weapon.Rounds > 0 || weapon.SpareMagazines == 0)
+        if (weapon.Rounds > 0 || weapon.NextMagazine == 0)
         {
             _reloadedAt = -1;
             return;

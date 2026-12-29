@@ -101,10 +101,32 @@ public class SaveTests
         foreach (var kind in GrenadeAmongTheOwnMen().Union(DronesOverASquad())) kinds[kind] = true;
         // These battles have no base, so nobody is carried to an aid station in them.
         foreach (var kind in ManOnAStretcher()) kinds[kind] = true;
+        foreach (var kind in RunnerForAmmunition()) kinds[kind] = true;
 
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
         Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    /// <summary>A runner brings ammunition. Saved every ten seconds on his way there and back, and each loaded match has to go on like the original.</summary>
+    private static HashSet<string> RunnerForAmmunition()
+    {
+        var simulation = new Simulation(new GameMap(120, 60), 1);
+        foreach (var man in simulation.AddSquad(0, SquadType.Rifle, new(80, 30), 0).Members) man.Weapon.SpareMagazines = 1;
+        simulation.World.Ammunition.PutDown(0, new(20, 30), 60);
+        var original = new LocalSession(simulation, 0);
+        var kinds = new HashSet<string>();
+        for (var part = 0; part < 10; part++)
+        {
+            Run(original, 10 * Simulation.TicksPerSecond);
+            foreach (var man in simulation.Soldiers)
+                foreach (var doing in new object?[] { man.Action, man.Duty }.OfType<object>()) kinds.Add(doing.GetType().Name);
+            var loaded = Load(Save(original));
+            Run(original, 100);
+            Run(loaded, 100);
+            Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Runner: different at tick {original.Current.Tick}.");
+        }
+        return kinds;
     }
 
     /// <summary>
