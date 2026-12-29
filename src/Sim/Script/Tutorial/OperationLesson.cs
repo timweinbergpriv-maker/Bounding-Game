@@ -79,11 +79,22 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
+            new Step("op_replace", "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. "
+                + "Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. "
+                + "Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht.")
+            {
+                PointsAt = ScreenPart.Operation,
+            },
+
             new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
                 + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
             {
                 PointsAt = ScreenPart.Operation,
             },
+
+            new Step("op_defence", "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. "
+                + "Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. "
+                + "Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}."),
         ])
         {
             WhenWon = "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
