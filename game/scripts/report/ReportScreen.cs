@@ -36,7 +36,7 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
         _words.TextChanged += Refresh;
         left.AddChild(_words);
 
-        var saved = capture is null ? SaveFiles.List().FirstOrDefault(game => game.Info is not null) : null;
+        var saved = SaveFiles.List().FirstOrDefault(game => game.Info is not null);
         if (capture is not null || saved is not null)
         {
             var row = new HBoxContainer();
@@ -67,12 +67,27 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
 
     private void Refresh() => _preview.Text = ErrorReport.Compose(_words.Text, session);
 
+    /// <summary>After an error the match itself may be beyond saving. Then the latest file has to do.</summary>
+    private CapturedMatch? TryCapture()
+    {
+        try
+        {
+            return capture?.Invoke();
+        }
+        catch (Exception problem)
+        {
+            GD.PushWarning($"Partie nicht für den Bericht gesichert: {problem.Message}");
+            return null;
+        }
+    }
+
     private void Create(SavedGame? saved)
     {
         try
         {
+            var running = _withMatch.Choice == 0 ? TryCapture() : null;
             Action<Stream>? match = _withMatch.Choice != 0 ? null
-                : capture is not null ? file => capture().Write(file)
+                : running is not null ? running.Write
                 : saved is not null ? file =>
                 {
                     using var source = File.OpenRead(saved.Path);

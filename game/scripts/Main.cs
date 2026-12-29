@@ -123,10 +123,16 @@ public partial class Main : Node3D
         }
         if (!_stands && _planning is not { IsHolding: true })
         {
-            // Stays set when a step fails: what is left of the match then must not take the place of a sound one.
-            if (_autoSave is not null) _autoSave.IsMatchBroken = true;
-            _session.Advance(delta);
-            if (_autoSave is not null) _autoSave.IsMatchBroken = false;
+            try
+            {
+                _session.Advance(delta);
+            }
+            catch when (_autoSave is not null)
+            {
+                // What is left of the match must not take the place of a sound one.
+                _autoSave.IsMatchBroken = true;
+                throw;
+            }
         }
         if (_launch.IsNetwork) Report(delta);
     }

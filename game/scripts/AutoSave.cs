@@ -86,7 +86,7 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
         Finish();
         // Nothing has happened since the last time, or since the match was loaded.
         if (session.Current.Tick == _savedAt && session.Waiting.Count == 0) return true;
-        if (Write(SaveFiles.Capture(session, "", view()), isQuick: false) is not { } problem)
+        if (Write(() => SaveFiles.Capture(session, "", view()), isQuick: false) is not { } problem)
         {
             _savedAt = session.Current.Tick;
             return true;
@@ -100,16 +100,24 @@ public partial class AutoSave(LocalSession session, Func<ViewState> view, Action
         Finish();
         _isQuick = isQuick;
         if (!isQuick) _savedAt = session.Current.Tick;
-        var match = SaveFiles.Capture(session, "", view());
-        _writing = Task.Run(() => Write(match, isQuick));
+        try
+        {
+            var match = SaveFiles.Capture(session, "", view());
+            _writing = Task.Run(() => Write(() => match, isQuick));
+        }
+        catch (Exception problem)
+        {
+            // A step of the match has failed beside the picture.
+            _writing = Task.FromResult<Exception?>(problem);
+        }
     }
 
-    private static Exception? Write(CapturedMatch match, bool isQuick)
+    private static Exception? Write(Func<CapturedMatch> match, bool isQuick)
     {
         try
         {
-            if (isQuick) SaveFiles.WriteQuick(match);
-            else SaveFiles.WriteAutomatic(match);
+            if (isQuick) SaveFiles.WriteQuick(match());
+            else SaveFiles.WriteAutomatic(match());
             return null;
         }
         catch (Exception problem)
