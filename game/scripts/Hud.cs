@@ -68,13 +68,22 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
 
+    /// <summary>What stands in the upper right corner instead of the supply of an operation.</summary>
+    public Control? Corner { get; init; }
+
+    /// <summary>What stands beside the clock.</summary>
+    public Control? BesideClock { get; init; }
+
+    /// <summary>True while a match is only being set up: then there are no squads to lead and no time to show.</summary>
+    private bool IsSetup => session is SandboxSetup;
+
     /// <summary>Where the commands of the overlay go. During a pause they wait there.</summary>
     public Action<Command> Send { get; set; } = session.Send;
 
     public override void _Ready()
     {
         AddShade();
-        AddChild(new SoftShade(() => _squadList.GetGlobalRect()));
+        AddChild(new SoftShade(() => _squadList.Visible ? _squadList.GetGlobalRect() : null));
 
         _squadList.Position = new Vector2(Margin, Margin);
         AddChild(_squadList);
@@ -86,6 +95,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         numbers.AddChild(_strength);
         if (ConditionText.Of(session.Map) is { } conditions) numbers.AddChild(MenuStyle.BattleText(conditions, 16, MenuStyle.FaintLight));
         Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
+        if (BesideClock is not null) numbers.AddChild(BesideClock);
         numbers.AddChild(_framesPerSecond);
         _top.Add(numbers);
         _paused.AddThemeConstantOverride("separation", 10);
@@ -95,6 +105,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         Add(_paused, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _paused.OffsetTop += 44;
         if (session.Current.Operation is not null) AddOperation();
+        if (Corner is not null)
+        {
+            AddChild(new SoftShade(() => Corner.GetGlobalRect()));
+            Add(Corner, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+            _top.Add(Corner);
+        }
 
         var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize) };
         Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -163,6 +179,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             (ScreenPart.MissionButtons, _missions),
         }) _parts[part] = control;
         if (_operation is not null) _parts[ScreenPart.Operation] = _operation;
+        if (IsSetup)
+        {
+            foreach (var part in new Control[] { _squadList, numbers, radio, selection, _missions, _plans, _reach }) part.Hide();
+            // The row hangs on its right end, so it has to be told to shrink.
+            buttons.ResetSize();
+        }
         Refresh();
     }
 
@@ -227,7 +249,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         var seconds = (int)((session.Current.Operation?.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
-        _strength.Text = Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");
+        _strength.Text = session.Current.Sandbox is { } sandbox
+            ? Words.Of($"Deine Seite {sandbox.Fit[0]} von {sandbox.Men[0]}, Gegner {sandbox.Fit[1]} von {sandbox.Men[1]}")
+            : Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");
         _framesPerSecond.Visible = GameSettings.ShowFrameRate.Pick(true, false);
         _framesPerSecond.Text = Words.Of($"{Engine.GetFramesPerSecond():0} Bilder/s");
 

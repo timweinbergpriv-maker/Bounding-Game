@@ -90,9 +90,10 @@ public partial class Main : Node3D
                         Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
+                        Sandbox = loaded.Session.Current.Sandbox is { } practice ? new SandboxLaunch(practice.Plan, IsSetup: false) : null,
                         Level = loaded.Session.Level ?? _launch.Level,
-                        Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
-                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
+                        Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
+                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
                     Restore(loaded.View);
@@ -101,6 +102,11 @@ public partial class Main : Node3D
                 if (_launch.Scenario is { } scenario)
                 {
                     Open(ScenarioRun.Start(scenario, (uint)Random.Shared.Next(), platoon: _launch.Platoon));
+                    break;
+                }
+                if (_launch.Mode == GameMode.Sandbox)
+                {
+                    OpenSandbox();
                     break;
                 }
                 var simulation = NewSetup().CreateSimulation();
@@ -209,6 +215,27 @@ public partial class Main : Node3D
 
     private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
 
+    /// <summary>The practice ground: first to be set up, then as a match.</summary>
+    private void OpenSandbox()
+    {
+        var map = MatchSetup.CreateMap(_launch.Map, _launch.Conditions);
+        if (_launch.Sandbox is { IsSetup: false } ready)
+        {
+            var match = new Simulation(map, (uint)Random.Shared.Next());
+            match.BeginSandbox(ready.Plan);
+            Open(new LocalSession(match, player: 0, SandboxBot.For(map, ready.Plan)));
+        }
+        else Open(new SandboxSetup(map, _launch.Sandbox?.Plan ?? SandboxFile.Read(_launch.Map)));
+        if (_launch.Sandbox?.Looks is { } looks) _camera!.Looks = looks;
+    }
+
+    private void ChangeSandbox(SandboxPlan plan, bool isSetup)
+    {
+        SandboxFile.Write(_map!, plan);
+        MatchLaunch.Next = _launch with { Loaded = null, Map = _map!, Mode = GameMode.Sandbox, Sandbox = new SandboxLaunch(plan, isSetup, _camera!.Looks) };
+        GetTree().ReloadCurrentScene();
+    }
+
     private void Open(IGameSession session)
     {
         _session = session;
@@ -231,7 +258,16 @@ public partial class Main : Node3D
         var situation = new Situation(session, _army);
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
-        _hud = new Hud(session, _army, situation, views);
+        var setup = session as SandboxSetup;
+        var setupTool = setup is null ? null : new SetupTool(setup, views, _army);
+        var practice = session.Current.Sandbox;
+        _hud = new Hud(session, _army, situation, views)
+        {
+            Corner = setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
+                : practice is null ? null
+                : new SandboxPanel(session, session.Send, _map is null ? null : isSetup => ChangeSandbox(practice.Plan, isSetup)),
+            BesideClock = practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null,
+        };
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
@@ -263,7 +299,7 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
-        var canRestart = !_launch.IsNetwork && (_map is not null || script is not null);
+        var canRestart = !_launch.IsNetwork && setup is null && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -281,17 +317,31 @@ public partial class Main : Node3D
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
-        var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
+        var field = new BattlefieldView(session.Map, hasFlags: !isOperation && practice is null);
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: _autoSave is null ? null : _autoSave.Keep,
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
+            .. setupTool is null ? Array.Empty<Node>() : [setupTool],
         ];
+        if (setup is not null)
+        {
+            // Nobody can be led yet, and nothing goes on that could be held.
+            foreach (var part in new Node[] { _input, _planning, missions }) part.ProcessMode = ProcessModeEnum.Disabled;
+            views.RoomForText = 400;
+            _camera.Looks = new CameraPlace(middle.X, middle.Y, WorldSpace.ToYaw(0), session.Map.Width * 0.45f);
+        }
+
+        bool KeepSetup()
+        {
+            SandboxFile.Write(_map!, setup!.Plan);
+            return true;
+        }
         foreach (var part in parts)
         {
             // In a network match only this node keeps going during a menu, not the view.

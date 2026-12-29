@@ -110,7 +110,7 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
             _wrecks = session.Current.Wrecks;
             _land.Know(_wrecks);
         }
-        var step = (float)delta;
+        var step = BattleSpeed.Real(delta);
         if (IsActive)
         {
             var pan = PanInput.Direction(this);

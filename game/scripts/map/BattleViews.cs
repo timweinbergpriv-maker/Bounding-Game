@@ -38,7 +38,7 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
 
     public override void _Process(double delta)
     {
-        if (!Mathf.IsEqualApprox(_share, _wanted)) Move(Mathf.MoveToward(_share, _wanted, (float)delta / SwitchSeconds));
+        if (!Mathf.IsEqualApprox(_share, _wanted)) Move(Mathf.MoveToward(_share, _wanted, BattleSpeed.Real(delta) / SwitchSeconds));
     }
 
     public override void _UnhandledKeyInput(InputEvent input)
