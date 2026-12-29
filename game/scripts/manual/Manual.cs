@@ -98,6 +98,8 @@ public static class Manual
         yield return new(Topic.Online, "Online spielen",
             "Einer eröffnet das Spiel unter „Mehrspieler“ und schickt den anderen seine Einladung, einen kurzen Text. Wer beitritt, fügt sie ein. Alle brauchen dieselbe Fassung des Spiels.",
             "Kommt jemand nicht von allein herein, zeigt ihm sein Spiel eine Antwort. Die schickt er zurück, und wer eröffnet hat, fügt sie ein.",
+            "In der Einladung steckt die Adresse deines Internetanschlusses, kein Zufall. Darum bleibt sie gleich, solange dein Anschluss dieselbe Adresse hat. Gib sie nur Leuten, mit denen du spielen willst.",
+            "Eine Pause gibt es mit anderen nicht. Öffnest du mit Esc das Menü, läuft das Gefecht dahinter für alle weiter.",
             "Bricht eine Verbindung ab, hält die Partie an, und die Spiele versuchen zwei Minuten lang von allein, wieder zusammenzukommen. Schließt der, der eröffnet hat, sein Spiel, ist die Partie für alle zu Ende.",
             "Unter „Mehrspieler“ trägst du auch deinen Namen ein. So sehen dich die anderen. Ohne Namen heißt du „Host“ oder „Spieler 2“.")
         {
