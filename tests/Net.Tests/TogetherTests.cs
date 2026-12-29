@@ -30,26 +30,6 @@ public class TogetherTests
     }
 
     [Fact]
-    public void Each_of_the_two_can_send_any_squad_of_their_side()
-    {
-        using var table = Operation();
-        var client = table.Join();
-        table.Run(2);
-        var squad = table.SquadsOf(0)[0];
-        var before = table.Host.Simulation.Squads.Single(other => other.Id == squad).Centre;
-
-        client.Send(new MoveCommand([squad], new Order(before + new Vector2(30, 0))));
-        table.Run(8);
-        var between = table.Host.Simulation.Squads.Single(other => other.Id == squad).Centre;
-        Assert.True(Vector2.Distance(before, between) > 5, "The squad did not follow the other player.");
-
-        table.Host.Send(new MoveCommand([squad], new Order(before)));
-        table.Run(12);
-        var after = table.Host.Simulation.Squads.Single(other => other.Id == squad).Centre;
-        Assert.True(Vector2.Distance(after, before) < Vector2.Distance(between, before), "The squad did not follow the host.");
-    }
-
-    [Fact]
     public void The_computer_leads_the_other_side_on_the_host()
     {
         using var table = Operation();

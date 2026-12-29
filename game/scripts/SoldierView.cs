@@ -51,7 +51,8 @@ public partial class SoldierView : Node3D
     private readonly float _gearDepth;
     private MeshInstance3D? _folded;
     private readonly MeshInstance3D _ring;
-    private readonly Material _ringMaterial;
+    private Material _ringMaterial;
+    private bool _isSelected;
     private readonly Material _selectedMaterial;
     private readonly Label3D _alert = WorldSpace.Sign(30);
 
@@ -168,10 +169,22 @@ public partial class SoldierView : Node3D
         AddChild(_alert);
     }
 
+    /// <summary>The ring he wears while he is not selected. It tells whose man he is.</summary>
+    public Material RingLook
+    {
+        set
+        {
+            if (ReferenceEquals(_ringMaterial, value)) return;
+            _ringMaterial = value;
+            if (!_isSelected) _ring.MaterialOverride = value;
+        }
+    }
+
     public bool Selected
     {
         set
         {
+            _isSelected = value;
             _ring.MaterialOverride = value ? _selectedMaterial : _ringMaterial;
             _ring.Scale = value ? new Vector3(1.12f, 0.5f, 1.12f) : new Vector3(1, 0.3f, 1);
         }

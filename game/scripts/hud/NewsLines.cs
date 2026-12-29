@@ -40,15 +40,18 @@ public partial class NewsLines(IGameSession session) : VBoxContainer
     private void Listen(Snapshot snapshot)
     {
         if (snapshot.Operation is not { } operation) return;
-        foreach (var news in snapshot.Events.OfType<NewsEvent>())
-        {
-            var line = MenuStyle.BattleText(OperationText.Of(news, operation), 16, OperationText.IsAlarm(news.News) ? MenuStyle.Alarm : MenuStyle.Light, bold: true);
-            line.HorizontalAlignment = HorizontalAlignment.Center;
-            AddChild(line);
-            _lines.Add((line, 0));
-            if (_lines.Count <= MostLines) continue;
-            _lines[0].Line.QueueFree();
-            _lines.RemoveAt(0);
-        }
+        foreach (var news in snapshot.Events.OfType<NewsEvent>()) Tell(OperationText.Of(news, operation), OperationText.IsAlarm(news.News));
+    }
+
+    /// <summary>Adds a line of news that does not come from the match itself, such as what the other player did.</summary>
+    public void Tell(string text, bool isAlarm = false)
+    {
+        var line = MenuStyle.BattleText(text, 16, isAlarm ? MenuStyle.Alarm : MenuStyle.Light, bold: true);
+        line.HorizontalAlignment = HorizontalAlignment.Center;
+        AddChild(line);
+        _lines.Add((line, 0));
+        if (_lines.Count <= MostLines) return;
+        _lines[0].Line.QueueFree();
+        _lines.RemoveAt(0);
     }
 }
