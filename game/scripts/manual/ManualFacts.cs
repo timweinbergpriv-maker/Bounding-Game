@@ -41,6 +41,7 @@ public static class ManualFacts
         yield return new("Kosten", Supply(recruit.Cost));
         yield return new("Kommt aus", OperationText.NameOf(recruit.From));
         yield return new("Dauer", Seconds(recruit.Seconds));
+        if (recruit.Replacement > 0) yield return new("Ersatz für einen Soldaten", Supply(recruit.Replacement));
     }
 
     private static IEnumerable<ManualFact> Of(VehicleType vehicle, SquadValues squad)
@@ -208,7 +209,7 @@ public static class ManualFacts
         foreach (var gear in new[] { GearType.Launcher, GearType.Mortar, GearType.Cannon })
             yield return new(NameOf(gear), Words.Of($"{Rules.Gear[gear].Cost:0.#} Nachschub je Schuss"));
         foreach (var (kind, drone) in Rules.Drones.Kinds) yield return new(NameOf(kind), Supply(drone.Cost));
-        yield return new("Ersatz für einen Soldaten", Words.Of($"{rules.Replacements.Cost:0.#} Nachschub, höchstens {rules.Replacements.PerLorry} Soldaten je Lastwagen"));
+        yield return new("Ersatz für einen Soldaten", Words.Of($"{rules.Squads[SquadType.Rifle].Replacement:0.#} Nachschub für einen Schützen, mehr für Trupps mit schweren Waffen"));
     }
 
     public static IEnumerable<ManualFact> OfConditions()

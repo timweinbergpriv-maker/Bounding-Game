@@ -440,7 +440,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         if (unit.Fit * 3 <= size) return true;
         if (unit.Type.Part() == SquadPart.Armour || Vector2.Distance(unit.Centre, home) > Rules.RefillRange) return false;
         var alive = snapshot.Soldiers.Count(man => man.Player == player && man.SquadId == unit.Id && man.Wound < Wound.Dead);
-        return alive < size && state.IsBaseLinked && state.Men < state.MenLimit && state.Supply >= Rules.Replacements.Cost;
+        return alive < size && state.IsBaseLinked && state.Men < state.MenLimit && state.Supply >= Rules.Squads[unit.Type].Replacement;
     }
 
     /// <summary>How many squads of the type are on their way.</summary>

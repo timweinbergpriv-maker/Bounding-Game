@@ -260,7 +260,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (structure.Kind == StructureKind.Base && structure.Wanted > 0)
             return !operation.IsBaseLinked ? "Ersatz wartet auf freien Weg"
                 : operation.Men >= operation.MenLimit ? "Kein Ersatz, mehr Soldaten sind nicht erlaubt"
-                : operation.Supply < Rules.Replacements.Cost ? "Kein Ersatz, zu wenig Nachschub"
+                : operation.Supply < Rules.Squads[SquadType.Rifle].Replacement ? "Kein Ersatz, zu wenig Nachschub"
                 : Words.Of($"Ersatz für {structure.Wanted} Mann kommt mit dem nächsten Lastwagen");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);

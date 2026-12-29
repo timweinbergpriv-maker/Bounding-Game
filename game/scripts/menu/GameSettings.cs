@@ -143,8 +143,8 @@ public static class GameSettings
     public static readonly Setting Force = new("force", "Soldaten je Seite", ["Klein, ab 24", "Mittel, ab 45", "Groß, ab 70"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
         "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
-        "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Es kommt zweieinhalbmal so viel Nachschub.",
-        "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Es kommt fünfmal so viel Nachschub. Braucht einen schnellen Rechner und am besten eine große Karte.",
+        "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Der Nachschub wächst mit.",
+        "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Der Nachschub wächst mit. Braucht einen schnellen Rechner und am besten eine große Karte.",
     ]);
     /// <summary>What decides an operation. The other three only show where they matter.</summary>
     public static readonly Setting Victory = new("victory", "Du gewinnst durch", ["Stützpunkt", "Rückhalt", "Letzter Mann", "Ohne Ende"], 0, "Wodurch eine Operation entschieden wird.",
