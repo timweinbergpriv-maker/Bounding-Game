@@ -14,6 +14,10 @@ namespace Bounding.Game;
 public partial class ArmyView(IGameSession session, Earthworks earthworks) : Node3D
 {
     private const float DeepAsATrench = 1;
+
+    /// <summary>Nearer to the camera than this, every man is drawn anew in every picture.</summary>
+    private const float CloseUp = 18;
+
     private const float CrouchedHeight = 1.1f;
 
     private static readonly Color OwnColor = Colors.White;
@@ -128,12 +132,15 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 view.Position = place;
                 continue;
             }
-            var isOnWall = now.Activity == Activity.Climbing && session.Map.TerrainAt(position) == Terrain.LowWall;
+            view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
+            var pause = PauseAt(camera, place);
+            view.Ground = pause == 0 ? _ground : null;
+            view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
-            var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + raised;
-            view.Show(place, facing, shown, lift, (float)delta, PauseAt(camera, place), bearing);
+            var lift = earthworks.OffsetAt(place) + raised;
+            view.Show(place, facing, shown, lift, (float)delta, pause, bearing);
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || !now.IsFit) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
@@ -375,14 +382,48 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (camera is null) return 0;
         var distance = camera.GlobalPosition.DistanceTo(place);
         if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
-        return distance < 45 ? 0 : distance < 90 ? 0.03f : distance < 130 ? 0.06f : 0.1f;
+        return distance < 80 ? 0 : distance < 120 ? 0.03f : distance < 160 ? 0.06f : 0.1f;
+    }
+
+    private readonly System.Func<Vector3, float> _ground = place => session.Map.SurfaceAt(place.ToSim());
+
+    /// <summary>
+    /// How far he is over the barrier that he crosses, and how high that is. He begins with it a step before, but only when he is known
+    /// to go beyond it: many just run up to a wall to take cover behind it.
+    /// </summary>
+    private (float Share, float Height)? WallAt(in SoldierState man, SimVector position, float facing, bool wasOnWall)
+    {
+        var way = new SimVector(Mathf.Cos(facing), Mathf.Sin(facing));
+        const float step = BodyPose.VaultLength / 4;
+        if (Barrier(position) is { } under) return Over(under);
+        if (wasOnWall && Barrier(position - way * step) is { } behind) return Over(behind);
+        if (man.Details is { } details && Barrier(position + way * step) is { } ahead && SimVector.Dot(details.Destination - ahead, way) > 0.8f) return Over(ahead);
+        return null;
+
+        SimVector? Barrier(SimVector at)
+        {
+            int x = Mathf.FloorToInt(at.X), z = Mathf.FloorToInt(at.Y);
+            return session.Map.Contains(x, z) && session.Map.IsBarrier(x, z) ? new SimVector(x + 0.5f, z + 0.5f) : null;
+        }
+
+        (float, float) Over(SimVector middle) => (Mathf.Clamp(0.5f + SimVector.Dot(position - middle, way) / BodyPose.VaultLength, 0, 1),
+            Mathf.Clamp(session.Map.ObstacleHeight(Mathf.FloorToInt(middle.X), Mathf.FloorToInt(middle.Y)), 0.4f, 1.1f));
+    }
+
+    /// <summary>The man nearest to where a bullet has struck somebody.</summary>
+    private void NoticeHit(ShotEvent shot, Snapshot snapshot)
+    {
+        Vector3 from = new(shot.From.X, shot.From.Y, shot.From.Z), to = new(shot.To.X, shot.To.Y, shot.To.Z);
+        var nearest = snapshot.Soldiers.Where(man => man.Id != shot.SoldierId && !man.IsAboard).OrderBy(man => SimVector.DistanceSquared(man.Position, to.ToSim())).Take(1).ToArray();
+        if (nearest is [var struck] && SimVector.Distance(struck.Position, to.ToSim()) < 1.5f && _soldiers.TryGetValue(struck.Id, out var view)) view.Struck(to - from);
     }
 
     private void NoticeShots(Snapshot snapshot)
     {
         foreach (var simEvent in snapshot.Events)
         {
-            if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired();
+            if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired(new Vector3(shot.To.X, shot.To.Y, shot.To.Z));
+            if (simEvent is ShotEvent { HitSomeone: true } hit) NoticeHit(hit, snapshot);
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
             if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }
