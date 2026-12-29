@@ -3,23 +3,36 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Wind and birds. The birds fall silent when shots are fired and return only slowly.</summary>
+/// <summary>
+/// Wind, rain and the animals: birds by day, crickets from dusk on. They fall silent when shots are fired
+/// and return only slowly. In rain and snow there are none.
+/// </summary>
 public partial class Ambience(IGameSession session) : Node
 {
     private const float WindVolume = -8;
     private const float BirdVolume = -10;
+    private const float CricketVolume = -9;
+    private const float RainVolume = -5;
     private const float SilentSeconds = 25;
     private const float ReturnSeconds = 30;
 
     private readonly AudioStreamPlayer _wind = Loop("res://audio/wind.ogg", WindVolume);
-    private readonly AudioStreamPlayer _birds = Loop("res://audio/birds.ogg", BirdVolume);
+    private AudioStreamPlayer? _animals;
+    private float _animalVolume;
     private float _secondsSinceShot = SilentSeconds + ReturnSeconds;
     private float _song = 1;
 
     public override void _Ready()
     {
         AddChild(_wind);
-        AddChild(_birds);
+        var (daylight, weather) = (session.Map.Conditions.Daylight, session.Map.Conditions.Weather);
+        if (weather == Weather.Rain) AddChild(Loop("res://audio/rain.ogg", RainVolume));
+        if (weather is not (Weather.Rain or Weather.Snow))
+        {
+            (var path, _animalVolume) = daylight == Daylight.Day ? ("res://audio/birds.ogg", BirdVolume) : ("res://audio/crickets.ogg", CricketVolume);
+            _animals = Loop(path, _animalVolume);
+            AddChild(_animals);
+        }
         session.Ticked += Listen;
     }
 
@@ -30,7 +43,7 @@ public partial class Ambience(IGameSession session) : Node
         _secondsSinceShot += (float)delta;
         var wanted = Mathf.Clamp((_secondsSinceShot - SilentSeconds) / ReturnSeconds, 0, 1);
         _song = Mathf.MoveToward(_song, wanted, (float)delta / 1.5f);
-        _birds.VolumeDb = BirdVolume + Mathf.LinearToDb(Mathf.Max(_song, 0.001f));
+        if (_animals is not null) _animals.VolumeDb = _animalVolume + Mathf.LinearToDb(Mathf.Max(_song, 0.001f));
     }
 
     private void Listen(Snapshot snapshot)

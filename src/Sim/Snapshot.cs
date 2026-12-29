@@ -33,6 +33,9 @@ public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float 
 /// <summary>Something struck a vehicle: it went through the armour, or did next to nothing to it.</summary>
 public sealed record ArmourEvent(Vector3 Position, bool IsThrough) : SimEvent;
 
+/// <summary>A heavy shell from off the map is heard coming down, for the given seconds.</summary>
+public sealed record IncomingEvent(Vector3 Position, float Seconds) : SimEvent;
+
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 

@@ -82,7 +82,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in vierzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in fünfzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -136,6 +136,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
+| H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
 | K, Komma und Punkt auf dem Übungsplatz | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
@@ -257,7 +258,7 @@ Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. J
 - **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
 - **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
 
-In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts.
+In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts. `Ambience` spielt bei Regen das Prasseln und ab der Dämmerung Grillen statt Vögel.
 
 Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
 
@@ -303,6 +304,15 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
+- Artillerie: „Artillerie“ (H) ruft Geschütze, die weit außerhalb der Karte stehen. Sie sind nach drei Minuten zum ersten
+  Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50. Nach
+  gut 20 Sekunden schlägt die erste Granate ein, meist daneben. Sieht ein eigener Trupp (bis 300 Meter) oder eine
+  Aufklärungsdrohne das Ziel, wird das Feuer korrigiert, dann folgen acht Granaten in einem Umkreis von 20 Metern. Sieht
+  niemand das Ziel, bleibt der Fehler. Den Blitz der Einschläge sieht man auch nachts, durch dichten Nebel nicht. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
+  später ins Ziel, warten die Geschütze und brechen nach 20 Sekunden ab. Was nicht verschossen ist, kommt als Nachschub zurück.
+  Granaten pfeifen kurz vor dem Einschlag, wer es rechtzeitig hört, wirft sich hin. Von acht Schützen fallen im Freien im
+  Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
+  `balance.json` unter `artillery`.
 - Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
   Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
   kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
@@ -327,7 +337,8 @@ Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er 
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
 vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
-übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Artillerie ruft er auf Gruppen ab vier Mann, die im Freien stehen und die er sieht oder
+gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie

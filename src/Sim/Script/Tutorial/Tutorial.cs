@@ -36,6 +36,7 @@ public static class Tutorial
         ArmourLesson.Create(),
         ObstaclesLesson.Create(),
         DroneLesson.Create(),
+        NightLesson.Create(),
         OperationLesson.Create(),
         PracticeBattle.Create(),
     ];

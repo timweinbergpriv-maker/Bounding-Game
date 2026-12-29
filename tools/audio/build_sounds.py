@@ -395,6 +395,12 @@ def collapse(speed, order, number):
     return drive(high(mix(length, *layers), 32), 6)
 
 
+def build_incoming():
+    """A heavy shell rushing down. The deep rumble of the recordings would be lost under everything else."""
+    takes = [high(mono(cut(f"freesound/{name}.ogg", start, 1.5, search=0)), 110) for name, start in ((241838, 0.35), (241839, 0.1))]
+    save("incoming", [fade(pitch(take, speed), 0.35, 0.3) for speed in (1.0, 0.92) for take in takes], -12, 0.1)
+
+
 def build_houses():
     save("collapse", [collapse(s, i % 2, i) for i, s in enumerate([1.0, 0.92, 1.06])], -6, 3)
 
@@ -477,6 +483,13 @@ def build_surroundings():
     birds = [load(f"freesound/{name}.ogg")[samples(0.5):-samples(0.5)] for name in ("855953", "855955", "855957")]
     birds = [sound / np.sqrt((sound ** 2).mean()) for sound in birds]
     save_loop("birds", loop(high(join(birds, 3), 900, 3), 3), -26)
+
+
+def build_weather():
+    rain = load("freesound/393728.ogg")[samples(1):samples(74)]
+    save_loop("rain", loop(high(rain, 90), 4), -26)
+    crickets = load("freesound/364860.ogg")[samples(2):samples(92)]
+    save_loop("crickets", loop(high(crickets, 300, 3), 5), -30)
 
 
 def build_trucks():
@@ -594,11 +607,13 @@ GROUPS = {
     "handling": build_handling,
     "bullets": build_bullets,
     "blasts": build_blasts,
+    "incoming": build_incoming,
     "houses": build_houses,
     "smoke": build_smoke,
     "men": build_men,
     "digging": build_digging,
     "surroundings": build_surroundings,
+    "weather": build_weather,
     "trucks": build_trucks,
     "drones": build_drones,
     "vehicles": build_vehicles,
