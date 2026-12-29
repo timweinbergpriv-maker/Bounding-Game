@@ -6,6 +6,9 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="text/en.json" LogicalName="text.en.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../src/Sim/Sim.csproj" />
     <ProjectReference Include="../src/Net/Net.csproj" />
   </ItemGroup>
