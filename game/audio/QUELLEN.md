@@ -60,6 +60,13 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 384362 | Digging a Hole and Shovelling Soil/Dirt 2 | Ali_6868 | Graben, Sandsäcke |
 | 503672 | Shovel in dirt | RavenWolfProds | Graben, Sandsäcke |
 | 481107 | R28-56-Sand Bags Dropped onto Wood Floor | craigsmith | Sandsäcke |
+| 351312 | Sledgehammer Hitting Spike | petebuchwald | Hammerschläge an Draht, Sperren und Netzen |
+| 369816 | Hammering a wood pole with a wooden log | felix.blume | Hammerschläge an Draht, Sperren und Netzen |
+| 392996 | Alambre de púas.wav | josecruz98 | Stacheldraht |
+| 812622 | Rustling coil of wire | MirandaER | Stacheldraht |
+| 260130 | Hand digging dirt, leaves crunch.wav | SpliceSound | Minen legen |
+| 651294 | Digging in wet course sand (raw file) | f3bbbo | Minen legen |
+| 125534 | jarlid.L.wav | krissyeliot | Zünder eindrehen |
 | 241837, 241838, 241839, 241840 | Incoming mortar 4, 3, 2 und 1 | Zagge28 | Heranfliegende Artilleriegranaten |
 | 647511 | Closing Wing Vortices | C-V | Heranfliegende Artilleriegranaten |
 | 486026 | R12-28-Cannon Shot and Whistling | craigsmith | Heranfliegende Artilleriegranaten |

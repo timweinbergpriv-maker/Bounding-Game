@@ -333,7 +333,7 @@ public partial class Main : Node3D
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session, _army), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         if (_replayBar is not null) _replayBar.Planning = _planning;

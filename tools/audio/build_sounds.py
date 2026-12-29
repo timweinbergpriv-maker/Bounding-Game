@@ -471,6 +471,39 @@ def build_digging():
         for (name, at), drop in zip(blades, drops)], -18, 0.2)
 
 
+def build_obstacles():
+    """Single strokes and movements. The game puts them together to what the man is seen to do."""
+    # A steel post takes the blow, and the ground under it gives way with a thud.
+    blows = [(1.66, 28.09), (3.42, 57.04), (4.91, 58.60), (6.77, 72.23), (8.69, 88.14), (10.53, 113.61), (12.51, 115.38)]
+    save("hammer", [
+        mix(0.9, (shorten(high(mono(cut("freesound/351312.ogg", blow, 0.8)), 180), 0.16), 0, 0),
+            (low(mono(cut("freesound/369816.ogg", thud, 0.6)), 700), -3, 0.004))
+        for blow, thud in blows], -15, 0.25)
+
+    # The coil is pulled apart in three jerks, and its turns strike each other all the while.
+    # The wires of the recordings are thinner than barbed wire and therefore sound too high.
+    pulls = [(0.05, 1.90, 2.62, 21.0), (2.62, 0.05, 1.90, 24.2), (1.90, 2.62, 0.05, 28.1), (0.05, 2.62, 1.18, 33.3)]
+    save("wire", [
+        mix(2.5, *[(fade(low(high(pitch(mono(load("freesound/392996.ogg"))[samples(at):samples(at + 0.55)], 0.62), 200), 6000), 0.06, 0.3), db, delay)
+                   for at, db, delay in zip(jerks, (0, -3, -1), (0, 0.75, 1.5))],
+            (fade(low(high(pitch(mono(load("freesound/812622.ogg"))[samples(coil):samples(coil + 1.6)], 0.65), 300), 6000), 0.3, 0.5), -7, 0))
+        for *jerks, coil in pulls], -22, 0.3)
+
+    # Bare hands in the earth.
+    handfuls = [(0.76, 1.70), (8.25, 2.45), (11.12, 4.64), (13.39, 6.62), (21.48, 7.74), (23.08, 9.55)]
+    save("scoop", [
+        mix(0.95, (low(high(pitch(mono(cut("freesound/260130.ogg", hand, 0.65)), 0.75), 90), 5000), 0, 0),
+            (high(mono(cut("freesound/651294.ogg", sand, 0.45)), 90), -3, 0.12))
+        for hand, sand in handfuls], -23, 0.3)
+
+    # A thread that catches, turn by turn.
+    turns = [(2.37, 0.40), (3.16, 0.30), (3.73, 0.40)]
+    save("fuse", [
+        mix(1.7, *[(fade(high(pitch(mono(load("freesound/125534.ogg"))[samples(at):samples(at + length)], speed), 300), 0.02, 0.12), -2 * i, 0.55 * i)
+                   for i, (at, length) in enumerate(turns[first:] + turns[:first])])
+        for first, speed in ((0, 1.25), (1, 1.15), (2, 1.35))], -27, 0.1)
+
+
 def loop(sound, overlap):
     """Blends the end into the beginning, so that no seam is heard when it starts over."""
     count = samples(overlap)
@@ -635,6 +668,7 @@ GROUPS = {
     "smoke": build_smoke,
     "men": build_men,
     "digging": build_digging,
+    "obstacles": build_obstacles,
     "surroundings": build_surroundings,
     "weather": build_weather,
     "trucks": build_trucks,
