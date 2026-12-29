@@ -36,6 +36,9 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
         AddChild(lines);
         lines.AddChild(MenuStyle.Text((hasWon, operation.Ending) switch
         {
+            (true, Ending.Held) => "Du hast alle Wellen abgewehrt. Die Stellung ist gehalten.",
+            (false, Ending.BaseTaken) when operation.Defence is { Waves: 0 } => "Der Gegner hat deine Stellung überrannt.",
+            (false, Ending.BaseTaken) when operation.Defence is { } lost => Words.Of($"Der Gegner hat deine Stellung in Welle {lost.Wave} von {lost.Waves} überrannt."),
             (true, Ending.BaseTaken) => "Du hast den Stützpunkt des Gegners genommen.",
             (true, _) => "Der Gegner hat zu lange zu wenige Orte gehalten und gibt die Operation auf.",
             (false, Ending.BaseTaken) => "Der Gegner hat deinen Stützpunkt genommen.",
@@ -45,8 +48,11 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
         var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         var sites = operation.Sites;
-        lines.AddChild(MenuStyle.Text(
-            Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
+        lines.AddChild(MenuStyle.Text(operation.Defence is { } defence
+            ? Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
+            + $"Abgewehrte Wellen: {(hasWon ? defence.Wave : defence.Wave - 1)}. Ausgefallene Angreifer: {defence.Fallen}. "
+            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen.")
+            : Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
             + $"Du hältst {sites.Count(site => site.Owner == session.Player)} von {sites.Length} Orten, "
             + $"der Gegner {sites.Count(site => site.Owner >= 0 && site.Owner != session.Player)}. "
             + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen."),
@@ -58,7 +64,7 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
         MenuEntry first;
         if (canRestart)
         {
-            first = Entry("Neue Operation", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene());
+            first = Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene());
             menu.AddChild(first);
             menu.AddChild(Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
         }
