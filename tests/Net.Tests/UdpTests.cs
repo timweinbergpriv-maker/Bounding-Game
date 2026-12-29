@@ -99,7 +99,7 @@ public class UdpTests(ITestOutputHelper output)
     public void A_port_in_use_is_said_plainly()
     {
         using var first = UdpTransport.Host(port: 0);
-        Assert.Throws<InvalidOperationException>(() => UdpTransport.Host(first.Port));
+        Assert.Throws<PortInUseException>(() => UdpTransport.Host(first.Port));
     }
 
     [Fact]

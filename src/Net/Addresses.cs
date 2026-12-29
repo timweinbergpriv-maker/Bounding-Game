@@ -24,6 +24,9 @@ public enum Reach
 /// <summary>The addresses a player types in and passes on.</summary>
 public static class Addresses
 {
+    /// <summary>Any address out on the internet (the documentation range would not do: systems know it leads nowhere).</summary>
+    private static readonly IPAddress SomewhereV6 = IPAddress.Parse("2001:4860:4860::8888");
+
     /// <summary>
     /// Reads what a player typed: a name or an address, with or without a port. A bare IPv6
     /// address has colons of its own, so with a port it stands in brackets: <c>[2001:db8::1]:24680</c>.
@@ -92,6 +95,25 @@ public static class Addresses
 
     /// <summary>An IPv6 address of this computer that the internet knows, if it has one.</summary>
     public static IPAddress? OnInternetV6() => Own(AddressFamily.InterNetworkV6).FirstOrDefault(address => ReachOf(address) == Reach.Internet);
+
+    /// <summary>
+    /// The IPv6 address this computer sends from towards the internet, if it has one. Windows
+    /// prefers a short-lived one there, and the other side has to call at exactly that one.
+    /// </summary>
+    public static IPAddress? TowardsInternet()
+    {
+        try
+        {
+            using var socket = new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp);
+            // Nothing is sent: for UDP this only asks the system which way it would take.
+            socket.Connect(SomewhereV6, 9);
+            return socket.LocalEndPoint is IPEndPoint { Address: var address } && ReachOf(address) == Reach.Internet ? address : null;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+    }
 
     private static IEnumerable<IPAddress> Own(AddressFamily family)
     {
