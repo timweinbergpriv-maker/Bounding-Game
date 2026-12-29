@@ -18,6 +18,9 @@ public sealed class Simulation
     private readonly Queue<(int Player, Command Command)> _pending = new();
     private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
+    [NotSaved] private CommandFeed? _feed;
+    [NotSaved] private Recorder? _recorder;
+    [NotSaved] private bool? _showsAll;
 
     public Simulation(GameMap map, uint seed)
     {
@@ -144,10 +147,37 @@ public sealed class Simulation
     public IReadOnlyList<Command> WaitingOf(int player) =>
         [.. _pending.Where(pending => pending.Player == player).Select(pending => pending.Command)];
 
+    /// <summary>For the session that runs this match in the given loop, see <see cref="IRecordable"/>.</summary>
+    public void Record(int player, SimulationLoop loop)
+    {
+        if (_recorder is not null) return;
+        loop.Settle();
+        _recorder = new Recorder(this, player);
+    }
+
+    /// <summary>See <see cref="IRecordable"/>.</summary>
+    public MatchRecording? TakeRecording(int player, SimulationLoop loop, DateTime now, string view)
+    {
+        loop.Settle();
+        return _recorder?.Take(this, player, now, view);
+    }
+
+    /// <summary>From now on takes its commands from a recording, which also holds those that are still waiting.</summary>
+    internal void PlayBack(CommandFeed feed)
+    {
+        _pending.Clear();
+        _feed = feed;
+    }
+
     public void Step()
     {
         _world.Events.Clear();
-        while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
+        foreach (var issued in _feed?.At(Tick) ?? []) Submit(issued.Player, issued.Command);
+        while (_pending.TryDequeue(out var pending))
+        {
+            _recorder?.Note(Tick, pending.Player, pending.Command);
+            Execute(pending.Player, pending.Command);
+        }
         while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
@@ -170,13 +200,21 @@ public sealed class Simulation
         _world.Operation?.Update(this);
         _world.Sandbox?.Update();
         _world.Tick++;
+        _recorder?.NoteStep(this);
     }
 
     /// <summary>What the given player may see right now.</summary>
     public Snapshot TakeSnapshot(int player) => Reporter.Report(_world, player);
 
-    /// <summary>What is shown to the player: what his men know, or both sides if he watches them on the practice ground.</summary>
-    public Snapshot TakePicture(int player) => Reporter.Report(_world, player, _world.Sandbox is { SeesAll: true });
+    /// <summary>What is shown to the player: what his men know, or both sides if he watches them on the practice ground or in a replay.</summary>
+    public Snapshot TakePicture(int player) => Reporter.Report(_world, player, _showsAll ?? _world.Sandbox is { SeesAll: true });
+
+    /// <summary>Settles for a replay whether <see cref="TakePicture"/> shows both sides, whatever was chosen in the match itself.</summary>
+    internal bool? ShowsAll
+    {
+        get => _showsAll;
+        set => _showsAll = value;
+    }
 
     public Replay TakeReplay() => new(_seed, Tick, [.. _history]);
 

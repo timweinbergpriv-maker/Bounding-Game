@@ -172,7 +172,7 @@ public partial class SavesScreen : Control
             : Words.Of($"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig");
     }
 
-    private static string When(DateTime time) =>
+    internal static string When(DateTime time) =>
         time.Date == DateTime.Today ? Words.Of($"heute, {time:HH:mm}")
         : time.Date == DateTime.Today.AddDays(-1) ? Words.Of($"gestern, {time:HH:mm}")
         : $"{time:dd.MM.yyyy, HH:mm}";

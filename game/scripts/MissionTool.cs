@@ -100,6 +100,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (!session.CanCommand) return;
         switch (input)
         {
             case InputEventKey when Array.FindIndex(Kinds, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var index:

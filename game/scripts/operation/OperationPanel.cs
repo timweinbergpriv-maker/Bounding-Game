@@ -55,7 +55,7 @@ public partial class OperationPanel : VBoxContainer
         _fireButton.Pressed += () => Toggle(_fireList);
         _waveButton.Pressed += CallWave;
         AddChild(_wave);
-        AddChild(Line(22, _waveButton, _recruitButton, _buildButton, _fireButton));
+        if (session.CanCommand) AddChild(Line(22, _waveButton, _recruitButton, _buildButton, _fireButton));
 
         foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(_warning);
@@ -110,6 +110,7 @@ public partial class OperationPanel : VBoxContainer
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (!_session.CanCommand) return;
         if (Controls.Recruit.IsPressed(input)) Toggle(_recruitList);
         else if (Controls.Build.IsPressed(input)) Toggle(_buildList);
         else if (Controls.Artillery.IsPressed(input)) Toggle(_fireList);

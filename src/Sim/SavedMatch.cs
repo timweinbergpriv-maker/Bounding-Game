@@ -108,7 +108,7 @@ internal static class SavedMatch
         return state.ToArray();
     }
 
-    private static (Simulation Simulation, int Player, IBot[] Bots, ScenarioRun? Script) Restore(Stream state, bool hasLayout)
+    internal static (Simulation Simulation, int Player, IBot[] Bots, ScenarioRun? Script) Restore(Stream state, bool hasLayout)
     {
         state.Position = 0;
         using var input = new BinaryReader(state, Encoding.UTF8, leaveOpen: true);
@@ -176,7 +176,7 @@ internal static class SavedMatch
     }
 
     /// <summary>A broken file can fail anywhere while it is read. For the player it is always the same.</summary>
-    private static T Guard<T>(Func<T> read)
+    internal static T Guard<T>(Func<T> read)
     {
         try
         {

@@ -107,6 +107,23 @@ public class EngineerBotTests
         Assert.NotNull(yard.Simulation.World.Works.NetOver(new(nest.X + 0.5f, nest.Z + 0.5f)));
     }
 
+    [Fact]
+    public void Its_foremost_place_and_its_base_get_a_dugout_that_a_squad_there_runs_into()
+    {
+        var yard = new Yard();
+        var squad = yard.Simulation.AddSquad(0, SquadType.Rifle, yard.Site, 0);
+        yard.Play(900);
+        var roofs = yard.Works.Where(work => work is { Kind: WorkKind.Dugout, Progress: >= 1 }).Select(work => new Vector2(work.X + 0.5f, work.Z + 0.5f)).ToList();
+        Assert.True(roofs.Count(roof => Vector2.Distance(roof, yard.Site) < 40) >= 5, "None at the site.");
+        Assert.True(roofs.Count(roof => Vector2.Distance(roof, yard.Home) < 40) >= 5, "None at the base.");
+        // One for each place is enough.
+        Assert.InRange(roofs.Count, 10, 16);
+
+        squad.Tactics.TakeShelter(squad.Leader!.Position + new Vector2(10, 0));
+        for (var i = 0; i < 15 * Simulation.TicksPerSecond; i++) yard.Simulation.Step();
+        Assert.True(squad.Members.Count(man => yard.Simulation.World.Works.IsDugout(man.Position)) >= squad.Members.Count / 2, "They did not get under the roof.");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

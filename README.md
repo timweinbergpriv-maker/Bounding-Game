@@ -148,7 +148,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
-| K, Komma und Punkt auf dem Übungsplatz | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
+| K, Komma und Punkt auf dem Übungsplatz und in Wiederholungen | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
@@ -248,6 +248,20 @@ Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Vers
 Fehler seit dem Start, die Protokolle der letzten beiden Starts und auf Wunsch den Spielstand. Das Spiel verschickt nichts. Benutzername und
 Netzwerkadressen werden entfernt (`src/Net/Discretion.cs`). Endete das Spiel beim letzten Mal unerwartet, weist das Hauptmenü darauf hin;
 beim Start aus dem Editor nur mit `-- --watch-ending`. Den beiliegenden Spielstand öffnet `-- --load=Spielstand.bounding`.
+
+## Wiederholungen
+
+Das Spiel zeichnet jede Partie von selbst auf, außer Tutorial und Kampagne, und behält die letzten 20. „Wiederholungen“ im Hauptmenü oder
+„Wiederholung ansehen“ am Spielende zeigt sie noch einmal: mit Zeitleiste, Sprüngen, Tempo (Komma und Punkt), Pause und wahlweise beiden
+Seiten (K). Befehle lassen sich dabei nicht geben. Im Mehrspieler zeichnet nur der Gastgeber auf, denn nur bei ihm läuft die Simulation.
+
+Eine Aufzeichnung (`src/Sim/MatchRecording.cs`) besteht aus dem Anfangsstand, im selben Format wie ein Spielstand, und allen Befehlen
+seitdem. Der Rest wird beim Ansehen neu gerechnet. `ReplayReel` rechnet im Hintergrund voraus und merkt sich alle 30 Sekunden den Stand,
+damit Sprünge schnell gehen. Ein Sprung baut die Anzeige neu auf wie nach dem Laden.
+
+Nach einem Update stimmt das nur, solange sich die Regeln der Simulation nicht geändert haben. Deshalb stehen alle 5 Sekunden Prüfwerte
+in der Datei. Weicht das Gefecht davon ab, endet die Wiederholung an der letzten Stelle, die noch stimmt, und sagt warum. Sie zeigt also
+nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die Dateien liegen in `user://replays`.
 
 ## Karten erzeugen
 
@@ -359,7 +373,7 @@ und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`Opera
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
-Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
+Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Am vordersten Ort und am Stützpunkt kommt ein Unterstand dazu. Panzerminen auf der Straße und Netze kommen erst dazu,
 wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
 die Pioniere ab.
 
