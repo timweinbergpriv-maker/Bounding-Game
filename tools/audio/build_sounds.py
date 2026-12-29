@@ -508,6 +508,13 @@ def build_surroundings():
     save_loop("birds", loop(high(join(birds, 3), 900, 3), 3), -26)
 
 
+def build_weather():
+    rain = load("freesound/393728.ogg")[samples(1):samples(74)]
+    save_loop("rain", loop(high(rain, 90), 4), -26)
+    crickets = load("freesound/364860.ogg")[samples(2):samples(92)]
+    save_loop("crickets", loop(high(crickets, 300, 3), 5), -30)
+
+
 def build_trucks():
     """The game raises the engine with the speed, so one recording at idle speed is enough."""
     idle = load("freesound/332383.ogg")[samples(20):samples(45)]
@@ -629,6 +636,7 @@ GROUPS = {
     "men": build_men,
     "digging": build_digging,
     "surroundings": build_surroundings,
+    "weather": build_weather,
     "trucks": build_trucks,
     "drones": build_drones,
     "vehicles": build_vehicles,
