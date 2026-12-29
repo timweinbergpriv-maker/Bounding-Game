@@ -29,8 +29,9 @@ public sealed record Stairs(int X, int Z, int StepX, int StepZ, int FootX, int F
     /// <summary>Where he steps onto the upper floor.</summary>
     public Vector2 Head => Beside(HeadX, HeadZ, X + StepX * (Cells - 1), Z + StepZ * (Cells - 1));
 
-    private Vector2 Bottom => new Vector2(X + 0.5f, Z + 0.5f) - Up * Edge;
-    private Vector2 Top => new Vector2(X + 0.5f, Z + 0.5f) + Up * (Cells - 1 + Edge);
+    /// <summary>The ends of the flight itself.</summary>
+    public Vector2 Bottom => new Vector2(X + 0.5f, Z + 0.5f) - Up * Edge;
+    public Vector2 Top => new Vector2(X + 0.5f, Z + 0.5f) + Up * (Cells - 1 + Edge);
     private Vector2 Up => new(StepX, StepZ);
 
     /// <summary>Metres from the foot to the head, as seen from above.</summary>

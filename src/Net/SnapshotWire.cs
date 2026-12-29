@@ -15,7 +15,7 @@ internal readonly record struct WireSoldier(
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Level, byte Gesture,
-    byte Gear, int GearLeft, bool IsTended, bool IsAboard);
+    byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
@@ -394,7 +394,7 @@ internal static class WireForm
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
             Level(soldier.Lift), (byte)soldier.Gesture,
             (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0),
-            details?.IsTended ?? false, soldier.IsAboard);
+            details?.IsTended ?? false, soldier.IsAboard, details?.GoesUpstairs ?? false);
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -404,7 +404,7 @@ internal static class WireForm
                 new Vector2(soldier.DestinationX, soldier.DestinationY) / PlaceSteps,
                 Known<Pressure>(soldier.Pressure), Known<Spirit>(soldier.Spirit), soldier.Stamina / StaminaSteps,
                 soldier.IsBleeding, soldier.Rounds, soldier.SpareMagazines, texts.TextOf(soldier.Doing),
-                soldier.Action == 0 ? null : Known<ActionKind>((byte)(soldier.Action - 1)), soldier.GearLeft, soldier.IsTended)
+                soldier.Action == 0 ? null : Known<ActionKind>((byte)(soldier.Action - 1)), soldier.GearLeft, soldier.IsTended, soldier.GoesUpstairs)
             : null;
         // Angles come back between -π and π, as the simulation gives them.
         return new SoldierState(

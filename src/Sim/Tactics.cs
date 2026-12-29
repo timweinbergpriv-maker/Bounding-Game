@@ -846,13 +846,13 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
 
-        // One floor is the squad's, and the enemy is on the other: over the stairs it takes that as well.
-        if (Drill is Drill.March or Drill.Bounding && world.Tick >= _noStairsUntil && FloorToTake(fit, threats) is var (shared, storey))
+        // The upper floor is the squad's, and the enemy is below: it comes down on him over the stairs.
+        if (Drill is Drill.March or Drill.Bounding && world.Tick >= _noStairsUntil && HouseToTakeFromAbove(fit, threats) is { } shared)
         {
             Enter(Drill.Clear);
             Report = null;
             _movers = [.. fit.Where(IsAble)];
-            _clearing.BeginInside(shared, _movers, storey);
+            _clearing.BeginInside(shared, _movers, 0);
             if (squad.Leader is { } leader) world.Say(leader, "Wir nehmen das Haus!");
             return;
         }
@@ -1299,17 +1299,18 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (squad.Leader is { } leader) world.Say(leader, "Wir nehmen das Haus!");
     }
 
-    /// <summary>The house most of the squad is in and the floor of it on which there is an enemy but none of its men, or null.</summary>
-    private (Building House, int Storey)? FloorToTake(List<Soldier> fit, List<Contact> threats)
+    /// <summary>
+    /// The house in which most of the squad is upstairs and nobody below, where the enemy is, or null. The other way round
+    /// it is no good idea, as measured: grenades fall on all who gather at the foot of the stairs.
+    /// </summary>
+    private Building? HouseToTakeFromAbove(List<Soldier> fit, List<Contact> threats)
     {
-        if (!threats.Exists(c => c.Uncertainty <= SureOfFloor && world.Map.HouseAt(c.Position)?.Stairs is not null)) return null;
-        var able = fit.Where(IsAble).ToList();
-        if (able.Count < 2) return null;
-        foreach (var contact in threats.Where(c => c.Uncertainty <= SureOfFloor))
+        foreach (var contact in threats)
         {
-            if (world.Map.HouseAt(contact.Position) is not { Stairs: not null } house) continue;
+            if (contact.Uncertainty > SureOfFloor || contact.Storey > 0 || world.Map.HouseAt(contact.Position) is not { Stairs: not null } house) continue;
+            var able = fit.Where(IsAble).ToList();
             var inside = able.Where(m => world.Map.HouseAt(m.Position) == house).ToList();
-            if (inside.Count * 2 > able.Count && inside.TrueForAll(m => m.Storey != contact.Storey)) return (house, contact.Storey);
+            if (inside.Count >= 2 && inside.Count * 2 > able.Count && inside.TrueForAll(m => m.Storey > 0)) return house;
         }
         return null;
     }

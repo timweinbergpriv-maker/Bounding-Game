@@ -15,6 +15,8 @@ public partial class StretcherView(IGameSession session, Earthworks earthworks) 
     public override void _Process(double delta)
     {
         if (session.Current.Operation is not { } operation) return;
+        // Down the stairs of a house it goes with the man on it.
+        var lifts = session.Current.Soldiers.Where(man => man.Lift > 0).ToDictionary(man => man.Id, man => man.Lift);
         var before = session.Previous.Operation?.Stretchers.ToDictionary(stretcher => stretcher.Id) ?? [];
         foreach (var now in operation.Stretchers)
         {
@@ -31,7 +33,7 @@ public partial class StretcherView(IGameSession session, Earthworks earthworks) 
             // As quickly as the man on it is lifted.
             _heights[now.Id] = Mathf.Lerp(_heights[now.Id], wanted, 1 - Mathf.Exp(-5 * (float)delta));
             var place = session.Map.ToWorld(position);
-            model.Position = place + Vector3.Up * (_heights[now.Id] + earthworks.OffsetAt(place));
+            model.Position = place + Vector3.Up * (_heights[now.Id] + earthworks.OffsetAt(place) + lifts.GetValueOrDefault(now.PatientId));
             model.Rotation = new Vector3(0, -facing, 0);
             model.HasPatient = now.PatientId >= 0;
         }

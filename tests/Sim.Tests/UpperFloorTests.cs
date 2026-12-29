@@ -229,6 +229,35 @@ public class UpperFloorTests
         Assert.True(tended >= Runs * 9 / 10, $"Looked after in {tended} of {Runs}.");
     }
 
+    /// <summary>The squad has the upper floor when it hears the enemy below. Nobody gives it an order.</summary>
+    [Fact]
+    public void Whoever_has_the_upper_floor_comes_down_on_the_enemy_below()
+    {
+        var (down, taken) = (0, 0);
+        Parallel.For(0, Runs, seed =>
+        {
+            var (simulation, squad, house) = Occupied((uint)seed + 1);
+            var enemy = simulation.AddSquad(1, SquadType.Engineer, new(150, 34), MathF.PI);
+            simulation.Submit(1, new MoveCommand([enemy.Id], new Order(new(64, 34), MathF.PI, Formation.Line, Approach.Fast)));
+            var below = house.Rooms.SelectMany(room => room).ToList();
+            var above = house.UpperRooms().SelectMany(room => room).ToList();
+            for (var i = 0; i < squad.Members.Count; i++) Put(squad.Members[i], above[i * 2], 1);
+            for (var i = 0; i < enemy.Members.Count; i++) Put(enemy.Members[i], below[^(i * 2 + 1)], 0);
+            var wentDown = false;
+            Run(simulation, 60, () => wentDown |= squad.Members.Any(man => man.Storey == 0));
+            if (wentDown) Interlocked.Increment(ref down);
+            if (Fit(simulation, 1) == 0) Interlocked.Increment(ref taken);
+        });
+        Assert.True(down >= Runs * 9 / 10, $"Down the stairs in {down} of {Runs}.");
+        Assert.True(taken >= Runs / 2, $"Taken in {taken} of {Runs}.");
+
+        static void Put(Soldier man, (int X, int Z) cell, int storey)
+        {
+            var place = new Vector2(cell.X + 0.5f, cell.Z + 0.5f);
+            (man.Position, man.Destination, man.Storey, man.DestinationStorey) = (place, place, storey, storey);
+        }
+    }
+
     [Fact]
     public void A_squad_storms_a_house_up_to_the_upper_floor()
     {
