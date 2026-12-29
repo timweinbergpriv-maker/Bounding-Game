@@ -108,10 +108,15 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in fünfzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
-Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
+„Tutorial“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
+der Abschnitt „Operation“ und die erste richtige Operation gegen einen leichten Gegner (`FirstOperation.cs`). Darunter stehen dreizehn
+ausführliche Abschnitte zum Nachholen. Jeder lässt sich einzeln starten, einzelne Schritte kann man überspringen. Wer neu ist, findet
+„Erste Schritte“ ganz oben im Hauptmenü, bis er eine Operation zu Ende gespielt hat.
 
-Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
+Neue Funktionen gehören in die ausführlichen Abschnitte, nicht in den Einstieg: Er soll kurz bleiben. „Erste Schritte“ nimmt seine
+Schritte aus den ausführlichen Abschnitten (`FirstSteps.cs`), damit es jeden Text und jede Aufnahme nur einmal gibt.
+
+Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs` unter `Details`. Er besteht aus Schritten
 mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht über `Stage.cs`. Dabei gilt:
 
 - Die Kennungen von Abschnitten und Schritten bleiben für immer gleich, Spielstände und Sprachaufnahmen hängen daran.

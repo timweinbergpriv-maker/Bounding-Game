@@ -44,6 +44,7 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
     private void Show(OperationState operation)
     {
         var hasWon = operation.Winner == session.Player;
+        if (session is LocalSession && operation.Defence is null) LessonProgress.NotePlayedOperation();
         var shade = new ColorRect { Color = new Color(MenuStyle.Night, 0.72f), MouseFilter = Control.MouseFilterEnum.Stop };
         AddChild(_sheet);
         _sheet.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);

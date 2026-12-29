@@ -578,5 +578,49 @@
   "name": "lost",
   "shown": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal.",
   "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."
+ },
+ {
+  "name": "tutorial_first_steps/pan",
+  "same_as": "tutorial_camera/pan"
+ },
+ {
+  "name": "tutorial_first_steps/zoom",
+  "same_as": "tutorial_camera/zoom"
+ },
+ {
+  "name": "tutorial_first_steps/select",
+  "same_as": "tutorial_movement/select"
+ },
+ {
+  "name": "tutorial_first_steps/move",
+  "same_as": "tutorial_movement/move"
+ },
+ {
+  "name": "tutorial_first_steps/target",
+  "same_as": "tutorial_movement/target"
+ },
+ {
+  "name": "tutorial_first_steps/open",
+  "same_as": "tutorial_order_card/open"
+ },
+ {
+  "name": "tutorial_first_steps/signs",
+  "same_as": "tutorial_contact/signs"
+ },
+ {
+  "name": "tutorial_first_steps/find",
+  "same_as": "tutorial_contact/find"
+ },
+ {
+  "name": "tutorial_first_steps/suppress",
+  "same_as": "tutorial_contact/suppress"
+ },
+ {
+  "name": "tutorial_first_steps/storm",
+  "same_as": "tutorial_contact/storm"
+ },
+ {
+  "name": "tutorial_first_steps/won",
+  "same_as": "tutorial_contact/won"
  }
 ]

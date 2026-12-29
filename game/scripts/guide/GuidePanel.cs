@@ -65,6 +65,7 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
                 _place.Text = Words.Of($"{run.Scenario.Title}, geschafft");
                 Say(_text, run.Scenario.WhenWon);
                 if (Tutorial.After(run.Scenario) is { } next) AddAction(Words.Of($"Weiter: {next.Title}"), next.Summary, () => Play(next));
+                else if (run.Scenario == Tutorial.Path[^1]) AddAction(Words.Of($"Weiter: {FirstOperation.Title}"), FirstOperation.Summary, () => FirstOperation.Start(GetTree()));
                 AddAction("Hauptmenü", "Beendet diesen Abschnitt.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene), isFaint: true);
                 break;
             default:

@@ -1,3 +1,4 @@
+using System.Linq;
 using Bounding.Sim;
 using Godot;
 
@@ -39,15 +40,25 @@ public partial class TitleScreen : Control
 
         var menu = new MenuList(new Vector2(83, 350), MenuStyle.Ink);
         _front.AddChild(menu);
-        _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und zwei Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", () => OpenMatch(GameMode.Operation, _operation));
+        _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und den ersten Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", () => OpenMatch(GameMode.Operation, _operation));
         _defence = Entry("Verteidigung", "Halte eine Stellung gegen den Computer. Er greift in Wellen an, jede stärker als die vorige. Dazwischen hast du Zeit, dich einzugraben und Verstärkung zu holen.", () => OpenMatch(GameMode.Defence, _defence));
         _practice = Entry("Übungsplatz", "Stelle beide Seiten selbst auf, so groß und gemischt, wie du willst, und sieh zu, wie das Gefecht ausgeht. Du kannst jederzeit eingreifen.", () => OpenMatch(GameMode.Sandbox, _practice));
-        _multiplayer = Entry("Mehrspieler", "Spiele zu zweit gegeneinander, über das Internet oder im selben Netzwerk.", OpenMultiplayer);
-        _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
+        _multiplayer = Entry("Mehrspieler", "Spiele gegen andere, zwei gegen zwei oder gemeinsam gegen den Computer, über das Internet oder im selben Netzwerk.", OpenMultiplayer);
+        _tutorial = Entry("Tutorial", "Der kurze Einstieg für Neue und alle Abschnitte zum Nachholen.", OpenTutorial);
         _manual = Entry("Nachschlagewerk", "Alles über Trupps, Waffen, Fahrzeuge, Gebäude, Befehle und Regeln, mit Zahlen.", OpenManual);
         _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Spiel fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
+        // Whoever has never played finds the way in here, until he has been through it.
+        var isBeginner = !LessonProgress.HasPlayedOperation && (LessonProgress.IsNew ? !ReplayFiles.Any : Tutorial.Path.Any(LessonProgress.IsDone));
+        MenuEntry? wayIn = null;
+        if (isBeginner)
+        {
+            wayIn = LessonProgress.NextOnPath == Tutorial.Path[0]
+                ? Entry("Erste Schritte", "Zeigt dir in wenigen Minuten, wie du deine Trupps führst und angreifst. Danach führst du dein erstes kleines Gefecht.", ContinueWayIn)
+                : Entry("Einstieg fortsetzen", "Macht weiter, wo du im Einstieg aufgehört hast.", ContinueWayIn);
+            menu.Add(wayIn);
+        }
         menu.Add(_operation);
         menu.Add(_defence);
         menu.Add(_practice);
@@ -70,8 +81,13 @@ public partial class TitleScreen : Control
             _front.AddChild(_cutOff);
             _cutOff.Position = new Vector2(83, 270);
         }
-        // Whoever has never played finds the way in here.
-        (LessonProgress.IsNew ? _tutorial : _operation).GrabFocus();
+        else if (isBeginner && LessonProgress.IsNew)
+        {
+            var welcome = MenuStyle.Text("Zum ersten Mal hier? „Erste Schritte“ bringt dich in wenigen Minuten zu deinem ersten Angriff.", 18, MenuStyle.Ink);
+            _front.AddChild(welcome);
+            welcome.Position = new Vector2(83, 290);
+        }
+        (wayIn ?? _operation).GrabFocus();
         if (CampaignFile.Latest is not { } latest) return;
         CampaignFile.Latest = null;
         Show(close => new EndingScreen(latest.Mission, latest.Before, latest.Ending, close), OpenCampaign);
@@ -79,6 +95,12 @@ public partial class TitleScreen : Control
 
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>
         new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
+
+    private void ContinueWayIn()
+    {
+        if (LessonProgress.NextOnPath is { } lesson) TutorialScreen.Play(this, lesson);
+        else FirstOperation.Start(GetTree());
+    }
 
     private void OpenMatch(GameMode mode, MenuEntry entry)
     {
