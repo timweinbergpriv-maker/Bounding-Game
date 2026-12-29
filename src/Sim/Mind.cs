@@ -472,7 +472,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
         // The last quarter of the ammunition is kept for enemies in plain view.
         var weapon = self.Weapon;
-        var isLow = weapon.Rounds + weapon.SpareMagazines * weapon.Values.Magazine < (1 + weapon.Values.SpareMagazines) * weapon.Values.Magazine / 4;
+        var isLow = weapon.Share < 0.25f;
         // A marksman waits until he sees his man.
         if (FireRule == FireRule.OnSight || isLow || weapon.Type == WeaponType.Marksman) return;
         foreach (var contact in contacts.Where(c => !c.IsVisible && c.Uncertainty <= UncertainContactLimit))
@@ -569,7 +569,7 @@ internal sealed partial class Mind(World world, Soldier self)
     private void ConsiderReload(Contact? threat)
     {
         var weapon = self.Weapon;
-        if (weapon.SpareMagazines == 0) return;
+        if (weapon.NextMagazine <= weapon.Rounds) return;
         var used = 1 - (float)weapon.Rounds / weapon.Values.Magazine;
         if (used < 0.3f) return;
         var protection = threat is null ? 1 : MathF.Max(0.4f, ProtectionAt(self.Position, threat) / 100f);

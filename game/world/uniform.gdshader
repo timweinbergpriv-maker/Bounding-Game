@@ -10,7 +10,7 @@ void fragment() {
 	float light = dot(own, vec3(0.3, 0.6, 0.1));
 	float warmth = smoothstep(1.35, 1.75, own.r / max(own.g, 0.004));
 	// The cloth of the picture has a brightness of about 0.055.
-	vec3 dyed = cloth * mix(1.0, clamp(light / 0.055, 0.0, 2.0), 0.85);
+	vec3 dyed = cloth * 1.35 * mix(1.0, clamp(light / 0.055, 0.0, 2.2), 1.0);
 	vec3 bare = own * vec3(0.8, 0.86, 0.74) * mix(vec3(1.7, 1.75, 1.5), vec3(1.0), smoothstep(0.05, 0.2, light));
 	ALBEDO = mix(dyed, bare, warmth);
 	NORMAL_MAP = texture(bumps, UV).rgb;

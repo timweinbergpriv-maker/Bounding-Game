@@ -9,11 +9,11 @@ global uniform sampler2D pits : repeat_disable, filter_linear;
 global uniform float snow;
 global uniform float wet;
 uniform vec2 map_size = vec2(200.0);
-uniform vec3 grass : source_color = vec3(0.53, 0.55, 0.345);
-uniform vec3 dry_grass : source_color = vec3(0.65, 0.61, 0.41);
-uniform vec3 earth : source_color = vec3(0.675, 0.575, 0.435);
-uniform vec3 track : source_color = vec3(0.60, 0.495, 0.365);
-uniform vec3 stubble : source_color = vec3(0.70, 0.60, 0.36);
+uniform vec3 grass : source_color = vec3(0.34, 0.375, 0.20);
+uniform vec3 dry_grass : source_color = vec3(0.47, 0.44, 0.27);
+uniform vec3 earth : source_color = vec3(0.48, 0.41, 0.31);
+uniform vec3 track : source_color = vec3(0.40, 0.335, 0.25);
+uniform vec3 stubble : source_color = vec3(0.56, 0.46, 0.255);
 
 varying vec3 place;
 
@@ -42,7 +42,7 @@ void fragment() {
 	float rut = kind.b * (0.55 + 0.7 * middle);
 
 	vec3 green = mix(grass, dry_grass, smoothstep(0.35, 0.65, broad + (middle - 0.5) * 0.4));
-	green *= 0.9 + 0.2 * fine;
+	green *= 0.55 + 0.5 * fine + 0.45 * grit;
 	vec3 brown = mix(earth, track, driven) * (0.72 + 0.45 * middle + 0.12 * grit);
 	vec3 color = mix(green, brown, bare);
 	// Fields lie in rows.
@@ -58,7 +58,7 @@ void fragment() {
 	float step_size = 0.03;
 	float here = height_at(p);
 	vec2 slope = vec2(height_at(p + vec2(step_size, 0.0)) - here, height_at(p + vec2(0.0, step_size)) - here) / step_size;
-	float strength = mix(0.3, 0.75, bare) * clamp(1.6 - length(VERTEX) / 70.0, 0.15, 1.0) * (1.0 - 0.85 * puddle);
+	float strength = mix(1.1, 1.5, bare) * clamp(1.6 - length(VERTEX) / 70.0, 0.15, 1.0) * (1.0 - 0.85 * puddle);
 	vec3 bumped = normalize(vec3(-slope.x * strength, 1.0, -slope.y * strength));
 	vec3 flat_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(flat_normal + bumped - vec3(0.0, 1.0, 0.0)), 0.0)).xyz);

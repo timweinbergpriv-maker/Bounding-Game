@@ -20,8 +20,8 @@ public sealed class DugGround(GameMap map)
     private const int CutsPerMetre = 8;
 
     private static readonly Color Floor = new("4a4033");
-    private static readonly Color Side = new("695a45");
-    private static readonly Color Bank = new("877759");
+    private static readonly Color Side = new("574835");
+    private static readonly Color Bank = new("67573d");
 
     private readonly Dictionary<(int X, int Z), float> _depths = [];
     private readonly FastNoiseLite _bumps = new() { Seed = 3, Frequency = 0.7f, FractalOctaves = 3 };
