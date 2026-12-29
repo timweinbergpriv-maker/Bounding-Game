@@ -311,6 +311,7 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
     {
         var welcome = _welcome!;
         _map = MatchSetup.CreateMap(welcome.Map, welcome.Conditions);
+        _map.KeepRoads();
         _wrecks = [];
         var delay = _options.DelayTicks > 0 ? _options.DelayTicks : 2 * welcome.TicksPerSnapshot + 1;
         _playback = new Playback(welcome.TicksPerSecond, welcome.TicksPerSnapshot, delay);

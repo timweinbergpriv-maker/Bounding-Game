@@ -301,6 +301,26 @@ public class SaveTests
         Assert.Equal(simulation.Map.TopOf(32, 12), map.TopOf(32, 12));
     }
 
+    /// <summary>Everybody numbers the points of the roads for himself, so they have to come out the same.</summary>
+    [Fact]
+    public void Roads_stay_the_same_when_obstacles_are_put_on_them()
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), 1);
+        simulation.BeginOperation();
+        var before = SupplyRoads.Of(simulation.Map).Points;
+        foreach (var point in before.Skip(20).Take(6))
+            for (var z = -3; z <= 3; z++)
+                for (var x = -3; x <= 3; x++) simulation.Map.Set((int)point.X + x, (int)point.Y + z, Terrain.TankTrap);
+        var loaded = SavedMatch.Restore(new MemoryStream(SavedMatch.State(simulation, 0, [], null)), hasLayout: true).Simulation;
+        Assert.Equal(before, SupplyRoads.Of(loaded.Map).Points);
+        for (var tick = 0; tick < 2000; tick++)
+        {
+            simulation.Step();
+            loaded.Step();
+        }
+        Assert.Equal(simulation.StateHash(), loaded.StateHash());
+    }
+
     [Fact]
     public void The_head_tells_what_the_file_holds()
     {
