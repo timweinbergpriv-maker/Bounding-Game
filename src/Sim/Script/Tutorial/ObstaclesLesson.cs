@@ -11,13 +11,16 @@ internal static class ObstaclesLesson
     /// <summary>On the meadow, beyond the gate in the wall.</summary>
     private static readonly Vector2 WirePlace = new(58, 60);
 
+    /// <summary>Behind the wire, from where the gun covers it.</summary>
+    private static readonly Vector2 NestPlace = new(40, 60);
+
     private static readonly Vector2 RoadPlace = new(72, 73.5f);
 
     /// <summary>The middle of the enemy's wire, with his mines right behind it.</summary>
     private static readonly Vector2 EnemyWire = new(66.5f, 46.5f);
 
     public static Scenario Create() => Lesson("obstacles", "Hindernisse",
-        "Stacheldraht ziehen, eine Straße verminen und feindliche Hindernisse räumen.",
+        "Stacheldraht ziehen, eine MG-Stellung bauen, eine Straße verminen und feindliche Hindernisse räumen.",
         "Hindernisse halten den Gegner auf, aber nur für eine Weile. Stell deshalb immer einen Trupp so hin, dass er darauf schießen kann.",
         stage =>
         {
@@ -37,6 +40,29 @@ internal static class ObstaclesLesson
         new Step("cover", "Wer durch den Draht will, kommt nur ganz langsam voran und steht dabei im Freien. Kugeln fliegen hindurch, dein "
             + "Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren mit {key:set_tank_traps}. "
             + "Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht."),
+
+        new Step("nest", "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit {key:build_nest} auf der Befehlskarte. "
+            + "Sie hat Sandsäcke und ein Dach gegen Splitter.",
+            new Goal("Alfa im Ring eine MG-Stellung bauen lassen", stage => stage.HasBegun(Alfa, WorkKind.GunNest)),
+            new Goal("Warten, bis sie fertig ist", stage => stage.Works(WorkKind.GunNest, NestPlace, 14) >= 2 && stage.IsDoneBuilding(Alfa)))
+        {
+            Marks = _ => [new Mark(NestPlace, 5, "MG-Stellung")],
+            Hint = "Die Stellung steht auf der Karte in der Zeile „Stellung bauen“. Auch sie bauen nur Pioniere.",
+            HintAfter = 40,
+        },
+
+        new Step("man_nest", "Jetzt gehört sie Bravo. Wähl Bravo aus und klick mit rechts auf die Stellung. Aus ihr schießt das Maschinengewehr genauer, "
+            + "und viele Kugeln bleiben in den Sandsäcken stecken. Nur schwere Granaten bringen das Dach zum Einsturz.",
+            new Goal("Bravo in die Stellung schicken", stage => stage.HasSentTo(Bravo, NestPlace)),
+            new Goal("Warten, bis Bravo darin ist", stage => stage.InNest(Bravo) >= 2))
+        {
+            Marks = _ => [new Mark(NestPlace, 5, "MG-Stellung")],
+            HintAfter = 30,
+            Hint = "Neben der Maus steht „Stellung beziehen“, wenn du auf die Stellung zeigst.",
+        },
+
+        new Step("nets", "Gegen Drohnen spannen Pioniere mit {key:stretch_nets} Netze über eine Stellung oder einen Weg. Darin bleiben die meisten Angriffsdrohnen hängen. "
+            + "Manche reißen dabei ein Loch hinein, dann braucht es ein neues Netz."),
 
         new Step("tank_mines", "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück {key:lay_tank_mines}. "
             + "Dann legt Alfa Panzerminen quer über die Straße.",

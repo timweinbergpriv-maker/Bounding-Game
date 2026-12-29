@@ -16,6 +16,7 @@ public partial class VoiceTests
     [
         "Sind auf Minen gestoßen.", "Minen entdeckt.", "Hier gibt es nichts zu räumen.", "Nachschub reicht nicht zum Bauen.",
         "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
+        "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

@@ -31,6 +31,7 @@ internal sealed class Combat(World world)
         // A rifle laid on a sill, on sandbags or on the edge of a trench is as steady as one fired lying down.
         var isRested = world.IsPosition(shooter.Position, new Vector2(way.X, way.Z))
             && world.Cover.Protection(world.Map.CellOf(shooter.Position), new Vector2(way.X, way.Z), shooter.Stance) >= 60;
+        if (isRested && weapon.Type == WeaponType.MachineGun && world.Works.IsNest(world.Map.CellOf(shooter.Position))) extraDispersion *= Balance.Default.Works.NestSteadiness;
         var spread = weapon.Values.Dispersion / 1000 * way.Length() * extraDispersion
             * Postures.Dispersion[isRested ? Stance.Prone : shooter.Stance] * shooter.Condition.Dispersion;
         var side = Vector3.Normalize(new Vector3(-way.Z, 0, way.X));
@@ -39,6 +40,8 @@ internal sealed class Combat(World world)
         var end = from + Vector3.Normalize(target - from) * weapon.Values.Range;
         var reach = Trace.Reach(world.Map, from, end, () => shooter.Random.Next() < ChanceToPassWood);
         var victim = FirstInLine(shooter, from, end, ref reach);
+        // The slit of a nest is narrow, and the rest of him is behind logs and earth.
+        if (victim is not null && world.Works.IsNest(world.Map.CellOf(victim.Position)) && shooter.Random.Next() < Balance.Default.Works.NestStopsBullet) victim = null;
         // Armour stops every bullet, whoever stands behind it.
         if (world.Vehicles.FirstInLine(from, end, ref reach, shooter.Vehicle) is { } hit)
         {
