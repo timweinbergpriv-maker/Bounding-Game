@@ -1181,14 +1181,21 @@ internal sealed class Operation
     private void Refill()
     {
         var magazineTicks = World.Ticks(Rules.MagazineSeconds);
+        // He is still busy with one magazine when the next one comes.
+        var refillTicks = magazineTicks + World.Ticks(1);
         foreach (var soldier in _world.Soldiers)
         {
             if (!soldier.Condition.IsConscious) continue;
             if (soldier.Vehicle is null && (_world.Tick + soldier.Id) % magazineTicks == 0 && soldier.Weapon.SpareMagazines < soldier.Weapon.Values.SpareMagazines
-                && Draw(soldier.Squad.Player, soldier.Position, Rules.MagazineCost)) soldier.Weapon.SpareMagazines++;
+                && Draw(soldier.Squad.Player, soldier.Position, Rules.MagazineCost))
+            {
+                soldier.Weapon.SpareMagazines++;
+                soldier.RefillsUntil = _world.Tick + refillTicks;
+            }
             if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom) continue;
             if (!Draw(soldier.Squad.Player, soldier.Position, gear.Values.Cost)) continue;
             gear.Left++;
+            soldier.RefillsUntil = _world.Tick + refillTicks;
             gear.RefillFrom = _world.Tick + World.Ticks(gear.Values.RefillSeconds);
         }
     }

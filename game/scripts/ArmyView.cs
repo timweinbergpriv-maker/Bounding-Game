@@ -177,6 +177,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
             view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
             if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
+            // How much an enemy has left nobody knows, but his hands are seen.
+            if (now is { Details: null, Gesture: Gesture.Refilling }) view.KeepRefilling();
             if (now.Details is { } known && last.Details is { } earlier)
             {
                 if (earlier.SpareMagazines < known.SpareMagazines) view.GotRound(null);
@@ -258,6 +260,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Where the bullets of this man leave his weapon. Null for somebody who is not in view.</summary>
     public Vector3? MuzzleOf(int soldier) => Vehicles?.MuzzleOf(soldier) ?? (_soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Muzzle : (Vector3?)null);
 
+    /// <summary>What this man does with his hands and how far he is with it. Null for somebody who is not in view or does nothing of the kind.</summary>
+    public (Handwork Kind, float Share)? HandworkOf(int soldier) => _soldiers.TryGetValue(soldier, out var view) && view.IsVisibleInTree() ? view.Handwork : null;
+
     /// <summary>How far a man lying here has to move back so that his weapon does not stick in a wall.</summary>
     private float CrowdedBy(SimVector position, float facing)
     {
@@ -317,6 +322,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         (view.Work, view.WorkDone) = ((begun ?? finished)?.Kind, begun?.Progress);
         if ((begun ?? finished) is { } piece) view.WorkPlace = session.Map.ToWorld(new SimVector(piece.X + 0.5f, piece.Z + 0.5f));
     }
+
     private void Gather(float seconds)
     {
         foreach (var men in session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).GroupBy(man => man.SquadId))

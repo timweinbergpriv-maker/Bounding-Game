@@ -2,6 +2,15 @@ using Godot;
 
 namespace Bounding.Game;
 
+/// <summary>Work that is heard as well as seen. Wiring, hammering and disarming go round and round, a mine is laid once.</summary>
+public enum Handwork
+{
+    Wiring,
+    Hammering,
+    LayingMine,
+    Disarming,
+}
+
 /// <summary>What a man does with wire, mines, grenades and ammunition.</summary>
 public readonly partial record struct BodyPose
 {
@@ -10,6 +19,12 @@ public readonly partial record struct BodyPose
 
     /// <summary>From this share of the work on, a mine lies in its hole.</summary>
     public const float MineLies = 0.52f;
+
+    /// <summary>At these shares of a round of <see cref="Wiring"/> the hammer meets the post.</summary>
+    public static readonly float[] WiringBlows = [0.74f, 0.84f, 0.94f];
+
+    /// <summary>At this share of a round of <see cref="Hammering"/> the hammer meets the wall.</summary>
+    public const float HammeringBlow = 0.72f;
 
     /// <summary>So far in front of his feet he sets it.</summary>
     public const float MineReach = 0.84f;

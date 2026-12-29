@@ -40,6 +40,8 @@ public partial class SoldierView : Node3D
     private const float BoxSeconds = 0.8f;
     private const float RefillPause = 0.6f;
     private const float StowsWithin = 25;
+    /// <summary>Longer than from one step of the simulation to the next, so that the box stays down in between.</summary>
+    private const float UntilNextStep = 0.2f;
 
     private static readonly float MagazineSeconds = Balance.Default.Operation.MagazineSeconds;
     private static readonly float StowSeconds = MagazineSeconds + RefillPause + BoxSeconds;
@@ -266,6 +268,9 @@ public partial class SoldierView : Node3D
         _rig.Round = round;
     }
 
+    /// <summary>He is seen putting ammunition away. Once that is over, he still takes the time to put the box away.</summary>
+    public void KeepRefilling() => (_sinceRound, _toStow) = (0, Mathf.Max(_toStow, BoxSeconds + UntilNextStep));
+
     /// <summary>
     /// Lift is how high he stands above the ground, on a wall that he climbs, or below it in a trench. The body only follows
     /// after the given pause, which saves time for men far away.
@@ -418,8 +423,8 @@ public partial class SoldierView : Node3D
         if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
         // The simulation lets him kneel for the moment of the throw, but whoever has begun it lying down ends it so.
         if (_posture == Posture.ThrowingProne && isIdle && _since < ThrowSeconds / ReleaseShare) return Posture.ThrowingProne;
-        var isRefilling = isIdle && state.Gesture is Gesture.None or Gesture.Resting && _sinceShot > ReadySeconds && _toStow > 0
-            && state.Details is { Pressure: < Pressure.Pinned } && !Builds;
+        var isRefilling = isIdle && state.Gesture is Gesture.None or Gesture.Resting or Gesture.Refilling && _sinceShot > ReadySeconds && _toStow > 0
+            && state.Details is null or { Pressure: < Pressure.Pinned } && !Builds;
         if (Jams && isIdle && state.Stance != Stance.Standing && _sinceShot > ReadySeconds) return Posture.Jamming;
         if (state.Stance == Stance.Prone)
         {
@@ -462,6 +467,20 @@ public partial class SoldierView : Node3D
         return state.Stance == Stance.Standing && _sinceShot > ReadySeconds ? Posture.Relaxed : Posture.Aiming;
     }
 
+    private float WireRound => _clock * 0.19f;
+    private float DisarmRound => _clock * 0.17f;
+    private float HammerRound => _clock * 0.9f + _number * 0.37f;
+
+    /// <summary>The work of his hands and how far, from 0 to 1, he is with it, so that it can be heard at the right moment. Null while they do anything else.</summary>
+    public (Handwork Kind, float Share)? Handwork => _posture switch
+    {
+        Posture.Wiring => (Game.Handwork.Wiring, Mathf.PosMod(WireRound, 1)),
+        Posture.Building => (Game.Handwork.Hammering, Mathf.PosMod(HammerRound, 1)),
+        Posture.LayingMine when WorkDone is null => (Game.Handwork.Disarming, Mathf.PosMod(DisarmRound, 1)),
+        Posture.LayingMine => (Game.Handwork.LayingMine, _laid),
+        _ => null,
+    };
+
     /// <summary>How he stays in one place, on the way from his last posture.</summary>
     private BodyPose Still(Posture posture)
     {
@@ -472,8 +491,8 @@ public partial class SoldierView : Node3D
             Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
             Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
             Posture.ThrowingProne => BodyPose.ThrowingProne(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
-            Posture.Wiring => BodyPose.Wiring(_clock * 0.19f),
-            Posture.LayingMine => WorkDone is null ? BodyPose.Disarming(_clock * 0.17f) : BodyPose.LayingMine(_laid, Work == WorkKind.TankMine),
+            Posture.Wiring => BodyPose.Wiring(WireRound),
+            Posture.LayingMine => WorkDone is null ? BodyPose.Disarming(DisarmRound) : BodyPose.LayingMine(_laid, Work == WorkKind.TankMine),
             Posture.Refilling or Posture.RefillingProne => BodyPose.Refilling(Refilled, Mathf.SmoothStep(0, 1, Mathf.Min(_since, _toStow) / BoxSeconds), _isProne),
             Posture.Reloading when Weapon == WeaponType.MachineGun => BodyPose.ReloadingBelt(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
@@ -482,7 +501,7 @@ public partial class SoldierView : Node3D
             Posture.GivenUp => BodyPose.GivenUp,
             Posture.PickingUp => BodyPose.Treating,
             // Some work high on the wall and some low, each in his own time.
-            Posture.Building => BodyPose.Hammering(_clock * 0.9f + _number * 0.37f, isKneeling: _number % 3 == 0),
+            Posture.Building => BodyPose.Hammering(HammerRound, isKneeling: _number % 3 == 0),
             Posture.AtDoor => BodyPose.AtDoor(_height < (KneelingHeight + StandingHeight) / 2),
             Posture.Launching => BodyPose.Launching(Mathf.Min(1, _since / Balance.Default.Drones.LaunchSeconds)),
             Posture.Steering => BodyPose.Steering(_clock * 0.16f),
