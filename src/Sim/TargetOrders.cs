@@ -59,7 +59,7 @@ public readonly record struct OrderTarget(TargetKind Kind, Vector2 Place, int Ow
 /// </summary>
 public static class TargetOrders
 {
-    private const float FlagMetres = 3;
+    internal const float FlagMetres = 3;
     private const float WorksMetres = 1.5f;
     private const float WallMetres = 1.2f;
 

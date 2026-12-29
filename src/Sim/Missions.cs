@@ -348,7 +348,7 @@ internal abstract class DrawnMission(World world, int player, int key)
 
     /// <summary>On its way by an order of the player himself.</summary>
     private static bool IsBusy(Squad squad) =>
-        squad.HasDestination && squad.Fit.Any(man => man.OrderedPlace is not null);
+        !squad.Queue.IsEmpty || squad.HasDestination && squad.Fit.Any(man => man.OrderedPlace is not null);
 }
 
 /// <summary>All missions of a match.</summary>

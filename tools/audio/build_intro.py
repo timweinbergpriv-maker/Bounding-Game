@@ -238,7 +238,7 @@ def everything():
     put(near, game("fall"), HALT + 0.42, -18, 0.0)
     for at in (1.05, 1.6):
         burst(HALT + at, 3, -9, 0.1)
-    put(near, call("vor_bram"), HALT + 1.86, -10, 0.1)
+    put(near, call("vor_bram"), HALT + 1.82, -8, 0.1)
     for at in (0.1, 0.65, 1.2, 1.75):
         burst(SWAP + at, 3, -10, 0.45)
     run(SWAP, 4.6, 0.1, 1.4, -20, -0.4)
@@ -314,7 +314,7 @@ def main():
     # A call goes through the noise, and after the last shell there is hardly anything but the ringing.
     room = np.ones(samples(LENGTH))
     for start, end in ((6.95, 7.6), (9.58, 10.3), (18.8, 19.65)):
-        room *= curve((start - 0.06, 1), (start, 0.5), (end, 0.5), (end + 0.15, 1))
+        room *= curve((start - 0.06, 1), (start, 0.35), (end, 0.35), (end + 0.15, 1))
     room *= curve((27.7, 1), (28, 0.5), (28.6, 0.1), (29.6, 0.03), (31, 0))
     film = muffled(world * room[:, None], wall) + muffled(near, deaf) + felt
     film = high(film, 28)

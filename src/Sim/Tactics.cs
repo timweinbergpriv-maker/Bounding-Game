@@ -173,6 +173,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>True while the squad storms because the player told it to. That is one deed, not a place to get to.</summary>
     private bool _isToldToStorm;
 
+    /// <summary>True from when a storm the player ordered was beaten off until his next order.</summary>
+    public bool HasFailedToStorm { get; private set; }
+
     /// <summary>How often the squad fell back on its own since it got its order.</summary>
     private int _setbacks;
 
@@ -248,7 +251,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         squad.Reasons.Forget();
         _hasGivenUp = false;
         _isSetBack = false;
-        _isToldToStorm = false;
+        (_isToldToStorm, HasFailedToStorm) = (false, false);
         _setbacks = 0;
         _barrier = [];
         (_bypass, _awaitsBypass, _nextBypass) = (null, false, 0);
@@ -367,6 +370,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         // is over when it fails: whether to try again is his to decide.
         _isSetBack = reason is not null && squad.HasDestination && !_isToldToStorm;
         _hasGivenUp = !_isSetBack;
+        HasFailedToStorm = reason is not null && _isToldToStorm;
         if (!_isSetBack) _pursuit.End();
         else (_setbacks, _setBackAt) = (wasStorming ? MostSetbacksAlone : _setbacks + 1, world.Tick);
         if (_isSetBack && squad.Leader is { } head && head.Knowledge.Contacts.Count > 0)
@@ -801,6 +805,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (squad.Leader is { } leader && Certain(leader).Count == 0) world.Say(leader, "Weiterbauen!");
         ContinueWork(fit, Certain(squad.Leader));
     }
+
+    /// <summary>True while the squad has a position to dig or obstacles to put up or to clear, also when a fight keeps it from that.</summary>
+    public bool HasWork => _hasWork && !_hasGivenUp;
 
     /// <summary>True while a fight keeps the squad from the work it was ordered to do.</summary>
     public bool HasWorkWaiting => _hasWork && Drill != Drill.Build;

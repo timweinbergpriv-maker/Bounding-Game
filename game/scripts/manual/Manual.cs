@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -228,6 +228,7 @@ public static class Manual
     private static ManualPage Page(StructureKind kind) => new(kind, OperationText.NameOf(kind),
     [
         OperationText.HelpOf(kind),
+        .. kind == StructureKind.Base ? Array.Empty<string>() : ["Setzt du mehrere Gebäude, baut ein Trupp sie der Reihe nach. Ein neues Gebäude holt niemanden von der Arbeit weg. Soll es zuerst drankommen, schick den Trupp mit einem Rechtsklick dorthin."],
         kind == StructureKind.Base
             ? "Treffer verbrennen Vorräte, aber ganz zerstören lässt er sich nicht."
             : "Pioniere bauen, solange sie dort stehen und nicht beschossen werden. Explosionen beschädigen das Gebäude. Dann müssen Pioniere es reparieren, bevor es wieder etwas nützt.",
@@ -300,7 +301,14 @@ public static class Manual
                    }
                    select new ManualFact(place, TargetHint.NameOf(new OrderTarget(kind, default), 0)),
             ],
-            Links = [Topic.Card],
+            Links = [Topic.Card, Topic.Queue],
+        };
+        yield return new(Topic.Queue, "Befehle aneinanderreihen",
+            "Hältst du Umschalt gedrückt, während du einen Befehl gibst, ersetzt er den letzten nicht, sondern kommt danach an die Reihe. So schickst du einen Trupp über mehrere Stellen, lässt ihn erst Rauch werfen und dann stürmen oder Pioniere nacheinander mehrere Dinge bauen.",
+            "Das geht mit dem Rechtsklick, mit der Befehlskarte und beim Bauen, im Gelände und auf der Lagekarte. Bei Stellungen zählt, ob du Umschalt beim Auswählen auf der Befehlskarte hältst, denn beim Ziehen setzt es Ecken. Neben der Maus steht dann „Danach“. Was noch kommt, siehst du mit Nummern im Gelände, solange der Trupp ausgewählt ist.",
+            "Ein Befehl ohne Umschalt streicht die ganze Reihe, Anhalten auch. An einer Flagge wartet der Trupp, bis sie eingenommen ist. Scheitert ein Sturm, entfallen die Befehle danach. Kommt er an eine Stelle nicht heran, macht er mit der nächsten weiter.")
+        {
+            Links = [Topic.RightClick, Topic.Card, Topic.DrawnLine],
         };
         yield return new(Topic.Card, "Befehlskarte",
             "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. Darauf steht alles, was die ausgewählten Trupps dort tun können.",

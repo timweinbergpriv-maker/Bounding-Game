@@ -58,6 +58,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
+    private readonly List<(SoldierRig Rig, Ragdoll Doll)> _limp = [];
+    private readonly List<(SoldierRig Rig, Vector3 Place)> _scenes = [];
+    private float _sceneTime;
+    private int? _scene;
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
@@ -405,6 +409,31 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 rig.RotationDegrees = new Vector3(0, 240, 0);
             }
             if (name == "all") _actors.Add(rig);
+            if (name.StartsWith("scene", StringComparison.Ordinal))
+            {
+                // "scene3" shows only the fourth of them.
+                if (name != "scenes" && !name.EndsWith((char)(48 + i)))
+                {
+                    rig.Hide();
+                    continue;
+                }
+                _scene = name == "scenes" ? null : i;
+                if (_scene is not null) rig.Position = session.Map.ToWorld(focus.ToSim());
+                _scenes.Add((rig, rig.Position));
+                continue;
+            }
+            if (name == "dolls")
+            {
+                // From standing, kneeling and running, away from the camera, with more and more force.
+                rig.Take(i % 3 == 0 ? BodyPose.Aim : i % 3 == 1 ? BodyPose.KneelingAim : BodyPose.Running(0.2f, 0));
+                var way = rig.Basis * (i % 2 == 0 ? Vector3.Back : Vector3.Forward);
+                var force = i * 0.5f;
+                Callable.From(() =>
+                {
+                    if (army.Dolls.Begin(rig, null, 0, way * (0.6f + 0.9f * force) + Vector3.Up * (1.2f + 1.7f * force), Vector3.Up.Cross(way) * (0.6f + 1.8f * force), rig.GlobalPosition + way * force) is { } doll) _limp.Add((rig, doll));
+                }).CallDeferred();
+                continue;
+            }
             if (name == "stretcher") rig = ShowStretcher(focus, i, rig);
             if (name == "drones")
             {
@@ -453,6 +482,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "riseback" => BodyPose.Rising(share, onlyToHisKnees: true),
                 "riseknee" => BodyPose.Aim.Struck(share),
                 "creep" => BodyPose.Clearing(share, 0).Stepping(i < 2 ? Moves.Creep : i < 4 ? Moves.CreepAside : Moves.BackAway, i * 0.55f, 1),
+                "march" => BodyPose.Marching(share * 6, i),
+                "cover" => BodyPose.TakingCover(share * BodyPose.CoverSeconds),
+                "signal" => BodyPose.Signalling(share * 2.4f),
+                "nod" => BodyPose.Nodding(share * 0.8f),
+                "setoff" => BodyPose.SettingOff(share * 1.1f),
+                "slide" => BodyPose.SlidingToKnee(0.4f + share * 1.2f),
                 "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.15f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
@@ -482,8 +517,33 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         return rig;
     }
 
+    /// <summary>The movements of the intro, one man for each, over and over.</summary>
+    private void PlayScenes(float seconds)
+    {
+        if (_scenes.Count == 0) return;
+        _sceneTime += seconds;
+        var time = _sceneTime % 4;
+        for (var i = 0; i < _scenes.Count; i++)
+        {
+            var (rig, place) = _scenes[i];
+            var (pose, way) = (_scene ?? i) switch
+            {
+                0 => (BodyPose.Marching(time, 2), BodyPose.MarchWay(time)),
+                1 => (BodyPose.TakingCover(time), BodyPose.CoverWay(time)),
+                2 => (BodyPose.Signalling(time), 0),
+                3 => (BodyPose.Nodding(Mathf.Max(0, time - 1.9f)), 0),
+                4 => (BodyPose.SettingOff(time), BodyPose.SetOffWay(time)),
+                _ => (BodyPose.SlidingToKnee(time), BodyPose.SlideWay(time)),
+            };
+            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 ? 0 : 2.5f));
+            rig.Take(pose);
+        }
+    }
+
     private void MoveActors(double delta)
     {
+        foreach (var (rig, doll) in _limp) rig.Take(doll.PoseIn(rig.GlobalTransform, (float)Engine.GetPhysicsInterpolationFraction()));
+        PlayScenes((float)delta);
         if (_actors.Count == 0) return;
         _time += delta;
         foreach (var layer in GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).Cast<CanvasLayer>()) layer.Hide();
@@ -561,12 +621,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var mask = button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left;
             _steps.Enqueue(new InputEventMouseMotion { Position = from, GlobalPosition = from });
             if (parts[0] == "move") continue;
+            var isShifted = wishes.GetValueOrDefault("--press", "").Split(',').Contains("Shift");
             for (var press = 0; press < (parts[0] == "double" ? 2 : 1); press++)
             {
-                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1 });
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1, ShiftPressed = isShifted });
                 if (to != from) _steps.Enqueue(new InputEventMouseMotion { Position = to, GlobalPosition = to, ButtonMask = mask });
                 if (parts[0] is "rhold" or "lhold") continue;
-                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to, ShiftPressed = parts[0] == "corner" });
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to, ShiftPressed = isShifted || parts[0] == "corner" });
             }
         }
     }

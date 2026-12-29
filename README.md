@@ -182,6 +182,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
+| Umschalt halten und Befehle geben | Die Befehle werden der Reihe nach ausgeführt, statt den letzten zu ersetzen. Gilt für Rechtsklick, Befehlskarte und Bauen. Ein Befehl ohne Umschalt streicht die Reihe |
 | F | Formation wechseln: Keil, Linie, Reihe |
 | X | Anhalten |
 | 1 bis 9 | Trupp oder gespeicherte Gruppe auswählen |
@@ -351,7 +352,9 @@ Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel me
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
-  Rechtsklick auf die Baustelle wieder an die Arbeit.
+  Rechtsklick auf die Baustelle wieder an die Arbeit. Mehrere Gebäude baut ein Trupp in der Reihenfolge, in der sie gesetzt
+  wurden: Ein neues holt niemanden von einer angefangenen Baustelle oder Stellung weg und zeigt „wartet auf Pioniere“, bis
+  jemand Zeit hat. Ein Rechtsklick auf eine Baustelle zieht sie vor, jeder andere Befehl beendet das Weiterbauen.
 - Anfordern: Schützen und Scharfschützen kommen aus der Baracke, MG-Trupps, Panzerabwehr, Mörser, Drohnentrupps, Störtrupps, Transportpanzer und Kampfpanzer aus der Waffenkammer, Sanitäter aus dem Sanitätszelt,
   Pioniere aus dem Hauptstützpunkt.
 - Verwundete: Leichte Wunden verbinden die Männer sich selbst oder gegenseitig, danach hindern sie nicht mehr. Schwer

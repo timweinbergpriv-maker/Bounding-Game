@@ -66,6 +66,15 @@ internal static class MovementLesson
             Marks = _ => [new Mark(PracticeGround.Hedge, 5, "Hecke")],
         },
 
+        new Step("queue", "Du kannst einem Trupp mehrere Befehle auf einmal geben. Halt dabei Umschalt gedrückt, dann hängt jeder neue Befehl sich hinten an, "
+            + "statt den letzten zu ersetzen. Der Trupp führt sie der Reihe nach aus. Das geht mit jedem Rechtsklick und auch mit der Befehlskarte. "
+            + "Ein Befehl ohne Umschalt streicht die ganze Reihe.",
+            new Goal("Alfa mit Umschalt nacheinander an zwei Stellen schicken", stage => stage.Queued >= 2))
+        {
+            Marks = _ => [new Mark(PracticeGround.Wall, 5, "Zuerst"), new Mark(PracticeGround.Hedge, 5, "Danach")],
+            Hint = "Alfa auswählen, Umschalt gedrückt halten und erst in den einen, dann in den anderen Ring rechts klicken.",
+        },
+
         new Step("stop", "Mit {key:stop} bleiben die ausgewählten Trupps sofort stehen.",
             new Goal("Einen Trupp anhalten", stage => stage.Heard<StopCommand>().Any())));
 
