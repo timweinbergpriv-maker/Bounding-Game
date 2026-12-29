@@ -15,7 +15,7 @@ internal readonly record struct WireSoldier(
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Level, byte Gesture,
-    byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs, byte Experience);
+    byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs, byte Experience, bool IsDown);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
 
@@ -87,6 +87,7 @@ internal enum WireEventKind : byte
     Cannon,
     Armour,
     Incoming,
+    Thrown,
 }
 
 /// <summary>
@@ -94,11 +95,13 @@ internal enum WireEventKind : byte
 /// a shot, the wound of a casualty or the flight of a grenade in tenths of a second, Text the
 /// number of what was called or reported. A blast has its place in From. News carries the player
 /// as Soldier, what happened as Detail and where as FromX and FromY. ToSquad is one more than the number of the
-/// squad a radio message is meant for, or 0 when it goes to all.
+/// squad a radio message is meant for, or 0 when it goes to all. Only for a man who is thrown the place of the
+/// blast is there too, and Detail holds its force.
 /// </summary>
 internal readonly record struct WireEvent(
     int Tick, WireEventKind Kind, int Soldier, byte Detail, bool Hit,
-    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0, int ToSquad = 0);
+    short FromX, short FromY, short FromZ, short ToX, short ToY, short ToZ, int Text = 0, int ToSquad = 0,
+    short BlastX = 0, short BlastY = 0, short BlastZ = 0);
 
 /// <summary>Soldiers, squads and missions are in the order of their numbers.</summary>
 internal sealed record WireSnapshot(
@@ -157,13 +160,14 @@ internal static class WireForm
     public const float StrengthSteps = 255;
     private const int OwnerShift = 4;
     public const float FlightSteps = 10;
+    public const float ForceSteps = 80;
 
     internal const float AngleSteps = 65536 / MathF.Tau;
 
     /// <summary>Every kind of event the wire form can carry. Others are left out, and a test says so.</summary>
     public static readonly Type[] KnownEvents = [
         typeof(ShotEvent), typeof(CasualtyEvent), typeof(CallEvent), typeof(RadioEvent), typeof(NewsEvent), typeof(GrenadeEvent), typeof(BlastEvent), typeof(RocketEvent), typeof(MortarEvent),
-        typeof(CannonEvent), typeof(ArmourEvent), typeof(IncomingEvent),
+        typeof(CannonEvent), typeof(ArmourEvent), typeof(IncomingEvent), typeof(ThrownEvent),
     ];
 
     public static WireSnapshot ToWire(Snapshot snapshot, TextTable texts)
@@ -284,6 +288,11 @@ internal static class WireForm
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Incoming, -1, Small(shell.Seconds * FlightSteps), false,
                         Shot(shell.Position.X), Shot(shell.Position.Y), Shot(shell.Position.Z), 0, 0, 0));
                     break;
+                case ThrownEvent thrown:
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Thrown, thrown.SoldierId, Small(thrown.Force * ForceSteps), false,
+                        Shot(thrown.From.X), Shot(thrown.From.Y), Shot(thrown.From.Z), Shot(thrown.To.X), Shot(thrown.To.Y), Shot(thrown.To.Z),
+                        BlastX: Shot(thrown.BlastPosition.X), BlastY: Shot(thrown.BlastPosition.Y), BlastZ: Shot(thrown.BlastPosition.Z)));
+                    break;
                 case BlastEvent blast:
                     events.Add(new WireEvent(snapshot.Tick, WireEventKind.Blast, -1, (byte)blast.Explosive, false,
                         Shot(blast.Position.X), Shot(blast.Position.Y), Shot(blast.Position.Z), 0, 0, 0));
@@ -394,7 +403,7 @@ internal static class WireForm
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
             Level(soldier.Lift), (byte)soldier.Gesture,
             (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0),
-            details?.IsTended ?? false, soldier.IsAboard, details?.GoesUpstairs ?? false, (byte)(details?.Experience ?? 0));
+            details?.IsTended ?? false, soldier.IsAboard, details?.GoesUpstairs ?? false, (byte)(details?.Experience ?? 0), soldier.KnockedDown);
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -411,7 +420,7 @@ internal static class WireForm
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, LiftOf(soldier.Level), Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard);
+            Known<Wound>(soldier.Wound), details, LiftOf(soldier.Level), Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard, soldier.IsDown);
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(
@@ -458,6 +467,8 @@ internal static class WireForm
         WireEventKind.Armour => new ArmourEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, wire.Detail != 0),
         WireEventKind.Incoming => new IncomingEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),
+        WireEventKind.Thrown => new ThrownEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
+            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, new Vector3(wire.BlastX, wire.BlastY, wire.BlastZ) / ShotSteps, wire.Detail / ForceSteps),
         WireEventKind.News => new NewsEvent(wire.Soldier, Known<News>(wire.Detail), new Vector2(wire.FromX, wire.FromY) / ShotSteps),
         _ => throw new WireException($"Unknown event {wire.Kind}."),
     };
