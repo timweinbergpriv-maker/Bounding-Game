@@ -391,6 +391,7 @@ oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rück
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
+Auf „Leicht“ hat er wenige Trupps, erst wenn ihm alle Orte gehören, fordert er mehr an, damit die Operation zu Ende geht.
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
