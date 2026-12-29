@@ -1385,7 +1385,7 @@ internal sealed class Operation
         while (arrived < seats && side.Men < side.MenLimit)
         {
             var squad = Waiting(place).MaxBy(Missing);
-            if (squad is null || !Draw(side.Player, place.Centre, Rules.Replacements.Cost)) break;
+            if (squad is null || !Draw(side.Player, place.Centre, Rules.Squads[squad.Type].Replacement)) break;
             simulation.Join(squad, from ?? place.Outside(middle, RallyDistance));
             side.Men++;
             arrived++;
