@@ -152,10 +152,21 @@ public sealed record GrenadeValues(
     int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
     float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance);
 
-/// <summary>Depths in metres, and the seconds one man works on one metre of each.</summary>
+/// <summary>
+/// Depths in metres, and the seconds one man works on one metre of each. An obstacle ordered at a
+/// point gets as long as the obstacle line. The mine values are how fast a man walks past a known
+/// one, as a share of his speed, and from how far mines are found.
+/// </summary>
 public sealed record WorkValues(
     float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
-    float RestSeconds, int LongestLine);
+    float RestSeconds, int LongestLine, float ObstacleLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
+    float PowerThatBlowsMines, float ClearRadius, Dictionary<WorkKind, ObstacleValues> Obstacles);
+
+/// <summary>
+/// One piece of an obstacle: metres from one to the next, seconds one man would take without the
+/// practice of an engineer to put it up and to take it away, and what it takes from the stores.
+/// </summary>
+public sealed record ObstacleValues(float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
@@ -219,6 +230,15 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// Explosions wear the buildings down. A base keeps BaseLeft of itself whatever hits it, and a hit that
 /// would level it burns BaseBurns of the supply in store.
 /// </summary>
+/// <summary>
+/// A forward base. It has to stand within RoadRange of a road and Spacing away from the main base
+/// and from the other ones of its side, of which there may be Most. Lorries bring it up to Stock
+/// in loads of Load, as long as the side keeps Reserve at home. Whoever stands within Range of it
+/// is supplied from its stock. An enemy alone within FallRange for FallSeconds takes it.
+/// </summary>
+public sealed record OutpostValues(
+    float RoadRange, float Spacing, int Most, float Stock, float Load, float Reserve, float Range, float FallRange, float FallSeconds);
+
 public sealed record OperationValues(
     float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, Dictionary<ForceSize, ForceValues> Forces, int MostMen,
     float BuildRadius, float WorkRange, int FullCrew, int QueueLength,
@@ -227,6 +247,7 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
+    OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>

@@ -57,6 +57,12 @@ niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen
 eine Stellung erst, wenn einer seiner Männer sie gesehen hat. Auf der Lagekarte ist ein Loch ein
 kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenkette, blass solange daran gebaut wird.
 
+Pioniere bauen außerdem Hindernisse, quer zu dem Weg, auf dem sie kommen. Stacheldraht hält Soldaten auf, lässt aber Schüsse durch;
+Fahrzeuge walzen ihn nieder. An Panzersperren kommt kein Fahrzeug vorbei, auch kein eigenes. Minen gehen unter Soldaten hoch,
+Panzerminen nur unter Fahrzeugen: Ein Transportpanzer ist danach ein Wrack oder schwer beschädigt, ein Kampfpanzer hält eine aus. Eigene Leute kennen ihre
+Minen und gehen darum herum. Der Gegner kennt sie erst, wenn eine hochgeht oder seine Pioniere auf 8 Meter heran sind. Räumen können
+nur Pioniere; starke Explosionen sprengen Minen in der Nähe mit. In einer Operation kostet jedes Stück Nachschub.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -71,7 +77,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in dreizehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in vierzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -100,6 +106,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
+| Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
+| X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
@@ -254,6 +262,18 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   der Lastwagen 4 Sekunden zum Abladen, dann fährt er leer zurück zum Kartenrand und verlässt dort die Karte. Kein
   Lastwagen verschwindet mitten auf der Karte. Trifft ihn eine Rakete, brennt er aus, die Ladung ist verloren und das
   Wrack bleibt neben der Straße liegen.
+- Vorposten: Ein Lager weiter vorn. Pioniere bauen es an einer Straße (höchstens 18 Meter daneben), mindestens
+  60 Meter vom Hauptstützpunkt und vom nächsten Vorposten entfernt, höchstens drei. Ein Lastwagen, der am Stützpunkt
+  abgeladen hat, nimmt bis zu 40 Nachschub mit, fährt zum Vorposten mit dem kleinsten Vorrat, lädt dort ab und fährt
+  erst dann leer zum Kartenrand. Der Stützpunkt behält dabei immer 60 zurück. Ein Vorposten fasst 120. Im Umkreis
+  von 30 Metern bekommen Trupps daraus Raketen, Mörsergranaten und Drohnen, Fahrzeuge Munition und Reparatur, und
+  neben einem fertigen Vorposten darf ein Sanitätszelt stehen. Ist die Straße dorthin gesperrt, kommt nichts mehr
+  an, der Vorrat reicht aber weiter. Steht der Gegner 20 Sekunden allein davor, nimmt er den Vorposten samt Vorrat
+  ein. Explosionen beschädigen und zerstören ihn wie die anderen Gebäude.
+- Munition: Jeder Soldat trägt nur eine Handvoll Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem
+  Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
+  `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
+  aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
@@ -264,7 +284,8 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
-Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
+vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 ## Mehrspieler
@@ -337,6 +358,7 @@ Einzelspiel das Kreuz wieder entfernen.
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
 | Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
+| Fähnchen im Boden | Eine Mine, die du kennst: helles Fähnchen eigene, rotes feindliche |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
 
 Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.

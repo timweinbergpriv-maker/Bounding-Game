@@ -1,0 +1,85 @@
+using System.Numerics;
+using static Bounding.Sim.Tutorial;
+
+namespace Bounding.Sim;
+
+/// <summary>Obstacles: engineers pull wire, stop a carrier with mines on the road and clear what the enemy has laid.</summary>
+internal static class ObstaclesLesson
+{
+    private const string Column = "Transportpanzer";
+
+    /// <summary>On the meadow, beyond the gate in the wall.</summary>
+    private static readonly Vector2 WirePlace = new(58, 60);
+
+    private static readonly Vector2 RoadPlace = new(72, 73.5f);
+
+    /// <summary>The middle of the enemy's wire, with his mines right behind it.</summary>
+    private static readonly Vector2 EnemyWire = new(66.5f, 46.5f);
+
+    public static Scenario Create() => Lesson("obstacles", "Hindernisse",
+        "Stacheldraht ziehen, eine Straße verminen und feindliche Hindernisse räumen.",
+        "Hindernisse halten den Gegner auf, aber nur für eine Weile. Stell deshalb immer einen Trupp so hin, dass er darauf schießen kann.",
+        stage =>
+        {
+            stage.Add(Alfa, Player, SquadType.Engineer, PracticeGround.Start + new Vector2(10, -4), East);
+            stage.Add(Bravo, Player, SquadType.MachineGun, PracticeGround.Start + new Vector2(14, 6), East);
+        },
+        new Step("wire", "Alfa sind Pioniere. Nur sie bauen Hindernisse. Wähl Alfa aus, halt die rechte Maustaste auf dem Ring gedrückt "
+            + "und drück auf der Befehlskarte {key:pull_wire}.",
+            new Goal("Alfa im Ring Stacheldraht ziehen lassen", stage => stage.HasBegun(Alfa, WorkKind.Wire)),
+            new Goal("Warten, bis der Draht steht", stage => stage.Works(WorkKind.Wire, WirePlace, 20) >= 5 && stage.IsDoneBuilding(Alfa)))
+        {
+            Marks = _ => [new Mark(WirePlace, 6, "Stacheldraht")],
+            Hint = "Die Zeile „Hindernisse“ steht nur auf der Karte, wenn Pioniere ausgewählt sind und du sie an einem Ziel öffnest.",
+            HintAfter = 40,
+        },
+
+        new Step("cover", "Wer durch den Draht will, kommt nur ganz langsam voran und steht dabei im Freien. Kugeln fliegen hindurch, dein "
+            + "Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren mit {key:set_tank_traps}. "
+            + "Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht."),
+
+        new Step("tank_mines", "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück {key:lay_tank_mines}. "
+            + "Dann legt Alfa Panzerminen quer über die Straße.",
+            new Goal("Alfa im Ring Panzerminen legen lassen", stage => stage.HasBegun(Alfa, WorkKind.TankMine)),
+            new Goal("Warten, bis die Minen liegen", stage => stage.Works(WorkKind.TankMine, RoadPlace, 20) >= 4 && stage.IsDoneBuilding(Alfa)))
+        {
+            Marks = _ => [new Mark(RoadPlace, 6, "Panzerminen")],
+            Hint = "Panzerminen gehen nur unter Fahrzeugen hoch. Soldaten können darüberlaufen.",
+            HintAfter = 40,
+        },
+
+        new Step("column", "Da kommt er. Er weiß nichts von den Minen. Bleib von der Straße weg und schau zu.",
+            new Goal("Warten, bis der Transportpanzer auf eine Mine fährt", stage => stage.Works(WorkKind.TankMine, RoadPlace, 20) < stage.Note("mines")))
+        {
+            Begin = stage =>
+            {
+                stage.Note("mines", stage.Works(WorkKind.TankMine, RoadPlace, 20));
+                stage.Order(Alfa, new Order(PracticeGround.Start + new Vector2(20, -10), East));
+                stage.Add(Column, Enemy, SquadType.Carrier, new Vector2(150, 73.5f), West);
+                stage.Order(Column, new Order(new Vector2(20, 73.5f), West, FireRule: FireRule.Hold));
+            },
+            Marks = _ => [new Mark(RoadPlace, 6, "Panzerminen")],
+        },
+
+        new Step("mines", "Das saß. Eine Panzermine zerstört einen Transportpanzer oder beschädigt ihn so schwer, dass er umkehrt. Gegen Soldaten gibt es eigene Minen mit {key:lay_mines}. Deine Leute wissen, wo sie liegen, und gehen darum herum. "
+            + "Der Gegner merkt es erst, wenn eine hochgeht oder seine Pioniere sie finden. In einer Operation kostet jedes Hindernis Nachschub.")
+        {
+            // Whoever is left of them leaves the engineers alone.
+            Begin = stage => stage.Order(Column, new Order(new Vector2(172, 73.5f), West, Approach: Approach.Fast, Freedom: Freedom.Tight, FireRule: FireRule.Hold)),
+        },
+
+        new Step("clear_way", "Auch der Gegner sperrt Wege. Dort liegt sein Draht, und dahinter hat er Minen versteckt. "
+            + "Pioniere finden sie, wenn sie nah genug sind. Wähl Alfa aus und klick mit rechts auf den Draht.",
+            new Goal("Alfa den Draht räumen lassen", stage => stage.HasOrdered(Alfa, Deed.Clear)),
+            new Goal("Warten, bis der Weg frei ist", stage => stage.Works(WorkKind.Wire, EnemyWire, 8) == 0))
+        {
+            Begin = stage =>
+            {
+                for (var z = -4; z <= 4; z++) stage.Raise(Enemy, WorkKind.Wire, EnemyWire + new Vector2(0, z));
+                for (var z = -3; z <= 3; z += 2) stage.Raise(Enemy, WorkKind.Mine, EnemyWire + new Vector2(3, z));
+            },
+            Marks = _ => [new Mark(EnemyWire, 6, "Feindlicher Draht")],
+            Hint = "Neben der Maus steht „Räumen“, wenn du auf den Draht zeigst und Alfa ausgewählt ist. Gefundene Minen bekommen ein rotes Fähnchen.",
+            HintAfter = 30,
+        });
+}

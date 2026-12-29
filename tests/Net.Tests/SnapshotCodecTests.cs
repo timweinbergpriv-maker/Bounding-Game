@@ -27,7 +27,7 @@ public class SnapshotCodecTests
         ],
         Suspicions: [new Suspicion(ContactKind.MachineGun, new Vector2(77.5f, 12), 9.5f)],
         Smoke: [new SmokeState(new Vector3(101.5f, 1.25f, 99), 4.5f, 0.6f), new SmokeState(new Vector3(-3, 0, 12.5f), 6, 1)],
-        Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1)],
+        Works: [new WorkState(120, 33, WorkKind.Trench, 0.6f), new WorkState(121, 33, WorkKind.Sandbags, 1), new WorkState(140, 30, WorkKind.TankMine, 1, 1)],
         Wrecks: [new WreckState(84, 82, WreckKind.House, 0.6f), new WreckState(86, 89, WreckKind.Cell, 1)],
         Missions:
         [
@@ -65,6 +65,7 @@ public class SnapshotCodecTests
             [
                 new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, new SquadQueue(SquadType.Engineer, SquadType.Rifle), 0.6f),
                 new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, default, 0, IsDamaged: true),
+                new StructureState(701, 0, StructureKind.Outpost, 90, 120, 6, 5, 2.4f, 1, default, 0, Stock: 87, IsLinked: true),
             ],
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
@@ -411,7 +412,7 @@ public class SnapshotCodecTests
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended");
@@ -424,7 +425,7 @@ public class SnapshotCodecTests
         AssertFields<CasualtyEvent>(hint, "SoldierId", "Wound");
         AssertFields<CallEvent>(hint, "SoldierId", "Text");
         AssertFields<RadioEvent>(hint, "SoldierId", "Text", "ToSquad");
-        AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress");
+        AssertFields<WorkState>(hint, "X", "Z", "Kind", "Progress", "Player");
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");

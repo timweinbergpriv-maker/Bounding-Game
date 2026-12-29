@@ -91,6 +91,16 @@ public sealed class Stage
 
     public bool IsOut(string squad) => IsOut([this[squad]]);
 
+    /// <summary>Whether the player has told this squad since the step began to build that.</summary>
+    public bool HasBegun(string squad, WorkKind kind) =>
+        Heard<FortifyCommand>().Any(command => command.Kind == kind && command.SquadIds.Contains(_names[squad]));
+
+    /// <summary>Whether the squad has put down its tools.</summary>
+    public bool IsDoneBuilding(string squad) => this[squad].Tactics.Drill != Drill.Build;
+
+    /// <summary>How many finished pieces of this kind stand around a place, whoever put them there.</summary>
+    public int Works(WorkKind kind, Vector2 place, float radius) => _simulation.World.Works.Count(kind, place, radius);
+
     /// <summary>Whether someone in this squad has an enemy in view.</summary>
     public bool SeesEnemy(string squad) => this[squad].Fit.Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
 
@@ -176,6 +186,9 @@ public sealed class Stage
         man.Position = place;
         man.Receive(place, man.Facing);
     }
+
+    /// <summary>Puts up a piece of an obstacle at once.</summary>
+    public void Raise(int player, WorkKind kind, Vector2 place) => _simulation.World.Works.Raise(player, kind, place);
 
     /// <summary>Has the leader say something over the radio.</summary>
     public void Report(string squad, string text) => _simulation.Announce(this[squad], text);

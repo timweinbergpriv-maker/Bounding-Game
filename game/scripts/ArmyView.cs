@@ -256,11 +256,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         return SimVector.Distance(man.Position, nearest) <= Balance.Default.Operation.WorkRange;
     });
 
-    /// <summary>The piece of work closest to him is a wall of sandbags that is not finished yet.</summary>
+    /// <summary>The piece of work closest to him is put up above the ground, not dug, and not finished yet.</summary>
     private bool IsBySandbags(SimVector position)
     {
         var works = session.Current.Works.Where(work => work.Progress < 1).ToArray();
-        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind == WorkKind.Sandbags;
+        return works.Length > 0 && works.MinBy(work => SimVector.Distance(position, new SimVector(work.X + 0.5f, work.Z + 0.5f))).Kind is WorkKind.Sandbags or WorkKind.TankTrap;
     }
 
     private void Gather(float seconds)

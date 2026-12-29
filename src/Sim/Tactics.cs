@@ -33,6 +33,8 @@ internal sealed partial class Tactics(World world, Squad squad)
     private const float StopWorkSeconds = 5;
     /// <summary>How near to his piece of work a man has to stand to work on it, in metres.</summary>
     internal const float WorkReach = 0.8f;
+    private const float BehindObstacle = 6;
+    private const float ComesFromAfar = 5;
     private const float BoundMetres = 18;
     private const float ShortestTurnSeconds = 1;
     private const float LongestTurnSeconds = 7;
@@ -93,7 +95,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     private Building? _taken;
     private readonly Dictionary<int, int> _work = [];
     private List<int> _sites = [];
+    private Vector2 _workMiddle;
     private WorkKind _workKind;
+    private bool _clears;
     private float _workFacing;
     private readonly Front _front = new(world, squad);
     private readonly HashSet<int> _doneThisTurn = [];
@@ -419,16 +423,18 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (fit.Count == 0) return;
         var rules = Balance.Default.Works;
         var length = MathF.Min(Vector2.Distance(from, to), rules.LongestLine);
-        var along = length < 0.5f ? Formations.Right(squad.OrderFacing) : Vector2.Normalize(to - from);
+        // An obstacle goes across the way the squad comes, everything else across the way it looks.
+        var facing = kind.IsObstacle() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
+        var along = length < 0.5f ? Formations.Right(facing) : Vector2.Normalize(to - from);
         // A single point stands for a line through it that is as long as the squad needs.
         if (length < 0.5f)
         {
-            length = kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
+            length = kind.IsObstacle() ? rules.ObstacleLine : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
             from -= along * length / 2;
         }
 
         var cells = new List<int>();
-        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length) + 1;
+        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.IsObstacle() ? rules.Obstacles[kind].Spacing : 1)) + 1;
         for (var i = 0; i < count; i++)
         {
             var place = from + along * (count == 1 ? 0 : length * i / (count - 1));
@@ -441,8 +447,6 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
 
-        Reset();
-        Enter(Drill.Build);
         // The work faces the enemy if one is known, else away from where the squad came from.
         var middle = world.Map.Centre(cells[cells.Count / 2]);
         var normal = new Vector2(-along.Y, along.X);
@@ -450,20 +454,66 @@ internal sealed partial class Tactics(World world, Squad squad)
         var threat = Nearest(Certain(squad.Leader))?.Position
             ?? middle + (away.Length() > 3 ? away : Formations.Direction(squad.Leader?.Facing ?? squad.OrderFacing));
         if (Vector2.Dot(threat - middle, normal) < 0) normal = -normal;
-        (_sites, _workKind, _workFacing) = (cells, kind, Formations.Facing(normal));
-        squad.Head(middle, _workFacing);
+        Set(cells, kind, clears: false, middle, Formations.Facing(normal));
+        if (squad.Leader is { } speaker)
+        {
+            world.Say(speaker, kind switch
+            {
+                WorkKind.Sandbags => "Sandsäcke stapeln!",
+                WorkKind.Wire => "Draht ziehen!",
+                WorkKind.TankTrap => "Sperren aufstellen!",
+                WorkKind.Mine or WorkKind.TankMine => "Minen legen!",
+                _ => "Eingraben!",
+            });
+        }
+    }
+
+    /// <summary>Has engineers take away the obstacles they know of around the place, beginning with those next to them.</summary>
+    public void ClearObstacles(Vector2 place)
+    {
+        var cells = world.Works.ObstaclesNear(place, Balance.Default.Works.ClearRadius, squad.Player);
+        if (!squad.Fit.Any(IsAble)) return;
+        if (cells.Count == 0)
+        {
+            world.Report(squad, "Hier gibt es nichts zu räumen.");
+            return;
+        }
+        var ahead = place - squad.Centre;
+        Set(cells, WorkKind.Wire, clears: true, place, ahead.Length() > 1 ? Formations.Facing(ahead) : squad.OrderFacing);
+        if (squad.Leader is { } speaker) world.Say(speaker, "Hindernis räumen!");
+    }
+
+    private void Set(List<int> cells, WorkKind kind, bool clears, Vector2 middle, float facing)
+    {
+        Reset();
+        Enter(Drill.Build);
+        (_sites, _workKind, _clears, _workFacing, _workMiddle) = (cells, kind, clears, facing, middle);
+        squad.Head(middle, facing);
         _work.Clear();
-        foreach (var man in fit.OrderBy(m => Vector2.Dot(m.Position, along))) GiveWork(man);
-        if (squad.Leader is { } speaker) world.Say(speaker, kind == WorkKind.Sandbags ? "Sandsäcke stapeln!" : "Eingraben!");
+        foreach (var man in squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(facing)))) GiveWork(man);
+    }
+
+    /// <summary>There is no supply left for the next piece. What stands so far stays.</summary>
+    public void RunShort()
+    {
+        if (Drill != Drill.Build) return;
+        _work.Clear();
+        world.Report(squad, "Nachschub reicht nicht zum Bauen.");
+        Report = "Bau abgebrochen: zu wenig Nachschub";
+        Enter(Drill.March);
     }
 
     /// <summary>The piece of work this man is to do now, or null.</summary>
-    public (int Cell, WorkKind Kind)? WorkOf(Soldier soldier) =>
-        Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind) : null;
+    public (int Cell, WorkKind Kind, bool Clears)? WorkOf(Soldier soldier) =>
+        Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind, _clears) : null;
 
-    /// <summary>Where a man stands while he works on a cell: in his hole, or behind his sandbags.</summary>
-    public Vector2 WorkPlace(int cell) =>
-        world.Map.Centre(cell) - (_workKind == WorkKind.Sandbags ? Formations.Direction(_workFacing) : Vector2.Zero);
+    /// <summary>Where a man stands while he works on a cell: in his hole, or behind what he puts up or takes away.</summary>
+    public Vector2 WorkPlace(int cell) => WorkPlace(cell, 1);
+
+    private Vector2 WorkPlace(int cell, float behind) =>
+        world.Map.Centre(cell) - (_workKind >= WorkKind.Sandbags ? Formations.Direction(_workFacing) * behind : Vector2.Zero);
+
+    private bool IsToDo(int cell) => _clears ? world.Works.IsObstacle(cell) : world.Works.IsOpen(cell, _workKind);
 
     /// <summary>His piece is done: on to the next one, or to his place in the finished work.</summary>
     public void FinishWork(Soldier soldier)
@@ -475,7 +525,9 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     private void GiveWork(Soldier man)
     {
-        var open = _sites.Where(cell => world.Works.IsOpen(cell, _workKind) && !_work.ContainsValue(cell)).ToList();
+        // What they come across while they clear goes with the rest.
+        if (_clears) _sites = [.. _sites.Union(world.Works.ObstaclesNear(_workMiddle, Balance.Default.Works.ClearRadius, squad.Player))];
+        var open = _sites.Where(cell => IsToDo(cell) && !_work.ContainsValue(cell)).ToList();
         if (open.Count > 0)
         {
             var cell = open.MinBy(c => Vector2.DistanceSquared(world.Map.Centre(c), man.Position));
@@ -485,12 +537,13 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (_work.Count > 0) return;
 
-        // All done: the squad spreads out along what it has built.
+        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle.
+        var behind = _workKind.IsObstacle() ? BehindObstacle : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
         var sites = _sites.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         for (var i = 0; i < fit.Count; i++)
-            fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)]), _workFacing);
-        if (squad.Leader is { } leader) world.Say(leader, "Stellung fertig!");
+            fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
+        if (squad.Leader is { } leader) world.Say(leader, _clears ? "Weg ist frei!" : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
         Report = null;
         Enter(Drill.March);
     }
@@ -1008,7 +1061,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Metres to walk from one place to the other. Where no way is found, somewhat more than the straight line.</summary>
     private float Walk(Vector2 from, Vector2 to)
     {
-        return world.Navigation.WayLength(from, to) ?? Vector2.Distance(from, to) * 1.5f;
+        return world.Navigation.WayLength(squad.Player, from, to) ?? Vector2.Distance(from, to) * 1.5f;
     }
 
     /// <summary>A way to a place beside the enemy that he can hardly see, or null.</summary>

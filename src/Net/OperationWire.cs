@@ -8,7 +8,7 @@ internal readonly record struct WireSite(ushort X, ushort Y, ushort Radius, byte
 
 internal readonly record struct WireStructure(
     int Id, byte Player, byte Kind, ushort X, ushort Z, byte Width, byte Depth, byte Height, byte Built,
-    SquadQueue Queue, byte Trained, bool IsDamaged);
+    SquadQueue Queue, byte Trained, bool IsDamaged, byte Stock, bool IsLinked);
 
 /// <summary>The load travels in tenths.</summary>
 internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort Y, ushort Facing, ushort Load, bool IsHeld, bool IsWreck);
@@ -67,7 +67,8 @@ internal sealed record WireOperation(
             structures[i] = new WireStructure(structure.Id, (byte)structure.Player, (byte)structure.Kind,
                 (ushort)Whole(structure.X, ushort.MaxValue), (ushort)Whole(structure.Z, ushort.MaxValue),
                 (byte)Whole(structure.Width, 255), (byte)Whole(structure.Depth, 255), (byte)Whole(structure.Height * HeightSteps, 255),
-                Share(structure.Built), structure.Queue, Share(structure.Trained), structure.IsDamaged);
+                Share(structure.Built), structure.Queue, Share(structure.Trained), structure.IsDamaged,
+                (byte)Whole(structure.Stock, 255), structure.IsLinked);
         }
         var trucks = new WireTruck[state.Trucks.Length];
         for (var i = 0; i < trucks.Length; i++)
@@ -106,7 +107,7 @@ internal sealed record WireOperation(
             var structure = Structures[i];
             structures[i] = new StructureState(structure.Id, structure.Player, WireForm.Known<StructureKind>(structure.Kind),
                 structure.X, structure.Z, structure.Width, structure.Depth, structure.Height / HeightSteps, structure.Built / ShareSteps,
-                structure.Queue, structure.Trained / ShareSteps, structure.IsDamaged);
+                structure.Queue, structure.Trained / ShareSteps, structure.IsDamaged, structure.Stock, structure.IsLinked);
         }
         var trucks = new TruckState[Trucks.Length];
         for (var i = 0; i < trucks.Length; i++)
@@ -209,6 +210,8 @@ internal sealed record WireOperation(
                 foreach (var type in structure.Queue.Types) writer.Byte((byte)type);
                 writer.Byte(structure.Trained);
                 writer.Flag(structure.IsDamaged);
+                writer.Byte(structure.Stock);
+                writer.Flag(structure.IsLinked);
             }
         }
 
@@ -257,7 +260,8 @@ internal sealed record WireOperation(
             for (var i = 0; i < structures.Length; i++)
                 // The numbers go on counting when buildings are destroyed and built anew.
                 structures[i] = new WireStructure(reader.UInt(int.MaxValue), reader.Byte(), reader.Byte(), reader.Fixed16(), reader.Fixed16(),
-                    reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), ReadQueue(ref reader), reader.Byte(), reader.Flag());
+                    reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), ReadQueue(ref reader), reader.Byte(), reader.Flag(),
+                    reader.Byte(), reader.Flag());
         }
 
         var roads = before?.Roads;

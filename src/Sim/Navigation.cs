@@ -23,6 +23,7 @@ internal sealed class Navigation(GameMap map)
     private const float WidestSpread = 14;
     private const float Interval = 2.5f;
     private const float IntervalPush = 0.4f;
+    private const float GlanceSeconds = 0.4f;
 
     [NotSaved] private readonly Pathfinder _pathfinder = new(map);
     /// <summary>Only made once there is a vehicle.</summary>
@@ -34,14 +35,17 @@ internal sealed class Navigation(GameMap map)
 
     private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 1);
 
+    /// <summary>Gets ready for vehicles before the match begins, because measuring a large map for them would hold up a step.</summary>
+    public void ExpectVehicles() => _ = VehicleWays;
+
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 
     /// <summary>Finds a way at once, for the few plans that cannot wait.</summary>
-    public List<Vector2>? FindNow(Vector2 from, Vector2 to, Func<int, int>? extraCost = null) =>
-        _pathfinder.FindPath(from, to, extraCost);
+    public List<Vector2>? FindNow(int player, Vector2 from, Vector2 to, Func<int, int>? extraCost = null) =>
+        _pathfinder.FindPath(from, to, extraCost, player);
 
     /// <summary>A way for a vehicle, to the place or as near to it as it gets. Null when it cannot move at all.</summary>
-    public List<Vector2>? FindForVehicle(Vector2 from, Vector2 to) => VehicleWays.FindPath(from, to);
+    public List<Vector2>? FindForVehicle(int player, Vector2 from, Vector2 to) => VehicleWays.FindPath(from, to, player: player);
 
     /// <summary>The nearest place where there is room for a vehicle.</summary>
     public Vector2 NearestDrivable(Vector2 wish)
@@ -101,8 +105,9 @@ internal sealed class Navigation(GameMap map)
         {
             if (request.Action.IsEnded) continue;
             var soldier = request.Soldier;
+            var player = soldier.Squad.Player;
             // Nothing in between: straight there, which is what a search would come to as well.
-            if (_pathfinder.IsLineClear(soldier.Position, soldier.Destination))
+            if (_pathfinder.IsLineClear(soldier.Position, soldier.Destination, player))
             {
                 List<Vector2> straight = [soldier.Destination];
                 request.Action.SetPath(straight);
@@ -116,7 +121,7 @@ internal sealed class Navigation(GameMap map)
                 Note(request.Action, soldier, shared);
                 continue;
             }
-            var path = _pathfinder.FindPath(soldier.Position, soldier.Destination);
+            var path = _pathfinder.FindPath(soldier.Position, soldier.Destination, player: player);
             if (path is not null) _trunks[soldier.Squad.Id] = (soldier.Position, soldier.Destination, path);
             if (path is not null) path = Spread(soldier, request.Action, path);
             request.Action.SetPath(path);
@@ -138,7 +143,7 @@ internal sealed class Navigation(GameMap map)
         var squad = soldier.Squad;
         if (action.Kind != ActionKind.FollowOrder || squad.Way is not null) return;
         List<Vector2> way = [soldier.Position, .. path];
-        if (_pathfinder.IsLineClear(way[^2], squad.WayEnd)) way[^1] = squad.WayEnd;
+        if (_pathfinder.IsLineClear(way[^2], squad.WayEnd, squad.Player)) way[^1] = squad.WayEnd;
         squad.NoteWay(way);
     }
 
@@ -164,7 +169,7 @@ internal sealed class Navigation(GameMap map)
             Vector2 corner = path[i], next = path[i + 1], place = corner + beside;
             // Not where it would mean walking past the next corner and back to it.
             if (Vector2.Dot(place - from, next - place) > 0
-                && _pathfinder.IsLineClear(corner, place) && _pathfinder.IsLineClear(from, place) && _pathfinder.IsLineClear(place, next))
+                && _pathfinder.IsLineClear(corner, place, squad.Player) && _pathfinder.IsLineClear(from, place, squad.Player) && _pathfinder.IsLineClear(place, next, squad.Player))
             {
                 spread.Add(place);
                 from = place;
@@ -198,7 +203,7 @@ internal sealed class Navigation(GameMap map)
             foreach (var share in Closer)
             {
                 var place = trunk.Path[i] + beside * share;
-                if (!_pathfinder.IsLineClear(last, place)) continue;
+                if (!_pathfinder.IsLineClear(last, place, soldier.Squad.Player)) continue;
                 point = place;
                 break;
             }
@@ -212,19 +217,23 @@ internal sealed class Navigation(GameMap map)
     }
 
     /// <summary>True when a man can walk straight from one place to the other.</summary>
-    public bool IsLineClear(Vector2 from, Vector2 to) => _pathfinder.IsLineClear(from, to);
+    public bool IsLineClear(int player, Vector2 from, Vector2 to) => _pathfinder.IsLineClear(from, to, player);
 
     /// <summary>How far a man has to walk from one place to the other, or null when he cannot get there.</summary>
-    public float? WayLength(Vector2 from, Vector2 to)
+    public float? WayLength(int player, Vector2 from, Vector2 to)
     {
-        if (_pathfinder.IsLineClear(from, to)) return Vector2.Distance(from, to);
-        if (_pathfinder.FindPath(from, to) is not { } way) return null;
+        if (_pathfinder.IsLineClear(from, to, player)) return Vector2.Distance(from, to);
+        if (_pathfinder.FindPath(from, to, player: player) is not { } way) return null;
         var length = 0f;
         foreach (var point in way) (length, from) = (length + Vector2.Distance(from, point), point);
         return length;
     }
 
     public float SpeedAt(Vector2 position) => GameMap.Values(map.TerrainAt(position)).Speed;
+
+    /// <summary>The same for one man: where he knows of a mine he sets his feet with care.</summary>
+    public float SpeedFor(Soldier soldier) => SpeedAt(soldier.Position)
+        * (map.IsMineKnown(map.CellOf(soldier.Position), MineKind.Men, soldier.Squad.Player) ? Balance.Default.Works.MineCareSpeed : 1);
 
     /// <summary>Gives way to others. Always weaker than the wish to move on, so nobody blocks a gap.</summary>
     public Vector2 Avoid(Soldier soldier, Vector2 ahead, float speed)
@@ -252,8 +261,14 @@ internal sealed class Navigation(GameMap map)
         }
         var strength = push.Length();
         var giving = strength < 0.001f ? Vector2.Zero : push / strength * MathF.Min(strength, 0.7f) * speed;
-        return giving + KeepInterval(soldier, ahead) * speed;
+        giving += KeepInterval(soldier, ahead) * speed;
+        // Nobody steps into wire or among mines only to make room for somebody else.
+        return IsSnag(soldier, soldier.Position + (ahead * speed + giving) * GlanceSeconds) && !IsSnag(soldier, soldier.Position)
+            && !IsSnag(soldier, soldier.Position + ahead * speed * GlanceSeconds) ? Vector2.Zero : giving;
     }
+
+    private bool IsSnag(Soldier soldier, Vector2 place) =>
+        map.TerrainAt(place) == Terrain.Wire || map.IsMineKnown(map.CellOf(place), MineKind.Men, soldier.Squad.Player);
 
     /// <summary>
     /// Men of a squad who walk the same way do not tread on each other's heels or rub shoulders:
@@ -289,6 +304,8 @@ internal sealed class Navigation(GameMap map)
         var change = soldier.WantedVelocity - soldier.Velocity;
         var limit = values.Acceleration * Simulation.TickSeconds;
         soldier.Velocity += change.Length() > limit ? Vector2.Normalize(change) * limit : change;
+        // Wire catches whoever runs into it. He does not get through on his momentum.
+        if (map.TerrainAt(soldier.Position) == Terrain.Wire && soldier.Velocity.LengthSquared() > soldier.WantedVelocity.LengthSquared()) soldier.Velocity = soldier.WantedVelocity;
         soldier.Position = Slide(soldier.Position, soldier.Velocity * Simulation.TickSeconds);
 
         var turn = MathF.IEEERemainder(soldier.WantedFacing - soldier.Facing, MathF.Tau);

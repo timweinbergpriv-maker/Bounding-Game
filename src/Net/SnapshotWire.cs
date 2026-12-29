@@ -68,7 +68,7 @@ internal readonly record struct WireSuspicion(byte Kind, ushort X, ushort Y, ush
 
 internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radius, byte Strength);
 
-/// <summary>A hole, a piece of trench or of sandbags, by its cell. Progress runs from 0 to 255.</summary>
+/// <summary>A hole, a piece of trench, of sandbags or of an obstacle, by its cell. Kind holds the owner in its upper four bits. Progress runs from 0 to 255.</summary>
 internal readonly record struct WireWork(ushort X, ushort Z, byte Kind, byte Progress);
 
 internal readonly record struct WireWreck(ushort X, ushort Z, byte Kind, byte Damage);
@@ -154,6 +154,7 @@ internal static class WireForm
     public const float HeightSteps = 100;
     public const float StaminaSteps = 2;
     public const float StrengthSteps = 255;
+    private const int OwnerShift = 4;
     public const float FlightSteps = 10;
 
     internal const float AngleSteps = 65536 / MathF.Tau;
@@ -191,7 +192,7 @@ internal static class WireForm
         for (var i = 0; i < works.Length; i++)
         {
             var work = snapshot.Works[i];
-            works[i] = new WireWork((ushort)work.X, (ushort)work.Z, (byte)work.Kind, Small(work.Progress * StrengthSteps));
+            works[i] = new WireWork((ushort)work.X, (ushort)work.Z, (byte)((byte)work.Kind | work.Player << OwnerShift), Small(work.Progress * StrengthSteps));
         }
         var wrecks = new WireWreck[snapshot.Wrecks.Length];
         for (var i = 0; i < wrecks.Length; i++)
@@ -315,7 +316,7 @@ internal static class WireForm
         for (var i = 0; i < works.Length; i++)
         {
             var work = wire.Works[i];
-            works[i] = new WorkState(work.X, work.Z, Known<WorkKind>(work.Kind), work.Progress / StrengthSteps);
+            works[i] = new WorkState(work.X, work.Z, Known<WorkKind>((byte)(work.Kind & (1 << OwnerShift) - 1)), work.Progress / StrengthSteps, work.Kind >> OwnerShift);
         }
         var wrecks = new WreckState[wire.Wrecks.Length];
         for (var i = 0; i < wrecks.Length; i++)
