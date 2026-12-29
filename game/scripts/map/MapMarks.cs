@@ -89,8 +89,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     {
         DrawGrid();
         _works.Draw(this, _view, session.Current.Works);
+        // On the practice ground there is nothing to take.
         if (Operation is null)
-            foreach (var point in session.Map.CapturePoints) DrawFlag(OnScreen(point));
+            foreach (var point in session.Current.Sandbox is null ? session.Map.CapturePoints : []) DrawFlag(OnScreen(point));
         else Operation.DrawOnMap(this, _view);
         var plans = Plans();
         _pen.Draw(plans, _stack.Areas.Concat(Taken()), Reach());

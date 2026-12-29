@@ -82,7 +82,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         _target.Visible = hud.OrderCard.HasTarget;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;
         if (_orderTarget is not { } target || IsDrag(_orderFrom, GetViewport().GetMousePosition())) return;
-        _orderHeld += delta;
+        _orderHeld += BattleSpeed.Real(delta);
         if (_orderHeld < HoldForCard) return;
         _orderTarget = null;
         _target.Position = target + Vector3.Up * 0.1f;
