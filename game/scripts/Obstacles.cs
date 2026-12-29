@@ -12,6 +12,9 @@ public partial class Obstacles(IGameSession session) : Node3D
     /// <summary>What has only just been begun shows at least this much of its height.</summary>
     private const float LeastShown = 0.25f;
 
+    /// <summary>Larger than life, so that they can be seen from the usual height of the camera.</summary>
+    private const float FlagSize = 1.7f;
+
     private static readonly Color OwnFlag = new("d8cfa8");
     private static readonly Color EnemyFlag = new("b8402e");
 
@@ -61,7 +64,7 @@ public partial class Obstacles(IGameSession session) : Node3D
         foreach (var kind in new[] { WorkKind.TankTrap, WorkKind.Mine, WorkKind.TankMine })
             Fill(_pieces[kind], [.. works.Where(work => work.Kind == kind).Select(work => (Standing(work, kind == WorkKind.TankTrap ? 0 : 0.03f), Colors.White))]);
         Fill(_flags, [.. works.Where(work => work.Kind.IsMine() && work.Progress >= 1)
-            .Select(work => (Standing(work, 0).TranslatedLocal(new Vector3(0.32f, 0, 0)), work.Player == session.Player ? OwnFlag : EnemyFlag))]);
+            .Select(work => (Standing(work, 0).TranslatedLocal(new Vector3(0.32f, 0, 0)).ScaledLocal(Vector3.One * FlagSize), work.Player == session.Player ? OwnFlag : EnemyFlag))]);
     }
 
     /// <summary>In the middle of its cell, turned any way, which follows from the place alone.</summary>

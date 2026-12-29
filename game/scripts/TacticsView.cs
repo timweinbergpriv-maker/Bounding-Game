@@ -36,7 +36,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         Drill.BreakAway => "Zieht sich zurück",
         Drill.Regroup => "Sammelt sich",
         Drill.Clear => "Säubert ein Haus",
-        Drill.Build => "Baut eine Stellung",
+        Drill.Build => "Bei der Arbeit",
         _ => null,
     };
 
@@ -50,7 +50,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         Drill.BreakAway => "Der Trupp geht vom Gegner weg. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.",
         Drill.Regroup => "Der Trupp ordnet sich nach dem Kampf und verteilt die Munition neu.",
         Drill.Clear => "Der Trupp wirft eine Handgranate durch die Tür und geht dann Raum für Raum durch das Haus.",
-        Drill.Build => "Der Trupp gräbt oder stapelt Sandsäcke. Wird er beschossen, hört er damit auf.",
+        Drill.Build => "Der Trupp gräbt, baut etwas auf oder räumt ein Hindernis weg. Wird er beschossen, hört er damit auf.",
         _ => null,
     };
 

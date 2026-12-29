@@ -86,10 +86,10 @@ public static class Controls
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
 
-    public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", $"Pioniere ziehen hier Stacheldraht, quer zu dem Weg, auf dem sie kommen. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}", Key.Z);
-    public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", $"Pioniere stellen hier eine Reihe Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}", Key.P);
-    public static readonly Shortcut LayMines = Deed("lay_mines", "Minen", $"Pioniere legen hier Minen gegen Soldaten. Der Gegner sieht sie nicht, bis eine hochgeht oder Pioniere sie finden. Deine Leute kennen sie und gehen darum herum. {CostOf(WorkKind.Mine)}", Key.M);
-    public static readonly Shortcut LayTankMines = Deed("lay_tank_mines", "Panzerminen", $"Pioniere legen hier Minen, die nur unter Fahrzeugen hochgehen. Das klappt auch auf der Straße. {CostOf(WorkKind.TankMine)}", Key.N);
+    public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", Words.Later($"Pioniere ziehen hier Stacheldraht, quer zu dem Weg, auf dem sie kommen. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}"), Key.Z);
+    public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", Words.Later($"Pioniere stellen hier eine Reihe Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}"), Key.P);
+    public static readonly Shortcut LayMines = Deed("lay_mines", "Minen", Words.Later($"Pioniere legen hier Minen gegen Soldaten. Der Gegner sieht sie nicht, bis eine hochgeht oder Pioniere sie finden. Deine Leute kennen sie und gehen darum herum. {CostOf(WorkKind.Mine)}"), Key.M);
+    public static readonly Shortcut LayTankMines = Deed("lay_tank_mines", "Panzerminen", Words.Later($"Pioniere legen hier Minen, die nur unter Fahrzeugen hochgehen. Das klappt auch auf der Straße. {CostOf(WorkKind.TankMine)}"), Key.N);
     public static readonly Shortcut ClearObstacles = Deed("clear_obstacles", "Räumen", "Pioniere räumen Draht, Panzersperren und Minen im Umkreis dieser Stelle weg, soweit du sie kennst.", Key.X);
 
     public static readonly Shortcut Scout = Deed("scout", "Aufklären", "Der Drohnentrupp schickt eine Aufklärungsdrohne über diese Stelle und meldet, wen er dort sieht. Unter Bäumen und Dächern sieht sie niemanden.", Key.R);
@@ -192,7 +192,7 @@ public static class Controls
     private static string CostOf(WorkKind kind)
     {
         var (works, values) = (Balance.Default.Works, Balance.Default.Works.Obstacles[kind]);
-        return $"Kostet {(Mathf.RoundToInt(works.ObstacleLine / values.Spacing) + 1) * values.Cost:0} Nachschub.";
+        return Words.Later($"Kostet {(Mathf.RoundToInt(works.ObstacleLine / values.Spacing) + 1) * values.Cost:0} Nachschub.");
     }
 
     private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);
