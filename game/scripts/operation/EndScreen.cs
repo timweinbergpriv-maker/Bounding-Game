@@ -46,10 +46,10 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         var sites = operation.Sites;
         lines.AddChild(MenuStyle.Text(
-            $"Dauer {seconds / 60}:{seconds % 60:00}. "
+            Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
             + $"Du hältst {sites.Count(site => site.Owner == session.Player)} von {sites.Length} Orten, "
             + $"der Gegner {sites.Count(site => site.Owner >= 0 && site.Owner != session.Player)}. "
-            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen.",
+            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen."),
             18, MenuStyle.FaintLight));
 
         var menu = new VBoxContainer { Position = new Vector2(83, 430) };

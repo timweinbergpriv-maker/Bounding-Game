@@ -29,7 +29,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
     public static string? StockOf(AirState air, int squad)
     {
         var team = Array.Find(air.Teams, team => team.SquadId == squad);
-        return team == default ? null : $"Aufklärer {team.Scouts}, Angriff {team.Strikes}";
+        return team == default ? null : Words.Of($"Aufklärer {team.Scouts}, Angriff {team.Strikes}");
     }
 
     public override void _Process(double delta)
@@ -82,7 +82,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         flier.Sign.Visible = !isFalling;
         flier.Sign.Position = place + Vector3.Up * 1.2f;
         flier.Sign.Text = !isOwn ? now.Kind == DroneKind.Strike ? "Angriffsdrohne!" : "Feindliche Drohne"
-            : now.Kind == DroneKind.Strike ? "Angriffsdrohne" : $"Aufklärungsdrohne, Akku {now.Battery * 100:0} %";
+            : now.Kind == DroneKind.Strike ? "Angriffsdrohne" : Words.Of($"Aufklärungsdrohne, Akku {now.Battery * 100:0} %");
         flier.Sign.Modulate = WorldSpace.Bright(isOwn ? MenuStyle.Light : MenuStyle.Alarm);
         if (GetViewport().GetCamera3D() is { } eye)
             flier.Sign.PixelSize = WorldSpace.SignPixel * SignLayer.Share(eye.GlobalPosition.DistanceTo(place));

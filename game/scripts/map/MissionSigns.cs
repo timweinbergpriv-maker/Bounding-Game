@@ -104,6 +104,7 @@ public static class MissionSigns
     /// <summary>Text with its middle at that point.</summary>
     private static void Write(CanvasItem canvas, string text, Vector2 middle, Color color, Color edge)
     {
+        text = Words.Of(text);
         var font = MenuStyle.Bold;
         var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
         var baseline = middle + new Vector2(-size.X / 2, (font.GetAscent(FontSize) - font.GetDescent(FontSize)) / 2);

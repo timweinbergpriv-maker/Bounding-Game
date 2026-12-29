@@ -61,8 +61,8 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
     {
         if (_kind is not { } kind || session.Current.Operation is not { } operation) return;
         var values = Balance.Default.Operation.Structures[kind];
-        var turn = Controls.TurnBuilding.Key == Key.None ? "" : $" {Controls.TurnBuilding.KeyName} dreht es.";
-        _hint.Text = $"{OperationText.NameOf(kind)}: Ein Klick setzt das Gebäude.{turn} Rechtsklick bricht ab.";
+        var turn = Controls.TurnBuilding.Key == Key.None ? "" : Words.Of($" {Controls.TurnBuilding.KeyName} dreht es.");
+        _hint.Text = Words.Of($"{OperationText.NameOf(kind)}: Ein Klick setzt das Gebäude.{turn} Rechtsklick bricht ab.");
         if (views.GroundAt(GetViewport().GetMousePosition()) is not { } ground)
         {
             Sketch = null;
@@ -75,7 +75,7 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
         var isAllowed = problem == BuildProblem.None && operation.Supply >= values.Cost;
         Sketch = new BuildSketch(kind, x, z, width, depth, isAllowed);
         _problem.Text = problem != BuildProblem.None ? OperationText.Explain(problem)
-            : isAllowed ? "" : $"Dafür fehlt Nachschub. Du brauchst {values.Cost:0}.";
+            : isAllowed ? "" : Words.Of($"Dafür fehlt Nachschub. Du brauchst {values.Cost:0}.");
         _ghost.Visible = !views.IsMap;
         _ghost.Show(session.Map, x, z, width, depth, values.Height, isAllowed);
     }
