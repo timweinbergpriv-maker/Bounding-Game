@@ -151,7 +151,7 @@ Funkgeräts. Taste, Rauschen und Schüsse neben dem Funker (`taste`, `ende`, `ra
 
 Ein neuer Satz braucht Aufnahmen aller Sprecher, einen Eintrag in `build_radio.py` und einen in `RadioVoices.cs`. Mit
 `build_radio.py tools/audio/funk <Gruppe>` entstehen nur die neuen Dateien. `VoiceTests` meldet jeden Satz und Zuruf ohne
-Aufnahme. Fehlt die ruhige oder geschriene Fassung, nimmt das Spiel die angespannte. Angaben für die Stimme, jeweils vor
+Aufnahme. Fehlt für ein Stück einer Meldung die ruhige oder geschriene Fassung, spricht das Spiel die ganze Meldung angespannt. Angaben für die Stimme, jeweils vor
 dem Text:
 
 - ruhig: `[calm] [German accent] [matter-of-fact, speaking quietly into a radio]`
