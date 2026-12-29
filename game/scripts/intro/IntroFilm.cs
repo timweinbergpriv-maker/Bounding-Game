@@ -44,7 +44,7 @@ public partial class IntroFilm : Node3D
             // With the riflemen over the field.
             new(OpeningBattle.BoundAt - RunUp + 1.7f, 38, way => (Beside(new Vector3(4.2f - way * 1.4f, 1.15f, 5.4f)), Beside(new Vector3(-1.5f, 1.1f, -3)))),
             // Over their shoulders, as the shells come down on the village.
-            new(OpeningBattle.ShellAt - RunUp - 1, 44, way => (Beside(new Vector3(-4 + way * 0.8f, 1.4f, 5 - way * 0.8f)), On(105, 68, 3))),
+            new(OpeningBattle.ShellAt - RunUp - 1, 25, way => (Beside(new Vector3(-7 + way * 0.8f, 1.35f, 9 - way * 0.8f)), On(105.5f, 68, 3.4f))),
         ];
     }
 

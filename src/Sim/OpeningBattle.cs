@@ -46,7 +46,7 @@ public sealed class OpeningBattle : IBot
     public static Vector2 ShelledHouse { get; } = new(111, 66);
 
     /// <summary>Between the house and the camera. Its earth ends the film.</summary>
-    private static Vector2 LastShell { get; } = new(97, 80);
+    private static Vector2 LastShell { get; } = new(97, 83);
 
     int IBot.Player => 0;
 

@@ -108,6 +108,8 @@ public partial class IntroScreen : Node
         _sinceCut += seconds;
         _cover.Color = Dark;
         _hint.Hide();
+        // Only its sounds are still wanted.
+        _film!.Hide();
         if (_title is null)
         {
             if (_sinceCut < Silence) return;
