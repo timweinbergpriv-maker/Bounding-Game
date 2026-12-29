@@ -186,13 +186,15 @@
     "mineCareSpeed": 0.25, "mineFoundByEngineers": 8, "mineFoundAfterBlast": 8, "powerThatBlowsMines": 4, "clearRadius": 6, "powerThatBreaksRoofs": 9,
     "nestReach": 2.5, "nestStopsBullet": 0.5, "nestStopsSplinter": 0.75, "nestSteadiness": 0.7,
     "netRadius": 4, "netHeight": 3.2, "netCatches": 0.8, "netTears": 0.5, "netView": 0.5,
+    "powerThatBreaksDugouts": 12, "dugoutReach": 6, "shelterRange": 30, "shelterSeconds": 20, "shelterAlarmRange": 40, "shelterEnemyRange": 60,
     "engineering": {
       "Wire": { "line": 14, "spacing": 1, "seconds": 16, "clearSeconds": 12, "cost": 1 },
       "TankTrap": { "line": 14, "spacing": 2, "seconds": 40, "clearSeconds": 40, "cost": 4 },
       "Mine": { "line": 14, "spacing": 2, "seconds": 24, "clearSeconds": 20, "cost": 2 },
       "TankMine": { "line": 14, "spacing": 2.5, "seconds": 30, "clearSeconds": 20, "cost": 5 },
       "GunNest": { "line": 2, "spacing": 1, "seconds": 90, "clearSeconds": 30, "cost": 10 },
-      "DroneNet": { "line": 10, "spacing": 5, "seconds": 45, "clearSeconds": 15, "cost": 6 }
+      "DroneNet": { "line": 10, "spacing": 5, "seconds": 45, "clearSeconds": 15, "cost": 6 },
+      "Dugout": { "line": 7, "spacing": 1, "seconds": 75, "clearSeconds": 30, "cost": 6 }
     }
   },
   "destruction": {
