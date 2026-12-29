@@ -20,9 +20,12 @@ public class RetreatTests
     }
 
     /// <summary>How far west of where he lost his nerve each man is 20 s later, for all men who can still walk.</summary>
-    private static List<float> WaysBack(int squadX, int wallX, float settleSeconds)
+    private static List<float> WaysBack(int squadX, int wallX, float settleSeconds) => [.. Ends(squadX, wallX, settleSeconds).Select(end => end.Way)];
+
+    /// <summary>The same, with where each man is in the end.</summary>
+    private static List<(float Way, float X)> Ends(int squadX, int wallX, float settleSeconds)
     {
-        var ways = new List<float>();
+        var ways = new List<(float Way, float X)>();
         Parallel.For(1, Runs + 1, seed =>
         {
             var (simulation, squad) = BrokenSquad(seed, squadX, wallX);
@@ -36,7 +39,7 @@ public class RetreatTests
             }
             lock (ways)
                 ways.AddRange(squad.Members.Where(m => m.Condition is { IsConscious: true, Wound: < Wound.Severe })
-                    .Select(m => start[m.Id] - m.Position.X));
+                    .Select(m => (start[m.Id] - m.Position.X, m.Position.X)));
         });
         return ways;
     }
@@ -53,10 +56,11 @@ public class RetreatTests
     [Fact]
     public void A_broken_man_in_the_open_runs_no_further_than_the_next_cover()
     {
-        // The wall stands twelve metres behind them.
-        var ways = WaysBack(squadX: 52, wallX: 40, settleSeconds: 3);
-        var behindTheWall = ways.Count(way => way is > 8 and < 20);
-        var ranOn = ways.Count(way => way >= 20);
+        // The wall stands twelve metres behind them. Some set out for it before they lose their nerve,
+        // so where they end up counts, not how far they still had to go.
+        var ways = Ends(squadX: 52, wallX: 40, settleSeconds: 3);
+        var behindTheWall = ways.Count(end => end.X is > 32 and < 40);
+        var ranOn = ways.Count(end => end.X <= 32);
         Assert.True(behindTheWall > 0.5 * ways.Count, $"{behindTheWall} of {ways.Count} men stopped behind the wall. ");
         Assert.True(ranOn < 0.15 * ways.Count, $"{ranOn} of {ways.Count} men ran on past the wall.");
     }

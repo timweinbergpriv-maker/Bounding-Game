@@ -260,6 +260,9 @@ public sealed class Soldier
     /// <summary>Makes him decide anew at once instead of at his next regular turn.</summary>
     internal void Reconsider() => _mind.IsUrgent = true;
 
+    /// <summary>True for a house he will not go into or stay in, because a tank has it under its gun.</summary>
+    internal bool Shuns(Building house) => _mind.IsDeathTrap(house);
+
     /// <summary>The reflex to the first near shot.</summary>
     internal void Startle()
     {
@@ -726,6 +729,8 @@ public sealed class Squad
     {
         const float PostReach = 0.6f;
         if (!HasDestination || _world.Map.HouseAt(OrderCentre) is not { } house) return;
+        // Nobody is sent to a window a tank has under its gun.
+        if (_world.Destruction.IsShelled(house, 30)) return;
         var posts = HousePosts(house, OrderCentre, OrderFacing);
         var men = Fit.Where(man => man != _leader && man.Condition.Pressure < Pressure.Paralysed).ToList();
         for (var i = 0; i < posts.Count && posts[i].IsFront; i++)

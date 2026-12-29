@@ -12,10 +12,10 @@ public class SandboxTests
     private static SandboxPlan Platoons(SandboxStance own, SandboxStance enemy) =>
         (SandboxPlan.Empty with { Own = own, Enemy = enemy }).AddPlatoon(Map, 0).AddPlatoon(Map, 1);
 
-    private static (Simulation Match, LocalSession Session) Begin(SandboxPlan plan, GameMap? map = null)
+    private static (Simulation Match, LocalSession Session) Begin(SandboxPlan plan, GameMap? map = null, uint seed = 3)
     {
         map ??= MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Seed = 1 });
-        var match = new Simulation(map, seed: 3);
+        var match = new Simulation(map, seed: seed);
         match.BeginSandbox(plan);
         return (match, new LocalSession(match, 0, SandboxBot.For(map, plan)));
     }
@@ -111,14 +111,21 @@ public class SandboxTests
     [Fact]
     public void Attackers_go_for_the_enemy_and_the_others_wait()
     {
-        var plan = Platoons(SandboxStance.Attack, SandboxStance.Hold);
-        var (match, session) = Begin(plan);
-        var starts = match.Squads.ToDictionary(squad => squad.Id, squad => squad.Centre);
-        Run(session, 40);
+        // How far a squad gets in forty seconds depends on who is shot at first, so several fights count.
+        const int fights = 8;
+        var ways = new (float Attackers, float Holders)[fights];
+        Parallel.For(0, fights, i =>
+        {
+            var plan = Platoons(SandboxStance.Attack, SandboxStance.Hold);
+            var (match, session) = Begin(plan, seed: (uint)(3 + i));
+            var starts = match.Squads.ToDictionary(squad => squad.Id, squad => squad.Centre);
+            Run(session, 40);
+            float Way(int player) => match.Squads.Where(squad => squad.Player == player && squad.Type == SquadType.Rifle).Average(squad => Vector2.Distance(squad.Centre, starts[squad.Id]));
+            ways[i] = (Way(0), Way(1));
+        });
         // Under fire those who hold may still fall back a little.
-        float Way(int player) => match.Squads.Where(squad => squad.Player == player && squad.Type == SquadType.Rifle).Average(squad => Vector2.Distance(squad.Centre, starts[squad.Id]));
-        Assert.True(Way(0) > 15, $"{Way(0)}");
-        Assert.True(Way(1) < 8, $"{Way(1)}");
+        Assert.True(ways.Average(way => way.Attackers) > 15, $"{ways.Average(way => way.Attackers)}");
+        Assert.True(ways.Average(way => way.Holders) < 8, $"{ways.Average(way => way.Holders)}");
     }
 
     [Fact]
