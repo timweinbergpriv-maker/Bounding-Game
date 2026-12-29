@@ -55,6 +55,9 @@ public static class Controls
         "Öffnet die Befehlskarte für die ausgewählten Trupps, ohne dass du ein Ziel brauchst. Was du dort einstellst, behalten sie für alle weiteren Befehle.", Key.Tab);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
+    public static readonly Shortcut ShowReach = new("show_reach", "Schussfeld zeigen",
+        "Zeigt, solange du drückst, wie weit die ausgewählten Trupps schießen können und was sie von dort aus treffen. Mit Umschalt siehst du dasselbe für die Stelle unter der Maus.", Key.J);
+
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
     public static readonly Shortcut MissionLine = new("mission_line", "Auftrag: Linie halten",
@@ -115,7 +118,7 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ToggleMap]),
+        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding, CallWave]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),

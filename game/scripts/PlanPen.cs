@@ -36,12 +36,14 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
     private readonly List<Rect2> _taken = [];
 
     /// <summary>Notes keep clear of the places that are taken already, such as those of the signs.</summary>
-    public void Draw(IReadOnlyCollection<PlanSketch> plans, IEnumerable<Rect2> taken)
+    public void Draw(IReadOnlyCollection<PlanSketch> plans, IEnumerable<Rect2> taken, IReadOnlyCollection<ReachSketch> reaches)
     {
         // The selection comes last and so lies on top, but its notes get the best places.
+        foreach (var reach in reaches) DrawReach(reach);
         foreach (var plan in plans.OrderBy(plan => plan.IsSelected)) DrawPlan(plan);
         _taken.Clear();
         _taken.AddRange(taken);
+        foreach (var note in reaches.SelectMany(reach => reach.Notes)) DrawNote(note, true);
         foreach (var plan in plans.OrderByDescending(plan => plan.IsSelected))
             foreach (var note in plan.Notes.Where(note => !look.IsMap || !note.IsBesideSquad)) DrawNote(note, plan.IsSelected);
     }
@@ -81,6 +83,43 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
             canvas.DrawCircle(place, 3.6f, new Color(look.Edge, look.EdgeStrength), true, -1, true);
             canvas.DrawCircle(place, 2.4f, white, true, -1, true);
         }
+    }
+
+    /// <summary>
+    /// Thin lines only, so that the land stays in view: dashed where the range of a weapon ends,
+    /// solid around what lies open to the squad, and the line from it to the mouse.
+    /// </summary>
+    private void DrawReach(ReachSketch reach)
+    {
+        const int pieces = 144;
+        foreach (var range in reach.Ranges)
+        {
+            var strokes = new List<Vector2>();
+            for (var i = 0; i < pieces; i += 2)
+            {
+                var (from, to) = (OnRing(i), OnRing(i + 1));
+                if (map.Contains((int)from.X, (int)from.Y) && Project(from) is { } a && Project(to) is { } b) strokes.AddRange([a, b]);
+
+                SimVector OnRing(int piece) => reach.Eye + Formations.Direction(piece * Mathf.Tau / pieces) * range;
+            }
+            Stroke(strokes, 1.8f, new Color(look.Attack, 0.9f));
+        }
+
+        var open = new List<Vector2>();
+        for (var i = 0; i < reach.Field.Length; i++)
+            if (Project(reach.Field[i]) is { } a && Project(reach.Field[(i + 1) % reach.Field.Length]) is { } b) open.AddRange([a, b]);
+        Stroke(open, 1.6f, new Color(look.Line, 0.75f));
+
+        if (reach.Aim is not { } aim) return;
+        var color = reach.Line == FireLine.Free ? look.Line : look.Attack;
+        DrawDashes([reach.Eye, aim], 0, reach.Line == FireLine.Free ? 1 : 0.3f, reach.Line == FireLine.Free ? 0 : 0.7f, 2.2f, color);
+    }
+
+    private void Stroke(List<Vector2> strokes, float width, Color color)
+    {
+        if (strokes.Count == 0) return;
+        canvas.DrawMultiline([.. strokes], new Color(look.Edge, look.EdgeStrength * color.A * 0.7f), width + Edge, true);
+        canvas.DrawMultiline([.. strokes], color, width, true);
     }
 
     /// <summary>

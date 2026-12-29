@@ -76,7 +76,8 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     public override void _Process(double delta)
     {
         Welcome();
-        Hint.Target = Announced();
+        // What is said about the field of fire stands in the same place.
+        Hint.Target = hud.ShowsReach ? null : Announced();
         Hint.Help = Hint.Target is { Kind: TargetKind.Wounded } wounded ? _picker.HelpAt(wounded.Place) : Help.None;
         _target.Visible = hud.OrderCard.HasTarget;
         views.Marks.Target = _target.Visible ? _target.Position.ToSim() : null;

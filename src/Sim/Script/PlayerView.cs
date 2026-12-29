@@ -31,6 +31,10 @@ public sealed record PlayerView
 
     public bool ShowsPlans { get; init; }
 
+    /// <summary>He looks at how far a squad can fire and what it has in view.</summary>
+    [field: IfMissing(false)]
+    public bool ShowsReach { get; init; }
+
     /// <summary>True while the match is held for planning.</summary>
     public bool IsHeld { get; init; }
 

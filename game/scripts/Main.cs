@@ -163,12 +163,17 @@ public partial class Main : Node3D
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
         _input = new CommandInput(session, views, _army, _hud, _planning);
-        var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans);
+        var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans)
+        {
+            Reach = new ReachPlans(session, _army, views),
+            ShowsReach = () => _hud.ShowsReach,
+        };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
         _input.IsClickTaken = () => missions.IsBusy;
         _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
+        views.Marks.Reach = () => plans.CurrentReach;
         views.Marks.Taken = plans.Taken = () => missions.Labels;
         // Pictures and measurements are taken of the single player match. There the pause menu
         // would stop the match as soon as the window is in the background.
