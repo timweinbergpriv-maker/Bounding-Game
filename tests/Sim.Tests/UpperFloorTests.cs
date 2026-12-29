@@ -152,6 +152,50 @@ public class UpperFloorTests
         Assert.True(Trace.Visibility(map, new(window.X + 0.5f, house.Floor + 4.5f, window.Z + 0.5f), target) > 0.9f);
     }
 
+    /// <summary>However slowly a man walks, he gets off the stairs at their end and does not stand there for good.</summary>
+    [Fact]
+    public void Nobody_stays_on_the_stairs()
+    {
+        for (var seed = 1u; seed <= 12; seed++)
+        {
+            var (simulation, squad, house) = Occupied(seed, seconds: 0);
+            var since = new Dictionary<int, int>();
+            var longest = 0;
+            for (var i = 0; i < 6; i++)
+            {
+                simulation.Submit(0, i % 2 == 0
+                    ? new MoveCommand([squad.Id], new Order(new(house.X + 4.5f, house.Z + 4), i, Formation.Line, i % 4 == 0 ? Approach.Stealthy : Approach.Careful))
+                    : new StopCommand([squad.Id]));
+                Run(simulation, i % 2 == 0 ? 25 + seed * 1.3f : 25, () =>
+                {
+                    foreach (var man in squad.Members)
+                    {
+                        since[man.Id] = man.Climbed is null ? 0 : since.GetValueOrDefault(man.Id) + 1;
+                        longest = Math.Max(longest, since[man.Id]);
+                    }
+                });
+            }
+            Assert.True(longest < 20 * Simulation.TicksPerSecond, $"With seed {seed} a man was on the stairs for {longest} steps.");
+        }
+    }
+
+    [Fact]
+    public void Who_is_badly_hurt_on_the_stairs_is_reached_by_the_others()
+    {
+        var reached = 0;
+        for (var seed = 1u; seed <= 10; seed++)
+        {
+            var (simulation, squad, _) = Occupied(seed, seconds: 0);
+            for (var i = 0; i < 2000 && !squad.Members.Any(man => man != squad.Leader && man.Climbed is > 1 and < 3); i++) simulation.Step();
+            var victim = squad.Members.First(man => man != squad.Leader && man.Climbed is > 1 and < 3);
+            victim.World.Combat.Strike(victim, Wound.Severe);
+            Run(simulation, 60);
+            Assert.True(victim.Climbed is null, $"With seed {seed} he still lies on the stairs.");
+            if (victim.Condition.IsTended || !victim.Condition.IsBleeding) reached++;
+        }
+        Assert.InRange(reached, 9, 10);
+    }
+
     [Fact]
     public void A_match_saved_while_men_are_on_the_stairs_goes_on_the_same()
     {
