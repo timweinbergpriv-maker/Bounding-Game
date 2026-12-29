@@ -314,7 +314,7 @@ public partial class Main : Node3D
             // Nobody can be led yet, and nothing goes on that could be held.
             foreach (var part in new Node[] { _input, _planning, missions }) part.ProcessMode = ProcessModeEnum.Disabled;
             views.RoomForText = 400;
-            if (own.Count == 0) _camera.Looks = new CameraPlace(middle.X, middle.Y, WorldSpace.ToYaw(0), session.Map.Width * 0.45f);
+            _camera.Looks = new CameraPlace(middle.X, middle.Y, WorldSpace.ToYaw(0), session.Map.Width * 0.45f);
         }
 
         bool KeepSetup()
