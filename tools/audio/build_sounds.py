@@ -395,6 +395,12 @@ def collapse(speed, order, number):
     return drive(high(mix(length, *layers), 32), 6)
 
 
+def build_incoming():
+    """A heavy shell rushing down. The deep rumble of the recordings would be lost under everything else."""
+    takes = [high(mono(cut(f"freesound/{name}.ogg", start, 1.5, search=0)), 110) for name, start in ((241838, 0.35), (241839, 0.1))]
+    save("incoming", [fade(pitch(take, speed), 0.35, 0.3) for speed in (1.0, 0.92) for take in takes], -12, 0.1)
+
+
 def build_houses():
     save("collapse", [collapse(s, i % 2, i) for i, s in enumerate([1.0, 0.92, 1.06])], -6, 3)
 
@@ -601,6 +607,7 @@ GROUPS = {
     "handling": build_handling,
     "bullets": build_bullets,
     "blasts": build_blasts,
+    "incoming": build_incoming,
     "houses": build_houses,
     "smoke": build_smoke,
     "men": build_men,

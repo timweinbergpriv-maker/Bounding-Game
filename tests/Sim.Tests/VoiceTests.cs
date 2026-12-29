@@ -18,6 +18,7 @@ public partial class VoiceTests
         "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
         "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
         "Vorposten steht.", "Vorposten ist repariert.",
+        "Einschlag gesehen.", "Wir korrigieren.", "Einschlag liegt gut.", "Wirkungsfeuer.", "Artillerie!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
