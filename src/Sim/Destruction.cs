@@ -162,14 +162,15 @@ internal sealed class Destruction(World world)
         foreach (var wreck in _houses.Values.Concat(_cells.Values)) wreck.KnownTo[player] = wreck.Damage;
     }
 
-    public WreckState[] KnownTo(int player)
+    /// <param name="all">Everything as it is now, whoever has seen it.</param>
+    public WreckState[] KnownTo(int player, bool all = false)
     {
         var known = new List<WreckState>();
         foreach (var (number, wreck) in _houses)
-            if (wreck.KnownTo.TryGetValue(player, out var damage))
+            if ((all ? wreck.Damage : wreck.KnownTo.GetValueOrDefault(player, -1)) is var damage and >= 0)
                 known.Add(new WreckState(world.Map.Buildings[number].X, world.Map.Buildings[number].Z, WreckKind.House, damage));
         foreach (var (cell, wreck) in _cells)
-            if (wreck.KnownTo.ContainsKey(player)) known.Add(new WreckState(cell % world.Map.Width, cell / world.Map.Width, WreckKind.Cell, 1));
+            if (all || wreck.KnownTo.ContainsKey(player)) known.Add(new WreckState(cell % world.Map.Width, cell / world.Map.Width, WreckKind.Cell, 1));
         return [.. known];
     }
 

@@ -11,6 +11,7 @@ public partial class TitleScreen : Control
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
     private MenuEntry _operation = null!;
     private MenuEntry _defence = null!;
+    private MenuEntry _practice = null!;
     private MenuEntry _multiplayer = null!;
     private MenuEntry _tutorial = null!;
     private MenuEntry _campaign = null!;
@@ -38,6 +39,7 @@ public partial class TitleScreen : Control
         _front.AddChild(menu);
         _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und zwei Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", () => OpenMatch(GameMode.Operation, _operation));
         _defence = Entry("Verteidigung", "Halte eine Stellung gegen den Computer. Er greift in Wellen an, jede stärker als die vorige. Dazwischen hast du Zeit, dich einzugraben und Verstärkung zu holen.", () => OpenMatch(GameMode.Defence, _defence));
+        _practice = Entry("Übungsplatz", "Stelle beide Seiten selbst auf, so groß und gemischt, wie du willst, und sieh zu, wie das Gefecht ausgeht. Du kannst jederzeit eingreifen.", () => OpenMatch(GameMode.Sandbox, _practice));
         _multiplayer = Entry("Mehrspieler", "Spiele zu zweit gegeneinander, über das Internet oder im selben Netzwerk.", OpenMultiplayer);
         _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
         _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
@@ -45,6 +47,7 @@ public partial class TitleScreen : Control
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.Add(_operation);
         menu.Add(_defence);
+        menu.Add(_practice);
         menu.Add(_multiplayer);
         menu.Add(_tutorial);
         menu.Add(_campaign);
