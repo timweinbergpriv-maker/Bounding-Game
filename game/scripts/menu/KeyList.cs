@@ -70,7 +70,7 @@ public partial class KeyList(Action<string> say) : VBoxContainer
         _waiting = null;
         say("");
         if (key != Key.Escape && Controls.Assign(shortcut, key) is { } loser)
-            say($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ hat jetzt keine Taste mehr.");
+            say(Words.Of($"{shortcut.KeyName} war mit „{loser.Label}“ belegt. „{loser.Label}“ hat jetzt keine Taste mehr."));
         GameSettings.KeysChanged();
         ShowKeys();
     }
@@ -89,7 +89,7 @@ public partial class KeyList(Action<string> say) : VBoxContainer
     {
         _waiting = shortcut;
         ShowKeys();
-        say($"Neue Taste für „{shortcut.Label}“ drücken, oder Esc zum Abbrechen.");
+        say(Words.Of($"Neue Taste für „{shortcut.Label}“ drücken, oder Esc zum Abbrechen."));
     }
 
     private void AddGroup(string name)

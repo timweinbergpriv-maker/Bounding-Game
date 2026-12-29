@@ -76,7 +76,7 @@ public partial class DashRow : Control
             var thickness = isOn ? pointedAt ? _widestStep * 0.27f + 1 : _widestStep * 0.2f + 1 : 1.5f;
             DrawRect(new Rect2(Left + i * Step, middle - thickness / 2, Step * 0.87f, thickness), isOn ? _color : _faint);
         }
-        var text = _setting.Choice == 0 ? _nothing : _setting.Options[_setting.Choice];
+        var text = Words.Of(_setting.Choice == 0 ? _nothing : _setting.Options[_setting.Choice]);
         DrawString(MenuStyle.Regular, new Vector2(_width, middle + _textSize / 3f), text, HorizontalAlignment.Right,
             NumberWidth, _textSize, pointedAt ? _color : _faint);
     }

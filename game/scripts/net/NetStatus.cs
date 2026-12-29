@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using Bounding.Net;
 using Godot;
@@ -65,7 +66,7 @@ public partial class NetStatus : CanvasLayer
     }
 
     public void Report(string role, int roundTripMs, Traffic received, Traffic sent) => _line.Text =
-        $"{role}   {(roundTripMs < 0 ? "–" : roundTripMs)} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s";
+        Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s");
 
     public static string Explain(ClientProblem problem) => problem switch
     {
@@ -78,8 +79,8 @@ public partial class NetStatus : CanvasLayer
     /// <summary>What the player can do about a problem.</summary>
     public static string Advise(ClientProblem problem) => problem switch
     {
-        ClientProblem.Unreachable => "Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? "
-            + $"Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort}).",
+        ClientProblem.Unreachable => Words.Of(
+            $"Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort})."),
         ClientProblem.OtherVersion => "Ihr braucht beide dieselbe Fassung. Holt euch beide die neueste.",
         ClientProblem.Full => "Dort spielen schon zwei.",
         _ => "Dein Mitspieler hat das Spiel beendet, oder die Leitung ist weg.",
@@ -89,29 +90,31 @@ public partial class NetStatus : CanvasLayer
     public static (string Details, string? ToCopy) ExplainHost(RouterPort? router, int port)
     {
         var home = Addresses.InHomeNetwork();
-        var here = home is null ? "diesen Rechner" : $"diesen Rechner ({home})";
-        var nearby = home is null ? "" : $"\nIm selben Netzwerk: {Addresses.ToShare(home, port)}";
-        var byHand = $"Richte im Router eine Portfreigabe ein: UDP-Port {port} an {here}.";
+        var here = home is null ? "diesen Rechner" : Words.Of($"diesen Rechner ({home})");
+        var nearby = home is null ? "" : Words.Of($"Im selben Netzwerk: {Addresses.ToShare(home, port)}");
+        var byHand = Words.Of($"Richte im Router eine Portfreigabe ein: UDP-Port {port} an {here}.");
         var state = router?.State ?? RouterState.NotFound;
         var address = router?.Address;
         var isShared = state == RouterState.SharedAddress || (address is not null && Addresses.ReachOf(address) != Reach.Internet);
         if (isShared)
         {
             var other = Addresses.OnInternetV6();
-            return ("Dein Anschluss hat keine eigene Adresse im Internet. Von außen kommt hier niemand an. Lass deinen Mitspieler das Spiel eröffnen."
-                + (other is null ? "" : $"\nOder versucht es über IPv6, wenn dein Router {here} dafür freigibt: {Addresses.ToShare(other, port)}")
-                + nearby, other is null ? null : Addresses.ToShare(other, port));
+            return (Lines("Dein Anschluss hat keine eigene Adresse im Internet. Von außen kommt hier niemand an. Lass deinen Mitspieler das Spiel eröffnen.",
+                other is null ? "" : Words.Of($"Oder versucht es über IPv6, wenn dein Router {here} dafür freigibt: {Addresses.ToShare(other, port)}"),
+                nearby), other is null ? null : Addresses.ToShare(other, port));
         }
         var shared = address is null ? null : Addresses.ToShare(address, state == RouterState.Open ? router!.PublicPort : port);
-        var forPlayer = shared is null ? "Deine Adresse im Internet steht in der Übersicht deines Routers." : $"Adresse für deinen Mitspieler: {shared}";
+        var forPlayer = shared is null ? "Deine Adresse im Internet steht in der Übersicht deines Routers." : Words.Of($"Adresse für deinen Mitspieler: {shared}");
         return state switch
         {
-            RouterState.Searching => ("Frage den Router, ob er deinen Mitspieler durchlässt …" + nearby, null),
-            RouterState.Open => ($"{forPlayer}\nDein Router lässt ihn durch." + nearby, shared),
-            RouterState.Refused => ($"{forPlayer}\nDein Router lässt ihn noch nicht durch. {byHand}" + nearby, shared),
-            _ => ($"Kein Router hat geantwortet. Über das Internet braucht dein Mitspieler eine Portfreigabe bei dir. {byHand}\n{forPlayer}" + nearby, shared),
+            RouterState.Searching => (Lines("Frage den Router, ob er deinen Mitspieler durchlässt …", nearby), null),
+            RouterState.Open => (Lines(forPlayer, "Dein Router lässt ihn durch.", nearby), shared),
+            RouterState.Refused => (Lines(forPlayer, Words.Of($"Dein Router lässt ihn noch nicht durch. {byHand}"), nearby), shared),
+            _ => (Lines(Words.Of($"Kein Router hat geantwortet. Über das Internet braucht dein Mitspieler eine Portfreigabe bei dir. {byHand}"), forPlayer, nearby), shared),
         };
     }
+
+    private static string Lines(params string[] lines) => string.Join('\n', lines.Where(line => line.Length > 0).Select(Words.Of));
 
     private void Copy()
     {
