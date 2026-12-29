@@ -93,7 +93,7 @@ internal sealed class Settlements(Draft draft)
             }
             foreach (var building in draft.Buildings[first..]) Enclose(building, site);
         }
-        LevelBuildings();
+        draft.LevelBuildings();
 
         (int, int, float, int) TownHouse(float outwards) =>
             (_dice.Whole(9, 15), _dice.Whole(8, 11), outwards < 0.7f || _dice.Chance(0.5f) ? 2 * StoreyHeight : 4.5f, _dice.Whole(1, 2));
@@ -259,7 +259,7 @@ internal sealed class Settlements(Draft draft)
             if (!draft.IsFree(left - Gap, top - Gap, width + 2 * Gap, across + 2 * Gap) && !(setback < Gap && FitsAtStreet(left, top, width, across))) continue;
             if (draft.WaterDistanceAt(new Vector2(left + width / 2f, top + across / 2f)) < 10 + MathF.Max(width, across) / 2f) continue;
             // The front door looks at the street.
-            Put(Houses.Plan(left, top, width, across, height, -stepX, -stepZ));
+            draft.Put(Houses.Plan(left, top, width, across, height, -stepX, -stepZ));
             count--;
         }
     }
@@ -272,15 +272,6 @@ internal sealed class Settlements(Draft draft)
             for (var cx = x - Gap; cx < x + width + Gap; cx++)
                 if (draft[cx, cz] is not (Terrain.Grass or Terrain.Road)) return false;
         return true;
-    }
-
-    /// <summary>In the draft the whole house counts as built up; its rooms are laid out with the finished map.</summary>
-    private void Put(Building building)
-    {
-        draft.Buildings.Add(building);
-        for (var z = building.Z; z < building.Z + building.Depth; z++)
-            for (var x = building.X; x < building.X + building.Width; x++)
-                draft[x, z] = Terrain.Building;
     }
 
     /// <summary>Gives many houses a yard or garden with a wall or a hedge around it.</summary>
@@ -313,49 +304,6 @@ internal sealed class Settlements(Draft draft)
             if (along % 13 == gate || along % 13 == gate + 1) return;
             if (!draft.Contains(x, z) || draft[x, z] != Terrain.Grass || draft.WaterDistanceAt(new Vector2(x, z)) < 10) return;
             if (!draft.IsNear(x, z, 1, Terrain.Building) && !draft.IsNear(x, z, 1, Terrain.Road)) draft[x, z] = border;
-        }
-    }
-
-    /// <summary>Every house stands on level ground that runs out into the slope around it.</summary>
-    private void LevelBuildings()
-    {
-        const int fringe = 5;
-        var levels = new List<float>();
-        var isLevel = new bool[draft.Heights.Length];
-        foreach (var house in draft.Buildings)
-        {
-            var sum = 0f;
-            for (var z = house.Z; z <= house.Z + house.Depth; z++)
-                for (var x = house.X; x <= house.X + house.Width; x++)
-                    sum += draft.Height(x, z);
-            levels.Add(sum / ((house.Width + 1) * (house.Depth + 1)));
-        }
-        for (var i = 0; i < levels.Count; i++)
-        {
-            var house = draft.Buildings[i];
-            for (var z = house.Z; z <= house.Z + house.Depth; z++)
-            {
-                for (var x = house.X; x <= house.X + house.Width; x++)
-                {
-                    draft.Height(x, z) = levels[i];
-                    isLevel[z * (draft.Size + 1) + x] = true;
-                }
-            }
-        }
-        for (var i = 0; i < levels.Count; i++)
-        {
-            var house = draft.Buildings[i];
-            for (var z = Math.Max(0, house.Z - fringe); z <= Math.Min(draft.Size, house.Z + house.Depth + fringe); z++)
-            {
-                for (var x = Math.Max(0, house.X - fringe); x <= Math.Min(draft.Size, house.X + house.Width + fringe); x++)
-                {
-                    if (isLevel[z * (draft.Size + 1) + x]) continue;
-                    var dx = Math.Max(Math.Max(house.X - x, x - house.X - house.Width), 0);
-                    var dz = Math.Max(Math.Max(house.Z - z, z - house.Z - house.Depth), 0);
-                    var share = MathF.Max(0, 1 - (Math.Max(dx, dz) - 1) / (float)fringe);
-                    draft.Height(x, z) += (levels[i] - draft.Height(x, z)) * share;
-                }
-            }
         }
     }
 }

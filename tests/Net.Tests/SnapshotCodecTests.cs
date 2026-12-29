@@ -13,7 +13,7 @@ public class SnapshotCodecTests
         [
             new SoldierState(3, 1, 1, WeaponType.MachineGun, new Vector2(120.5f, 33.25f), -2.5f, Stance.Kneeling, 1.25f,
                 Activity.Running, Wound.Light,
-                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true, GoesUpstairs: true), Gear: GearType.Launcher),
+                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true, GoesUpstairs: true, Experience: Experience.Veteran), Gear: GearType.Launcher),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
                 Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher, IsAboard: true),
         ],
@@ -75,7 +75,7 @@ public class SnapshotCodecTests
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
             Artillery = new ArtilleryState(120, new FireMissionState(FireKind.Smoke, new Vector2(88.5f, 71.25f), FirePhase.Ranging, 6.5f, 6, true, true)),
-            Result = new OperationResult(24_600, [new SideResult(6, 41, 12, 5, 1, 2, 3), new SideResult(7, 44, 30, 21, 0, 4, 1)]),
+            Result = new OperationResult(24_600, [new SideResult(6, 41, 12, 5, 1, 2, 3, 2), new SideResult(7, 44, 30, 21, 0, 4, 1, 6)]),
             Defence = new DefenceState(4, 8, WavePhase.Assault, 45, [new Vector2(6, 120.25f), new Vector2(140, 193.5f)], 61),
         },
         Air = new AirState(
@@ -423,14 +423,16 @@ public class SnapshotCodecTests
         AssertFields<FireMissionState>(hint, "Kind", "Target", "Phase", "Seconds", "Left", "IsWatched", "IsHeld");
         AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");
         AssertFields<OperationResult>(hint, "Tick", "Sides");
-        AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites");
+        AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites", "Captured");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
-        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard");
-        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs");
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard",
+            // Worked out from the wound and the gesture, so there is nothing to send.
+            "IsFit");
+        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs", "Experience");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
         AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");

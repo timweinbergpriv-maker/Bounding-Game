@@ -113,9 +113,8 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         // Against each other there is no computer to set.
         .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts && !IsTogether && !IsPairs ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
         GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind,
+        .. GameSettings.MapKind.Pick(Array.Empty<Setting>(), [GameSettings.MadeMap]),
     ];
-
-    private static string Code => GameSettings.MapKind.Pick(GameSettings.Map.ToCode(), MatchSetup.Village);
 
     private void ShowLandscape()
     {
@@ -207,14 +206,13 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     private void Change(Setting setting, int choice)
     {
         GameSettings.Change(GetWindow(), setting, choice);
-        if (setting == GameSettings.Rival || setting == GameSettings.SharedMode) ShowChoices(after: setting);
-        else if (setting == GameSettings.MapKind) ShowLandscape();
+        if (setting == GameSettings.Rival || setting == GameSettings.SharedMode || setting == GameSettings.MapKind) ShowChoices(after: setting);
         Refresh();
     }
 
     private void Refresh()
     {
-        _sheet.Show(Code, IsDefence, IsTogether || IsPairs);
+        _sheet.Show(GameSettings.MapCode, IsDefence, IsTogether || IsPairs);
     }
 
     private void Start()
@@ -223,7 +221,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, IsPairs = IsPairs, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Map = GameSettings.MapCode, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, IsPairs = IsPairs, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
             Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);

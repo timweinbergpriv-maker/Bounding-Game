@@ -49,6 +49,30 @@ public class PairsTests
         Assert.Equal(ClientProblem.Full, late.Problem);
     }
 
+    [Theory]
+    [InlineData("river-town-1")]
+    [InlineData("ridge-1")]
+    [InlineData("forest-1")]
+    public void Four_people_play_on_a_map_made_by_hand(string map)
+    {
+        using var table = new Table(map: map, mode: GameMode.Operation, pairs: true);
+        for (var i = 0; i < 3; i++)
+        {
+            table.Join();
+            table.Run(0.3);
+        }
+        table.Host.PlaysAlone = true;
+        table.Run(3);
+
+        Assert.True(table.Host.Current.Tick > 40);
+        Assert.All(table.Clients, client =>
+        {
+            Assert.True(client.IsReady, $"{client.State}, {client.Problem}");
+            Assert.True(client.Current.Tick > 20);
+            Assert.Equal(table.Host.Map.Buildings, client.Map.Buildings);
+        });
+    }
+
     [Fact]
     public void The_match_only_begins_when_the_host_says_so()
     {

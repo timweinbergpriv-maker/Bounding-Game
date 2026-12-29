@@ -192,6 +192,7 @@ public sealed class Simulation
         _world.Missions.Update();
         _world.Drones.Update();
         _world.Vehicles.Update();
+        Captives.Update(_world);
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
         // Always in order of their numbers, so that the same match runs the same way again.
@@ -256,15 +257,20 @@ public sealed class Simulation
         void Mix(float value) => hash = (hash ^ BitConverter.SingleToUInt32Bits(value)) * 1099511628211UL;
     }
 
+    /// <summary>So long after the last shot near him, or from his squad, a man still counts as in a fight.</summary>
+    private const float FightSeconds = 10;
+
     private void Live(Soldier soldier)
     {
         if (!soldier.Condition.IsAlive) return;
-        if (soldier.Condition.IsConscious && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
+        if ((soldier.Condition.IsConscious || soldier.Condition is { IsCaptive: true, Wound: < Wound.Critical, IsEvacuated: false }) && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
         var squad = soldier.Squad;
         var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !HasCompany(soldier);
         var hasDied = soldier.Condition.Pass(TickSeconds, soldier.Velocity.Length(),
             soldier.Stance == Stance.Prone, isAlone, squad.HasFired(5));
         if (hasDied) _world.Combat.Shock(soldier);
+        // Under fire, or with his squad firing: that is a fight, and it is what makes a man experienced.
+        if (soldier.Condition.IsConscious && (soldier.Condition.SecondsSinceFire < FightSeconds || squad.HasFired(FightSeconds))) soldier.Fight(TickSeconds);
     }
 
     private static bool HasCompany(Soldier soldier)

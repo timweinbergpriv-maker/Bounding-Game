@@ -15,6 +15,7 @@ public static class ManText
             _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
         if (man.Wound == Wound.Dead) return Words.Of($"{name}. Gefallen.");
+        if (man.Gesture == Gesture.GivenUp) return Words.Of($"{name}. Hat sich ergeben und geht in Gefangenschaft.");
         if (man.Details is not { } details) return man.Wound == Wound.Critical ? Words.Of($"{name}. Bewusstlos.") : Words.Of($"{name}.");
         if (man.Wound == Wound.Critical) return details.IsBleeding ? Words.Of($"{name}. Bewusstlos und blutet.")
             : Words.Of($"{name}. Bewusstlos. Die Blutung ist gestillt, behandeln kann man ihn nur im Sanitätszelt.");
@@ -34,6 +35,13 @@ public static class ManText
             _ => "",
         };
         var doing = details.Doing is null ? "" : Words.Of($"{details.Doing}. ");
+        name = details.Experience switch
+        {
+            Experience.New => Words.Of($"{name}, neu"),
+            Experience.Settled => Words.Of($"{name}, eingelebt"),
+            Experience.Seasoned => Words.Of($"{name}, erfahren"),
+            _ => Words.Of($"{name}, sehr erfahren"),
+        };
         var gear = man.Gear switch
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),

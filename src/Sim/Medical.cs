@@ -90,7 +90,7 @@ internal sealed class Medical(World world, List<Structure> structures)
         return Detour(squad, stretcher, patient) / Balance.Default.Movement.TiredSpeed + way / Rules.StretcherSpeed < way / Rules.HaulSpeed;
     }
 
-    public static bool NeedsCare(Soldier man) => man.Condition is { IsAlive: true, IsEvacuated: false, NeedsCare: true };
+    public static bool NeedsCare(Soldier man) => man.Condition is { IsAlive: true, IsEvacuated: false, IsCaptive: false, NeedsCare: true };
 
     /// <summary>True when a comrade is with him, or has been told to go to him.</summary>
     public static bool IsSeenTo(Soldier man, World world) =>

@@ -35,7 +35,7 @@ public sealed class ReachPlans(IGameSession session, ArmyView army, BattleViews 
             return target is { } free ? [new ReachSketch(free, [], [], null, FireLine.Free, [new PlanNote(free, Words.Of("Wähl zuerst einen Trupp aus"))])] : [];
 
         var isFromMouse = Input.IsKeyPressed(Key.Shift);
-        var men = session.Current.Soldiers.Where(man => army.Selected.Contains(man.SquadId) && man.Wound < Wound.Critical && !army.IsPassenger(man))
+        var men = session.Current.Soldiers.Where(man => army.Selected.Contains(man.SquadId) && man.IsFit && !army.IsPassenger(man))
             .ToLookup(man => man.SquadId);
         var sketches = new List<ReachSketch>();
         foreach (var squad in men.Take(isFromMouse ? 1 : MostSquads))

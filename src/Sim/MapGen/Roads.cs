@@ -150,7 +150,7 @@ internal sealed class Roads
                 _draft.Height(cx, cz) = MathF.Max(_draft.Height(cx, cz), _draft.WaterLevel + Landform.Bank);
     }
 
-    private void Build(Bridge bridge)
+    public void Build(Bridge bridge)
     {
         if (_draft.Bridges.Contains(bridge)) return;
         _draft.Bridges.Add(bridge);

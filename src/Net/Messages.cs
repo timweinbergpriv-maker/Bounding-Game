@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 36;
+    public const int Version = 38;
 
     public const int DefaultPort = 24680;
 }
@@ -26,6 +26,15 @@ internal enum MessageType : byte
 
     /// <summary>Nothing more: this player wants to lead the other side, before the match has begun and while a place is free there.</summary>
     ChangeSide = 6,
+
+    /// <summary>A line of text for the others: one byte that is 1 if everyone may read it and 0 if only the own side, then the text.</summary>
+    Say = 7,
+
+    /// <summary>A place on the map pointed out to the own side: x and y in centimetres.</summary>
+    Point = 8,
+
+    /// <summary>What the player calls himself, sent once he has a place in the match.</summary>
+    Name = 9,
 
     // Host to client
     Welcome = 16,
@@ -52,9 +61,16 @@ internal enum MessageType : byte
 
     /// <summary>
     /// Who is in the match: one byte that is 1 while it runs, then for each of the two sides how many
-    /// people lead it and how many could. Sent whenever that changes.
+    /// people lead it and how many could, then the seat of who is told, then everyone in the match with
+    /// side, seat and name. Sent whenever that changes.
     /// </summary>
     Places = 24,
+
+    /// <summary>A line someone wrote: his side, his seat, his name, one byte that is 1 if everyone may read it, then the text.</summary>
+    Said = 25,
+
+    /// <summary>A place someone of the own side pointed out: his side, his seat, his name, x and y in centimetres.</summary>
+    Pointed = 26,
 }
 
 public enum Refusal : byte
@@ -79,7 +95,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 {
     public const string Village = "village";
 
-    public static bool Knows(string map) => map == Village || MapSettings.FromCode(map) is not null;
+    public static bool Knows(string map) => MapCatalog.Find(map) is not null || MapSettings.FromCode(map) is not null;
 
     /// <summary>The sides of the map, numbered from 0.</summary>
     public int Players => 2;
@@ -104,7 +120,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 
     public static GameMap CreateMap(string map, Conditions conditions = default)
     {
-        var land = map == Village ? VillageMatch.CreateMap()
+        var land = MapCatalog.Find(map) is { } made ? made.Create()
             : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
             : throw new ArgumentException($"Unknown map {map}.");
         land.Conditions = conditions;
@@ -116,8 +132,14 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 /// <param name="IsRunning">False while the host waits: before he has begun the match, or for someone who went missing.</param>
 /// <param name="People">How many people lead each side just now.</param>
 /// <param name="Room">How many people can lead each side.</param>
-public sealed record Places(bool IsRunning, int[] People, int[] Room)
+/// <param name="Members">Everyone in the match, the host first.</param>
+public sealed record Places(bool IsRunning, int[] People, int[] Room, Member[] Members)
 {
+    /// <summary>The seat of the player who is told, on his side.</summary>
+    public int Seat { get; init; }
+
+    private const int MostMembers = 16;
+
     /// <summary>True for a match of more than two people.</summary>
     public bool IsOfMany => Room.Sum() > 2;
 
@@ -133,6 +155,14 @@ public sealed record Places(bool IsRunning, int[] People, int[] Room)
             writer.Byte((byte)People[side]);
             writer.Byte((byte)Room[side]);
         }
+        writer.Byte((byte)Seat);
+        writer.Byte((byte)Members.Length);
+        foreach (var member in Members)
+        {
+            writer.Byte((byte)member.Side);
+            writer.Byte((byte)member.Seat);
+            writer.Text(member.Name);
+        }
     }
 
     internal static Places Read(ref ByteReader reader)
@@ -140,11 +170,16 @@ public sealed record Places(bool IsRunning, int[] People, int[] Room)
         var isRunning = reader.Byte() != 0;
         var (people, room) = (new int[2], new int[2]);
         for (var side = 0; side < 2; side++) (people[side], room[side]) = (reader.Byte(), reader.Byte());
+        var seat = reader.Byte();
+        var members = new Member[reader.UInt(MostMembers)];
+        for (var i = 0; i < members.Length; i++) members[i] = TalkLog.ReadMember(ref reader);
         reader.End();
-        return new Places(isRunning, people, room);
+        return new Places(isRunning, people, room, members) { Seat = seat };
     }
 
-    internal bool Says(Places? other) => other is not null && IsRunning == other.IsRunning && People.SequenceEqual(other.People) && Room.SequenceEqual(other.Room);
+    /// <summary>Whether this says the same as the other about the match, whoever it is told to.</summary>
+    internal bool Says(Places? other) => other is not null && IsRunning == other.IsRunning && People.SequenceEqual(other.People) && Room.SequenceEqual(other.Room)
+        && Members.SequenceEqual(other.Members);
 }
 
 /// <summary>What the host tells a client who may join.</summary>

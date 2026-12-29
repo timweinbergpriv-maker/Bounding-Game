@@ -41,11 +41,12 @@ public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEven
 
 /// <summary>
 /// What the owner knows about one of his men beyond what everyone can see. GearLeft is how often he can still use his gear.
-/// GoesUpstairs is true when his destination is on the upper floor of a house.
+/// GoesUpstairs is true when his destination is on the upper floor of a house. Experience grows with the time he spends in fights.
 /// </summary>
 public sealed record SoldierDetails(
     Vector2 Destination, Pressure Pressure, Spirit Spirit, float Stamina, bool IsBleeding,
-    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action, int GearLeft = 0, bool IsTended = false, bool GoesUpstairs = false);
+    int Rounds, int SpareMagazines, string? Doing, ActionKind? Action, int GearLeft = 0, bool IsTended = false, bool GoesUpstairs = false,
+    Experience Experience = Experience.Settled);
 
 /// <summary>
 /// Height is the visible height of the body in metres. Lift is how far his feet are above the
@@ -55,7 +56,11 @@ public sealed record SoldierDetails(
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
-    GearType Gear = GearType.None, bool IsAboard = false);
+    GearType Gear = GearType.None, bool IsAboard = false)
+{
+    /// <summary>True for a man who takes part in the fight: neither out of action nor a prisoner.</summary>
+    public bool IsFit => Wound < Wound.Critical && Gesture != Gesture.GivenUp;
+}
 
 /// <summary>
 /// What an own squad is about to do. Way holds the corners of the way it is taking, from where it

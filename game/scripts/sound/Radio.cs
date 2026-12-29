@@ -170,7 +170,7 @@ public partial class Radio(IGameSession session) : Node
         if ((_waiting.Find(IsAwaited) ?? _waiting.MaxBy(message => message.Weight)) is not { } next) return;
         _waiting.Remove(next);
         // Whoever went down in the meantime says nothing any more.
-        if (Find(session.Current, next.SoldierId) is not { Wound: < Wound.Critical } sender) return;
+        if (Find(session.Current, next.SoldierId) is not { IsFit: true } sender) return;
 
         var mood = MoodOf(sender);
         var recordings = next.Sentences.Select(sentence => RadioVoices.Of(sentence, sender.Id, mood)).OfType<AudioStream>().ToList();
@@ -210,7 +210,7 @@ public partial class Radio(IGameSession session) : Node
         if (IsWithin(_inFight, sender.SquadId, SecondsInFight)) return Mood.Tense;
         var place = sender.Position;
         var isEnemyClose = session.Current.Soldiers.Any(soldier => soldier.Player != session.Player
-                && soldier.Wound < Wound.Critical && SimVector.Distance(soldier.Position, place) < EnemyClose)
+                && soldier.IsFit && SimVector.Distance(soldier.Position, place) < EnemyClose)
             || session.Current.Suspicions.Any(suspicion => SimVector.Distance(suspicion.Position, place) < EnemyClose);
         return isEnemyClose ? Mood.Tense : Mood.Calm;
     }

@@ -90,7 +90,7 @@ public sealed class EnemyGroups(IGameSession session)
         var armour = snapshot.Vehicles.Where(vehicle => !vehicle.IsWreck).Select(vehicle => vehicle.SquadId).ToHashSet();
         var types = snapshot.Squads.ToDictionary(squad => squad.Id, squad => squad.Type);
         _groups = [];
-        foreach (var men in snapshot.Soldiers.Where(man => man.Player != session.Player && man.Wound < Wound.Critical && (!man.IsAboard || armour.Contains(man.SquadId))).GroupBy(man => man.SquadId))
+        foreach (var men in snapshot.Soldiers.Where(man => man.Player != session.Player && man.IsFit && (!man.IsAboard || armour.Contains(man.SquadId))).GroupBy(man => man.SquadId))
         {
             if (!_squads.TryGetValue(men.Key, out var group)) _squads[men.Key] = group = new EnemyGroup { IsTypeKnown = true, IsSeen = true };
             group.Type = types[men.Key];
@@ -106,7 +106,7 @@ public sealed class EnemyGroups(IGameSession session)
         var armour = snapshot.Vehicles.Where(vehicle => !vehicle.IsWreck).Select(vehicle => vehicle.SquadId).ToHashSet();
         // Of seen enemies only what can be seen of them: their weapons, a launcher and the bag of a medic.
         foreach (var man in snapshot.Soldiers)
-            if (man.Player != session.Player && man.Wound < Wound.Critical)
+            if (man.Player != session.Player && man.IsFit)
                 yield return new Known(man.Position, man.IsAboard && armour.Contains(man.SquadId) ? ContactKind.Vehicle : man.Weapon == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry, medics.Contains(man.SquadId), true, 0, man.Gear);
         foreach (var suspicion in snapshot.Suspicions)
             yield return new Known(suspicion.Position, suspicion.Kind, false, false, suspicion.Uncertainty, GearType.None);
