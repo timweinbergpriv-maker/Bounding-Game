@@ -130,6 +130,23 @@ public readonly record struct TruckState(int Id, int Player, Vector2 Position, f
 /// </summary>
 public readonly record struct StretcherState(int Id, int Player, Vector2 Position, float Facing, int PatientId, bool IsCarried);
 
+/// <summary>How many men each side of an operation can bring up.</summary>
+public enum ForceSize : byte
+{
+    Small,
+    Medium,
+    Large,
+}
+
+/// <summary>
+/// What an operation has cost and brought one side. Out counts the men who could no longer fight when it
+/// ended, the dead among them. Sites are those that counted for the side at the end.
+/// </summary>
+public readonly record struct SideResult(int Squads, int Men, int Out, int Dead, int VehiclesLost, int LorriesLost, int Sites);
+
+/// <summary>How it all stood in the moment the operation was decided, one entry for each player. Then nothing is a secret any more.</summary>
+public sealed record OperationResult(int Tick, SideResult[] Sides);
+
 /// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
@@ -144,6 +161,14 @@ public sealed record OperationState(
     public TruckState[] Trucks { get; init; } = [];
 
     public StretcherState[] Stretchers { get; init; } = [];
+
+    public ForceSize Force { get; init; }
+
+    /// <summary>What a site of that kind brings per minute.</summary>
+    public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
+
+    /// <summary>Null while the operation goes on.</summary>
+    public OperationResult? Result { get; init; }
 
     /// <summary>How it stands with the waves, or null unless this is a defence.</summary>
     public DefenceState? Defence { get; init; }

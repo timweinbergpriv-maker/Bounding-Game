@@ -22,6 +22,9 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private readonly SupplyRoads _roads = SupplyRoads.Of(session.Map);
     private Vector3[]? _roadPoints;
 
+    /// <summary>Where the overlay lies on the screen. Nothing is written into it.</summary>
+    public Func<IReadOnlyList<Rect2>> Overlay { get; set; } = () => [];
+
     private Vector3[] RoadPoints => _roadPoints ??= [.. _roads.Points.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.3f)];
 
     public void DrawOnBattlefield(CanvasItem canvas, IGroundView view)
@@ -58,7 +61,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var place = view.ToScreen(top);
             if (!picture.HasPoint(place)) continue;
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, place, isCut ? Words.Of($"{SiteLabel(site)}, abgeschnitten") : SiteLabel(site), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
+            Write(canvas, place, isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
             if (site.Taker < 0 || site.Progress is <= 0.01f or >= 1) continue;
             var bar = new Rect2(place + new Vector2(-36, 6), new Vector2(72, 4));
             canvas.DrawRect(bar.Grow(1), new Color(MenuStyle.Night, 0.6f));
@@ -148,7 +151,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
             canvas.DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site)}, abgeschnitten") : SiteLabel(site), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
+            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
             if (site.Taker >= 0 && site.Progress is > 0.01f and < 1)
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
@@ -212,7 +215,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         : owner == session.Player ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light
         : isOnPaper ? MapTroops.Enemy : TacticalSign.Enemy;
 
-    private static string SiteLabel(in SiteState site) => Words.Of($"{OperationText.NameOf(site.Kind)} +{Rules.SiteInflow[site.Kind]:0}");
+    private static string SiteLabel(in SiteState site, OperationState operation) => Words.Of($"{OperationText.NameOf(site.Kind)} +{operation.InflowOf(site.Kind):0}");
 
     /// <summary>What is going on in a building of one's own. Of the enemy's nothing is known.</summary>
     private string StructureNote(in StructureState structure, OperationState operation)
@@ -277,10 +280,13 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private static Vector2 OnMap(Transform2D view, SimVector place) => view * new Vector2(place.X, place.Y);
 
     /// <summary>Text centred above a place, with an edge that keeps it readable on any ground.</summary>
-    private static void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
+    private void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
     {
         const float width = 420;
         text = Words.Of(text);
+        var room = MenuStyle.Bold.GetStringSize(text, fontSize: size);
+        var covered = new Rect2(place.X - room.X / 2, place.Y - size, room.X, size);
+        if (Overlay().Any(part => part.Intersects(covered))) return;
         var corner = place - new Vector2(width / 2, 0);
         canvas.DrawStringOutline(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, 6, new Color(edge, 0.75f));
         canvas.DrawString(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, color);

@@ -249,10 +249,6 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         {
             planning.Send(new StopCommand([.. army.Selected]));
         }
-        else if (Controls.TrialShell.IsPressed(key) && views.GroundAt(GetViewport().GetMousePosition()) is { } place)
-        {
-            planning.Send(new TrialShellCommand(place.ToSim()));
-        }
         for (var i = 0; i < Controls.Squads.Count; i++)
         {
             if (!Controls.Squads[i].IsPressed(key)) continue;
