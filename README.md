@@ -435,14 +435,21 @@ Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen
 Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Computer (gemeinsam)“ und darunter die
 Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
 
-- Ihr führt zusammen eine Seite. Beide sehen dasselbe und können jedem Trupp Befehle geben, bauen, Trupps
-  anfordern und in der Verteidigung die nächste Welle rufen. Es gilt der Befehl, der zuletzt kam. Sprecht
-  also ab, wer sich um was kümmert.
+- Ihr führt zusammen eine Seite und seht dasselbe. Die Trupps sind zwischen euch aufgeteilt: Jeder führt
+  seine eigenen, und nur ihnen kann er Befehle geben. Die Trupps deines Mitspielers stehen in der Truppliste
+  blasser, und ihre Soldaten haben im Gelände einen hellblauen Ring statt eines weißen.
+- Beim Start teilt das Spiel die Trupps so auf, dass beide etwa gleich viele Soldaten führen. Unter der Uhr
+  steht, welche du führst.
+- „Übergeben“ (Taste O) gibt die ausgewählten Trupps an deinen Mitspieler ab. So könnt ihr die Aufteilung
+  jederzeit ändern, etwa wenn einer angreift und der andere die Stellung hält.
+- Bauen, Trupps anfordern, Artillerie rufen und in der Verteidigung die nächste Welle rufen können beide.
+  Nachschub und Mannstärke gehören euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.
+- Spielt der Host allein, führt er alle Trupps. Kommt der Mitspieler zurück, bekommt er seine Trupps wieder.
 - Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
   Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
 - Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
   Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
-  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht links neben der Uhr „Mitspieler
+  „Allein weiterspielen“ lässt sie weiterlaufen. Wer allein spielt, sieht oben neben der Uhr „Mitspieler
   einladen“. Das hält die Partie an und zeigt die Einladung wieder.
 - Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
