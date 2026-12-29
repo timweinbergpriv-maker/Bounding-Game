@@ -42,7 +42,14 @@ public partial class OrderCard : PanelContainer
         (Controls.StackSandbags, WorkKind.Sandbags),
     ];
 
-    /// <summary>What only engineers can build.</summary>
+    /// <summary>What engineers can add to a position.</summary>
+    private static readonly (Shortcut Shortcut, WorkKind Kind)[] Shelters =
+    [
+        (Controls.BuildNest, WorkKind.GunNest),
+        (Controls.StretchNets, WorkKind.DroneNet),
+    ];
+
+    /// <summary>What only engineers can put in the way of the enemy.</summary>
     private static readonly (Shortcut Shortcut, WorkKind Kind)[] Obstacles =
     [
         (Controls.PullWire, WorkKind.Wire),
@@ -149,6 +156,7 @@ public partial class OrderCard : PanelContainer
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
         else if (_fliers.Length > 0 && Array.FindIndex(Flights, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var flight) Fly(Flights[flight].Deed);
         else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(_squads, Works[work].Kind);
+        else if (_engineers.Length > 0 && Array.FindIndex(Shelters, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var shelter) Build(_engineers, Shelters[shelter].Kind);
         else if (_engineers.Length > 0 && Array.FindIndex(Obstacles, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var obstacle) Build(_engineers, Obstacles[obstacle].Kind);
         else if (_engineers.Length > 0 && Controls.ClearObstacles.IsPressed(input)) Clear();
         else return;
@@ -199,7 +207,8 @@ public partial class OrderCard : PanelContainer
         _rows.AddChild(WithoutFocus(row));
 
         // A position is built at a place, so this row needs a target.
-        if (_target is not null) AddNamed("Stellung bauen", Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))));
+        if (_target is not null) AddNamed("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
+            .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind)))]);
         if (_engineers.Length > 0)
             AddNamed("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
         if (_fliers.Length > 0) AddNamed("Drohnen", Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed))));

@@ -156,6 +156,8 @@ internal sealed class Grenades(World world)
             var chance = Rules.ChanceAtCentre * MathF.Exp(-(distance * distance) / (half * half) * 0.693f);
             // Flat on the ground most of it goes over him, unless it lies right beside him.
             if (soldier.Stance == Stance.Prone && distance > 2 * reach && !isIndoors) chance *= Rules.ProneShare;
+            // Under a roof only what gets in at the slit reaches him, unless it goes off right in there.
+            if (distance > 1 && world.Works.IsNest(world.Map.CellOf(soldier.Position))) chance *= 1 - Balance.Default.Works.NestStopsSplinter;
             if (soldier.Random.Next() > chance) continue;
             var roll = soldier.Random.Next();
             var part = distance < 2.5f * reach || roll < 0.5f ? BodyPart.Torso : roll < 0.9f ? BodyPart.Limbs : BodyPart.Head;

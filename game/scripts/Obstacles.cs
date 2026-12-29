@@ -6,7 +6,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Wire, tank traps and mines, as far as the player knows of them. Mines he knows of have a little flag beside them.</summary>
+/// <summary>What engineers put up: wire, tank traps, mines, the roofs of nests and nets, as far as the player knows of them. Mines he knows of have a little flag beside them.</summary>
 public partial class Obstacles(IGameSession session) : Node3D
 {
     /// <summary>What has only just been begun shows at least this much of its height.</summary>
@@ -20,6 +20,7 @@ public partial class Obstacles(IGameSession session) : Node3D
 
     private readonly Dictionary<WorkKind, MultiMesh> _pieces = [];
     private MultiMesh _flags = null!;
+    private MultiMesh _sacks = null!;
     private WorkState[] _shown = [];
 
     public override void _Ready()
@@ -28,6 +29,9 @@ public partial class Obstacles(IGameSession session) : Node3D
         _pieces[WorkKind.TankTrap] = Add(ObstacleModel.TankTrap());
         _pieces[WorkKind.Mine] = Add(ObstacleModel.Mine());
         _pieces[WorkKind.TankMine] = Add(ObstacleModel.TankMine());
+        _pieces[WorkKind.GunNest] = Add(ObstacleModel.NestRoof());
+        _pieces[WorkKind.DroneNet] = Add(ObstacleModel.Net());
+        _sacks = Add(Sandbags.Sack());
         _flags = Add(ObstacleModel.Flag());
         session.Ticked += Show;
         Show(session.Current);
@@ -55,14 +59,19 @@ public partial class Obstacles(IGameSession session) : Node3D
     private void Show(Snapshot snapshot)
     {
         if (snapshot.Works == _shown || snapshot.Works.AsSpan().SequenceEqual(_shown)) return;
-        var before = _shown.Where(work => work.Kind.IsObstacle());
+        var before = _shown.Where(work => work.Kind.NeedsEngineers());
         _shown = snapshot.Works;
-        var works = _shown.Where(work => work.Kind.IsObstacle()).ToArray();
+        var works = _shown.Where(work => work.Kind.NeedsEngineers()).ToArray();
         if (before.SequenceEqual(works)) return;
 
         Fill(_pieces[WorkKind.Wire], [.. Coils([.. works.Where(work => work.Kind == WorkKind.Wire)])]);
         foreach (var kind in new[] { WorkKind.TankTrap, WorkKind.Mine, WorkKind.TankMine })
             Fill(_pieces[kind], [.. works.Where(work => work.Kind == kind).Select(work => (Standing(work, kind == WorkKind.TankTrap ? 0 : 0.03f), Colors.White))]);
+        Fill(_pieces[WorkKind.DroneNet], [.. works.Where(work => work.Kind == WorkKind.DroneNet).Select(work => (Upright(work), Colors.White))]);
+        var nests = works.Where(work => work.Kind == WorkKind.GunNest).ToArray();
+        // The roof comes last, when the pit is deep enough.
+        Fill(_pieces[WorkKind.GunNest], [.. nests.Where(work => work.Progress >= 1).Select(work => (Roof(work, nests), Colors.White))]);
+        Fill(_sacks, [.. nests.Where(work => work.Progress > 0.4f).SelectMany(work => Parapet(work, nests))]);
         Fill(_flags, [.. works.Where(work => work.Kind.IsMine() && work.Progress >= 1)
             .Select(work => (Standing(work, 0).TranslatedLocal(new Vector3(0.32f, 0, 0)).ScaledLocal(Vector3.One * FlagSize), work.Player == session.Player ? OwnFlag : EnemyFlag))]);
     }
@@ -75,6 +84,37 @@ public partial class Obstacles(IGameSession session) : Node3D
         var isMine = work.Kind.IsMine();
         var basis = Basis.FromEuler(new Vector3(0, random.NextSingle() * Mathf.Tau, 0)) * Basis.FromScale(Vector3.One * (isMine ? 1 : Shown(work)));
         return new Transform3D(basis, place);
+    }
+
+    private Transform3D Upright(WorkState work) => new(Basis.FromScale(new Vector3(1, Shown(work), 1)), session.Map.ToWorld(Middle(work)));
+
+    private static bool Has(WorkState[] works, WorkState work, int x, int z) => works.Any(other => other.X == work.X + x && other.Z == work.Z + z);
+
+    /// <summary>The logs lie across the row that the cells of the nest form.</summary>
+    private Transform3D Roof(WorkState work, WorkState[] nests)
+    {
+        var goesAlongZ = Has(nests, work, 0, 1) || Has(nests, work, 0, -1);
+        return new Transform3D(new Basis(Vector3.Up, goesAlongZ ? Mathf.Pi / 2 : 0), session.Map.ToWorld(Middle(work)));
+    }
+
+    /// <summary>Two layers of sacks along every side on which the nest ends.</summary>
+    private IEnumerable<(Transform3D, Color)> Parapet(WorkState work, WorkState[] nests)
+    {
+        var random = new Random(work.X * 1009 + work.Z);
+        foreach (var (x, z) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+        {
+            if (Has(nests, work, x, z)) continue;
+            for (var layer = 0; layer < 2; layer++)
+            {
+                for (var i = 0; i < 2; i++)
+                {
+                    var along = (i - 0.5f) * 0.53f + layer * 0.12f;
+                    var place = Middle(work) + new System.Numerics.Vector2(x * 0.68f + z * along, z * 0.68f + x * along);
+                    var turn = (x != 0 ? Mathf.Pi / 2 : 0) + (random.NextSingle() - 0.5f) * 0.2f;
+                    yield return (new Transform3D(new Basis(Vector3.Up, turn), session.Map.ToWorld(place) + Vector3.Up * (0.1f + layer * 0.2f)), Sandbags.ColorOf(random));
+                }
+            }
+        }
     }
 
     /// <summary>A coil from the middle of every cell to that of the next, so that a row runs through at any angle.</summary>

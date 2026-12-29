@@ -24,17 +24,28 @@ public enum WorkKind : byte
 
     /// <summary>Mines that only a vehicle sets off.</summary>
     TankMine,
+
+    /// <summary>A pit for a machine gun, with a parapet around it and a roof of logs and earth.</summary>
+    GunNest,
+
+    /// <summary>A net on poles that strike drones get caught in and that hides from above what is under it.</summary>
+    DroneNet,
 }
 
 public static class WorkKinds
 {
     /// <summary>True for what keeps the enemy away instead of covering the own men.</summary>
-    public static bool IsObstacle(this WorkKind kind) => kind >= WorkKind.Wire;
+    public static bool IsObstacle(this WorkKind kind) => kind is >= WorkKind.Wire and <= WorkKind.TankMine;
 
     public static bool IsMine(this WorkKind kind) => kind is WorkKind.Mine or WorkKind.TankMine;
 
-    /// <summary>Every squad has spades. Obstacles are the business of engineers.</summary>
-    public static bool CanBeBuiltBy(this WorkKind kind, SquadType type) => !kind.IsObstacle() || type == SquadType.Engineer;
+    /// <summary>Every squad has spades. Everything that takes more than a spade is the business of engineers and uses up supply.</summary>
+    public static bool NeedsEngineers(this WorkKind kind) => kind >= WorkKind.Wire;
+
+    /// <summary>Dug into the ground and not put up on it.</summary>
+    public static bool IsDug(this WorkKind kind) => kind is WorkKind.Foxhole or WorkKind.Trench or WorkKind.GunNest;
+
+    public static bool CanBeBuiltBy(this WorkKind kind, SquadType type) => !kind.NeedsEngineers() || type == SquadType.Engineer;
 }
 
 /// <summary>A piece of work as a player knows it, and whose it is. Progress runs from 0 to 1.</summary>
@@ -52,6 +63,10 @@ internal sealed class Works(World world)
     private static readonly WorkValues Rules = Balance.Default.Works;
 
     private readonly SortedDictionary<int, Site> _sites = [];
+
+    /// <summary>How many nets and nests are finished, so that most matches need not look for any.</summary>
+    private int _nets;
+    private int _nests;
 
     private sealed class Site(WorkKind kind, int player)
     {
@@ -77,7 +92,7 @@ internal sealed class Works(World world)
     {
         WorkKind.Trench => Rules.TrenchSeconds,
         WorkKind.Sandbags => Rules.SandbagSeconds,
-        WorkKind.Wire or WorkKind.TankTrap or WorkKind.Mine or WorkKind.TankMine => Rules.Obstacles[kind].Seconds,
+        >= WorkKind.Wire => Rules.Engineering[kind].Seconds,
         _ => Rules.FoxholeSeconds,
     };
 
@@ -85,22 +100,41 @@ internal sealed class Works(World world)
     public bool IsOpen(int cell, WorkKind kind)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
-        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle())) return false;
+        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle() || (kind == WorkKind.DroneNet && site.Kind == WorkKind.GunNest))) return false;
         if (kind == WorkKind.Mine) return world.Map.CanDig(x, z) && world.Map.DugAt(x, z) == 0;
-        return kind >= WorkKind.Sandbags
+        // The roof goes over a hole that is there already just as well.
+        if (kind == WorkKind.GunNest) return world.Map.CanDig(x, z);
+        return !kind.IsDug()
             ? world.Map[x, z] is Terrain.Grass or Terrain.Field or Terrain.Road && world.Map.DugAt(x, z) == 0
             : world.Map.CanDig(x, z) && world.Map.DugAt(x, z) < Depth(kind);
     }
 
     /// <summary>False when the side has too little supply to begin with this piece.</summary>
-    public bool CanAfford(int player, int cell, WorkKind kind) => !kind.IsObstacle() || world.Operation is not { } operation
-        || (_sites.TryGetValue(cell, out var site) && site.IsPaid && site.Kind == kind) || operation.Sides[player].Supply >= Rules.Obstacles[kind].Cost;
+    public bool CanAfford(int player, int cell, WorkKind kind) => !kind.NeedsEngineers() || world.Operation is not { } operation
+        || (_sites.TryGetValue(cell, out var site) && site.IsPaid && site.Kind == kind) || operation.Sides[player].Supply >= Rules.Engineering[kind].Cost;
 
     /// <summary>The obstacles around a place that the player knows of, the nearest first.</summary>
     public List<int> ObstaclesNear(Vector2 place, float within, int player) => [.. _sites
         .Where(pair => pair.Value is { IsDone: true } site && site.Kind.IsObstacle() && site.KnownTo.Contains(player)
             && Vector2.Distance(world.Map.Centre(pair.Key), place) <= within)
         .Select(pair => pair.Key).OrderBy(cell => Vector2.DistanceSquared(world.Map.Centre(cell), place))];
+
+    /// <summary>Whether a finished nest is in this cell.</summary>
+    public bool IsNest(int cell) => _nests > 0 && _sites.TryGetValue(cell, out var site) && site is { IsDone: true, Kind: WorkKind.GunNest };
+
+    /// <summary>The cells of the nest at a place, the nearest first. Empty where there is none.</summary>
+    public List<Vector2> NestAt(Vector2 place) => _nests == 0 ? [] : [.. _sites
+        .Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.GunNest } && Vector2.Distance(world.Map.Centre(pair.Key), place) <= Rules.NestReach)
+        .Select(pair => world.Map.Centre(pair.Key)).OrderBy(cell => Vector2.DistanceSquared(cell, place))];
+
+    /// <summary>The pole of a net over this place, or null under the open sky.</summary>
+    public int? NetOver(Vector2 place)
+    {
+        if (_nets == 0) return null;
+        foreach (var (cell, site) in _sites)
+            if (site is { IsDone: true, Kind: WorkKind.DroneNet } && Vector2.Distance(world.Map.Centre(cell), place) <= Rules.NetRadius) return cell;
+        return null;
+    }
 
     /// <summary>How many finished pieces of this kind stand around a place.</summary>
     public int Count(WorkKind kind, Vector2 place, float radius) =>
@@ -124,9 +158,9 @@ internal sealed class Works(World world)
                 ? Rules.TrenchSeconds * Rules.FoxholeDepth / Rules.TrenchDepth : 0;
             _sites[cell] = site = new Site(kind, soldier.Squad.Player) { Seconds = start };
         }
-        if (kind.IsObstacle() && !site.IsPaid)
+        if (kind.NeedsEngineers() && !site.IsPaid)
         {
-            if (world.Operation is { } operation) operation.Sides[soldier.Squad.Player].Supply -= Rules.Obstacles[kind].Cost;
+            if (world.Operation is { } operation) operation.Sides[soldier.Squad.Player].Supply -= Rules.Engineering[kind].Cost;
             site.IsPaid = true;
         }
         site.Seconds += Simulation.TickSeconds * (soldier.Squad.Type == SquadType.Engineer ? Rules.EngineerSpeed : 1);
@@ -150,7 +184,12 @@ internal sealed class Works(World world)
         site.Ground = world.Map[x, z];
         if (kind.IsMine()) Mark(cell, site, site.Player);
         else if (Standing(kind) is { } terrain) world.Map.Set(x, z, terrain);
-        else world.Map.Dig(x, z, Depth(kind));
+        else if (kind == WorkKind.DroneNet) _nets++;
+        else
+        {
+            if (kind == WorkKind.GunNest) _nests++;
+            world.Map.Dig(x, z, Depth(kind));
+        }
     }
 
     private static Terrain? Standing(WorkKind kind) => kind switch
@@ -167,7 +206,7 @@ internal sealed class Works(World world)
         if (!IsObstacle(cell)) return true;
         var site = _sites[cell];
         site.Cleared += Simulation.TickSeconds * (soldier.Squad.Type == SquadType.Engineer ? Rules.EngineerSpeed : 1);
-        if (site.Cleared < Rules.Obstacles[site.Kind].ClearSeconds) return false;
+        if (site.Cleared < Rules.Engineering[site.Kind].ClearSeconds) return false;
         Remove(cell);
         return true;
     }
@@ -313,6 +352,20 @@ internal sealed class Works(World world)
     public void Blow(Vector2 place, ChargeValues charge)
     {
         if (charge.Power < Rules.PowerThatBlowsMines) return;
+        if (_nets + _nests > 0 && charge.Power >= Rules.PowerThatBreaksRoofs)
+        {
+            foreach (var (cell, site) in _sites.Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.GunNest or WorkKind.DroneNet }
+                && Vector2.Distance(world.Map.Centre(pair.Key), place) <= (pair.Value.Kind == WorkKind.GunNest ? 1.5f : charge.Radius)).ToList())
+            {
+                if (site.Kind == WorkKind.DroneNet) Remove(cell);
+                else
+                {
+                    // The roof is gone, the hole is still there.
+                    site.Kind = WorkKind.Foxhole;
+                    _nests--;
+                }
+            }
+        }
         foreach (var cell in _sites.Where(pair => pair.Value.Kind.IsMine() && Vector2.Distance(world.Map.Centre(pair.Key), place) <= charge.Radius / 2)
             .Select(pair => pair.Key).ToList()) Remove(cell);
     }
@@ -321,6 +374,8 @@ internal sealed class Works(World world)
     public void Remove(int cell)
     {
         if (!_sites.Remove(cell, out var site) || !site.IsDone) return;
+        if (site.Kind == WorkKind.DroneNet) _nets--;
+        if (site.Kind == WorkKind.GunNest) _nests--;
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
         if (Standing(site.Kind) is not null) world.Map.Set(x, z, site.Ground);
         foreach (var player in site.Kind.IsMine() ? site.KnownTo : [])
@@ -339,6 +394,8 @@ internal sealed class DigAction(World world, int cell, WorkKind kind, bool clear
     WorkKind.Wire => "Zieht Stacheldraht",
     WorkKind.TankTrap => "Stellt Panzersperren auf",
     WorkKind.Mine or WorkKind.TankMine => "Legt Minen",
+    WorkKind.GunNest => "Baut eine MG-Stellung",
+    WorkKind.DroneNet => "Spannt ein Netz",
     _ => "Gräbt sich ein",
 })
 {

@@ -10,6 +10,7 @@ public partial class TitleScreen : Control
 
     private readonly Control _front = new() { MouseFilter = MouseFilterEnum.Ignore };
     private MenuEntry _operation = null!;
+    private MenuEntry _defence = null!;
     private MenuEntry _multiplayer = null!;
     private MenuEntry _tutorial = null!;
     private MenuEntry _campaign = null!;
@@ -35,13 +36,15 @@ public partial class TitleScreen : Control
 
         var menu = new MenuList(new Vector2(83, 350), MenuStyle.Ink);
         _front.AddChild(menu);
-        _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und zwei Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", OpenMatch);
+        _operation = Entry("Operation", "Karte aussuchen und gegen den Computer spielen. Du beginnst mit einem Stützpunkt und zwei Trupps, baust auf, forderst Trupps an, nimmst Orte ein und sicherst deinen Nachschub.", () => OpenMatch(GameMode.Operation, _operation));
+        _defence = Entry("Verteidigung", "Halte eine Stellung gegen den Computer. Er greift in Wellen an, jede stärker als die vorige. Dazwischen hast du Zeit, dich einzugraben und Verstärkung zu holen.", () => OpenMatch(GameMode.Defence, _defence));
         _multiplayer = Entry("Mehrspieler", "Spiele zu zweit gegeneinander, über das Internet oder im selben Netzwerk.", OpenMultiplayer);
         _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
         _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Spiel fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
         menu.Add(_operation);
+        menu.Add(_defence);
         menu.Add(_multiplayer);
         menu.Add(_tutorial);
         menu.Add(_campaign);
@@ -68,7 +71,7 @@ public partial class TitleScreen : Control
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>
         new MenuEntry(text, MenuStyle.Ink, new Color(MenuStyle.Ink, 0.5f), pressed).Explain(help);
 
-    private void OpenMatch()
+    private void OpenMatch(GameMode mode, MenuEntry entry)
     {
         _front.Hide();
         MatchScreen screen = null!;
@@ -76,8 +79,8 @@ public partial class TitleScreen : Control
         {
             screen.QueueFree();
             _front.Show();
-            _operation.GrabFocus();
-        });
+            entry.GrabFocus();
+        }, mode);
         AddChild(screen);
     }
 
