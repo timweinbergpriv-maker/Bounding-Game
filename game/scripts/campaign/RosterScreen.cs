@@ -16,10 +16,11 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         var fallen = platoon.Members.Count(member => member.Fate == Fate.Fallen);
         var missing = platoon.Members.Count(member => member.Fate == Fate.Missing);
         var wounded = platoon.Members.Count(member => member is { Fate: Fate.Serving, Away: > 0 });
-        string[] sums = [$"{platoon.Strength} einsatzbereit", $"{wounded} verwundet", $"{fallen} gefallen", $"{missing} vermisst"];
+        (int Count, string Text)[] sums = [(platoon.Strength, Words.Of($"{platoon.Strength} einsatzbereit")), (wounded, Words.Of($"{wounded} verwundet")),
+            (fallen, Words.Of($"{fallen} gefallen")), (missing, Words.Of($"{missing} vermisst"))];
         AddChild(new Label
         {
-            Text = string.Join(", ", sums.Where(sum => !sum.StartsWith("0 ", StringComparison.Ordinal))),
+            Text = string.Join(", ", sums.Where(sum => sum.Count > 0).Select(sum => sum.Text)),
             Position = new Vector2(Left, 190),
             LabelSettings = new LabelSettings { Font = MenuStyle.Regular, FontSize = 18, FontColor = MenuStyle.FaintInk },
         });
@@ -41,7 +42,7 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         var name = MenuStyle.Text(CallSigns.Names[number], 22, MenuStyle.Ink);
         name.LabelSettings.Font = MenuStyle.Bold;
         head.AddChild(name);
-        head.AddChild(MenuStyle.Text($"  {NameOf(squad.Type)}{(deployed > number ? ", kommt mit" : "")}", 17, MenuStyle.FaintInk));
+        head.AddChild(MenuStyle.Text("  " + (deployed > number ? Words.Of($"{NameOf(squad.Type)}, kommt mit") : Words.Of(NameOf(squad.Type))), 17, MenuStyle.FaintInk));
         column.AddChild(head);
         column.AddChild(Rule());
         foreach (var member in squad.Members)
@@ -74,15 +75,15 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
 
     public static string StateOf(Fighter member) => member switch
     {
-        { Fate: Fate.Fallen } => $"gefallen, {member.LastPlace}",
-        { Fate: Fate.Missing } => $"vermisst, {member.LastPlace}",
+        { Fate: Fate.Fallen } => Words.Of($"gefallen, {member.LastPlace}"),
+        { Fate: Fate.Missing } => Words.Of($"vermisst, {member.LastPlace}"),
         { Away: 1 } => "verwundet, fehlt einen Einsatz",
-        { Away: > 1 } => $"verwundet, fehlt {member.Away} Einsätze",
+        { Away: > 1 } => Words.Of($"verwundet, fehlt {member.Away} Einsätze"),
         _ => member.Experience switch
         {
-            Experience.New => "neu",
-            Experience.Settled => "eingelebt",
-            Experience.Seasoned => "erfahren",
+            Experience.New => Words.Of("neu"),
+            Experience.Settled => Words.Of("eingelebt"),
+            Experience.Seasoned => Words.Of("erfahren"),
             _ => "sehr erfahren",
         },
     };

@@ -120,8 +120,8 @@ public partial class OrderCard : PanelContainer
         (_target, _squads, _send) = (target, squads, send);
         _fliers = target is null ? [] : FliersAmong(squads);
         _engineers = target is null ? [] : EngineersAmong(squads);
-        var whom = squads.Length == 1 ? "einen Trupp" : $"{squads.Length} Trupps";
-        _title.Text = target is null ? $"Einstellungen für {whom}" : $"Befehl für {whom}";
+        var whom = squads.Length == 1 ? "einen Trupp" : Words.Of($"{squads.Length} Trupps");
+        _title.Text = target is null ? Words.Of($"Einstellungen für {whom}") : Words.Of($"Befehl für {whom}");
         foreach (var row in _rows.GetChildren())
         {
             _rows.RemoveChild(row);
@@ -219,7 +219,7 @@ public partial class OrderCard : PanelContainer
 
     private static Control Entry(Shortcut shortcut, Action press)
     {
-        var text = shortcut.Key == Key.None ? shortcut.Label : $"{shortcut.KeyName} {shortcut.Label}";
+        var text = shortcut.Key == Key.None ? shortcut.Label : Words.Of($"{shortcut.KeyName} {shortcut.Label}");
         return new ChoiceEntry(text, 16, press, isLight: true, isAction: true).Explain(shortcut);
     }
 

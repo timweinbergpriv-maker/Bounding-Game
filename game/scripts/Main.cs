@@ -77,7 +77,7 @@ public partial class Main : Node3D
                 }
                 catch (InvalidOperationException)
                 {
-                    _status.Say("Hier läuft schon ein eröffnetes Spiel.", $"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}");
+                    _status.Say("Hier läuft schon ein eröffnetes Spiel.", Words.Of($"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}"));
                 }
                 break;
             case MatchKind.Join:
@@ -101,8 +101,8 @@ public partial class Main : Node3D
         {
             joining.Advance(delta);
             if (joining.IsReady) Open(joining);
-            else if (joining.State == ClientState.Lost) _status.Say(NetStatus.Explain(joining.Problem), $"{NetStatus.Advise(joining.Problem)}\n{BackHint}");
-            else _status.Say($"Verbinde mit {_launch.Address} …", BackHint);
+            else if (joining.State == ClientState.Lost) _status.Say(NetStatus.Explain(joining.Problem), Words.Of($"{NetStatus.Advise(joining.Problem)}\n{BackHint}"));
+            else _status.Say(Words.Of($"Verbinde mit {_launch.Address} …"), BackHint);
             return;
         }
         if (_session is null) return;
@@ -229,7 +229,7 @@ public partial class Main : Node3D
             if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _launch.Port), 1);
             _status.Say("Warte auf Mitspieler …", _hostNotice.Details, _hostNotice.ToCopy);
         }
-        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), $"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü.");
+        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), Words.Of($"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
         else _status.Say("");
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);

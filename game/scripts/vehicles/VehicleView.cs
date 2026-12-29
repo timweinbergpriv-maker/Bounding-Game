@@ -31,7 +31,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     private readonly Material _selected = WorldSpace.OutlinedMarker(Colors.White);
 
     /// <summary>What to say about the vehicle of a squad in its line of the list, or null when it has none.</summary>
-    public static string? StateOf(Snapshot snapshot, int squad) => Of(snapshot, squad) is { Damage: > 0 } vehicle ? $"Beschädigt, {Percent(vehicle)} %" : null;
+    public static string? StateOf(Snapshot snapshot, int squad) => Of(snapshot, squad) is { Damage: > 0 } vehicle ? Words.Of($"Beschädigt, {Percent(vehicle)} %") : null;
 
     /// <summary>The vehicle and its crew in one line, or null when the squad is on foot. Passengers only hear that they ride along.</summary>
     public static string? Describe(Snapshot snapshot, IReadOnlyList<SoldierState> crew)
@@ -39,10 +39,10 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         if (crew.Count == 0) return null;
         if (Of(snapshot, crew[0].SquadId) is not { } vehicle) return crew.All(man => man.IsAboard) ? "Fährt im Transportpanzer mit." : null;
         var doing = MathF.Abs(vehicle.Speed) > 0.3f ? "Fährt" : "Steht";
-        var state = vehicle.Damage > 0 ? $"zu {Percent(vehicle)} % beschädigt" : "unbeschädigt";
-        var riders = vehicle.Aboard > 0 ? $", {vehicle.Aboard} fahren mit" : "";
-        var rounds = crew[0].Details is { } gunner ? $" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{(crew[0].Gear == GearType.Cannon ? $", {gunner.GearLeft} Panzergranaten" : "")}." : "";
-        return $"{ArmyView.TypeName(vehicle.Type == VehicleType.Tank ? SquadType.Tank : SquadType.Carrier)}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}";
+        var state = vehicle.Damage > 0 ? Words.Of($"zu {Percent(vehicle)} % beschädigt") : "unbeschädigt";
+        var riders = vehicle.Aboard > 0 ? Words.Of($", {vehicle.Aboard} fahren mit") : "";
+        var rounds = crew[0].Details is { } gunner ? Words.Of($" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{(crew[0].Gear == GearType.Cannon ? Words.Of($", {gunner.GearLeft} Panzergranaten") : "")}.") : "";
+        return Words.Of($"{ArmyView.TypeName(vehicle.Type == VehicleType.Tank ? SquadType.Tank : SquadType.Carrier)}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}");
     }
 
     private static int Percent(in VehicleState vehicle) => Mathf.Max(1, Mathf.RoundToInt(vehicle.Damage * 100));

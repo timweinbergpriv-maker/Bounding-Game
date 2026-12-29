@@ -350,6 +350,7 @@ internal sealed class Operation
         var start = Armies.Start(map, side.Player);
         var middle = new Vector2(map.Width, map.Depth) / 2;
         var anchor = start;
+        var values = Rules.Structures[StructureKind.Base];
         side.ClosedUntil = new int[Roads.Points.Count];
         side.Roads = new byte[Roads.Points.Count];
         if (Roads.Points.Count > 0)
@@ -361,9 +362,22 @@ internal sealed class Operation
             var candidates = Enumerable.Range(0, lengths.Length).Where(point => lengths[point] >= inwards && lengths[point] < inwards + 8).ToList();
             side.BasePoint = candidates.Count > 0 ? Roads.NearestOf(candidates, middle) : side.Entry;
             anchor = Roads.Points[side.BasePoint];
+            if (FindFree(anchor, values.Width, values.Depth) is null)
+            {
+                // Steep land and woods may leave no room there. Then it lies further down the road, on its own half.
+                var others = Enumerable.Range(0, lengths.Length)
+                    .Where(point => lengths[point] < float.MaxValue && Vector2.Distance(Roads.Points[point], start) < Vector2.Distance(Roads.Points[point], Armies.Start(map, 1 - side.Player)))
+                    .OrderBy(point => MathF.Abs(lengths[point] - inwards)).ThenBy(point => point);
+                foreach (var point in others)
+                {
+                    if (FindFree(Roads.Points[point], values.Width, values.Depth) is null) continue;
+                    side.BasePoint = point;
+                    anchor = Roads.Points[point];
+                    break;
+                }
+            }
         }
 
-        var values = Rules.Structures[StructureKind.Base];
         var homes = new List<Home>();
         foreach (var aside in HideSteps)
         {
