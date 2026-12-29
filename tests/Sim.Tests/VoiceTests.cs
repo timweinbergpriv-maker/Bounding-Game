@@ -18,6 +18,7 @@ public partial class VoiceTests
         "Feuerschutz! Der Rest baut weiter!",
         "Bauen danach weiter.",
         "Bauen unter Feuerschutz weiter.",
+        "Raus aus dem Haus!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

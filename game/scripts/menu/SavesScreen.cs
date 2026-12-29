@@ -7,7 +7,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The list of saved matches, either to go on with one or to save the running match.</summary>
+/// <summary>The list of saved matches, either to go on with one or to save the running match. In the main menu the recorded matches stand below them.</summary>
 public partial class SavesScreen : MenuPage
 {
     private const int LongestName = 40;
@@ -18,11 +18,13 @@ public partial class SavesScreen : MenuPage
     private List<SavedGame> _games = [];
     private RowEntry? _firstUsable;
 
-    private SavesScreen(Action close, Action<string, SavedGame?>? save, Func<bool> losesMatch) : base(save is null ? "Spiel laden" : "Speichern", close) =>
+    private SavesScreen(Action close, Action<string, SavedGame?>? save, Func<bool> losesMatch) : base(save is null ? "Laden" : "Speichern", close) =>
         (_save, _losesMatch) = (save, losesMatch);
 
     /// <param name="losesMatch">Whether a match is running that would be lost by loading another one.</param>
     public static SavesScreen ToLoad(Action close, Func<bool>? losesMatch = null) => new(close, null, losesMatch ?? (() => false));
+
+    public static SavesScreen ForTitle(Action close) => new(close, null, () => false) { IsTab = true };
 
     /// <param name="save">Saves under a name, in place of an older match if given.</param>
     public static SavesScreen ToSave(Action<string, SavedGame?> save, Action close) => new(close, save, () => false);
@@ -31,10 +33,30 @@ public partial class SavesScreen : MenuPage
     {
         // What the game saves by itself is not to be written over by hand.
         _games = [.. SaveFiles.List().Where(game => _save is null || game.Kind == SaveKind.Named)];
-        _rows = AddColumn(0, 1, _save is null ? Top : Top + 76, separation: 4, bottom: 90);
+        var column = AddColumn(0, 1, _save is null ? Top : Top + 76, separation: 0, bottom: 90);
+        if (IsTab) AddHeading("Gespeicherte Spiele", 26);
+        _rows = new VBoxContainer();
+        _rows.AddThemeConstantOverride("separation", 4);
+        column.AddChild(_rows);
         ShowGames();
+        if (IsTab)
+        {
+            AddHeading("Wiederholungen", 60);
+            var recorded = new ReplayList(problem => Message.Text = problem);
+            column.AddChild(recorded);
+            if (_firstUsable is null) recorded.First?.GrabFocus();
+        }
         if (_save is null) _firstUsable?.GrabFocus();
         else AddNewRow();
+
+        void AddHeading(string text, float height)
+        {
+            var heading = MenuStyle.Caption(text);
+            heading.VerticalAlignment = VerticalAlignment.Bottom;
+            heading.CustomMinimumSize = new Vector2(0, height);
+            column.AddChild(heading);
+            column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6), MouseFilter = MouseFilterEnum.Ignore });
+        }
     }
 
     private void ShowGames()
@@ -42,7 +64,7 @@ public partial class SavesScreen : MenuPage
         foreach (var row in _rows.GetChildren()) row.QueueFree();
         foreach (var game in _games) AddRow(game);
         if (_games.Count == 0 && _save is null)
-            _rows.AddChild(MenuStyle.Text("Noch kein Spielstand. Im Spiel mit Esc das Menü öffnen und „Speichern“ wählen.", 20, MenuStyle.FaintLight));
+            _rows.AddChild(MenuStyle.Text("Noch kein Spielstand. Im Spiel mit Esc das Menü öffnen und „Speichern“ wählen.", 18, MenuStyle.FaintLight));
     }
 
     private void AddNewRow()

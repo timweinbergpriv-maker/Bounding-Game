@@ -76,6 +76,16 @@ public sealed class Vehicle
     /// <summary>The place it was sent to, also when there is no way right up to it.</summary>
     internal Vector2? Goal { get; set; }
 
+    /// <summary>
+    /// Where it stands of its own accord, or null while it is on its way there. Pushed away or asked to make room it
+    /// drives back to it afterwards.
+    /// </summary>
+    internal Vector2? Post { get; set; }
+    internal bool IsReturning { get; set; }
+
+    /// <summary>For so long it has been driving against one that stands.</summary>
+    internal float PushSeconds { get; set; }
+
     /// <summary>A place the player wants to be fired at, until the tick.</summary>
     internal Vector2? FirePlace { get; set; }
     internal int FirePlaceUntil { get; set; }
@@ -183,6 +193,16 @@ internal sealed class Vehicles(World world)
     private const float OpenSeconds = 2.5f;
     private const float SpreadMetres = 5;
 
+    /// <summary>After so long against one that stands it backs off to drive round it.</summary>
+    private const float PushesFor = 0.6f;
+
+    /// <summary>One that was pushed further than this drives back, once nobody drives so near to it or to its place.</summary>
+    private const float OffPostMetres = 2.5f;
+    private const float BusyMetres = 16;
+
+    /// <summary>So much of the way ahead is kept free by those who are asked to.</summary>
+    private const float AsksForMetres = 20;
+
     /// <summary>So fast it drives past somebody who lies in its way, while others pull him aside from so far ahead of it.</summary>
     private const float PastMen = 1.2f;
     private const float PullsAhead = 3;
@@ -219,6 +239,7 @@ internal sealed class Vehicles(World world)
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
         if (vehicle.IsWreck) return;
+        (vehicle.Post, vehicle.IsReturning, vehicle.PushSeconds) = (null, false, 0);
         vehicle.Way = FindWay(vehicle, goal);
         vehicle.FinalFacing = facing;
         (vehicle.StuckSeconds, vehicle.Tries, vehicle.MakesRoomSeconds) = (0, 0, 0);
@@ -281,6 +302,7 @@ internal sealed class Vehicles(World world)
     public void Halt(Vehicle vehicle)
     {
         vehicle.Way = null;
+        (vehicle.Post, vehicle.IsReturning) = (null, false);
         vehicle.Commander.OrderedPlace = null;
     }
 
@@ -583,8 +605,11 @@ internal sealed class Vehicles(World world)
                 var hasArrived = vehicle.Goal is not { } goal || Vector2.Distance(vehicle.Position, goal) <= NotThereMetres;
                 if (hasArrived)
                 {
+                    if (vehicle.Post is null) world.Report(vehicle.Squad, "Stellung erreicht.");
+                    // Having made room for another one it still means to go back. As near to its place as it gets, it stays there.
+                    var post = vehicle.IsReturning ? null : vehicle.Post;
                     Halt(vehicle);
-                    world.Report(vehicle.Squad, "Stellung erreicht.");
+                    vehicle.Post = post;
                 }
                 else GiveUp(vehicle);
                 // Nobody stays in a vehicle that is about to go up.
@@ -626,7 +651,7 @@ internal sealed class Vehicles(World world)
         var (before, facing) = (vehicle.Position, vehicle.Facing);
         var step = vehicle.Velocity * Simulation.TickSeconds;
         var speed = vehicle.Speed;
-        world.Hulls.Move(vehicle, step, turn);
+        var touched = world.Hulls.Move(vehicle, step, turn);
         turn = Turn(facing, vehicle.Facing);
         // The turret keeps pointing where it did relative to the hull until the gunner turns it.
         vehicle.TurretFacing += turn;
@@ -636,7 +661,58 @@ internal sealed class Vehicles(World world)
         if (gained < MathF.Abs(speed) * 0.2f) vehicle.Speed *= 0.5f;
         else if (gained < MathF.Abs(speed) * 0.8f) vehicle.Speed *= 0.8f;
         if (vehicle.Way is null && MathF.Abs(vehicle.Speed) < 0.05f) vehicle.Speed = 0;
+        if (vehicle.Way is not null) BackOff(vehicle, touched);
+        else if (vehicle.Speed == 0) KeepPost(vehicle);
         if (vehicle.Way is not null) FreeItself(vehicle, isHeldUp: mustWait || vehicle.Riding is Riding.GettingIn or Riding.GettingOut);
+    }
+
+    /// <summary>
+    /// Nobody pushes one that stands along before him: he backs off a little to get round it, and one of his own side
+    /// makes room for him.
+    /// </summary>
+    private void BackOff(Vehicle vehicle, Vehicle? touched)
+    {
+        if (touched is not { IsWreck: false, Way: null } || vehicle.MakesRoomSeconds > 0)
+        {
+            vehicle.PushSeconds = MathF.Max(0, vehicle.PushSeconds - Simulation.TickSeconds / 2);
+            return;
+        }
+        vehicle.PushSeconds += Simulation.TickSeconds;
+        if (vehicle.PushSeconds < PushesFor) return;
+        vehicle.PushSeconds = 0;
+        vehicle.MakesRoomWay = Vector2.Dot(touched.Position - vehicle.Position, Formations.Direction(vehicle.Facing)) > 0 ? -1 : 1;
+        vehicle.MakesRoomSeconds = MakesRoomFor;
+        List<(Vector2, float)> road = [];
+        var (from, left) = (vehicle.Position, AsksForMetres);
+        foreach (var point in vehicle.Way!)
+        {
+            var length = Vector2.Distance(from, point);
+            for (var along = 0f; along < MathF.Min(length, left); along++) road.Add((Vector2.Lerp(from, point, along / length), 0));
+            if ((left -= length) <= 0) break;
+            from = point;
+        }
+        ClearRoad(touched, vehicle.Squad.Player, road);
+    }
+
+    /// <summary>Remembers where it stands, and drives back there when it had to leave it for another one.</summary>
+    private void KeepPost(Vehicle vehicle)
+    {
+        if (vehicle.Post is not { } post)
+        {
+            vehicle.Post = vehicle.Position;
+            return;
+        }
+        if ((world.Tick + vehicle.Id) % Simulation.TicksPerSecond != 0 || Vector2.Distance(vehicle.Position, post) < OffPostMetres
+            || vehicle.Riding is Riding.GettingIn or Riding.GettingOut) return;
+        foreach (var other in _all)
+            if (other != vehicle && (other is { IsWreck: false, Way: not null } && (IsNear(other.Position, vehicle.Position) || IsNear(other.Position, post))
+                || Vector2.Distance(other.Position, post) < vehicle.Values.Length)) return;
+        foreach (var lorry in world.Operation?.Trucks ?? [])
+            if (!lorry.IsWreck && (IsNear(lorry.Position, vehicle.Position) || IsNear(lorry.Position, post))) return;
+        Drive(vehicle, post, vehicle.FinalFacing);
+        (vehicle.Post, vehicle.IsReturning) = (post, vehicle.Way is not null);
+
+        static bool IsNear(Vector2 one, Vector2 other) => Vector2.Distance(one, other) < BusyMetres;
     }
 
     /// <summary>
@@ -711,8 +787,11 @@ internal sealed class Vehicles(World world)
             var offset = other.Position - vehicle.Position;
             var along = Vector2.Dot(offset, ahead);
             var across = Vector2.Dot(offset, side);
-            var room = (vehicle.Values.Width + other.Values.Width) / 2 + 1;
-            if (along <= 0 || along > LookAheadMetres + vehicle.Values.Length / 2 || MathF.Abs(across) > room) continue;
+            // One that stands across the way takes up far more of it than one that points along it.
+            var (length, width) = (MathF.Abs(Vector2.Dot(Formations.Direction(other.Facing), side)), MathF.Abs(Vector2.Dot(Formations.Direction(other.Facing), ahead)));
+            var room = (vehicle.Values.Width + other.Values.Length * length + other.Values.Width * width) / 2 + 1;
+            var reach = LookAheadMetres + (vehicle.Values.Length + other.Values.Length) / 2 + MathF.Abs(vehicle.Speed);
+            if (along <= 0 || along > reach || MathF.Abs(across) > room) continue;
             if (!other.IsWreck && MathF.Abs(other.Speed) > 0.5f && other.Id < vehicle.Id)
             {
                 mustWait = true;
@@ -764,7 +843,9 @@ internal sealed class Vehicles(World world)
                 var place = vehicle.Position + Formations.Direction(vehicle.Facing + turn) * metres;
                 if (road.Exists(point => Vector2.Distance(point.Place, place) < clearance + Lorries.Half.Y) || !world.Hulls.Fits(vehicle, place, vehicle.Facing)
                     || !world.Navigation.CanDriveStraight(vehicle.Position, place)) continue;
+                var post = vehicle.Post ?? vehicle.Position;
                 Drive(vehicle, place, vehicle.Facing);
+                vehicle.Post = post;
                 return;
             }
         }

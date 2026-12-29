@@ -24,8 +24,8 @@ public class MapGeneratorTests
                 }
             }
         }
-        codes.Add("gen6-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
-        codes.Add("gen6-800-steep-3.4.4-3.5-30.large-medium-much-8");
+        codes.Add("gen7-600-hilly-0.5.4-2.4-20.medium-much-medium-7");
+        codes.Add("gen7-800-steep-3.4.4-3.5-30.large-medium-much-8");
         return codes;
     }
 
@@ -71,6 +71,27 @@ public class MapGeneratorTests
     public void Fields_woods_fences_and_houses_keep_out_of_each_other(string code) =>
         // Neighbours share their fences, so where four yards meet two lines may cross.
         Assert.Empty(MapFaults.Of(Make(code)).Where(fault => !fault.StartsWith("fences cross")));
+
+    /// <summary>The bases of a map of 200 m lie so close that open land between them would mean fire from the first second.</summary>
+    [Theory]
+    [InlineData("gen7-200-flat-0.1.2-0.1-0.small-none-none-9", ForceSize.Large)]
+    [InlineData("gen7-200-flat-0.1.2-1.1-2.medium-little-none-12", ForceSize.Small)]
+    [InlineData("gen7-200-hilly-0.1.2-0.1-3.medium-medium-medium-7", ForceSize.Large)]
+    [InlineData("gen7-200-hilly-0.1.2-1.1-1.large-much-none-4", ForceSize.Small)]
+    [InlineData("gen7-200-steep-0.1.2-0.1-0.small-much-little-17", ForceSize.Large)]
+    [InlineData("gen7-200-steep-0.1.2-1.1-5.medium-medium-medium-272", ForceSize.Small)]
+    public void On_a_small_map_the_bases_do_not_see_each_other(string code, ForceSize size)
+    {
+        var map = Make(code);
+        var sim = new Simulation(map, 3);
+        sim.BeginOperation(size);
+
+        foreach (var ours in sim.Soldiers.Where(soldier => soldier.Squad.Player == 0))
+            foreach (var theirs in sim.Soldiers.Where(soldier => soldier.Squad.Player == 1))
+                Assert.True(Trace.Visibility(map, Eyes(ours), Eyes(theirs)) <= 0.05f, $"{ours.Position} sees {theirs.Position}.");
+
+        Vector3 Eyes(Soldier soldier) => new(soldier.Position.X, map.HeightAt(soldier.Position) + 1.65f, soldier.Position.Y);
+    }
 
     [Theory]
     [MemberData(nameof(Codes))]
@@ -137,12 +158,12 @@ public class MapGeneratorTests
     [Fact]
     public void A_code_gives_exactly_the_same_map_everywhere()
     {
-        Assert.Equal(Fingerprint(Make("gen6-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen6-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
-        Assert.NotEqual(Fingerprint(Make("gen6-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen6-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
+        Assert.Equal(Fingerprint(Make("gen7-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen7-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.NotEqual(Fingerprint(Make("gen7-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")), Fingerprint(Make("gen7-200-hilly-0.3.0-1.1-4.medium-medium-medium-43")));
 
         // Players of different versions and computers rely on this number. When the generator is changed
         // on purpose, raise the version in MapSettings and put the new number here.
-        Assert.Equal(13852651231116342584UL, Fingerprint(Make("gen6-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
+        Assert.Equal(10615053174239729199UL, Fingerprint(Make("gen7-200-hilly-0.3.0-1.1-4.medium-medium-medium-42")));
     }
 
     [Fact]
@@ -169,10 +190,10 @@ public class MapGeneratorTests
         Assert.Equal(settings, MapSettings.FromCode(settings.ToCode()));
         Assert.True(settings.ToCode().Length <= 64, "The host announces the map in a field of 64 characters.");
 
-        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen6-500-flat-0.1.4-0.1-8.medium-much-much-1",
-            "gen6-400-1-0.1.4-0.1-8.medium-much-much-1", "gen6-400-flat-0.1-0.1-8.medium-much-much-1", "gen6-400-flat-0.1.4-0.1-8.medium-much-much--1",
-            "gen6-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen6-400-flat-0.0.0-0.1-8.medium-much-much-1",
-            "gen6-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen6-400-flat-0.1.4-0.1-999.medium-much-much-1"])
+        foreach (var code in (string[])["", "village", "gen1-400-town-river-flat-much-much-1", "gen7-500-flat-0.1.4-0.1-8.medium-much-much-1",
+            "gen7-400-1-0.1.4-0.1-8.medium-much-much-1", "gen7-400-flat-0.1-0.1-8.medium-much-much-1", "gen7-400-flat-0.1.4-0.1-8.medium-much-much--1",
+            "gen7-400-flat-0.1.4-0.1-8.medium-much-much-99999999999", "gen7-400-flat-0.0.0-0.1-8.medium-much-much-1",
+            "gen7-400-flat-0.9.4-0.1-8.medium-much-much-1", "gen7-400-flat-0.1.4-0.1-999.medium-much-much-1"])
             Assert.Null(MapSettings.FromCode(code));
     }
 
@@ -205,7 +226,7 @@ public class MapGeneratorTests
     [Fact]
     public void An_army_crosses_the_river()
     {
-        var map = Make("gen6-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var map = Make("gen7-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var simulation = new Simulation(map, 1);
         Armies.Deploy(simulation);
         var target = Armies.Start(map, 1) - new Vector2(20, 0);
@@ -225,7 +246,7 @@ public class MapGeneratorTests
     [Fact]
     public void A_squad_sent_to_the_river_gathers_on_one_bank()
     {
-        var map = Make("gen6-200-flat-0.1.2-1.0-2.medium-little-little-5");
+        var map = Make("gen7-200-flat-0.1.2-1.0-2.medium-little-little-5");
         var water = Enumerable.Range(0, map.Width * map.Depth).Select(map.Centre)
             .Where(place => map.TerrainAt(place) == Terrain.Water && place is { X: > 20, Y: > 20 } && place.X < map.Width - 20 && place.Y < map.Depth - 20)
             .Where(place => map.Bridges.All(bridge => Vector2.Distance(bridge.Centre, place) > 30)).ToList();

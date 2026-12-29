@@ -56,7 +56,7 @@ public static class ErrorReport
         Line("Fenster", $"{DisplayServer.WindowGetSize()}, Bildschirm {DisplayServer.ScreenGetSize()}");
 
         Head("Einstellungen");
-        foreach (var setting in GameSettings.Play.Concat(GameSettings.Orders).Concat(GameSettings.Graphics)) Line(setting.Key, setting.Options[setting.Choice]);
+        foreach (var setting in GameSettings.Play.Concat(GameSettings.Camera).Concat(GameSettings.Orders).Concat(GameSettings.Graphics)) Line(setting.Key, setting.Options[setting.Choice]);
 
         if (RunLog.LastWords is { Length: > 0 } last)
         {
