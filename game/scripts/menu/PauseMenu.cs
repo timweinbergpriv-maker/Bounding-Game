@@ -61,7 +61,8 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
             menu.Add(_report);
         }
         if (canRestart) menu.Add(EndsMatch("Neu beginnen", "Beginnt noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
-        menu.Add(EndsMatch("Zum Hauptmenü", "Beendet das Spiel und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        menu.Add(EndsMatch("Zum Hauptmenü", "Verlässt die Partie und geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        menu.AddLast(EndsMatch("Spiel beenden", "Verlässt die Partie und schließt das Spiel.", () => GetTree().Quit()));
     }
 
     public override void _Notification(int what)
