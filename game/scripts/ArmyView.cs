@@ -98,6 +98,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly record struct Shown(
         SoldierState Now, SimVector LastPosition, float LastFacing, float LastLift, SoldierView View, SoldierView.Bearing Bearing, float Raised);
 
+    private const float OpeningPause = 0.1f;
+    private readonly Clearings _clearings = new(session.Map.Width, session.Map.Depth);
+    private float _untilOpening;
+
     private readonly List<Shown> _shown = [];
     private Snapshot? _shownStep;
 
@@ -148,6 +152,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * (details.GoesUpstairs ? Building.StoreyHeight + 0.08f : 0.08f)));
         }
         _destinations.VisibleInstanceCount = destinations;
+        _untilOpening -= (float)delta;
+        if (_untilOpening <= 0)
+        {
+            _clearings.Update(_shown.Where(shown => shown.View.Visible).Select(shown => shown.View.Position), OpeningPause);
+            _untilOpening = OpeningPause;
+        }
         Gather((float)delta);
         ShowSuspicions();
     }

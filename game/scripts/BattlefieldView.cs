@@ -158,7 +158,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         foot.Y = Ground(foot);
         var turn = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, Mathf.DegToRad(84));
         var shape = random.Next(1, 5);
-        if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Nature.Tree(shape, Fineness.Coarse);
+        if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Nature.Tree(shape, Fineness.Coarse, HasLeaves);
         AddChild(new MeshInstance3D { Mesh = tree, Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
         var sketch = new MeshSketch { Paint = new Color("6b5d4e"), Place = new Transform3D(Basis.Identity, foot) };
         sketch.Rod(Vector3.Down * 0.2f, Vector3.Up * 0.4f, 0.24f, 9);
@@ -239,6 +239,9 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         bool IsWall(int x, int z) => Is(x, z, Terrain.LowWall);
     }
 
+    /// <summary>Under snow it is winter, and everything is bare.</summary>
+    private bool HasLeaves => map.Conditions.Weather != Weather.Snow;
+
     private void AddHedges()
     {
         var bushes = new List<Transform3D>[3];
@@ -249,8 +252,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         });
         for (var i = 0; i < bushes.Length; i++)
         {
-            _standingHedges.Add(Scatter.InTiles(_hedges, bushes[i], null, _standingHedges.TileSize, new Detail(Nature.Bush(i + 5), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse), 85),
-                new Detail(Nature.Bush(i + 5, Fineness.Sparse), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline), float.PositiveInfinity, false)));
+            _standingHedges.Add(Scatter.InTiles(_hedges, bushes[i], null, _standingHedges.TileSize, new Detail(Nature.Bush(i + 5, hasLeaves: HasLeaves), 42), new Detail(Nature.Bush(i + 5, Fineness.Coarse, HasLeaves), 85),
+                new Detail(Nature.Bush(i + 5, Fineness.Sparse, HasLeaves), 160), new Detail(Nature.Bush(i + 5, Fineness.Outline, HasLeaves), float.PositiveInfinity, false)));
         }
     }
 
@@ -273,8 +276,8 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse), 125),
-                new Detail(Nature.Tree(i + 1, Fineness.Sparse), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline), float.PositiveInfinity, false)));
+            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
+                new Detail(Nature.Tree(i + 1, Fineness.Sparse, HasLeaves), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline, HasLeaves), float.PositiveInfinity, false)));
         }
     }
 
