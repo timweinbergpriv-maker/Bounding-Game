@@ -682,6 +682,8 @@ Hilfe braucht.
   ohne Menü: `--map=river-town-2`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+  Das Land zwischen Straßen, Gewässern und Häusern wird in Parzellen geteilt (`Countryside.cs`); jede ist als Ganzes Wald, Feld, Wiese,
+  Obstwiese oder Brache. `MapFaults` in den Tests findet auf jeder Karte, was ineinander steht.
 - `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und
   Angreifen, `Mind.Drones.cs` lässt den einzelnen Mann ausweichen oder schießen. Die Zahlen stehen in `balance.json` unter `drones`,
   die Anzeige in `game/scripts/DroneView.cs`.

@@ -68,7 +68,7 @@ public class VehicleTests
     public void No_part_of_a_vehicle_gets_into_a_house_the_water_or_another_vehicle()
     {
         const float scrape = 0.25f;
-        var map = MapGenerator.Create(MapSettings.FromCode("gen5-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen6-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
         var simulation = new Simulation(map, 3);
         var random = new Random(3);
         Vector2 Somewhere() => simulation.World.Navigation.NearestDrivable(new(random.Next(5, map.Width - 5), random.Next(5, map.Depth - 5)));
