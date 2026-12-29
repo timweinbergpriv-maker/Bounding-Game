@@ -236,6 +236,22 @@
     "magazineCost": 0.5, "magazineSeconds": 4,
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
+  "defence": {
+    "startSupply": 350, "startMen": 40, "garrison": ["Rifle", "MachineGun", "Rifle", "Engineer", "Medic"],
+    "firstLullSeconds": 180, "lullSeconds": 90, "longestSeconds": 300, "brokenShare": 0.3, "supplyPerWave": 150,
+    "firstWorth": 16, "worthPerWave": 6, "mostWorth": 130, "secondAxisFrom": 4,
+    "attackers": {
+      "Rifle": { "from": 1, "worth": 8, "share": 4 },
+      "MachineGun": { "from": 1, "worth": 4, "share": 2 },
+      "Medic": { "from": 3, "worth": 2, "share": 0.5, "most": 2 },
+      "AntiTank": { "from": 2, "worth": 5, "share": 1 },
+      "Mortar": { "from": 3, "worth": 7, "share": 0.7, "most": 2 },
+      "Marksman": { "from": 3, "worth": 4, "share": 0.7, "most": 2 },
+      "Drone": { "from": 4, "worth": 6, "share": 0.7, "most": 2 },
+      "Carrier": { "from": 5, "worth": 14, "share": 0.7, "most": 2 },
+      "Tank": { "from": 7, "worth": 24, "share": 0.6, "most": 2 }
+    }
+  },
   "terrain": {
     "Grass": { "passable": true, "pathCost": 10, "speed": 1.0, "height": 0, "material": "None", "concealment": 0 },
     "Field": { "passable": true, "pathCost": 12, "speed": 0.85, "height": 0.3, "material": "Foliage", "concealment": 0.08 },

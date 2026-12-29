@@ -16,13 +16,25 @@ internal readonly record struct WireTruck(int Id, byte Player, ushort X, ushort 
 /// <summary>Patient is one more than the number of the man on it, 0 stands for nobody.</summary>
 internal readonly record struct WireStretcher(int Id, byte Player, ushort X, ushort Y, ushort Facing, int Patient, bool IsCarried);
 
+/// <summary>How a defence stands. Of the time left only whole seconds travel.</summary>
+internal sealed record WireDefence(ushort Wave, ushort Waves, byte Phase, ushort SecondsLeft, ushort Fallen, (ushort X, ushort Y)[] Axes)
+{
+    public const int MostAxes = 16;
+
+    public bool Equals(WireDefence? other) => other is not null
+        && (Wave, Waves, Phase, SecondsLeft, Fallen) == (other.Wave, other.Waves, other.Phase, other.SecondsLeft, other.Fallen)
+        && Axes.AsSpan().SequenceEqual(other.Axes);
+
+    public override int GetHashCode() => HashCode.Combine(Wave, Waves, Phase, SecondsLeft, Fallen, Axes.Length);
+}
+
 /// <summary>
 /// The operation as it travels. The figures, the lorries and the stretchers change all the time and are always sent; sites,
 /// structures and roads are sent only when they differ from the baseline.
 /// </summary>
 internal sealed record WireOperation(
     ushort Supply, ushort Inflow, ushort Men, ushort MenLimit, byte Support, byte EnemySupport, bool IsBaseLinked,
-    byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending,
+    byte BaseFall, byte EnemyBaseFall, byte Winner, byte Ending, WireDefence? Defence,
     WireSite[] Sites, WireStructure[] Structures, byte[] Roads, WireTruck[] Trucks, WireStretcher[] Stretchers)
 {
     public const int MostSites = 256;
@@ -41,6 +53,7 @@ internal sealed record WireOperation(
         && (Supply, Inflow, Men, MenLimit, Support, EnemySupport, IsBaseLinked, BaseFall, EnemyBaseFall, Winner, Ending)
             == (other.Supply, other.Inflow, other.Men, other.MenLimit, other.Support, other.EnemySupport, other.IsBaseLinked,
                 other.BaseFall, other.EnemyBaseFall, other.Winner, other.Ending)
+        && Defence == other.Defence
         && Sites.AsSpan().SequenceEqual(other.Sites) && Structures.AsSpan().SequenceEqual(other.Structures)
         && Roads.AsSpan().SequenceEqual(other.Roads) && Trucks.AsSpan().SequenceEqual(other.Trucks)
         && Stretchers.AsSpan().SequenceEqual(other.Stretchers);
@@ -85,8 +98,13 @@ internal sealed record WireOperation(
             (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
             (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
-            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, sites, structures, state.Roads, trucks, stretchers);
+            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending, ToWire(state.Defence), sites, structures, state.Roads, trucks, stretchers);
     }
+
+    private static WireDefence? ToWire(DefenceState? state) => state is null ? null : new WireDefence(
+        (ushort)Whole(state.Wave, ushort.MaxValue), (ushort)Whole(state.Waves, ushort.MaxValue), (byte)state.Phase,
+        (ushort)Whole(state.SecondsLeft, ushort.MaxValue), (ushort)Whole(state.Fallen, ushort.MaxValue),
+        [.. state.Axes.Select(axis => (Place(axis.X), Place(axis.Y)))]);
 
     /// <summary>Back to what the view works with. Fails when the host sent a value no enum knows.</summary>
     public OperationState ToState()
@@ -126,6 +144,8 @@ internal sealed record WireOperation(
         {
             Trucks = trucks,
             Stretchers = stretchers,
+            Defence = Defence is not { } defence ? null : new DefenceState(defence.Wave, defence.Waves, WireForm.Known<WavePhase>(defence.Phase),
+                defence.SecondsLeft, [.. defence.Axes.Select(axis => new Vector2(axis.X, axis.Y) / WireForm.PlaceSteps)], defence.Fallen),
         };
     }
 
@@ -144,6 +164,21 @@ internal sealed record WireOperation(
         writer.Byte(now.EnemyBaseFall);
         writer.Byte(now.Winner);
         writer.Byte(now.Ending);
+        writer.Flag(now.Defence is not null);
+        if (now.Defence is { } defence)
+        {
+            writer.UInt(defence.Wave);
+            writer.UInt(defence.Waves);
+            writer.Byte(defence.Phase);
+            writer.UInt(defence.SecondsLeft);
+            writer.UInt(defence.Fallen);
+            writer.UInt(defence.Axes.Length);
+            foreach (var (x, y) in defence.Axes)
+            {
+                writer.Fixed16(x);
+                writer.Fixed16(y);
+            }
+        }
         writer.UInt(now.Trucks.Length);
         foreach (var truck in now.Trucks)
         {
@@ -232,6 +267,7 @@ internal sealed record WireOperation(
         var enemyBaseFall = reader.Byte();
         var winner = reader.Byte();
         var ending = reader.Byte();
+        var defence = reader.Flag() ? ReadDefence(ref reader) : null;
         var trucks = new WireTruck[reader.UInt(MostTrucks)];
         for (var i = 0; i < trucks.Length; i++)
             trucks[i] = new WireTruck(reader.UInt(int.MaxValue), reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16(),
@@ -268,8 +304,20 @@ internal sealed record WireOperation(
         }
 
         if (sites is null || structures is null || roads is null) throw new WireException("Operation as before, but there is no before.");
-        return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending,
+        return new WireOperation(supply, inflow, men, menLimit, support, enemySupport, isBaseLinked, baseFall, enemyBaseFall, winner, ending, defence,
             sites, structures, roads, trucks, stretchers);
+    }
+
+    private static WireDefence ReadDefence(ref ByteReader reader)
+    {
+        var wave = (ushort)reader.UInt(ushort.MaxValue);
+        var waves = (ushort)reader.UInt(ushort.MaxValue);
+        var phase = reader.Byte();
+        var secondsLeft = (ushort)reader.UInt(ushort.MaxValue);
+        var fallen = (ushort)reader.UInt(ushort.MaxValue);
+        var axes = new (ushort X, ushort Y)[reader.UInt(WireDefence.MostAxes)];
+        for (var i = 0; i < axes.Length; i++) axes[i] = (reader.Fixed16(), reader.Fixed16());
+        return new WireDefence(wave, waves, phase, secondsLeft, fallen, axes);
     }
 
     private static SquadQueue ReadQueue(ref ByteReader reader)
