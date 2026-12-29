@@ -392,6 +392,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
+Auf „Leicht“ hat er wenige Trupps, erst wenn ihm alle Orte gehören, fordert er mehr an, damit die Operation zu Ende geht.
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
@@ -402,8 +403,10 @@ gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artil
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
-Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
-unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+Sicht und möglichst seitlich vom direkten Weg. Trupps, die schon nah am Ort sind, gehen von dort aus los. Mit genug Leuten lässt er erst die
+Artillerie auf den Ort schießen, wenn sie bereit und bezahlbar ist, dann gehen alle gemeinsam vor, begleitet von Mörserfeuer. Frische Trupps
+schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigenen Ort, bricht er den Angriff auf den Stützpunkt ab. Reichen die
+Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
