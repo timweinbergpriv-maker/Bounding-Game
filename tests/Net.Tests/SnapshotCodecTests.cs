@@ -408,7 +408,7 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
