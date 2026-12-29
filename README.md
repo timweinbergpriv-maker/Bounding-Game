@@ -135,6 +135,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | J gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf unten rechts |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
+| U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
@@ -290,6 +291,15 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
+- Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
+  Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
+  kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
+  Trupp kommt zuerst dran. Wartet ein Trupp an einem Vorposten, fährt der Lastwagen nach dem Abladen am Stützpunkt
+  auch ohne Ladung dorthin weiter. Mehr Leute, als die Mannstärke erlaubt, kommen nicht, und Besatzungen von
+  Fahrzeugen werden nicht aufgefüllt. Die Neuen sind unerfahren (`Experience.New`), gehen vom Lastwagen zu ihrem
+  Trupp, und wer den Schützen mit dem Maschinengewehr oder dem Werfer ersetzt, bekommt dessen Waffe
+  (`Simulation.Join`). Am Gebäude steht, für wie viele Leute Ersatz kommt oder warum keiner kommt. Die Zahlen
+  stehen in `balance.json` unter `operation.replacements`.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
@@ -298,11 +308,35 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 - Gewonnen hat, wer den Hauptstützpunkt des Gegners eine Minute lang hält oder seinen Rückhalt auf null bringt. Der
   Rückhalt sinkt bei dem, der weniger Orte hält.
 
+Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
+`--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
+
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
-vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
+übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
+
+## Verteidigung
+
+„Verteidigung“ im Hauptmenü ist die zweite Spielart gegen den Computer: eine Stellung halten, während er in Wellen angreift.
+Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelten die Regeln der Operation.
+
+- Stellung: Hauptstützpunkt und Baracke stehen in einem Ort mit Abstand zum Kartenrand, dazu zwei Trupps Schützen und je ein Trupp MG,
+  Pioniere und Sanitäter. Der Nachschub kommt über eine Straße. Orte in der Nähe einzunehmen lohnt sich weiterhin.
+- Wellen: Die erste kommt nach drei Minuten, die nächsten jeweils 90 Sekunden nach der letzten. Rechts oben läuft die Zeit.
+  „Welle rufen“ (U) lässt sie sofort kommen. Ein Pfeil auf der Karte und im Gelände zeigt, von wo sie erwartet wird. Ab der vierten
+  Welle greift ein Teil auch von einer zweiten Seite an, und die verrät niemand.
+- Jede Welle ist stärker als die vorige. Später kommen Mörser, Drohnen, Transportpanzer und Kampfpanzer dazu.
+- Abgewehrt ist eine Welle, wenn höchstens 30 % der Angreifer noch kämpfen können. Der Rest zieht sich zum Kartenrand zurück und kommt
+  mit der nächsten wieder. Hält eine Welle zu lange durch, rückt die nächste nach. Für jede abgewehrte fährt ein Lastwagen mit
+  Nachschub los.
+- Gewonnen ist mit der letzten abgewehrten Welle, verloren, wenn der Gegner den Hauptstützpunkt eine Minute lang hält.
+
+Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, die Zahlen in `balance.json` unter `defence`. Wie weit ein
+einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
+Direkt starten lässt sie sich mit `-- --mode=defence --waves=5`.
 
 ## Mehrspieler
 
@@ -340,7 +374,16 @@ Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spi
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
 Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
+zum anderen Rechner und Datenmenge.
+
+Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
+zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
+ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen. Klappt es nicht, oder hat der
+Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
+sein Spiel, ist die Partie zu Ende.
+
+Das Netzmodul kann eine Revanche: Wünschen sie sich beide, beginnt über dieselbe Verbindung eine neue Partie
+auf derselben Karte, ohne neue Einladung. Den Knopf dafür bekommt der Bildschirm am Spielende.
 
 ### Zum Testen auf einem Rechner
 
@@ -354,6 +397,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
 | `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+| `--rematch=20` | Wünscht sich nach 20 Sekunden jeder Partie eine Revanche. Bei beiden Programmen angegeben, beginnt alle 20 Sekunden eine neue Partie über dieselbe Verbindung. |
 | `--stun=203.0.113.1:3478` | Fragt diese Adresse statt der öffentlichen Dienste, wo das Spiel von außen zu sehen ist. Mehrere mit Komma. Für das Router-Labor unten. |
 
 Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ (englisch „Customize Run
@@ -365,7 +409,7 @@ Einzelspiel das Kreuz wieder entfernen.
 
 `tools/natlab` stellt auf einem Linux-Rechner zwei Heimnetze mit je einem Router nach und prüft, ob zwei
 Spiele dahinter zusammenfinden: mit und ohne Antwort, im selben Heimnetz, mit Portfreigabe, mit Routern,
-die den Port wechseln, und über IPv6. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
+die den Port wechseln, über IPv6, und nach zwölf Sekunden toter Leitung, auch wenn beide Router dabei alles vergessen. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
 verlässt den Rechner.
 
 ```
@@ -456,8 +500,12 @@ Hilfe braucht.
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
   eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat). `Invite.cs` ist die Einladung als
   kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
-  Router dessen Antwort durchlässt.
+  Router dessen Antwort durchlässt. `Rejoin` ruft den Host nach einem Abbruch wieder an. `IRematch`
+  (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
+- `game/licenses`: Lizenztexte, die das Spiel im Hauptmenü unter „Lizenzen“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
+  hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
+  `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.

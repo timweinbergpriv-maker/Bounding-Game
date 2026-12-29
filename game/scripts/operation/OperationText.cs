@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Bounding.Sim;
 using SimVector = System.Numerics.Vector2;
 
@@ -53,6 +55,30 @@ public static class OperationText
 
     private static string A(SiteKind kind) => kind == SiteKind.Town ? "eine Stadt" : kind == SiteKind.Village ? "ein Dorf" : "einen Hof";
 
+    /// <summary>The point of the compass that lies there, as in "aus Nordosten". North is up on the map.</summary>
+    public static string Direction(SimVector from, SimVector to)
+    {
+        var way = to - from;
+        return (((int)MathF.Round(MathF.Atan2(way.X, -way.Y) / (MathF.PI / 4)) + 8) % 8) switch
+        {
+            0 => "Norden",
+            1 => "Nordosten",
+            2 => "Osten",
+            3 => "Südosten",
+            4 => "Süden",
+            5 => "Südwesten",
+            6 => "Westen",
+            _ => "Nordwesten",
+        };
+    }
+
+    /// <summary>Where the next wave is expected to come from, seen from the base.</summary>
+    public static string Origin(DefenceState defence, OperationState operation)
+    {
+        var home = operation.Structures.FirstOrDefault(structure => structure.Kind == StructureKind.Base);
+        return defence.Axes.Length == 0 ? "" : Direction(Middle(home), defence.Axes[0]);
+    }
+
     public static string Explain(BuildProblem problem) => problem switch
     {
         BuildProblem.TooFar => "Das ist zu weit weg von deinem Stützpunkt.",
@@ -90,16 +116,20 @@ public static class OperationText
             News.OutpostLost => "Du hast einen Vorposten verloren.",
             News.OutpostTaken => "Du hast einen Vorposten des Gegners eingenommen. Sein Vorrat gehört jetzt dir.",
             News.OutpostEmpty => "Ein Vorposten hat keinen Vorrat mehr.",
+            News.MenArrived => "Ersatzleute sind angekommen und gehen zu ihren Trupps.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
+            News.WaveComes when operation.Defence is { } defence => Words.Of($"Welle {defence.Wave} greift an, vermutlich aus {Origin(defence, operation)}."),
+            News.WaveBeaten when operation.Defence is { Phase: WavePhase.Lull } defence => Words.Of($"Welle {defence.Wave - 1} ist abgewehrt. Ein Lastwagen mit Nachschub ist unterwegs."),
+            News.WaveBeaten => "Die letzte Welle ist abgewehrt.",
             _ => "Der Gegner steht in deinem Stützpunkt!",
         };
     }
 
     /// <summary>Bad news stand out.</summary>
     public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked
-        or News.OutpostLost or News.OutpostEmpty;
+        or News.OutpostLost or News.OutpostEmpty or News.WaveComes;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

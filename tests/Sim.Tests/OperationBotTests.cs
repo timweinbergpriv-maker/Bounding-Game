@@ -74,15 +74,20 @@ public class OperationBotTests
     public void Not_every_match_brings_the_same_heavier_squads()
     {
         var kinds = new System.Collections.Concurrent.ConcurrentDictionary<SquadType, bool>();
+        var matches = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
         Parallel.For(1, 7, seed =>
         {
             var simulation = Operation(Generated, (uint)seed);
             Play(simulation, 700, 0, 1);
             foreach (var squad in simulation.Squads) kinds[squad.Type] = true;
+            matches[string.Join(",", simulation.Squads.Select(squad => squad.Type).Distinct().Order())] = true;
         });
         Assert.Contains(SquadType.MachineGun, kinds.Keys);
         Assert.Contains(SquadType.Drone, kinds.Keys);
-        Assert.Contains(SquadType.Mortar, kinds.Keys);
+        // Which of the other kinds shows up within these few matches hangs on how the fights go: over 36 of
+        // them a mortar comes in 3 to 8 and a jammer in 7 to 17. So any of them will do, as long as the matches differ.
+        Assert.Contains(kinds.Keys, kind => kind is SquadType.Mortar or SquadType.Jammer or SquadType.AntiTank or SquadType.Marksman);
+        Assert.True(matches.Count >= 2, "Every match brought the same kinds of squads.");
     }
 
     [Fact]
@@ -129,6 +134,37 @@ public class OperationBotTests
             least = MathF.Min(least, vehicle.Damage);
         }
         Assert.Equal(0, least);
+    }
+
+    [Fact]
+    public void A_harder_one_brings_more_men_and_an_easy_one_takes_its_time()
+    {
+        var levels = Enum.GetValues<BotLevel>();
+        var men = new int[levels.Length];
+        var first = new int[levels.Length];
+        Parallel.For(0, levels.Length, i =>
+        {
+            var simulation = Operation(Generated, 1);
+            IBot[] bots = [new OperationBot(1, simulation.Map, levels[i])];
+            Play(simulation, 10, bots);
+            first[i] = simulation.TakeReplay().Commands.Count;
+            Play(simulation, 440, bots);
+            men[i] = simulation.Soldiers.Count(man => man.Squad.Player == 1 && man.Squad.Type.IsFighting());
+        });
+        Assert.Equal(0, first[(int)BotLevel.Easy]);
+        Assert.True(first[(int)BotLevel.Normal] > 0);
+        Assert.True(men[(int)BotLevel.Easy] < men[(int)BotLevel.Normal] && men[(int)BotLevel.Normal] <= men[(int)BotLevel.Hard], string.Join(", ", men));
+    }
+
+    [Fact]
+    public void A_saved_operation_keeps_how_well_the_computer_plays()
+    {
+        var simulation = Operation("village", 1);
+        var session = new LocalSession(simulation, 0, new OperationBot(1, simulation.Map, BotLevel.Hard));
+        using var file = new MemoryStream();
+        session.Save(file, "Operation", new DateTime(2026, 12, 29, 12, 0, 0));
+        file.Position = 0;
+        Assert.Equal(BotLevel.Hard, LocalSession.Load(file).Session.Level);
     }
 
     [Fact]

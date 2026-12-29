@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -28,6 +29,9 @@ public sealed class SignStack
     private readonly List<(Vector3 Place, Rect2 Area)> _enemies = [];
     private readonly List<Rect2> _taken = [];
 
+    /// <summary>Where the overlay lies on the screen. Signs keep out of it.</summary>
+    public Func<IReadOnlyList<Rect2>> Overlay { get; set; } = () => [];
+
     /// <summary>What the signs covered when they were last drawn, with the names beside them.</summary>
     public IReadOnlyList<Rect2> Areas => _taken;
 
@@ -51,6 +55,8 @@ public sealed class SignStack
         _own.Clear();
         _enemies.Clear();
         _taken.Clear();
+        var overlay = Overlay();
+        _taken.AddRange(overlay);
         // Places beside the camera lie so far outside that they could not even be drawn.
         var picture = canvas.GetViewportRect().Grow(100);
         var enemies = new List<Rect2>();
@@ -69,7 +75,10 @@ public sealed class SignStack
             }
             var known = placed.SquadId is { } squad && _shifts.TryGetValue(squad, out var last) ? last : ((Vector2 Wanted, Vector2 Now)?)null;
             var wanted = FreePlace(new Rect2(usual + bounds.Position, room), _taken, known?.Wanted);
-            _taken.Add(new Rect2(usual + bounds.Position + wanted, room));
+            var covered = new Rect2(usual + bounds.Position + wanted, room);
+            // Far behind the overlay there is no free place near enough. What is under it nobody sees anyway.
+            if (overlay.Any(part => part.Intersects(covered)) || (wanted != Vector2.Zero && !canvas.GetViewportRect().HasPoint(covered.GetCenter()))) continue;
+            _taken.Add(covered);
 
             var shift = known is { } before ? before.Now.Lerp(wanted, 1 - Mathf.Exp(-10 * seconds)) : wanted;
             if (placed.SquadId is { } moving) _shifts[moving] = (wanted, shift);
@@ -86,7 +95,15 @@ public sealed class SignStack
             var clicked = new Rect2(middle + bounds.Position, bounds.Size).Grow(Mathf.Max(3, (ClickSize - height) / 2));
             if (placed.Sign.IsOwn) _own.Add((placed.SquadId!.Value, clicked));
             else _enemies.Add((placed.Place, clicked));
-            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, hasAllNotes || isSelected || placed.IsNoteWanted);
+            DrawNote(canvas, placed, middle + new Vector2(bounds.End.X + 6, -height / 2), noteSize, isOnPaper, (hasAllNotes || isSelected || placed.IsNoteWanted) && IsNoteFree());
+
+            // The lines below the name are longer than it and may still reach into the overlay.
+            bool IsNoteFree()
+            {
+                var lines = placed.Note.Split('\n');
+                var note = new Rect2(middle.X + bounds.End.X + 6, middle.Y, lines.Max(line => MenuStyle.Bold.GetStringSize(Words.Of(line), fontSize: noteSize).X), lines.Length * (noteSize + 2));
+                return !overlay.Any(part => part.Intersects(note));
+            }
         }
     }
 

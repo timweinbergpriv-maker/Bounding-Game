@@ -72,6 +72,8 @@ public static class GameSettings
     public static readonly Setting Smoothing = new("smoothing", "Kantenglättung", ["Aus", "Niedrig", "Hoch"], 2, "Glättet treppenförmige Kanten. Kostet etwas Leistung.");
     public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2, "Bestimmt, wie fein die Schatten sind. Niedrig läuft flüssiger.");
 
+    public static readonly Setting ShowFrameRate = new("show_frame_rate", "Bildrate anzeigen", ["An", "Aus"], 1, "Zeigt im Gefecht oben neben der Uhr, wie viele Bilder pro Sekunde dein Rechner schafft.");
+
     public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke", "Macht alles zusammen leiser oder lauter.");
     public static readonly Setting BattleVolume = Volume("battle_volume", "Gefecht", "Schüsse, Einschläge und Rufe der Soldaten.");
     public static readonly Setting RadioVolume = Volume("radio_volume", "Funk", "Meldungen, die dir die Truppführer über Funk schicken.");
@@ -87,9 +89,16 @@ public static class GameSettings
 
     public static readonly IReadOnlyList<Setting> Play = [Language, CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, AutoSave, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
-    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
+    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
+
+    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 1, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    [
+        "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
+        "Der Computer baut zügig auf und kämpft um jeden Ort.",
+        "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
+    ]);
 
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
@@ -110,6 +119,17 @@ public static class GameSettings
     public static readonly Setting MapFields = new("map_crops", "Felder", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Wie viele Getreidefelder es gibt. Wer darin liegt, ist schwer zu sehen.");
     public static readonly Setting MapHedges = new("map_hedges", "Hecken und Baumreihen", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Sie säumen Felder und Wiesen und verdecken die Sicht.");
 
+    public static readonly Setting Waves = new("defence_waves", "Wellen", ["5", "8", "12", "Ohne Ende"], 1, "So viele Angriffe musst du abwehren. Jeder ist stärker als der vorige.",
+    [
+        "Fünf Angriffe. Die schweren Panzer kommen dabei noch nicht.",
+        "Acht Angriffe. Die letzten bringen Panzer mit.",
+        "Zwölf Angriffe. Ohne ausgebaute Stellung und Nachschub hältst du nicht bis zum Schluss.",
+        "Die Angriffe hören nicht auf. Es zählt, wie viele du abwehrst.",
+    ]);
+
+    /// <summary>How the next defence is set up.</summary>
+    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
+
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =
         [MapLength, MapRelief, MapTowns, MapVillages, MapFarms, MapRivers, MapStreams, MapWoods, MapWoodSize, MapFields, MapHedges];
@@ -127,7 +147,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Force).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

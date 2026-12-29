@@ -6,20 +6,20 @@ namespace Bounding.Game;
 /// <summary>One line of the operation panel that can be clicked: a note about its state, a name and what it costs.</summary>
 public partial class PanelRow : Control
 {
-    private const float Width = 330;
-    private const float NameAt = 200;
+    private const float Width = 390;
+    private const float NameAt = 224;
     private const float Gap = 14;
 
-    private readonly Label _name = MenuStyle.BattleText("", 13, MenuStyle.Light);
-    private readonly Label _cost = MenuStyle.BattleText("", 13, MenuStyle.Light);
-    private readonly Label _note = MenuStyle.BattleText("", 12, MenuStyle.FaintLight);
+    private readonly Label _name = MenuStyle.BattleText("", 15, MenuStyle.Light);
+    private readonly Label _cost = MenuStyle.BattleText("", 15, MenuStyle.Light);
+    private readonly Label _note = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
 
     public PanelRow(string name, Action pick)
     {
         _pick = pick;
-        CustomMinimumSize = new Vector2(Width, 23);
+        CustomMinimumSize = new Vector2(Width, 25);
         _name.Text = name;
         _cost.HorizontalAlignment = HorizontalAlignment.Right;
         _cost.Size = new Vector2(Width - NameAt, 0);
@@ -28,9 +28,9 @@ public partial class PanelRow : Control
         AddChild(_name);
         AddChild(_cost);
         AddChild(_note);
-        _name.Position = new Vector2(NameAt, 2);
-        _cost.Position = new Vector2(NameAt, 2);
-        _note.Position = new Vector2(0, 3);
+        _name.Position = new Vector2(NameAt, 1);
+        _cost.Position = new Vector2(NameAt, 1);
+        _note.Position = new Vector2(0, 2);
         MouseEntered += QueueRedraw;
         MouseExited += QueueRedraw;
     }

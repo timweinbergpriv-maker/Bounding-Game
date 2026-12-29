@@ -10,6 +10,9 @@ public enum GameMode : byte
 
     /// <summary>Both sides start with a base and two squads, build up, take sites and live on supply.</summary>
     Operation,
+
+    /// <summary>One side holds a position with a base against waves of the other.</summary>
+    Defence,
 }
 
 /// <summary>A place to take, by the houses around it.</summary>
@@ -42,6 +45,9 @@ public enum Ending : byte
 
     /// <summary>The loser held fewer sites for so long that his command called the operation off.</summary>
     SupportLost,
+
+    /// <summary>The winner has beaten off every wave.</summary>
+    Held,
 }
 
 /// <summary>Something about the operation that a player should hear of.</summary>
@@ -78,6 +84,13 @@ public enum News : byte
 
     /// <summary>The stock of an outpost is used up.</summary>
     OutpostEmpty,
+
+    /// <summary>The next wave of a defence is on its way.</summary>
+    WaveComes,
+    WaveBeaten,
+
+    /// <summary>New men have come for squads that had lost some.</summary>
+    MenArrived,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>
@@ -94,11 +107,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that
 /// explosions have brought down from one that is still going up. Which squads it has been asked
 /// for and how far the first of them is, is only told to its owner. So are the stock of an
-/// outpost and whether a road from the base to it is free.
+/// outpost, whether a road from the base to it is free, and how many men the squads that
+/// wait at the base or the outpost are short of.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false)
+    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0)
 {
     public float DistanceTo(Vector2 place) =>
         Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
@@ -125,6 +139,15 @@ public enum ForceSize : byte
 }
 
 /// <summary>
+/// What an operation has cost and brought one side. Out counts the men who could no longer fight when it
+/// ended, the dead among them. Sites are those that counted for the side at the end.
+/// </summary>
+public readonly record struct SideResult(int Squads, int Men, int Out, int Dead, int VehiclesLost, int LorriesLost, int Sites);
+
+/// <summary>How it all stood in the moment the operation was decided, one entry for each player. Then nothing is a secret any more.</summary>
+public sealed record OperationResult(int Tick, SideResult[] Sides);
+
+/// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
 /// travels on and 2 where a way he needs is closed. BaseFall and EnemyBaseFall run from 0 to 1 while
@@ -143,4 +166,10 @@ public sealed record OperationState(
 
     /// <summary>What a site of that kind brings per minute.</summary>
     public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
+
+    /// <summary>Null while the operation goes on.</summary>
+    public OperationResult? Result { get; init; }
+
+    /// <summary>How it stands with the waves, or null unless this is a defence.</summary>
+    public DefenceState? Defence { get; init; }
 }

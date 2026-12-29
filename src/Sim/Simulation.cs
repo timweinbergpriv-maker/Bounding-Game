@@ -28,7 +28,12 @@ public sealed class Simulation
     public GameMap Map => _world.Map;
     internal World World => _world;
     public int Tick => _world.Tick;
-    public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
+    public GameMode Mode => _world.Operation switch
+    {
+        null => GameMode.Battle,
+        { Defence: not null } => GameMode.Defence,
+        _ => GameMode.Operation,
+    };
 
     /// <summary>True when the player may let shells come down to try things out. Never in a match against people.</summary>
     public bool AllowsTrials { get; set; }
@@ -65,8 +70,37 @@ public sealed class Simulation
         return squad;
     }
 
+    /// <summary>
+    /// A new man for a squad that has lost some. He gets off at the given place and walks to his
+    /// squad, which does not count on him before he is there. He takes the place in the fireteam
+    /// that is weakest, and the weapon of the squad when nobody alive carries it any more.
+    /// </summary>
+    internal Soldier Join(Squad squad, Vector2 place)
+    {
+        var values = Balance.Default.Squads[squad.Type];
+        var alive = squad.Members.Where(member => member.Condition.IsAlive).ToList();
+        var carriers = alive.Count(member => member != squad.Members[0] && member.Weapon.Type == values.Weapon && (member.Gear?.Type ?? GearType.None) == values.Gear);
+        var (weapon, gear) = carriers < Math.Min(values.Carriers, values.Size - 1) ? (values.Weapon, values.Gear) : (WeaponType.Rifle, GearType.None);
+        var fireteam = Enumerable.Range(0, values.Fireteams).MinBy(team => alive.Count(member => member.Fireteam == team));
+        var facing = Formations.Facing(squad.Centre - place);
+        var soldier = new Soldier(_world, squad, fireteam, weapon, _seed, new Recruit(null, Experience.New), gear)
+        {
+            Facing = facing,
+            WantedFacing = facing,
+            OrderedFacing = facing,
+            IsAway = true,
+        };
+        _world.Places.Deploy(soldier, place);
+        _world.Soldiers.Add(soldier);
+        squad.Add(soldier);
+        return soldier;
+    }
+
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
     public void BeginOperation(ForceSize force = ForceSize.Small) => Operation.Begin(this, force: force);
+
+    /// <summary>Turns the match into a defence: the first player holds a position, the other one attacks it in waves.</summary>
+    public void BeginDefence(DefenceOptions? options = null) => Operation.Begin(this, options ?? new DefenceOptions(), _seed);
 
     /// <summary>An operation for a script: only the first player gets squads, and nobody wins.</summary>
     internal void BeginLesson() => Operation.Begin(this, isLesson: true);
@@ -184,7 +218,7 @@ public sealed class Simulation
             _history.Add(new IssuedCommand(Tick, player, command));
             return;
         }
-        if (command is BuildCommand or RecruitCommand)
+        if (command is BuildCommand or RecruitCommand or CallWaveCommand)
         {
             if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));
             return;

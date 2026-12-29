@@ -700,7 +700,13 @@ public class OperationTests
 
         // After the end nothing counts any more.
         var supply = StateOf(simulation, 0).Supply;
+        var result = StateOf(simulation, 0).Result!;
+        Assert.InRange(result.Tick, 1, simulation.World.Tick);
+        Assert.Equal((2, 12, 0, 0), (result.Sides[1].Squads, result.Sides[1].Men, result.Sides[1].Out, result.Sides[1].Dead));
+        Assert.True(result.Sides[0].Sites > result.Sides[1].Sites);
+        simulation.World.Soldiers[0].Condition.Suffer(Wound.Dead, new RandomStream(1, 0));
         Run(simulation, 10);
+        Assert.Same(result, StateOf(simulation, 1).Result);
         Assert.Equal(supply, StateOf(simulation, 0).Supply);
     }
 

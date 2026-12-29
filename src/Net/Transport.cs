@@ -40,6 +40,12 @@ public interface ITransport : IDisposable
 
     void Disconnect(int peer);
 
+    /// <summary>
+    /// For the side that joined: calls the host again after the line to him broke. How that went is told
+    /// by the events, like the first time. False if this line has no way to try.
+    /// </summary>
+    bool Rejoin() => false;
+
     /// <summary>The largest unreliable message that fits into one packet to this peer.</summary>
     int MaxUnreliableSize(int peer);
 
