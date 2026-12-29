@@ -207,8 +207,9 @@ public class SharedLeadTests
         table.Run(2);
         client.HandOver(table.SquadsOf(0));
         table.Run(1);
-        // The host has everything, so the guest is dealt a new share at once.
-        Assert.Contains(table.SquadsOf(0), client.Leads);
+        // Who gives everything away has nothing left to lead, until he is given something back.
+        Assert.DoesNotContain(table.SquadsOf(0), client.Leads);
+        Assert.All(table.SquadsOf(0), squad => Assert.True(table.Host.Leads(squad)));
 
         client.AskForRematch();
         table.Host.AskForRematch();

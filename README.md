@@ -87,6 +87,13 @@ Gräben sind auch gedeckte Wege. Ein Trupp, der in der letzten halben Minute bes
 Nähe Granaten eingeschlagen sind, läuft durch einen Graben statt über das offene Feld daneben, solange der Weg dadurch höchstens etwa
 um die Hälfte länger wird. Ohne Gefahr gehen die Leute geradeaus.
 
+Mit „Grabenstellung“ heben Pioniere eine ganze Stellung auf einen Befehl aus: einen Graben von 15 Metern zum Kämpfen und hinter seiner
+Mitte ein überdachtes Stück von 8 Metern, in das die Leute bei Beschuss laufen. Der Graben kostet nichts, das Dach so viel wie ein
+Unterstand, und vier Pioniere brauchen dafür etwa vier Minuten. Klickst du dafür auf einen eigenen Vorposten oder bis 20 Meter daneben,
+entsteht die Stellung vor dem Vorposten, und das überdachte Stück führt bis kurz vor ihn. Sie liegt auf der Seite, auf die du klickst,
+bei einem Klick auf den Vorposten auf der Seite, die vom Hauptstützpunkt wegzeigt. Ist dort eine Straße oder ein Haus im Weg, nehmen
+die Pioniere die Seite mit dem meisten Platz. Die Stellung blickt immer genau nach Norden, Osten, Süden oder Westen.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -140,6 +147,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | G, U und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung oder einen Unterstand bauen oder Drohnennetze spannen |
+| I auf der Befehlskarte | Nur mit Pionieren: eine Grabenstellung ausheben, einen Graben mit einem Unterstand dahinter. Neben einem Vorposten entsteht sie vor ihm |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
@@ -461,6 +469,25 @@ Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
   einladen“. Das hält die Partie an und zeigt die Einladung wieder.
 - Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
+### Zwei gegen zwei
+
+Wer eröffnet, wählt bei „Gegner“ den Eintrag „2 gegen 2“. Gespielt wird eine Operation. Jede Seite hat zwei
+Plätze, bis zu drei Mitspieler treten mit derselben Einladung bei.
+
+- Wer beitritt, kommt auf die Seite mit weniger Spielern, bei Gleichstand zum Host. Der Erste ist also Gegner
+  des Hosts, der Zweite sein Partner, der Dritte wieder Gegner.
+- Solange die Partie nicht begonnen hat, zeigt das Spiel jedem Mitspieler „Seite wechseln“. Das geht, wenn auf
+  der anderen Seite ein Platz frei ist. So stellt ihr die Paare zusammen, bevor es losgeht.
+- Die Partie beginnt erst, wenn der Host „Jetzt beginnen“ wählt. Es müssen nicht alle Plätze besetzt sein:
+  Wer allein auf seiner Seite ist, führt sie allein. Eine Seite ohne Spieler führt der Computer, so stark wie
+  bei „Computergegner“ gewählt. Wer später beitritt, bekommt einen freien Platz und findet die Partie, wie sie
+  gerade steht.
+- Zwei auf einer Seite teilen sich die Trupps wie beim Spiel zusammen gegen den Computer: Jeder führt seine
+  eigenen, „Übergeben“ (Taste O) gibt Trupps an den Partner ab.
+- Geht jemand oder bricht seine Verbindung ab, hält die Partie für alle an. Kommt er von allein zurück, läuft
+  sie weiter. Sonst lässt der Host sie mit „Weiterspielen“ ohne ihn weiterlaufen.
+- Neben der Uhr steht, wie viele auf welcher Seite spielen, etwa „2 gegen 1“.
+
 ### Online spielen
 
 1. Beide brauchen dieselbe Fassung des Spiels.
@@ -510,6 +537,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--host --pairs` | Als Host zwei gegen zwei spielen, mit zwei Plätzen je Seite. Dazu `--mode=operation`. |
 | `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |

@@ -68,6 +68,9 @@ internal static class ObstaclesLesson
             + "Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. "
             + "Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau."),
 
+        new Step("position", "Am schnellsten geht es mit {key:entrench}: Dann heben Pioniere einen Graben aus und bauen den Unterstand gleich dahinter. "
+            + "Klickst du dafür auf einen Vorposten, entsteht die Stellung vor ihm."),
+
         new Step("tank_mines", "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück {key:lay_tank_mines}. "
             + "Dann legt Alfa Panzerminen quer über die Straße.",
             new Goal("Alfa im Ring Panzerminen legen lassen", stage => stage.HasBegun(Alfa, WorkKind.TankMine)),
