@@ -127,6 +127,24 @@ public sealed class LocalSession : IGameSession
         return new CapturedMatch(info, SavedMatch.State(_simulation, Player, _bots, Script));
     }
 
+    /// <summary>
+    /// Writes the match down from now on, so that it can be watched again. Not for a scripted one: its script steps in
+    /// from outside, which no command tells.
+    /// </summary>
+    public void Record()
+    {
+        if (Script is not null || _simulation.Recorder is not null) return;
+        _loop.Settle();
+        _ = new Recorder(_simulation, Player);
+    }
+
+    /// <summary>The match so far, from the call of <see cref="Record"/> on. Null if it is not being recorded.</summary>
+    public MatchRecording? TakeRecording(DateTime now, string view = "")
+    {
+        _loop.Settle();
+        return _simulation.Recorder?.Take(_simulation, Player, now, view);
+    }
+
     public void Advance(double seconds)
     {
         if (Script is { HoldsMatch: true }) return;

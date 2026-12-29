@@ -18,6 +18,8 @@ public sealed class Simulation
     private readonly Queue<(int Player, Command Command)> _pending = new();
     private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
+    [NotSaved] private CommandFeed? _feed;
+    [NotSaved] private Recorder? _recorder;
 
     public Simulation(GameMap map, uint seed)
     {
@@ -27,6 +29,14 @@ public sealed class Simulation
 
     public GameMap Map => _world.Map;
     internal World World => _world;
+
+    /// <summary>Whoever writes down this match, if anyone does.</summary>
+    internal Recorder? Recorder
+    {
+        get => _recorder;
+        set => _recorder = value;
+    }
+
     public int Tick => _world.Tick;
     public GameMode Mode => _world.Operation switch
     {
@@ -119,10 +129,22 @@ public sealed class Simulation
     public IReadOnlyList<Command> WaitingOf(int player) =>
         [.. _pending.Where(pending => pending.Player == player).Select(pending => pending.Command)];
 
+    /// <summary>From now on takes its commands from a recording, which also holds those that are still waiting.</summary>
+    internal void PlayBack(CommandFeed feed)
+    {
+        _pending.Clear();
+        _feed = feed;
+    }
+
     public void Step()
     {
         _world.Events.Clear();
-        while (_pending.TryDequeue(out var pending)) Execute(pending.Player, pending.Command);
+        foreach (var issued in _feed?.At(Tick) ?? []) Submit(issued.Player, issued.Command);
+        while (_pending.TryDequeue(out var pending))
+        {
+            _recorder?.Note(Tick, pending.Player, pending.Command);
+            Execute(pending.Player, pending.Command);
+        }
         while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
@@ -144,6 +166,7 @@ public sealed class Simulation
         foreach (var soldier in _world.Soldiers) Live(soldier);
         _world.Operation?.Update(this);
         _world.Tick++;
+        _recorder?.NoteStep(this);
     }
 
     /// <summary>What the given player may see right now.</summary>
