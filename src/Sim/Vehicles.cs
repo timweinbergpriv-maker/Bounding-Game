@@ -183,6 +183,12 @@ internal sealed class Vehicles(World world)
     private const float OpenSeconds = 2.5f;
     private const float SpreadMetres = 5;
 
+    /// <summary>So fast it drives past somebody who lies in its way, while others pull him aside from so far ahead of it.</summary>
+    private const float PastMen = 1.2f;
+    private const float PullsAhead = 3;
+    private const float LyingClearance = 0.8f;
+    private const float PulledMetres = 0.06f;
+
     /// <summary>Hit this badly, a crew no longer fights it out.</summary>
     private const float BadlyDamaged = 0.5f;
 
@@ -352,7 +358,9 @@ internal sealed class Vehicles(World world)
             Aim(vehicle);
             Carry(vehicle);
         }
-        foreach (var vehicle in _all) MakeRoom(vehicle);
+        foreach (var vehicle in _all) MakeRoom(vehicle.Position, vehicle.Facing, new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2, vehicle.Speed);
+        foreach (var lorry in world.Operation?.Trucks ?? [])
+            if (!lorry.IsWreck) MakeRoom(lorry.Position, lorry.Facing, Lorries.Half, lorry.IsHeld || lorry.Unloading > 0 || lorry.WaitSeconds > 0 ? 0 : 1);
     }
 
     /// <summary>Has a squad get into the own vehicle at the place, if there is room for all of it.</summary>
@@ -595,6 +603,7 @@ internal sealed class Vehicles(World world)
                 wanted = (isBackwards ? values.ReverseSpeed : values.Speed) * ground * Pace(vehicle)
                     * (vehicle.Damage >= BadlyDamaged ? 0.5f : 1) * MathF.Max(0.12f, MathF.Cos(MathF.Min(off * 1.5f, MathF.PI / 2)));
                 wanted = mustWait ? 0 : MathF.Min(wanted, MathF.Sqrt(2 * values.Acceleration * left));
+                if (IsManAhead(vehicle, isBackwards)) wanted = MathF.Min(wanted, PastMen);
                 if (isBackwards) wanted = -wanted;
                 if (vehicle.MakesRoomSeconds > 0)
                 {
@@ -711,7 +720,54 @@ internal sealed class Vehicles(World world)
             }
             ahead = Vector2.Normalize(ahead + side * (across > 0 ? -1 : 1) * (room - MathF.Abs(across)) / room);
         }
+        foreach (var lorry in world.Operation?.Trucks ?? []) Pass(lorry.Position, 2 * Lorries.Half.Y, 1);
+        foreach (var man in world.Soldiers)
+            if (IsLyingThere(man)) Pass(man.Position, 1, 0.4f);
         return ahead;
+
+        void Pass(Vector2 place, float width, float gap)
+        {
+            var offset = place - vehicle.Position;
+            float along = Vector2.Dot(offset, ahead), across = Vector2.Dot(offset, side);
+            var room = (vehicle.Values.Width + width) / 2 + gap;
+            if (along <= 0 || along > LookAheadMetres + vehicle.Values.Length / 2 || MathF.Abs(across) > room) return;
+            ahead = Vector2.Normalize(ahead + side * (across > 0 ? -1 : 1) * (room - MathF.Abs(across)) / room);
+        }
+    }
+
+    /// <summary>Unconscious or too badly hurt to move, and nobody carries him: whoever drives has to look out for him.</summary>
+    public static bool IsLyingThere(Soldier man) => man.Vehicle is null && !man.IsCarried && man.Storey == 0
+        && man.Condition is { IsAlive: true, IsConscious: false, IsCaptive: false, IsEvacuated: false };
+
+    /// <summary>True when somebody who cannot get up lies right in front of it, or behind it when it backs up.</summary>
+    private bool IsManAhead(Vehicle vehicle, bool isBackwards)
+    {
+        foreach (var man in world.Soldiers)
+        {
+            if (!IsLyingThere(man) || Vector2.DistanceSquared(man.Position, vehicle.Position) > 144) continue;
+            var local = vehicle.Local(man.Position);
+            if (isBackwards) local.X = -local.X;
+            if (local.X > 0 && local.X < vehicle.Values.Length / 2 + PullsAhead + 1 && MathF.Abs(local.Y) < vehicle.Values.Width / 2 + LyingClearance) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Has a vehicle that stands on the road drive a little to the side, so that a lorry of its own side gets past.</summary>
+    public void ClearRoad(Vehicle vehicle, int player, List<(Vector2 Place, float Facing)> road)
+    {
+        const float clearance = 4;
+        if (vehicle.IsWreck || vehicle.Way is not null || vehicle.Squad.Player != player || vehicle.Riding is Riding.GettingIn or Riding.GettingOut) return;
+        foreach (var metres in (float[])[6, 9, 12])
+        {
+            foreach (var turn in (float[])[0, MathF.PI, 0.6f, -0.6f, MathF.PI - 0.6f, 0.6f - MathF.PI, 1.2f, -1.2f, MathF.PI - 1.2f, 1.2f - MathF.PI])
+            {
+                var place = vehicle.Position + Formations.Direction(vehicle.Facing + turn) * metres;
+                if (road.Exists(point => Vector2.Distance(point.Place, place) < clearance + Lorries.Half.Y) || !world.Hulls.Fits(vehicle, place, vehicle.Facing)
+                    || !world.Navigation.CanDriveStraight(vehicle.Position, place)) continue;
+                Drive(vehicle, place, vehicle.Facing);
+                return;
+            }
+        }
     }
 
     /// <summary>The enemy the guns are worth firing at. Only a cannon does something to armour.</summary>
@@ -812,19 +868,29 @@ internal sealed class Vehicles(World world)
     }
 
     /// <summary>Nobody stands where a vehicle is: whoever is in its way steps aside.</summary>
-    private void MakeRoom(Vehicle vehicle)
+    private void MakeRoom(Vector2 middle, float facing, Vector2 hull, float speed)
     {
-        var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance);
+        var (ahead, right, half) = (Formations.Direction(facing), Formations.Right(facing), hull + new Vector2(ManClearance));
+        var far = hull.X + PullsAhead + LyingClearance;
         foreach (var man in world.Soldiers)
         {
-            if (man.Vehicle is not null || !man.Condition.IsConscious || Vector2.DistanceSquared(man.Position, vehicle.Position) > half.LengthSquared()) continue;
-            var local = vehicle.Local(man.Position);
+            if (man.Vehicle is not null || Vector2.DistanceSquared(man.Position, middle) > far * far + half.Y * half.Y) continue;
+            var local = new Vector2(Vector2.Dot(man.Position - middle, ahead), Vector2.Dot(man.Position - middle, right));
+            if (man.Condition is { IsConscious: false, IsCaptive: false })
+            {
+                // Nobody drives over him: somebody pulls him aside in time.
+                if (!IsLyingThere(man) || man.Rescuer is not null && MathF.Abs(speed) < 0.1f) continue;
+                var front = speed > 0.1f ? PullsAhead : 0;
+                var back = speed < -0.1f ? PullsAhead : 0;
+                if (local.X > hull.X + LyingClearance + front || local.X < -hull.X - LyingClearance - back || MathF.Abs(local.Y) > hull.Y + LyingClearance) continue;
+                var pull = right * (local.Y < 0 ? -1 : 1) * PulledMetres;
+                if (!world.Bodies.Pull(man, pull)) world.Bodies.Pull(man, -pull);
+                continue;
+            }
+            if (!man.Condition.IsAlive) continue;
             var room = half - Vector2.Abs(local);
             if (room.X <= 0 || room.Y <= 0) continue;
-            var ahead = Formations.Direction(vehicle.Facing);
-            var push = room.Y <= room.X
-                ? new Vector2(-ahead.Y, ahead.X) * (local.Y < 0 ? -1 : 1) * room.Y
-                : ahead * (local.X < 0 ? -1 : 1) * room.X;
+            var push = room.Y <= room.X ? right * (local.Y < 0 ? -1 : 1) * room.Y : ahead * (local.X < 0 ? -1 : 1) * room.X;
             var step = push.Length() > 0.3f ? push / push.Length() * 0.3f : push;
             if (world.Map.CanStep(man.Position, man.Position + step)) man.Position += step;
         }
