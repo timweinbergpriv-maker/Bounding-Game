@@ -29,7 +29,7 @@ internal sealed class Mortars(World world)
     {
         var place = new Vector3(target.X, world.Map.HeightAt(target) + 1, target.Y);
         return world.Soldiers.Any(soldier => soldier.Squad.Player == player && soldier.Condition is { IsConscious: true, Pressure: < Pressure.Pinned }
-            && Vector2.Distance(soldier.Position, target) <= Rules.SpotterRange && world.Visibility(soldier.Eyes, place) > 0.3f);
+            && Vector2.Distance(soldier.Position, target) <= Rules.SpotterRange && world.Visibility(soldier.Eyes, place, Light.Own) > 0.3f);
     }
 
     /// <summary>One bomb, which comes down within so many metres of the place.</summary>

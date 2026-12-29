@@ -87,11 +87,12 @@ public partial class Main : Node3D
                     {
                         Loaded = null,
                         Map = _map ?? _launch.Map,
+                        Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
-                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
+                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
                     Restore(loaded.View);
@@ -206,7 +207,7 @@ public partial class Main : Node3D
         AddChild(_status);
     }
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, (_launch.Defence ?? new DefenceOptions()) with { Level = _launch.Level }, _launch.Force);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
 
     private void Open(IGameSession session)
     {

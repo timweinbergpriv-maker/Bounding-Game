@@ -251,7 +251,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     }
 
     private void WriteWelcome(Guest guest) =>
-        new Welcome(guest.Player, _setup.Map, Simulation.TicksPerSecond, _options.TicksPerSnapshot, _match).Write(_writer);
+        new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot, _match).Write(_writer);
 
     private void Wish(bool wants)
     {

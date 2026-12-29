@@ -135,7 +135,23 @@ public static class GameSettings
     ]);
 
     /// <summary>How the next defence is set up.</summary>
-    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
+    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0), Attackers.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard));
+
+    public static readonly Setting TimeOfDay = new("time_of_day", "Tageszeit", ["Tag", "Dämmerung", "Nacht"], 0, "Wie hell es während der Partie ist.",
+    [
+        "Freie Sicht.",
+        "Man sieht nicht mehr ganz so weit wie am Tag. Schritte und Motoren sind etwas weiter zu hören.",
+        "Ohne Wärmebild erkennt man niemanden, der weiter als 100 Meter weg ist. Wer schießt, verrät sich durch das Mündungsfeuer. Fahrzeuge, Drohnen und Scharfschützen sehen auch im Dunkeln.",
+    ]);
+    public static readonly Setting Weather = new("weather", "Wetter", ["Klar", "Regen", "Nebel", "Schnee"], 0, "Das Wetter bleibt die ganze Partie über gleich.",
+    [
+        "Freie Sicht.",
+        "Regen nimmt etwas Sicht. Vor allem übertönt er Schritte und Motoren, so kommt man näher heran.",
+        "Man sieht kaum 100 Meter weit. Auch Wärmebild hilft nicht.",
+        "Schneefall halbiert die Sicht und schluckt Geräusche.",
+    ]);
+
+    public static Conditions Conditions => new((Daylight)TimeOfDay.Choice, (Bounding.Sim.Weather)Weather.Choice);
 
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =
@@ -154,7 +170,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

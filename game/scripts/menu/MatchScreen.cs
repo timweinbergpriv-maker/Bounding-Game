@@ -37,9 +37,8 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        Setting[] choices = IsDefence ? [GameSettings.Waves, GameSettings.Attackers, GameSettings.MapKind] : hosts ? [GameSettings.Force, GameSettings.MapKind]
-            : [GameSettings.Opponent, GameSettings.Force, GameSettings.MapKind];
-        foreach (var choice in choices) AddChoice(choice);
+        Setting[] choices = IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force];
+        foreach (var choice in choices.Concat([GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind])) AddChoice(choice);
         ShowLandscape();
 
         AddChild(_sheet);
@@ -90,7 +89,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(hosts ? 2 : 3);
+        _rows.KeepFirst(hosts ? 4 : 5);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
@@ -193,7 +192,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = mode, Level = (IsDefence ? GameSettings.Attackers : GameSettings.Opponent).Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Map = Code, Conditions = GameSettings.Conditions, Mode = mode, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
             Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);

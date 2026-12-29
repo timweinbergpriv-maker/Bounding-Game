@@ -34,6 +34,7 @@ public enum MatchKind
 /// <param name="Force">How many men each side of an operation can bring up. <c>--force=large</c> on the command line.</param>
 /// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
+/// <param name="Conditions">Time of day and weather: <c>--time=night</c> and <c>--weather=snow</c>.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
@@ -48,7 +49,8 @@ public sealed record MatchLaunch(
     GameMode Mode = GameMode.Operation, BotLevel Level = BotLevel.Normal, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small,
     Invite? Invite = null,
     IPEndPoint[]? AddressServers = null,
-    int RematchAfter = 0)
+    int RematchAfter = 0,
+    Conditions Conditions = default)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
@@ -71,9 +73,11 @@ public sealed record MatchLaunch(
                 "--demo" => launch with { IsDemo = true },
                 "--map" when MatchSetup.Knows(value) => launch with { Map = value },
                 "--mode" when Enum.TryParse<GameMode>(value, ignoreCase: true, out var mode) => launch with { Mode = mode },
+                "--time" when Enum.TryParse<Daylight>(value, ignoreCase: true, out var daylight) => launch with { Conditions = launch.Conditions with { Daylight = daylight } },
+                "--weather" when Enum.TryParse<Weather>(value, ignoreCase: true, out var weather) => launch with { Conditions = launch.Conditions with { Weather = weather } },
                 "--force" when Enum.TryParse<ForceSize>(value, ignoreCase: true, out var force) => launch with { Force = force },
-                "--level" when Enum.TryParse<BotLevel>(value, ignoreCase: true, out var level) && Enum.IsDefined(level) => launch with { Level = level },
-                "--waves" => launch with { Defence = new DefenceOptions(Number(value, new DefenceOptions().Waves)) },
+                "--level" when Enum.TryParse<BotLevel>(value, ignoreCase: true, out var level) && Enum.IsDefined(level) => launch with { Level = level, Defence = (launch.Defence ?? new DefenceOptions()) with { Level = level } },
+                "--waves" => launch with { Defence = (launch.Defence ?? new DefenceOptions()) with { Waves = Number(value, new DefenceOptions().Waves) } },
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },
                 "--netlog" => launch with { IsLogged = true },
