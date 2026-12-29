@@ -14,7 +14,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
-    private const float LowestRow = 38;
+    private const float LowestRow = 36;
     private const float SheetTop = 96;
 
     private readonly RowList _rows = new();
