@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
 using SimVector = System.Numerics.Vector2;
@@ -56,8 +57,12 @@ public partial class Radio(IGameSession session) : Node
     private readonly Dictionary<int, double> _inFight = [];
     private readonly Dictionary<string, (double Time, int Squad)> _sent = [];
     private readonly Dictionary<int, double> _heard = [];
+    private Task _loading = Task.CompletedTask;
     private int? _sender;
     private AudioStream? _announcement;
+
+    /// <summary>What is said next, still being loaded. Meanwhile the key is down and the line hisses.</summary>
+    private Task<List<AudioStream>>? _coming;
     private int _nextPlayer;
     private float _wait;
     private double _time;
@@ -82,9 +87,16 @@ public partial class Radio(IGameSession session) : Node
         for (var i = 0; i < _surroundings.Length; i++) AddChild(_surroundings[i] = new AudioStreamPlayer { Bus = "Radio" });
         _hiss.Stream = RadioVoices.Hiss;
         session.Ticked += Listen;
+        _loading = Task.Run(RadioVoices.LoadSurroundings);
     }
 
-    public override void _ExitTree() => session.Ticked -= Listen;
+    public override void _ExitTree()
+    {
+        session.Ticked -= Listen;
+        // Nothing may still be loading when the game itself goes.
+        _coming?.Wait();
+        _loading.Wait();
+    }
 
     public override void _Process(double delta)
     {
@@ -98,6 +110,12 @@ public partial class Radio(IGameSession session) : Node
 
         _wait -= (float)delta;
         if (_wait > 0) return;
+        if (_coming is { } coming)
+        {
+            if (!coming.IsCompleted) return;
+            _coming = null;
+            foreach (var recording in coming.Result) _sentences.Enqueue(recording);
+        }
         if (_sender is null) StartNext();
         else if (_sentences.TryDequeue(out var sentence)) Speak(sentence);
         else Finish();
@@ -114,7 +132,7 @@ public partial class Radio(IGameSession session) : Node
         foreach (var shot in snapshot.Events.OfType<ShotEvent>()) Notice(snapshot, shot);
         foreach (var report in snapshot.Events.OfType<RadioEvent>())
         {
-            if (Find(snapshot, report.SoldierId) is not { } soldier) continue;
+            if (Find(snapshot, report.SoldierId) is not { } soldier || Allies.NameOf(session, soldier.SquadId) is not null) continue;
             var sentences = report.Text.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             // Whoever has more to say does not let go of the key in between.
             if (_waiting.Find(message => message.SoldierId == soldier.Id && message.To == report.ToSquad && _time - message.Time < 1) is { } same)
@@ -197,7 +215,8 @@ public partial class Radio(IGameSession session) : Node
         if (next.To is { } to && _callSigns.TryGetValue(to, out var other)) spoken.AddRange([other, RadioVoices.From]);
         if (_callSigns.TryGetValue(next.SquadId, out var name)) spoken.Add(name);
         spoken.AddRange(next.Sentences);
-        foreach (var recording in RadioVoices.Of(spoken, sender.Id, MoodOf(sender))) _sentences.Enqueue(recording);
+        var mood = MoodOf(sender);
+        _coming = Task.Run(() => RadioVoices.Of(spoken, sender.Id, mood));
 
         _sent[next.Text] = (_time, next.SquadId);
         _heard[next.SquadId] = _time;

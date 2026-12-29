@@ -32,7 +32,7 @@ public sealed class Situation(IGameSession session, ArmyView army)
 
         // The sign of the vehicle stands for those inside as well.
         var inside = session.Current.Soldiers.Where(army.IsPassenger).Select(man => man.SquadId).ToHashSet();
-        var names = CallSigns.Of(session.Current, session.Player);
+        var names = Allies.AllNames(session);
         var fit = session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).GroupBy(man => man.SquadId).ToDictionary(men => men.Key, men => men.Count());
         foreach (var squad in session.Current.Squads)
         {

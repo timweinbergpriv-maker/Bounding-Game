@@ -258,13 +258,14 @@ public sealed record StructureValues(float Cost, float Seconds, int Width, int D
 
 /// <summary>
 /// Men for squads that have lost some. They come with the lorry from the edge of the map, so many
-/// at most on each, and every one of them costs supply.
+/// at most on each. What one of them costs depends on his squad, see <see cref="RecruitValues"/>.
 /// </summary>
-public sealed record ReplacementValues(int PerLorry, float Cost);
+public sealed record ReplacementValues(int PerLorry);
 
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 /// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
-public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
+/// <param name="Replacement">What one new man for such a squad costs: about four fifths of his share of a new squad, without the rockets, bombs and drones it brings along. Crews of vehicles get none.</param>
+public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0, float Replacement = 0);
 
 /// <summary>How large the armies of an operation become.</summary>
 /// <param name="StartMen">How many men a side may have without any site.</param>
