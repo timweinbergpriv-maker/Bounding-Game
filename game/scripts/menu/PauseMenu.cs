@@ -7,7 +7,8 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Menu over a running match. While it is open the whole match stands still, unless others
-/// play in it: then only this player's view waits and the match goes on.
+/// play in it: then the match goes on and is seen to go on behind the menu, and only this
+/// player's orders wait (see <see cref="Controls.IsInMenu"/>).
 /// </summary>
 /// <param name="canRestart">Whether it is known how the match began.</param>
 /// <param name="save">Saves the match under a name, in place of an older one if given. Without it there is no saving.</param>
@@ -21,6 +22,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
 
     private readonly Control _front = new();
     private readonly VBoxContainer _standing = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private int _shownSecond;
     private MenuEntry _continue = null!;
     private MenuEntry _save = null!;
     private MenuEntry _load = null!;
@@ -92,21 +94,42 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
         else Open();
     }
 
+    public override void _ExitTree() => Controls.IsInMenu = false;
+
     private void Open()
     {
         Visible = true;
         GetTree().Paused = true;
         ShowStanding();
+        Controls.IsInMenu = matchGoesOn;
         _continue.GrabFocus();
+    }
+
+    private int Second => session is { Current: var now } ? (int)(now.Tick * Simulation.TickSeconds) : 0;
+
+    public override void _Process(double delta)
+    {
+        if (Visible && matchGoesOn && Second != _shownSecond) ShowStanding();
     }
 
     /// <summary>How the match stands, as far as the player can know it.</summary>
     private void ShowStanding()
     {
-        foreach (var child in _standing.GetChildren()) child.QueueFree();
+        foreach (var child in _standing.GetChildren())
+        {
+            _standing.RemoveChild(child);
+            child.QueueFree();
+        }
+        _shownSecond = Second;
+        // Behind this menu the fight is seen to go on, and nobody should take that for a mistake.
+        if (matchGoesOn)
+        {
+            _standing.AddChild(MenuStyle.Text("Die Partie läuft weiter.", 18, MenuStyle.Amber));
+            _standing.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = Control.MouseFilterEnum.Ignore });
+        }
         if (session is not { Current: var now }) return;
         var own = now.Soldiers.Where(man => man.Player == session.Player).ToList();
-        var seconds = (int)(now.Tick * Simulation.TickSeconds);
+        var seconds = Second;
         AddLine("Spielzeit", $"{seconds / 60}:{seconds % 60:00}", "");
         if (own.Count > 0) AddLine("Einsatzfähige Soldaten", Words.Of($"{own.Count(man => man.IsFit)} von {own.Count}"), "");
         if (now.Operation is not { } operation) return;
@@ -145,6 +168,7 @@ public partial class PauseMenu(bool matchGoesOn = false, bool canRestart = true,
     {
         Visible = false;
         GetTree().Paused = false;
+        Controls.IsInMenu = false;
         _isSaved = false;
         if (save is not null) _save.Text = "Speichern";
     }

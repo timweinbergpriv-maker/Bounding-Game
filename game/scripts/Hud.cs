@@ -98,7 +98,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         ListSquads();
 
         // One below the other: the clock, a bar of the match, and what has just happened.
-        _middle.AddThemeConstantOverride("separation", 8);
+        _middle.AddThemeConstantOverride("separation", 16);
         Add(_middle, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _standing = new StandingBar(session, BesideClock) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         _middle.AddChild(_standing);

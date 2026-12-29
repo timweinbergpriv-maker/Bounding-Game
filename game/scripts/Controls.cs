@@ -32,12 +32,12 @@ public sealed class Shortcut(string id, string label, string help, Key standard,
     /// <summary>What is printed on the key, on the keyboard of this player.</summary>
     public string KeyName => Controls.NameOf(Key);
 
-    /// <summary>True for the moment the key goes down. Never while the player writes a line of text: then keys are letters.</summary>
-    public bool IsPressed(InputEvent input) => Key != Key.None && !Controls.IsTyping
+    /// <summary>True for the moment the key goes down. Never while the keys are meant for something else (see <see cref="Controls.AreTaken"/>).</summary>
+    public bool IsPressed(InputEvent input) => Key != Key.None && !Controls.AreTaken
         && input is InputEventKey { Pressed: true, Echo: false, AltPressed: false } key && key.PhysicalKeycode == Key;
 
     /// <summary>True as long as the key is down, for what lasts while it is held.</summary>
-    public bool IsHeld => Key != Key.None && !Controls.IsTyping && Input.IsPhysicalKeyPressed(Key);
+    public bool IsHeld => Key != Key.None && !Controls.AreTaken && Input.IsPhysicalKeyPressed(Key);
 }
 
 /// <summary>
@@ -48,11 +48,17 @@ public static class Controls
 {
     private const string Section = "keys";
 
+    /// <summary>True while the player writes a line to the others in the middle of a match: then keys are letters.</summary>
+    public static bool IsTyping { get; set; }
+
+    /// <summary>True while a menu lies over a match that goes on behind it, as it does with others in it.</summary>
+    public static bool IsInMenu { get; set; }
+
     /// <summary>
-    /// True while the player writes a line to the others in the middle of a match. No key of the game works then,
+    /// True while the keys are meant for something else than the match. No key of the game works then,
     /// and what reads keys by itself has to ask here first.
     /// </summary>
-    public static bool IsTyping { get; set; }
+    public static bool AreTaken => IsTyping || IsInMenu;
 
     public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
     public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
