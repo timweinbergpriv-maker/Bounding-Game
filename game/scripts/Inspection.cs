@@ -48,6 +48,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private readonly Queue<Vector3> _lastShots = new();
     private readonly List<double> _times = [];
+    private readonly System.Diagnostics.Stopwatch _watch = new();
+    private double _code, _drawing, _card;
+    private bool _isWeighing;
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
@@ -559,12 +562,26 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         _clock += delta;
         if (_clock > WarmUp) _times.Add(delta * 1000);
+        if (_clock > WarmUp) Weigh();
         if (_clock < WarmUp + Measured) return;
         _times.Sort();
-        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, "
+        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, of it game code {_code / _times.Count:0.00} ms, drawing on the processor {_drawing / _times.Count:0.00} ms and on the graphics card {_card / _times.Count:0.00} ms, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
         GetTree().Quit();
+    }
+
+    /// <summary>Adds up where the time of a picture goes: all _Process and _Draw together, and the two halves of the drawing.</summary>
+    private void Weigh()
+    {
+        var viewport = GetViewport().GetViewportRid();
+        _drawing += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu();
+        _card += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        if (_isWeighing) return;
+        _isWeighing = true;
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        GetTree().ProcessFrame += _watch.Restart;
+        RenderingServer.FramePreDraw += () => _code += _watch.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
