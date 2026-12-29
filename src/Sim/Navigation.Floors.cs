@@ -11,6 +11,9 @@ internal sealed partial class Navigation
     /// <summary>So close he has to come to the end of the stairs before he can set foot on them.</summary>
     private const float StairsReach = 0.2f;
 
+    /// <summary>In metres.</summary>
+    private const float StairsEnd = 0.01f;
+
     /// <summary>Upstairs a man passes a corner with this much room beside him.</summary>
     private const float ElbowRoom = 0.3f;
 
@@ -167,7 +170,11 @@ internal sealed partial class Navigation
             return true;
         }
         var wish = Vector2.Dot(soldier.WantedVelocity, stairs.UpwardsAt(way));
-        way += step.Length() * (MathF.Abs(wish) < 0.01f ? 0 : MathF.Sign(wish));
+        var turn = MathF.Abs(wish) < 0.01f ? 0 : MathF.Sign(wish);
+        way += step.Length() * turn;
+        // A hair before the end he has arrived. Otherwise he would stand at its very point and still be on the stairs for good.
+        if (turn < 0 && way < StairsEnd) way = 0;
+        else if (turn > 0 && way > stairs.Length - StairsEnd) way = stairs.Length;
         soldier.Position = stairs.PointAt(way);
         soldier.Storey = stairs.HeightAt(way) > Building.StoreyHeight / 2 ? 1 : 0;
         soldier.Climbed = way <= 0 || way >= stairs.Length ? null : way;
