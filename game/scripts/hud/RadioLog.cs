@@ -8,18 +8,18 @@ namespace Bounding.Game;
 
 /// <summary>
 /// The radio to read along: who said what, the latest at the bottom. It goes on when the radio
-/// is muted. The head sets how loud it is.
+/// is muted. The head sets how loud it is. What stands here when much comes in is up to <see cref="RadioDigest"/>.
 /// </summary>
 public partial class RadioLog : VBoxContainer
 {
-    private const int MostLines = 6;
     private const double SecondsUntilFaint = 12;
     private const float FaintShare = 0.55f;
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
     private readonly SquadNames _names;
-    private readonly Queue<(RadioLine Line, int Tick)> _lines = [];
+    private readonly RadioDigest _digest = new();
+    private readonly Dictionary<RadioEntry, RadioLine> _lines = [];
     private readonly VBoxContainer _list = new();
     private int _said;
     private readonly DashRow _volume;
@@ -70,26 +70,31 @@ public partial class RadioLog : VBoxContainer
         {
             var sender = snapshot.Soldiers.FirstOrDefault(soldier => soldier.Id == message.SoldierId);
             if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name)) continue;
-            // What one squad answers another names the squad it is meant for.
-            var text = message.ToSquad is { } to && _names.TryGetValue(to, out var other) ? Words.Of($"An {other}: {message.Text}") : message.Text;
-            Add(snapshot.Tick, name, text, sender.SquadId);
+            _digest.Add(snapshot.Tick * Simulation.TickSeconds, sender.SquadId, name, message.ToSquad, message.Text, RadioWeights.Of(message.Text));
         }
         for (; Said is { } said && _said < said.Count; _said++)
-            Add(said[_said].Tick, said[_said].Speaker, said[_said].Text, said[_said].SquadId);
-        foreach (var (line, tick) in _lines)
-            line.Modulate = new Color(1, 1, 1, (snapshot.Tick - tick) * Simulation.TickSeconds > SecondsUntilFaint ? FaintShare : 1);
+            _digest.Add(said[_said].Tick * Simulation.TickSeconds, said[_said].SquadId, said[_said].Speaker, null, said[_said].Text, RadioWeight.Story);
+        ShowEntries(snapshot.Tick * Simulation.TickSeconds);
     }
 
-    private void Add(int tick, string name, string text, int? squad)
+    private void ShowEntries(double time)
     {
-        var seconds = (int)(tick * Simulation.TickSeconds);
-        var line = new RadioLine($"{seconds / 60}:{seconds % 60:00}", name, text, () =>
+        foreach (var (entry, line) in _lines.Where(line => !_digest.Entries.Contains(line.Key)).ToList())
         {
-            if (squad is { } id) _pick(id);
-        });
-        _list.AddChild(line);
-        _lines.Enqueue((line, tick));
-        if (_lines.Count > MostLines) _lines.Dequeue().Line.QueueFree();
+            _lines.Remove(entry);
+            line.QueueFree();
+        }
+        foreach (var entry in _digest.Entries)
+        {
+            if (!_lines.TryGetValue(entry, out var line))
+            {
+                // What one squad answers another names the squad it is meant for.
+                var text = entry.To is { } to && _names.TryGetValue(to, out var other) ? Words.Of($"An {other}: {entry.Text}") : entry.Text;
+                _list.AddChild(line = _lines[entry] = new RadioLine(entry, text, _pick));
+            }
+            line.Update();
+            line.Modulate = new Color(1, 1, 1, time - entry.Time > SecondsUntilFaint ? FaintShare : 1);
+        }
     }
 
     private void ChangeVolume(int volume)
