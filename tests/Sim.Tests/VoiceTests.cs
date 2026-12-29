@@ -37,6 +37,20 @@ public partial class VoiceTests
         Assert.True(isSettled.Count == 0, "Aufgenommen oder nicht mehr im Spiel, bitte aus Missing streichen: " + string.Join(" | ", isSettled));
     }
 
+    /// <summary>A message is spoken tensely as a whole when a part of it lacks the mood of the moment, so every part has to exist that way.</summary>
+    [Fact]
+    public void What_is_said_calmly_or_shouted_can_also_be_said_tensely()
+    {
+        foreach (var speaker in Directory.EnumerateDirectories(Path.Combine(Audio, "funk", "de")))
+        {
+            var tense = NamesIn("angespannt");
+            Assert.NotEmpty(tense);
+            Assert.Empty(NamesIn("ruhig").Union(NamesIn("geschrien")).Except(tense));
+
+            string[] NamesIn(string mood) => [.. Directory.EnumerateFiles(Path.Combine(speaker, mood), "*.wav").Select(file => Path.GetFileName(file))];
+        }
+    }
+
     private static HashSet<string> Spoken()
     {
         var spoken = new HashSet<string>();
