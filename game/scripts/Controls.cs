@@ -77,6 +77,9 @@ public static class Controls
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
     public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung.", Key.R);
 
+    public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
+        "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
+
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -121,7 +124,7 @@ public static class Controls
     [
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
-        ("Operation", [Recruit, Build, TurnBuilding]),
+        ("Operation", [Recruit, Build, TurnBuilding, CallWave]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),

@@ -245,6 +245,18 @@ public sealed record OperationValues(
     OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
+/// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
+public sealed record AttackerValues(int From, float Worth, float Share, int Most = 99);
+
+/// <summary>
+/// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
+/// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
+/// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
+/// </summary>
+public sealed record DefenceValues(
+    float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
+    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom, Dictionary<SquadType, AttackerValues> Attackers);
+
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
     MovementValues Movement,
@@ -273,6 +285,7 @@ public sealed record Balance(
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,
+    DefenceValues Defence,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();
