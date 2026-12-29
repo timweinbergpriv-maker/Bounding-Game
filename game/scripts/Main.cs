@@ -117,6 +117,7 @@ public partial class Main : Node3D
                         Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
                         Force = loaded.Session.Current.Operation?.Force ?? _launch.Force,
+                        Victory = loaded.Session.Current.Operation?.Victory ?? _launch.Victory,
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
@@ -263,7 +264,7 @@ public partial class Main : Node3D
         },
     ];
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions, Victory: _launch.Victory);
 
     /// <summary>The practice ground: first to be set up, then as a match.</summary>
     private void OpenSandbox()
@@ -344,7 +345,8 @@ public partial class Main : Node3D
             ShowsReach = () => _hud.ShowsReach,
         };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
-        _input.IsClickTaken = () => missions.IsBusy;
+        var aim = new DeedAim(views, _army, _hud, _planning);
+        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive;
         _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
@@ -377,14 +379,16 @@ public partial class Main : Node3D
             _hud.BuildWanted += kind =>
             {
                 fire.Cancel();
+                aim.Cancel();
                 placement.Start(kind);
             };
             _hud.FireWanted += kind =>
             {
                 placement.Cancel();
+                aim.Cancel();
                 fire.Start(kind);
             };
-            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy;
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), .. replay is null ? [new EndScreen(session, _hud, canRestart, _recording is null ? null : WatchAgain)] : Array.Empty<Node>(), placement, fire];
         }
@@ -399,7 +403,7 @@ public partial class Main : Node3D
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
-            .. operation,
+            .. operation, aim,
             .. setupTool is null ? Array.Empty<Node>() : [setupTool],
             .. pointers is null ? Array.Empty<Node>() : [pointers],
         ];

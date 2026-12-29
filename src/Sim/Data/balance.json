@@ -273,9 +273,10 @@
     "outpost": { "roadRange": 18, "spacing": 60, "most": 3, "stock": 120, "load": 40, "reserve": 60, "range": 30, "fallRange": 12, "fallSeconds": 20 },
     "magazineCost": 0.5, "magazineSeconds": 4,
     "replacements": { "perLorry": 4, "cost": 12 },
-    "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
+    "baseRadius": 25, "support": 100, "supportRegain": 0.5, "lastMen": 4
   },
   "defence": {
+    "baseFallSeconds": 60,
     "startSupply": 350, "startMen": 40, "garrison": ["Rifle", "MachineGun", "Rifle", "Engineer", "Medic"],
     "firstLullSeconds": 180, "lullSeconds": 90, "longestSeconds": 300, "brokenShare": 0.3, "supplyPerWave": 150,
     "firstWorth": 16, "worthPerWave": 6, "mostWorth": 130, "secondAxisFrom": 4,

@@ -26,16 +26,9 @@ public partial class MissionCard : PanelContainer
     public MissionCard()
     {
         Visible = false;
-        AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(MenuStyle.Night, 0.86f),
-            ContentMarginLeft = 22,
-            ContentMarginRight = 22,
-            ContentMarginTop = 14,
-            ContentMarginBottom = 12,
-        });
-        _title.AddThemeFontOverride("font", MenuStyle.Bold);
-        _deeds.AddThemeConstantOverride("separation", 22);
+        AddThemeStyleboxOverride("panel", MenuStyle.Plate(new Color(MenuStyle.Night, 0.93f), MenuStyle.Line, 16, 12));
+        _title.LabelSettings.Font = MenuStyle.Bold;
+        _deeds.AddThemeConstantOverride("separation", 6);
         var content = new VBoxContainer();
         content.AddChild(_title);
         content.AddChild(_state);

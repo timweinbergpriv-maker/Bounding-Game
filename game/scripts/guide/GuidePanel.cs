@@ -5,44 +5,38 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>The text of the script at the right edge: what is said, what is to do and how to go on.</summary>
-public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : Control
+public partial class GuidePanel(ScenarioRun run, Hud hud) : Control
 {
-    private const float TextWidth = 380;
-    private const int Margin = 24;
-    private const int Top = 64;
+    private const float TextWidth = 350;
+    private const int Margin = 15;
+    private const int Inset = 18;
 
     /// <summary>What the text takes from the right edge.</summary>
-    public const float Width = TextWidth + Margin;
+    public const float Width = TextWidth + 2 * Inset + Margin;
 
     private readonly VBoxContainer _content = new() { MouseFilter = MouseFilterEnum.Ignore };
-    private readonly Label _place = MenuStyle.BattleText("", 14, MenuStyle.FaintLight);
+    private readonly Label _place = MenuStyle.Caption("", 14);
     private readonly RichTextLabel _text = Paragraph(18, MenuStyle.Light);
     private readonly RichTextLabel _hint = Paragraph(16, MenuStyle.FaintLight);
     private readonly VBoxContainer _goals = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HFlowContainer _actions = new() { MouseFilter = MouseFilterEnum.Ignore };
 
-    /// <summary>The second one is for the map, whose paper is far brighter than the ground.</summary>
-    private readonly TextureRect[] _shades = [Shade(), Shade()];
+    private readonly HudPlate _plate = new(Inset, 16);
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        foreach (var shade in _shades)
-        {
-            AddChild(shade);
-            shade.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        }
-
-        AddChild(_content);
+        AddChild(_plate);
+        _plate.AddChild(_content);
         _content.AddThemeConstantOverride("separation", 14);
-        _content.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        _content.GrowHorizontal = GrowDirection.Begin;
-        _content.OffsetLeft = -(Margin + TextWidth);
-        _content.OffsetRight = -Margin;
-        _content.OffsetTop = Top;
+        _plate.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        _plate.GrowHorizontal = GrowDirection.Begin;
+        _plate.OffsetLeft = -Width;
+        _plate.OffsetRight = -Margin;
+        _plate.OffsetTop = Margin;
         _goals.AddThemeConstantOverride("separation", 8);
-        _actions.AddThemeConstantOverride("h_separation", 28);
+        _actions.AddThemeConstantOverride("h_separation", 10);
         foreach (var part in new Control[] { _place, _text, _goals, _hint, _actions }) _content.AddChild(part);
     }
 
@@ -82,12 +76,8 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
         if (run.ShowsHint && !_hint.Visible) Say(_hint, run.Step.Hint!);
         _hint.Visible = run.ShowsHint;
         // Below the lists of an operation, however far they are folded out.
-        _content.OffsetTop = Mathf.Max(Top, hud.CornerHeight + 20);
-        // Just large enough to carry the text, however long it is.
-        _shades[0].OffsetLeft = -(TextWidth + 340);
-        _shades[1].OffsetLeft = -(TextWidth + 140);
-        foreach (var shade in _shades) shade.OffsetBottom = Mathf.Max(360, _content.OffsetTop - Top + _content.Size.Y * 1.5f + 160);
-        _shades[1].Modulate = new Color(Colors.White, views.Share);
+        _plate.OffsetTop = Mathf.Max(Margin, hud.CornerHeight + 8);
+        _plate.ResetSize();
     }
 
     private void Play(Scenario scenario)
@@ -97,16 +87,12 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
     }
 
     private void AddAction(string text, string help, Action pressed, bool isFaint = false) => _actions.AddChild(
-        new ChoiceEntry(text, isFaint ? 16 : 20, pressed)
+        new ChoiceEntry(text, isFaint ? 15 : 18, pressed, isFaint ? ButtonLook.Plate : ButtonLook.Main)
         {
             // The keys belong to the match.
             FocusMode = FocusModeEnum.None,
             SizeFlagsVertical = SizeFlags.ShrinkEnd,
-            Chosen = !isFaint,
         }.Explain(help));
-
-    private static TextureRect Shade() =>
-        MenuStyle.Fade(MenuStyle.Night, [0, 0.62f, 1], [0.88f, 0.7f, 0], new Vector2(1, 0), Vector2.Zero, radial: true);
 
     private static void Say(RichTextLabel label, string text) => label.Text = GuideText.Fill(text, "[b]{0}[/b]");
 
@@ -126,8 +112,6 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
         label.AddThemeFontSizeOverride("normal_font_size", size);
         label.AddThemeFontSizeOverride("bold_font_size", size);
         label.AddThemeColorOverride("default_color", color);
-        label.AddThemeConstantOverride("outline_size", 5);
-        label.AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
         label.AddThemeConstantOverride("line_separation", 3);
         return label;
     }

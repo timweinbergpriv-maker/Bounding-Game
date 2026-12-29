@@ -44,9 +44,16 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
     {
         FocusMode = FocusModeEnum.None;
         Alignment = HorizontalAlignment.Left;
-        this.Explain(shortcut);
+        if (TooltipText.Length == 0) this.Explain(shortcut);
         GameSettings.Changed += Fit;
         Fit();
+    }
+
+    /// <summary>Says what a click does.</summary>
+    public KeyButton Pressing(Action press)
+    {
+        Pressed += press;
+        return this;
     }
 
     public override void _ExitTree() => GameSettings.Changed -= Fit;

@@ -59,8 +59,12 @@ public partial class OrderCard : PanelContainer
         (Controls.LayTankMines, WorkKind.TankMine),
     ];
 
+    /// <summary>Only for its name on the button. The key itself is fixed.</summary>
+    private static readonly Shortcut MoveKey = new("", "Hierhin vorrücken", "", Key.Enter);
+
     private readonly VBoxContainer _rows = new();
-    private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.FaintLight);
+    private readonly Label _title = MenuStyle.Text("", 20, MenuStyle.Light);
+    private readonly Label _distance = MenuStyle.Text("", 15, MenuStyle.FaintLight);
     private Action<Command>? _send;
     private int[] _squads = [];
     private int[] _fliers = [];
@@ -72,17 +76,20 @@ public partial class OrderCard : PanelContainer
     public OrderCard()
     {
         Visible = false;
-        AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(MenuStyle.Night, 0.86f),
-            ContentMarginLeft = 22,
-            ContentMarginRight = 22,
-            ContentMarginTop = 14,
-            ContentMarginBottom = 16,
-        });
+        AddThemeStyleboxOverride("panel", MenuStyle.Plate(new Color(MenuStyle.Night, 0.93f), MenuStyle.Line));
+        _title.LabelSettings.Font = MenuStyle.Bold;
+        _title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", 24);
+        head.AddChild(_title);
+        head.AddChild(_distance);
+        head.AddChild(new KeyButton(Controls.OpenCard, ["Schließen"]) { TextSize = 14, Air = 2 }.Pressing(Close));
         var content = new VBoxContainer();
-        content.AddChild(_title);
-        content.AddChild(_rows);
+        content.AddThemeConstantOverride("separation", 0);
+        content.AddChild(HudPlate.Inset(head, 16, 8));
+        content.AddChild(MenuStyle.Rule());
+        _rows.AddThemeConstantOverride("separation", 6);
+        content.AddChild(HudPlate.Inset(_rows, 16, 12));
         AddChild(content);
     }
 
@@ -93,6 +100,12 @@ public partial class OrderCard : PanelContainer
 
     /// <summary>Picks the engineers out of the selected squads.</summary>
     public Func<int[], int[]> EngineersAmong { get; set; } = _ => [];
+
+    /// <summary>What a squad is called on the radio.</summary>
+    public Func<int, string> CallSignOf { get; set; } = _ => "";
+
+    /// <summary>Metres from the selected squads to a place.</summary>
+    public Func<int[], System.Numerics.Vector2, float> DistanceTo { get; set; } = (_, _) => 0;
 
     /// <summary>True while the card stands open for a place on the ground.</summary>
     public bool HasTarget => Visible && _target is not null;
@@ -137,7 +150,8 @@ public partial class OrderCard : PanelContainer
         (_target, _squads, _send) = (target, squads, send);
         _fliers = target is null ? [] : FliersAmong(squads);
         _engineers = target is null ? [] : EngineersAmong(squads);
-        var whom = squads.Length == 1 ? "einen Trupp" : Words.Of($"{squads.Length} Trupps");
+        var whom = squads.Length == 1 ? CallSignOf(squads[0]) : Words.Of($"{squads.Length} Trupps");
+        _distance.Text = target is { } place ? Words.Of($"{DistanceTo(squads, place):0} m") : "";
         _title.Text = target is null ? Words.Of($"Einstellungen für {whom}") : Words.Of($"Befehl für {whom}");
         foreach (var row in _rows.GetChildren())
         {
@@ -146,7 +160,6 @@ public partial class OrderCard : PanelContainer
         }
         AddDeeds();
         foreach (var (setting, change) in Conducts.Choices(squads, conducts)) AddRow(setting, change);
-        AddButtons();
         Visible = true;
         ResetSize();
     }
@@ -212,85 +225,62 @@ public partial class OrderCard : PanelContainer
 
     private void AddDeeds()
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 20);
-        foreach (var (shortcut, deed) in Deeds)
+        if (_target is not null)
         {
-            if (IsPossible(deed)) row.AddChild(Entry(shortcut, () => Send(deed)));
+            var move = new KeyButton(MoveKey, ["Hierhin vorrücken"]) { TextSize = 19, Air = 8, IsMarked = true }
+                .Pressing(Move).Explain("Der Trupp geht zu dieser Stelle, so wie es unten eingestellt ist. Eingabetaste geht auch.");
+            _rows.AddChild(move);
         }
-        _rows.AddChild(WithoutFocus(row));
-
-        // A position is built at a place, so this row needs a target.
-        if (_target is not null) AddNamed("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
+        AddGrid("", [.. Deeds.Where(entry => IsPossible(entry.Deed)).Select(entry => Entry(entry.Shortcut, () => Send(entry.Deed)))]);
+        if (_fliers.Length > 0) AddGrid("Drohnen", [.. Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed)))]);
+        // A position is built at a place, so this needs a target.
+        if (_target is not null) AddGrid("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
             .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),
             .. _engineers.Length > 0 ? new[] { Entry(Controls.Entrench, Entrench) } : []]);
         if (_engineers.Length > 0)
-            AddNamed("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
-        if (_fliers.Length > 0) AddNamed("Drohnen", Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed))));
-        _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
+            AddGrid("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
+        AddTitle("Verhalten");
     }
 
-    private void AddNamed(string title, IEnumerable<Control> entries)
+    /// <summary>What can be done, three side by side.</summary>
+    private void AddGrid(string title, IReadOnlyList<Control> entries)
     {
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 20);
-        var name = MenuStyle.Text(title, 16, MenuStyle.FaintLight);
-        name.CustomMinimumSize = new Vector2(150, 0);
-        row.AddChild(name);
-        foreach (var entry in entries) row.AddChild(entry);
-        _rows.AddChild(WithoutFocus(row));
+        if (title.Length > 0) AddTitle(title);
+        var grid = new GridContainer { Columns = 3 };
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        foreach (var entry in entries)
+        {
+            entry.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            grid.AddChild(entry);
+        }
+        _rows.AddChild(grid);
     }
 
-    private static Control Entry(Shortcut shortcut, Action press)
+    private void AddTitle(string title)
     {
-        var text = shortcut.Key == Key.None ? shortcut.Label : Words.Of($"{shortcut.KeyName} {shortcut.Label}");
-        return new ChoiceEntry(text, 16, press).Explain(shortcut);
+        var caption = MenuStyle.Caption(title, 13);
+        caption.VerticalAlignment = VerticalAlignment.Bottom;
+        caption.CustomMinimumSize = new Vector2(0, 24);
+        _rows.AddChild(caption);
     }
+
+    private static Control Entry(Shortcut shortcut, Action press) => new KeyButton(shortcut, [shortcut.Label]) { Air = 5, IsFramed = true }.Pressing(press);
 
     private void AddRow(Setting setting, Func<int, ConductCommand> change)
     {
         var row = new HBoxContainer().Explain(setting.Help);
-        var name = MenuStyle.Text(setting.Label, 16, MenuStyle.FaintLight);
-        name.CustomMinimumSize = new Vector2(150, 0);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var name = MenuStyle.Text(setting.Label, 15, MenuStyle.FaintLight);
+        name.CustomMinimumSize = new Vector2(118, 0);
         row.AddChild(name);
-        row.AddChild(WithoutFocus(new ChoiceRow(setting, 16, choice =>
+        // The arrow keys belong to the camera during a battle.
+        var choices = new ChoiceRow(setting, 15, choice =>
         {
             setting.Choice = choice;
             _send?.Invoke(change(choice));
-        })));
+        }).WithoutFocus();
+        choices.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(choices);
         _rows.AddChild(row);
-    }
-
-    private void AddButtons()
-    {
-        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        row.AddThemeConstantOverride("separation", 30);
-        row.AddChild(new ChoiceEntry("Schließen", 16, Close).Explain("Schließt die Karte. Was du eingestellt hast, gilt weiter."));
-        _rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
-        _rows.AddChild(WithoutFocus(row));
-        if (_target is null) return;
-        var move = new Button { Text = "Vorrücken", FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand }
-            .Explain("Der Trupp geht zu dieser Stelle, so wie es oben eingestellt ist. Eingabetaste geht auch.");
-        foreach (var (state, color) in new[] { ("normal", MenuStyle.Light), ("hover", MenuStyle.Paper), ("pressed", MenuStyle.FaintLight) })
-        {
-            move.AddThemeStyleboxOverride(state, new StyleBoxFlat
-            {
-                BgColor = color, ContentMarginLeft = 18, ContentMarginRight = 18, ContentMarginTop = 6, ContentMarginBottom = 6,
-            });
-        }
-        foreach (var state in new[] { "font_color", "font_hover_color", "font_pressed_color" }) move.AddThemeColorOverride(state, MenuStyle.Ink);
-        move.AddThemeFontOverride("font", MenuStyle.Bold);
-        move.AddThemeFontSizeOverride("font_size", 16);
-        move.Pressed += Move;
-        row.AddChild(move);
-    }
-
-    /// <summary>The arrow keys belong to the camera during a battle.</summary>
-    private static Control WithoutFocus(Control row)
-    {
-        foreach (var child in row.GetChildren())
-            if (child is Button button) button.FocusMode = FocusModeEnum.None;
-        return row;
     }
 }

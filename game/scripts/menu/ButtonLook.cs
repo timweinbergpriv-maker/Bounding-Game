@@ -12,6 +12,9 @@ public enum ButtonLook
     /// <summary>One of several alternatives side by side that share a frame.</summary>
     Segment,
 
+    /// <summary>Nothing but the text, for a button on a plate that is already there.</summary>
+    Bare,
+
     /// <summary>One line of a list from which one is open.</summary>
     Line,
 }

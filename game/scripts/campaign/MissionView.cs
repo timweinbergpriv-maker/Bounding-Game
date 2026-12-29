@@ -12,8 +12,8 @@ namespace Bounding.Game;
 /// </summary>
 public partial class MissionView(ScenarioRun run, IGameSession session, CameraRig camera, BattleViews views) : CanvasLayer
 {
-    private const int Margin = 24;
-    private const int Top = 64;
+    private const int Margin = 15;
+    private const int Inset = 18;
     private const float TextWidth = 340;
     private const float SubtitleWidth = 800;
     private const int SubtitleTop = 118;
@@ -32,7 +32,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly Label _line = MenuStyle.BattleText("", 21, MenuStyle.Light);
     private readonly Queue<SpokenLine> _waiting = [];
     private GuideMarks _marks = null!;
-    private TextureRect _shade = null!;
+    private readonly HudPlate _plate = new(Inset, 14);
     private int _heard;
     private double _untilNextLine;
     private bool _canLeave;
@@ -49,21 +49,19 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
 
         var overlay = new CanvasLayer { Layer = 1 };
         AddChild(overlay);
-        _shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.62f, 1], [0.8f, 0.6f, 0], new Vector2(1, 0), Vector2.Zero, radial: true);
-        overlay.AddChild(_shade);
-        _shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        overlay.AddChild(_content);
+        overlay.AddChild(_plate);
+        _plate.AddChild(_content);
         _content.AddThemeConstantOverride("separation", 10);
-        _content.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        _content.GrowHorizontal = Control.GrowDirection.Begin;
-        _content.OffsetLeft = -(Margin + TextWidth);
-        _content.OffsetRight = -Margin;
-        _content.OffsetTop = Top;
+        _plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _plate.GrowHorizontal = Control.GrowDirection.Begin;
+        _plate.OffsetLeft = -(Margin + TextWidth + 2 * Inset);
+        _plate.OffsetRight = -Margin;
+        _plate.OffsetTop = Margin;
         _goals.AddThemeConstantOverride("separation", 8);
-        _actions.AddThemeConstantOverride("separation", 28);
+        _actions.AddThemeConstantOverride("separation", 8);
         _text.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _text.CustomMinimumSize = new Vector2(TextWidth, 0);
-        foreach (var part in new Control[] { MenuStyle.BattleText(run.Scenario.Title, 14, MenuStyle.FaintLight), _status, _text, _goals, _actions }) _content.AddChild(part);
+        foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _actions }) _content.AddChild(part);
 
         overlay.AddChild(_subtitle);
         _subtitle.AddThemeConstantOverride("separation", 0);
@@ -77,7 +75,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
 
         // Whatever was said before the match was saved has been read.
         _heard = run.Lines.Count;
-        views.RoomForText = TextWidth + Margin;
+        views.RoomForText = TextWidth + 2 * Inset + Margin;
         run.Changed += Follow;
         Follow();
     }
@@ -91,8 +89,8 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
         if (_canLeave != run.CanLeave) ShowActions();
         _marks.Show([.. run.Marks]);
-        _shade.OffsetLeft = -(TextWidth + 300);
-        _shade.OffsetBottom = Mathf.Max(260, _content.Size.Y * 1.5f + 130);
+        // It hangs on its upper end, so it has to be told to shrink.
+        _plate.ResetSize();
         ShowLines(delta);
     }
 

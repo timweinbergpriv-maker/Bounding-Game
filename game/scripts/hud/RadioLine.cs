@@ -18,11 +18,14 @@ public partial class RadioLine : HBoxContainer
     {
         (_entry, _pick) = (entry, pick);
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        AddThemeConstantOverride("separation", 10);
+        AddThemeConstantOverride("separation", 8);
         var seconds = (int)entry.Time;
         Add($"{seconds / 60}:{seconds % 60:00}", 14, MenuStyle.FaintLight, width: 34);
-        _sender = Add("", 15, MenuStyle.Light, width: 92, bold: true);
-        Add(text, 15, MenuStyle.Light);
+        _sender = Add("", 15, MenuStyle.Light, width: 78, bold: true);
+        // A long message goes on in a second line instead of reaching far into the picture.
+        var words = Add(text, 15, MenuStyle.Light);
+        words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _times = Add("", 14, MenuStyle.FaintLight);
         Update();
     }
@@ -50,7 +53,9 @@ public partial class RadioLine : HBoxContainer
 
     private Label Add(string text, int size, Color color, float width = 0, bool bold = false)
     {
-        var label = MenuStyle.BattleText(text, size, color, bold);
+        var label = MenuStyle.Text(text, size, color);
+        if (bold) label.LabelSettings.Font = MenuStyle.Bold;
+        label.VerticalAlignment = VerticalAlignment.Top;
         label.CustomMinimumSize = new Vector2(width, 0);
         AddChild(label);
         return label;
