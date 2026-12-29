@@ -23,10 +23,12 @@ public partial class NetStatus : CanvasLayer
     private ChoiceEntry _copy = null!;
     private ChoiceEntry _paste = null!;
     private ChoiceEntry _alone = null!;
+    private ChoiceEntry _side = null!;
     private ChoiceEntry _invite = null!;
     private Offer? _toCopy;
     private Action? _toPaste;
     private Action? _toGoOn;
+    private Action? _toChangeSide;
     private Action? _toInvite;
     private string? _copied;
 
@@ -63,8 +65,11 @@ public partial class NetStatus : CanvasLayer
             .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
         _offers.AddChild(_paste);
         _alone = new ChoiceEntry("", 20, () => _toGoOn?.Invoke(), isLight: true, isAction: true) { Visible = false }
-            .Explain("Die Partie läuft ohne deinen Mitspieler. Er kann später mit deiner Einladung dazukommen.");
+            .Explain("Die Partie läuft ohne die Mitspieler, die noch fehlen. Sie können später mit deiner Einladung dazukommen.");
         _offers.AddChild(_alone);
+        _side = new ChoiceEntry("Seite wechseln", 20, () => _toChangeSide?.Invoke(), isLight: true, isAction: true) { Visible = false }
+            .Explain("Du wechselst auf die andere Seite. Das geht, solange die Partie nicht begonnen hat und dort ein Platz frei ist.");
+        _offers.AddChild(_side);
 
         // In the line of the clock: the corners belong to the battle display, and below the clock it tells its news.
         Beside.AddThemeConstantOverride("separation", 26);
@@ -86,8 +91,11 @@ public partial class NetStatus : CanvasLayer
     /// <param name="copy">A text the player passes on, offered for the clipboard.</param>
     /// <param name="paste">A button that takes what the other player sent back.</param>
     /// <param name="alone">A button that lets the match go on without the other player.</param>
-    public void Say(string text, string details = "", Offer? copy = null, (string Label, Action Pressed)? paste = null, (string Label, Action Pressed)? alone = null)
+    /// <param name="changeSide">What the button does that takes someone who joined over to the other side.</param>
+    public void Say(string text, string details = "", Offer? copy = null, (string Label, Action Pressed)? paste = null, (string Label, Action Pressed)? alone = null, Action? changeSide = null)
     {
+        _toChangeSide = changeSide;
+        _side.Visible = changeSide is not null;
         _notice.Text = text;
         _details.Text = details;
         _details.Visible = details.Length > 0;
@@ -136,7 +144,7 @@ public partial class NetStatus : CanvasLayer
         ClientProblem.Unreachable => Words.Of(
             $"Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort})."),
         ClientProblem.OtherVersion => "Ihr braucht beide dieselbe Fassung. Holt euch beide die neueste.",
-        ClientProblem.Full => "Dort spielen schon zwei.",
+        ClientProblem.Full => "Dort ist kein Platz mehr frei.",
         ClientProblem.HostLeft => "",
         _ when byInvite => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt mit seiner Einladung neu bei.",
         _ => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt neu bei.",
@@ -144,6 +152,19 @@ public partial class NetStatus : CanvasLayer
 
     /// <summary>What the button is called that lets a match against the computer go on without the other player.</summary>
     public static string GoOnAlone(bool hasBegun) => hasBegun ? "Allein weiterspielen" : "Allein beginnen";
+
+    /// <summary>What the button is called that lets a match of two against two begin or go on with whoever is there.</summary>
+    public static string GoOn(bool hasBegun) => hasBegun ? "Weiterspielen" : "Jetzt beginnen";
+
+    /// <summary>Who is there in a match of two against two, for the one who looks at it from a side.</summary>
+    public static string Tell(Places places, int side) => Lines(
+        Words.Of($"Auf deiner Seite: {places.People[side]} von {places.Room[side]}. Auf der anderen Seite: {places.People[1 - side]} von {places.Room[1 - side]}."),
+        places.Free > 0 ? "Bleibt ein Platz frei, führt der andere seine Seite allein. Eine Seite ohne Spieler führt der Computer." : "");
+
+    /// <summary>The few words beside the clock on who plays whom, among more than two.</summary>
+    public static string Role(string role, Places places, int side) => places.People[1 - side] == 0
+        ? Words.Of($"{role}, {places.People[side]} gegen den Computer")
+        : Words.Of($"{role}, {places.People[side]} gegen {places.People[1 - side]}");
 
     /// <summary>What a host is told in large letters while a place in his match is empty.</summary>
     public static string Waiting(Absence missing) => missing switch

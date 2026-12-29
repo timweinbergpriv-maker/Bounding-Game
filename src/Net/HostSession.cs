@@ -42,7 +42,6 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     private readonly ITransport _transport;
     private readonly HostOptions _options;
     private const int HostSeat = 0;
-    private const int GuestSeat = 1;
 
     /// <summary>More squads than a side can ever have. A message that claims more is not ours.</summary>
     internal const int MostSquadsInMessage = 4096;
@@ -51,9 +50,17 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     private Simulation _simulation;
     private SimulationLoop _loop;
 
-    /// <summary>Who leads which squad, if two people lead one side together.</summary>
-    private LeadBook? _book;
-    private bool _wasShared;
+    /// <summary>For each side that two people can lead together, who leads which of its squads.</summary>
+    private readonly LeadBook?[] _books = new LeadBook?[2];
+    private readonly bool[] _wasShared = new bool[2];
+
+    /// <summary>For each side, whether a person leads it. Read by the computer players, which think on another thread.</summary>
+    private readonly bool[] _isLed = new bool[2];
+    private Places? _told;
+    private bool _playsAlone;
+
+    /// <summary>How many have to be in the match again for it to go on by itself, after someone went missing. 0 if it waits for nobody.</summary>
+    private int _awaited;
     private MatchSetup _setup;
     private int _match;
     private bool _runsInBackground;
@@ -79,8 +86,12 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond };
         transport.Disconnected += (peer, cause) =>
         {
-            if (_guests.Remove(peer, out var guest) && guest.Player >= 0)
-                Missing = cause == DisconnectCause.TimedOut ? Absence.LineBroke : Absence.Left;
+            if (!_guests.Remove(peer, out var guest) || guest.Player < 0) return;
+            Missing = cause == DisconnectCause.TimedOut ? Absence.LineBroke : Absence.Left;
+            // Among several the match holds for whoever went missing, until he is back or the host says to go on without him.
+            if (!_setup.Pairs || !_playsAlone) return;
+            _playsAlone = false;
+            _awaited = Players.Count() + 1;
         };
         transport.Received += Receive;
     }
@@ -94,29 +105,41 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     public Snapshot Current { get; private set; }
     public float Blend => _loop.Blend;
 
-    public HostState State => Players.Count() == _setup.People - 1 || (PlaysAlone && _setup.Together)
+    public HostState State => (_setup.Pairs ? PlaysAlone : Players.Count() == _setup.People - 1 || (PlaysAlone && _setup.Together))
         ? HostState.Running
         : HostState.WaitingForPlayers;
 
     /// <summary>
-    /// In a match together against the computer the host may go on without the other player, who can
-    /// still join later and then finds the match as it is. It makes no difference in a match against each other.
+    /// The host goes on with whoever is there. Together against the computer that is without the other
+    /// player, who can still join later and then finds the match as it is. Two against two only begins
+    /// with it, and it ends when someone goes missing. It makes no difference in a match of one against one.
     /// </summary>
-    public bool PlaysAlone { get; set; }
+    public bool PlaysAlone
+    {
+        get => _playsAlone;
+        set => (_playsAlone, _awaited) = (value, 0);
+    }
 
-    public bool IsShared => _book is not null && HasGuest;
+    public bool IsShared => IsSharedOn(Player);
 
-    public bool Leads(int squad) => !IsShared || _book!.Leads(HostSeat, squad);
+    public bool Leads(int squad) => !IsShared || _books[Player]!.Leads(HostSeat, squad);
 
     public void HandOver(int[] squads)
     {
-        if (IsShared && _book!.HandOver(HostSeat, squads)) AnnounceLead();
+        if (IsShared && _books[Player]!.HandOver(HostSeat, squads)) AnnounceLead(Player);
     }
 
     public event Action? LeadChanged;
 
     /// <summary>True while somebody else is in the match.</summary>
     public bool HasGuest => Players.Any();
+
+    /// <summary>Who is in the match and how many more could be.</summary>
+    public Places Places => new(State == HostState.Running, [PeopleOn(0), PeopleOn(1)], [_setup.PlacesOn(0), _setup.PlacesOn(1)]);
+
+    private int PeopleOn(int side) => (side == Player ? 1 : 0) + Players.Count(guest => guest.Player == side);
+
+    private bool IsSharedOn(int side) => _books[side] is not null && PeopleOn(side) == 2;
 
     /// <summary>Why the match waits, while it does.</summary>
     public Absence Missing { get; private set; }
@@ -137,15 +160,15 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     public int RoundTripMs => _guests.Values.Where(guest => guest.Player >= 0)
         .Select(guest => _transport.RoundTripMs(guest.Peer)).DefaultIfEmpty(-1).Max();
 
-    public void Send(Command command) => Submit(HostSeat, command);
+    public void Send(Command command) => Submit(Player, HostSeat, command);
 
     /// <summary>Passes a command on to the simulation, as far as its sender leads the squads it is for.</summary>
-    private void Submit(int seat, Command command)
+    private void Submit(int side, int seat, Command command)
     {
-        // While the host is alone, everything is his to lead. The book still notes who ordered what.
-        var allowed = _book?.Allow(seat, command);
-        if (_book is null || !HasGuest) allowed = command;
-        if (allowed is not null) _loop.Submit(Player, allowed);
+        // Who is alone on his side leads all of it. The book still notes who ordered what.
+        var allowed = _books[side]?.Allow(seat, command);
+        if (!IsSharedOn(side)) allowed = command;
+        if (allowed is not null) _loop.Submit(side, allowed);
     }
 
     /// <summary>Works out the steps on another thread from now on. To be called before the view is made.</summary>
@@ -177,6 +200,9 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
             else if (guest.Player >= 0 && guest.IsNew) Report(guest);
         }
 
+        if (_awaited > 0 && Players.Count() >= _awaited) PlaysAlone = true;
+        for (var side = 0; side < _isLed.Length; side++) Volatile.Write(ref _isLed[side], PeopleOn(side) > 0);
+        TellPlaces();
         if (State != HostState.Running)
         {
             _loop.Rest();
@@ -230,7 +256,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         guest.Events.RemoveAll(simEvent => simEvent.Tick <= Math.Max(guest.Confirmed, wire.Tick - EventTicks));
 
         _writer.Clear();
-        _writer.Byte((byte)Welcome.SnapshotTypeOf(_match));
+        _writer.Byte((byte)Welcome.SnapshotTypeOf(_match + guest.Round));
         SnapshotCodec.Write(_writer, wire, baseline, guest.Events);
         Pieces.Send(_transport, guest.Peer, _writer.Written, ref guest.PieceNumber, _scratch, Sent);
         guest.Sent.Add(wire);
@@ -256,14 +282,17 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
                     if (guest.CommandAllowance < 1) break;
                     guest.CommandAllowance--;
                     // Whether the squads are of his side is checked by the simulation.
-                    if (_book is null) _loop.Submit(guest.Player, command);
-                    else Submit(GuestSeat, command);
+                    Submit(guest.Player, guest.Seat, command);
                     break;
-                case MessageType.HandOver when guest.Player >= 0 && delivery == Delivery.Reliable && _book is not null:
+                case MessageType.HandOver when guest.Player >= 0 && delivery == Delivery.Reliable && _books[guest.Player] is not null:
                     var given = new int[reader.UInt(MostSquadsInMessage)];
                     for (var i = 0; i < given.Length; i++) given[i] = reader.UInt(int.MaxValue);
                     reader.End();
-                    if (_book.HandOver(GuestSeat, given)) AnnounceLead();
+                    if (IsSharedOn(guest.Player) && _books[guest.Player]!.HandOver(guest.Seat, given)) AnnounceLead(guest.Player);
+                    break;
+                case MessageType.ChangeSide when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    reader.End();
+                    ChangeSide(guest);
                     break;
                 case MessageType.Rematch when guest.Player >= 0 && delivery == Delivery.Reliable:
                     guest.WantsRematch = reader.Byte() != 0;
@@ -287,11 +316,9 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
 
     private void Greet(Guest guest, int version)
     {
-        // Together everyone leads the side of the host. Against each other everyone gets a side of his own.
-        var taken = _guests.Values.Select(other => other.Player).Append(Player).ToHashSet();
-        var free = Players.Count() >= _setup.People - 1 ? []
-            : _setup.Together ? [Player]
-            : _setup.Led.Where(player => !taken.Contains(player)).ToList();
+        // He goes where fewer people are, and to the host if that is the same on both sides. So the first
+        // is the opponent of the host where there are two sides to choose from.
+        var free = _setup.Led.Where(side => PeopleOn(side) < _setup.PlacesOn(side)).OrderBy(PeopleOn).ThenBy(side => side == Player ? 0 : 1).ToList();
         var refusal = version != Protocol.Version ? Refusal.OtherVersion : free.Count == 0 ? Refusal.Full : Refusal.None;
         _writer.Clear();
         if (refusal != Refusal.None)
@@ -302,7 +329,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         }
         else
         {
-            guest.Player = free[0];
+            Seat(guest, free[0]);
             Missing = Absence.NotYetThere;
             WriteWelcome(guest);
         }
@@ -312,7 +339,47 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     }
 
     private void WriteWelcome(Guest guest) =>
-        new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot, _match).Write(_writer);
+        new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot, _match + guest.Round).Write(_writer);
+
+    /// <summary>Gives him a side and the lowest seat that is free on it. On the host's own side the first seat is the host's.</summary>
+    private void Seat(Guest guest, int side)
+    {
+        var taken = Players.Where(other => other != guest && other.Player == side).Select(other => other.Seat).ToHashSet();
+        if (side == Player) taken.Add(HostSeat);
+        (guest.Player, guest.Seat) = (side, Enumerable.Range(0, 2).First(seat => !taken.Contains(seat)));
+    }
+
+    /// <summary>
+    /// Moves him to the other side, while the match has not begun and there is room. To his game that
+    /// is another match: what he saw so far was the view of the side he leaves.
+    /// </summary>
+    private void ChangeSide(Guest guest)
+    {
+        var other = 1 - guest.Player;
+        if (State == HostState.Running || Current.Tick > 0 || PeopleOn(other) >= _setup.PlacesOn(other)) return;
+        Seat(guest, other);
+        guest.Round++;
+        guest.BeginAnew();
+        _writer.Clear();
+        WriteWelcome(guest);
+        Transmit(guest, _writer.Written, Delivery.Reliable);
+    }
+
+    /// <summary>Tells everyone who is in the match, whenever that has changed.</summary>
+    private void TellPlaces()
+    {
+        var places = Places;
+        var isNews = !places.Says(_told);
+        _told = places;
+        foreach (var guest in Players)
+        {
+            if (!isNews && !guest.NeedsPlaces) continue;
+            guest.NeedsPlaces = false;
+            _writer.Clear();
+            places.Write(_writer);
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+    }
 
     private void Wish(bool wants)
     {
@@ -332,39 +399,49 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     /// <summary>The same players and the same map again, with other luck.</summary>
     private SimulationLoop NewLoop()
     {
-        _book = _setup.Together ? new LeadBook(Player) : null;
-        return new(_simulation, _setup.Led, _opponents?.Invoke(_simulation) ?? []);
+        for (var side = 0; side < _books.Length; side++)
+            (_books[side], _wasShared[side]) = (_setup.PlacesOn(side) == 2 ? new LeadBook(side) : null, false);
+        var bots = _opponents?.Invoke(_simulation) ?? [];
+        // Two against two, the computer only stands in on a side that nobody leads.
+        if (_setup.Pairs) bots = [.. bots.Select(bot => new StandIn(bot, () => !Volatile.Read(ref _isLed[bot.Player])))];
+        return new(_simulation, _setup.Led, bots);
     }
 
-    /// <summary>Keeps the book of who leads which squad up to date with the tick that has just been worked out.</summary>
+    /// <summary>Keeps the books of who leads which squad up to date with the tick that has just been worked out.</summary>
     private void NoteLead()
     {
-        if (_book is null) return;
-        var changed = _book.Update(Current, IsShared);
-        // Who comes in and has nothing to lead gets his share of what is there.
-        if (IsShared && !_book.HasAny(GuestSeat) && _book.HasAny(HostSeat))
+        for (var side = 0; side < _books.Length; side++)
         {
-            _book.ShareOut();
-            changed = true;
+            if (_books[side] is not { } book) continue;
+            var isShared = IsSharedOn(side);
+            var present = side == Player ? HostSeat : Players.Where(guest => guest.Player == side).Select(guest => guest.Seat).DefaultIfEmpty(0).Min();
+            var changed = book.Update(_loop.Current(side), isShared, present);
+            // Who comes in and has nothing to lead gets his share of what is there.
+            if (isShared && !_wasShared[side] && book.HasAny(0) != book.HasAny(1))
+            {
+                book.ShareOut();
+                changed = true;
+            }
+            if (changed || isShared != _wasShared[side] || Players.Any(guest => guest.Player == side && guest.NeedsLead)) AnnounceLead(side);
         }
-        if (changed || IsShared != _wasShared || Players.Any(guest => guest.NeedsLead)) AnnounceLead();
     }
 
-    /// <summary>Tells the other player which squads he leads, and the view of the host that something has changed.</summary>
-    private void AnnounceLead()
+    /// <summary>Tells those who joined on a side which squads they lead, and the view of the host that something has changed.</summary>
+    private void AnnounceLead(int side)
     {
-        _wasShared = IsShared;
-        foreach (var guest in Players)
+        var isShared = _wasShared[side] = IsSharedOn(side);
+        foreach (var guest in Players.Where(guest => guest.Player == side))
         {
-            var squads = _book!.Of(GuestSeat);
+            var squads = _books[side]!.Of(guest.Seat);
             guest.NeedsLead = false;
             _writer.Clear();
             _writer.Byte((byte)MessageType.Lead);
+            _writer.Byte((byte)(isShared ? 1 : 0));
             _writer.UInt(squads.Length);
             foreach (var squad in squads) _writer.UInt(squad);
             Transmit(guest, _writer.Written, Delivery.Reliable);
         }
-        LeadChanged?.Invoke();
+        if (side == Player) LeadChanged?.Invoke();
     }
 
     private void Restart()
@@ -422,8 +499,17 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     {
         public int Peer { get; } = peer;
 
-        /// <summary>-1 until he has introduced himself and got a place.</summary>
+        /// <summary>The side he leads, or -1 until he has introduced himself and got a place.</summary>
         public int Player { get; set; } = -1;
+
+        /// <summary>0 for the first on his side, 1 for the one who leads it with him.</summary>
+        public int Seat { get; set; }
+
+        /// <summary>How often he has changed sides. Each time is like another match to his game.</summary>
+        public int Round { get; set; }
+
+        /// <summary>True until he has been told who is in the match.</summary>
+        public bool NeedsPlaces { get; set; } = true;
 
         public double Age { get; set; }
         public double CommandAllowance { get; set; }

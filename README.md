@@ -457,6 +457,25 @@ Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
   einladen“. Das hält die Partie an und zeigt die Einladung wieder.
 - Schließt der Host sein Spiel, ist die Partie auch für den Mitspieler zu Ende.
 
+### Zwei gegen zwei
+
+Wer eröffnet, wählt bei „Gegner“ den Eintrag „2 gegen 2“. Gespielt wird eine Operation. Jede Seite hat zwei
+Plätze, bis zu drei Mitspieler treten mit derselben Einladung bei.
+
+- Wer beitritt, kommt auf die Seite mit weniger Spielern, bei Gleichstand zum Host. Der Erste ist also Gegner
+  des Hosts, der Zweite sein Partner, der Dritte wieder Gegner.
+- Solange die Partie nicht begonnen hat, zeigt das Spiel jedem Mitspieler „Seite wechseln“. Das geht, wenn auf
+  der anderen Seite ein Platz frei ist. So stellt ihr die Paare zusammen, bevor es losgeht.
+- Die Partie beginnt erst, wenn der Host „Jetzt beginnen“ wählt. Es müssen nicht alle Plätze besetzt sein:
+  Wer allein auf seiner Seite ist, führt sie allein. Eine Seite ohne Spieler führt der Computer, so stark wie
+  bei „Computergegner“ gewählt. Wer später beitritt, bekommt einen freien Platz und findet die Partie, wie sie
+  gerade steht.
+- Zwei auf einer Seite teilen sich die Trupps wie beim Spiel zusammen gegen den Computer: Jeder führt seine
+  eigenen, „Übergeben“ (Taste O) gibt Trupps an den Partner ab.
+- Geht jemand oder bricht seine Verbindung ab, hält die Partie für alle an. Kommt er von allein zurück, läuft
+  sie weiter. Sonst lässt der Host sie mit „Weiterspielen“ ohne ihn weiterlaufen.
+- Neben der Uhr steht, wie viele auf welcher Seite spielen, etwa „2 gegen 1“.
+
 ### Online spielen
 
 1. Beide brauchen dieselbe Fassung des Spiels.
@@ -506,6 +525,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
+| `--host --pairs` | Als Host zwei gegen zwei spielen, mit zwei Plätzen je Seite. Dazu `--mode=operation`. |
 | `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |

@@ -65,8 +65,15 @@ public partial class Main : Node3D
     /// <summary>What happened to the answer the host last put in, for the line below the invitation.</summary>
     private string _answerNote = "";
     private bool _hasKnocked;
+
+    /// <summary>How many people were in the match when the host last looked.</summary>
+    private int _peopleSeen = 1;
     private bool _isHandedOn;
     private double _runningFor;
+    private double _waitedFor;
+
+    /// <summary>How long the host of a test match of two against two waits for players, in seconds.</summary>
+    private const double DemoWait = 25;
 
     /// <summary>The squads this player led when last looked, or null while he led all of them.</summary>
     private HashSet<int>? _led;
@@ -144,7 +151,7 @@ public partial class Main : Node3D
                     break;
                 }
                 // Two people on one side need the computer on the other, which the host then leads for both.
-                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether }, Line(_line), opponents: _launch.IsTogether ? Opponents : null));
+                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether, Pairs = _launch.IsPairs }, Line(_line), opponents: _launch.IsTogether || _launch.IsPairs ? Opponents : null));
                 // Two ways in for a player from the internet: the router passes the port on when asked,
                 // or both games call each other at the same time, for which each has to know its own address.
                 _router = RouterPort.Open(_launch.Port);
@@ -491,18 +498,31 @@ public partial class Main : Node3D
         {
             _untilNotice -= delta;
             if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _line, host.Missing), 1);
+            var places = host.Places;
+            // Whoever joins next starts with a clean slate, also while the match still waits for more.
+            if (places.People.Sum() > _peopleSeen) (_hasKnocked, _answerNote) = (false, "");
+            _peopleSeen = places.People.Sum();
             var note = !_hasKnocked ? _answerNote
                 : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
                 : NetStatus.AdviseHost(_launch.Port);
-            _status.Say(NetStatus.Waiting(host.Missing), note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
-                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null,
-                // Against the computer nobody has to wait for the other one.
-                _launch.IsTogether ? (NetStatus.GoOnAlone(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true) : null);
+            if (_launch.IsPairs && places.Free == 0)
+            {
+                _status.Say("Alle sind da.", NetStatus.Tell(places, host.Player), alone: (NetStatus.GoOn(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true));
+            }
+            else
+            {
+                var details = _launch.IsPairs ? Words.Of($"{_hostNotice.Details}\n\n{NetStatus.Tell(places, host.Player)}") : _hostNotice.Details;
+                _status.Say(NetStatus.Waiting(host.Missing), note.Length == 0 ? details : Words.Of($"{details}\n\n{note}"), _hostNotice.Invite,
+                    _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null,
+                    // Against the computer nobody has to wait for the other one, and two against two places may stay free.
+                    _launch.IsPairs ? (NetStatus.GoOn(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true)
+                    : _launch.IsTogether ? (NetStatus.GoOnAlone(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true) : null);
+            }
         }
         else if (host is not null)
         {
             // Whoever joins next starts with a clean slate.
-            (_hasKnocked, _answerNote) = (false, "");
+            (_hasKnocked, _answerNote, _peopleSeen) = (false, "", host.Places.People.Sum());
             _status.Say("");
         }
         else if (client?.State == ClientState.Rejoining)
@@ -516,17 +536,30 @@ public partial class Main : Node3D
                 ? "Über das Menü (Esc) kommst du zurück zum Hauptmenü."
                 : Words.Of($"{advice}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
         }
+        else if (client is { State: ClientState.Joined, Places: { IsOfMany: true, IsRunning: false } waiting })
+        {
+            // Among several the host decides when it begins, and it holds when someone goes missing.
+            var withHost = client.Player == 0 ? "Du spielst mit dem Host zusammen." : "Du spielst gegen den Host.";
+            if (client.Current.Tick == 0)
+                _status.Say("Der Host hat die Partie noch nicht begonnen.", Words.Of($"{withHost}\n{NetStatus.Tell(waiting, client.Player)}"),
+                    changeSide: client.CanChangeSide ? client.ChangeSide : null);
+            else
+                _status.Say("Die Partie hält an.", Words.Of($"Der Host wartet auf einen Mitspieler.\n{NetStatus.Tell(waiting, client.Player)}"));
+        }
         else
         {
             _status.Say("");
         }
         ReportLead();
         // Who went on alone gets the other player back with the same invitation.
-        _status.OfferInvite(!isDecided && host is { State: HostState.Running, PlaysAlone: true, HasGuest: false } ? () => host.PlaysAlone = false : null);
-        if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
-        if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);
+        _status.OfferInvite(!isDecided && host is { State: HostState.Running, PlaysAlone: true, Places.Free: > 0 } ? () => host.PlaysAlone = false : null);
+        if (host is not null) _status.Report(_launch.IsPairs ? NetStatus.Role("Host", host.Places, host.Player) : "Host", host.RoundTripMs, host.Received, host.Sent);
+        if (client is not null)
+            _status.Report(client.Places is { IsOfMany: true } many ? NetStatus.Role("Mitspieler", many, client.Player) : "Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 
-        var isRunning = host?.State == HostState.Running || client?.State == ClientState.Joined;
+        // A test without clicks: two against two the host begins after a while with whoever has come.
+        if (_launch is { IsDemo: true, IsPairs: true } && host is { State: HostState.WaitingForPlayers, Current.Tick: 0 } && (_waitedFor += delta) > DemoWait) host.PlaysAlone = true;
+        var isRunning = host?.State == HostState.Running || client is { State: ClientState.Joined, Places: null or { IsRunning: true } };
         if (_launch.IsDemo && !_demoSent && isRunning)
         {
             _demoSent = true;
@@ -559,8 +592,8 @@ public partial class Main : Node3D
         if (_session is not ISharedLead lead || _hud is null) return;
         var now = _session.Current;
         int[] own = [.. now.Squads.Where(squad => squad.Player == _session.Player).Select(squad => squad.Id)];
-        // The word about who leads what can arrive before the first picture of the match.
-        if (own.Length == 0) return;
+        // The word about who leads what can arrive before the first picture of the match, and nothing is shared out before its first step.
+        if (own.Length == 0 || now.Tick == 0) return;
         HashSet<int>? led = lead.IsShared ? [.. own.Where(lead.Leads)] : null;
         // At the first sharing out every squad is named, later only those that were there before.
         var (before, known) = (_led, _led is null ? [.. own] : _ownSquads);

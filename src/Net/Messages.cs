@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 34;
+    public const int Version = 35;
 
     public const int DefaultPort = 24680;
 }
@@ -23,6 +23,9 @@ internal enum MessageType : byte
 
     /// <summary>Squads this player gives to the other one who leads the same side: their number, then each id.</summary>
     HandOver = 5,
+
+    /// <summary>Nothing more: this player wants to lead the other side, before the match has begun and while a place is free there.</summary>
+    ChangeSide = 6,
 
     // Host to client
     Welcome = 16,
@@ -41,10 +44,17 @@ internal enum MessageType : byte
     SnapshotOdd = 22,
 
     /// <summary>
-    /// The squads this player leads, of a side that two people lead together: their number, then each id.
-    /// Sent whenever that changes. Without it a player leads every squad of his side.
+    /// The squads this player leads, of a side that two people can lead together: one byte that is 1 while
+    /// two do, then the number of his squads and each id. Sent whenever that changes. Without it, and
+    /// while the byte is 0, a player leads every squad of his side.
     /// </summary>
     Lead = 23,
+
+    /// <summary>
+    /// Who is in the match: one byte that is 1 while it runs, then for each of the two sides how many
+    /// people lead it and how many could. Sent whenever that changes.
+    /// </summary>
+    Places = 24,
 }
 
 public enum Refusal : byte
@@ -63,7 +73,9 @@ public enum Refusal : byte
 /// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up, Conditions are the time of day and the weather.
 /// </summary>
 /// <param name="Together">Both people lead side 0 together against the computer, instead of one side each against each other.</param>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false)
+/// <param name="Pairs">Two against two: each side has room for two people. A side with one is his alone, a side with nobody is left to the computer.</param>
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false,
+    bool Pairs = false)
 {
     public const string Village = "village";
 
@@ -73,7 +85,10 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
     public int Players => 2;
 
     /// <summary>How many people play, the host included.</summary>
-    public int People => 2;
+    public int People => Enumerable.Range(0, Players).Sum(PlacesOn);
+
+    /// <summary>How many people can lead a side.</summary>
+    public int PlacesOn(int side) => Together ? side == 0 ? 2 : 0 : Pairs ? 2 : 1;
 
     /// <summary>The sides that people lead. The others are left to the computer or to nobody.</summary>
     public int[] Led => Together ? [0] : [.. Enumerable.Range(0, Players)];
@@ -95,6 +110,41 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
         land.Conditions = conditions;
         return land;
     }
+}
+
+/// <summary>Who is in a match, as the host tells everyone in it.</summary>
+/// <param name="IsRunning">False while the host waits: before he has begun the match, or for someone who went missing.</param>
+/// <param name="People">How many people lead each side just now.</param>
+/// <param name="Room">How many people can lead each side.</param>
+public sealed record Places(bool IsRunning, int[] People, int[] Room)
+{
+    /// <summary>True for a match of more than two people.</summary>
+    public bool IsOfMany => Room.Sum() > 2;
+
+    /// <summary>How many places nobody has taken.</summary>
+    public int Free => Room.Sum() - People.Sum();
+
+    internal void Write(ByteWriter writer)
+    {
+        writer.Byte((byte)MessageType.Places);
+        writer.Byte((byte)(IsRunning ? 1 : 0));
+        for (var side = 0; side < 2; side++)
+        {
+            writer.Byte((byte)People[side]);
+            writer.Byte((byte)Room[side]);
+        }
+    }
+
+    internal static Places Read(ref ByteReader reader)
+    {
+        var isRunning = reader.Byte() != 0;
+        var (people, room) = (new int[2], new int[2]);
+        for (var side = 0; side < 2; side++) (people[side], room[side]) = (reader.Byte(), reader.Byte());
+        reader.End();
+        return new Places(isRunning, people, room);
+    }
+
+    internal bool Says(Places? other) => other is not null && IsRunning == other.IsRunning && People.SequenceEqual(other.People) && Room.SequenceEqual(other.Room);
 }
 
 /// <summary>What the host tells a client who may join.</summary>
