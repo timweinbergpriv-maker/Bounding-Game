@@ -26,7 +26,7 @@ public sealed class Shortcut(string id, string label, string help, Key standard,
     public Key Standard { get; } = standard;
     public KeyPlace Place => place;
 
-    /// <summary>The place of the key on the keyboard, or none when another shortcut has taken it.</summary>
+    /// <summary>The place of the key on the keyboard. <see cref="Controls"/> sees to it that there always is one.</summary>
     public Key Key { get; set; } = standard;
 
     /// <summary>What is printed on the key, on the keyboard of this player.</summary>
@@ -158,13 +158,17 @@ public static class Controls
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
         ("Mehrspieler", [HandOver, Chat, PointOut]),
         ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, BuildDugout, Entrench, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
 
-    private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
+    /// <summary>What a shortcut gets when its own key is taken, letters first.</summary>
+    private static readonly IReadOnlyList<Key> Spares =
+        [.. Row(Key.A, Key.Z), .. Row(Key.Key0, Key.Key9), .. Row(Key.F1, Key.F12), .. Row(Key.Kp0, Key.Kp9)];
+
+    public static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
 
     /// <summary>The shortcut with that name in the settings file, for texts that mention its key.</summary>
     public static Shortcut? Find(string id) => All.FirstOrDefault(shortcut => shortcut.Id == id);
@@ -173,12 +177,14 @@ public static class Controls
     public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter
         or Key.Up or Key.Down or Key.Left or Key.Right or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Print);
 
-    /// <summary>Gives a key to a shortcut. Whoever had it loses it and is returned.</summary>
+    /// <summary>Gives a key to a shortcut. Whoever had it gets the former key of that shortcut in return, and is returned.</summary>
     public static Shortcut? Assign(Shortcut shortcut, Key key)
     {
-        var other = All.FirstOrDefault(other => other != shortcut && other.Place == shortcut.Place && other.Key == key);
-        if (other is not null) other.Key = Key.None;
-        shortcut.Key = key;
+        var former = shortcut.Key;
+        var other = Take(shortcut, key);
+        if (other is null) return null;
+        if (IsAllowed(former)) other.Key = former;
+        else FillGaps();
         return other;
     }
 
@@ -187,18 +193,44 @@ public static class Controls
         foreach (var shortcut in All) shortcut.Key = shortcut.Standard;
     }
 
-    public static void Load(ConfigFile file)
+    public static void Load(ConfigFile file) => Restore(All.Where(shortcut => file.HasSectionKey(Section, shortcut.Id))
+        .ToDictionary(shortcut => shortcut.Id, shortcut => (Key)file.GetValue(Section, shortcut.Id).AsInt64()));
+
+    /// <param name="chosen">The keys that the player has changed, by the id of the shortcut.</param>
+    public static void Restore(IReadOnlyDictionary<string, Key> chosen)
     {
         Reset();
-        var changed = All.Where(shortcut => file.HasSectionKey(Section, shortcut.Id)).ToList();
+        var changed = All.Where(shortcut => chosen.ContainsKey(shortcut.Id)).ToList();
         // What the player chose goes before the standard keys, also those of shortcuts that came later.
         foreach (var shortcut in changed) shortcut.Key = Key.None;
         foreach (var shortcut in changed)
-        {
-            var key = (Key)file.GetValue(Section, shortcut.Id).AsInt64();
-            if (IsAllowed(key)) Assign(shortcut, key);
-        }
+            if (IsAllowed(chosen[shortcut.Id])) Take(shortcut, chosen[shortcut.Id]);
+        FillGaps();
     }
+
+    private static Shortcut? Take(Shortcut shortcut, Key key)
+    {
+        var other = All.FirstOrDefault(other => other != shortcut && other.Place == shortcut.Place && other.Key == key);
+        if (other is not null) other.Key = Key.None;
+        shortcut.Key = key;
+        return other;
+    }
+
+    /// <summary>
+    /// Whoever has no key gets the standard one, or a spare one if that is taken. Settings from an earlier
+    /// version leave such gaps, when the player had chosen a key that a new shortcut came to use.
+    /// </summary>
+    private static void FillGaps()
+    {
+        var gaps = All.Where(shortcut => shortcut.Key == Key.None).ToList();
+        foreach (var shortcut in gaps.Where(shortcut => IsFree(shortcut.Standard, shortcut.Place))) shortcut.Key = shortcut.Standard;
+        foreach (var shortcut in gaps.Where(shortcut => shortcut.Key == Key.None))
+            shortcut.Key = Spares.Where(key => IsFree(key, shortcut.Place)).OrderBy(key => All.Any(other => other.Key == key)).First();
+    }
+
+    private static bool IsFree(Key key, KeyPlace place) => !All.Any(shortcut => shortcut.Place == place && shortcut.Key == key);
+
+    private static IEnumerable<Key> Row(Key first, Key last) => Enumerable.Range((int)first, (int)(last - first) + 1).Select(key => (Key)key);
 
     /// <summary>Only what differs from the standard is stored.</summary>
     public static void Save(ConfigFile file)
@@ -221,6 +253,8 @@ public static class Controls
         Key.End => "Ende",
         Key.Pageup => "Bild auf",
         Key.Pagedown => "Bild ab",
+        Key.Comma => "Komma",
+        Key.Period => "Punkt",
         >= Key.Kp0 and <= Key.Kp9 => Words.Of($"Num {(int)(key - Key.Kp0)}"),
         _ => Printed(key),
     };
