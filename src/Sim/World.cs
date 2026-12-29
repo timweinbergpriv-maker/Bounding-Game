@@ -138,12 +138,12 @@ internal sealed class World
         && Vector2.Distance(man.Position, place) <= Balance.Default.Operation.KnowRange);
 
     /// <summary>Whether a man lying at the place is in view of one of the suspected enemies.</summary>
-    public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false)
+    public bool IsSeenByAny(Vector2 place, IEnumerable<Contact> enemies, bool throughSmoke = false, float lift = 0)
     {
-        var target = new Vector3(place.X, Map.HeightAt(place) + 0.8f, place.Y);
+        var target = new Vector3(place.X, Map.HeightAt(place) + lift + 0.8f, place.Y);
         foreach (var enemy in enemies)
         {
-            var eyes = new Vector3(enemy.Position.X, Map.HeightAt(enemy.Position) + 1.5f, enemy.Position.Y);
+            var eyes = new Vector3(enemy.Position.X, Map.HeightAt(enemy.Position) + enemy.Lift + 1.5f, enemy.Position.Y);
             if ((throughSmoke ? Trace.Visibility(Map, eyes, target) : Visibility(eyes, target, enemy.IsArmoured ? Light.Thermal : Light.Natural)) > 0.15f) return true;
         }
         return false;

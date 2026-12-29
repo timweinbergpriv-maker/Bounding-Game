@@ -216,7 +216,7 @@ public static class TargetOrders
         }
         return [.. commands];
 
-        static int RoomIn(Building house) => house.Rooms.Sum(cells => cells.Length) / CellsForMan;
+        static int RoomIn(Building house) => house.Rooms.Sum(cells => cells.Length) * (house.Stairs is null ? 1 : 2) / CellsForMan;
     }
 
     /// <summary>Lines the squad up along the cover, on the side away from the enemy or, as long as none is known, on its own side.</summary>

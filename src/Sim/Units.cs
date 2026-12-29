@@ -78,6 +78,26 @@ public sealed class Soldier
 
     public Vector2 Position { get; internal set; }
     public Vector2 Velocity { get; internal set; }
+
+    /// <summary>The floor of the house he is on: 0 on the ground, 1 upstairs. On the stairs the nearer one.</summary>
+    public int Storey { get; internal set; }
+
+    /// <summary>On the stairs: how many metres he has come from their foot. Null anywhere else.</summary>
+    internal float? Climbed { get; set; }
+
+    /// <summary>How high above the ground of the place his feet are.</summary>
+    public float Lift => Storey == 0 && Climbed is null ? 0
+        : Climbed is { } way && _world.Map.HouseAt(Position)?.Stairs is { } stairs ? stairs.HeightAt(way)
+        : Storey * Building.StoreyHeight;
+
+    /// <summary>Height of his feet on the map.</summary>
+    internal float Ground => _world.Map.HeightAt(Position) + Lift;
+
+    /// <summary>Where he comes to the ground: at the foot of the stairs, or right where he is.</summary>
+    internal Vector2 WayOut => (Storey > 0 || Climbed is not null) && _world.Map.HouseAt(Position)?.Stairs is { } stairs ? stairs.Foot : Position;
+
+    /// <summary>True when the other one is so near on the same floor, where his hands reach him.</summary>
+    internal bool IsBeside(Soldier other, float within) => Storey == other.Storey && Climbed is null && Vector2.Distance(Position, other.Position) <= within;
     public float Facing { get; internal set; }
     public Stance Stance { get; internal set; }
     public Activity Activity { get; internal set; }
@@ -85,8 +105,14 @@ public sealed class Soldier
     /// <summary>The place reserved for him: where he is going, or standing when idle.</summary>
     public Vector2 Destination { get; internal set; }
 
+    /// <summary>The floor on which that is.</summary>
+    internal int DestinationStorey { get; set; }
+
     /// <summary>His place in the ordered formation, until he has reached it.</summary>
     public Vector2? OrderedPlace { get; internal set; }
+
+    /// <summary>The floor on which that is.</summary>
+    internal int OrderedStorey { get; set; }
 
     /// <summary>What the leader wants from him personally.</summary>
     internal Duty? Duty { get; set; }
@@ -156,7 +182,7 @@ public sealed class Soldier
     }
 
     internal Vector3 Above(float height) =>
-        new(Position.X, _world.Map.HeightAt(Position) + height, Position.Y);
+        new(Position.X, Ground + height, Position.Y);
 
     internal void Act()
     {
@@ -183,9 +209,10 @@ public sealed class Soldier
     }
 
     /// <summary>A new order replaces the old one, also while he is still following that.</summary>
-    internal void Receive(Vector2 place, float facing)
+    internal void Receive(Vector2 place, float facing, int storey = 0)
     {
         OrderedPlace = place;
+        OrderedStorey = storey;
         OrderedFacing = facing;
         if (Action?.Kind == ActionKind.FollowOrder) Drop();
         Reconsider();
@@ -205,6 +232,7 @@ public sealed class Soldier
     internal void FallDown()
     {
         Drop();
+        LeaveStairs();
         Stance = Stance.Prone;
         WantedVelocity = Velocity = Vector2.Zero;
         Activity = Activity.Idle;
@@ -213,6 +241,21 @@ public sealed class Soldier
         WasSeenFalling = _world.Soldiers.Any(other =>
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
     }
+
+    /// <summary>Whoever goes down on the stairs ends up at their nearer end: nobody could get at him halfway up.</summary>
+    internal void LeaveStairs()
+    {
+        if (Climbed is null) return;
+        Climbed = null;
+        if (_world.Map.HouseAt(Position)?.Stairs is { } stairs) Position = Storey > 0 ? stairs.Head : stairs.Foot;
+        else Storey = 0;
+    }
+
+    /// <summary>He is pulled along or carried by another, also over stairs.</summary>
+    internal void Follow(Soldier bearer, Vector2 place) => (Position, Storey, Climbed) = (place, bearer.Storey, bearer.Climbed);
+
+    /// <summary>The house is gone and he lies on the ground.</summary>
+    internal void ComeDown() => (Storey, Climbed, OrderedStorey, DestinationStorey) = (0, null, 0, 0);
 
     /// <summary>Others carry him away. Whoever follows him in the squad takes over the lead.</summary>
     internal void Evacuate()
@@ -248,7 +291,7 @@ public sealed class Soldier
             IsAway = true;
             Stance = Stance.Kneeling;
             WantedFacing = Facing;
-            _world.Places.Reserve(this, Position);
+            _world.Places.Reserve(this, Position, storey: Storey);
         }
         Reconsider();
     }
@@ -424,7 +467,7 @@ public sealed class Squad
         Way = null;
         Tactics.Reset();
         if (Vehicle is not null) _world.Vehicles.Halt(Vehicle);
-        foreach (var soldier in Fit.Where(s => s.OrderedPlace is not null)) soldier.Receive(soldier.Position, soldier.Facing);
+        foreach (var soldier in Fit.Where(s => s.OrderedPlace is not null)) soldier.Receive(soldier.Position, soldier.Facing, soldier.Storey);
     }
 
     internal void NoteIncoming()
@@ -504,7 +547,7 @@ public sealed class Squad
                 man.Receive(Vector2.Clamp(centre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3)), facing);
                 continue;
             }
-            man.Receive(posts[next].Place, posts[next].Facing);
+            man.Receive(posts[next].Place, posts[next].Facing, posts[next].Storey);
             next++;
         }
     }
@@ -516,36 +559,45 @@ public sealed class Squad
         foreach (var soldier in Fit) soldier.Reconsider();
     }
 
-    /// <summary>The places of a house in the order in which they are manned. The first ones look the ordered way.</summary>
-    private List<(Vector2 Place, float Facing, bool IsFront)> HousePosts(Building house, Vector2 centre, float facing)
+    /// <summary>
+    /// The places of a house in the order in which they are manned. The first ones look the ordered way,
+    /// and the very first is one upstairs, for the gun: from there it sees and reaches furthest.
+    /// </summary>
+    private List<(Vector2 Place, float Facing, bool IsFront, int Storey)> HousePosts(Building house, Vector2 centre, float facing)
     {
         var ahead = Formations.Direction(facing);
         var map = _world.Map;
         var windows = house.Openings
-            .Where(opening => opening is { Storey: 0, Kind: OpeningKind.Window } && house.Outward(opening.X, opening.Z) != (0, 0))
+            .Where(opening => opening.Kind == OpeningKind.Window && house.Outward(opening.X, opening.Z) is var (x, z) && (x, z) != (0, 0)
+                && (opening.Storey == 0 ? house.Stairs?.Covers(opening.X - x, opening.Z - z) != true : house.UpstairsAt(opening.X, opening.Z) == Terrain.Window))
             .Select(opening =>
             {
                 var (outX, outZ) = house.Outward(opening.X, opening.Z);
                 var away = new Vector2(outX, outZ);
-                return (Out: away, Place: new Vector2(opening.X + 0.5f, opening.Z + 0.5f), Facing: Formations.Facing(away), Front: Vector2.Dot(away, ahead));
+                return (Out: away, Place: new Vector2(opening.X + 0.5f, opening.Z + 0.5f), Facing: Formations.Facing(away), Front: Vector2.Dot(away, ahead), opening.Storey);
             })
-            .OrderBy(o => Vector2.DistanceSquared(o.Place, centre)).ToList();
+            .OrderBy(o => Vector2.DistanceSquared(o.Place, centre)).ThenBy(o => o.Storey).ToList();
         var front = windows.Where(o => o.Front > 0.5f).ToList();
+        if (front.FindIndex(o => o.Storey > 0) is > 0 and var upper)
+        {
+            front.Insert(0, front[upper]);
+            front.RemoveAt(upper + 1);
+        }
         var rear = windows.Where(o => o.Front < -0.5f).ToList();
         var sides = windows.Where(o => MathF.Abs(o.Front) <= 0.5f).ToList();
         // Of the side windows the first one on each side of the house.
         var flanks = sides.GroupBy(o => o.Out).Select(side => side.First()).ToList();
 
-        var posts = new List<(Vector2 Place, float Facing, bool IsFront)>();
-        posts.AddRange(front.Select(o => (o.Place, o.Facing, true)));
+        var posts = new List<(Vector2 Place, float Facing, bool IsFront, int Storey)>();
+        posts.AddRange(front.Select(o => (o.Place, o.Facing, true, o.Storey)));
         // A second man fires out of the room over the one at the window.
         foreach (var o in front)
         {
             var behind = o.Place - o.Out;
-            if (map.IsRoom((int)behind.X, (int)behind.Y)) posts.Add((behind, o.Facing, true));
+            if (IsRoom(behind, o.Storey)) posts.Add((behind, o.Facing, true, o.Storey));
         }
-        posts.AddRange(flanks.Select(o => (o.Place, o.Facing, false)));
-        posts.AddRange(rear.Take(1).Select(o => (o.Place, o.Facing, false)));
+        posts.AddRange(flanks.Select(o => (o.Place, o.Facing, false, o.Storey)));
+        posts.AddRange(rear.Take(1).Select(o => (o.Place, o.Facing, false, o.Storey)));
         // Against the wall between the windows no bullet finds a man, and the window is one step away.
         foreach (var o in front)
         {
@@ -554,13 +606,18 @@ public sealed class Squad
             {
                 var place = o.Place - o.Out + along * step;
                 var wall = place + o.Out;
-                var isSafe = map.IsRoom((int)place.X, (int)place.Y) && map[(int)wall.X, (int)wall.Y] == Terrain.Building;
-                if (isSafe && !posts.Any(post => post.Place == place)) posts.Add((place, o.Facing, false));
+                var isSafe = IsRoom(place, o.Storey)
+                    && (o.Storey > 0 ? house.UpstairsAt((int)wall.X, (int)wall.Y) : map[(int)wall.X, (int)wall.Y]) == Terrain.Building;
+                if (isSafe && !posts.Any(post => post.Place == place && post.Storey == o.Storey)) posts.Add((place, o.Facing, false, o.Storey));
             }
         }
-        posts.AddRange(sides.Except(flanks).Select(o => (o.Place, o.Facing, false)));
-        posts.AddRange(rear.Skip(1).Select(o => (o.Place, o.Facing, false)));
+        posts.AddRange(sides.Except(flanks).Select(o => (o.Place, o.Facing, false, o.Storey)));
+        posts.AddRange(rear.Skip(1).Select(o => (o.Place, o.Facing, false, o.Storey)));
         return posts;
+
+        bool IsRoom(Vector2 place, int storey) => storey > 0
+            ? house.UpstairsAt((int)place.X, (int)place.Y) == Terrain.Floor && Places.CanStandUpstairs(house, (int)place.X, (int)place.Y)
+            : map.IsRoom((int)place.X, (int)place.Y);
     }
 
     /// <summary>
@@ -577,18 +634,18 @@ public sealed class Squad
         {
             if (Holder(i) is not null) continue;
             // From the back of the list, and whoever has no place at all goes first.
-            var spare = men.FirstOrDefault(man => !posts.Any(post => Holds(man, post.Place)));
+            var spare = men.FirstOrDefault(man => !posts.Any(post => Holds(man, post.Place, post.Storey)));
             for (var j = posts.Count - 1; j > i && spare is null; j--) spare = Holder(j);
             if (spare is null) return;
-            spare.Receive(posts[i].Place, posts[i].Facing);
+            spare.Receive(posts[i].Place, posts[i].Facing, posts[i].Storey);
         }
 
-        Soldier? Holder(int post) => men.FirstOrDefault(man => Holds(man, posts[post].Place));
+        Soldier? Holder(int post) => men.FirstOrDefault(man => Holds(man, posts[post].Place, posts[post].Storey));
 
         // A place belongs to the man who is on his way there, and to the one who has arrived:
         // on arrival his order is done, so only where he stands tells that the place is his.
-        bool Holds(Soldier man, Vector2 place) =>
-            man.OrderedPlace is { } ordered ? ordered == place : Vector2.Distance(man.Position, place) < PostReach;
+        bool Holds(Soldier man, Vector2 place, int storey) => man.OrderedPlace is { } ordered ? ordered == place && man.OrderedStorey == storey
+            : man.Storey == storey && Vector2.Distance(man.Position, place) < PostReach;
     }
 
     /// <summary>
