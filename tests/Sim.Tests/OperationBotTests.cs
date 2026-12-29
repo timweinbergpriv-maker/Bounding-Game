@@ -236,6 +236,55 @@ public class OperationBotTests
         Assert.True(men.Average(man => Vector2.Distance(man.Position, middle)) < 35, "They are not together.");
     }
 
+    [Fact]
+    public void A_hard_one_shells_a_site_before_its_squads_go_in()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
+        var site = Garrisoned(simulation, SquadType.Rifle, SquadType.MachineGun);
+        var side = simulation.World.Operation!.Sides[1];
+        for (var i = 0; i < 4; i++) simulation.AddSquad(1, SquadType.Rifle, side.Base.Centre + new Vector2(-20, 12 * i - 18), 0);
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+
+        int? shelled = null, attacked = null;
+        for (var i = 0; i < 400 * Simulation.TicksPerSecond && attacked is null; i++)
+        {
+            side.Supply = 500;
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
+            {
+                if (command is FireSupportCommand fire && Vector2.Distance(fire.Target, site.Position) < 60) shelled ??= simulation.Tick;
+                if (command is SetMissionCommand) attacked ??= simulation.Tick;
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+
+        Assert.NotNull(shelled);
+        Assert.NotNull(attacked);
+        Assert.True(attacked - shelled > 20 * Simulation.TicksPerSecond, "The squads did not wait for the shells.");
+    }
+
+    [Fact]
+    public void A_hard_one_with_few_men_does_not_leave_a_held_site_alone()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var site = Garrisoned(simulation, SquadType.Rifle);
+        // One of its two squads has met the enemy, so it knows that the site is held.
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++) simulation.Step();
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+        while (!bot.IsDue(simulation.Tick)) simulation.Step();
+
+        var orders = bot.Think(simulation.TakeSnapshot(1)).ToList();
+
+        Assert.True(simulation.TakeSnapshot(1).Soldiers.Count(man => man.Player == 0) >= 3, "It does not see the enemy.");
+        Assert.DoesNotContain(orders, order => order is SetMissionCommand);
+        Assert.Contains(orders.OfType<MoveCommand>(), order => Vector2.Distance(order.Order.Target, site.Position) < 15);
+    }
+
     [Theory]
     [InlineData(BotLevel.Easy, false)]
     [InlineData(BotLevel.Normal, true)]
