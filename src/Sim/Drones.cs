@@ -100,6 +100,7 @@ internal sealed class Drones(World world)
     private const float CrownReach = 2.5f;
     private const float CrownShare = 0.6f;
     private const float DugInShare = 0.6f;
+    private const float NestShare = 0.3f;
 
     private static readonly DroneRules Rules = Balance.Default.Drones;
 
@@ -159,7 +160,8 @@ internal sealed class Drones(World world)
     public float Openness(Vector2 place)
     {
         if (world.Map.HouseAt(place) is not null) return 0;
-        var openness = 1f;
+        var openness = world.Works.NetOver(place) is null ? 1f : Balance.Default.Works.NetView;
+        if (world.Works.IsNest(world.Map.CellOf(place))) openness *= NestShare;
         int px = (int)MathF.Floor(place.X), pz = (int)MathF.Floor(place.Y), reach = (int)MathF.Ceiling(CrownReach);
         for (var z = pz - reach; z <= pz + reach; z++)
             for (var x = px - reach; x <= px + reach; x++)
@@ -300,6 +302,7 @@ internal sealed class Drones(World world)
                     return true;
                 }
                 drone.Velocity = Vector3.Normalize(way) * values.Speed;
+                if (IsCaught(drone)) return true;
                 if (!Move(drone)) return false;
                 Burst(drone);
                 return true;
@@ -324,6 +327,25 @@ internal sealed class Drones(World world)
                 if (Vector2.Distance(drone.Place, drone.Target) < OrbitMetres) drone.Phase = DronePhase.OnStation;
                 return false;
         }
+    }
+
+    /// <summary>Whether a net stops it on the way down. It goes off up there or stays hanging, and does nobody harm.</summary>
+    private bool IsCaught(Drone drone)
+    {
+        var rules = Balance.Default.Works;
+        var top = world.Map.SurfaceAt(drone.Place) + rules.NetHeight;
+        var next = drone.Position.Y + drone.Velocity.Y * Simulation.TickSeconds;
+        // Only in the moment in which it gets to the net.
+        if (drone.Position.Y < top || next >= top || world.Works.NetOver(drone.Place) is not { } net) return false;
+        if (drone.Pilot.Random.Next() >= rules.NetCatches) return false;
+        if (drone.Pilot.Random.Next() < rules.NetTears)
+        {
+            world.Events.Add(new BlastEvent(new Vector3(drone.Place.X, top, drone.Place.Y), Explosive.DroneCharge));
+            world.Works.Remove(net);
+        }
+        if (world.Squads.Where(squad => squad.Player != drone.Player && squad.Leader is not null).MinBy(squad => Vector2.Distance(squad.Centre, drone.Place)) is { } saved
+            && Vector2.Distance(saved.Centre, drone.Place) < Rules.AlarmRange) world.Report(saved, "Drohne hängt im Netz.");
+        return true;
     }
 
     private void Steer(Drone drone, Vector2 goal, float altitude)

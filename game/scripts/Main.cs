@@ -73,6 +73,7 @@ public partial class Main : Node3D
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Sandbox = loaded.Session.Current.Sandbox is { } practice ? new SandboxLaunch(practice.Plan, IsSetup: false) : null,
+                        Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
                     };
@@ -98,7 +99,7 @@ public partial class Main : Node3D
                 [
                     simulation.Mode switch
                     {
-                        GameMode.Operation => new OperationBot(1, simulation.Map),
+                        GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
                         GameMode.Defence => new WaveBot(1, simulation.Map),
                         _ => new GarrisonBot(1, simulation.Map),
                     },

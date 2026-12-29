@@ -159,14 +159,16 @@ public sealed record GrenadeValues(
 /// </summary>
 public sealed record WorkValues(
     float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
-    float RestSeconds, int LongestLine, float ObstacleLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
-    float PowerThatBlowsMines, float ClearRadius, Dictionary<WorkKind, ObstacleValues> Obstacles);
+    float RestSeconds, int LongestLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
+    float PowerThatBlowsMines, float ClearRadius, float PowerThatBreaksRoofs,
+    float NestReach, float NestStopsBullet, float NestStopsSplinter, float NestSteadiness, float NetRadius, float NetHeight, float NetCatches, float NetTears, float NetView,
+    Dictionary<WorkKind, EngineeringValues> Engineering);
 
 /// <summary>
-/// One piece of an obstacle: metres from one to the next, seconds one man would take without the
+/// One piece of what engineers build: metres of the whole line when a single point is ordered and from one piece to the next, seconds one man would take without the
 /// practice of an engineer to put it up and to take it away, and what it takes from the stores.
 /// </summary>
-public sealed record ObstacleValues(float Spacing, float Seconds, float ClearSeconds, float Cost);
+public sealed record EngineeringValues(float Line, float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
@@ -215,6 +217,13 @@ public sealed record StructureValues(float Cost, float Seconds, int Width, int D
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 /// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
+
+/// <summary>
+/// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
+/// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// </summary>
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
 
 /// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
@@ -283,6 +292,7 @@ public sealed record Balance(
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,
+    Dictionary<BotLevel, OpponentValues> Opponents,
     DefenceValues Defence,
     Dictionary<Terrain, TerrainValues> Terrain)
 {

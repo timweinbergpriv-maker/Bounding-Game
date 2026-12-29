@@ -73,6 +73,8 @@ internal sealed partial class Tactics(World world, Squad squad)
     private const float MissionRadius = 30;
     private const float PartnerRange = 80;
     private const float FallBackMetres = 40;
+    private const int SmallestSquadToSpare = 4;
+    private const float SecondsInUnseenFire = 8;
     private const float SecondsOfSameHit = 15;
     private const float SecondsBetweenDistress = 45;
     private const int ThreatsPlannedFor = 4;
@@ -330,6 +332,10 @@ internal sealed partial class Tactics(World world, Squad squad)
         _groups = [.. fit.Select((man, index) => (man, index)).GroupBy(p => p.index % 2, p => p.man).Select(g => g.ToList())];
 
         var threats = Certain(squad.Leader);
+        // Nobody stays behind to cover the others against an enemy none of them has found: all go at once.
+        if (threats.Count == 0) _groups = [fit];
+        // Without an enemy he has found, the leader goes by where the shots seem to come from.
+        if (threats.Count == 0) threats = Suspected(squad.Leader);
         var enemy = Nearest(threats);
         var goal = FallBackPlace(threats);
         var facing = enemy is null ? squad.OrderFacing : Formations.Facing(enemy.Position - goal);
@@ -457,21 +463,26 @@ internal sealed partial class Tactics(World world, Squad squad)
         var rules = Balance.Default.Works;
         var length = MathF.Min(Vector2.Distance(from, to), rules.LongestLine);
         // An obstacle goes across the way the squad comes, everything else across the way it looks.
-        var facing = kind.IsObstacle() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
+        var facing = kind.NeedsEngineers() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
         var along = length < 0.5f ? Formations.Right(facing) : Vector2.Normalize(to - from);
+        // The logs of a roof lie side by side, so a nest never goes askew.
+        if (kind == WorkKind.GunNest) along = MathF.Abs(along.X) > MathF.Abs(along.Y) ? new Vector2(MathF.Sign(along.X), 0) : new Vector2(0, MathF.Sign(along.Y));
         // A single point stands for a line through it that is as long as the squad needs.
         if (length < 0.5f)
         {
-            length = kind.IsObstacle() ? rules.ObstacleLine : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
+            length = kind.NeedsEngineers() ? rules.Engineering[kind].Line : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
             from -= along * length / 2;
         }
 
         var cells = new List<int>();
-        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.IsObstacle() ? rules.Obstacles[kind].Spacing : 1)) + 1;
+        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.NeedsEngineers() ? rules.Engineering[kind].Spacing : 1)) + 1;
         for (var i = 0; i < count; i++)
         {
             var place = from + along * (count == 1 ? 0 : length * i / (count - 1));
             var cell = world.Map.CellOf(place);
+            // The pole of a net stands beside the trench that it covers.
+            if (kind == WorkKind.DroneNet && !world.Works.IsOpen(cell, kind))
+                for (var step = 1; step <= 2 && !world.Works.IsOpen(cell, kind); step++) cell = world.Map.CellOf(place - Formations.Direction(facing) * step);
             if (!cells.Contains(cell) && world.Works.IsOpen(cell, kind) && world.Map.HouseAt(place) is null) cells.Add(cell);
         }
         if (cells.Count == 0)
@@ -497,6 +508,8 @@ internal sealed partial class Tactics(World world, Squad squad)
                 WorkKind.Wire => "Draht ziehen!",
                 WorkKind.TankTrap => "Sperren aufstellen!",
                 WorkKind.Mine or WorkKind.TankMine => "Minen legen!",
+                WorkKind.GunNest => "MG-Stellung bauen!",
+                WorkKind.DroneNet => "Netz spannen!",
                 _ => "Eingraben!",
             });
         }
@@ -543,10 +556,10 @@ internal sealed partial class Tactics(World world, Squad squad)
         Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind, _clears) : null;
 
     /// <summary>Where a man stands while he works on a cell: in his hole, or behind what he puts up or takes away.</summary>
-    public Vector2 WorkPlace(int cell) => WorkPlace(cell, 1);
+    public Vector2 WorkPlace(int cell) => WorkPlace(cell, _workKind.IsDug() ? 0 : 1);
 
     private Vector2 WorkPlace(int cell, float behind) =>
-        world.Map.Centre(cell) - (_workKind >= WorkKind.Sandbags ? Formations.Direction(_workFacing) * behind : Vector2.Zero);
+        world.Map.Centre(cell) - Formations.Direction(_workFacing) * behind;
 
     private bool IsToDo(int cell) => _clears ? world.Works.IsObstacle(cell) : world.Works.IsOpen(cell, _workKind);
 
@@ -572,8 +585,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (_work.Count > 0) return;
 
-        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle.
-        var behind = _workKind.IsObstacle() ? BehindObstacle : 1;
+        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle,
+        // and a nest is left to the gun it was built for.
+        var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
         var sites = _sites.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         for (var i = 0; i < fit.Count; i++)
@@ -918,14 +932,18 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     private void PlanAttack(List<Soldier> fit, List<Contact> threats)
     {
+        var mayChoose = Freedom != Freedom.Tight;
         if (threats.Count == 0)
         {
             // Fire from somewhere: nobody walks on before the enemy is found.
-            if (squad.IsUnderFire(5)) Hold("Unter Beschuss, Gegner nicht zu sehen");
+            if (!squad.IsUnderFire(5)) return;
+            Hold("Unter Beschuss, Gegner nicht zu sehen");
+            // Nobody stays lying in the open, though, for somebody he cannot find to shoot the squad to pieces.
+            if (mayChoose && DrillSeconds >= SecondsInUnseenFire && IsCaughtInTheOpen(fit))
+                BreakAway("Zieht sich zurück, liegt ohne Deckung im Feuer");
             return;
         }
 
-        var mayChoose = Freedom != Freedom.Tight;
         var friends = Partners().Union(world.Net.StandingFor(squad)).ToList();
         var enemy = threats.Sum(c => (c.Kind == ContactKind.MachineGun ? 4 : 1) * (IsInCover(c) ? 2 : 1));
         var own = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
@@ -955,6 +973,14 @@ internal sealed partial class Tactics(World world, Squad squad)
         {
             _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans);
             if (TryFlank(fit, friends, threats)) return;
+        }
+
+        // A handful of men does not attack, not even beside another squad: it gets out of the fight
+        // and waits until the others have cleared the way.
+        if (mayChoose && IsTooFewToAttack(fit))
+        {
+            BreakAway("Zieht sich zurück, zu wenige Leute für den Angriff");
+            return;
         }
 
         if (!mayChoose || enemy <= own || HasFireSuperiority(friends))
@@ -990,6 +1016,24 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (isHopeless) BreakAway("Zieht sich zurück, kein Weg mit Deckung");
     }
 
+
+    /// <summary>
+    /// True when the fire tells: a third of the men cannot lift their heads, and most of them have
+    /// nothing solid between themselves and where the shots seem to come from.
+    /// </summary>
+    private bool IsCaughtInTheOpen(List<Soldier> fit)
+    {
+        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 3 < fit.Count) return false;
+        return Nearest(Suspected(squad.Leader)) is { } source && fit.Count(m => IsCovered(m.Position, source.Position)) * 2 < fit.Count;
+    }
+
+    /// <summary>The enemies the leader has heard or seen lately, however roughly he knows where they are.</summary>
+    private List<Contact> Suspected(Soldier? leader) => leader is null ? []
+        : [.. leader.Knowledge.Contacts.Where(c => world.Tick - c.Tick <= World.Ticks(ContactSeconds))];
+
+    /// <summary>True when a third of the squad or less is still fit to fight.</summary>
+    private bool IsTooFewToAttack(List<Soldier> fit) => squad.Members.Count >= SmallestSquadToSpare
+        && fit.Count(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }) * 3 <= squad.Members.Count;
 
     /// <summary>True when at least half of the men could fire at an enemy from where they are.</summary>
     private bool CanEngage(List<Soldier> fit, List<Contact> threats)

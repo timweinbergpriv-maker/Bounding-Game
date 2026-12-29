@@ -78,7 +78,7 @@ public static class Controls
     public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Auf dem Übungsplatz dreht die Taste den angeklickten Trupp.", Key.R);
 
     public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
-        "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.J);
+        "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
 
     public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
         "Wechselt auf dem Übungsplatz zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
@@ -99,6 +99,9 @@ public static class Controls
     public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
+
+    public static readonly Shortcut BuildNest = Deed("build_nest", "MG-Stellung", Words.Later($"Pioniere bauen hier eine Grube mit Sandsäcken und einem Dach aus Baumstämmen, gerade groß genug für einen MG-Trupp. Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schießt daraus genauer. {CostOf(WorkKind.GunNest)}"), Key.G);
+    public static readonly Shortcut StretchNets = Deed("stretch_nets", "Drohnennetz", Words.Later($"Pioniere spannen hier Netze auf Pfosten. Darin bleiben die meisten Angriffsdrohnen hängen, und Aufklärungsdrohnen sehen schlechter, wer darunter ist. {CostOf(WorkKind.DroneNet)}"), Key.B);
 
     public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", Words.Later($"Pioniere ziehen hier Stacheldraht, quer zu dem Weg, auf dem sie kommen. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}"), Key.Z);
     public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", Words.Later($"Pioniere stellen hier eine Reihe Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}"), Key.P);
@@ -130,7 +133,7 @@ public static class Controls
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding, CallWave]),
         ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
@@ -203,11 +206,11 @@ public static class Controls
         return OS.GetKeycodeString(label == Key.None ? key : label);
     }
 
-    /// <summary>What an obstacle ordered at a point takes from the supply.</summary>
+    /// <summary>What engineers use up for a piece of work ordered at a point.</summary>
     private static string CostOf(WorkKind kind)
     {
-        var (works, values) = (Balance.Default.Works, Balance.Default.Works.Obstacles[kind]);
-        return Words.Later($"Kostet {(Mathf.RoundToInt(works.ObstacleLine / values.Spacing) + 1) * values.Cost:0} Nachschub.");
+        var values = Balance.Default.Works.Engineering[kind];
+        return Words.Later($"Kostet {(Mathf.RoundToInt(values.Line / values.Spacing) + 1) * values.Cost:0} Nachschub.");
     }
 
     private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);
