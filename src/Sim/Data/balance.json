@@ -27,7 +27,7 @@
     "Carrier": {
       "seats": 8, "length": 7.2, "width": 2.8, "height": 2.4, "speed": 12, "reverseSpeed": 4, "offRoad": 0.65, "acceleration": 2.5, "turnDegrees": 40, "turretDegrees": 60,
       "heardFrom": 120, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
-      "magazineCost": 2, "magazineSeconds": 3, "repairCost": 120, "repairSeconds": 90,
+      "magazineCost": 0.5, "magazineSeconds": 3, "repairCost": 145, "repairSeconds": 90,
       "hits": {
         "HandGrenade": { "front": 0, "side": 0.03, "rear": 0.03, "within": 0.5 },
         "Shell": { "front": 0.9, "side": 1, "rear": 1, "within": 4 },
@@ -41,11 +41,11 @@
     "Tank": {
       "seats": 0, "length": 7.2, "width": 3.4, "height": 2.4, "speed": 11, "reverseSpeed": 5, "offRoad": 0.8, "acceleration": 2, "turnDegrees": 35, "turretDegrees": 40,
       "heardFrom": 180, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
-      "magazineCost": 2, "magazineSeconds": 3, "repairCost": 200, "repairSeconds": 120,
+      "magazineCost": 0.5, "magazineSeconds": 3, "repairCost": 265, "repairSeconds": 120,
       "hits": {
         "HandGrenade": { "front": 0, "side": 0, "rear": 0.02, "within": 0.5 },
         "Shell": { "front": 0.45, "side": 0.55, "rear": 0.65, "within": 3 },
-        "Rocket": { "front": 0.2, "side": 0.5, "rear": 0.9, "within": 1 },
+        "Rocket": { "front": 0.3, "side": 0.6, "rear": 1, "within": 1 },
         "DroneCharge": { "front": 0.18, "side": 0.25, "rear": 0.4, "within": 1 },
         "MortarBomb": { "front": 0.04, "side": 0.06, "rear": 0.08, "within": 1 },
         "TankShell": { "front": 0.35, "side": 0.8, "rear": 1.2, "within": 1 },
@@ -239,11 +239,11 @@
     "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99, "fortifies": true, "storms": true, "rides": true }
   },
   "operation": {
-    "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
+    "startSupply": 400, "baseInflow": 55, "siteInflow": { "Farm": 15, "Village": 30, "Town": 60 },
     "forces": {
       "Small": { "startMen": 24, "menPerSite": 8, "startRifles": 1, "supply": 1 },
-      "Medium": { "startMen": 45, "menPerSite": 14, "startRifles": 2, "supply": 2.5 },
-      "Large": { "startMen": 70, "menPerSite": 20, "startRifles": 4, "supply": 5 }
+      "Medium": { "startMen": 45, "menPerSite": 14, "startRifles": 2, "supply": 1.8 },
+      "Large": { "startMen": 70, "menPerSite": 20, "startRifles": 4, "supply": 2.6 }
     },
     "mostMen": 150,
     "refillRange": 25, "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
@@ -255,17 +255,17 @@
       "Outpost": { "cost": 120, "seconds": 60, "width": 6, "depth": 5, "height": 2.4, "strength": 16 }
     },
     "squads": {
-      "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks" },
-      "MachineGun": { "cost": 100, "seconds": 30, "from": "Armoury", "riflesPer": 2 },
-      "AntiTank": { "cost": 110, "seconds": 35, "from": "Armoury", "riflesPer": 3 },
-      "Mortar": { "cost": 140, "seconds": 45, "from": "Armoury", "riflesPer": 2 },
-      "Marksman": { "cost": 80, "seconds": 30, "from": "Barracks", "riflesPer": 3 },
-      "Carrier": { "cost": 250, "seconds": 60, "from": "Armoury" },
-      "Tank": { "cost": 450, "seconds": 90, "from": "Armoury" },
-      "Engineer": { "cost": 90, "seconds": 25, "from": "Base" },
-      "Medic": { "cost": 50, "seconds": 20, "from": "AidStation" },
-      "Drone": { "cost": 130, "seconds": 35, "from": "Armoury", "riflesPer": 1 },
-      "Jammer": { "cost": 80, "seconds": 25, "from": "Armoury" }
+      "Rifle": { "cost": 120, "seconds": 30, "from": "Barracks", "replacement": 12 },
+      "MachineGun": { "cost": 100, "seconds": 30, "from": "Armoury", "riflesPer": 2, "replacement": 26 },
+      "AntiTank": { "cost": 80, "seconds": 35, "from": "Armoury", "riflesPer": 3, "replacement": 14 },
+      "Mortar": { "cost": 140, "seconds": 45, "from": "Armoury", "riflesPer": 2, "replacement": 18 },
+      "Marksman": { "cost": 80, "seconds": 30, "from": "Barracks", "riflesPer": 3, "replacement": 32 },
+      "Carrier": { "cost": 300, "seconds": 60, "from": "Armoury" },
+      "Tank": { "cost": 600, "seconds": 90, "from": "Armoury" },
+      "Engineer": { "cost": 90, "seconds": 25, "from": "Base", "replacement": 18 },
+      "Medic": { "cost": 50, "seconds": 20, "from": "AidStation", "replacement": 20 },
+      "Drone": { "cost": 130, "seconds": 35, "from": "Armoury", "riflesPer": 1, "replacement": 18 },
+      "Jammer": { "cost": 80, "seconds": 25, "from": "Armoury", "replacement": 32 }
     },
     "siteRadius": { "Farm": 30, "Village": 30, "Town": 40 }, "villageHouses": 4, "townHouses": 12, "houseRange": 45,
     "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
@@ -274,7 +274,7 @@
     "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10, "unloadSeconds": 4,
     "outpost": { "roadRange": 18, "spacing": 60, "most": 3, "stock": 120, "load": 40, "reserve": 60, "range": 30, "fallRange": 12, "fallSeconds": 20 },
     "magazineCost": 0.5, "magazineSeconds": 4,
-    "replacements": { "perLorry": 4, "cost": 12 },
+    "replacements": { "perLorry": 4 },
     "baseRadius": 25, "support": 100, "supportRegain": 0.5, "lastMen": 4
   },
   "defence": {
