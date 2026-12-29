@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace Bounding.Game;
@@ -109,6 +110,22 @@ public static class Sounds
 
     public static readonly Sound Dig = new("dig", 5, reach: 7, pitchSpread: 0.08f);
     public static readonly Sound Sandbag = new("sandbag", 2, reach: 7, pitchSpread: 0.08f);
+
+    /// <summary>
+    /// Loads all that a battle may need. Without it the first shell would hold up the picture until its recordings are
+    /// there. It may run beside the game.
+    /// </summary>
+    public static void LoadForBattle()
+    {
+        Sound[] all =
+        [
+            .. new[] { Rifle, MachineGun }.SelectMany(shot => new[] { shot.Close, shot.Mid, shot.Far, shot.Tail }),
+            .. new[] { Shell, Grenade, Cannon }.SelectMany(blast => new[] { blast.Close, blast.Far, blast.Debris }),
+            Incoming, Collapse, Casing, Reload, MachineGunReload, Crack, HitGround, HitStone, HitWood, HitBody, Ricochet,
+            ArmourPing, ArmourHit, ArmourBounce, Smoke, StepGrass, StepDirt, StepRoad, Rustle, Fall, Dig, Sandbag,
+        ];
+        foreach (var sound in all) _ = sound.Stream;
+    }
 
     public static readonly Sound MenuMove = new("menu_move", 0, pitchSpread: 0.03f);
     public static readonly Sound MenuPress = new("menu_press", 0, pitchSpread: 0.02f);

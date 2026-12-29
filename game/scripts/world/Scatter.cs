@@ -7,14 +7,63 @@ namespace Bounding.Game;
 /// <summary>What is drawn of a thing until the camera is that many metres away.</summary>
 public readonly record struct Detail(Mesh Mesh, float Until, bool CastsShadow = true);
 
+/// <summary>What stands in one square, in the layout of a MultiMesh, and everything that draws it.</summary>
+public sealed record Tile((int X, int Z) Square, float[] Buffer, MultiMesh[] Shown);
+
+/// <summary>
+/// Things that can be taken away one by one. It remembers where they stand: asking a MultiMesh for its places
+/// makes the game wait for the graphics card, each time for as long as a whole picture takes.
+/// </summary>
+public sealed class Standing(float tileSize)
+{
+    private const int Size = 12, SizeWithColor = 16;
+
+    private readonly Dictionary<(int, int), List<Tile>> _tiles = [];
+
+    public float TileSize => tileSize;
+
+    public void Add(IEnumerable<Tile> tiles)
+    {
+        foreach (var tile in tiles)
+        {
+            if (!_tiles.TryGetValue(tile.Square, out var known)) _tiles[tile.Square] = known = [];
+            known.Add(tile);
+        }
+    }
+
+    /// <summary>Takes away everything that stands on the cell. Returns how many there were.</summary>
+    public int Remove(int x, int z)
+    {
+        if (!_tiles.TryGetValue((Mathf.FloorToInt(x / tileSize), Mathf.FloorToInt(z / tileSize)), out var tiles)) return 0;
+        var removed = 0;
+        foreach (var tile in tiles)
+        {
+            var buffer = tile.Buffer;
+            var size = tile.Shown[0].UseColors ? SizeWithColor : Size;
+            var isChanged = false;
+            for (var i = 0; i < buffer.Length; i += size)
+            {
+                // The origin is the last value of each row. Without a size there is nothing to see.
+                if (buffer[i + 5] == 0 || Mathf.FloorToInt(buffer[i + 3]) != x || Mathf.FloorToInt(buffer[i + 11]) != z) continue;
+                for (var row = 0; row < 3; row++) buffer.AsSpan(i + row * 4, 3).Clear();
+                isChanged = true;
+                removed++;
+            }
+            if (!isChanged) continue;
+            foreach (var many in tile.Shown) many.Buffer = buffer;
+        }
+        return removed;
+    }
+}
+
 /// <summary>Draws one mesh at many places at once.</summary>
 public static class Scatter
 {
     /// <summary>
     /// Splits the places into square tiles. What is out of the picture is then skipped, and tiles far
-    /// away take a simpler mesh or none. The details run from near to far.
+    /// away take a simpler mesh or none. The details run from near to far. Returns what has been drawn, for <see cref="Standing"/>.
     /// </summary>
-    public static void InTiles(
+    public static List<Tile> InTiles(
         Node3D parent, IReadOnlyList<Transform3D> places, IReadOnlyList<Color>? colors, float tileSize, params Detail[] details)
     {
         var tiles = new Dictionary<(int, int), List<int>>();
@@ -24,8 +73,10 @@ public static class Scatter
             if (!tiles.TryGetValue(key, out var tile)) tiles[key] = tile = [];
             tile.Add(i);
         }
-        foreach (var tile in tiles.Values)
+        var drawn = new List<Tile>();
+        foreach (var (square, tile) in tiles)
         {
+            var shown = new List<MultiMesh>();
             var buffer = Write(tile, places, colors);
             var from = 0f;
             foreach (var detail in details)
@@ -38,6 +89,7 @@ public static class Scatter
                     InstanceCount = tile.Count,
                     Buffer = buffer,
                 };
+                shown.Add(many);
                 parent.AddChild(new MultiMeshInstance3D
                 {
                     Multimesh = many,
@@ -47,30 +99,9 @@ public static class Scatter
                 });
                 from = detail.Until;
             }
+            drawn.Add(new Tile(square, buffer, [.. shown]));
         }
-    }
-
-    /// <summary>Takes away everything below the parent that stands inside the area, seen from above. Returns how many there were.</summary>
-    public static int Remove(Node3D parent, Rect2 area)
-    {
-        var removed = 0;
-        foreach (var child in parent.GetChildren())
-        {
-            if (child is not MultiMeshInstance3D { Multimesh: { } many }) continue;
-            var buffer = many.Buffer;
-            var size = many.UseColors ? 16 : 12;
-            var isChanged = false;
-            for (var i = 0; i < buffer.Length; i += size)
-            {
-                // The origin is the last value of each row. Without a size there is nothing to see.
-                if (buffer[i + 5] == 0 || !area.HasPoint(new Vector2(buffer[i + 3], buffer[i + 11]))) continue;
-                for (var row = 0; row < 3; row++) buffer.AsSpan(i + row * 4, 3).Clear();
-                isChanged = true;
-                removed++;
-            }
-            if (isChanged) many.Buffer = buffer;
-        }
-        return removed;
+        return drawn;
     }
 
     /// <summary>The memory layout of a MultiMesh: three rows of the transform, then the colour.</summary>
