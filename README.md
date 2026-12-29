@@ -703,7 +703,7 @@ Hilfe braucht.
   Häuser, Wälder). Was mit `Twice` gezeichnet wird, erscheint um 180 Grad gedreht auch auf der anderen Hälfte, damit beide Seiten gleich
   gut stehen. Zum Schluss macht `Mirror` auch Häuser und Bewuchs gleich. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
   dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
-  ohne Menü: `--map=river-town-2`.
+  ohne Menü: `--map=river-town-3`.
   Wie eine Karte aussieht, sagen `GameMap.Scenery` (gemäßigt, Winter, Wüste), `Building.Look` (Fachwerk, Kirche, Lehmhaus und so weiter)
   und `GameMap.Covers` (Pflaster, Eis). Auf das Gefecht haben sie keinen Einfluss. Gezeichnet wird das in `HouseStyle.cs`,
   `HouseModel.Looks.cs`, `Evergreens.cs` und `ground.gdshader`. `Sceneries.Fit` sorgt dafür, dass es in der Wüste nicht schneit.
