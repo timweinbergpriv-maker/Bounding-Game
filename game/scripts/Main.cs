@@ -151,7 +151,8 @@ public partial class Main : Node3D
                     break;
                 }
                 // Two people on one side need the computer on the other, which the host then leads for both.
-                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether, Pairs = _launch.IsPairs }, Line(_line), opponents: _launch.IsTogether || _launch.IsPairs ? Opponents : null));
+                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether, Pairs = _launch.IsPairs }, Line(_line),
+                    options: new HostOptions(Name: _launch.Name ?? GameSettings.PlayerName), opponents: _launch.IsTogether || _launch.IsPairs ? Opponents : null));
                 // Two ways in for a player from the internet: the router passes the port on when asked,
                 // or both games call each other at the same time, for which each has to know its own address.
                 _router = RouterPort.Open(_launch.Port);
@@ -162,7 +163,7 @@ public partial class Main : Node3D
                 _line = _launch.Invite is { } invite ? UdpTransport.Join(invite.EndPoints, InvitePatience) : UdpTransport.Join(_launch.Address, _launch.Port);
                 // The host may need to know where to call back.
                 if (_launch.Invite is not null) _line.AskForAddress(_launch.AddressServers);
-                _joining = new ClientSession(Line(_line));
+                _joining = new ClientSession(Line(_line), new ClientOptions(Name: _launch.Name ?? GameSettings.PlayerName));
                 break;
         }
     }
@@ -316,8 +317,13 @@ public partial class Main : Node3D
         _replayBar = replay is null ? null : new ReplayBar(replay, JumpTo);
         _speed = replay is not null ? new BattleSpeed(_launch.Replay?.Speed ?? 1)
             : practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null;
+        // Names, lines of text and places pointed out only exist among people.
+        var chat = session is ITeamTalk talk ? new ChatBox(talk) : null;
+        var pointers = session is ITeamTalk pointing ? new TeamPointers(pointing, session, views) { Note = chat!.Note } : null;
         _hud = new Hud(session, _army, situation, views)
         {
+            Chat = chat,
+            Pointers = pointers,
             Corner = replay is not null ? null : setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
                 : practice is null ? null
                 : new SandboxPanel(session, session.Send, _map is null ? null : isSetup => ChangeSandbox(practice.Plan, isSetup)),
@@ -395,6 +401,7 @@ public partial class Main : Node3D
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
             .. setupTool is null ? Array.Empty<Node>() : [setupTool],
+            .. pointers is null ? Array.Empty<Node>() : [pointers],
         ];
         if (setup is not null)
         {
@@ -609,7 +616,10 @@ public partial class Main : Node3D
         var gained = Names(before is null ? led : led.Except(before));
         var lost = Names(before is null ? own.Except(led) : before.Except(led));
         if (gained.Length > 0) _hud.Tell(Words.Of($"Du führst jetzt: {gained}."));
-        if (lost.Length > 0) _hud.Tell(Words.Of($"Dein Mitspieler führt jetzt: {lost}."));
+        if (lost.Length == 0) return;
+        // By his name, if he has given one.
+        var partner = _session is ITeamTalk talk ? talk.Members.FirstOrDefault(member => member.Side == talk.Self.Side && member.Seat != talk.Self.Seat) : null;
+        _hud.Tell(partner is { Name.Length: > 0 } ? Words.Of($"{partner.Name} führt jetzt: {lost}.") : Words.Of($"Dein Mitspieler führt jetzt: {lost}."));
     }
 
     /// <summary>Both players wanted another match and the session has begun it. Everything that shows a match is made anew for it.</summary>

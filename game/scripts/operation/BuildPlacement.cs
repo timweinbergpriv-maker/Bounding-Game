@@ -111,7 +111,7 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
     /// <summary>The selected engineers, or else the engineers who are nearest to the place.</summary>
     private int[] Builders(SimVector place)
     {
-        var fit = session.Current.Soldiers.Where(man => man.Player == session.Player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+        var fit = session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).ToLookup(man => man.SquadId);
         var engineers = session.Current.Squads
             .Where(squad => squad.Player == session.Player && squad.Type == SquadType.Engineer && fit.Contains(squad.Id)).Select(squad => squad.Id).ToList();
         var selected = engineers.Where(army.Selected.Contains).ToArray();

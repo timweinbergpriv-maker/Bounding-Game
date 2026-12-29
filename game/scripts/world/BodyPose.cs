@@ -289,6 +289,24 @@ public readonly record struct BodyPose
         };
     }
 
+    /// <summary>Has given himself up: both hands up and open beside his head, the weapon slung on his back.</summary>
+    public static BodyPose GivenUp => HandsUp(Ready with { Hips = Turned(2), Chest = Turned(5), Head = Turned(10) });
+
+    /// <summary>The same on his way into captivity.</summary>
+    public static BodyPose GivenUpWalking(float phase) => HandsUp(Moving(phase, isRunning: false, crouch: 0));
+
+    private static BodyPose HandsUp(BodyPose pose) => pose with
+    {
+        WeaponAt = new(0.04f, -0.16f, -0.2f),
+        Weapon = Turned(-78, 0, 24),
+        LeftHandFree = new(new(0.36f, 0.38f, 0.1f), new(0.1f, 1, 0.1f), new(-1, 0.1f, 0.2f)),
+        RightHandFree = new(new(-0.36f, 0.38f, 0.1f), new(-0.1f, 1, 0.1f), new(1, 0.1f, 0.2f)),
+        LeftElbow = new(1, -0.5f, -0.1f),
+        RightElbow = new(-1, -0.5f, -0.1f),
+        HasMagazineInHand = false,
+        Tool = Tool.None,
+    };
+
     /// <summary>Sitting on the ground with the weapon across his knees.</summary>
     public static BodyPose Resting => Ready with
     {

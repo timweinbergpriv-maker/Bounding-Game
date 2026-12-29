@@ -220,7 +220,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
             ShowPreview([]);
             return;
         }
-        var squads = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.Wound < Wound.Critical)
+        var squads = session.Current.Soldiers.Where(soldier => army.Selected.Contains(soldier.SquadId) && soldier.IsFit)
             .GroupBy(soldier => soldier.SquadId).Select(squad => new SquadPlace(squad.Key,
                 squad.Aggregate(System.Numerics.Vector2.Zero, (sum, soldier) => sum + soldier.Position) / squad.Count(),
                 squad.Count(), session.ConductOf(squad.Key).Formation));

@@ -55,6 +55,8 @@ public enum Gesture : byte
     Resting,
     /// <summary>Steers a drone, his eyes on the controller in his hands.</summary>
     Flying,
+    /// <summary>Has given himself up: his hands are up and empty.</summary>
+    GivenUp,
 }
 
 public enum ActionStatus : byte

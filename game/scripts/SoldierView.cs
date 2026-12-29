@@ -120,6 +120,7 @@ public partial class SoldierView : Node3D
         Rocketing,
         ServingMortar,
         Jamming,
+        GivenUp,
         Prone,
         Hugging,
         SelfAid,
@@ -250,7 +251,7 @@ public partial class SoldierView : Node3D
         _travelled += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.Wound < Wound.Critical && !IsOnRamp;
+        _ring.Visible = state.IsFit && !IsOnRamp;
         ShowAlert(state);
 
         _waiting += seconds;
@@ -271,7 +272,7 @@ public partial class SoldierView : Node3D
         var speed = seconds > 0 ? _way.Length() / seconds : 0;
         var isDragged = _posture == Posture.Fallen && state.Wound >= Wound.Critical && speed > 0.15f;
         // On a stretcher he lies as it does.
-        if (state.Wound < Wound.Critical || _bearing == Bearing.LiesOn) _lie = null;
+        if (state.IsFit || _bearing == Bearing.LiesOn) _lie = null;
         if (isDragged) _lie = Mathf.LerpAngle(_lie ?? yaw, Mathf.Atan2(-_way.X, -_way.Y), 1 - Mathf.Exp(-5 * seconds));
         _drag = Mathf.MoveToward(_drag, isDragged ? 1 : 0, seconds * 2.5f);
         _way = Vector2.Zero;
@@ -374,6 +375,8 @@ public partial class SoldierView : Node3D
     {
         if (_bearing == Bearing.LiesOn) return Posture.OnStretcher;
         if (state.Wound >= Wound.Critical) return Posture.Fallen;
+        // Badly wounded he lies where he was hit, his face down.
+        if (state.Gesture == Gesture.GivenUp) return state.Stance == Stance.Prone ? Posture.Hugging : Posture.GivenUp;
         var isIdle = state.Activity == Activity.Idle;
         if (state.Gesture == Gesture.Reloading && isIdle) return Posture.Reloading;
         if (Jams && isIdle && state.Stance != Stance.Standing && _sinceShot > ReadySeconds) return Posture.Jamming;
@@ -420,6 +423,7 @@ public partial class SoldierView : Node3D
             Posture.Reloading => BodyPose.Reloading(_isProne ? BodyPose.ProneAim : Upright(), Mathf.Min(1, _since / Balance.Default.Weapons[Weapon].ReloadSeconds), _isProne),
             Posture.Stacking => BodyPose.Stacking(_clock * 0.3f),
             Posture.Resting => BodyPose.Resting,
+            Posture.GivenUp => BodyPose.GivenUp,
             Posture.PickingUp => BodyPose.Treating,
             // Some work high on the wall and some low, each in his own time.
             Posture.Building => BodyPose.Hammering(_clock * 0.9f + _number * 0.37f, isKneeling: _number % 3 == 0),
@@ -510,6 +514,7 @@ public partial class SoldierView : Node3D
     {
         if (state.Stance == Stance.Prone) return BodyPose.Crawling(_travelled / BodyPose.CrawlStride);
         if (state.Gesture == Gesture.Dragging) return BodyPose.Dragging(_travelled / BodyPose.Stride(isRunning: false));
+        if (state.Gesture == Gesture.GivenUp) return BodyPose.GivenUpWalking(_travelled / BodyPose.Stride(isRunning: false));
         if (_bearing == Bearing.Carries) return BodyPose.Carrying(_travelled / BodyPose.Stride(isRunning: false)).OverGear(_gearDepth);
         if (state.Activity == Activity.Climbing) return BodyPose.Vaulting(Mathf.Min(1, _onWall / 0.9f));
         if (IsIndoors) return BodyPose.Clearing(_travelled / BodyPose.Stride(isRunning: false), Mathf.Sin(_clock * 0.8f + _number));

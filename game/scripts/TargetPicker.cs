@@ -52,7 +52,7 @@ public sealed class TargetPicker(IGameSession session, BattleViews views, ArmyVi
     {
         if (views.EnemyAt(screen) is { } sign) return sign;
         // The map shows no single men, there the sign stands for all of them.
-        if (!views.IsMap && Nearest(session.Current.Soldiers.Where(man => man.Player != session.Player && man.Wound < Wound.Critical)
+        if (!views.IsMap && Nearest(session.Current.Soldiers.Where(man => man.Player != session.Player && man.IsFit)
             .Select(man => (man.Position, army.PlaceOf(man) + Vector3.Up * man.Height * 0.65f)), screen) is { } seen) return seen;
         if (views.GroundAt(screen)?.ToSim() is not { } ground) return null;
         return session.Current.Suspicions

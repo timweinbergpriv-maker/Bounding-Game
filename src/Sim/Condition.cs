@@ -90,7 +90,11 @@ public sealed class Condition
     /// <summary>True once he has been carried off the battlefield. From then on he takes no part in the match.</summary>
     public bool IsEvacuated { get; private set; }
 
-    public bool IsConscious => Wound < Wound.Critical && !IsEvacuated;
+    /// <summary>True once he has given himself up. He fights no more and nobody shoots at him.</summary>
+    public bool IsCaptive { get; private set; }
+
+    /// <summary>True for a man who takes part in the fight: not out of action, not carried off, not a prisoner.</summary>
+    public bool IsConscious => Wound < Wound.Critical && !IsEvacuated && !IsCaptive;
     public bool IsAlive => Wound < Wound.Dead;
     public bool IsTired => Stamina < StaminaRules.Tired;
     public float SecondsSinceFire => _secondsSinceFire;
@@ -175,6 +179,8 @@ public sealed class Condition
     }
 
     internal void Evacuate() => IsEvacuated = true;
+
+    internal void GiveUp() => IsCaptive = true;
 
     /// <summary>Returns true in the moment in which he bleeds to death.</summary>
     internal bool Pass(float seconds, float speed, bool isCrawling, bool isAlone, bool squadFiresBack)

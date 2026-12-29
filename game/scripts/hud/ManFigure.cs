@@ -34,6 +34,7 @@ public partial class ManFigure : Control
         var color = _man switch
         {
             { Wound: Wound.Dead } => new Color(MenuStyle.Light, 0.35f),
+            { Gesture: Gesture.GivenUp } => new Color(MenuStyle.Light, 0.35f),
             { Wound: >= Wound.Severe } or { Details: { Spirit: Spirit.Broken } or { Pressure: >= Pressure.Pinned } } => MenuStyle.Alarm,
             _ => MenuStyle.Light,
         };
@@ -51,7 +52,7 @@ public partial class ManFigure : Control
         if (pose.Gun.Length > 0) DrawPolyline(pose.Gun, color, 2.3f, true);
         DrawSetTransform(Vector2.Zero);
 
-        var stamina = _man.Details is { } details && _man.Wound < Wound.Critical ? details.Stamina / 100 : 0;
+        var stamina = _man.Details is { } details && _man.IsFit ? details.Stamina / 100 : 0;
         DrawRect(new Rect2(8, 49, 46, 3), new Color(MenuStyle.Light, 0.25f));
         DrawRect(new Rect2(8, 49, 46 * Mathf.Clamp(stamina, 0, 1), 3), color);
         if (_chosen) DrawRect(new Rect2(8, 58, 46, 2.5f), MenuStyle.Light);
