@@ -143,6 +143,24 @@ Bedingungen. `tools/audio/build_tutorial.py` schneidet sie aus den Originalen in
 gesprochene Wortlaut steht daneben in `texte.json`. Angabe für die Stimme vor jedem Text: `[calm] [German accent]`.
 Tasten werden nicht genannt, weil man sie ändern kann.
 
+### Kampagne
+
+Was in den Einsätzen gesagt wird, steht mit Sprecher in `tools/audio/kampagne/texte.json`, erzeugt ab dem 29.12.2026 mit
+Eleven v4 über Higgsfield, zu denselben Bedingungen. `build_campaign.py` baut daraus `campaign/`. Eine Aufnahme gehört zum
+genauen Wortlaut: Wird ein Satz im Spiel geändert, bleibt er stumm, bis er neu aufgenommen ist.
+
+- Dahlke (Ordner `dahlke` und `kompanie`): Stimme Vesper, `[native German speaker, older female general, smoky voice, ice
+  cold, sharp, precise]`, in dringenden Meldungen `cold, sharp, urgent`
+- Soltau: Elena, `[native German speaker, female soldier around forty, wide awake, brisk, determined, down to earth]`
+- Wiebe: Bram, `[native German speaker, young male soldier, wide awake, quick, tense, determined]`
+- Ahlers: Sterling, `[native German speaker, experienced male sergeant around fifty, alert, firm, commanding]`
+- Thaler: Callum, `[native German speaker, male combat engineer, rough, blunt, angry, wide awake]`
+- Wer einen gefallenen Truppführer ersetzt (Ordner `nachfolger`): Gideon, `[native German speaker, male soldier, wide
+  awake, tense, firm]`
+
+Kurze Sätze spricht Eleven v4 oft zwei- oder dreimal hintereinander. Bei einzelnen Sätzen nur die letzte Fassung
+behalten, bei den Zahlen nimmt das Skript von selbst die letzte Reihe.
+
 ### Funk
 
 `tools/audio/build_radio.py` schneidet die Sätze aus den Originalen in `tools/audio/funk/` und gibt ihnen den Klang eines
