@@ -33,6 +33,7 @@ namespace Bounding.Game;
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
+/// "--aim=Explosive" begins to aim the artillery under the mouse, "--fire=100,80,20" has it fire there and lets 20 seconds go by.
 /// "--again=3" gives the order again after so many seconds, over and over.
 /// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
