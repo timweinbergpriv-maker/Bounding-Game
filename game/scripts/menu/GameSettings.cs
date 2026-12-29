@@ -91,6 +91,13 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
 
+    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 1, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    [
+        "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
+        "Der Computer baut zügig auf und kämpft um jeden Ort.",
+        "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
+    ]);
+
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
     public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf 200 m liegen die Stützpunkte in Schussweite, es geht sofort los. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
@@ -103,6 +110,17 @@ public static class GameSettings
     public static readonly Setting MapWoodSize = new("map_wood_size", "Größe der Wälder", ["Klein", "Mittel", "Groß"], 1, "Wie weit sich ein einzelner Wald ausdehnt.");
     public static readonly Setting MapFields = new("map_crops", "Felder", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Wie viele Getreidefelder es gibt. Wer darin liegt, ist schwer zu sehen.");
     public static readonly Setting MapHedges = new("map_hedges", "Hecken und Baumreihen", ["Keine", "Wenig", "Mittel", "Viel"], 2, "Sie säumen Felder und Wiesen und verdecken die Sicht.");
+
+    public static readonly Setting Waves = new("defence_waves", "Wellen", ["5", "8", "12", "Ohne Ende"], 1, "So viele Angriffe musst du abwehren. Jeder ist stärker als der vorige.",
+    [
+        "Fünf Angriffe. Die schweren Panzer kommen dabei noch nicht.",
+        "Acht Angriffe. Die letzten bringen Panzer mit.",
+        "Zwölf Angriffe. Ohne ausgebaute Stellung und Nachschub hältst du nicht bis zum Schluss.",
+        "Die Angriffe hören nicht auf. Es zählt, wie viele du abwehrst.",
+    ]);
+
+    /// <summary>How the next defence is set up.</summary>
+    public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
 
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =
@@ -121,7 +139,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Opponent).Append(Waves).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

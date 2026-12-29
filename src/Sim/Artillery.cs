@@ -169,7 +169,7 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
             else if (!battery.IsAnnounced && world.Tick >= battery.ReadyTick)
             {
                 battery.IsAnnounced = true;
-                Tell(player, News.ArtilleryReady, operation.Sides[player].Base.Centre);
+                if (operation.Sides[player].HasBase) Tell(player, News.ArtilleryReady, operation.Sides[player].Base.Centre);
             }
         }
         for (var i = _shells.Count - 1; i >= 0; i--)

@@ -80,6 +80,19 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
                 note.Length > 0 || !isOwn || isAttacked ? color : new Color(color, 0.7f), MenuStyle.Night);
         }
 
+        foreach (var (tail, tip) in Threats(operation))
+        {
+            const float width = 3;
+            var along = SimVector.Normalize(tip - tail);
+            var across = new SimVector(-along.Y, along.X) * width;
+            var neck = tip - along * 10;
+            SimVector[] outline = [tail - across, neck - across, neck - 2.4f * across, tip, neck + 2.4f * across, neck + across, tail + across];
+            var corners = outline.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.4f).ToArray();
+            if (corners.Any(view.IsBehind)) continue;
+            canvas.DrawPolyline([.. corners.Append(corners[0]).Select(view.ToScreen)], new Color(MenuStyle.Alarm, 0.8f), 2.2f, true);
+            Write(canvas, view.ToScreen(session.Map.ToWorld((tail + tip) / 2) + Vector3.Up * 4), "Angriff erwartet", 14, MenuStyle.Alarm, MenuStyle.Night);
+        }
+
         foreach (var ring in FireRings(operation))
             DrawRing(canvas, view, ring.Middle, ring.Radius, ring.IsAlarm ? MenuStyle.Alarm : MenuStyle.Light, ring.IsAlarm ? 2 : 1.6f);
         if (operation.Artillery.Mission is { } call)
@@ -191,6 +204,13 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawArc(OnMap(view, ring.Middle), ring.Radius * scale, 0, Mathf.Tau, 64, ring.IsAlarm ? MapTroops.Enemy : MenuStyle.Ink, 1.8f, true);
         if (operation.Artillery.Mission is { } call)
             Write(canvas, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MapTroops.Enemy : MenuStyle.Ink, MenuStyle.Paper);
+        foreach (var (tail, tip) in Threats(operation))
+        {
+            Vector2 from = OnMap(view, tail), to = OnMap(view, tip), way = (to - from).Normalized(), along = way * 14, across = along.Orthogonal() * 0.6f;
+            canvas.DrawLine(from, to - along, MapTroops.Enemy, 4, true);
+            canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MapTroops.Enemy);
+            Write(canvas, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MapTroops.Enemy, MenuStyle.Paper);
+        }
 
         if (building() is not { } sketch) return;
         foreach (var (middle, radius) in Reach(operation, sketch.Kind))
@@ -199,6 +219,19 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         var ink = sketch.IsAllowed ? MenuStyle.Ink : MapTroops.Enemy;
         canvas.DrawRect(place, new Color(ink, 0.3f));
         canvas.DrawRect(place, ink, false, 1.8f);
+    }
+
+    /// <summary>Arrows from the edge of the map towards the position, where the next wave is expected. Once it is there, the men show it themselves.</summary>
+    private static IEnumerable<(SimVector Tail, SimVector Tip)> Threats(OperationState operation)
+    {
+        const float shortest = 30, longest = 60;
+        if (operation is not { Winner: < 0, Defence: { Phase: WavePhase.Lull } defence }) yield break;
+        var home = OperationText.Middle(operation.Structures.FirstOrDefault(structure => structure.Kind == StructureKind.Base));
+        foreach (var axis in defence.Axes)
+        {
+            var way = home - axis;
+            yield return (axis, axis + way / way.Length() * Math.Clamp(way.Length() * 0.4f, shortest, longest));
+        }
     }
 
     /// <summary>Own in the colour of the text, the enemy in red, nobody's faint.</summary>
@@ -215,8 +248,16 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (structure.Player != session.Player) return "";
         if (structure.Built < 1) return structure.IsDamaged ? Words.Of($"beschädigt, {structure.Built * 100:0} %") : $"{structure.Built * 100:0} %";
         if (structure.Kind == StructureKind.Outpost)
-            return structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
-                : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten");
+            return !structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten")
+                : structure.Wanted == 0 ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
+                : operation.Men >= operation.MenLimit ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, kein Ersatz ohne freie Mannstärke")
+                : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, Ersatz für {structure.Wanted} Mann kommt");
+        // Squads that have lost men wait at the base for new ones. Why none come is worth more than the queue.
+        if (structure.Kind == StructureKind.Base && structure.Wanted > 0)
+            return !operation.IsBaseLinked ? "Ersatz wartet auf freien Weg"
+                : operation.Men >= operation.MenLimit ? "Kein Ersatz ohne freie Mannstärke"
+                : operation.Supply < Rules.Replacements.Cost ? "Kein Ersatz, zu wenig Nachschub"
+                : Words.Of($"Ersatz für {structure.Wanted} Mann kommt mit dem nächsten Lastwagen");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? Words.Of($"{ArmyView.TypeName(type)} warten auf freien Weg")

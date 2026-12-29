@@ -41,7 +41,7 @@ public sealed partial class OperationBot
         foreach (var man in enemies) _seenAt[man.Id] = man.Position;
 
         var cost = Balance.Default.Artillery.Calls[FireKind.Explosive].Cost;
-        if (still.Count < WorthFiringAt || units.Count(unit => unit.Fights) < FightersForArtillery) return false;
+        if (still.Count < WorthFiringAt || units.Count(unit => unit.Fights) < FightersForArtillery || _level == BotLevel.Easy) return false;
 
         // The largest group that is far enough from every one of its own men.
         var own = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Dead).Select(man => man.Position).ToList();

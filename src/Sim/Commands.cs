@@ -78,6 +78,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
 [JsonDerivedType(typeof(FireSupportCommand), "fireSupport")]
 [JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
+[JsonDerivedType(typeof(CallWaveCommand), "callWave")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 public abstract record Command(int[] SquadIds);
 
@@ -202,6 +203,9 @@ public sealed record FireSupportCommand(FireKind Kind, Vector2 Target) : Command
 
 /// <summary>Stops the guns off the map.</summary>
 public sealed record CeaseFireCommand() : Command([]);
+
+/// <summary>Lets the next wave come before its time. Only during a lull of a defence, and only for the one who defends.</summary>
+public sealed record CallWaveCommand() : Command([]);
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
 public sealed record IssuedCommand(int Tick, int Player, Command Command);

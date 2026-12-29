@@ -227,9 +227,22 @@ public sealed record DecisionValues(
 /// <param name="Strength">How much an explosion has to bring to destroy it, as with the houses: for every metre of wall.</param>
 public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height, float Strength);
 
+/// <summary>
+/// Men for squads that have lost some. They come with the lorry from the edge of the map, so many
+/// at most on each, and every one of them costs supply.
+/// </summary>
+public sealed record ReplacementValues(int PerLorry, float Cost);
+
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 /// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
+
+/// <summary>
+/// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
+/// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// </summary>
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
 
 /// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
@@ -255,8 +268,20 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
-    OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
+    OutpostValues Outpost, float MagazineCost, float MagazineSeconds, ReplacementValues Replacements,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+
+/// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
+public sealed record AttackerValues(int From, float Worth, float Share, int Most = 99);
+
+/// <summary>
+/// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
+/// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
+/// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
+/// </summary>
+public sealed record DefenceValues(
+    float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
+    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom, Dictionary<SquadType, AttackerValues> Attackers);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
@@ -287,6 +312,8 @@ public sealed record Balance(
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,
+    Dictionary<BotLevel, OpponentValues> Opponents,
+    DefenceValues Defence,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();

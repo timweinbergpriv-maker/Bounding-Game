@@ -79,6 +79,8 @@ public static class Controls
 
     public static readonly Shortcut Artillery = new("artillery", "Artillerie anfordern",
         "Klappt die Liste der Artillerie auf oder zu. Danach klickst du auf das Ziel.", Key.H);
+    public static readonly Shortcut CallWave = new("call_wave", "Welle rufen",
+        "Lässt in der Verteidigung die nächste Welle sofort kommen, wenn du fertig bist und nicht warten willst.", Key.U);
 
     public static readonly Shortcut TrialShell = new("trial_shell", "Testeinschlag",
         "Lässt eine schwere Granate dort einschlagen, wo die Maus ist. Nur zum Ausprobieren und nur im Einzelspiel.", Key.K);
@@ -127,7 +129,7 @@ public static class Controls
     [
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
-        ("Operation", [Recruit, Build, TurnBuilding, Artillery]),
+        ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
         ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),

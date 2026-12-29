@@ -28,6 +28,8 @@ public partial class OperationPanel : VBoxContainer
     private readonly KeyButton _recruitButton = new(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 4 };
     private readonly KeyButton _buildButton = new(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 4 };
     private readonly KeyButton _fireButton = new(Controls.Artillery, ["Artillerie"]) { TextSize = TextSize, Air = 4 };
+    private readonly Label _wave = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
+    private readonly KeyButton _waveButton = new(Controls.CallWave, ["Welle rufen"]) { TextSize = TextSize, Air = 4 };
     private readonly VBoxContainer _recruitList = List();
     private readonly VBoxContainer _buildList = List();
     private readonly VBoxContainer _fireList = List();
@@ -43,16 +45,19 @@ public partial class OperationPanel : VBoxContainer
         AddThemeConstantOverride("separation", 0);
         _supply.Explain("Nachschub bezahlt Gebäude und neue Trupps. In Klammern steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
         _men.Explain("So viele Soldaten kannst du im Feld haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
-        _support.Explain("Wer weniger Orte hält, verliert Rückhalt. Fällt er auf null, bricht die Führung die Operation ab.");
+        _support.Explain(session.Current.Operation?.Defence is not null ? "So viele Angriffe musst du abwehren. Eine Welle ist abgewehrt, wenn die meisten Angreifer ausgefallen sind. Wer übrig bleibt, kommt mit der nächsten wieder."
+            : "Wer weniger Orte hält, verliert Rückhalt. Fällt er auf null, bricht die Führung die Operation ab.");
         foreach (var label in new[] { _supply, _men, _support }) label.MouseFilter = MouseFilterEnum.Stop;
         AddChild(Line(20, _supply, _men, _support));
 
         _recruitButton.Pressed += () => Toggle(_recruitList);
         _buildButton.Pressed += () => Toggle(_buildList);
         _fireButton.Pressed += () => Toggle(_fireList);
-        AddChild(Line(22, _recruitButton, _buildButton, _fireButton));
+        _waveButton.Pressed += CallWave;
+        AddChild(_wave);
+        AddChild(Line(22, _waveButton, _recruitButton, _buildButton, _fireButton));
 
-        foreach (var label in new[] { _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
+        foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(_warning);
         AddChild(_onTheWay);
         AddChild(_recruitList);
@@ -108,6 +113,7 @@ public partial class OperationPanel : VBoxContainer
         if (Controls.Recruit.IsPressed(input)) Toggle(_recruitList);
         else if (Controls.Build.IsPressed(input)) Toggle(_buildList);
         else if (Controls.Artillery.IsPressed(input)) Toggle(_fireList);
+        else if (_waveButton.Visible && Controls.CallWave.IsPressed(input)) CallWave();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -117,7 +123,13 @@ public partial class OperationPanel : VBoxContainer
         if (_session.Current.Operation is not { } operation) return;
         _supply.Text = Words.Of($"Nachschub {Mathf.FloorToInt(operation.Supply)} (+{operation.Inflow:0})");
         _men.Text = Words.Of($"Mannstärke {operation.Men} von {operation.MenLimit}");
-        _support.Text = Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}");
+        _support.Text = operation.Defence switch
+        {
+            null => Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}"),
+            { Waves: 0 } endless => Words.Of($"Welle {endless.Wave}"),
+            { } counted => Words.Of($"Welle {counted.Wave} von {counted.Waves}"),
+        };
+        ShowWave(operation);
         _warning.Text = operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
             : !operation.IsBaseLinked ? "Dein Stützpunkt ist abgeschnitten. Mach die Straße zum Kartenrand frei."
             : "";
@@ -183,6 +195,19 @@ public partial class OperationPanel : VBoxContainer
         _ceaseFire.Show(null, "", isEnabled: true);
         if (call is not null) onTheWay.Add(Words.Of($"Artillerie: {state}"));
     }
+
+    private void ShowWave(OperationState operation)
+    {
+        _wave.Visible = operation.Defence is not null;
+        _waveButton.Visible = operation.Defence is { Phase: WavePhase.Lull, SecondsLeft: > 1 };
+        if (operation.Defence is not { } defence) return;
+        var seconds = Mathf.CeilToInt(defence.SecondsLeft);
+        _wave.Text = defence.Phase == WavePhase.Assault ? "Der Gegner greift an."
+            : Words.Of($"Nächste Welle in {seconds / 60}:{seconds % 60:00}, vermutlich aus {OperationText.Origin(defence, operation)}.");
+        _wave.LabelSettings.FontColor = defence.Phase == WavePhase.Assault || seconds <= 15 ? MenuStyle.Alarm : MenuStyle.Light;
+    }
+
+    private void CallWave() => Send(new CallWaveCommand());
 
     private bool HasEngineers()
     {
