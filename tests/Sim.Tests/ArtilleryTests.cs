@@ -219,4 +219,16 @@ public class ArtilleryTests
         simulation.Submit(1, new CeaseFireCommand());
         simulation.Step();
     }
+
+    [Theory]
+    [InlineData(Daylight.Night, Weather.Clear, true)]
+    [InlineData(Daylight.Day, Weather.Fog, false)]
+    public void The_flash_of_a_shell_is_seen_at_night_but_not_through_fog(Daylight daylight, Weather weather, bool isSeen)
+    {
+        var map = new GameMap(200, 200) { Conditions = new Conditions(daylight, weather) };
+        var simulation = new Simulation(map, 1);
+        simulation.BeginOperation();
+        simulation.AddSquad(0, SquadType.Rifle, Field + new Vector2(0, 100), -MathF.PI / 2);
+        Assert.Equal(isSeen, FireRules.IsWatched(map, simulation.TakeSnapshot(0), 0, Field));
+    }
 }

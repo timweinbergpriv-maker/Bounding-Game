@@ -49,6 +49,9 @@ public static class FireRules
 {
     private static readonly ArtilleryValues Rules = Balance.Default.Artillery;
 
+    /// <summary>With less of the view than this nobody makes out where a shell comes down. Its flash is seen in the dark as well, but not through fog.</summary>
+    internal const float SeesFrom = 0.3f;
+
     public static FireProblem Check(GameMap map, Snapshot snapshot, int player, FireKind kind, Vector2 target)
     {
         if (snapshot.Operation is not { } operation || operation.Artillery.ReadyIn > 0 || operation.Artillery.Mission is not null) return FireProblem.NotReady;
@@ -72,7 +75,7 @@ public static class FireRules
             && Vector2.Distance(new Vector2(drone.Position.X, drone.Position.Z), target) <= Balance.Default.Drones.ViewRadius)) return true;
         return snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, target) <= Rules.SpotterRange)
             .OrderBy(man => Vector2.DistanceSquared(man.Position, target))
-            .Any(man => Trace.Visibility(map, new Vector3(man.Position.X, map.HeightAt(man.Position) + MathF.Max(man.Height - 0.1f, 0.2f), man.Position.Y), place) > 0.3f);
+            .Any(man => Trace.Visibility(map, new Vector3(man.Position.X, map.HeightAt(man.Position) + MathF.Max(man.Height - 0.1f, 0.2f), man.Position.Y), place) * MathF.Exp(-3 * Vector2.Distance(man.Position, target) / map.Sight) > SeesFrom);
     }
 }
 
@@ -301,7 +304,7 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
         {
             if (soldier.Squad.Player != player || soldier.Condition is not { IsConscious: true, Pressure: < Pressure.Pinned }) continue;
             var distance = Vector2.Distance(soldier.Position, target);
-            if (distance > least || world.Visibility(soldier.Eyes, place) <= 0.3f) continue;
+            if (distance > least || world.Visibility(soldier.Eyes, place, Light.Own) <= FireRules.SeesFrom) continue;
             (nearest, least) = (soldier, distance);
         }
         if (nearest is not null) return (true, nearest.Squad);

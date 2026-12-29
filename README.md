@@ -307,7 +307,7 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50. Nach
   gut 20 Sekunden schlägt die erste Granate ein, meist daneben. Sieht ein eigener Trupp (bis 300 Meter) oder eine
   Aufklärungsdrohne das Ziel, wird das Feuer korrigiert, dann folgen acht Granaten in einem Umkreis von 20 Metern. Sieht
-  niemand das Ziel, bleibt der Fehler. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
+  niemand das Ziel, bleibt der Fehler. Den Blitz der Einschläge sieht man auch nachts, durch dichten Nebel nicht. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
   später ins Ziel, warten die Geschütze und brechen nach 20 Sekunden ab. Was nicht verschossen ist, kommt als Nachschub zurück.
   Granaten pfeifen kurz vor dem Einschlag, wer es rechtzeitig hört, wirft sich hin. Von acht Schützen fallen im Freien im
   Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
