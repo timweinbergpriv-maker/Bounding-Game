@@ -76,6 +76,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
+[JsonDerivedType(typeof(CallWaveCommand), "callWave")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 public abstract record Command(int[] SquadIds);
 
@@ -188,6 +189,9 @@ public sealed record BuildCommand(int[] SquadIds, StructureKind Kind, Vector2 Po
 
 /// <summary>Asks for a new squad from a building of the own base. Only in an operation.</summary>
 public sealed record RecruitCommand(int StructureId, SquadType Type) : Command([]);
+
+/// <summary>Lets the next wave come before its time. Only during a lull of a defence, and only for the one who defends.</summary>
+public sealed record CallWaveCommand() : Command([]);
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
 public sealed record IssuedCommand(int Tick, int Player, Command Command);

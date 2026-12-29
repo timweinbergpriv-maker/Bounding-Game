@@ -28,7 +28,12 @@ public sealed class Simulation
     public GameMap Map => _world.Map;
     internal World World => _world;
     public int Tick => _world.Tick;
-    public GameMode Mode => _world.Operation is null ? GameMode.Battle : GameMode.Operation;
+    public GameMode Mode => _world.Operation switch
+    {
+        null => GameMode.Battle,
+        { Defence: not null } => GameMode.Defence,
+        _ => GameMode.Operation,
+    };
 
     /// <summary>True when the player may let shells come down to try things out. Never in a match against people.</summary>
     public bool AllowsTrials { get; set; }
@@ -67,6 +72,9 @@ public sealed class Simulation
 
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
     public void BeginOperation() => Operation.Begin(this);
+
+    /// <summary>Turns the match into a defence: the first player holds a position, the other one attacks it in waves.</summary>
+    public void BeginDefence(DefenceOptions? options = null) => Operation.Begin(this, options ?? new DefenceOptions(), _seed);
 
     /// <summary>An operation for a script: only the first player gets squads, and nobody wins.</summary>
     internal void BeginLesson() => Operation.Begin(this, isLesson: true);
@@ -178,7 +186,7 @@ public sealed class Simulation
             _history.Add(new IssuedCommand(Tick, player, command));
             return;
         }
-        if (command is BuildCommand or RecruitCommand)
+        if (command is BuildCommand or RecruitCommand or CallWaveCommand)
         {
             if (_world.Operation?.Execute(this, player, command) == true) _history.Add(new IssuedCommand(Tick, player, command));
             return;
