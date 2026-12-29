@@ -51,9 +51,9 @@ public enum Refusal : byte
 
 /// <summary>
 /// Which match is played. The map is the village or the code of a generated one, from which every
-/// computer makes the same map. The seed of the chance in the match stays with the host.
+/// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up.
 /// </summary>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle)
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null)
 {
     public const string Village = "village";
 
@@ -66,6 +66,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
     {
         var simulation = new Simulation(CreateMap(Map), Seed);
         if (Mode == GameMode.Operation) simulation.BeginOperation();
+        else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;
     }

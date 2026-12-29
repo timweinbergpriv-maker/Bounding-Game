@@ -219,6 +219,13 @@ public sealed record StructureValues(float Cost, float Seconds, int Width, int D
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
 
 /// <summary>
+/// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
+/// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// </summary>
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
+
+/// <summary>
 /// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
 /// a road is closed for a while after an enemy stood within the block range. Every so many seconds
 /// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
@@ -244,6 +251,18 @@ public sealed record OperationValues(
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
     OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
+
+/// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
+public sealed record AttackerValues(int From, float Worth, float Share, int Most = 99);
+
+/// <summary>
+/// A defence against waves. The worth of a wave is about the number of its men; it grows with every wave. A wave is beaten
+/// when no more than the broken share of it is left. One that lasts longer than the longest seconds, not counting its way
+/// to the position, is joined by the next. For every wave beaten off a lorry with extra supply sets out.
+/// </summary>
+public sealed record DefenceValues(
+    float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
+    float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom, Dictionary<SquadType, AttackerValues> Attackers);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
@@ -273,6 +292,8 @@ public sealed record Balance(
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,
+    Dictionary<BotLevel, OpponentValues> Opponents,
+    DefenceValues Defence,
     Dictionary<Terrain, TerrainValues> Terrain)
 {
     public static Balance Default { get; } = Load();
