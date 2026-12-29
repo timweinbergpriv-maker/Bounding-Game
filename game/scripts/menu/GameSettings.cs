@@ -93,8 +93,8 @@ public static class GameSettings
     public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
         "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
-        "Am Anfang bis zu 40 Soldaten je Seite, für jeden Ort 14 mehr. Dafür kommt fast doppelt so viel Nachschub.",
-        "Am Anfang bis zu 60 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Es kommt zweieinhalbmal so viel Nachschub. Braucht einen schnellen Rechner und am besten eine große Karte.",
+        "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Es kommt zweieinhalbmal so viel Nachschub.",
+        "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Es kommt fünfmal so viel Nachschub. Braucht einen schnellen Rechner und am besten eine große Karte.",
     ]);
     public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf 200 m liegen die Stützpunkte in Schussweite, es geht sofort los. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
