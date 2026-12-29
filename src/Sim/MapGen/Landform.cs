@@ -48,7 +48,13 @@ internal static class Landform
         // The water stands level, a little below the lower parts of the way.
         var levels = main.Course.Select(draft.HeightAt).Order().ToArray();
         draft.WaterLevel = levels[levels.Length / 4] - Bank;
+        Fill(draft, waters);
+        return [.. waters.Where(water => water.IsRiver).Select(river => river.Crossings(draft).ToList())];
+    }
 
+    /// <summary>Fills the waters up to their level and cuts their valleys into the land around them.</summary>
+    public static void Fill(Draft draft, IReadOnlyList<Watercourse> waters)
+    {
         // Metres to the edge of the nearest water, and how deep it is there.
         var edges = new float[draft.Heights.Length];
         var depths = new float[draft.Heights.Length];
@@ -69,7 +75,6 @@ internal static class Landform
             var slope = edges[i] / width;
             height = bank + (height - bank) * slope * slope * (3 - 2 * slope);
         }
-        return [.. waters.Where(water => water.IsRiver).Select(river => river.Crossings(draft).ToList())];
     }
 
     /// <summary>
@@ -119,6 +124,36 @@ internal sealed class Watercourse
             if (into is not null && into._distance[Corner(size, place)] < 1.5f) break;
         }
         _distance = Measure(size);
+    }
+
+    /// <param name="points">Where a water drawn by hand runs, in order along the map. It passes them in gentle bends.</param>
+    /// <param name="width">Of the water from bank to bank.</param>
+    public Watercourse(Draft draft, bool isRiver, bool runsSouth, float width, Vector2[] points)
+    {
+        IsRiver = isRiver;
+        _runsSouth = runsSouth;
+        _halfWidth = width / 2;
+        Vector2[] ways = [.. points.Select(point => runsSouth ? point : new Vector2(point.Y, point.X))];
+        for (var part = 1; part < ways.Length; part++)
+        {
+            Vector2 from = ways[part - 1], to = ways[part];
+            var length = to.Y - from.Y;
+            float leaving = Lean(part - 1), arriving = Lean(part);
+            for (var along = part == 1 ? 0 : 1; along <= length; along++)
+            {
+                float t = along / length, u = 1 - t;
+                var across = from.X * u * u * (1 + 2 * t) + to.X * t * t * (1 + 2 * u) + length * t * u * (leaving * u - arriving * t);
+                Course.Add(runsSouth ? new Vector2(across, from.Y + along) : new Vector2(from.Y + along, across));
+            }
+        }
+        _distance = Measure(draft.Size);
+
+        // Metres across for every metre along, as the neighbours of the point have it.
+        float Lean(int point)
+        {
+            Vector2 before = ways[Math.Max(0, point - 1)], after = ways[Math.Min(ways.Length - 1, point + 1)];
+            return (after.X - before.X) / (after.Y - before.Y);
+        }
     }
 
     public bool IsRiver { get; }

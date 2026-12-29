@@ -79,7 +79,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 {
     public const string Village = "village";
 
-    public static bool Knows(string map) => map == Village || MapSettings.FromCode(map) is not null;
+    public static bool Knows(string map) => MapCatalog.Find(map) is not null || MapSettings.FromCode(map) is not null;
 
     /// <summary>The sides of the map, numbered from 0.</summary>
     public int Players => 2;
@@ -104,7 +104,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 
     public static GameMap CreateMap(string map, Conditions conditions = default)
     {
-        var land = map == Village ? VillageMatch.CreateMap()
+        var land = MapCatalog.Find(map) is { } made ? made.Create()
             : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
             : throw new ArgumentException($"Unknown map {map}.");
         land.Conditions = conditions;

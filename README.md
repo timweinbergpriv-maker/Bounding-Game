@@ -284,9 +284,9 @@ Nach einem Update stimmt das nur, solange sich die Regeln der Simulation nicht g
 in der Datei. Weicht das Gefecht davon ab, endet die Wiederholung an der letzten Stelle, die noch stimmt, und sagt warum. Sie zeigt also
 nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die Dateien liegen in `user://replays`.
 
-## Karten erzeugen
+## Karten
 
-„Operation“ im Hauptmenü öffnet die Auswahl der Karte: das feste „Dorf am Kreuz“ oder eine erzeugte Karte mit
+„Operation“ im Hauptmenü öffnet die Auswahl der Karte: eine von mehreren fertigen, von Hand gestalteten Karten oder eine erzeugte mit
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
@@ -616,6 +616,11 @@ Hilfe braucht.
   Aufnahmen. Messen: `RadioNetLab` in `tests/Sim.Tests/Lab`.
 - `src/Sim/Destruction.cs`: was Explosionen an Häusern und Hindernissen anrichten und welche Seite davon weiß. Neue Waffen rufen `Grenades.Burst`
   auf und bekommen ihre Wucht in `balance.json` unter `destruction`. `game/scripts/Wreckage.cs` zeigt den Zustand an.
+- `src/Sim/Maps`: die fertigen Karten. `MapCatalog.cs` nennt alle, `LandPlan.cs` ist das Werkzeug zum Zeichnen (Flüsse, Brücken, Straßen,
+  Häuser, Wälder). Was mit `Twice` gezeichnet wird, erscheint um 180 Grad gedreht auch auf der anderen Hälfte, damit beide Seiten gleich
+  gut stehen. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
+  dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
+  ohne Menü: `--map=river-town-1`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
 - `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und

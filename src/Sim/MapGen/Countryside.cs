@@ -81,7 +81,7 @@ internal sealed class Countryside(Draft draft)
             for (var x = 1; x < draft.Size - TreeSpacing; x += TreeSpacing)
             {
                 int tx = x + _dice.Whole(0, 2), tz = z + _dice.Whole(0, 2);
-                if (IsWood(tx, tz) && _dice.Chance(0.92f)) Plant(tx, tz, Terrain.Tree);
+                if (IsWood(tx, tz) && _dice.Chance(0.92f)) draft.Plant(tx, tz, Terrain.Tree);
             }
         }
         for (var z = 0; z < draft.Size; z++)
@@ -91,7 +91,7 @@ internal sealed class Countryside(Draft draft)
                 if (!IsWood(x, z)) continue;
                 // The edge of a wood gets light and is overgrown, inside there are thickets.
                 var isEdge = WoodAt(x, z) < 0.12f;
-                if (_thickets.At(x / 5f, z / 5f) > (isEdge ? 0.35f : 0.6f) && _dice.Chance(0.4f)) Plant(x, z, Terrain.Hedge);
+                if (_thickets.At(x / 5f, z / 5f) > (isEdge ? 0.35f : 0.6f) && _dice.Chance(0.4f)) draft.Plant(x, z, Terrain.Hedge);
                 else if (draft[x, z] == Terrain.Field) draft[x, z] = Terrain.Grass;
             }
         }
@@ -190,7 +190,7 @@ internal sealed class Countryside(Draft draft)
                 var along = (b - a) / length;
                 var place = ToMap(a + along * at + new Vector2(-along.Y, along.X) * aside);
                 int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
-                if (draft.Contains(x, z) && IsOutside(x, z)) Plant(x, z, plant);
+                if (draft.Contains(x, z) && IsOutside(x, z)) draft.Plant(x, z, plant);
             }
         }
 
@@ -206,8 +206,8 @@ internal sealed class Countryside(Draft draft)
             {
                 if (draft.WaterDistance(x, z) > 13 || !draft.IsNear(x, z, 4, Terrain.Water) && !draft.IsNear(x, z, 3, Terrain.Shallows)) continue;
                 if (_thickets.At(x / 9f + 40, z / 9f) < 0.1f) continue;
-                if (_dice.Chance(0.05f)) Plant(x, z, Terrain.Tree);
-                else if (_dice.Chance(0.1f)) Plant(x, z, Terrain.Hedge);
+                if (_dice.Chance(0.05f)) draft.Plant(x, z, Terrain.Tree);
+                else if (_dice.Chance(0.1f)) draft.Plant(x, z, Terrain.Hedge);
             }
         }
     }
@@ -218,14 +218,6 @@ internal sealed class Countryside(Draft draft)
         for (var z = 2; z < draft.Size - 2; z++)
             for (var x = 2; x < draft.Size - 2; x++)
                 if (draft.RoadDistance(x, z) is > 1.5f and < 2.5f && _thickets.At(x / 70f, z / 70f + 90) > 0.15f
-                    && !draft.IsNear(x, z, 6, Terrain.Tree) && IsOutside(x, z)) Plant(x, z, Terrain.Tree);
-    }
-
-    /// <summary>Plants on open ground, but keeps roads and doors clear and leaves room between the trunks.</summary>
-    private void Plant(int x, int z, Terrain plant)
-    {
-        if (!draft.IsOpen(x, z) || draft.RoadDistance(x, z) < 1.2f || draft.IsNear(x, z, 2, Terrain.Building)) return;
-        if (plant == Terrain.Tree && (draft.IsNear(x, z, 1, Terrain.Tree) || draft.IsNear(x, z, 1, Terrain.LowWall))) return;
-        draft[x, z] = plant;
+                    && !draft.IsNear(x, z, 6, Terrain.Tree) && IsOutside(x, z)) draft.Plant(x, z, Terrain.Tree);
     }
 }
