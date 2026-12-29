@@ -304,7 +304,7 @@ public static class Manual
         };
         yield return new(Topic.Queue, "Befehle aneinanderreihen",
             "Hältst du Umschalt gedrückt, während du einen Befehl gibst, ersetzt er den letzten nicht, sondern kommt danach an die Reihe. So schickst du einen Trupp über mehrere Stellen, lässt ihn erst Rauch werfen und dann stürmen oder Pioniere nacheinander mehrere Dinge bauen.",
-            "Das geht mit dem Rechtsklick, mit der Befehlskarte und beim Bauen, im Gelände und auf der Lagekarte. Neben der Maus steht dann „Danach“. Was noch kommt, siehst du mit Nummern im Gelände, solange der Trupp ausgewählt ist.",
+            "Das geht mit dem Rechtsklick, mit der Befehlskarte und beim Bauen, im Gelände und auf der Lagekarte. Bei Stellungen zählt, ob du Umschalt beim Auswählen auf der Befehlskarte hältst, denn beim Ziehen setzt es Ecken. Neben der Maus steht dann „Danach“. Was noch kommt, siehst du mit Nummern im Gelände, solange der Trupp ausgewählt ist.",
             "Ein Befehl ohne Umschalt streicht die ganze Reihe, Anhalten auch. An einer Flagge wartet der Trupp, bis sie eingenommen ist. Scheitert ein Sturm, entfallen die Befehle danach. Kommt er an eine Stelle nicht heran, macht er mit der nächsten weiter.")
         {
             Links = [Topic.RightClick, Topic.Card, Topic.DrawnLine],

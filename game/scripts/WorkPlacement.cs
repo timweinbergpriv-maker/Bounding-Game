@@ -37,7 +37,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private bool _isTurnedAround;
     private Vector2 _mouse;
 
-    /// <summary>Begun with Shift, the work comes after what the squads have been told before.</summary>
+    /// <summary>Chosen with Shift, the work comes after what the squads have been told before. While drawing, Shift means a bend.</summary>
     private bool _isLater;
 
     public bool IsActive => _wish is not null;
@@ -109,7 +109,6 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         switch (input)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button:
-                if (_corners.Count == 0) _isLater |= button.ShiftPressed;
                 (_pressedAt, _pressedGround) = (button.Position, views.GroundAt(button.Position)?.ToSim());
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
@@ -277,6 +276,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private string HintFor(WorkWish wish)
     {
         var name = Words.Of(wish.IsPosition ? Controls.Entrench.Label : OrderCard.NameOf(wish.Kind));
+        if (_isLater) name = Words.Of($"Danach: {name}");
         if (_draft?.Outpost is not null) return Words.Of($"{name}: Ein Klick baut sie vor dem Vorposten, Ziehen legt die Linie selbst fest. Rechtsklick bricht ab.");
         if (!CanBend(wish)) return Words.Of($"{name}: Ein Klick baut sie hier, Ziehen legt fest, wohin sie schaut. Rechtsklick bricht ab.");
         if (_corners.Count > 0) return Words.Of($"{name}: Ein Klick beendet die Linie, mit Umschalt setzt er noch eine Ecke. Rechtsklick bricht ab.");
