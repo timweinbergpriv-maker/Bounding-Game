@@ -74,4 +74,38 @@ public class PathfinderTests
         map.Fill(10, 0, 1, 15, Terrain.Building);
         Assert.Contains(pathfinder.FindPath(new(2.5f, 5.5f), new(17.5f, 5.5f))!, p => p.Y > 15);
     }
+
+    [Fact]
+    public void A_vehicle_goes_as_near_as_it_can_without_searching_the_whole_map()
+    {
+        var map = new GameMap(600, 600);
+        // A yard with a wall all around, and the goal in the middle of it.
+        for (var i = 280; i <= 320; i++)
+            foreach (var (x, z) in new[] { (i, 280), (i, 320), (280, i), (320, i) }) map.Set(x, z, Terrain.Building, 4);
+        var pathfinder = new Pathfinder(map, clearance: 1);
+        var path = pathfinder.FindPath(new(100.5f, 300.5f), new(285.5f, 300.5f));
+        Assert.NotNull(path);
+        Assert.Equal(new Vector2(279.5f, 300.5f), path[^1]);
+        Assert.True(pathfinder.Effort < 20_000, $"{pathfinder.Effort} cells for a place that cannot be reached.");
+
+        // Once the wall has a breach it gets in.
+        for (var z = 295; z <= 305; z++) map.Set(280, z, Terrain.Grass, 0);
+        Assert.Equal(new Vector2(285.5f, 300.5f), pathfinder.FindPath(new(100.5f, 300.5f), new(285.5f, 300.5f))![^1]);
+    }
+
+    [Fact]
+    public void A_long_way_round_does_not_make_the_search_endless()
+    {
+        var map = new GameMap(800, 800);
+        // Wide pockets, each open only on the side the search comes from.
+        for (var x = 100; x <= 700; x += 100)
+            for (var z = 0; z < 800; z++)
+                if (x / 100 % 2 == 0 ? z > 20 : z < 780) map.Set(x, z, Terrain.Building, 4);
+        var pathfinder = new Pathfinder(map);
+        Vector2 start = new(50.5f, 400.5f), goal = new(750.5f, 400.5f);
+        var path = pathfinder.FindPath(start, goal);
+        Assert.NotNull(path);
+        Assert.Equal(goal, path[^1]);
+        Assert.True(pathfinder.Effort <= map.Width * map.Depth, $"{pathfinder.Effort} cells looked at, more than there are.");
+    }
 }

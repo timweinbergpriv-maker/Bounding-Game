@@ -35,6 +35,9 @@ internal sealed class Navigation(GameMap map)
 
     private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 1);
 
+    /// <summary>Gets ready for vehicles before the match begins, because measuring a large map for them would hold up a step.</summary>
+    public void ExpectVehicles() => _ = VehicleWays;
+
     public void Request(Soldier soldier, MoveAction action) => _requests.Enqueue((soldier, action));
 
     /// <summary>Finds a way at once, for the few plans that cannot wait.</summary>

@@ -37,13 +37,9 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        if (IsDefence)
-        {
-            AddChoice(GameSettings.Waves);
-            AddChoice(GameSettings.Attackers);
-        }
-        else if (!hosts) AddChoice(GameSettings.Opponent);
-        AddChoice(GameSettings.MapKind);
+        Setting[] choices = IsDefence ? [GameSettings.Waves, GameSettings.Attackers, GameSettings.MapKind] : hosts ? [GameSettings.Force, GameSettings.MapKind]
+            : [GameSettings.Opponent, GameSettings.Force, GameSettings.MapKind];
+        foreach (var choice in choices) AddChoice(choice);
         ShowLandscape();
 
         AddChild(_sheet);
@@ -94,7 +90,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(IsDefence ? 3 : hosts ? 1 : 2);
+        _rows.KeepFirst(hosts ? 2 : 3);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
@@ -197,7 +193,8 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = mode, Level = (IsDefence ? GameSettings.Attackers : GameSettings.Opponent).Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null, Scenario = null, Platoon = null, Loaded = null,
+            Map = Code, Mode = mode, Level = (IsDefence ? GameSettings.Attackers : GameSettings.Opponent).Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
