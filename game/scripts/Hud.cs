@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Net;
 using Bounding.Sim;
 using Godot;
 
@@ -41,6 +42,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private readonly HBoxContainer _cardRow = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly KeyButton _handOver = new(Controls.HandOver, ["Übergeben"]) { TextSize = 16, Air = 3, Visible = false };
     private readonly Label _conduct = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private double _untilUpdate;
 
@@ -64,6 +66,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     /// <summary>Raised when the player wants the order card without a target.</summary>
     public event Action? CardWanted;
+
+    /// <summary>The player wants to give the selected squads to the other player on his side.</summary>
+    public event Action? HandOverWanted;
 
     /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
@@ -141,6 +146,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         card.Pressed += () => CardWanted?.Invoke();
         _cardRow.AddThemeConstantOverride("separation", 24);
         _cardRow.AddChild(card);
+        _handOver.Pressed += () => HandOverWanted?.Invoke();
+        _cardRow.AddChild(_handOver);
         _cardRow.AddChild(_conduct);
         selection.AddChild(_cardRow);
         Add(selection, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
@@ -235,6 +242,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;
     }
 
+    /// <summary>Says something in a line below the clock, where the news of the operation stand.</summary>
+    public void Tell(string text) => _news?.Tell(text);
+
     public void ShowBox(Rect2? box)
     {
         _box.Visible = box.HasValue;
@@ -264,7 +274,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id));
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id));
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
         var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
@@ -302,6 +312,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private void ShowSelection(List<SoldierState> men)
     {
         _cardRow.Visible = men.Count > 0;
+        _handOver.Visible = session is ISharedLead { IsShared: true };
         if (men.Count > 0) _conduct.Text = Conducts.Describe([.. army.Selected.Select(session.ConductOf)]);
         var isOneSquad = army.Selected.Count == 1;
         // New men have taken the places of the fallen. Those are not listed any more, the earliest first.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Bounding.Net;
 using Bounding.Sim;
@@ -61,6 +62,10 @@ public partial class Main : Node3D
     private bool _hasKnocked;
     private bool _isHandedOn;
     private double _runningFor;
+
+    /// <summary>The squads this player led when last looked, or null while he led all of them.</summary>
+    private HashSet<int>? _led;
+    private HashSet<int> _ownSquads = [];
 
     public override void _Ready()
     {
@@ -271,7 +276,7 @@ public partial class Main : Node3D
             Corner = setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
                 : practice is null ? null
                 : new SandboxPanel(session, session.Send, _map is null ? null : isSetup => ChangeSandbox(practice.Plan, isSetup)),
-            BesideClock = practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null,
+            BesideClock = practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : _launch.IsNetwork ? _status.Beside : null,
         };
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
@@ -454,6 +459,7 @@ public partial class Main : Node3D
         {
             _status.Say("");
         }
+        ReportLead();
         // Who went on alone gets the other player back with the same invitation.
         _status.OfferInvite(!isDecided && host is { State: HostState.Running, PlaysAlone: true, HasGuest: false } ? () => host.PlaysAlone = false : null);
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
@@ -484,6 +490,32 @@ public partial class Main : Node3D
             + $" in {(host?.Received ?? client!.Received).BytesPerSecond / 1000:0.0} kB/s"
             + $" out {(host?.Sent ?? client!.Sent).BytesPerSecond / 1000:0.0} kB/s"
             + (client is not null ? $" picture {client.PictureDelaySeconds * 1000:0} ms behind" : ""));
+    }
+
+    /// <summary>Says below the clock which squads have changed hands between the two who lead a side together.</summary>
+    private void ReportLead()
+    {
+        if (_session is not ISharedLead lead || _hud is null) return;
+        var now = _session.Current;
+        int[] own = [.. now.Squads.Where(squad => squad.Player == _session.Player).Select(squad => squad.Id)];
+        // The word about who leads what can arrive before the first picture of the match.
+        if (own.Length == 0) return;
+        HashSet<int>? led = lead.IsShared ? [.. own.Where(lead.Leads)] : null;
+        // At the first sharing out every squad is named, later only those that were there before.
+        var (before, known) = (_led, _led is null ? [.. own] : _ownSquads);
+        (_led, _ownSquads) = (led, [.. own]);
+        if (led is null)
+        {
+            if (before is not null) _hud.Tell("Du führst wieder alle Trupps.");
+            return;
+        }
+        // A squad that has just arrived was announced by the operation already.
+        var names = CallSigns.Of(now, _session.Player);
+        string Names(IEnumerable<int> squads) => string.Join(", ", squads.Where(known.Contains).Order().Select(squad => names.GetValueOrDefault(squad, "")).Where(name => name.Length > 0));
+        var gained = Names(before is null ? led : led.Except(before));
+        var lost = Names(before is null ? own.Except(led) : before.Except(led));
+        if (gained.Length > 0) _hud.Tell(Words.Of($"Du führst jetzt: {gained}."));
+        if (lost.Length > 0) _hud.Tell(Words.Of($"Dein Mitspieler führt jetzt: {lost}."));
     }
 
     /// <summary>Both players wanted another match and the session has begun it. Everything that shows a match is made anew for it.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Net;
 using Bounding.Sim;
 using Godot;
 
@@ -49,6 +50,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
         hud.Groups = _groups;
         hud.CardWanted += ToggleCard;
+        hud.HandOverWanted += HandOver;
         hud.OrderCard.EngineersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Engineer && squads.Contains(squad.Id)).Select(squad => squad.Id)];
         hud.OrderCard.FliersAmong = squads => [.. session.Current.Squads.Where(squad => squad.Type == SquadType.Drone && squads.Contains(squad.Id)).Select(squad => squad.Id)];
         hud.SquadPicked += (squad, add) => Select(add ? army.Selected.Append(squad).Distinct() : [squad]);
@@ -232,6 +234,12 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         views.Marks.Preview = places;
     }
 
+    /// <summary>Gives the selected squads to the other player on the own side. They leave the selection once he has them.</summary>
+    private void HandOver()
+    {
+        if (session is ISharedLead { IsShared: true } lead && army.Selected.Count > 0) lead.HandOver([.. army.Selected]);
+    }
+
     private void Press(InputEventKey key)
     {
         if (Controls.NextFormation.IsPressed(key) && army.Selected.Count > 0)
@@ -248,6 +256,10 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         else if (Controls.Stop.IsPressed(key) && army.Selected.Count > 0)
         {
             planning.Send(new StopCommand([.. army.Selected]));
+        }
+        else if (Controls.HandOver.IsPressed(key))
+        {
+            HandOver();
         }
         for (var i = 0; i < Controls.Squads.Count; i++)
         {

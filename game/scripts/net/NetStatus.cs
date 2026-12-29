@@ -11,14 +11,14 @@ public partial class NetStatus : CanvasLayer
 {
     private const float Width = 900;
 
-    /// <summary>How far left of the middle the line about the connection ends, so that it stays clear of the clock and the strength beside it.</summary>
-    private const float BesideClock = 170;
-
     private readonly TextureRect _shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.82f, 0.62f, 0], new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), radial: true);
     private readonly VBoxContainer _box = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _notice = MenuStyle.BattleText("", 34, MenuStyle.Light, bold: true);
     private readonly Label _details = MenuStyle.BattleText("", 19, MenuStyle.Light);
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
+    /// <summary>The small line about the connection, for the battle display to put beside its clock.</summary>
+    public HBoxContainer Beside { get; } = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+
     private readonly HBoxContainer _offers = new() { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
     private ChoiceEntry _copy = null!;
     private ChoiceEntry _paste = null!;
@@ -66,18 +66,20 @@ public partial class NetStatus : CanvasLayer
             .Explain("Die Partie läuft ohne deinen Mitspieler. Er kann später mit deiner Einladung dazukommen.");
         _offers.AddChild(_alone);
 
-        // Left of the clock, in its line: the corners belong to the battle display, and below the clock it tells its news.
-        var beside = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore };
-        beside.AddThemeConstantOverride("separation", 26);
+        // In the line of the clock: the corners belong to the battle display, and below the clock it tells its news.
+        Beside.AddThemeConstantOverride("separation", 26);
+        _line.VerticalAlignment = VerticalAlignment.Center;
+        _line.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        Beside.AddChild(_line);
         _invite = new ChoiceEntry("Mitspieler einladen", 15, () => _toInvite?.Invoke(), isLight: true, isAction: true) { Visible = false, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }
             .Explain("Hält die Partie an und zeigt die Einladung für deinen Mitspieler.");
-        beside.AddChild(_invite);
-        _line.VerticalAlignment = VerticalAlignment.Center;
-        beside.AddChild(_line);
-        AddChild(beside);
-        beside.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-        beside.GrowHorizontal = Control.GrowDirection.Begin;
-        (beside.OffsetRight, beside.OffsetTop, beside.OffsetBottom) = (-BesideClock, 18, 44);
+        Beside.AddChild(_invite);
+    }
+
+    public override void _ExitTree()
+    {
+        // Without a match there was no clock to stand beside.
+        if (Beside.GetParent() is null) Beside.QueueFree();
     }
 
     /// <summary>The large line in the middle, with what to do about it below. An empty text takes both away.</summary>

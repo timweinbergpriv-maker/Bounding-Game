@@ -50,16 +50,19 @@ public partial class SquadEntry : Control
 
     /// <param name="shortcut">The key that selects the squad, if there is one.</param>
     /// <param name="stock">What a drone team has left, said while nothing else is to be told.</param>
-    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null)
+    /// <param name="isLed">False for a squad that the other player leads, where two share a side. It shows paler and cannot be selected.</param>
+    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null, bool isLed = true)
     {
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         TooltipText = (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
-            + Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut);
+            + (isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut)
+                : Hints.Compose("Diesen Trupp führt dein Mitspieler. Er kann ihn dir übergeben."));
+        MouseDefaultCursorShape = isLed ? CursorShape.PointingHand : CursorShape.Arrow;
         _name.Text = men == 0 ? ArmyView.TypeName(_type) : Words.Of($"{ArmyView.TypeName(_type)} {men}");
         _callSign.LabelSettings.Font = _name.LabelSettings.Font = selected ? MenuStyle.Bold : MenuStyle.Regular;
         _state.Text = trouble ?? TacticsView.DrillName(drill) ?? stock ?? "";
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
-        Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : 1);
+        Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : isLed ? 1 : 0.6f);
         if (selected == _selected) return;
         _selected = selected;
         QueueRedraw();
