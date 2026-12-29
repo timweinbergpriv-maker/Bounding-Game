@@ -108,6 +108,15 @@ mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht ü
 
 Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
 
+## Nachschlagewerk
+
+„Nachschlagewerk“ im Hauptmenü und im Menü (Esc) erklärt Trupps, Fahrzeuge, Waffen, Gebäude, Stellungen, Hindernisse, Befehle, Regeln und
+Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/scripts/manual`:
+
+- Zahlen kommen nur aus `balance.json` (`ManualFacts.cs`), Tasten und Befehle aus `Controls.cs`. Nie eine Zahl fest in den Text schreiben.
+- Neue Truppen, Waffen, Gebäude und Stellungen bekommen ihre Seite von selbst, sobald sie einen Namen haben. `ManualTests` meldet, was fehlt.
+  Was sonst dazu zu sagen ist, und die Seiten über Regeln, stehen in `Manual.cs`.
+
 ## Steuerung
 
 | Eingabe | Wirkung |

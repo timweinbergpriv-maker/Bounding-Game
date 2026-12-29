@@ -70,21 +70,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float ProneReach = 1.25f;
     private const float LegReach = 0.95f;
 
-    public static string TypeName(SquadType type) => type switch
-    {
-        SquadType.Rifle => "Schützen",
-        SquadType.MachineGun => "MG-Trupp",
-        SquadType.Engineer => "Pioniere",
-        SquadType.Medic => "Sanitäter",
-        SquadType.AntiTank => "Panzerabwehr",
-        SquadType.Drone => "Drohnen",
-        SquadType.Jammer => "Störtrupp",
-        SquadType.Mortar => "Mörsertrupp",
-        SquadType.Marksman => "Scharfschützen",
-        SquadType.Carrier => "Transportpanzer",
-        SquadType.Tank => "Kampfpanzer",
-        _ => type.ToString(),
-    };
+    public static string TypeName(SquadType type) => OperationText.NameOf(type);
 
     public override void _Ready()
     {

@@ -217,7 +217,7 @@ public static class Controls
     private static string CostOf(WorkKind kind)
     {
         var values = Balance.Default.Works.Engineering[kind];
-        return Words.Later($"Kostet {(Mathf.RoundToInt(values.Line / values.Spacing) + 1) * values.Cost:0} Nachschub.");
+        return Words.Later($"Kostet {ManualFacts.PiecesOf(values) * values.Cost:0} Nachschub.");
     }
 
     private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);

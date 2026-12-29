@@ -14,6 +14,7 @@ public partial class TitleScreen : Control
     private MenuEntry _practice = null!;
     private MenuEntry _multiplayer = null!;
     private MenuEntry _tutorial = null!;
+    private MenuEntry _manual = null!;
     private MenuEntry _campaign = null!;
     private MenuEntry _load = null!;
     private MenuEntry _replays = null!;
@@ -43,6 +44,7 @@ public partial class TitleScreen : Control
         _practice = Entry("Übungsplatz", "Stelle beide Seiten selbst auf, so groß und gemischt, wie du willst, und sieh zu, wie das Gefecht ausgeht. Du kannst jederzeit eingreifen.", () => OpenMatch(GameMode.Sandbox, _practice));
         _multiplayer = Entry("Mehrspieler", "Spiele zu zweit gegeneinander, über das Internet oder im selben Netzwerk.", OpenMultiplayer);
         _tutorial = Entry("Tutorial", "Lerne in kurzen Abschnitten, wie du deine Trupps führst.", OpenTutorial);
+        _manual = Entry("Nachschlagewerk", "Alles über Trupps, Waffen, Fahrzeuge, Gebäude, Befehle und Regeln, mit Zahlen.", OpenManual);
         _campaign = Entry("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", OpenCampaign);
         _load = Entry("Spiel laden", "Setzt ein gespeichertes Spiel fort.", OpenSaves);
         _settings = Entry("Einstellungen", "Grafik, Ton, Befehle und Tasten.", OpenSettings);
@@ -51,6 +53,7 @@ public partial class TitleScreen : Control
         menu.Add(_practice);
         menu.Add(_multiplayer);
         menu.Add(_tutorial);
+        menu.Add(_manual);
         menu.Add(_campaign);
         menu.Add(_load);
         _replays = Entry("Wiederholungen", "Zeigt eine frühere Partie noch einmal, auf Wunsch mit beiden Seiten.", OpenReplays);
@@ -126,6 +129,12 @@ public partial class TitleScreen : Control
     {
         _front.Show();
         _licences.GrabFocus();
+    });
+
+    private void OpenManual() => Show(close => new ManualScreen(close), () =>
+    {
+        _front.Show();
+        _manual.GrabFocus();
     });
 
     private void OpenCampaign() => Show(close => new CampaignScreen(close), () =>

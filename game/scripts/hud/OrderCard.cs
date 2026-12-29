@@ -97,9 +97,17 @@ public partial class OrderCard : PanelContainer
     /// <summary>True while the card stands open for a place on the ground.</summary>
     public bool HasTarget => Visible && _target is not null;
 
-    public static string NameOf(Deed deed) => deed == Deed.Clear ? Controls.ClearObstacles.Label : Array.Find([.. Deeds, .. Flights], entry => entry.Deed == deed).Shortcut.Label;
+    public static string NameOf(Deed deed) => deed switch
+    {
+        Deed.Clear => Controls.ClearObstacles.Label,
+        // A right click on the vehicle, so it is not on the card.
+        Deed.Board => TargetHint.NameOf(new OrderTarget(TargetKind.Vehicle, default), 0),
+        _ => Deeds.Concat(Flights).First(entry => entry.Deed == deed).Shortcut.Label,
+    };
 
-    public static string NameOf(WorkKind kind) => Array.Find([.. Works, .. Obstacles], entry => entry.Kind == kind).Shortcut.Label;
+    public static string NameOf(WorkKind kind) => ShortcutOf(kind).Label;
+
+    public static Shortcut ShortcutOf(WorkKind kind) => Works.Concat(Shelters).Concat(Obstacles).First(entry => entry.Kind == kind).Shortcut;
 
     /// <summary>Opens the card beside a target, which stands at this point of the screen. Only squads with a heavy weapon can bombard it, and only passengers can get out.</summary>
     public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, bool canBombard, bool canDismount, Action<Command> send)
