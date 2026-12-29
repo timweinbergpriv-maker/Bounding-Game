@@ -170,8 +170,10 @@ public class MissionTests
     public void The_crates_behind_the_village_are_used_and_last_until_the_fourth_truck()
     {
         // Whether a squad finds a quiet moment to send a man depends on how the fight goes: in about
-        // four of ten missions one does. So several are played, and none may leave the crates empty.
-        uint[] seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+        // four of ten missions one does. So many are played, and none may leave the crates empty.
+        // Eight were too few: after a change to how men stand behind walls none of them sent a man,
+        // although over forty-eight missions the crates were used as often as before.
+        var seeds = Enumerable.Range(1, 16).Select(seed => (uint)seed).ToArray();
         var left = new int[seeds.Length];
         var full = 0;
         Parallel.For(0, seeds.Length, i =>
