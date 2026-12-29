@@ -4,7 +4,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The shapes of wire, tank traps and mines. All stand on the ground around the origin.</summary>
+/// <summary>The shapes of what engineers put up. All stand on the ground around the origin.</summary>
 public static class ObstacleModel
 {
     private const float CoilRadius = 0.42f;
@@ -13,6 +13,9 @@ public static class ObstacleModel
 
     private static readonly Color Steel = new("6f6a63");
     private static readonly Color Rust = new("6b4f3c");
+    private static readonly Color Bark = new("6e5a43");
+    private static readonly Color Cord = new("4d4f3a");
+    private static readonly Color Cloth = new("6f6b45");
     private static readonly Color Olive = new("5a5d41");
 
     /// <summary>One metre of a coil along X, from 0 to 1, held by a post.</summary>
@@ -69,6 +72,72 @@ public static class ObstacleModel
         sketch.Triangle(top, tip, low);
         sketch.Triangle(top, low, tip);
         return sketch.Build(WorldMaterials.Surface(0.1f, 0.4f));
+    }
+
+    /// <summary>One metre of the roof over a nest, along X: logs side by side on two beams, with posts below.</summary>
+    public static ArrayMesh NestRoof()
+    {
+        const float height = 0.98f;
+        var random = new System.Random(5);
+        var sketch = new MeshSketch { Paint = Bark };
+        foreach (var z in new[] { -0.72f, 0.72f })
+        {
+            sketch.Rod(new Vector3(-0.55f, height - 0.13f, z), new Vector3(0.55f, height - 0.13f, z), 0.07f, 8);
+            sketch.Rod(new Vector3(0, -0.2f, z), new Vector3(0, height - 0.13f, z), 0.065f, 8);
+        }
+        for (var i = 0; i < 5; i++)
+        {
+            sketch.Paint = Bark.Lightened(random.NextSingle() * 0.12f);
+            var x = -0.4f + i * 0.2f;
+            sketch.Rod(new Vector3(x, height, -0.95f - random.NextSingle() * 0.15f), new Vector3(x + 0.02f, height, 0.95f + random.NextSingle() * 0.15f), 0.075f + random.NextSingle() * 0.012f, 8);
+        }
+        return sketch.Build(WorldMaterials.Surface(0.05f, 0.7f));
+    }
+
+    /// <summary>A net seven metres square on five poles, a little slack between them, with strips of cloth in it.</summary>
+    public static ArrayMesh Net()
+    {
+        const int meshes = 14;
+        const float half = 3.5f;
+        const float height = 3.2f;
+        var random = new System.Random(3);
+        var sketch = new MeshSketch { Paint = Cord };
+        for (var i = 0; i <= meshes; i++)
+        {
+            var line = Mathf.Lerp(-half, half, (float)i / meshes);
+            Strand(at => Hung(line, at));
+            Strand(at => Hung(at, line));
+        }
+        for (var i = 0; i < 150; i++)
+        {
+            sketch.Paint = i % 3 == 0 ? Olive : Cloth;
+            var centre = Hung((random.NextSingle() * 2 - 1) * half, (random.NextSingle() * 2 - 1) * half);
+            var turn = random.NextSingle() * Mathf.Tau;
+            var along = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * (0.12f + random.NextSingle() * 0.16f);
+            var across = new Vector3(-along.Z, 0, along.X).Normalized() * 0.05f;
+            var end = centre + along + Vector3.Down * 0.06f;
+            sketch.Quad(centre - across, centre + across, end + across, end - across);
+            sketch.Quad(end - across, end + across, centre + across, centre - across);
+        }
+        sketch.Paint = Bark;
+        foreach (var (x, z) in new[] { (0f, 0f), (-half, -half), (half, -half), (half, half), (-half, half) })
+            sketch.Rod(new Vector3(x, -0.3f, z), new Vector3(x, height + 0.05f, z), 0.045f, 6);
+        return sketch.Build(WorldMaterials.Surface(0.1f, 0.6f));
+
+        void Strand(System.Func<float, Vector3> hung)
+        {
+            var points = Enumerable.Range(0, meshes + 1).Select(i => hung(Mathf.Lerp(-half, half, (float)i / meshes))).ToArray();
+            sketch.Tube(points, [.. points.Select(_ => 0.013f)], 3);
+        }
+
+        // Highest at the poles in the corners and in the middle.
+        static Vector3 Hung(float x, float z)
+        {
+            var (a, b) = (Mathf.Abs(x) / half, Mathf.Abs(z) / half);
+            var toMiddle = Mathf.Sqrt(a * a + b * b);
+            var toCorner = Mathf.Sqrt((1 - a) * (1 - a) + (1 - b) * (1 - b));
+            return new Vector3(x, height - 0.45f * Mathf.Min(1, Mathf.Min(toMiddle, toCorner)), z);
+        }
     }
 
     private static ArrayMesh Disc(float radius, float height)
