@@ -37,7 +37,7 @@ namespace Bounding.Game;
 /// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
-/// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move or Shell, and where.
+/// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move, Shell or "Dig:Trench" (with a second place for the end of the line), and where.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
 /// </summary>
@@ -73,12 +73,15 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             while (_left.TryPeek(out var line) && snapshot.Tick >= Number(line[0]) * Simulation.TicksPerSecond)
             {
                 _left.Dequeue();
-                int[] squads = [snapshot.Squads.Where(squad => squad.Player == player).ElementAt((int)Number(line[2])).Id];
+                // A place below zero counts from the end of the army, where the squads of "--add" stand.
+                var army = snapshot.Squads.Where(squad => squad.Player == player).ToArray();
+                int[] squads = [army[((int)Number(line[2]) + army.Length) % army.Length].Id];
                 var place = new SimVector(Number(line[4]), Number(line[5]));
                 yield return line[3] switch
                 {
                     "Move" => new MoveCommand(squads, new Order(place)),
                     "Shell" => new TrialShellCommand(place),
+                    var dig when dig.StartsWith("Dig:", StringComparison.Ordinal) => new FortifyCommand(squads, Enum.Parse<WorkKind>(dig[4..]), place, line.Length > 7 ? new SimVector(Number(line[6]), Number(line[7])) : place),
                     _ => new ActCommand(squads, Enum.Parse<Deed>(line[3]), place),
                 };
             }

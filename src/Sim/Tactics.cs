@@ -14,11 +14,15 @@ public enum Drill : byte
     Regroup,
     Clear,
     Build,
+
+    /// <summary>Under the roofs of a dugout until the shelling is over.</summary>
+    Shelter,
 }
 
 /// <summary>Leave of the leader to move: how far, along which way, and what to call it.</summary>
 /// <remarks>Exact means the very place: cover on the way there does not do instead.</remarks>
-internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null, bool IsExact = false);
+/// <param name="Pace">How he goes, where the drill and not the order of the player says so.</param>
+internal sealed record Advance(string Reason, float Limit = float.MaxValue, IReadOnlyList<Vector2>? Route = null, bool IsExact = false, Approach? Pace = null);
 
 /// <summary>An enemy in the way of a squad: where he was and how much he counts, a machine gun and cover for more.</summary>
 internal readonly record struct Barrier(int EnemyId, Vector2 Place, float Weight);
@@ -273,6 +277,8 @@ internal sealed partial class Tactics(World world, Squad squad)
                 return _clearing.AdvanceOf(soldier);
             case Drill.Build:
                 return new Advance("Geht an die Arbeit", IsExact: true);
+            case Drill.Shelter:
+                return new Advance(soldier.Id == _lookout ? "Hält Ausschau" : "Läuft in den Unterstand", IsExact: true, Pace: Approach.Fast);
             case Drill.Flank when HasLeader && world.Tick >= _goFrom && _movers.Contains(soldier):
                 return new Advance("Umgeht den Gegner", Route: _route);
             case Drill.Bounding or Drill.Assault or Drill.BreakAway when HasLeader && _groups.Count > 0:
@@ -466,7 +472,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         var facing = kind.NeedsEngineers() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
         var along = length < 0.5f ? Formations.Right(facing) : Vector2.Normalize(to - from);
         // The logs of a roof lie side by side, so a nest never goes askew.
-        if (kind == WorkKind.GunNest) along = MathF.Abs(along.X) > MathF.Abs(along.Y) ? new Vector2(MathF.Sign(along.X), 0) : new Vector2(0, MathF.Sign(along.Y));
+        if (kind.IsRoofed()) along = MathF.Abs(along.X) > MathF.Abs(along.Y) ? new Vector2(MathF.Sign(along.X), 0) : new Vector2(0, MathF.Sign(along.Y));
         // A single point stands for a line through it that is as long as the squad needs.
         if (length < 0.5f)
         {
@@ -510,6 +516,7 @@ internal sealed partial class Tactics(World world, Squad squad)
                 WorkKind.Mine or WorkKind.TankMine => "Minen legen!",
                 WorkKind.GunNest => "MG-Stellung bauen!",
                 WorkKind.DroneNet => "Netz spannen!",
+                WorkKind.Dugout => "Unterstand bauen!",
                 _ => "Eingraben!",
             });
         }
@@ -746,6 +753,9 @@ internal sealed partial class Tactics(World world, Squad squad)
                 Resume();
                 var next = fit.Any(HasWayToGo) ? "Rücken vor." : "Halten Stellung.";
                 world.Report(squad, hasContact ? next : "Kein Feind in Sicht. " + next);
+                return;
+            case Drill.Shelter:
+                ContinueShelter(threats);
                 return;
             case Drill.Support when _supported is not null:
                 // The radio net ends the help when the other squad no longer needs it.

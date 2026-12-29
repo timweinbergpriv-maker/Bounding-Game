@@ -73,8 +73,10 @@ public partial class Earthworks(IGameSession session) : Node3D
         {
             if (!work.Kind.IsDug()) continue;
             gone.Remove((work.X, work.Z));
-            var full = work.Kind == WorkKind.Trench ? Balance.Default.Works.TrenchDepth : Balance.Default.Works.FoxholeDepth;
-            var done = work.Progress >= 1 ? 1 : Mathf.Max(Step, Mathf.Floor(work.Progress / Step) * Step);
+            var full = work.Kind is WorkKind.Trench or WorkKind.Dugout ? Balance.Default.Works.TrenchDepth : Balance.Default.Works.FoxholeDepth;
+            // A dugout is dug first and roofed after that.
+            var progress = work.Kind == WorkKind.Dugout ? Mathf.Min(1, work.Progress / WorkKinds.DugShare) : work.Progress;
+            var done = progress >= 1 ? 1 : Mathf.Max(Step, Mathf.Floor(progress / Step) * Step);
             if (_ground.Dig(work.X, work.Z, full * done)) Outdate(work.X, work.Z);
             hasNewPits |= _dug.Add((work.X, work.Z));
         }

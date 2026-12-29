@@ -26,7 +26,7 @@ public sealed class WorkMarks
         if (!works.AsSpan().SequenceEqual(_known))
         {
             _known = works;
-            _trenches = Join([.. works.Where(work => work.Kind == WorkKind.Trench)]);
+            _trenches = Join([.. works.Where(work => work.Kind is WorkKind.Trench or WorkKind.Dugout)]);
         }
         var scale = view.Scale.X;
 
@@ -46,6 +46,11 @@ public sealed class WorkMarks
                 canvas.DrawCircle(place, Mathf.Max(1.6f, scale * 0.42f), InkFor(IsDone(work)), true, -1, true);
             else if (work.Kind == WorkKind.GunNest)
                 canvas.DrawRect(new Rect2(place - Vector2.One * Mathf.Max(1.6f, scale * 0.5f), Vector2.One * Mathf.Max(3.2f, scale)), InkFor(IsDone(work)));
+            else if (work.Kind == WorkKind.Dugout)
+            {
+                // The roofed stretch of a trench is filled in.
+                if (IsDone(work)) canvas.DrawRect(new Rect2(place - Vector2.One * Mathf.Max(1.6f, scale * 0.5f), Vector2.One * Mathf.Max(3.2f, scale)), InkFor(true));
+            }
             else if (work.Kind == WorkKind.DroneNet)
                 Net(canvas, place, InkFor(IsDone(work)), scale);
             else if (work.Kind.IsObstacle())

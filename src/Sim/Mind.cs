@@ -170,7 +170,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
         var isReturning = self.IsAway;
         if ((isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self)) is not { } advance) return;
-        var approach = isReturning ? Approach.Careful : Order?.Approach ?? self.Squad.Conduct.Approach;
+        var approach = isReturning ? Approach.Careful : advance.Pace ?? Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
         if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
@@ -409,6 +409,8 @@ internal sealed partial class Mind(World world, Soldier self)
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
         var contacts = FindTargets();
+        // Under the roof of a dugout nobody fights anything but what comes in at the entrance.
+        if (world.Works.IsDugout(self.Position)) contacts.RemoveAll(contact => Vector2.Distance(contact.Position, self.Position) > Balance.Default.Works.DugoutReach);
         // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot
         // would ever fall. Only an enemy a few steps away is reason enough to swing round.
         if (self.Action is FireAction { IsTakingAim: true } aiming && self.Knowledge.About(aiming.TargetId) is { } aimedAt
