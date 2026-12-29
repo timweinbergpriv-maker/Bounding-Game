@@ -106,6 +106,8 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+Beim Start läuft ein kurzes Intro. Jede Taste und jeder Mausklick überspringt es, unter „Einstellungen“, „Spiel“ lässt es sich abschalten.
+
 ## Tutorial
 
 „Tutorial“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
@@ -681,6 +683,8 @@ Hilfe braucht.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Im Hintergrund
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
+- `game/scripts/intro`: der kurze Film beim Start. Er ist kein Video: `src/Sim/OpeningBattle.cs` spielt jedes Mal dasselbe Gefecht auf einer
+  eigenen Karte, `IntroFilm.cs` legt die Einstellungen der Kamera fest. `OpeningBattleTests` prüft, dass alles rechtzeitig passiert.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse

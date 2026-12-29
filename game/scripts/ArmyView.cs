@@ -57,6 +57,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     public IReadOnlyCollection<int> Selected => _selected;
 
+    /// <summary>Whether the men wear rings and other marks for the player. A film goes without them.</summary>
+    public bool HasMarks { get; init; } = true;
+
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
@@ -142,7 +145,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
-        ShowSuspicions();
+        if (HasMarks) ShowSuspicions();
     }
 
     /// <summary>Works out what stays the same until the next step of the simulation, which is most of it.</summary>
@@ -162,6 +165,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             var last = before.GetValueOrDefault(now.Id, now);
             var type = squads[now.SquadId].Type;
             var view = ViewOf(now, type);
+            view.HasMarks = HasMarks;
             if (now.Player == session.Player) view.RingLook = Leads(now.SquadId) ? _ownRing : _partnerRing;
             var bearing = bearings.GetValueOrDefault(now.Id);
             // On a stretcher he is as high as those hold it who carry him.

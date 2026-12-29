@@ -191,6 +191,9 @@ public partial class SoldierView : Node3D
         AddChild(_alert);
     }
 
+    /// <summary>Whether he wears his ring and the sign above his head.</summary>
+    public bool HasMarks { get; set; } = true;
+
     /// <summary>The ring he wears while he is not selected. It tells whose man he is.</summary>
     public Material RingLook
     {
@@ -288,7 +291,7 @@ public partial class SoldierView : Node3D
         _travelled += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.IsFit && !IsOnRamp;
+        _ring.Visible = HasMarks && state.IsFit && !IsOnRamp;
         ShowAlert(state);
 
         _waiting += seconds;
@@ -618,7 +621,7 @@ public partial class SoldierView : Node3D
     {
         var alert = AlertOf(state);
         // Most men have none, and even an empty one would cost something in every picture.
-        _alert.Visible = alert.Text.Length > 0;
+        _alert.Visible = HasMarks && alert.Text.Length > 0;
         if (!_alert.Visible) return;
         if (_alert.Text != alert.Text) _alert.Text = alert.Text;
         _alert.Modulate = alert.Color;
