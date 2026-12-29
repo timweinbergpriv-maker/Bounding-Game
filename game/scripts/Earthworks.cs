@@ -71,7 +71,7 @@ public partial class Earthworks(IGameSession session) : Node3D
         var hasNewPits = false;
         foreach (var work in _shown)
         {
-            if (work.Kind == WorkKind.Sandbags) continue;
+            if (work.Kind >= WorkKind.Sandbags) continue;
             gone.Remove((work.X, work.Z));
             var full = work.Kind == WorkKind.Trench ? Balance.Default.Works.TrenchDepth : Balance.Default.Works.FoxholeDepth;
             var done = work.Progress >= 1 ? 1 : Mathf.Max(Step, Mathf.Floor(work.Progress / Step) * Step);

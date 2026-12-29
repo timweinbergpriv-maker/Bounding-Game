@@ -34,7 +34,8 @@
         "Rocket": { "front": 0.95, "side": 1.2, "rear": 1.4, "within": 1 },
         "DroneCharge": { "front": 0.45, "side": 0.5, "rear": 0.6, "within": 1 },
         "MortarBomb": { "front": 0.2, "side": 0.25, "rear": 0.25, "within": 1 },
-        "TankShell": { "front": 1.2, "side": 1.5, "rear": 1.5, "within": 1 }
+        "TankShell": { "front": 1.2, "side": 1.5, "rear": 1.5, "within": 1 },
+        "TankMine": { "front": 1, "side": 1, "rear": 1, "within": 1 }
       }
     },
     "Tank": {
@@ -47,7 +48,8 @@
         "Rocket": { "front": 0.2, "side": 0.5, "rear": 0.9, "within": 1 },
         "DroneCharge": { "front": 0.18, "side": 0.25, "rear": 0.4, "within": 1 },
         "MortarBomb": { "front": 0.04, "side": 0.06, "rear": 0.08, "within": 1 },
-        "TankShell": { "front": 0.35, "side": 0.8, "rear": 1.2, "within": 1 }
+        "TankShell": { "front": 0.35, "side": 0.8, "rear": 1.2, "within": 1 },
+        "TankMine": { "front": 0.55, "side": 0.55, "rear": 0.55, "within": 1 }
       },
       "cannon": {
         "shortestRange": 12, "range": 450, "speed": 900, "dispersion": 1.2, "reloadSeconds": 7, "ownMenClearance": 14, "mostUncertain": 5, "shellsOrdered": 3
@@ -158,11 +160,18 @@
   },
   "works": {
     "foxholeDepth": 0.8, "foxholeSeconds": 40, "trenchDepth": 1.4, "trenchSeconds": 60, "sandbagSeconds": 30, "engineerSpeed": 2,
-    "restSeconds": 30, "longestLine": 30
+    "restSeconds": 30, "longestLine": 30,
+    "obstacleLine": 14, "mineCareSpeed": 0.25, "mineFoundByEngineers": 8, "mineFoundAfterBlast": 8, "powerThatBlowsMines": 4, "clearRadius": 6,
+    "obstacles": {
+      "Wire": { "spacing": 1, "seconds": 16, "clearSeconds": 12, "cost": 1 },
+      "TankTrap": { "spacing": 2, "seconds": 40, "clearSeconds": 40, "cost": 4 },
+      "Mine": { "spacing": 2, "seconds": 24, "clearSeconds": 20, "cost": 2 },
+      "TankMine": { "spacing": 2.5, "seconds": 30, "clearSeconds": 20, "cost": 5 }
+    }
   },
   "destruction": {
     "toughness": {
-      "LowWall": 6, "Hedge": 8, "Tree": 12, "Sandbags": 8,
+      "LowWall": 6, "Hedge": 8, "Tree": 12, "Sandbags": 8, "Wire": 12, "TankTrap": 45,
       "Building": 10, "Door": 10, "Window": 10
     },
     "houseStrength": 26,
@@ -172,7 +181,9 @@
       "Rocket": { "power": 18, "radius": 4, "reach": 1, "wrecksLorry": 3 },
       "DroneCharge": { "power": 4, "radius": 3.5, "reach": 1, "wrecksLorry": 1.5 },
       "MortarBomb": { "power": 9, "radius": 4, "reach": 1.2, "wrecksLorry": 3 },
-      "TankShell": { "power": 16, "radius": 5, "reach": 1.2, "wrecksLorry": 4 }
+      "TankShell": { "power": 16, "radius": 5, "reach": 1.2, "wrecksLorry": 4 },
+      "Mine": { "power": 1.5, "radius": 2, "reach": 0.4, "wrecksLorry": 0 },
+      "TankMine": { "power": 12, "radius": 3, "reach": 0.8, "wrecksLorry": 4 }
     },
     "buried": { "Dead": 0.3, "Critical": 0.25, "Severe": 0.25, "Light": 0.15 }
   },
@@ -244,6 +255,8 @@
     "Breach": { "passable": true, "pathCost": 24, "speed": 0.5, "height": 0, "material": "Brick", "concealment": 1 },
     "Rubble": { "passable": true, "pathCost": 26, "speed": 0.45, "height": 0.45, "material": "Brick", "concealment": 1 },
     "Stump": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.1, "material": "Brick", "concealment": 1 },
-    "FallenTree": { "passable": true, "pathCost": 30, "speed": 0.4, "height": 0.5, "material": "Wood", "concealment": 0.8 }
+    "FallenTree": { "passable": true, "pathCost": 30, "speed": 0.4, "height": 0.5, "material": "Wood", "concealment": 0.8 },
+    "Wire": { "passable": true, "pathCost": 200, "speed": 0.05, "height": 0, "material": "None", "concealment": 0 },
+    "TankTrap": { "passable": true, "pathCost": 25, "speed": 0.5, "height": 1.2, "material": "Wood", "concealment": 0.3 }
   }
 }

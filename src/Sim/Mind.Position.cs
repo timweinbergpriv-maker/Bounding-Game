@@ -133,7 +133,7 @@ internal sealed partial class Mind
         foreach (var (_, place) in rated.OrderByDescending(r => r.Points).Take(MostWaysMeasured))
         {
             var straight = Vector2.Distance(self.Position, place);
-            if (world.Navigation.WayLength(self.Position, place) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
+            if (world.Navigation.WayLength(self.Squad.Player, self.Position, place) is { } way && way <= straight * LongestWayRound + WayRoundMetres) return place;
         }
         return null;
     }
