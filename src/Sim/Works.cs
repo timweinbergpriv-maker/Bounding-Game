@@ -84,6 +84,9 @@ internal sealed class Works(World world)
     private int _nests;
     private int _dugouts;
 
+    /// <summary>The cells under a roof, asked for with every look and every shot. Made anew after a roof comes or goes.</summary>
+    [NotSaved] private HashSet<int>? _roofed;
+
     private sealed class Site(WorkKind kind, int player)
     {
         public WorkKind Kind { get; set; } = kind;
@@ -145,7 +148,8 @@ internal sealed class Works(World world)
         .Select(pair => world.Map.Centre(pair.Key)).OrderBy(cell => Vector2.DistanceSquared(cell, place))];
 
     /// <summary>Whether this cell lies under the roof of a finished dugout.</summary>
-    public bool IsDugout(int cell) => _dugouts > 0 && _sites.TryGetValue(cell, out var site) && site is { IsDone: true, Kind: WorkKind.Dugout };
+    public bool IsDugout(int cell) => _dugouts > 0
+        && (_roofed ??= [.. _sites.Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.Dugout }).Select(pair => pair.Key)]).Contains(cell);
 
     public bool IsDugout(Vector2 place) => _dugouts > 0 && IsDugout(world.Map.CellOf(place));
 
@@ -286,7 +290,7 @@ internal sealed class Works(World world)
         else
         {
             if (kind == WorkKind.GunNest) _nests++;
-            if (kind == WorkKind.Dugout) _dugouts++;
+            if (kind == WorkKind.Dugout) (_dugouts, _roofed) = (_dugouts + 1, null);
             world.Map.Dig(x, z, Depth(kind));
         }
     }
@@ -467,7 +471,7 @@ internal sealed class Works(World world)
                 {
                     // More earth lies on a dugout, but a heavy shell goes through. The trench under it stays.
                     site.Kind = WorkKind.Trench;
-                    _dugouts--;
+                    (_dugouts, _roofed) = (_dugouts - 1, null);
                 }
             }
         }
@@ -481,7 +485,7 @@ internal sealed class Works(World world)
         if (!_sites.Remove(cell, out var site) || !site.IsDone) return;
         if (site.Kind == WorkKind.DroneNet) _nets--;
         if (site.Kind == WorkKind.GunNest) _nests--;
-        if (site.Kind == WorkKind.Dugout) _dugouts--;
+        if (site.Kind == WorkKind.Dugout) (_dugouts, _roofed) = (_dugouts - 1, null);
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
         if (Standing(site.Kind) is not null) world.Map.Set(x, z, site.Ground);
         foreach (var player in site.Kind.IsMine() ? site.KnownTo : [])
