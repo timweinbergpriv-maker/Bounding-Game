@@ -43,7 +43,7 @@ internal static class ArmourLesson
                 HintAfter = 30,
             },
 
-            new Step("dismount", "Ausgestiegen wird hinten. Lass Bravo ausgewählt, öffne mit {key:order_card} die Befehlskarte und drück {key:dismount}.",
+            new Step("dismount", "Ausgestiegen wird hinten. Lass Bravo ausgewählt und drück {key:dismount} oder klick unten auf „Absitzen“.",
                 new Goal("Alfa absitzen lassen", stage => stage[Alfa].Ride is null && stage[Alfa].Fit.All(man => man.Vehicle is null)))
             {
                 Hint = "Es geht auch einfacher: Schick Alfa irgendwohin, dann steigt der Trupp von selbst aus und geht los.",

@@ -81,7 +81,7 @@ internal static class PositionsLesson
                 + "Mit {key:stack_sandbags} stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. "
                 + "Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."),
 
-            new Step("draw", "Wo der Graben verläuft und wie lang er wird, bestimmst du selbst. Wähl Bravo aus, öffne die Befehlskarte mit {key:order_card} und drück {key:dig_trench}. "
+            new Step("draw", "Wo der Graben verläuft und wie lang er wird, bestimmst du selbst. Wähl Bravo aus, halt im Gelände die rechte Maustaste gedrückt und drück {key:dig_trench}. "
                 + "Zieh dann mit gedrückter linker Maustaste eine Linie am Ring vorbei. Die Striche zeigen, wohin die Stellung schaut, {key:turn_building} dreht sie um. "
                 + "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter.",
                 new Goal("Bravo einen Graben entlang einer Linie ausheben lassen", stage => stage.Heard<FortifyCommand>().Any(command =>

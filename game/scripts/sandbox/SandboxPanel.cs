@@ -8,7 +8,7 @@ namespace Bounding.Game;
 /// <param name="again">Begins anew, true from setting up and false from the same start. Null if the map is not known.</param>
 public partial class SandboxPanel(IGameSession session, Action<Command> send, Action<bool>? again) : VBoxContainer
 {
-    private readonly Label _result = MenuStyle.BattleText("", 20, MenuStyle.Light, bold: true);
+    private readonly Label _result = MenuStyle.BattleText("", 18, MenuStyle.Light, bold: true);
     private PanelChoice _both = null!;
     private PanelChoice _own = null!;
 
