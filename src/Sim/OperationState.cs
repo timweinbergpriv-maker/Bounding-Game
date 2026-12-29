@@ -10,6 +10,9 @@ public enum GameMode : byte
 
     /// <summary>Both sides start with a base and two squads, build up, take sites and live on supply.</summary>
     Operation,
+
+    /// <summary>One side holds a position with a base against waves of the other.</summary>
+    Defence,
 }
 
 /// <summary>A place to take, by the houses around it.</summary>
@@ -42,6 +45,9 @@ public enum Ending : byte
 
     /// <summary>The loser held fewer sites for so long that his command called the operation off.</summary>
     SupportLost,
+
+    /// <summary>The winner has beaten off every wave.</summary>
+    Held,
 }
 
 /// <summary>Something about the operation that a player should hear of.</summary>
@@ -78,6 +84,10 @@ public enum News : byte
 
     /// <summary>The stock of an outpost is used up.</summary>
     OutpostEmpty,
+
+    /// <summary>The next wave of a defence is on its way.</summary>
+    WaveComes,
+    WaveBeaten,
 
     /// <summary>New men have come for squads that had lost some.</summary>
     MenArrived,
@@ -134,4 +144,7 @@ public sealed record OperationState(
     public TruckState[] Trucks { get; init; } = [];
 
     public StretcherState[] Stretchers { get; init; } = [];
+
+    /// <summary>How it stands with the waves, or null unless this is a defence.</summary>
+    public DefenceState? Defence { get; init; }
 }

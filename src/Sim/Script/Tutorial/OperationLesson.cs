@@ -91,6 +91,10 @@ internal static class OperationLesson
             {
                 PointsAt = ScreenPart.Operation,
             },
+
+            new Step("op_defence", "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. "
+                + "Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. "
+                + "Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}."),
         ])
         {
             WhenWon = "Bauen, Trupps anfordern, Orte einnehmen, Straßen frei halten: Damit kannst du eine Operation führen.",
