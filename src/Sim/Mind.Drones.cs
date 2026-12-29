@@ -54,7 +54,7 @@ internal sealed partial class Mind
                 var place = new Vector2(x + 0.5f, z + 0.5f);
                 var distance = Vector2.Distance(place, self.Position);
                 if (distance >= nearest || world.Drones.Openness(place) > ShelteredFromAbove) continue;
-                if (!world.Places.IsFreeFor(world.Map.Index(x, z), self) || !world.Map.AreOnOneSide(world.Map.CellOf(self.Position), world.Map.Index(x, z))) continue;
+                if (!world.Places.IsFreeFor(world.Map.Index(x, z), self) || !world.Map.AreOnOneSide(world.Map.CellOf(self.WayOut), world.Map.Index(x, z))) continue;
                 (best, nearest) = (place, distance);
             }
         }

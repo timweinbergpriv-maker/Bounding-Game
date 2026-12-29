@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>Finds ways for soldiers and keeps them out of each other's way.</summary>
-internal sealed class Navigation(GameMap map)
+internal sealed partial class Navigation(GameMap map)
 {
     /// <summary>
     /// Cells the searches of one tick may look at together; the one that crosses the line is the
@@ -114,6 +114,13 @@ internal sealed class Navigation(GameMap map)
             if (request.Action.IsEnded) continue;
             var soldier = request.Soldier;
             var player = soldier.Squad.Player;
+            if (NeedsStairs(soldier, soldier.DestinationStorey))
+            {
+                var over = WayOverStairs(soldier, soldier.Destination, soldier.DestinationStorey);
+                request.Action.SetPath(over);
+                if (over is not null) Note(request.Action, soldier, over);
+                continue;
+            }
             // With reason to keep his head down he takes a trench that leads his way.
             if (soldier.Squad.Tactics.WantsCoveredWays && Covered(soldier) is { } covered)
             {
@@ -336,6 +343,8 @@ internal sealed class Navigation(GameMap map)
     /// <summary>Gives way to others. Always weaker than the wish to move on, so nobody blocks a gap.</summary>
     public Vector2 Avoid(Soldier soldier, Vector2 ahead, float speed)
     {
+        // On the stairs there is only one way to go.
+        if (soldier.Climbed is not null) return Vector2.Zero;
         var space = Balance.Default.Movement.PersonalSpace;
         var push = Vector2.Zero;
         int cx = (int)soldier.Position.X, cz = (int)soldier.Position.Y;
@@ -346,7 +355,7 @@ internal sealed class Navigation(GameMap map)
                 if (!map.Contains(x, z) || !_nearby.TryGetValue(map.Index(x, z), out var others)) continue;
                 foreach (var other in others)
                 {
-                    if (other == soldier) continue;
+                    if (other == soldier || other.Storey != soldier.Storey) continue;
                     var away = soldier.Position - other.Position;
                     var distance = away.Length();
                     if (distance >= space) continue;
@@ -384,7 +393,7 @@ internal sealed class Navigation(GameMap map)
         for (var i = 0; i < members.Count; i++)
         {
             var other = members[i];
-            if (other == soldier || other.IsAway || other.Velocity.LengthSquared() < 0.25f || Vector2.Dot(other.Velocity, ahead) <= 0) continue;
+            if (other == soldier || other.IsAway || other.Storey != soldier.Storey || other.Velocity.LengthSquared() < 0.25f || Vector2.Dot(other.Velocity, ahead) <= 0) continue;
             var away = soldier.Position - other.Position;
             var distance = away.Length();
             if (distance >= Interval) continue;
@@ -407,7 +416,7 @@ internal sealed class Navigation(GameMap map)
         soldier.Velocity += change.Length() > limit ? Vector2.Normalize(change) * limit : change;
         // Wire catches whoever runs into it. He does not get through on his momentum.
         if (map.TerrainAt(soldier.Position) == Terrain.Wire && soldier.Velocity.LengthSquared() > soldier.WantedVelocity.LengthSquared()) soldier.Velocity = soldier.WantedVelocity;
-        soldier.Position = Slide(soldier.Position, soldier.Velocity * Simulation.TickSeconds);
+        if (!soldier.IsCarried && !MoveUpstairs(soldier)) soldier.Position = Slide(soldier.Position, soldier.Velocity * Simulation.TickSeconds);
 
         var turn = MathF.IEEERemainder(soldier.WantedFacing - soldier.Facing, MathF.Tau);
         // Whoever only keeps watch turns his head and body at leisure. A rifle comes round fast.

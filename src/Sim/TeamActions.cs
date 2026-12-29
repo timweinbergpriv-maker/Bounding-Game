@@ -69,9 +69,9 @@ internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target,
 }
 
 /// <summary>Walking to somewhere as one part of a longer action.</summary>
-internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
+internal sealed class Walk(World world, Soldier soldier, Vector2 goal, int storey = 0)
 {
-    private readonly List<Vector2>? _path = world.Navigation.FindNow(soldier.Squad.Player, soldier.Position, goal);
+    private readonly List<Vector2>? _path = world.Navigation.FindWay(soldier, goal, storey);
     private int _step;
 
     public bool IsImpossible => _path is null;
@@ -81,12 +81,14 @@ internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
     {
         soldier.WantedVelocity = Vector2.Zero;
         if (_path is null) return false;
-        while (_step < _path.Count && Vector2.Distance(soldier.Position, _path[_step]) < 0.4f) _step++;
+        while (soldier.Climbed is null && _step < _path.Count && Vector2.Distance(soldier.Position, _path[_step]) < Within()) _step++;
         if (_step == _path.Count) return true;
-        var ahead = Vector2.Normalize(_path[_step] - soldier.Position);
+        var ahead = world.Navigation.OnStairs(soldier, _path[_step]) ?? Vector2.Normalize(_path[_step] - soldier.Position);
         soldier.WantedVelocity = ahead * speed * world.Navigation.SpeedAt(soldier.Position);
         soldier.WantedFacing = Formations.Facing(ahead);
         return false;
+
+        float Within() => _step + 1 < _path.Count && world.Navigation.IsStairs(_path[_step], _path[_step + 1]) ? 0.15f : 0.4f;
     }
 }
 
@@ -134,13 +136,15 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
     {
         base.End(soldier);
         if (victim.Rescuer == soldier) victim.Rescuer = null;
-        if (kind == RescueKind.Haul) victim.IsCarried = false;
+        if (kind != RescueKind.Haul) return;
+        victim.IsCarried = false;
+        victim.LeaveStairs();
     }
 
     internal override ActionStatus Step(Soldier soldier)
     {
         if (!victim.Condition.IsAlive) return ActionStatus.Failed;
-        _approach ??= new Walk(world, soldier, victim.Position);
+        _approach ??= new Walk(world, soldier, victim.Position, victim.Storey);
         if (_approach.IsImpossible) return ActionStatus.Failed;
         if (_retreat is null)
         {
@@ -148,14 +152,14 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
             var isDown = soldier.Condition.Pressure >= Pressure.Pinned;
             soldier.Stance = isDown ? Stance.Prone : Stance.Standing;
             var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[Approach.Fast];
-            if (!_approach.Step(pace) && Vector2.Distance(soldier.Position, victim.Position) > 1) return ActionStatus.Running;
+            if (!_approach.Step(pace) && !soldier.IsBeside(victim, 1)) return ActionStatus.Running;
             if (kind == RescueKind.Haul) victim.TakeAway();
             // Whoever is still conscious is looked after right where he is.
             if (kind != RescueKind.Haul && victim.Condition.IsConscious) safePlace = victim.Position;
-            _retreat = new Walk(world, soldier, safePlace);
+            _retreat = new Walk(world, soldier, safePlace, kind == RescueKind.Haul ? 0 : victim.Storey);
         }
 
-        if (Vector2.Distance(soldier.Position, safePlace) > 1 && !_retreat.IsImpossible && _treatedTicks == 0)
+        if ((Vector2.Distance(soldier.Position, safePlace) > 1 || (kind == RescueKind.Haul && soldier.Lift > 0)) && !_retreat.IsImpossible && _treatedTicks == 0)
         {
             // Pinned down he stays flat and pulls the man along, which is slow.
             var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
@@ -165,7 +169,8 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
                 // The victim is pulled along behind the rescuer.
                 var offset = victim.Position - soldier.Position;
                 var pulled = soldier.Position + Vector2.Normalize(offset + new Vector2(0.001f, 0)) * 0.8f;
-                if (offset.Length() > 0.8f && world.Map.IsPassable(pulled)) victim.Position = pulled;
+                if (soldier.Lift > 0 || victim.Lift > 0) victim.Follow(soldier, offset.Length() > 0.8f ? pulled : victim.Position);
+                else if (offset.Length() > 0.8f && world.Map.IsPassable(pulled)) victim.Position = pulled;
                 return ActionStatus.Running;
             }
         }
@@ -178,7 +183,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         {
             // Around the corner of a house and not through it: inside a wall nobody would reach him any more.
             var step = rest / rest.Length() * MathF.Min(rest.Length(), Rules.DragSpeed * Simulation.TickSeconds);
-            var pulled = world.Navigation.Slide(victim.Position, step);
+            var pulled = world.Navigation.Slide(victim, step);
             var hasMoved = Vector2.Distance(victim.Position, pulled) > step.Length() / 4;
             victim.Position = pulled;
             if (hasMoved) return ActionStatus.Running;
@@ -210,11 +215,11 @@ internal sealed class TakeWeaponAction(World world, Soldier owner) : SoldierActi
     internal override ActionStatus Step(Soldier soldier)
     {
         if (owner.Weapon.Type != WeaponType.MachineGun) return ActionStatus.Failed;
-        _walk ??= new Walk(world, soldier, owner.Position);
+        _walk ??= new Walk(world, soldier, owner.Position, owner.Storey);
         if (_walk.IsImpossible) return ActionStatus.Failed;
         var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
         soldier.Stance = isPinned ? Stance.Prone : Stance.Kneeling;
-        if (Vector2.Distance(soldier.Position, owner.Position) > 1
+        if (!soldier.IsBeside(owner, 1)
             && !_walk.Step(isPinned ? Balance.Default.Movement.CrawlSpeed : 2)) return ActionStatus.Running;
         soldier.WantedVelocity = Vector2.Zero;
         if (--_ticksLeft > 0) return ActionStatus.Running;
@@ -254,10 +259,18 @@ internal sealed class SuppressPlaceAction(World world, Soldier shooter, Vector2 
         return ActionStatus.Running;
     }
 
+    /// <summary>Into a house with two floors every second man fires at the upper one, as far as he gets there. Whoever gets nowhere else takes it as well.</summary>
+    private static float LiftFor(World world, Soldier shooter, Vector2 target)
+    {
+        if (world.Map.HouseAt(target) is not { Stairs: not null }) return 0;
+        var canReachUpper = world.Combat.FiringHeight(shooter, target, Building.StoreyHeight + 1) is not null;
+        return canReachUpper && (shooter.Id % 2 == 1 || world.Combat.FiringHeight(shooter, target, 1) is null) ? Building.StoreyHeight : 0;
+    }
+
     private static FireAction? Create(World world, Soldier shooter, Vector2 target)
     {
-        var place = new Contact { EnemyId = -1, Kind = ContactKind.Unknown, Position = target, Uncertainty = Spread, Tick = world.Tick };
-        return world.Combat.FiringHeight(shooter, target, 1) is { } height
+        var place = new Contact { EnemyId = -1, Kind = ContactKind.Unknown, Position = target, Uncertainty = Spread, Tick = world.Tick, Lift = LiftFor(world, shooter, target) };
+        return world.Combat.FiringHeight(shooter, target, place.Lift + 1) is { } height
             ? new FireAction(world, place, height, ActionKind.SuppressiveFire, "")
             : null;
     }

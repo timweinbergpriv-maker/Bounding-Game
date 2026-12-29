@@ -16,6 +16,9 @@ internal sealed class Combat(World world)
     /// <summary>Own men this close to the muzzle are not hit; they keep out of the line.</summary>
     private const float SafeDistance = 4;
 
+    /// <summary>And a line this far above or below a comrade is no danger to him.</summary>
+    private const float HeadClearance = 0.5f;
+
     private static readonly PostureValues Postures = Balance.Default.Postures;
 
     /// <summary>Fires one round at a point. Aim, stance and condition of the shooter spread it.</summary>
@@ -60,7 +63,8 @@ internal sealed class Combat(World world)
     }
 
     /// <summary>True when no own man stands in or close to the line of fire.</summary>
-    public bool IsLineFree(Soldier shooter, Vector2 target)
+    /// <param name="targetLift">How high above the ground of its place the target stands.</param>
+    public bool IsLineFree(Soldier shooter, Vector2 target, float targetLift = 0)
     {
         var way = target - shooter.Position;
         foreach (var other in world.Soldiers)
@@ -68,9 +72,18 @@ internal sealed class Combat(World world)
             if (other == shooter || other.Squad.Player != shooter.Squad.Player || !other.Condition.IsAlive || (shooter.Vehicle is not null && other.Vehicle == shooter.Vehicle)) continue;
             var along = Vector2.Dot(other.Position - shooter.Position, way) / way.LengthSquared();
             if (along is <= 0 or >= 1 || along * way.Length() < SafeDistance) continue;
-            if (Vector2.Distance(shooter.Position + way * along, other.Position) < 0.8f) return false;
+            if (Vector2.Distance(shooter.Position + way * along, other.Position) >= 0.8f) continue;
+            // From a window upstairs one shoots over the heads of those below, and past whoever is on another floor.
+            if ((shooter.Lift > 0 || other.Lift > 0 || targetLift > 0) && PassesClear(shooter, target, targetLift, along, other)) continue;
+            return false;
         }
         return true;
+    }
+
+    private bool PassesClear(Soldier shooter, Vector2 target, float targetLift, float along, Soldier other)
+    {
+        var height = float.Lerp(shooter.Eyes.Y, world.Map.HeightAt(target) + targetLift + 1, along) - other.Ground;
+        return height < -HeadClearance || height > other.TopHeight + HeadClearance;
     }
 
     /// <summary>
@@ -80,7 +93,7 @@ internal sealed class Combat(World world)
     /// </summary>
     public float? FiringHeight(Soldier shooter, Vector2 place, float targetHeight, float lowest = 0, bool mustSee = false)
     {
-        if (!IsLineFree(shooter, place)) return null;
+        if (!IsLineFree(shooter, place, targetHeight > Building.StoreyHeight ? targetHeight - 1 : 0)) return null;
         var target = new Vector3(place.X, world.Map.HeightAt(place) + targetHeight, place.Y);
         foreach (var height in Postures.EyeHeights)
         {
@@ -138,7 +151,7 @@ internal sealed class Combat(World world)
             if (along <= 0 || along >= reach) continue;
             if (other.Squad.Player == shooter.Squad.Player && along * length < SafeDistance) continue;
             if (Vector2.Distance(start + way * along, other.Position) > Postures.BodyRadius) continue;
-            var height = from.Y + (end.Y - from.Y) * along - world.Map.HeightAt(other.Position);
+            var height = from.Y + (end.Y - from.Y) * along - other.Ground;
             if (height < 0 || height > other.TopHeight) continue;
             first = other;
             reach = along;
@@ -161,7 +174,7 @@ internal sealed class Combat(World world)
             var amount = values.Suppression / (1 + MathF.Pow(distance / values.HalfDistance, rules.Exponent));
             var towardsShooter = shooter.Position - other.Position;
             // In a room, what strikes the wall outside is heard but hardly felt. A round that comes in through a window is.
-            var isBehindWalls = world.Map.TerrainAt(other.Position) == Terrain.Floor && world.Map.TerrainAt(new Vector2(to.X, to.Z)) != Terrain.Floor;
+            var isBehindWalls = world.Map.IsIndoors((int)other.Position.X, (int)other.Position.Y) && !world.Map.IsIndoors((int)to.X, (int)to.Z);
             if (isBehindWalls) amount *= rules.BehindWalls;
             else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
             if (!HasComradeNearby(other)) amount *= rules.Alone;
@@ -192,7 +205,7 @@ internal sealed class Combat(World world)
 
     private void Injure(Soldier victim, float impactHeight)
     {
-        var share = (impactHeight - world.Map.HeightAt(victim.Position)) / victim.TopHeight;
+        var share = (impactHeight - victim.Ground) / victim.TopHeight;
         // Whoever only looks over a wall shows his head. Lying, a hit from the front is head or shoulders.
         var part = share > 0.85f ? BodyPart.Head : share > 0.45f || victim.Stance == Stance.Prone ? BodyPart.Torso : BodyPart.Limbs;
         var (wasFit, wasLeader) = (victim.Condition.IsConscious, victim == victim.Squad.Leader);

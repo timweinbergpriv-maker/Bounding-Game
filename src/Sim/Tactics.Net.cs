@@ -86,7 +86,7 @@ internal sealed partial class Tactics
         // Whoever was told to go somewhere or to do exactly as ordered stays with that.
         if (isOnTheWay || Freedom == Freedom.Tight) return (0, "Eigener Auftrag geht vor.");
         var map = world.Map;
-        var isReachable = map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Asker.Centre));
+        var isReachable = map.AreConnected(map.CellOf(squad.Leader!.WayOut), map.CellOf(request.Asker.Centre));
         if (Strength(fit) < LeastToJoin || !isReachable) return (0, "");
         return (1000 - Vector2.Distance(squad.Centre, request.Asker.Centre), null);
     }
@@ -101,7 +101,7 @@ internal sealed partial class Tactics
         if (men.Count == 0) return (0, "");
         if (men.Sum(m => m.Weapon.SpareMagazines) < men.Count * LeastMagazinesToShare) return (0, "Munition knapp.");
         var map = world.Map;
-        if (!map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Asker.Centre))) return (0, "");
+        if (!map.AreConnected(map.CellOf(squad.Leader!.WayOut), map.CellOf(request.Asker.Centre))) return (0, "");
         return (1000 - Vector2.Distance(squad.Centre, request.Asker.Centre), null);
     }
 
@@ -120,7 +120,7 @@ internal sealed partial class Tactics
         if (squad.IsUnderFire(5)) return (0, "Liegen selbst fest.");
         if (_casualties.IsBusy && !isSameMatter) return (0, "Versorgen noch Verwundete.");
         var map = world.Map;
-        if (!map.AreConnected(map.CellOf(squad.Leader!.Position), map.CellOf(request.Place))) return (0, "");
+        if (!map.AreConnected(map.CellOf(squad.Leader!.WayOut), map.CellOf(request.Place))) return (0, "");
         return (1000 - Vector2.Distance(squad.Centre, request.Place), null);
     }
 

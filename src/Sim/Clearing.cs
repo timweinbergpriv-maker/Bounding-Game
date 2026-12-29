@@ -11,7 +11,8 @@ internal enum ClearingState : byte
 
 /// <summary>
 /// Takes a house room by room: the team gathers beside the door, a grenade goes in, the first
-/// two men follow it into opposite corners, the others behind them. Then the next room.
+/// two men follow it into opposite corners, the others behind them. Then the next room, and when
+/// the ground floor is taken, up the stairs in the same way.
 /// </summary>
 internal sealed class Clearing(World world, Squad squad)
 {
@@ -37,6 +38,14 @@ internal sealed class Clearing(World world, Squad squad)
 
     private readonly Dictionary<(int X, int Z), int> _roomOf = [];
     private readonly HashSet<int> _cleared = [];
+
+    /// <summary>The rooms upstairs are numbered on from those on the ground floor.</summary>
+    private readonly Dictionary<(int X, int Z), int> _upperRoomOf = [];
+    private readonly List<(int X, int Z)[]> _upperRooms = [];
+
+    /// <summary>The floor of the room that comes next, and the one from which the team goes in: they differ at the stairs.</summary>
+    private int _toStorey;
+    private int _fromStorey;
     private Building _house = null!;
     private List<Soldier> _team = [];
     private (int X, int Z) _door;
@@ -52,6 +61,9 @@ internal sealed class Clearing(World world, Squad squad)
     /// <summary>Why it failed, in the words of the squad's report.</summary>
     public string Failure { get; private set; } = "";
 
+    /// <summary>True when the team held one floor of the house already and only takes the other.</summary>
+    public bool IsFromInside { get; private set; }
+
     private float PhaseSeconds => (world.Tick - _phaseStart) * Simulation.TickSeconds;
 
     /// <summary>Starts at the outer door nearest to the team.</summary>
@@ -63,19 +75,36 @@ internal sealed class Clearing(World world, Squad squad)
         _roomOf.Clear();
         for (var i = 0; i < house.Rooms.Length; i++)
             foreach (var cell in house.Rooms[i]) _roomOf[cell] = i;
+        _upperRoomOf.Clear();
+        _upperRooms.Clear();
+        if (house.Stairs is not null) _upperRooms.AddRange(house.UpperRooms());
+        for (var i = 0; i < _upperRooms.Count; i++)
+            foreach (var cell in _upperRooms[i]) _upperRoomOf[cell] = house.Rooms.Length + i;
+        IsFromInside = false;
 
         var middle = team.Aggregate(Vector2.Zero, (sum, m) => sum + m.Position) / team.Count;
         var door = house.Openings
-            .Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && house.Outward(o.X, o.Z) != (0, 0))
+            .Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && house.Outward(o.X, o.Z) is var (x, z) && (x, z) != (0, 0)
+                && house.Stairs?.Covers(o.X - x, o.Z - z) != true)
             .MinBy(o => Vector2.DistanceSquared(new Vector2(o.X + 0.5f, o.Z + 0.5f), middle));
         var (outX, outZ) = house.Outward(door.X, door.Z);
-        Approach((door.X, door.Z), (-outX, -outZ));
+        Approach((door.X, door.Z), (-outX, -outZ), 0);
         // Ordered from far away, the team first has to get there.
         _wayToDoor = team.Min(m => Vector2.Distance(m.Position, Centre(_door)));
     }
 
+    /// <summary>Starts at the stairs, with a team that holds one floor while the enemy is on the other.</summary>
+    public void BeginInside(Building house, List<Soldier> team, int storey)
+    {
+        Begin(house, team);
+        IsFromInside = true;
+        for (var i = 0; i < house.Rooms.Length + _upperRooms.Count; i++)
+            if ((i < house.Rooms.Length ? 0 : 1) != storey) _cleared.Add(i);
+        ApproachStairs(storey);
+    }
+
     public Advance? AdvanceOf(Soldier soldier) =>
-        _team.Contains(soldier) ? new Advance(_phase == Phase.Enter ? "Dringt ein" : "Sammelt an der Tür", IsExact: true) : null;
+        _team.Contains(soldier) ? new Advance(_phase == Phase.Enter ? "Dringt ein" : _toStorey != _fromStorey ? "Sammelt an der Treppe" : "Sammelt an der Tür", IsExact: true) : null;
 
     public ClearingState Continue()
     {
@@ -85,14 +114,14 @@ internal sealed class Clearing(World world, Squad squad)
         if (losses >= Math.Min(LossesToGiveUp, _team.Count) && losses * 3 > _team.Count) return Fail("zu viele Ausfälle");
         // At the door is who stands beside it, and who has reached his place in the stack behind it.
         // A man who found no way and stopped far off is not.
-        var atDoor = able.Where(m => Vector2.Distance(m.Position, Centre(_door)) < (m.OrderedPlace is null ? StackMetres : BesideDoorMetres))
+        var atDoor = able.Where(m => m.Storey == _fromStorey && Vector2.Distance(m.Position, Centre(_door)) < (m.OrderedPlace is null ? StackMetres : BesideDoorMetres))
             .OrderBy(m => Vector2.Distance(m.Position, Centre(_door))).ToList();
 
         switch (_phase)
         {
             case Phase.Stack:
                 if (atDoor.Count < Math.Min(2, able.Count) && PhaseSeconds < LongestStackSeconds + _wayToDoor * SecondsForEachMetre) break;
-                if (atDoor.Count == 0) return Fail("niemand kam bis an die Tür");
+                if (atDoor.Count == 0) return Fail(_toStorey != _fromStorey ? "niemand kam bis an die Treppe" : "niemand kam bis an die Tür");
                 if (!ThrowIn(atDoor)) Enter(atDoor, able);
                 break;
             case Phase.Grenade:
@@ -101,7 +130,7 @@ internal sealed class Clearing(World world, Squad squad)
                 if (isThrown || PhaseSeconds > LongestGrenadeSeconds) Enter(atDoor, able);
                 break;
             case Phase.Enter:
-                var inside = able.Where(m => RoomAt(m.Position) == _room).ToList();
+                var inside = able.Where(m => m.Climbed is null && RoomAt(m.Position, m.Storey) == _room).ToList();
                 var seesEnemy = able.Any(m => m.Knowledge.Contacts.Any(c => c.IsVisible && world.Map.HouseAt(c.Position) == _house));
                 if (seesEnemy || inside.Count == 0) _lastEnemy = world.Tick;
                 if (inside.Count > 0 && world.Tick - _lastEnemy > World.Ticks(QuietSeconds)) return TakeNextRoom(inside[0]);
@@ -121,13 +150,39 @@ internal sealed class Clearing(World world, Squad squad)
 
     private static Vector2 Centre((int X, int Z) cell) => new(cell.X + 0.5f, cell.Z + 0.5f);
 
-    private int RoomAt(Vector2 place) => _roomOf.GetValueOrDefault(((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y)), -1);
+    private int RoomAt(Vector2 place, int storey) => RoomAt(((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y)), storey);
+
+    private int RoomAt((int X, int Z) cell, int storey) => (storey > 0 ? _upperRoomOf : _roomOf).GetValueOrDefault(cell, -1);
+
+    private (int X, int Z)[] CellsOf(int room) => room < 0 ? [] : room < _house.Rooms.Length ? _house.Rooms[room] : _upperRooms[room - _house.Rooms.Length];
+
+    /// <summary>Gathers the team where the stairs begin, for the room at their other end.</summary>
+    private void ApproachStairs(int storey)
+    {
+        var stairs = _house.Stairs!;
+        var (near, far) = storey > 0 ? ((stairs.FootX, stairs.FootZ), (stairs.HeadX, stairs.HeadZ)) : ((stairs.HeadX, stairs.HeadZ), (stairs.FootX, stairs.FootZ));
+        // The way on from the end of the flight. Round a corner it is the one into the room.
+        var (stepX, stepZ) = storey > 0 ? (stairs.StepX, stairs.StepZ) : (-stairs.StepX, -stairs.StepZ);
+        (_door, _into) = (near, (stepX, stepZ));
+        _room = RoomAt(far, storey);
+        (_fromStorey, _toStorey) = (1 - storey, storey);
+        _phase = Phase.Stack;
+        _phaseStart = world.Tick;
+        _wayToDoor = 0;
+
+        var room = CellsOf(RoomAt(near, _fromStorey)).Where(cell => cell != near && (_fromStorey == 0 ? world.Places.CanStandAt(cell.X, cell.Z) : Places.CanStandUpstairs(_house, cell.X, cell.Z)))
+            .OrderBy(cell => Vector2.DistanceSquared(Centre(cell), Centre(near))).ToList();
+        var facing = Formations.Facing(new Vector2(stepX, stepZ));
+        var men = _team.Where(IsAble).OrderBy(m => m.Storey == _fromStorey ? 0 : 1).ThenBy(m => Vector2.Distance(m.Position, Centre(near))).ToList();
+        for (var i = 0; i < men.Count; i++) men[i].Receive(Centre(room.Count == 0 ? near : room[Math.Min(i, room.Count - 1)]), facing, _fromStorey);
+    }
 
     /// <summary>Sends the team to both sides of a door, out of the line of fire through it.</summary>
-    private void Approach((int X, int Z) door, (int X, int Z) into)
+    private void Approach((int X, int Z) door, (int X, int Z) into, int storey)
     {
         (_door, _into) = (door, into);
-        _room = _roomOf.GetValueOrDefault((door.X + into.X, door.Z + into.Z), -1);
+        (_fromStorey, _toStorey) = (storey, storey);
+        _room = RoomAt((door.X + into.X, door.Z + into.Z), storey);
         _phase = Phase.Stack;
         _phaseStart = world.Tick;
 
@@ -141,29 +196,29 @@ internal sealed class Clearing(World world, Squad squad)
                 foreach (var sign in step == 0 ? (ReadOnlySpan<int>)[1] : [1, -1])
                 {
                     var cell = (X: front.X - into.X * back + side.X * step * sign, Z: front.Z - into.Z * back + side.Z * step * sign);
-                    var isFree = world.Places.CanStandAt(cell.X, cell.Z) && world.Map.HouseAt(cell.X, cell.Z) == world.Map.HouseAt(front.X, front.Z);
+                    var isFree = storey > 0 ? _house.Contains(cell.X, cell.Z) && Places.CanStandUpstairs(_house, cell.X, cell.Z) : world.Places.CanStandAt(cell.X, cell.Z) && world.Map.HouseAt(cell.X, cell.Z) == world.Map.HouseAt(front.X, front.Z);
                     if (isFree) places.Add(cell);
                 }
             }
         }
         var facing = Formations.Facing(new Vector2(into.X, into.Z));
         var men = _team.Where(IsAble).OrderBy(m => Vector2.Distance(m.Position, Centre(door))).ToList();
-        for (var i = 0; i < men.Count; i++) men[i].Receive(Centre(places.Count == 0 ? front : places[Math.Min(i, places.Count - 1)]), facing);
+        for (var i = 0; i < men.Count; i++) men[i].Receive(Centre(places.Count == 0 ? front : places[Math.Min(i, places.Count - 1)]), facing, storey);
     }
 
     /// <summary>A grenade through the door, where the enemy is believed to be or into the middle of the room.</summary>
     private bool ThrowIn(List<Soldier> atDoor)
     {
-        var room = _room < 0 ? [] : _house.Rooms[_room];
-        var known = squad.Leader?.Knowledge.Contacts.Where(c => RoomAt(c.Position) == _room)
+        var room = CellsOf(_room);
+        var known = squad.Leader?.Knowledge.Contacts.Where(c => RoomAt(c.Position, c.Storey) == _room)
             .Select(c => c.Position).OrderBy(p => Vector2.Distance(p, Centre(_door))).ToList() ?? [];
         var targets = known.Concat(room.Select(Centre).OrderBy(p => MathF.Abs(Vector2.Distance(p, Centre(_door)) - 3)));
         foreach (var thrower in atDoor.Where(m => m.Grenades > 0 && m.Duty is null && m.Condition.Pressure < Pressure.Paralysed))
         {
             foreach (var target in targets.Take(6))
             {
-                if (!world.Grenades.CanReach(thrower, target)) continue;
-                thrower.Duty = new ThrowGrenadeDuty(world, target);
+                if (!world.Grenades.CanReach(thrower, target, _toStorey)) continue;
+                thrower.Duty = new ThrowGrenadeDuty(world, target, _toStorey);
                 thrower.Reconsider();
                 _phase = Phase.Grenade;
                 _phaseStart = world.Tick;
@@ -179,7 +234,7 @@ internal sealed class Clearing(World world, Squad squad)
         _phase = Phase.Enter;
         _phaseStart = _lastEnemy = world.Tick;
         if (_room < 0) return;
-        var room = _house.Rooms[_room];
+        var room = CellsOf(_room);
         Vector2 into = new(_into.X, _into.Z), side = new(-_into.Z, _into.X), door = Centre(_door);
         float Depth(Vector2 p) => Vector2.Dot(p - door, into);
         float Across(Vector2 p) => Vector2.Dot(p - door, side);
@@ -195,7 +250,7 @@ internal sealed class Clearing(World world, Squad squad)
         var men = atDoor.Concat(able.Except(atDoor)).ToList();
         var facing = Formations.Facing(into);
         for (var i = 0; i < men.Count && i < corners.Count; i++)
-            men[i].Receive(corners[i], i < 2 ? Formations.Facing(side * (i == 0 ? -1 : 1) + into) : facing);
+            men[i].Receive(corners[i], i < 2 ? Formations.Facing(side * (i == 0 ? -1 : 1) + into) : facing, _toStorey);
         if (men.Count > 0) world.Say(men[0], "Rein!");
     }
 
@@ -203,17 +258,27 @@ internal sealed class Clearing(World world, Squad squad)
     private ClearingState TakeNextRoom(Soldier speaker)
     {
         _cleared.Add(_room);
-        foreach (var opening in _house.Openings.Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && _house.Outward(o.X, o.Z) == (0, 0)))
+        // First the rest of this floor, then the other one.
+        foreach (var storey in (ReadOnlySpan<int>)[_toStorey, 1 - _toStorey])
         {
-            foreach (var into in ((int X, int Z)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+            foreach (var opening in _house.Openings.Where(o => o is { Kind: OpeningKind.Door or OpeningKind.Breach, Storey: 0 } && _house.Outward(o.X, o.Z) == (0, 0)))
             {
-                var from = _roomOf.GetValueOrDefault((opening.X - into.X, opening.Z - into.Z), -1);
-                var to = _roomOf.GetValueOrDefault((opening.X + into.X, opening.Z + into.Z), -1);
-                if (to < 0 || !_cleared.Contains(from) || _cleared.Contains(to)) continue;
-                world.Say(speaker, "Raum sauber!");
-                Approach((opening.X, opening.Z), into);
-                return ClearingState.Running;
+                foreach (var into in ((int X, int Z)[])[(1, 0), (-1, 0), (0, 1), (0, -1)])
+                {
+                    var from = RoomAt((opening.X - into.X, opening.Z - into.Z), storey);
+                    var to = RoomAt((opening.X + into.X, opening.Z + into.Z), storey);
+                    if (to < 0 || !_cleared.Contains(from) || _cleared.Contains(to)) continue;
+                    world.Say(speaker, "Raum sauber!");
+                    Approach((opening.X, opening.Z), into, storey);
+                    return ClearingState.Running;
+                }
             }
+            if (storey != _toStorey || _house.Stairs is not { } stairs) continue;
+            var other = RoomAt(storey > 0 ? (stairs.FootX, stairs.FootZ) : (stairs.HeadX, stairs.HeadZ), 1 - storey);
+            if (other < 0 || _cleared.Contains(other)) continue;
+            world.Say(speaker, "Raum sauber!");
+            ApproachStairs(1 - storey);
+            return ClearingState.Running;
         }
         return ClearingState.Done;
     }

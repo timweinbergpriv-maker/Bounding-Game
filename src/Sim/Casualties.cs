@@ -115,7 +115,7 @@ internal sealed class Casualties(World world, Squad squad)
                     : (isDirect || !isOnTheWay) && !hurt.Man.Squad.IsInCombat && hurt.Distance < (isMedic ? SearchRange : NeighbourRange),
                 _ => false,
             })
-            .Where(hurt => isDirect || threats.Count == 0 || !world.IsSeenByAny(hurt.Man.Position, threats))
+            .Where(hurt => isDirect || threats.Count == 0 || !world.IsSeenByAny(hurt.Man.Position, threats, lift: hurt.Man.Lift))
             .OrderByDescending(hurt => hurt.Man.Condition.IsBleeding).ThenBy(hurt => hurt.Care == Sim.Care.Bandage ? 1 : 0)
             .ThenBy(hurt => hurt.Care == Sim.Care.Station ? 1 : 0).ThenBy(hurt => hurt.Distance).Select(hurt => hurt.Man).ToList();
     }
@@ -263,9 +263,9 @@ internal sealed class Casualties(World world, Squad squad)
     private bool IsSafeToReach(Soldier victim, List<Contact> threats)
     {
         if (!squad.IsUnderFire(QuietSeconds)) return true;
-        if (threats.Count == 0 || world.IsSeenByAny(victim.Position, threats)) return false;
+        if (threats.Count == 0 || world.IsSeenByAny(victim.Position, threats, lift: victim.Lift)) return false;
         // Smoke that is about to clear is no cover for something that takes most of a minute.
-        return !world.IsSeenByAny(victim.Position, threats, throughSmoke: true)
+        return !world.IsSeenByAny(victim.Position, threats, throughSmoke: true, victim.Lift)
             || world.Tick - _lastSmoke < World.Ticks(FreshSmokeSeconds);
     }
 
@@ -273,7 +273,7 @@ internal sealed class Casualties(World world, Squad squad)
         .Where(m => m != victim && m != besides && m.Rescuer is null)
         .Where(m => m.Duty is null && m.Condition is { Wound: < Wound.Severe, Spirit: Spirit.Steady, Pressure: < Pressure.Pinned })
         .Where(m => m != squad.Leader || fit.Count <= 2)
-        .Where(m => world.Map.AreConnected(world.Map.CellOf(m.Position), world.Map.CellOf(victim.Position)))
+        .Where(m => world.Map.AreConnected(world.Map.CellOf(m.WayOut), world.Map.CellOf(victim.WayOut)))
         .MinBy(m => Vector2.Distance(m.Position, victim.Position));
 
     /// <summary>
@@ -283,6 +283,8 @@ internal sealed class Casualties(World world, Squad squad)
     private Vector2 SafePlace(Soldier victim, Soldier rescuer, List<Contact> threats)
     {
         var from = victim.Position;
+        // Upstairs he is as safe where he lies as anywhere the stairs lead to.
+        if (victim.Storey > 0) return from;
         if (threats.Count == 0)
         {
             // Nobody knows where the enemy is. With the others is better than out on his own.

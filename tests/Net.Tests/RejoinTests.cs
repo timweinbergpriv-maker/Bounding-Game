@@ -150,12 +150,14 @@ public class RejoinTests
         // The new match plays like any other.
         var shown = new List<Snapshot>();
         client.Ticked += shown.Add;
+        table.Truth.Clear();
         table.StartBattle();
         table.Run(15);
         Assert.Equal(ClientState.Joined, client.State);
         Assert.Equal(shown.Select(snapshot => snapshot.Tick).Order().Distinct(), shown.Select(snapshot => snapshot.Tick));
         Assert.Contains(client.Current.Soldiers, soldier => soldier.Player == 0);
-        Assert.Equal(table.Host.Simulation.TakeSnapshot(1).Soldiers.Length, client.Current.Soldiers.Length);
+        // The client is a few steps behind, and men come into view and go out of it all the time.
+        Table.AssertSameState(table.Truth[client.Current.Tick], client.Current);
     }
 
     [Fact]
