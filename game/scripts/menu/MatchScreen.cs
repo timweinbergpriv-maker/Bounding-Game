@@ -19,7 +19,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private readonly RowList _rows = new();
     private readonly HBoxContainer _actions = new();
-    private readonly MapSheet _sheet = new();
+    private readonly MapSheet _sheet = new(isDefence: mode == GameMode.Defence);
     private readonly List<Action> _refresh = [];
     private LineEdit? _number;
 

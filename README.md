@@ -128,6 +128,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | K | Zum Ausprobieren: Eine schwere Granate schlägt dort ein, wo die Maus ist. Nur im Einzelspiel |
+| J in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
@@ -262,6 +263,18 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   der Lastwagen 4 Sekunden zum Abladen, dann fährt er leer zurück zum Kartenrand und verlässt dort die Karte. Kein
   Lastwagen verschwindet mitten auf der Karte. Trifft ihn eine Rakete, brennt er aus, die Ladung ist verloren und das
   Wrack bleibt neben der Straße liegen.
+- Vorposten: Ein Lager weiter vorn. Pioniere bauen es an einer Straße (höchstens 18 Meter daneben), mindestens
+  60 Meter vom Hauptstützpunkt und vom nächsten Vorposten entfernt, höchstens drei. Ein Lastwagen, der am Stützpunkt
+  abgeladen hat, nimmt bis zu 40 Nachschub mit, fährt zum Vorposten mit dem kleinsten Vorrat, lädt dort ab und fährt
+  erst dann leer zum Kartenrand. Der Stützpunkt behält dabei immer 60 zurück. Ein Vorposten fasst 120. Im Umkreis
+  von 30 Metern bekommen Trupps daraus Raketen, Mörsergranaten und Drohnen, Fahrzeuge Munition und Reparatur, und
+  neben einem fertigen Vorposten darf ein Sanitätszelt stehen. Ist die Straße dorthin gesperrt, kommt nichts mehr
+  an, der Vorrat reicht aber weiter. Steht der Gegner 20 Sekunden allein davor, nimmt er den Vorposten samt Vorrat
+  ein. Explosionen beschädigen und zerstören ihn wie die anderen Gebäude.
+- Munition: Jeder Soldat trägt nur eine Handvoll Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem
+  Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
+  `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
+  aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
@@ -272,8 +285,29 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
-Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
+vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
+
+## Verteidigung
+
+„Verteidigung“ im Hauptmenü ist die zweite Spielart gegen den Computer: eine Stellung halten, während er in Wellen angreift.
+Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelten die Regeln der Operation.
+
+- Stellung: Hauptstützpunkt und Baracke stehen in einem Ort nahe der Kartenmitte, dazu zwei Trupps Schützen und je ein Trupp MG,
+  Pioniere und Sanitäter. Der Nachschub kommt über eine Straße. Orte in der Nähe einzunehmen lohnt sich weiterhin.
+- Wellen: Die erste kommt nach drei Minuten, die nächsten jeweils 90 Sekunden nach der letzten. Rechts oben läuft die Zeit.
+  „Welle rufen“ (J) lässt sie sofort kommen. Ein Pfeil auf der Karte und im Gelände zeigt, von wo sie erwartet wird. Ab der vierten
+  Welle greift ein Teil auch von einer zweiten Seite an, und die verrät niemand.
+- Jede Welle ist stärker als die vorige. Später kommen Mörser, Drohnen, Transportpanzer und Kampfpanzer dazu.
+- Abgewehrt ist eine Welle, wenn höchstens 30 % der Angreifer noch kämpfen können. Der Rest zieht sich zum Kartenrand zurück und kommt
+  mit der nächsten wieder. Hält eine Welle zu lange durch, rückt die nächste nach. Für jede abgewehrte fährt ein Lastwagen mit
+  Nachschub los.
+- Gewonnen ist mit der letzten abgewehrten Welle, verloren, wenn der Gegner den Hauptstützpunkt eine Minute lang hält.
+
+Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, die Zahlen in `balance.json` unter `defence`. Wie weit ein
+einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
+Direkt starten lässt sie sich mit `-- --mode=defence --waves=5`.
 
 ## Mehrspieler
 

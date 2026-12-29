@@ -30,6 +30,9 @@ public enum StructureKind : byte
     Barracks,
     Armoury,
     AidStation,
+
+    /// <summary>A forward base at a road, away from the main one. Lorries fill its stock, and whoever stands at it is supplied from that.</summary>
+    Outpost,
 }
 
 /// <summary>Why an operation is over.</summary>
@@ -73,6 +76,15 @@ public enum News : byte
     /// <summary>An aid station has got a man who was out of action back on his feet.</summary>
     Healed,
 
+    /// <summary>An outpost of the player is gone: blown up, or taken by an enemy who stood at it alone.</summary>
+    OutpostLost,
+
+    /// <summary>The player's men have taken an outpost of the enemy and what was stored in it.</summary>
+    OutpostTaken,
+
+    /// <summary>The stock of an outpost is used up.</summary>
+    OutpostEmpty,
+
     /// <summary>The next wave of a defence is on its way.</summary>
     WaveComes,
     WaveBeaten,
@@ -91,11 +103,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// <summary>
 /// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that
 /// explosions have brought down from one that is still going up. Which squads it has been asked
-/// for and how far the first of them is, is only told to its owner.
+/// for and how far the first of them is, is only told to its owner. So are the stock of an
+/// outpost and whether a road from the base to it is free.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadQueue Queue, float Trained, bool IsDamaged = false)
+    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false)
 {
     public float DistanceTo(Vector2 place) =>
         Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));

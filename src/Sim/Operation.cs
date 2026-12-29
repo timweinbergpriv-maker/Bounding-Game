@@ -69,6 +69,21 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     /// <summary>When its owner was last told of a hit.</summary>
     public int ToldOfHit { get; set; } = int.MinValue / 2;
 
+    /// <summary>An outpost: the point of the supply roads where its lorries stop, or -1.</summary>
+    [field: IfMissing(-1)] public int Point { get; set; } = -1;
+
+    /// <summary>An outpost: the supply that is stored in it.</summary>
+    public float Stock { get; set; }
+
+    /// <summary>An outpost: true when a road from the base of its side to it is free.</summary>
+    public bool IsLinked { get; set; }
+
+    /// <summary>An outpost: for every point of the supply roads the next one on the free way to it, or -1.</summary>
+    [field: IfMissing] public int[] WaysHere { get; set; } = [];
+
+    /// <summary>An outpost: for how many seconds an enemy has stood at it with nobody to defend it.</summary>
+    public float HeldSeconds { get; set; }
+
     public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
     public bool IsDone => Built >= 1;
 
@@ -104,8 +119,14 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
 
     public bool IsEmpty => Load <= 0;
 
-    /// <summary>For how many seconds it still stands at the base to be unloaded.</summary>
+    /// <summary>For how many seconds it still stands at the base or an outpost to be unloaded.</summary>
     public float Unloading { get; set; }
+
+    /// <summary>The outpost its load is for, by the number of the building, or -1 when it is for the base.</summary>
+    [field: IfMissing(-1)] public int Outpost { get; set; } = -1;
+
+    /// <summary>It has just unloaded at the base and can take a load for an outpost along.</summary>
+    public bool IsAtBase { get; set; }
 
     /// <summary>The point of the supply roads it passed last, and the one it is driving to, or -1 while it stands at a point.</summary>
     public int Point { get; set; } = point;
@@ -128,7 +149,7 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
     {
         Position += Formations.Direction(Facing + MathF.PI / 2) * metres;
         Facing += 0.5f;
-        (Load, IsHeld, IsWreck) = (0, false, true);
+        (Load, IsHeld, IsWreck, Outpost) = (0, false, true, -1);
     }
 }
 
@@ -283,6 +304,7 @@ internal sealed class Operation
         Medical.Update();
         Refill();
         Service();
+        if (_world.Tick % Simulation.TicksPerSecond == 0) Guard();
         if (!IsLesson) Judge();
     }
 
@@ -300,7 +322,8 @@ internal sealed class Operation
         if (kind == StructureKind.Base || !Rules.Structures.ContainsKey(kind) || !Sides[player].HasBase) return false;
         var (x, z, width, depth) = BuildRules.Footprint(kind, centre, isTurned);
         var middle = new Vector2(x + width / 2f, z + depth / 2f);
-        return Vector2.Distance(middle, Sides[player].Base.Centre) <= Rules.BuildRadius && IsFree(x, z, width, depth);
+        var own = Structures.Where(structure => structure.Player == player).Select(structure => (structure.Kind, structure.Centre, structure.IsDone)).ToList();
+        return BuildRules.CheckReach(kind, middle, Roads, own) == BuildProblem.None && IsFree(x, z, width, depth);
     }
 
     public OperationState Report(int player)
@@ -337,7 +360,8 @@ internal sealed class Operation
     {
         var queue = isOwn ? new SquadQueue([.. structure.Orders]) : default;
         return new StructureState(structure.Id, structure.Player, structure.Kind, structure.X, structure.Z, structure.Width, structure.Depth,
-            structure.Raised, structure.Built, queue, isOwn ? structure.Trained : 0, structure.HasStood && !structure.IsDone);
+            structure.Raised, structure.Built, queue, isOwn ? structure.Trained : 0, structure.HasStood && !structure.IsDone,
+            isOwn ? structure.Stock : 0, isOwn && structure.IsLinked);
     }
 
     private void Found(Simulation simulation)
@@ -573,6 +597,11 @@ internal sealed class Operation
         var (x, z, width, depth) = BuildRules.Footprint(command.Kind, command.Position, command.IsTurned);
         var structure = Raise(player, command.Kind, x, z, width, depth);
         Shape(structure);
+        if (structure.Kind == StructureKind.Outpost)
+        {
+            structure.Point = Roads.NearestTo(structure.Centre);
+            _roadsAreDue = true;
+        }
         foreach (var id in command.SquadIds.Distinct())
         {
             if (id < 0 || id >= _world.Squads.Count || _world.Squads[id] is not { Type: SquadType.Engineer, Leader: not null } squad) continue;
@@ -647,7 +676,7 @@ internal sealed class Operation
         if (structure.Built <= 0)
         {
             Remove(structure);
-            Tell(structure.Player, News.StructureLost, structure.Centre);
+            Tell(structure.Player, structure.Kind == StructureKind.Outpost ? News.OutpostLost : News.StructureLost, structure.Centre);
             return;
         }
         Shape(structure);
@@ -665,6 +694,7 @@ internal sealed class Operation
             for (var cx = 0; cx < structure.Width; cx++)
                 _world.Map.Set(structure.X + cx, structure.Z + cz, structure.Ground[cz * structure.Width + cx]);
         Structures.Remove(structure);
+        _roadsAreDue = true;
     }
 
     /// <summary>Lets the building stand as high on the map as it has grown.</summary>
@@ -819,6 +849,15 @@ internal sealed class Operation
                 if (isLinked != site.IsLinked && _world.Tick > 0) Tell(side.Player, isLinked ? News.RoadFree : News.RoadCut, site.Position);
                 site.IsLinked = isLinked;
             }
+            foreach (var outpost in Structures)
+            {
+                if (outpost.Kind != StructureKind.Outpost || outpost.Player != side.Player || outpost.Point < 0) continue;
+                outpost.WaysHere = roads.WaysFrom(outpost.Point, closed);
+                // The way to one that is still going up is drawn as well, so that its owner sees whether lorries will reach it.
+                var isLinked = Trace(roads, side.BasePoint, outpost.Point, closed, use);
+                if (isLinked != outpost.IsLinked && outpost.IsDone) Tell(side.Player, isLinked ? News.RoadFree : News.RoadCut, outpost.Centre);
+                outpost.IsLinked = isLinked;
+            }
             // The same picture stays the same object, so that nothing has to be sent again.
             if (!use.AsSpan().SequenceEqual(side.Roads)) side.Roads = use;
         }
@@ -876,6 +915,7 @@ internal sealed class Operation
             Tell(structure.Player, structure.HasStood ? News.Repaired : News.Built, structure.Centre);
             _world.Report(builders, structure.HasStood ? $"{NameOf(structure.Kind)} ist repariert." : $"{NameOf(structure.Kind)} steht.");
             structure.HasStood = true;
+            _roadsAreDue = true;
         }
     }
 
@@ -915,7 +955,8 @@ internal sealed class Operation
     /// Supply comes by lorry: from the edge of the map and from every site that a road links to the
     /// base. It counts when the lorry has arrived. An enemy who stands at a lorry stops it, and
     /// takes its load when nobody defends it. A lorry that has unloaded drives back to the edge
-    /// of the map and leaves there, so none appears or is gone in the middle of the map.
+    /// of the map and leaves there, so none appears or is gone in the middle of the map. On its
+    /// way back it first takes a load from the base to an outpost that needs one.
     /// </summary>
     private void Haul()
     {
@@ -985,15 +1026,35 @@ internal sealed class Operation
             return;
         }
 
+        if (truck.IsAtBase)
+        {
+            truck.IsAtBase = false;
+            LoadFor(truck, side);
+        }
+        // An outpost that is gone gets nothing any more. What was meant for it goes back to the base.
+        var outpost = truck.Outpost < 0 ? null : Structures.FirstOrDefault(structure => structure.Id == truck.Outpost);
+        if (outpost is null) truck.Outpost = -1;
+
         var left = Rules.TruckSpeed * Step;
         while (left > 0)
         {
             if (truck.Next < 0)
             {
-                if (!truck.IsEmpty && truck.Point == side.BasePoint)
+                if (!truck.IsEmpty && truck.Point == (outpost?.Point ?? side.BasePoint))
                 {
-                    side.Supply += truck.Load;
-                    truck.Load = 0;
+                    if (outpost is null)
+                    {
+                        side.Supply += truck.Load;
+                        truck.IsAtBase = true;
+                    }
+                    else
+                    {
+                        // What does not fit into the outpost any more stays with the side.
+                        var room = MathF.Max(0, Rules.Outpost.Stock - outpost.Stock);
+                        outpost.Stock += MathF.Min(room, truck.Load);
+                        side.Supply += MathF.Max(0, truck.Load - room);
+                    }
+                    (truck.Load, truck.Outpost) = (0, -1);
                     truck.Unloading = Rules.UnloadSeconds;
                     return;
                 }
@@ -1003,7 +1064,7 @@ internal sealed class Operation
                     return;
                 }
                 // Where the road is closed it waits for it to open again or for another way.
-                var ways = truck.IsEmpty ? side.ToEntry : side.ToBase;
+                var ways = truck.IsEmpty ? side.ToEntry : outpost?.WaysHere ?? side.ToBase;
                 var next = truck.Point < ways.Length ? ways[truck.Point] : -1;
                 if (next < 0 || next == truck.Point) return;
                 truck.Next = next;
@@ -1021,21 +1082,97 @@ internal sealed class Operation
         }
     }
 
-    /// <summary>True at the own base and in own places with an open road to it.</summary>
-    public bool IsSupplied(int player, Vector2 place) => (Sides[player].HasBase && Sides[player].Base.DistanceTo(place) <= Rules.RefillRange) || Sites.Exists(site =>
+    /// <summary>True at the own base, in own places with an open road to it, and at own outposts that have something in stock.</summary>
+    public bool IsSupplied(int player, Vector2 place) => IsAtHome(player, place) || StockAt(player, place, 0.01f) is not null;
+
+    private bool IsAtHome(int player, Vector2 place) => (Sides[player].HasBase && Sides[player].Base.DistanceTo(place) <= Rules.RefillRange) || Sites.Exists(site =>
         site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
 
-    /// <summary>Whoever carries a launcher or a mortar gets new rounds for supply, one after the other.</summary>
+    /// <summary>The nearest finished outpost of the player around the place that has at least so much in stock.</summary>
+    private Structure? StockAt(int player, Vector2 place, float least) => Structures
+        .Where(structure => structure.Kind == StructureKind.Outpost && structure.Player == player && structure.IsDone && structure.Stock >= least
+            && structure.DistanceTo(place) <= Rules.Outpost.Range)
+        .MinBy(structure => structure.DistanceTo(place));
+
+    /// <summary>
+    /// Pays for something that is handed out at the place. At the base and in the sites it comes
+    /// from the supply of the side, at an outpost from what lorries have brought there. False
+    /// when the place is not supplied or there is not enough.
+    /// </summary>
+    public bool Draw(int player, Vector2 place, float cost)
+    {
+        var side = Sides[player];
+        // An outpost in a place of one's own gives from its stock only what the side cannot.
+        if (IsAtHome(player, place) && side.Supply >= cost)
+        {
+            side.Supply -= cost;
+            return true;
+        }
+        if (StockAt(player, place, cost) is not { } outpost) return false;
+        var wasLeft = outpost.Stock >= 1;
+        outpost.Stock -= cost;
+        if (wasLeft && outpost.Stock < 1) Tell(player, News.OutpostEmpty, outpost.Centre);
+        return true;
+    }
+
+    /// <summary>
+    /// Whoever carries a launcher or a mortar gets new rounds for supply, one after the other, and
+    /// everybody on foot gets magazines for what he has fired.
+    /// </summary>
     private void Refill()
     {
+        var magazineTicks = World.Ticks(Rules.MagazineSeconds);
         foreach (var soldier in _world.Soldiers)
         {
-            if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom || !soldier.Condition.IsConscious) continue;
-            var side = Sides[soldier.Squad.Player];
-            if (side.Supply < gear.Values.Cost || !IsSupplied(side.Player, soldier.Position)) continue;
-            side.Supply -= gear.Values.Cost;
+            if (!soldier.Condition.IsConscious) continue;
+            if (soldier.Vehicle is null && (_world.Tick + soldier.Id) % magazineTicks == 0 && soldier.Weapon.SpareMagazines < soldier.Weapon.Values.SpareMagazines
+                && Draw(soldier.Squad.Player, soldier.Position, Rules.MagazineCost)) soldier.Weapon.SpareMagazines++;
+            if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom) continue;
+            if (!Draw(soldier.Squad.Player, soldier.Position, gear.Values.Cost)) continue;
             gear.Left++;
             gear.RefillFrom = _world.Tick + World.Ticks(gear.Values.RefillSeconds);
+        }
+    }
+
+    /// <summary>
+    /// A lorry that has unloaded at the base takes supply along for the outpost that has the least,
+    /// counting what is on its way there. The side keeps a reserve at home for its squads.
+    /// </summary>
+    private void LoadFor(Truck truck, Side side)
+    {
+        float Coming(Structure outpost) => outpost.Stock + Trucks.Where(other => other.Outpost == outpost.Id).Sum(other => other.Load);
+        var neediest = Structures
+            .Where(structure => structure.Kind == StructureKind.Outpost && structure.Player == side.Player && structure.IsDone && structure.IsLinked)
+            .MinBy(Coming);
+        if (neediest is null) return;
+        var load = MathF.Min(MathF.Min(Rules.Outpost.Load, Rules.Outpost.Stock - Coming(neediest)), side.Supply - Rules.Outpost.Reserve);
+        if (load < 1) return;
+        side.Supply -= load;
+        (truck.Load, truck.Outpost) = (load, neediest.Id);
+    }
+
+    /// <summary>
+    /// An outpost has no walls to hold. An enemy who stands at it on foot, with none of its own
+    /// men around, takes it after a while, with all that is stored in it.
+    /// </summary>
+    private void Guard()
+    {
+        foreach (var outpost in Structures.Where(structure => structure.Kind == StructureKind.Outpost).ToArray())
+        {
+            int foes = 0, guards = 0;
+            foreach (var soldier in _world.Soldiers)
+            {
+                if (!soldier.Condition.IsConscious) continue;
+                var distance = outpost.DistanceTo(soldier.Position);
+                if (soldier.Squad.Player == outpost.Player) guards += distance <= Rules.Outpost.Range ? 1 : 0;
+                else if (soldier.Vehicle is null && distance <= Rules.Outpost.FallRange) foes++;
+            }
+            outpost.HeldSeconds = foes > 0 && guards == 0 ? outpost.HeldSeconds + 1 : 0;
+            if (outpost.HeldSeconds < Rules.Outpost.FallSeconds) continue;
+            Sides[1 - outpost.Player].Supply += outpost.Stock;
+            Remove(outpost);
+            Tell(outpost.Player, News.OutpostLost, outpost.Centre);
+            Tell(1 - outpost.Player, News.OutpostTaken, outpost.Centre);
         }
     }
 
@@ -1047,18 +1184,15 @@ internal sealed class Operation
             var weapon = vehicle.Commander.Weapon;
             var needsRounds = weapon.SpareMagazines < vehicle.Values.SpareMagazines && _world.Tick >= vehicle.RefillFrom;
             if (vehicle.IsWreck || vehicle.Speed != 0 || (!needsRounds && vehicle.Damage <= 0)) continue;
-            var side = Sides[vehicle.Squad.Player];
-            if (!IsSupplied(side.Player, vehicle.Position)) continue;
-            if (needsRounds && side.Supply >= vehicle.Values.MagazineCost)
+            var player = vehicle.Squad.Player;
+            if (needsRounds && Draw(player, vehicle.Position, vehicle.Values.MagazineCost))
             {
-                side.Supply -= vehicle.Values.MagazineCost;
                 weapon.SpareMagazines++;
                 vehicle.RefillFrom = _world.Tick + World.Ticks(vehicle.Values.MagazineSeconds);
             }
             // Nobody works on it while it is shot at.
             var share = MathF.Min(vehicle.Damage, 1 / (vehicle.Values.RepairSeconds * Simulation.TicksPerSecond));
-            if (share <= 0 || vehicle.Squad.IsUnderFire(5) || side.Supply < share * vehicle.Values.RepairCost) continue;
-            side.Supply -= share * vehicle.Values.RepairCost;
+            if (share <= 0 || vehicle.Squad.IsUnderFire(5) || !Draw(player, vehicle.Position, share * vehicle.Values.RepairCost)) continue;
             vehicle.Damage -= share;
         }
     }
@@ -1138,6 +1272,7 @@ internal sealed class Operation
         StructureKind.Barracks => "Baracke",
         StructureKind.Armoury => "Waffenkammer",
         StructureKind.AidStation => "Sanitätszelt",
+        StructureKind.Outpost => "Vorposten",
         _ => "Stützpunkt",
     };
 }

@@ -8,7 +8,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>A whole map as a drawing, with both armies and the points to take, and a line that sums it up.</summary>
-public partial class MapSheet : Control
+/// <param name="isDefence">Shows the position to hold instead of where the armies start.</param>
+public partial class MapSheet(bool isDefence = false) : Control
 {
     private const float LineHeight = 40;
 
@@ -16,7 +17,7 @@ public partial class MapSheet : Control
     private readonly Control _frame = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
     private string _wanted = "";
     private string _making = "";
-    private Task<GameMap>? _task;
+    private Task<(GameMap Map, Vector2? Position)>? _task;
     private GameMap? _map;
     private MapLand? _land;
     private Marks? _marks;
@@ -42,16 +43,26 @@ public partial class MapSheet : Control
         }
         if (_task is not null || _making == _wanted) return;
         var code = _making = _wanted;
-        _task = Task.Run(() => MatchSetup.CreateMap(code));
+        _task = Task.Run(() => (MatchSetup.CreateMap(code), isDefence ? PositionOn(code) : (Vector2?)null));
     }
 
-    private void Present(GameMap map)
+    /// <summary>Where the base of the defender will stand.</summary>
+    private static Vector2 PositionOn(string code)
     {
+        // The base changes the ground it stands on, so this takes a map of its own.
+        var match = new MatchSetup(code, 1, GameMode.Defence).CreateSimulation();
+        var place = OperationText.Middle(match.TakeSnapshot(0).Operation!.Structures.First(structure => structure.Kind == StructureKind.Base));
+        return new Vector2(place.X, place.Y);
+    }
+
+    private void Present((GameMap Map, Vector2? Position) made)
+    {
+        var map = made.Map;
         _land?.QueueFree();
         _marks?.QueueFree();
         _map = map;
         _land = new MapLand(map);
-        _marks = new Marks(map);
+        _marks = new Marks(map, made.Position);
         _frame.AddChild(_land);
         _frame.AddChild(_marks);
         _summary.Text = string.Join(", ", Facts(map));
@@ -80,7 +91,7 @@ public partial class MapSheet : Control
     }
 
     /// <summary>What matters for the match, on top of the land.</summary>
-    private partial class Marks(GameMap map) : Control
+    private partial class Marks(GameMap map, Vector2? position) : Control
     {
         private const int TextSize = 18;
 
@@ -96,14 +107,21 @@ public partial class MapSheet : Control
                 DrawArc(place, 9, 0, Mathf.Tau, 32, MenuStyle.Ink, 2.5f, true);
                 DrawCircle(place, 3.5f, MenuStyle.Ink);
             }
-            Name(Words.Of("Du"), 0);
-            Name(Words.Of("Gegner"), 1);
-
-            void Name(string text, int player)
+            if (position is { } held)
             {
-                var start = Armies.Start(map, player);
+                DrawArc(held * scale, 16, 0, Mathf.Tau, 40, MenuStyle.Ink, 3, true);
+                Name(Words.Of("Deine Stellung"), held + new Vector2(0, -26 / scale));
+                return;
+            }
+            Name(Words.Of("Du"), At(0));
+            Name(Words.Of("Gegner"), At(1));
+
+            Vector2 At(int player) => Armies.Start(map, player) is var start ? new Vector2(start.X, start.Y) : default;
+
+            void Name(string text, Vector2 start)
+            {
                 var width = MenuStyle.Bold.GetStringSize(text, fontSize: TextSize).X;
-                var place = new Vector2(start.X, start.Y) * scale;
+                var place = start * scale;
                 place.X = Mathf.Clamp(place.X - width / 2, 10, Size.X - width - 10);
                 DrawRect(new Rect2(place + new Vector2(-7, -TextSize), new Vector2(width + 14, TextSize + 10)), new Color(MenuStyle.Paper, 0.92f));
                 DrawString(MenuStyle.Bold, place, text, fontSize: TextSize, modulate: MenuStyle.Ink);

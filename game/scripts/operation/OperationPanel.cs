@@ -16,7 +16,7 @@ public partial class OperationPanel : VBoxContainer
     private const int SmallText = 12;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
-    private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation];
+    private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation, StructureKind.Outpost];
 
     private readonly IGameSession _session;
     private readonly Label _supply = MenuStyle.BattleText("", TextSize, MenuStyle.Light, bold: true);
@@ -69,7 +69,9 @@ public partial class OperationPanel : VBoxContainer
         {
             var values = Rules.Structures[kind];
             var row = new PanelRow(OperationText.NameOf(kind), () => Build(kind)).Explain(
-                Words.Of($"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Gebaut wird nur in der Nähe des Stützpunkts."));
+                kind == StructureKind.Outpost
+                    ? Words.Of($"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Er steht an einer Straße, mindestens {Rules.Outpost.Spacing:0} Meter vom Stützpunkt und vom nächsten Vorposten entfernt. Mehr als {Rules.Outpost.Most} versorgst du nicht.")
+                    : Words.Of($"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Gebaut wird nur in der Nähe des Stützpunkts."));
             _buildings[kind] = row;
             _buildList.AddChild(row);
         }

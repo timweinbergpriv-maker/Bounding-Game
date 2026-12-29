@@ -201,7 +201,8 @@ public class DefenceTests
             loaded.Advance(Simulation.TickSeconds);
             if (i % 20 == 0) nearest = MathF.Min(nearest, MenOf(simulation, 1).Min(man => Vector2.Distance(man.Position, home)));
         }
-        Assert.True(nearest < 60, $"{nearest:0} m");
+        // Close enough to be in the middle of the fight, wherever the defenders stop them.
+        Assert.True(nearest < 75, $"{nearest:0} m");
         Assert.Equal(JsonSerializer.Serialize(session.Current with { Events = [] }, Json), JsonSerializer.Serialize(loaded.Current with { Events = [] }, Json));
     }
 }

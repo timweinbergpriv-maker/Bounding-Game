@@ -52,11 +52,31 @@ public sealed class Knowledge
 {
     private readonly SortedDictionary<int, Contact> _contacts = [];
 
-    public IReadOnlyCollection<Contact> Contacts => _contacts.Values;
+    /// <summary>The same as a plain list. Everyone goes through his contacts many times in each step, while they seldom come and go.</summary>
+    [NotSaved] private readonly List<Contact> _list = [];
+    [NotSaved] private bool _isListed;
+
+    public IReadOnlyList<Contact> Contacts => All;
+
+    /// <summary>For the many loops of one step: <c>foreach</c> runs through a list without making anything.</summary>
+    internal List<Contact> All
+    {
+        get
+        {
+            if (_isListed) return _list;
+            _isListed = true;
+            _list.Clear();
+            _list.AddRange(_contacts.Values);
+            return _list;
+        }
+    }
 
     public Contact? About(int enemyId) => _contacts.GetValueOrDefault(enemyId);
 
-    internal void Forget(int enemyId) => _contacts.Remove(enemyId);
+    internal void Forget(int enemyId)
+    {
+        if (_contacts.Remove(enemyId)) _isListed = false;
+    }
 
     private readonly HashSet<int> _down = [];
 
@@ -66,7 +86,7 @@ public sealed class Knowledge
     /// <summary>He sees this enemy lie there: no danger from him any more.</summary>
     internal void SeeDown(int enemyId)
     {
-        _contacts.Remove(enemyId);
+        Forget(enemyId);
         _down.Add(enemyId);
     }
 
@@ -91,6 +111,7 @@ public sealed class Knowledge
             Uncertainty = uncertainty,
             Tick = tick,
         };
+        _isListed = false;
         return true;
     }
 
@@ -98,7 +119,7 @@ public sealed class Knowledge
     {
         var rules = Balance.Default.Perception;
         List<int>? expired = null;
-        foreach (var contact in _contacts.Values)
+        foreach (var contact in All)
         {
             if (contact.IsVisible) continue;
             contact.Uncertainty = MathF.Max(contact.Uncertainty,
@@ -107,6 +128,6 @@ public sealed class Knowledge
             if ((tick - contact.Tick) * Simulation.TickSeconds > limit) (expired ??= []).Add(contact.EnemyId);
         }
         if (expired is null) return;
-        foreach (var id in expired) _contacts.Remove(id);
+        foreach (var id in expired) Forget(id);
     }
 }

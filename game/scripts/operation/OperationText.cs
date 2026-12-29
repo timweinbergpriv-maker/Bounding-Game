@@ -13,6 +13,7 @@ public static class OperationText
         StructureKind.Base => "Hauptstützpunkt",
         StructureKind.Barracks => "Baracke",
         StructureKind.Armoury => "Waffenkammer",
+        StructureKind.Outpost => "Vorposten",
         _ => "Sanitätszelt",
     };
 
@@ -21,6 +22,7 @@ public static class OperationText
         StructureKind.Base => "Hier kommt dein Nachschub an. Verlierst du ihn, ist die Operation verloren.",
         StructureKind.Barracks => "Aus der Baracke kommen neue Schützentrupps.",
         StructureKind.Armoury => "Aus der Waffenkammer kommen Trupps mit schweren Waffen.",
+        StructureKind.Outpost => "Ein Lager vorn an der Straße, weit weg vom Stützpunkt. Lastwagen füllen es auf. Trupps und Fahrzeuge in der Nähe bekommen daraus Munition, und daneben darf ein Sanitätszelt stehen. Steht der Gegner allein davor, nimmt er es ein.",
         _ => "Aus dem Sanitätszelt kommen Sanitäter. Hier werden Bewusstlose behandelt, und hier stehen Tragen, mit denen zwei Mann einen Verwundeten schnell herbringen.",
     };
 
@@ -82,6 +84,9 @@ public static class OperationText
         BuildProblem.TooFar => "Das ist zu weit weg von deinem Stützpunkt.",
         BuildProblem.Steep => "Hier ist das Gelände zu steil.",
         BuildProblem.Blocked => "Hier ist kein Platz.",
+        BuildProblem.NoRoad => "Ein Vorposten muss an einer Straße stehen, sonst kommt kein Lastwagen hin.",
+        BuildProblem.TooClose => "Das ist zu nah an deinem Stützpunkt oder an einem anderen Vorposten.",
+        BuildProblem.TooMany => "Mehr Vorposten kannst du nicht versorgen.",
         _ => "",
     };
 
@@ -97,6 +102,8 @@ public static class OperationText
             News.Built => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist fertig."),
             News.SquadReady => "Ein neuer Trupp ist da.",
             News.RoadCut when site is { } cut => Words.Of($"Der Weg {WayTo(cut)} ist gesperrt. Von dort kommt kein Nachschub mehr."),
+            News.RoadCut when structure == StructureKind.Outpost => "Der Weg zu einem Vorposten ist gesperrt. Er bekommt keinen Nachschub mehr.",
+            News.RoadFree when structure == StructureKind.Outpost => "Der Weg zu deinem Vorposten ist wieder frei.",
             News.RoadCut => "Dein Stützpunkt ist abgeschnitten. Es kommen kein Nachschub und keine neuen Trupps mehr.",
             News.RoadFree when site is { } free => Words.Of($"Der Weg {WayTo(free)} ist wieder frei."),
             News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
@@ -104,7 +111,11 @@ public static class OperationText
             News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
             News.TruckWrecked => "Einer deiner Lastwagen ist zerstört. Seine Ladung ist verloren.",
             News.StructureHit when structure == StructureKind.Base => "Dein Hauptstützpunkt ist getroffen. Vorräte sind verbrannt, Pioniere müssen ihn reparieren.",
+            News.StructureHit when structure == StructureKind.Outpost => "Dein Vorposten ist getroffen. Pioniere müssen ihn reparieren.",
             News.StructureHit => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen {(structure == StructureKind.AidStation ? "es" : "sie")} reparieren."),
+            News.OutpostLost => "Du hast einen Vorposten verloren.",
+            News.OutpostTaken => "Du hast einen Vorposten des Gegners eingenommen. Sein Vorrat gehört jetzt dir.",
+            News.OutpostEmpty => "Ein Vorposten hat keinen Vorrat mehr.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
@@ -116,7 +127,8 @@ public static class OperationText
     }
 
     /// <summary>Bad news stand out.</summary>
-    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked or News.WaveComes;
+    public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked
+        or News.OutpostLost or News.OutpostEmpty or News.WaveComes;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

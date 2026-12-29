@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Numerics;
+using System.Reflection;
 using System.Text.Json;
 using Bounding.Sim;
 
@@ -58,6 +60,36 @@ public class SimulationLoopTests
             GameMap.CellState expected = plain.Map.Read(cell), shown = background.Map.Read(cell);
             Assert.Equal(expected with { Gaps = null }, shown with { Gaps = null });
             Assert.Equal(expected.Gaps ?? [], shown.Gaps ?? []);
+        }
+    }
+
+    /// <summary>Fails when the map gets a new field that <see cref="GameMap.Read"/>, Write or Copy leaves out.</summary>
+    [Fact]
+    public void The_copy_of_the_map_has_everything_that_the_map_has()
+    {
+        var map = VillageMatch.CreateMap();
+        map.Set(5, 5, Terrain.TankTrap, 1);
+        map.Mark(8, 5, MineKind.Men, 1, isThere: true);
+        var mirror = new MapMirror(map);
+        Compare();
+
+        map.Set(12, 5, Terrain.TankTrap, 1);
+        map.Set(5, 5, Terrain.Grass, 0);
+        map.Mark(8, 5, MineKind.Men, 1, isThere: false);
+        map.Mark(9, 9, MineKind.Vehicles, 0, isThere: true);
+        mirror.Apply(mirror.Collect());
+        Compare();
+
+        void Compare()
+        {
+            foreach (var field in typeof(GameMap).GetFields(BindingFlags.Instance | BindingFlags.NonPublic))
+            {
+                if (field.IsDefined(typeof(NotSavedAttribute))) continue;
+                object? expected = field.GetValue(map), copied = field.GetValue(mirror.Copy);
+                if (expected is Building?[] houses) Assert.True(houses.Select(house => house is null).SequenceEqual(((Building?[])copied!).Select(house => house is null)));
+                else if (expected is byte[] or float[] or int[] or bool[]) Assert.True(StructuralComparisons.StructuralEqualityComparer.Equals(expected, copied), field.Name);
+                else Assert.Equal(expected, copied);
+            }
         }
     }
 
