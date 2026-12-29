@@ -61,9 +61,9 @@ public partial class MapSheet : Control
     private static IEnumerable<string> Facts(GameMap map)
     {
         yield return $"{map.Width} × {map.Depth} m";
-        yield return $"{map.Buildings.Count} Häuser";
-        if (map.Bridges.Count > 0) yield return map.Bridges.Count == 1 ? "1 Brücke" : $"{map.Bridges.Count} Brücken";
-        yield return $"{map.CapturePoints.Count} Punkte zum Einnehmen";
+        yield return Words.Of($"{map.Buildings.Count} Häuser");
+        if (map.Bridges.Count > 0) yield return map.Bridges.Count == 1 ? "1 Brücke" : Words.Of($"{map.Bridges.Count} Brücken");
+        yield return Words.Of($"{map.CapturePoints.Count} Punkte zum Einnehmen");
     }
 
     private void Place()
@@ -96,8 +96,8 @@ public partial class MapSheet : Control
                 DrawArc(place, 9, 0, Mathf.Tau, 32, MenuStyle.Ink, 2.5f, true);
                 DrawCircle(place, 3.5f, MenuStyle.Ink);
             }
-            Name("Du", 0);
-            Name("Gegner", 1);
+            Name(Words.Of("Du"), 0);
+            Name(Words.Of("Gegner"), 1);
 
             void Name(string text, int player)
             {

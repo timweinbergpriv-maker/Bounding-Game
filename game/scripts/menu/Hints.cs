@@ -15,7 +15,8 @@ public static class Hints
     public static T Explain<T>(this T control, string text, Shortcut? shortcut = null) where T : Control
     {
         control.TooltipText = Compose(text, shortcut);
-        if (shortcut is not null) control.MouseEntered += () => control.TooltipText = Compose(text, shortcut);
+        // The key and the language may have changed since.
+        control.MouseEntered += () => control.TooltipText = Compose(text, shortcut);
         return control;
     }
 
@@ -23,7 +24,7 @@ public static class Hints
     public static T Explain<T>(this T control, Shortcut shortcut) where T : Control => control.Explain(shortcut.Help, shortcut);
 
     public static string Compose(string text, Shortcut? shortcut = null) =>
-        Wrap(text) + (shortcut is null || shortcut.Key == Key.None ? "" : $"\nTaste: {shortcut.KeyName}");
+        Wrap(Words.Of(text)) + (shortcut is null || shortcut.Key == Key.None ? "" : Words.Of($"\nTaste: {shortcut.KeyName}"));
 
     /// <summary>Gives the explanations the look of the menus. A theme of the window would not reach the overlay of the battle.</summary>
     public static void Style()
