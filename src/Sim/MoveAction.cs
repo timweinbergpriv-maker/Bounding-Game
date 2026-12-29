@@ -44,7 +44,7 @@ internal sealed class MoveAction(
             world.Navigation.Request(soldier, this);
             return;
         }
-        SetPath(JoinRoute(soldier));
+        SetPath(TakeRoute(soldier));
     }
 
     internal override void End(Soldier soldier)
@@ -67,10 +67,23 @@ internal sealed class MoveAction(
         return (soldier.Position - squad.Centre) * MathF.Min(1, BesideMetres / MathF.Max(widest, 0.01f));
     }
 
-    /// <summary>Joins the common way at its nearest stretch and leaves it at the end for the own place.</summary>
-    private List<Vector2> JoinRoute(Soldier soldier)
+    /// <summary>From upstairs he first comes down, and to a place upstairs he goes up at the end.</summary>
+    private List<Vector2>? TakeRoute(Soldier soldier)
     {
-        Vector2 position = soldier.Position, destination = soldier.Destination;
+        var goal = soldier.DestinationStorey > 0 ? world.Map.HouseAt(soldier.Destination)?.Stairs : null;
+        if (!Navigation.NeedsStairs(soldier, soldier.DestinationStorey)) return JoinRoute(soldier, soldier.Position, soldier.Destination);
+        // Within one house there is no common way to take.
+        if (world.Map.HouseAt(soldier.Position) is { } house && house == world.Map.HouseAt(soldier.Destination)) return world.Navigation.FindWay(soldier, soldier.Destination, soldier.DestinationStorey);
+        if (world.Navigation.WayDown(soldier) is not { } down) return null;
+        List<Vector2> way = [.. down, .. JoinRoute(soldier, soldier.WayOut, goal?.Foot ?? soldier.Destination)];
+        if (goal is null) return way;
+        if (world.Navigation.WayFromHead(soldier.Destination) is not { } up) return null;
+        return [.. way, goal.Head, .. up];
+    }
+
+    /// <summary>Joins the common way at its nearest stretch and leaves it at the end for the own place.</summary>
+    private List<Vector2> JoinRoute(Soldier soldier, Vector2 position, Vector2 destination)
+    {
         var next = 0;
         var least = Vector2.Distance(route![0], position);
         for (var i = 1; i < route.Count; i++)
@@ -170,8 +183,10 @@ internal sealed class MoveAction(
         if (_path.Count == 0) return ActionStatus.Failed;
 
         var isLast = _step == _path.Count - 1;
+        // The end of a flight of stairs is one that has to be hit.
+        var isExact = isLast || world.Navigation.IsStairs(_path[_step], _path[_step + 1]);
         var next = world.Vehicles.Around(soldier.Position, _path[_step]);
-        if (next is null || Vector2.Distance(soldier.Position, _path[_step]) < (isLast ? ArrivalDistance : WaypointDistance)) _step++;
+        if (soldier.Climbed is null && (next is null || Vector2.Distance(soldier.Position, _path[_step]) < (isExact ? ArrivalDistance : WaypointDistance))) _step++;
         if (_step == _path.Count)
         {
             // With an enemy known he looks there at once, not first where the order pointed.
@@ -189,7 +204,7 @@ internal sealed class MoveAction(
         if (distance < 0.001f) return ActionStatus.Running;
 
         var speed = TakeStanceAndPace(soldier);
-        var ahead = offset / distance;
+        var ahead = world.Navigation.OnStairs(soldier, _path[_step]) ?? offset / distance;
         _ahead = ahead;
         // He may shoot on the way: standing still for it, or slower while he does.
         var shooting = _fire.Step(soldier);
@@ -201,7 +216,7 @@ internal sealed class MoveAction(
         }
         WatchProgress(soldier);
         if (shooting is { } most) speed = MathF.Min(speed, most);
-        if (_step == _path.Count - 1) speed = MathF.Min(speed, 0.3f + Vector2.Distance(soldier.Position, _path[_step]) * 3f);
+        if (isExact && soldier.Climbed is null) speed = MathF.Min(speed, 0.3f + Vector2.Distance(soldier.Position, _path[_step]) * 3f);
         soldier.WantedVelocity = ahead * speed + world.Navigation.Avoid(soldier, ahead, speed);
         if (shooting is null) soldier.WantedFacing = Formations.Facing(soldier.Velocity.Length() > 0.3f ? soldier.Velocity : ahead);
         return ActionStatus.Running;
@@ -211,7 +226,7 @@ internal sealed class MoveAction(
     internal void Reroute(Soldier soldier)
     {
         if (_path is not { Count: > 0 }) return;
-        if (route is not null) SetPath(JoinRoute(soldier));
+        if (route is not null) SetPath(TakeRoute(soldier));
         else world.Navigation.Request(soldier, this);
     }
 
@@ -226,7 +241,7 @@ internal sealed class MoveAction(
         if (route is not null && !_hasRejoined)
         {
             _hasRejoined = true;
-            SetPath(JoinRoute(soldier));
+            SetPath(TakeRoute(soldier));
             return;
         }
         world.Navigation.Request(soldier, this);

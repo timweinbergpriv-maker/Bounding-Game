@@ -58,7 +58,7 @@ public class MapGeneratorTests
                 for (var x = house.X - 2; x < house.X + house.Width + 2; x++)
                 {
                     var isInside = x >= house.X && x < house.X + house.Width && z >= house.Z && z < house.Z + house.Depth;
-                    Assert.True(isInside == map[x, z] is Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window, $"{house} at {x}, {z}");
+                    Assert.True(isInside == map[x, z] is Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window or Terrain.Stairs, $"{house} at {x}, {z}");
                     if (!isInside) Assert.True(map[x, z] is not (Terrain.Water or Terrain.Tree), $"{house} at {x}, {z}");
                     if (isInside) Assert.Equal(level, map.VertexHeight(x, z), 3);
                 }

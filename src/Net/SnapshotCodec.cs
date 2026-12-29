@@ -337,7 +337,7 @@ internal static class SnapshotCodec
         if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.Gear != before.Gear || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
-        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth
+        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Level != before.Level
             || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
@@ -370,7 +370,7 @@ internal static class SnapshotCodec
             writer.Byte(now.Height);
             // How he moves and what his hands do share a byte.
             writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
-            writer.Byte(now.Depth);
+            writer.Byte(now.Level);
         }
         if (parts.HasFlag(SoldierPart.Wound)) writer.Byte(now.Wound);
         if (parts.HasFlag(SoldierPart.Destination))
@@ -413,7 +413,7 @@ internal static class SnapshotCodec
             byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
             soldier = soldier with
             {
-                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
+                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
             };
         }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };

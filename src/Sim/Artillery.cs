@@ -75,7 +75,7 @@ public static class FireRules
             && Vector2.Distance(new Vector2(drone.Position.X, drone.Position.Z), target) <= Balance.Default.Drones.ViewRadius)) return true;
         return snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, target) <= Rules.SpotterRange)
             .OrderBy(man => Vector2.DistanceSquared(man.Position, target))
-            .Any(man => Trace.Visibility(map, new Vector3(man.Position.X, map.HeightAt(man.Position) + MathF.Max(man.Height - 0.1f, 0.2f), man.Position.Y), place) * MathF.Exp(-3 * Vector2.Distance(man.Position, target) / map.Sight) > SeesFrom);
+            .Any(man => Trace.Visibility(map, new Vector3(man.Position.X, map.HeightAt(man.Position) + MathF.Max(man.Lift, 0) + MathF.Max(man.Height - 0.1f, 0.2f), man.Position.Y), place) * MathF.Exp(-3 * Vector2.Distance(man.Position, target) / map.Sight) > SeesFrom);
     }
 }
 

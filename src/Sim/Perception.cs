@@ -68,8 +68,8 @@ internal sealed class Perception(World world)
             var bearing = Formations.Facing(offset)
                 + float.DegreesToRadians(Rules.ShotBearingDegrees) * world.ShotError * (2 * listener.Random.Next() - 1);
             var distance = offset.Length() + error * (2 * listener.Random.Next() - 1);
-            listener.Knowledge.Learn(shooter.Id, ContactKind.Unknown,
-                listener.Position + Formations.Direction(bearing) * distance, error, world.Tick);
+            var place = listener.Position + Formations.Direction(bearing) * distance;
+            listener.Knowledge.Learn(shooter.Id, ContactKind.Unknown, place, error, world.Tick, LiftAt(shooter, place));
         }
     }
 
@@ -81,6 +81,7 @@ internal sealed class Perception(World world)
             if (!contact.IsVisible) continue;
             var enemy = world.Soldiers[contact.EnemyId];
             contact.Position = enemy.Position;
+            contact.Lift = enemy.Lift;
             contact.Height = enemy.TopHeight;
             contact.Velocity = enemy.Vehicle?.Velocity ?? enemy.Velocity;
             contact.Tick = world.Tick;
@@ -138,9 +139,13 @@ internal sealed class Perception(World world)
         if (soldier.Squad.IsInCombat) range /= 2;
         if (distance >= range) return;
         var angle = soldier.Random.Next() * MathF.Tau;
-        soldier.Knowledge.Learn(enemy.Id, ContactKind.Unknown,
-            enemy.Position + Formations.Direction(angle) * error * soldier.Random.Next(), error, world.Tick);
+        var place = enemy.Position + Formations.Direction(angle) * error * soldier.Random.Next();
+        soldier.Knowledge.Learn(enemy.Id, ContactKind.Unknown, place, error, world.Tick, LiftAt(enemy, place));
     }
+
+    /// <summary>That something comes from upstairs is heard. It only means anything where he places it in that house.</summary>
+    private float LiftAt(Soldier enemy, Vector2 place) =>
+        enemy.Lift > 0 && world.Map.HouseAt(place) is { } house && house == world.Map.HouseAt(enemy.Position) ? enemy.Lift : 0;
 
     private void See(Soldier soldier, Soldier enemy)
     {
@@ -155,6 +160,7 @@ internal sealed class Perception(World world)
         contact.IsVisible = true;
         contact.Kind = kind;
         contact.Position = enemy.Position;
+        contact.Lift = enemy.Lift;
         contact.Height = enemy.TopHeight;
         contact.Uncertainty = 0;
         contact.Tick = world.Tick;
@@ -308,7 +314,7 @@ internal sealed class Perception(World world)
     /// <summary>A told place is less exact than a seen one. Whoever learns something new passes it on.</summary>
     private void Tell(Soldier listener, Contact contact, float error)
     {
-        if (!listener.Knowledge.Learn(contact.EnemyId, contact.Kind, contact.Position, contact.Uncertainty + error, contact.Tick)) return;
+        if (!listener.Knowledge.Learn(contact.EnemyId, contact.Kind, contact.Position, contact.Uncertainty + error, contact.Tick, contact.Lift)) return;
         var told = listener.Knowledge.About(contact.EnemyId)!;
         told.Drift = contact.Drift;
         Call(listener, told);

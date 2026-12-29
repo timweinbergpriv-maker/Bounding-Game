@@ -311,6 +311,7 @@
     "Stump": { "passable": true, "pathCost": 45, "speed": 0.3, "height": 1.1, "material": "Brick", "concealment": 1 },
     "FallenTree": { "passable": true, "pathCost": 30, "speed": 0.4, "height": 0.5, "material": "Wood", "concealment": 0.8 },
     "Wire": { "passable": true, "pathCost": 200, "speed": 0.05, "height": 0, "material": "None", "concealment": 0 },
-    "TankTrap": { "passable": true, "pathCost": 25, "speed": 0.5, "height": 1.2, "material": "Wood", "concealment": 0.3 }
+    "TankTrap": { "passable": true, "pathCost": 25, "speed": 0.5, "height": 1.2, "material": "Wood", "concealment": 0.3 },
+    "Stairs": { "passable": false, "pathCost": 11, "speed": 0.55, "height": 0, "material": "None", "concealment": 0 }
   }
 }

@@ -36,7 +36,7 @@ internal sealed class Reasons(World world, Squad squad)
             IsCutOff = false;
             return;
         }
-        var here = map.CellOf(leader.Position);
+        var here = map.CellOf(leader.WayOut);
         int x = (int)goal.X, z = (int)goal.Y;
         for (var radius = 0; radius <= NearEnoughMetres; radius++)
         {

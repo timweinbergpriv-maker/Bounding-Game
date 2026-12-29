@@ -9,10 +9,10 @@ public static class Trace
     public static float Visibility(GameMap map, Vector3 from, Vector3 to)
     {
         var visibility = 1f;
-        if (SillInTheWay(map, from, to) is not null) return 0;
+        if (SillInTheWay(map, from, to) is not null || FloorInTheWay(map, from, to) is not null) return 0;
         foreach (var crossing in new GridWalk(map, from, to))
         {
-            if (crossing.IsUnderground) return 0;
+            if (crossing.IsUnderground || HitsFloor(map, crossing)) return 0;
             if (!crossing.IsBelowObstacle)
             {
                 if (IsUnderRoof(map, crossing)) return 0;
@@ -33,9 +33,10 @@ public static class Trace
     public static float Reach(GameMap map, Vector3 from, Vector3 to, Func<bool> passesWood)
     {
         if (SillInTheWay(map, from, to) is { } sill) return sill;
+        if (FloorInTheWay(map, from, to) is { } floor) return floor;
         foreach (var crossing in new GridWalk(map, from, to))
         {
-            if (crossing.IsUnderground) return crossing.Enter;
+            if (crossing.IsUnderground || HitsFloor(map, crossing)) return crossing.Enter;
             if (!crossing.IsBelowObstacle)
             {
                 if (IsUnderRoof(map, crossing)) return crossing.Enter;
@@ -78,6 +79,26 @@ public static class Trace
         return share;
     }
 
+    /// <summary>
+    /// The upper floor of a house stops everything that goes from one storey to the other, except
+    /// in the hole for the stairs. This is for the cell in which the line starts.
+    /// </summary>
+    private static float? FloorInTheWay(GameMap map, Vector3 from, Vector3 to)
+    {
+        int x = (int)MathF.Floor(from.X), z = (int)MathF.Floor(from.Z);
+        if (map.HouseAt(x, z) is not { Storeys: > 1 } house || map[x, z] == Terrain.Stairs) return null;
+        var floor = house.Floor + Building.StoreyHeight;
+        if ((from.Y < floor) == (to.Y < floor)) return null;
+        var share = (floor - from.Y) / (to.Y - from.Y);
+        var hole = from + (to - from) * share;
+        return (int)MathF.Floor(hole.X) == x && (int)MathF.Floor(hole.Z) == z ? share : null;
+    }
+
+    /// <summary>The same for a cell the line comes through later.</summary>
+    private static bool HitsFloor(GameMap map, in Crossing crossing) =>
+        map.HouseAt(crossing.X, crossing.Z) is { Storeys: > 1 } house && map[crossing.X, crossing.Z] != Terrain.Stairs
+        && (crossing.EnterHeight < house.Floor + Building.StoreyHeight) != (crossing.ExitHeight < house.Floor + Building.StoreyHeight);
+
     /// <summary>True for a line that comes down into a room from above the walls: the roof is in its way.</summary>
     private static bool IsUnderRoof(GameMap map, in Crossing crossing) =>
         map.HouseAt(crossing.X, crossing.Z) is { } house
@@ -98,7 +119,10 @@ public static class Trace
         else if (crossing.Leaves && ((outX != 0 && crossing.NextStepX == outX) || (outZ != 0 && crossing.NextStepZ == outZ))) height = crossing.ExitHeight;
         else return true;
 
-        height -= map.HouseAt(crossing.X, crossing.Z)!.Floor;
+        var house = map.HouseAt(crossing.X, crossing.Z)!;
+        height -= house.Floor;
+        // The doors between the rooms are the same on both floors.
+        if (outX == 0 && outZ == 0 && house.Storeys > 1 && height >= Building.StoreyHeight) height -= Building.StoreyHeight;
         foreach (var (bottom, top) in gaps)
             if (height >= bottom && height <= top) return true;
         return false;

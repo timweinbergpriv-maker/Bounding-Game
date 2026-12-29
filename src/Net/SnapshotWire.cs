@@ -14,7 +14,7 @@ internal readonly record struct WireSoldier(
     int Id, int SquadId, byte Player, byte Weapon, ushort X, ushort Y, ushort Facing,
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
-    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Depth, byte Gesture,
+    bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Level, byte Gesture,
     byte Gear, int GearLeft, bool IsTended, bool IsAboard);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct);
@@ -366,6 +366,18 @@ internal static class WireForm
         return true;
     }
 
+    /// <summary>
+    /// How high or low a man stands, in one byte: up to two metres down into a hole by the centimetre,
+    /// and above that the way up to the next floor of a house.
+    /// </summary>
+    private static byte Level(float lift) => lift <= 0 ? Math.Min(DeepestStep, Small(-lift * HeightSteps))
+        : (byte)(DeepestStep + Math.Clamp((int)MathF.Round(lift / Building.StoreyHeight * StairSteps), 1, StairSteps));
+
+    private static float LiftOf(byte level) => level <= DeepestStep ? -level / HeightSteps : (level - DeepestStep) * Building.StoreyHeight / StairSteps;
+
+    private const byte DeepestStep = 200;
+    private const int StairSteps = byte.MaxValue - DeepestStep;
+
     private static WireSoldier ToWire(in SoldierState soldier, TextTable texts)
     {
         var details = soldier.Details;
@@ -380,8 +392,7 @@ internal static class WireForm
             texts.NumberOf(details?.Doing),
             // Zero stands for a man who does nothing in particular.
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
-            // Nobody stands above the ground yet, so only the depth of a hole travels.
-            Small(-soldier.Lift * HeightSteps), (byte)soldier.Gesture,
+            Level(soldier.Lift), (byte)soldier.Gesture,
             (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0),
             details?.IsTended ?? false, soldier.IsAboard);
     }
@@ -400,7 +411,7 @@ internal static class WireForm
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, -soldier.Depth / HeightSteps, Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard);
+            Known<Wound>(soldier.Wound), details, LiftOf(soldier.Level), Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard);
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(

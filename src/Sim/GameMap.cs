@@ -47,6 +47,9 @@ public enum Terrain : byte
 
     /// <summary>A steel hedgehog: men climb past it, no vehicle gets by.</summary>
     TankTrap,
+
+    /// <summary>The stairs in a house. Nobody walks through below them; the way up leads over them.</summary>
+    Stairs,
 }
 
 /// <summary>What a mine is laid against. Men do not set off one that is meant for vehicles.</summary>
@@ -87,6 +90,57 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
 
     /// <summary>1 or 2.</summary>
     public int Storeys { get; init; } = 1;
+
+    /// <summary>The way to the upper floor. Null in a house without one, and in those of matches saved before there were any.</summary>
+    public Stairs? Stairs { get; init; }
+
+    /// <summary>What a cell of the upper floor is to somebody who walks there: a floor, a doorway, a window to stand at, or closed.</summary>
+    public Terrain UpstairsAt(int x, int z)
+    {
+        if (Stairs is not { } stairs || !Contains(x, z)) return Terrain.Building;
+        if (!IsWall(x, z)) return stairs.Covers(x, z) ? Terrain.Stairs : Terrain.Floor;
+        var (outX, outZ) = Outward(x, z);
+        foreach (var opening in Openings)
+        {
+            if ((opening.X, opening.Z) != (x, z)) continue;
+            // Doors and holes in the walls between rooms are the same upstairs.
+            if ((outX, outZ) == (0, 0)) return Terrain.Door;
+            if (opening is { Storey: 1, Kind: OpeningKind.Window } && !stairs.Covers(x - outX, z - outZ)) return Terrain.Window;
+        }
+        return Terrain.Building;
+    }
+
+    /// <summary>The cells of every room of the upper floor.</summary>
+    internal (int X, int Z)[][] UpperRooms()
+    {
+        var left = new HashSet<(int X, int Z)>();
+        for (var z = Z; z < Z + Depth; z++)
+            for (var x = X; x < X + Width; x++)
+                if (UpstairsAt(x, z) == Terrain.Floor) left.Add((x, z));
+        var rooms = new List<(int X, int Z)[]>();
+        while (left.Count > 0)
+        {
+            var first = left.MinBy(cell => (cell.Z, cell.X));
+            var room = new List<(int X, int Z)> { first };
+            left.Remove(first);
+            for (var i = 0; i < room.Count; i++)
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    if (left.Remove((room[i].X + dx, room[i].Z + dz))) room.Add((room[i].X + dx, room[i].Z + dz));
+            rooms.Add([.. room]);
+        }
+        return [.. rooms];
+    }
+
+    /// <summary>False where no step leads from one cell of the upper floor to the next. Windows are reached from the room behind them.</summary>
+    public bool CanStepUpstairs(Vector2 from, Vector2 to)
+    {
+        int fromX = (int)MathF.Floor(from.X), fromZ = (int)MathF.Floor(from.Y), toX = (int)MathF.Floor(to.X), toZ = (int)MathF.Floor(to.Y);
+        var goal = UpstairsAt(toX, toZ);
+        if (goal is Terrain.Building or Terrain.Stairs) return false;
+        if (fromX == toX && fromZ == toZ) return true;
+        var start = UpstairsAt(fromX, fromZ);
+        return (start != Terrain.Window || goal == Terrain.Floor) && (goal != Terrain.Window || start == Terrain.Floor);
+    }
 
     public Opening[] Openings { get; internal set; } = [];
 
@@ -290,6 +344,9 @@ public sealed class GameMap
 
     public bool IsRoom(int x, int z) => Contains(x, z) && this[x, z] == Terrain.Floor;
 
+    /// <summary>True between the walls of a house, also where the stairs are.</summary>
+    public bool IsIndoors(int x, int z) => Contains(x, z) && this[x, z] is Terrain.Floor or Terrain.Stairs;
+
     /// <summary>The enterable house the cell belongs to, with its walls, or null.</summary>
     public Building? HouseAt(int x, int z) => Contains(x, z) ? _houses[Index(x, z)] : null;
 
@@ -433,7 +490,7 @@ public sealed class GameMap
                 if (!Contains(x, z)) continue;
                 _houses[Index(x, z)] = building;
                 if (building.IsWall(x, z)) Set(x, z, Terrain.Building, building.Height);
-                else Set(x, z, Terrain.Floor);
+                else Set(x, z, building.Stairs?.Covers(x, z) == true ? Terrain.Stairs : Terrain.Floor);
             }
         }
         foreach (var group in building.Openings.GroupBy(opening => (opening.X, opening.Z)))
@@ -442,6 +499,9 @@ public sealed class GameMap
             if (!Contains(x, z) || !building.IsWall(x, z)) continue;
             _gaps[Index(x, z)] = [.. group.Select(Building.Gap)];
             var below = group.Where(opening => opening.Storey == 0).Select(opening => (OpeningKind?)opening.Kind).FirstOrDefault();
+            // Nobody gets to a window behind the stairs. Eyes and bullets still pass.
+            var (outX, outZ) = building.Outward(x, z);
+            if (below == OpeningKind.Window && building.Stairs?.Covers(x - outX, z - outZ) == true) continue;
             if (below is { } kind) Set(x, z, kind == OpeningKind.Door ? Terrain.Door : Terrain.Window, building.Height);
         }
         building.Rooms = FindRooms(building);
