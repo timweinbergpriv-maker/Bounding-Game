@@ -71,7 +71,7 @@ internal sealed class SuppressDuty(World world, Soldier shooter, Vector2 target,
 /// <summary>Walking to somewhere as one part of a longer action.</summary>
 internal sealed class Walk(World world, Soldier soldier, Vector2 goal)
 {
-    private readonly List<Vector2>? _path = world.Navigation.FindNow(soldier.Position, goal);
+    private readonly List<Vector2>? _path = world.Navigation.FindNow(soldier.Squad.Player, soldier.Position, goal);
     private int _step;
 
     public bool IsImpossible => _path is null;

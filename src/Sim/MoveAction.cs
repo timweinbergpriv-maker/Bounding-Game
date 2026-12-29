@@ -84,12 +84,12 @@ internal sealed class MoveAction(
         // Each walks beside the common way where he stands in the squad, as far as there is room,
         // instead of treading on the heels of the man in front.
         var beside = Beside(soldier);
-        List<Vector2> rest = [.. route.Skip(next).Select(point => world.Navigation.IsLineClear(point, point + beside) ? point + beside : point), destination];
+        List<Vector2> rest = [.. route.Skip(next).Select(point => world.Navigation.IsLineClear(soldier.Squad.Player, point, point + beside) ? point + beside : point), destination];
         // Nobody walks back to a point of the way he is past already, only to turn round there.
         while (rest.Count >= 2 && Vector2.Dot(rest[0] - position, rest[1] - rest[0]) < 0)
         {
             var round = Vector2.Distance(position, rest[0]) + Vector2.Distance(rest[0], rest[1]);
-            if (world.Navigation.FindNow(position, rest[1]) is not { } direct || Length(position, direct) >= round) break;
+            if (world.Navigation.FindNow(soldier.Squad.Player, position, rest[1]) is not { } direct || Length(position, direct) >= round) break;
             rest.RemoveRange(0, 2);
             rest.InsertRange(0, direct);
             if (direct.Count > 1) return rest;
@@ -98,7 +98,7 @@ internal sealed class MoveAction(
         while (rest.Count >= 3 && Vector2.Dot(rest[^2] - rest[^3], rest[^1] - rest[^2]) < 0)
         {
             var round = Vector2.Distance(rest[^3], rest[^2]) + Vector2.Distance(rest[^2], rest[^1]);
-            if (world.Navigation.FindNow(rest[^3], rest[^1]) is not { } direct || Length(rest[^3], direct) >= round) break;
+            if (world.Navigation.FindNow(soldier.Squad.Player, rest[^3], rest[^1]) is not { } direct || Length(rest[^3], direct) >= round) break;
             rest.RemoveRange(rest.Count - 2, 2);
             rest.AddRange(direct);
             if (direct.Count > 1) break;
@@ -111,7 +111,7 @@ internal sealed class MoveAction(
         for (var i = 0; i < rest.Count; i++)
         {
             var point = rest[i];
-            if (navigation.IsLineClear(from, point))
+            if (navigation.IsLineClear(soldier.Squad.Player, from, point))
             {
                 walkable.Add(point);
                 from = point;
@@ -120,11 +120,11 @@ internal sealed class MoveAction(
             if (i < rest.Count - 1)
             {
                 // A point in a corner, which he would have to walk into and out of again, is left out.
-                var into = navigation.WayLength(from, point);
-                var outOf = navigation.WayLength(point, rest[i + 1]);
-                if (into is null || outOf is null || navigation.WayLength(from, rest[i + 1]) < into + outOf - DeadEndMetres) continue;
+                var into = navigation.WayLength(soldier.Squad.Player, from, point);
+                var outOf = navigation.WayLength(soldier.Squad.Player, point, rest[i + 1]);
+                if (into is null || outOf is null || navigation.WayLength(soldier.Squad.Player, from, rest[i + 1]) < into + outOf - DeadEndMetres) continue;
             }
-            walkable.AddRange(navigation.FindNow(from, point) ?? [point]);
+            walkable.AddRange(navigation.FindNow(soldier.Squad.Player, from, point) ?? [point]);
             from = point;
         }
         return walkable;
@@ -204,9 +204,18 @@ internal sealed class MoveAction(
         return ActionStatus.Running;
     }
 
+    /// <summary>He has learnt of something in his way and looks for another one from where he is.</summary>
+    internal void Reroute(Soldier soldier)
+    {
+        if (_path is not { Count: > 0 }) return;
+        if (route is not null) SetPath(JoinRoute(soldier));
+        else world.Navigation.Request(soldier, this);
+    }
+
     private void WatchProgress(Soldier soldier)
     {
-        _stuckTicks = Vector2.Distance(_lastPosition, soldier.Position) < 0.01f ? _stuckTicks + 1 : 0;
+        // Getting through wire is slow, but it is not being stuck.
+        _stuckTicks = Vector2.Distance(_lastPosition, soldier.Position) < 0.01f * world.Navigation.SpeedAt(soldier.Position) ? _stuckTicks + 1 : 0;
         _lastPosition = soldier.Position;
         if (_stuckTicks != Simulation.TicksPerSecond) return;
         _stuckTicks = 0;
@@ -223,7 +232,7 @@ internal sealed class MoveAction(
     private float TakeStanceAndPace(Soldier soldier)
     {
         var condition = soldier.Condition;
-        var ground = world.Navigation.SpeedAt(soldier.Position) * soldier.Pace;
+        var ground = world.Navigation.SpeedFor(soldier) * soldier.Pace;
         if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
         {
             soldier.Stance = Stance.Prone;
