@@ -186,7 +186,7 @@ public sealed class GameMap
     private readonly float[] _dug;
 
     /// <summary>Which players know of a mine in the cell: a bit for each, those against vehicles four further up.</summary>
-    private readonly byte[] _mines;
+    [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
     private int _traps;
     [NotSaved] private int[]? _regions;
     [NotSaved] private int[]? _sides;
@@ -300,6 +300,8 @@ public sealed class GameMap
         _mines[Index(x, z)] = marks;
         Changed?.Invoke(x, z);
     }
+
+    private byte[] NoMines() => new byte[Width * Depth];
 
     public bool IsMineKnown(int cell, MineKind kind, int player) => (_mines[cell] & MineBit(kind, player)) != 0;
 

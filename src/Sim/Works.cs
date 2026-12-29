@@ -342,6 +342,8 @@ internal sealed class DigAction(World world, int cell, WorkKind kind, bool clear
     _ => "Gräbt sich ein",
 })
 {
+    [IfMissing(false)] private readonly bool _clears = clears;
+
     internal int Cell => cell;
 
     public override Gesture Gesture => Gesture.Digging;
@@ -351,12 +353,12 @@ internal sealed class DigAction(World world, int cell, WorkKind kind, bool clear
         soldier.WantedVelocity = Vector2.Zero;
         soldier.Stance = Stance.Kneeling;
         soldier.RaisedTo = null;
-        if (!clears && !world.Works.CanAfford(soldier.Squad.Player, cell, kind))
+        if (!_clears && !world.Works.CanAfford(soldier.Squad.Player, cell, kind))
         {
             soldier.Squad.Tactics.RunShort();
             return ActionStatus.Failed;
         }
-        if (!(clears ? world.Works.Clear(soldier, cell) : world.Works.Work(soldier, cell, kind))) return ActionStatus.Running;
+        if (!(_clears ? world.Works.Clear(soldier, cell) : world.Works.Work(soldier, cell, kind))) return ActionStatus.Running;
         soldier.Squad.Tactics.FinishWork(soldier);
         return ActionStatus.Done;
     }

@@ -29,7 +29,7 @@ public sealed class Pathfinder
     private readonly int _clearance;
     private readonly int[] _cost;
     private readonly bool[] _clear;
-    private readonly byte[] _mines;
+    [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
     private readonly bool[] _isPost;
     private readonly bool[] _isRoom;
     private readonly int[] _distance;
@@ -181,6 +181,8 @@ public sealed class Pathfinder
     }
 
     private int SnagCost(int cell) => _clearance > 0 ? 0 : (_cost[cell] >= Snagging ? _cost[cell] : 0) + MineCost(cell);
+
+    private byte[] NoMines() => new byte[_cost.Length];
 
     private int MineCost(int cell) => (_mines[cell] & _mineBit) == 0 ? 0 : _clearance > 0 ? MineForVehicle : MineOnFoot;
 
