@@ -23,14 +23,18 @@ internal sealed class LandPlan
     private Roads? _roads;
     private bool _isTurned;
 
-    public LandPlan(int size, uint seed)
+    public LandPlan(int size, uint seed, Scenery scenery = Scenery.Temperate)
     {
-        _draft = new Draft(size, seed);
+        _draft = new Draft(size, seed) { Scenery = scenery };
         _dice = new Dice(seed, 5);
         _ragged = new Noise(seed ^ 0x91u);
     }
 
     public Dice Dice => _dice;
+
+    /// <summary>The houses that are drawn from now on look like one of these.</summary>
+    public HouseLook[] Looks { get; set; } = [HouseLook.Farmhouse];
+
     private Roads Roads => _roads ??= new Roads(_draft, _crossings);
 
     /// <summary>Draws on both halves.</summary>
@@ -134,7 +138,54 @@ internal sealed class LandPlan
         }
     }
 
-    private bool TryHouse(int x, int z, int width, int depth, float height, int frontX, int frontZ)
+    /// <summary>
+    /// Houses wall to wall along one side of a street, as in an old town. The street may bend, then each house stands a
+    /// little further forward or back than the one before. Now and then an alley leads through to the yards. The ground
+    /// has to be level there.
+    /// </summary>
+    /// <param name="street">The middle of the street, from north to south or from west to east.</param>
+    /// <param name="from">Where along the street the first house begins, in metres from the northern or western border.</param>
+    /// <param name="to">Where the last one ends.</param>
+    /// <param name="side">The side of the street: -1 in the north or west, 1 in the south or east.</param>
+    /// <param name="setback">Metres from the middle of the street to the fronts.</param>
+    /// <param name="deep">Metres from front to back, at least and at most.</param>
+    /// <param name="together">How many houses stand between two alleys, at least and at most.</param>
+    public void Terrace(Vector2[] street, int from, int to, int side, int setback, (int, int) deep, (int, int) together)
+    {
+        const int alley = 3;
+        var runsSouth = MathF.Abs(street[^1].Y - street[0].Y) > MathF.Abs(street[^1].X - street[0].X);
+        var left = _dice.Whole(together.Item1, together.Item2);
+        for (var at = from; at + 6 <= to;)
+        {
+            var front = Math.Min(_dice.Whole(7, 10), to - at);
+            var depth = _dice.Whole(deep.Item1, deep.Item2);
+            var height = _dice.Chance(0.3f) ? 7.2f : _dice.Chance(0.5f) ? 6.6f : 6;
+            // Where the street comes closest to this front.
+            var line = side * MathF.Max(side * Across(at), side * Across(at + front));
+            var isBuilt = false;
+            for (var back = setback; back <= setback + 3 && !isBuilt; back++)
+            {
+                var across = (int)MathF.Round(line) + (side < 0 ? -back - depth : back);
+                isBuilt = runsSouth ? TryHouse(across, at, depth, front, height, -side, 0, isInRow: true) : TryHouse(at, across, front, depth, height, 0, -side, isInRow: true);
+            }
+            at += isBuilt ? front : 1;
+            if (!isBuilt || --left > 0) continue;
+            at += alley;
+            left = _dice.Whole(together.Item1, together.Item2);
+        }
+
+        float Across(float along)
+        {
+            for (var i = 1; i < street.Length; i++)
+            {
+                var (a, b) = runsSouth ? (street[i - 1], street[i]) : (new Vector2(street[i - 1].Y, street[i - 1].X), new Vector2(street[i].Y, street[i].X));
+                if (along <= b.Y || i == street.Length - 1) return a.X + (b.X - a.X) * Math.Clamp((along - a.Y) / (b.Y - a.Y), 0, 1);
+            }
+            return 0;
+        }
+    }
+
+    private bool TryHouse(int x, int z, int width, int depth, float height, int frontX, int frontZ, bool isInRow = false)
     {
         if (_isTurned) (x, z, frontX, frontZ) = (_draft.Size - x - width, _draft.Size - z - depth, -frontX, -frontZ);
         for (var cz = z - Gap; cz < z + depth + Gap; cz++)
@@ -142,12 +193,15 @@ internal sealed class LandPlan
             for (var cx = x - Gap; cx < x + width + Gap; cx++)
             {
                 var isInside = cx >= x && cx < x + width && cz >= z && cz < z + depth;
+                // Neighbours in a row share the line between them.
+                if (isInRow && !isInside && (frontZ != 0 ? cz >= z && cz < z + depth : cx >= x && cx < x + width)) continue;
+                if (isInRow && !isInside && (cx < x || cx >= x + width) && (cz < z || cz >= z + depth)) continue;
                 // The pavement in front may be part of the street.
                 if (!_draft.Contains(cx, cz) || _draft[cx, cz] != Terrain.Grass && (isInside || _draft[cx, cz] != Terrain.Road)) return false;
                 if (_draft.IsNear(cx, cz, 1, Terrain.Water)) return false;
             }
         }
-        _draft.Put(Sim.Houses.Plan(x, z, width, depth, height, frontX, frontZ));
+        _draft.Put(Sim.Houses.Plan(x, z, width, depth, height, frontX, frontZ, isInRow) with { Look = Looks.Length == 1 ? Looks[0] : Looks[_dice.Whole(0, Looks.Length - 1)] });
         return true;
     }
 
@@ -283,7 +337,13 @@ internal sealed class LandPlan
             if ((fromWest ? house.X < half && house.X + house.Width > half : house.Z < half && house.Z + house.Depth > half)
                 && !_draft.Buildings.Exists(other => (other.X, other.Z, other.Width, other.Depth) == (size - house.X - house.Width, size - house.Z - house.Depth, house.Width, house.Depth)))
                 _problems.Add($"The house at {house.X}, {house.Z} stands across the middle.");
-            if (IsFirst(x, z)) houses.AddRange([house, Sim.Houses.Turned(house, size, size)]);
+            if (IsFirst(x, z))
+            {
+                var twin = Sim.Houses.Turned(house, size, size);
+                // What faces each other across the middle may look different, such as a church and a town hall.
+                var before = _draft.Buildings.Find(other => (other.X, other.Z, other.Width, other.Depth) == (twin.X, twin.Z, twin.Width, twin.Depth));
+                houses.AddRange([house, before is null ? twin : twin with { Look = before.Look }]);
+            }
         }
         _draft.Buildings.Clear();
         _draft.Buildings.AddRange(houses);
