@@ -14,11 +14,19 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
     /// <summary>Plans follow the simulation, which takes 20 steps a second.</summary>
     private const double SecondsBetweenSketches = 0.05;
 
+    /// <summary>Working out what is in view takes longer, and the squads do not walk that fast.</summary>
+    private const double SecondsBetweenReaches = 0.1;
+
     private readonly Sheet _sheet = new(session.Map, camera) { MouseFilter = Control.MouseFilterEnum.Ignore };
     private double _untilSketch;
+    private double _untilReach;
 
     /// <summary>The plans as they were last worked out.</summary>
     public IReadOnlyList<PlanSketch> Current => _sheet.Plans;
+
+    public required ReachPlans Reach { get; init; }
+    public required Func<bool> ShowsReach { get; init; }
+    public IReadOnlyList<ReachSketch> CurrentReach => _sheet.Reach;
 
     /// <summary>Places on the screen that notes keep clear of.</summary>
     public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
@@ -39,6 +47,9 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
             _untilSketch = SecondsBetweenSketches;
             _sheet.Plans = plans.Sketch(showsAll());
         }
+        _untilReach -= delta;
+        if (!ShowsReach()) (_sheet.Reach, _untilReach) = ([], 0);
+        else if (_untilReach <= 0) (_sheet.Reach, _untilReach) = (Reach.Sketch(), SecondsBetweenReaches);
         _sheet.Taken = Taken();
         Visible = views.Share < 0.5f;
         if (Visible) _sheet.QueueRedraw();
@@ -54,6 +65,8 @@ public partial class PlanOverlay(IGameSession session, CameraRig camera, BattleV
         public List<PlanSketch> Plans { get; set; } = [];
         public IReadOnlyList<Rect2> Taken { get; set; } = [];
 
-        public override void _Draw() => _pen.Draw(Plans, Taken);
+        public IReadOnlyList<ReachSketch> Reach { get; set; } = [];
+
+        public override void _Draw() => _pen.Draw(Plans, Taken, Reach);
     }
 }

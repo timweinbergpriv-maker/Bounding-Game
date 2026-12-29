@@ -58,6 +58,9 @@ public sealed class Vehicle
     /// <summary>For how long it has not got on although it wants to.</summary>
     internal float StuckSeconds { get; set; }
 
+    /// <summary>The place it was sent to, also when there is no way right up to it.</summary>
+    internal Vector2? Goal { get; set; }
+
     /// <summary>A place the player wants to be fired at, until the tick.</summary>
     internal Vector2? FirePlace { get; set; }
     internal int FirePlaceUntil { get; set; }
@@ -130,6 +133,9 @@ internal sealed class Vehicles(World world)
     private const float MostUncertain = 12;
     private const float AlignedDegrees = 3;
     private const float FirePlaceSeconds = 12;
+
+    /// <summary>There is no direction to a place this near.</summary>
+    private const float NoDirectionMetres = 1;
     private const float BombardSeconds = 60;
 
     /// <summary>So many men this close together are worth a shell.</summary>
@@ -141,6 +147,9 @@ internal sealed class Vehicles(World world)
     private const float LookAheadMetres = 7;
     private const float RethinkSeconds = 1.5f;
     private const float GivesUpAfterSeconds = 6;
+
+    /// <summary>Further from where it was sent than this, for example across a river, it has not arrived.</summary>
+    private const float NotThereMetres = 15;
     private const float WithdrawMetres = 50;
 
     /// <summary>So near to the ramp a man can climb in.</summary>
@@ -181,11 +190,24 @@ internal sealed class Vehicles(World world)
         vehicle.Way = world.Navigation.FindForVehicle(vehicle.Squad.Player, vehicle.Position, goal);
         vehicle.FinalFacing = facing;
         vehicle.StuckSeconds = 0;
-        if (vehicle.Way is not [_, ..]) return;
+        vehicle.Goal = goal;
+        if (vehicle.Way is not [_, ..])
+        {
+            // Sent to where it stands already, it has nothing to do.
+            if (Vector2.Distance(vehicle.Position, goal) > NotThereMetres) GiveUp(vehicle);
+            return;
+        }
         vehicle.IsBackingUp = vehicle.Local(vehicle.Way[^1]).X < 0 && Vector2.Distance(vehicle.Position, vehicle.Way[^1]) < BackUpMetres
             && MathF.Abs(Turn(vehicle.Facing, facing)) < MathF.PI / 2;
         vehicle.Commander.OrderedPlace = vehicle.Way[^1];
         vehicle.Squad.NoteWay([vehicle.Position, .. vehicle.Way]);
+    }
+
+    private void GiveUp(Vehicle vehicle)
+    {
+        Halt(vehicle);
+        vehicle.Squad.Tactics.Explain("Findet keinen Weg zum Ziel");
+        world.Report(vehicle.Squad, "Kommen nicht weiter.");
     }
 
     public void Halt(Vehicle vehicle)
@@ -200,10 +222,20 @@ internal sealed class Vehicles(World world)
         switch (deed)
         {
             case Deed.Suppress:
+                if (WhyNoFire(vehicle, target, isShell: false) is { } silent)
+                {
+                    Refuse(vehicle, silent);
+                    break;
+                }
                 (vehicle.FirePlace, vehicle.FirePlaceUntil, vehicle.ShellsOrdered) = (target, world.Tick + World.Ticks(FirePlaceSeconds), 0);
                 world.Acknowledge(vehicle.Squad, "Verstanden.");
                 break;
             case Deed.Bombard when vehicle.Values.Cannon is { } cannon:
+                if (WhyNoFire(vehicle, target, isShell: true) is { } reason)
+                {
+                    Refuse(vehicle, reason);
+                    break;
+                }
                 (vehicle.FirePlace, vehicle.FirePlaceUntil, vehicle.ShellsOrdered) = (target, world.Tick + World.Ticks(BombardSeconds), cannon.ShellsOrdered);
                 world.Acknowledge(vehicle.Squad, "Verstanden.");
                 break;
@@ -219,6 +251,32 @@ internal sealed class Vehicles(World world)
                 LetOut(vehicle);
                 break;
         }
+    }
+
+    private void Refuse(Vehicle vehicle, string reason)
+    {
+        vehicle.Squad.Reasons.Refuse(reason);
+        world.Report(vehicle.Squad, "Kein Schussfeld. Brauchen neue Stellung.");
+    }
+
+    /// <summary>Why the gun cannot fire at the place from here, or null. On the move that may change, so only its range counts.</summary>
+    private string? WhyNoFire(Vehicle vehicle, Vector2 target, bool isShell)
+    {
+        var (commander, isMoving) = (vehicle.Commander, vehicle.Way is not null);
+        var distance = Vector2.Distance(vehicle.Position, target);
+        if (distance < NoDirectionMetres) return Reasons.TooFarOrNear(distance, NoDirectionMetres, float.MaxValue);
+        if (!isShell)
+        {
+            return isMoving ? null : distance > commander.Weapon.Values.Range ? "Zu weit weg zum Schießen"
+                : CanHit(commander, target, 1) ? null : Reasons.NoLine;
+        }
+        var values = vehicle.Values.Cannon!;
+        if (commander.Gear is not { Type: GearType.Cannon, Left: > 0 }) return "Keine Granaten mehr";
+        if (isMoving) return null;
+        if (distance < values.ShortestRange || distance > values.Range) return Reasons.TooFarOrNear(distance, values.ShortestRange, values.Range);
+        if (world.Soldiers.Any(man => man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle
+            && Vector2.Distance(man.Position, target) < values.OwnMenClearance)) return Reasons.OwnMen;
+        return world.Combat.IsLineFree(commander, target) && world.Rockets.AimFrom(commander, target, 1) is not null ? null : Reasons.NoLine;
     }
 
     public void Update()
@@ -242,9 +300,17 @@ internal sealed class Vehicles(World world)
         if (squad.Vehicle is not null) return;
         var vehicle = _all.Where(vehicle => !vehicle.IsWreck && vehicle.Squad.Player == squad.Player && vehicle.DistanceTo(place) <= reach)
             .MinBy(vehicle => vehicle.DistanceTo(place));
+        if (squad.Ride is not null && vehicle != squad.Ride) squad.Reasons.Refuse("Sitzt schon in einem Fahrzeug");
+        if (vehicle is null && squad.Ride is null) squad.Reasons.Refuse("Dort steht kein eigenes Fahrzeug");
         if (vehicle is null || squad.Ride == vehicle) return;
+        if (squad.Ride is null && !world.Map.AreConnected(world.Map.CellOf(squad.Leader!.Position), world.Map.CellOf(vehicle.Position)))
+        {
+            squad.Reasons.Refuse("Findet keinen Weg dorthin");
+            return;
+        }
         if (vehicle.Riders is not null || squad.Fit.Count() > vehicle.Values.Seats)
         {
+            squad.Reasons.Refuse("Kein Platz mehr im Fahrzeug");
             world.Report(vehicle.Squad, "Kein Platz mehr.");
             return;
         }
@@ -437,10 +503,14 @@ internal sealed class Vehicles(World world)
             while (way.Count > 0 && IsPast(vehicle, way)) way.RemoveAt(0);
             if (way.Count == 0 || vehicle.StuckSeconds > GivesUpAfterSeconds)
             {
-                var hasArrived = way.Count == 0;
-                Halt(vehicle);
+                var hasArrived = vehicle.Goal is not { } goal || Vector2.Distance(vehicle.Position, goal) <= NotThereMetres;
                 vehicle.StuckSeconds = 0;
-                world.Report(vehicle.Squad, hasArrived ? "Stellung erreicht." : "Kommen nicht weiter.");
+                if (hasArrived)
+                {
+                    Halt(vehicle);
+                    world.Report(vehicle.Squad, "Stellung erreicht.");
+                }
+                else GiveUp(vehicle);
                 // Nobody stays in a vehicle that is about to go up.
                 if (vehicle.Damage >= BadlyDamaged) LetOut(vehicle);
             }
@@ -558,7 +628,8 @@ internal sealed class Vehicles(World world)
     private void Aim(Vehicle vehicle)
     {
         var commander = vehicle.Commander;
-        if (vehicle.FirePlace is not null && world.Tick >= vehicle.FirePlaceUntil) vehicle.FirePlace = null;
+        // Driving over the place it was told to fire at, it has no direction to fire in.
+        if (vehicle.FirePlace is { } spot && (world.Tick >= vehicle.FirePlaceUntil || Vector2.Distance(spot, vehicle.Position) < NoDirectionMetres)) vehicle.FirePlace = null;
         // What stands right in front of him counts more than a place he was told to fire at.
         var isSeen = vehicle.Target is { IsVisible: true };
         var place = isSeen || vehicle.FirePlace is null ? vehicle.Target?.Position : vehicle.FirePlace;
