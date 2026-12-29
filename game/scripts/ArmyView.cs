@@ -499,6 +499,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (_soldiers.TryGetValue(soldier.Id, out var before)) view.LiesLike(before);
         _soldiers[soldier.Id] = view;
         AddChild(view);
+        if (_soldiers.Count == 1) view.Stock(_dolls);
         return view;
     }
 

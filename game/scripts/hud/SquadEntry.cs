@@ -20,6 +20,12 @@ public partial class SquadEntry : Control
     private readonly Label _count = MenuStyle.Text("", 13, MenuStyle.Light);
     private readonly Label _state = MenuStyle.Text("", 12, MenuStyle.Alarm);
     private readonly Action<bool> _pick;
+    private (Key Key, int Men, string? Trouble, Drill Drill, bool Selected, string? Stock, bool IsLed)? _shown;
+    private Shortcut? _shortcut;
+    private int _men;
+    private string? _trouble;
+    private Drill _drill;
+    private bool _isLed = true;
     private bool _selected;
     private bool _isPointedAt;
     private float _share = 1;
@@ -68,13 +74,13 @@ public partial class SquadEntry : Control
     /// <param name="isLed">False for a squad that the other player leads, where two share a side. It shows paler and cannot be selected.</param>
     public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null, bool isLed = true)
     {
+        // Many lines are asked several times a second and most of them stay as they are.
+        var shown = (shortcut?.Key ?? Key.None, men, trouble, drill, selected, stock, isLed);
+        if (_shown == shown) return;
+        _shown = shown;
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         var size = Balance.Default.Squads[_type].Size;
-        TooltipText = Hints.Compose(Words.Of($"{ArmyView.TypeName(_type)}, {men} von {size} einsatzfähig.")) + "\n\n"
-            + (trouble is null ? "" : $"{Hints.Compose(trouble)}\n\n")
-            + (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
-            + (isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut)
-                : Hints.Compose("Diesen Trupp führt dein Mitspieler. Er kann ihn dir übergeben."));
+        (_shortcut, _men, _trouble, _drill, _isLed) = (shortcut, men, trouble, drill, isLed);
         MouseDefaultCursorShape = isLed ? CursorShape.PointingHand : CursorShape.Arrow;
         _count.Text = $"{men}";
         // The reason after the comma is too long for the list.
@@ -86,6 +92,19 @@ public partial class SquadEntry : Control
         (_selected, _share) = (selected, share);
         QueueRedraw();
     }
+
+    public override void _Notification(int what)
+    {
+        // In another language all of it has to be said anew.
+        if (what == NotificationTranslationChanged) _shown = null;
+    }
+
+    /// <summary>Only composed when somebody wants to read it: with many squads it takes too long to do it for all of them again and again.</summary>
+    public override string _GetTooltip(Vector2 atPosition) => Hints.Compose(Words.Of($"{ArmyView.TypeName(_type)}, {_men} von {Balance.Default.Squads[_type].Size} einsatzfähig.")) + "\n\n"
+            + (_trouble is null ? "" : $"{Hints.Compose(_trouble)}\n\n")
+            + (TacticsView.DrillHelp(_drill) is { } doing && _trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
+            + (_isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", _shortcut)
+                : Hints.Compose("Diesen Trupp führt dein Mitspieler. Er kann ihn dir übergeben."));
 
     public override void _GuiInput(InputEvent input)
     {

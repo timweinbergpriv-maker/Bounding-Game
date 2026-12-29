@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Godot;
 
@@ -67,7 +68,7 @@ public static class Shouts
         ["Gegner kommt! Raus, an die Plätze!"] = "gegner_kommt_raus",
     };
 
-    private static readonly Dictionary<(int Speaker, string Text), Sound> Known = [];
+    private static readonly ConcurrentDictionary<(int Speaker, string Text), Sound> Known = [];
     private static readonly int Speakers = CountSpeakers();
 
     /// <summary>The voice of a soldier, as the number of its folder.</summary>
@@ -79,12 +80,19 @@ public static class Shouts
     /// <summary>Null when nobody has recorded this shout yet.</summary>
     public static Sound? Of(string text, int soldierId)
     {
-        var key = (SpeakerOf(soldierId), text);
-        if (Known.TryGetValue(key, out var known)) return known;
-        if (Names.TryGetValue(text, out var name))
-            return Known[key] = new Sound($"{Folder}/{key.Item1}/{name}", -5, reach: 10, pitchSpread: 0.015f);
+        if (Names.TryGetValue(text, out var name)) return Of(text, name, SpeakerOf(soldierId));
         GD.PushWarning($"Der Zuruf „{text}“ ist nicht vertont");
         return null;
+    }
+
+    private static Sound Of(string text, string name, int speaker) =>
+        Known.GetOrAdd((speaker, text), _ => new Sound($"{Folder}/{speaker}/{name}", -5, reach: 10, pitchSpread: 0.015f));
+
+    /// <summary>Loads every shout in every voice, so that none holds up the picture when it is heard for the first time. It may run beside the game.</summary>
+    public static void LoadAll()
+    {
+        for (var speaker = 1; speaker <= Speakers; speaker++)
+            foreach (var (text, name) in Names) _ = Of(text, name, speaker).Stream;
     }
 
     private static int CountSpeakers()
