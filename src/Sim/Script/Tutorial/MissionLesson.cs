@@ -28,7 +28,7 @@ internal static class MissionLesson
         {
             Marks = _ => [new Mark(LineStart, 5, "Anfang"), new Mark(LineEnd, 5, "Ende")],
             PointsAt = ScreenPart.MissionButtons,
-            Hint = "Die Knöpfe „Auftrag“ unten rechts tun dasselbe wie die Tasten. Wer gerade einen direkten Befehl von dir ausführt, bleibt dabei.",
+            Hint = "Die drei Knöpfe unten rechts tun dasselbe wie die Tasten. Wer gerade einen direkten Befehl von dir ausführt, bleibt dabei.",
         },
 
         new Step("mission_card", "Jeder Auftrag hat eine Raute. Klick sie an, dann kannst du ihn verschieben, neu zeichnen, wenden oder löschen. "

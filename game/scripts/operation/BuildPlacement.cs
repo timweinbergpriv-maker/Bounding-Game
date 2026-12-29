@@ -15,9 +15,7 @@ public sealed record BuildSketch(StructureKind Kind, int X, int Z, int Width, in
 public partial class BuildPlacement(IGameSession session, BattleViews views, ArmyView army, Planning planning) : Node3D
 {
     private readonly FootprintGhost _ghost = new() { Visible = false };
-    private readonly CanvasLayer _layer = new() { Layer = 1 };
-    private readonly Label _hint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
-    private readonly Label _problem = MenuStyle.BattleText("", 15, MenuStyle.Alarm, bold: true);
+    private readonly ClickHint _hint = new();
     private StructureKind? _kind;
     private bool _isTurned;
 
@@ -29,32 +27,17 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
     public override void _Ready()
     {
         AddChild(_ghost);
-        AddChild(_layer);
-        var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        lines.AddThemeConstantOverride("separation", 4);
-        _hint.HorizontalAlignment = _problem.HorizontalAlignment = HorizontalAlignment.Center;
-        lines.AddChild(_problem);
-        lines.AddChild(_hint);
-        _layer.AddChild(lines);
-        lines.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom, margin: 20);
-        lines.GrowHorizontal = Control.GrowDirection.Both;
-        lines.GrowVertical = Control.GrowDirection.Begin;
-        lines.OffsetBottom = lines.OffsetTop = -150;
-        _layer.Visible = false;
+        AddChild(_hint);
     }
 
     /// <summary>Begins to place a building of that kind. Another one that was being placed is dropped.</summary>
-    public void Start(StructureKind kind)
-    {
-        (_kind, _isTurned) = (kind, false);
-        _layer.Visible = true;
-    }
+    public void Start(StructureKind kind) => (_kind, _isTurned) = (kind, false);
 
     public void Cancel()
     {
         _kind = null;
         Sketch = null;
-        _ghost.Visible = _layer.Visible = false;
+        _ghost.Visible = _hint.Visible = false;
     }
 
     public override void _Process(double delta)
@@ -62,20 +45,20 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
         if (_kind is not { } kind || session.Current.Operation is not { } operation) return;
         var values = Balance.Default.Operation.Structures[kind];
         var turn = Controls.TurnBuilding.Key == Key.None ? "" : Words.Of($" {Controls.TurnBuilding.KeyName} dreht es.");
-        _hint.Text = Words.Of($"{OperationText.NameOf(kind)}: Ein Klick setzt das Gebäude.{turn} Rechtsklick bricht ab.");
+        var hint = Words.Of($"{OperationText.NameOf(kind)}: Ein Klick setzt das Gebäude.{turn} Rechtsklick bricht ab.");
         if (views.GroundAt(GetViewport().GetMousePosition()) is not { } ground)
         {
             Sketch = null;
             _ghost.Visible = false;
-            _problem.Text = "";
+            _hint.Say(hint);
             return;
         }
         var (x, z, width, depth) = BuildRules.Footprint(kind, ground.ToSim(), _isTurned);
         var problem = BuildRules.Check(session.Map, session.Current, session.Player, kind, ground.ToSim(), _isTurned);
         var isAllowed = problem == BuildProblem.None && operation.Supply >= values.Cost;
         Sketch = new BuildSketch(kind, x, z, width, depth, isAllowed);
-        _problem.Text = problem != BuildProblem.None ? OperationText.Explain(problem)
-            : isAllowed ? "" : Words.Of($"Dafür fehlt Nachschub. Du brauchst {values.Cost:0}.");
+        _hint.Say(hint, problem != BuildProblem.None ? OperationText.Explain(problem)
+            : isAllowed ? "" : Words.Of($"Dafür fehlt Nachschub. Du brauchst {values.Cost:0}."));
         _ghost.Visible = !views.IsMap;
         _ghost.Show(session.Map, x, z, width, depth, values.Height, isAllowed);
     }

@@ -153,7 +153,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
     {
         foreach (var (place, radius, isJammer) in Fields(session, army))
         {
-            var color = isJammer ? MapTroops.Enemy : MenuStyle.Ink;
+            var color = isJammer ? MenuStyle.EnemyInk : MenuStyle.Ink;
             Vector2[] edge = [.. Enumerable.Range(0, 128).Select(i => onScreen(place) + Vector2.FromAngle(Mathf.Tau * i / 128) * radius * scale)];
             canvas.DrawColoredPolygon(edge, new Color(color, 0.08f));
             canvas.DrawPolyline([.. edge, edge[0]], new Color(color, 0.7f), 1.3f, true);

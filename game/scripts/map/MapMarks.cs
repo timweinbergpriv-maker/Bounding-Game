@@ -103,10 +103,10 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
         {
             var (middle, radius) = (OnScreen(sign.Place), Mathf.Max(4, sign.Uncertainty * _scale));
-            DrawCircle(middle, radius, new Color(MapTroops.Enemy, 0.09f), true, -1, true);
+            DrawCircle(middle, radius, new Color(MenuStyle.EnemyInk, 0.09f), true, -1, true);
             const int dashes = 20;
             for (var i = 0; i < dashes; i++)
-                DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(MapTroops.Enemy, 0.8f), 1.3f, true);
+                DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(MenuStyle.EnemyInk, 0.8f), 1.3f, true);
         }
         // A squad that stays where it is has its plan at its sign.
         var staying = plans.Where(plan => plan.Notes.All(note => note.IsBesideSquad)).ToDictionary(plan => plan.SquadId, plan => plan.Notes.FirstOrDefault()?.Text);
@@ -124,7 +124,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         if (!IsVisibleInTree()) return;
         var own = snapshot.Soldiers.Where(man => man.Player == session.Player).Select(man => man.Id).ToHashSet();
         foreach (var shot in snapshot.Events.OfType<ShotEvent>())
-            _shots.Add(shot, own.Contains(shot.SoldierId) ? MenuStyle.Ink : MapTroops.Enemy);
+            _shots.Add(shot, own.Contains(shot.SoldierId) ? MenuStyle.Ink : MenuStyle.EnemyInk);
     }
 
     private void DrawGrid()

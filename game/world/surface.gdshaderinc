@@ -11,10 +11,12 @@ global uniform float wet;
 varying vec3 place;
 varying vec3 side;
 varying float upward;
+varying float above_root;
 
 void vertex() {
 	place = VERTEX + vec3(float(INSTANCE_ID % 97) * 0.37);
 	side = abs(NORMAL);
+	above_root = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y;
 	upward = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
 }
 

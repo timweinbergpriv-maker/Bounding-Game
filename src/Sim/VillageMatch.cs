@@ -24,8 +24,8 @@ public static class VillageMatch
             for (var x = 0; x <= Size; x++)
                 map.SetVertexHeight(x, z, (Hills(x, z) + Hills(Size - x, Size - z)) / 2);
 
-        Mirrored(map, 30, 22, 34, 30, Terrain.Field);
-        Mirrored(map, 34, 128, 30, 34, Terrain.Field);
+        Mirrored(map, 30, 22, 31, 30, Terrain.Field);
+        Mirrored(map, 22, 107, 32, 31, Terrain.Field);
         Mirrored(map, 0, 97, 100, 5, Terrain.Road);
         Mirrored(map, 97, 0, 5, 100, Terrain.Road);
 
@@ -48,7 +48,7 @@ public static class VillageMatch
         Wall(map, 30, 54, 34, 1);
 
         Hedge(map, 65, 126, 1, 36);
-        Hedge(map, 74, 112, 22, 1);
+        Hedge(map, 62, 119, 16, 1);
 
         TreeLine(map, 66, 14, 66, 74, 3);
         TreeLine(map, 14, 88, 52, 88, 4);
