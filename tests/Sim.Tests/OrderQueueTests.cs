@@ -204,6 +204,29 @@ public class OrderQueueTests
     }
 
     [Fact]
+    public void What_is_lined_up_comes_before_a_site_nobody_has_taken_on()
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), 3);
+        simulation.BeginLesson();
+        simulation.Step();
+        var squad = simulation.Squads.First(squad => squad.Player == 0 && squad.Type == SquadType.Engineer);
+        var from = squad.Centre;
+        Vector2 Free() => Enumerable.Range(-40, 80).SelectMany(x => Enumerable.Range(-40, 80).Select(z => from + new Vector2(x, z)))
+            .Where(spot => simulation.CanBuild(0, StructureKind.Barracks, spot)).MinBy(spot => Vector2.Distance(spot, from));
+        simulation.Submit(0, new BuildCommand([squad.Id], StructureKind.Barracks, Free()));
+        simulation.Step();
+        simulation.Submit(0, new BuildCommand([], StructureKind.Barracks, Free()));
+        Later(simulation, Go(squad, from));
+        Run(simulation, 1);
+        var sites = simulation.World.Operation!.Structures.Where(structure => structure.Kind == StructureKind.Barracks && structure.Player == 0).ToList();
+        Assert.Equal(2, sites.Count);
+        RunUntil(simulation, 300, () => sites[0].IsDone, "first building");
+        Run(simulation, 2);
+        Assert.Equal(from, squad.Order?.Target);
+        Assert.False(sites[1].IsDone);
+    }
+
+    [Fact]
     public void It_survives_saving_and_the_wire_format_of_commands()
     {
         var (simulation, squad) = Field();

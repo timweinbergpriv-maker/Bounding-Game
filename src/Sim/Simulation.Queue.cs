@@ -113,10 +113,14 @@ public sealed partial class Simulation
                 break;
             case FortifyCommand build:
                 if (squad.Reasons.WhyUnable(build.HasCoveredWay ? WorkKind.Dugout : build.Kind) is { } problem) squad.Reasons.Refuse(problem);
-                else squad.Tactics.Build(build.Kind, [.. build.Path.Select(Clamp)], build.Facing, build.HasCoveredWay, next.Share);
+                else
+                {
+                    squad.LeaveSites();
+                    squad.Tactics.Build(build.Kind, [.. build.Path.Select(Clamp)], build.Facing, build.HasCoveredWay, next.Share);
+                }
                 break;
             case BuildCommand when next.Building is { IsDone: false } building && _world.Operation?.Structures.Contains(building) == true:
-                Operation.SendToWork(squad, building);
+                _world.Operation.SendToWork(squad, building);
                 break;
         }
     }

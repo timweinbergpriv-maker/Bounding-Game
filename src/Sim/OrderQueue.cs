@@ -99,7 +99,7 @@ internal sealed class OrderQueue(World world, Squad squad)
 
     private bool IsDone()
     {
-        if (world.Operation is { } operation && (operation.IsBuilding(squad) || operation.IsTaking(squad))) return false;
+        if (world.Operation is { } operation && (operation.IsAtWork(squad) && !squad.Reasons.IsCutOff || operation.IsTaking(squad))) return false;
         if (squad.Vehicle is { } vehicle) return IsDone(vehicle);
         // Aboard there is nothing more to do but to get out again.
         if (squad.Ride is { } ride) return ride.Riding == Riding.Aboard;

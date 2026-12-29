@@ -21,7 +21,7 @@ internal sealed partial class Tactics
     /// <param name="isPassing">The squad only goes on from here, so nobody has to take up his place first.</param>
     public bool IsDoneWithOrder(bool isPassing)
     {
-        if (!HasLeader || _isSetBack || _hasWork || _awaited is not null || _supported is not null || _pursuit.Enemy is not null) return false;
+        if (!HasLeader || _isSetBack || HasWork || _awaited is not null || _supported is not null || _pursuit.Enemy is not null) return false;
         if (Drill is not (Drill.March or Drill.Bounding or Drill.Support)) return false;
         if (squad.Fit.Any(man => man.Duty is { IsDirect: true } and not FlyDroneDuty)) return false;
         return isPassing ? HasArrived : !squad.Fit.Any(HasWayToGo);

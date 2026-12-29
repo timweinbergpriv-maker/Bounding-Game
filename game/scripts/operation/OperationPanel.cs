@@ -185,6 +185,7 @@ public partial class OperationPanel : HudPlate
             var same = own.Where(structure => structure.Kind == kind).ToList();
             var growing = same.Where(structure => structure.Built < 1).ToList();
             var state = growing.Count == 0 ? same.Count > 0 ? Words.Of("steht") : ""
+                : growing.All(structure => structure.IsWaiting) ? Words.Of("wartet auf Pioniere")
                 : Words.Of($"{(growing.Any(structure => structure.IsDamaged) ? "beschädigt" : "im Bau")}, {growing.Max(structure => structure.Built) * 100:0} %");
             row.Show(values.Cost, state, hasEngineers && operation.Supply >= values.Cost);
             if (growing.Count > 0) onTheWay.Add(Words.Of($"{OperationText.NameOf(kind)}: {state}"));

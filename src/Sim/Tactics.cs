@@ -806,6 +806,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         ContinueWork(fit, Certain(squad.Leader));
     }
 
+    /// <summary>True while the squad has a position to dig or obstacles to put up or to clear, also when a fight keeps it from that.</summary>
+    public bool HasWork => _hasWork && !_hasGivenUp;
+
     /// <summary>True while a fight keeps the squad from the work it was ordered to do.</summary>
     public bool HasWorkWaiting => _hasWork && Drill != Drill.Build;
 
