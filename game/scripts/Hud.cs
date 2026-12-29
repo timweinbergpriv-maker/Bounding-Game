@@ -12,29 +12,30 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 20;
 
-    private readonly VBoxContainer _squadList = new();
+    private readonly VBoxContainer _squadList = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly List<Rect2> _areas = [];
+    private readonly List<Control> _top = [];
     private readonly Dictionary<int, SquadEntry> _squads = [];
     private readonly SquadNames _names = new(session);
     private OperationPanel? _operation;
     private NewsLines? _news;
-    private readonly Label _time = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
-    private readonly Label _strength = MenuStyle.BattleText("", 16, MenuStyle.FaintLight);
-    private readonly Label _framesPerSecond = MenuStyle.BattleText("", 13, new Color(MenuStyle.FaintLight, 0.7f));
+    private readonly Label _time = MenuStyle.BattleText("", 18, MenuStyle.Light, bold: true);
+    private readonly Label _strength = MenuStyle.BattleText("", 17, MenuStyle.FaintLight);
+    private readonly Label _framesPerSecond = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private readonly HBoxContainer _men = new();
-    private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
+    private readonly Label _line = MenuStyle.BattleText("", 16, MenuStyle.FaintLight);
     private readonly VBoxContainer _paused = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Heading _pausedTitle = new("Pause", 56, MenuStyle.Light) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _pausedHint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private Control _topShade = null!;
     private Control _bottomShade = null!;
-    private Control? _listShade;
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, [Controls.ShowPlans.Label]);
     private readonly HBoxContainer _missions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private readonly HBoxContainer _cardRow = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly Label _conduct = MenuStyle.BattleText("", 13, MenuStyle.FaintLight);
+    private readonly Label _conduct = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
     private double _untilUpdate;
 
     public OrderCard OrderCard { get; } = new();
@@ -64,6 +65,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public override void _Ready()
     {
         AddShade();
+        AddChild(new SoftShade(() => _squadList.GetGlobalRect()));
 
         _squadList.Position = new Vector2(Margin, Margin);
         _squadList.AddThemeConstantOverride("separation", 0);
@@ -75,9 +77,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         numbers.AddChild(_time);
         numbers.AddChild(_strength);
         Add(numbers, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
-        // The corner belongs to the supply in an operation.
-        if (session.Current.Operation is not null) numbers.AddChild(_framesPerSecond);
-        else Add(_framesPerSecond, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
+        numbers.AddChild(_framesPerSecond);
+        _top.Add(numbers);
         _paused.AddThemeConstantOverride("separation", 10);
         _paused.AddChild(_pausedTitle);
         (_pausedHint.LabelSettings.OutlineSize, _pausedHint.LabelSettings.OutlineColor) = (10, new Color(MenuStyle.Night, 0.85f));
@@ -107,7 +108,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         selection.AddThemeConstantOverride("separation", 6);
         selection.AddChild(_men);
         selection.AddChild(_line);
-        var card = new KeyButton(Controls.OpenCard, [Controls.OpenCard.Label]) { TextSize = 15, Air = 3 };
+        var card = new KeyButton(Controls.OpenCard, [Controls.OpenCard.Label]) { TextSize = 16, Air = 3 };
         card.Pressed += () => CardWanted?.Invoke();
         _cardRow.AddThemeConstantOverride("separation", 24);
         _cardRow.AddChild(card);
@@ -160,6 +161,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public override void _Process(double delta)
     {
         FitShade();
+        _areas.Clear();
+        foreach (var part in _parts.Values.Concat(_top))
+            if (part.IsVisibleInTree() && part.Size is { X: > 1, Y: > 1 }) _areas.Add(part.GetGlobalRect());
         _untilUpdate -= delta;
         if (_untilUpdate <= 0) Refresh();
     }
@@ -169,6 +173,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
     public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
+
+    /// <summary>Where the overlay lies on the screen just now, so that signs and names keep out of it.</summary>
+    public IReadOnlyList<Rect2> Areas => _areas;
 
     /// <summary>Lower left corner of the order card without a target: beside the radio and above the men, so it hides neither.</summary>
     public Vector2 CardCorner => new(420, _time.GetViewportRect().Size.Y - 150);
@@ -211,6 +218,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _strength.Text = Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");
+        _framesPerSecond.Visible = GameSettings.ShowFrameRate.Pick(true, false);
         _framesPerSecond.Text = Words.Of($"{Engine.GetFramesPerSecond():0} Bilder/s");
 
         ListSquads();
@@ -221,6 +229,10 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
             _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.Wound < Wound.Critical), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id));
         }
+        // In an operation new squads keep coming, so those of whom nobody lives make room.
+        var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
+        var nameWidth = listed.Select(entry => entry.NameWidth).DefaultIfEmpty().Max();
+        foreach (var entry in listed) entry.Align(nameWidth);
         ShowSelection(army.Selected.SelectMany(squad => men[squad]).ToList());
     }
 
@@ -239,13 +251,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Supply, new squads and buildings in the upper right corner, and news below the clock.</summary>
     private void AddOperation()
     {
-        var shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.86f, 0.72f, 0], Vector2.Right, Vector2.Zero, radial: true);
-        AddChild(shade);
-        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        shade.OffsetLeft = -560;
-        shade.OffsetBottom = 330;
-        _listShade = shade;
-
+        AddChild(new SoftShade(() => _operation!.IsOpen ? _operation.GetGlobalRect() : null));
         _operation = new OperationPanel(session) { Send = command => Send(command) };
         _operation.BuildWanted += kind => BuildWanted?.Invoke(kind);
         Add(_operation, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
@@ -253,6 +259,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _news = new NewsLines(session);
         Add(_news, Control.LayoutPreset.CenterTop, Control.GrowDirection.Both, Control.GrowDirection.End);
         _news.OffsetTop += 34;
+        _top.Add(_news);
     }
 
     private void ShowSelection(List<SoldierState> men)
@@ -292,17 +299,14 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         var top = MenuStyle.Fade(MenuStyle.Night, [0, 0.4f, 1], [0.75f, 0.5f, 0], Vector2.Zero, Vector2.Down);
         var bottom = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0, 0.45f, 0.75f], Vector2.Zero, Vector2.Down);
-        var left = MenuStyle.Fade(MenuStyle.Night, [0, 0.55f, 1], [0.8f, 0.6f, 0], Vector2.Zero, Vector2.Right, radial: true);
         var corner = MenuStyle.Fade(MenuStyle.Night, [0, 0.6f, 1], [0.7f, 0.55f, 0], Vector2.Down, Vector2.One, radial: true);
-        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (left, Control.LayoutPreset.TopLeft), (corner, Control.LayoutPreset.BottomLeft) })
+        foreach (var (shade, place) in new[] { (top, Control.LayoutPreset.TopWide), (bottom, Control.LayoutPreset.BottomWide), (corner, Control.LayoutPreset.BottomLeft) })
         {
             AddChild(shade);
             shade.SetAnchorsAndOffsetsPreset(place);
         }
         (_topShade, _bottomShade) = (top, bottom);
         FitShade();
-        left.OffsetRight = 420;
-        left.OffsetBottom = 560;
         corner.OffsetRight = 560;
         corner.OffsetTop = -480;
     }
@@ -312,7 +316,6 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         _topShade.OffsetBottom = Mathf.Lerp(110, 80, views.Share);
         _bottomShade.OffsetTop = Mathf.Lerp(-230, -130, views.Share);
-        if (_listShade is not null) _listShade.Visible = _operation!.IsOpen;
         _pausedTitle.Outline = 0.85f * views.Share;
     }
 

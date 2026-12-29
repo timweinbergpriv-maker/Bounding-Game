@@ -50,6 +50,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>What an operation shows on the map. It then also draws the flags of the sites.</summary>
     public OperationMarks? Operation { get; set; }
 
+    /// <summary>As in <see cref="SignStack.Overlay"/>.</summary>
+    public Func<IReadOnlyList<Rect2>> Overlay { set => _stack.Overlay = value; }
+
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
     public Vector3? EnemyAt(Vector2 screen) => _stack.EnemyAt(screen);

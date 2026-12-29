@@ -14,8 +14,9 @@ public partial class Main : Node3D
 
     private const string BackHint = "Esc: zurück zum Hauptmenü";
 
-    /// <summary>How far in front of the own men the camera looks at the start.</summary>
+    /// <summary>How far in front of the own men the camera looks at the start, and how far in front of the own base, which is to be in the picture as a whole.</summary>
     private const float CameraLead = 18;
+    private const float CameraLeadAtBase = 5;
 
     private readonly MatchLaunch _launch = MatchLaunch.Next;
     private readonly NetStatus _status = new();
@@ -62,7 +63,7 @@ public partial class Main : Node3D
                 }
                 var simulation = NewSetup().CreateSimulation();
                 Inspection.AddSquads(simulation);
-                simulation.AllowsTrials = true;
+                simulation.AllowsTrials = Inspection.IsWanted;
                 // An operation needs an opponent who builds up and takes sites as well.
                 IBot[] opponents = Inspection.IsAlone ? [] : [simulation.Mode == GameMode.Operation ? new OperationBot(1, simulation.Map) : new GarrisonBot(1, simulation.Map)];
                 Open(new LocalSession(simulation, player: 0, [.. opponents, .. Inspection.Staging()]));
@@ -137,7 +138,9 @@ public partial class Main : Node3D
         var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;
-        var focus = centre + (middle - centre) * Mathf.Min(1, CameraLead / Mathf.Max(1, SimVector.Distance(middle, centre)));
+        var home = session.Current.Operation?.Structures.Where(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base).ToArray() ?? [];
+        if (home.Length > 0) centre = OperationText.Middle(home[0]);
+        var focus = centre + (middle - centre) * Mathf.Min(1, (home.Length > 0 ? CameraLeadAtBase : CameraLead) / Mathf.Max(1, SimVector.Distance(middle, centre)));
 
         // The camera looks from the own men towards the middle of the map, where the enemy comes from.
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
@@ -149,6 +152,8 @@ public partial class Main : Node3D
         var signs = new SignLayer(session, _army, situation, _camera);
         var views = new BattleViews(_camera, signs, new TacticalMap(session, _army, situation));
         _hud = new Hud(session, _army, situation, views);
+        signs.Overlay = () => _hud.Areas;
+        views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
         Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
@@ -182,6 +187,7 @@ public partial class Main : Node3D
             var placement = new BuildPlacement(session, views, _army, _planning);
             var marks = new OperationMarks(session, () => placement.Sketch);
             (signs.Operation, views.Marks.Operation) = (marks, marks);
+            marks.Overlay = () => _hud.Areas;
             _hud.BuildWanted += placement.Start;
             _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
