@@ -57,6 +57,49 @@ public class VehicleTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.2f)]
+    [InlineData(MathF.PI / 2)]
+    public void One_that_stands_in_the_way_is_not_pushed_along(float facing)
+    {
+        var simulation = new Simulation(new GameMap(160, 80), 1);
+        var standing = simulation.AddSquad(0, SquadType.Carrier, new(60, 40), facing);
+        var driving = simulation.AddSquad(0, SquadType.Tank, new(20, 40), 0);
+        var place = standing.Vehicle!.Position;
+        Run(simulation, 1);
+        Go(simulation, driving, new(130, 40));
+        var farthest = 0f;
+        for (var i = 0; i < 60; i++)
+        {
+            Run(simulation, 1);
+            farthest = MathF.Max(farthest, Vector2.Distance(standing.Vehicle.Position, place));
+        }
+        Assert.True(Vector2.Distance(driving.Vehicle!.Position, new(130, 40)) < 3, driving.Vehicle.Position.ToString());
+        Assert.True(farthest < 13, $"{farthest} m");
+        Assert.True(Vector2.Distance(standing.Vehicle.Position, place) < 3, standing.Vehicle.Position.ToString());
+    }
+
+    [Fact]
+    public void Pushed_off_its_place_it_drives_back_but_not_once_it_was_told_to_halt_elsewhere()
+    {
+        var simulation = new Simulation(new GameMap(160, 80), 1);
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(60, 40), 0);
+        Run(simulation, 1);
+        var place = squad.Vehicle!.Position;
+        squad.Vehicle.Position += new Vector2(3, 8);
+        Run(simulation, 20);
+        Assert.True(Vector2.Distance(squad.Vehicle.Position, place) < 3, squad.Vehicle.Position.ToString());
+
+        Go(simulation, squad, new(120, 40));
+        Run(simulation, 4);
+        simulation.Submit(0, new StopCommand([squad.Id]));
+        Run(simulation, 3);
+        place = squad.Vehicle.Position;
+        Run(simulation, 15);
+        Assert.True(Vector2.Distance(squad.Vehicle.Position, place) < 0.5f);
+    }
+
     /// <summary>How deep the hull reaches into a rectangle, measured along its axes and those of the hull.</summary>
     private static float DepthIn(Vehicle vehicle, Vector2 middle, Vector2 half, float facing)
     {
