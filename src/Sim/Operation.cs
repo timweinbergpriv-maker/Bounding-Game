@@ -415,6 +415,7 @@ internal sealed class Operation
     private void FindSites()
     {
         var map = _world.Map;
+        map.KeepRoads();
         if (!IsLesson) _world.Navigation.ExpectVehicles();
         var houses = map.Buildings.Select(house => new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f)).ToList();
         foreach (var point in map.CapturePoints)
