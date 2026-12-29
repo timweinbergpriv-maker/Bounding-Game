@@ -26,6 +26,7 @@ public enum ActionKind : byte
     LaunchRocket,
     CarryStretcher,
     FireMission,
+    FetchAmmunition,
 }
 
 /// <summary>

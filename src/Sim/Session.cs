@@ -67,6 +67,9 @@ public sealed class CapturedMatch
 public sealed class LocalSession : IGameSession, IRecordable
 {
     private readonly Simulation _simulation;
+
+    /// <summary>For tests, which watch what a player does not get to know.</summary>
+    internal Simulation Simulation => _simulation;
     private readonly IBot[] _bots;
     private readonly SimulationLoop _loop;
 
