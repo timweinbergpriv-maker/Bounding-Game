@@ -103,6 +103,79 @@ public readonly partial record struct BodyPose
         return Blend(pose, end, Mathf.SmoothStep(0.72f, 1, share));
     }
 
+    /// <summary>
+    /// One moment of being thrown through the air by a blast. Flight runs from 0 to 1 until he strikes the ground, settling from there
+    /// until he lies as he is found. How high and how far he flies is not in it.
+    /// </summary>
+    public static BodyPose Thrown(bool isBackwards, float flight, float settling)
+    {
+        if (!isBackwards) return Blend(Falling(false, Mathf.Lerp(0.3f, 0.62f, flight)), FallenOnFace, Mathf.SmoothStep(0, 0.6f, settling));
+        const float down = 0.42f;
+        const float still = 0.75f;
+        var move = Moves.BlownAway.At(settling > 0 ? Mathf.Lerp(down, still, settling) : flight * down);
+        // The ready-made movement jumps much higher than a blast throws anybody.
+        var lower = settling > 0 ? 0 : Mathf.Lerp(0.95f, 0.2f, flight) - move.HipsAt.Y;
+        var dropped = Mathf.SmoothStep(0.25f, 0.95f, flight);
+        var pose = move.Shifted(Vector3.Up * lower).InRightHand(Turned(40, -30)) with { WeaponLies = dropped, WeaponGround = new(new Basis(FallenOnBack.Weapon), new(-0.95f, 0.06f, 0.35f)) };
+        return Blend(pose, FallenOnBack with { WeaponLies = 1, WeaponGround = pose.WeaponGround }, Mathf.SmoothStep(0.3f, 1, settling));
+    }
+
+    /// <summary>
+    /// One moment of getting up from lying on his face, from 0 to 1: he pushes himself up with the left hand, the weapon in the right
+    /// one, and gets his legs under him. Backwards it is how he lies down.
+    /// </summary>
+    public static BodyPose Rising(float share, bool onlyToHisKnees)
+    {
+        const float start = 0.12f;
+        var move = Moves.RiseFromFace.At(Mathf.Lerp(start, onlyToHisKnees ? 0.45f : 1, share));
+        // It walks ahead a little. He begins where he lies and ends where he stands.
+        var ahead = move.HipsAt.Z - Mathf.Lerp(ProneAim.HipsAt.Z, 0, Mathf.SmoothStep(0, 0.8f, share));
+        // He keeps his eyes ahead.
+        return (move with { Head = (Turned(-28) * move.Head).Normalized() }).Shifted(Vector3.Forward * ahead).InRightHand(Turned(-8, 34, 20));
+    }
+
+    /// <summary>How a hit throws the upper body of a standing man, at a share of the time that it takes.</summary>
+    public BodyPose Struck(float share)
+    {
+        var (first, now) = (Moves.HitLow.At(0), Moves.HitLow.At(share));
+        return this with
+        {
+            HipsAt = HipsAt + now.HipsAt - first.HipsAt,
+            Hips = (now.Hips * first.Hips.Inverse() * Hips).Normalized(),
+            Chest = (now.Chest * first.Chest.Inverse() * Chest).Normalized(),
+            Head = (now.Head * first.Head.Inverse() * Head).Normalized(),
+            Weapon = (now.Chest * first.Chest.Inverse() * Weapon).Normalized(),
+        };
+    }
+
+    /// <summary>The same with the legs of a ready-made walk, after so many metres of it, as far as the share says. Backwards the walk runs back in time.</summary>
+    public BodyPose Stepping(Moves walk, float metres, float share, bool isReversed = false)
+    {
+        if (share <= 0) return this;
+        var phase = Mathf.PosMod(metres / walk.Way.Length(), 1);
+        var step = walk.At(isReversed ? 1 - phase : phase);
+        var middle = step.HipsAt with { Y = 0 };
+        return this with
+        {
+            HipsAt = HipsAt.Lerp(new Vector3(0, Mathf.Min(HipsAt.Y, step.HipsAt.Y), HipsAt.Z), share),
+            Hips = Hips.Slerp(step.Hips, share),
+            LeftFoot = LeftFoot.Lerp(step.LeftFoot - middle, share),
+            RightFoot = RightFoot.Lerp(step.RightFoot - middle, share),
+            LeftFootTurn = LeftFootTurn.Slerp(step.LeftFootTurn, share),
+            RightFootTurn = RightFootTurn.Slerp(step.RightFootTurn, share),
+            LeftKnee = LeftKnee.Lerp(step.LeftKnee, share),
+            RightKnee = RightKnee.Lerp(step.RightKnee, share),
+        };
+    }
+
+    private BodyPose Shifted(Vector3 way) => this with { HipsAt = HipsAt + way, LeftFoot = LeftFoot + way, RightFoot = RightFoot + way };
+
+    /// <summary>The weapon hangs in the right hand, wherever that is, and points this way.</summary>
+    private BodyPose InRightHand(Quaternion weapon) => this with
+    {
+        WeaponAt = RightHandFree!.Value.Wrist - Chest.Inverse() * (weapon * new Vector3(-0.03f, -0.045f, -0.1f)),
+        Weapon = weapon,
+    };
     /// <summary>The same with the weapon and the upper body turned up or down towards the target, in degrees, positive for down.</summary>
     public BodyPose AimedAt(float pitch)
     {
