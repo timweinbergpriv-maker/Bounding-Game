@@ -11,7 +11,8 @@ public static class Houses
     /// <paramref name="frontZ"/>), a back door opposite, windows all round and, when it is long
     /// enough, a wall across the middle.
     /// </summary>
-    public static Building Plan(int x, int z, int width, int depth, float height, int frontX, int frontZ)
+    /// <param name="isInRow">Whether its neighbours stand wall to wall with it, so that there are windows only in front and behind.</param>
+    public static Building Plan(int x, int z, int width, int depth, float height, int frontX, int frontZ, bool isInRow = false)
     {
         var openings = new List<Opening>();
         var innerWalls = new List<(int X, int Z)>();
@@ -62,6 +63,7 @@ public static class Houses
         void Window(int cellX, int cellZ, int index)
         {
             var isAcross = cellZ == z || cellZ == bottom;
+            if (isInRow && isAcross != (frontZ != 0)) return;
             var door = doors.Where(d => isAcross ? d.Z == cellZ : d.X == cellX).Select(d => (int?)(isAcross ? d.X - x : d.Z - z)).FirstOrDefault();
             if ((index - (door ?? 1)) % 2 != 0 || index == door) return;
             if (innerWalls.Any(wall => Math.Abs(wall.X - cellX) + Math.Abs(wall.Z - cellZ) == 1)) return;
@@ -75,6 +77,7 @@ public static class Houses
         new(mapWidth - house.X - house.Width, mapDepth - house.Z - house.Depth, house.Width, house.Depth, house.Height)
         {
             Storeys = house.Storeys,
+            Look = house.Look,
             Stairs = house.Stairs?.Turned(mapWidth, mapDepth),
             Openings = [.. house.Openings.Select(o => o with { X = mapWidth - 1 - o.X, Z = mapDepth - 1 - o.Z })],
             InnerWalls = [.. house.InnerWalls.Select(w => (mapWidth - 1 - w.X, mapDepth - 1 - w.Z))],

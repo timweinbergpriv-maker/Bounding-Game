@@ -126,15 +126,14 @@ public partial class Earthworks(IGameSession session) : Node3D
         foreach (var work in works)
         {
             var random = new Random(work.X * 1009 + work.Z);
-            bool Has(int stepX, int stepZ) => cells.Contains((work.X + stepX, work.Z + stepZ));
             // A wall runs along its neighbours.
-            var isAcross = !Has(-1, 0) && !Has(1, 0) && (Has(0, -1) || Has(0, 1));
-            var turn = new Basis(Vector3.Up, isAcross ? -Mathf.Pi / 2 : 0);
-            Transform3D[] sacks = [.. isAcross ? Sandbags.Lay(Has(0, -1), Has(0, 1), random) : Sandbags.Lay(Has(-1, 0), Has(1, 0), random)];
+            var row = WorkRow.Of(cells, work.X, work.Z) ?? new WorkRow(new Vector2(work.X, work.Z + 0.5f), new Vector2(work.X + 1, work.Z + 0.5f), false, false);
+            var turn = row.Place(session.Map) with { Origin = new Vector3((row.From.X + row.To.X) / 2, 0, (row.From.Y + row.To.Y) / 2) };
+            Transform3D[] sacks = [.. Sandbags.Lay(row.GoesOnBefore, row.GoesOnAfter, random)];
             var count = Mathf.CeilToInt(sacks.Length * Mathf.Clamp(work.Progress, 0.1f, 1));
             for (var i = 0; i < count; i++)
             {
-                var place = new Transform3D(turn, new Vector3(work.X + 0.5f, 0, work.Z + 0.5f)) * sacks[i];
+                var place = turn * sacks[i];
                 place.Origin.Y += session.Map.ToWorld(place.Origin.ToSim()).Y;
                 places.Add(place);
                 colors.Add(Sandbags.ColorOf(random));

@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -76,6 +76,12 @@ public static class Manual
         [
             .. Enum.GetValues<WorkKind>().Where(kind => !kind.IsObstacle()).Select(Page),
             Command(Deed.Entrench, Controls.Entrench, WorkKind.Trench, WorkKind.Dugout, StructureKind.Outpost, SquadType.Engineer),
+            new(Topic.DrawnLine, "Stellungen ziehen",
+                "Was deine Trupps bauen, ziehst du selbst: Wähl auf der Befehlskarte aus, was entstehen soll, und zieh dann mit gedrückter linker Maustaste die Linie, im Gelände oder auf der Lagekarte. Ein einfacher Klick baut die übliche Länge.",
+                "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. Die Rücktaste nimmt die letzte Ecke zurück, ein Rechtsklick bricht ab.",
+                "Die kurzen Striche zeigen, wohin die Stellung schaut. Bei der MG-Stellung legt das Ziehen nur die Richtung fest.",
+                "Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Rot ist, wo nicht gebaut werden kann. Sind mehrere Trupps ausgewählt, teilen sie sich die Linie.")
+                { Key = Controls.TurnBuilding, Facts = [new("Länge", Words.Of($"Höchstens {Balance.Default.Works.LongestLine:0} m auf einmal"))], Links = [WorkKind.Trench, WorkKind.GunNest, WorkKind.DroneNet, WorkKind.Wire] },
             new(Topic.WorkUnderFire, "Bauen unter Beschuss",
                 "Ein Bauauftrag geht nicht verloren. Taucht ein Gegner auf oder wird der Trupp beschossen, legt er die Spaten weg und wehrt sich. Beim Trupp steht dann, dass der Stellungsbau unterbrochen ist.",
                 "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle.",
