@@ -62,8 +62,9 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
                 _ => (0.3f, 0.7f),
             };
             // A line stops at the ring around its end.
-            var isRinged = line.Stroke == PlanStroke.Fire || plan.Goal is { } end && SimVector.Distance(end, line.Points[^1]) < 0.5f;
-            DrawDashes(line.Points, isRinged ? RingRadius(line.Points[^1]) : 0, dash, gap, line.Stroke == PlanStroke.Later ? width * 0.8f : width, color);
+            var isStop = plan.Stops.Contains(line.Points[^1]);
+            var isRinged = line.Stroke == PlanStroke.Fire || isStop || plan.Goal is { } end && SimVector.Distance(end, line.Points[^1]) < 0.5f;
+            DrawDashes(line.Points, isRinged ? RingRadius(line.Points[^1]) * (isStop ? 0.6f : 1) : 0, dash, gap, line.Stroke == PlanStroke.Later ? width * 0.8f : width, color);
             if (line.Stroke is PlanStroke.Storm) DrawHead(line.Points[^2], line.Points[^1], width, color);
             if (line.Stroke is PlanStroke.Fire) DrawRing(line.Points[^1], RingRadius(line.Points[^1]), width, color);
         }
@@ -77,6 +78,7 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
             var ahead = Formations.Direction(plan.Facing);
             DrawChain([goal + ahead * radius, goal + ahead * radius * NoseReach], width, white);
         }
+        foreach (var stop in plan.Stops) DrawRing(stop, RingRadius(stop) * 0.6f, width * 0.8f, white);
         foreach (var man in look.IsMap ? [] : plan.Men)
         {
             if (Project(man) is not { } place) continue;

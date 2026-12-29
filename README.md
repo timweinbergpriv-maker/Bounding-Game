@@ -180,6 +180,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
 | Rechts klicken und ziehen | Blickrichtung am Ziel festlegen |
+| Umschalt halten und Befehle geben | Die Befehle werden der Reihe nach ausgeführt, statt den letzten zu ersetzen. Gilt für Rechtsklick, Befehlskarte und Bauen. Ein Befehl ohne Umschalt streicht die Reihe |
 | F | Formation wechseln: Keil, Linie, Reihe |
 | X | Anhalten |
 | 1 bis 9 | Trupp oder gespeicherte Gruppe auswählen |

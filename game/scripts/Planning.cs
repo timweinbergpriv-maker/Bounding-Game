@@ -22,6 +22,18 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
         _ => "Vorrücken",
     };
 
+    /// <summary>True while the player holds Shift: then what he orders comes after what the squads are doing already.</summary>
+    public static bool IsQueueing => Input.IsKeyPressed(Key.Shift) && !Controls.AreTaken;
+
+    public static string NameOf(in QueuedStep step) => step.Kind switch
+    {
+        StepKind.Move => NameOf((Approach)step.Detail),
+        StepKind.Attack => TargetHint.NameOf(new OrderTarget(TargetKind.Enemy, default), 0),
+        StepKind.Act => OrderCard.NameOf((Deed)step.Detail),
+        StepKind.Fortify => OrderCard.NameOf((WorkKind)step.Detail),
+        _ => Words.Of($"{OperationText.NameOf((StructureKind)step.Detail)} bauen"),
+    };
+
     public static string NameOf(Command command) => command switch
     {
         MoveCommand move => NameOf(move.Order.Approach),
@@ -50,7 +62,10 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public void Toggle() => Hold(!IsHolding);
 
-    public void Send(Command command) => session.Send(command);
+    public void Send(Command command) => Send(command, IsQueueing);
+
+    /// <param name="isLater">The squads are to do it after everything they have been told before.</param>
+    public void Send(Command command, bool isLater) => session.Send(isLater ? QueueCommand.Of(command) : command);
 
     private void Hold(bool isHolding)
     {
