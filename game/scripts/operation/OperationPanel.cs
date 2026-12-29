@@ -97,7 +97,7 @@ public partial class OperationPanel : VBoxContainer
         _men.Text = Words.Of($"Mannstärke {operation.Men} von {operation.MenLimit}");
         _support.Text = Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}");
         _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
-            : !operation.IsBaseLinked ? "Dein Stützpunkt ist abgeschnitten. Mach die Straße zum Kartenrand frei."
+            : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;
 
