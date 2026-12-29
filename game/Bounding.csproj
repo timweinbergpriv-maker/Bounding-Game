@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="text/en.json" LogicalName="text.en.json" />
+    <EmbeddedResource Include="licenses/*.txt" LogicalName="license.%(Filename)" />
+    <EmbeddedResource Include="audio/QUELLEN.md" LogicalName="recordings.md" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Sim/Sim.csproj" />

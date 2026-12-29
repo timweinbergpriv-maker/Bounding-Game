@@ -15,5 +15,6 @@
     <ProjectReference Include="../../src/Sim/Sim.csproj" />
     <ProjectReference Include="../../tools/texts/Texts.csproj" />
     <Compile Include="../../game/scripts/text/Words.cs" Link="Words.cs" />
+    <Compile Include="../../game/scripts/credits/Recording.cs" Link="Recording.cs" />
   </ItemGroup>
 </Project>

@@ -2,16 +2,22 @@
 
 Alle Klänge außer den [Stimmen](#stimmen) sind aus echten Aufnahmen geschnitten und gemischt. Jede verwendete Aufnahme ist
 unter [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) freigegeben: Sie darf auch in einem
-verkauften Spiel verwendet und verändert werden, eine Nennung ist nicht nötig. Lizenz geprüft am 28.12.2026.
+verkauften Spiel verwendet und verändert werden, eine Nennung ist nicht nötig. Lizenz geprüft am 28.12.2026, alle Seiten noch einmal am 29.12.2026.
+
+Das Spiel zeigt die Tabellen dieser Datei unter „Lizenzen“ im Hauptmenü. Eine neue Aufnahme braucht deshalb eine Zeile mit
+denselben Spalten, sonst schlägt `LicenceTests` fehl.
 
 `tools/audio/build_sounds.py` baut alle Dateien aus den Originalen neu, mit einem Gruppennamen dahinter (etwa `blasts`) nur diesen Teil. Die Originale sind zu groß für das Repo.
 Das Skript erwartet sie in einem Ordner mit diesen Unterordnern:
 
 ## `schiessstand/`
 
-[The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), entpackt aus
-„Prepared SFX Library.7z“. Schießstandaufnahmen von AR-15, AK-47, SKS, Mosin-Nagant und Tikka T3. Daraus bestehen
-alle Schüsse und der Überschallknall der Kugeln. Das MG ist aus AK-47, Mosin-Nagant und Tikka gemischt.
+Entpackt aus „Prepared SFX Library.7z“. Schießstandaufnahmen von AR-15, AK-47, SKS, Mosin-Nagant und Tikka T3.
+Das MG ist aus AK-47, Mosin-Nagant und Tikka gemischt.
+
+| Datei | Quelle | Von | Verwendet für |
+| --- | --- | --- | --- |
+| `Prepared SFX Library.7z` | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney | Alle Schüsse, Überschallknall der Kugeln |
 
 ## `freesound/`
 
@@ -106,6 +112,10 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 - Verwendung im verkauften Spiel ist erlaubt: [Higgsfield-Bedingungen](https://higgsfield.ai/terms-of-use-agreement),
   Punkt 4.4, Stand 16.12.2026.
 - Die Stimmen dürfen nicht als menschlich ausgegeben und nicht zum Trainieren von KI verwendet werden (Punkt 5.2).
+- Es gelten auch die Regeln von ElevenLabs ([Prohibited Use Policy](https://elevenlabs.io/use-policy), Stand 09.10.2026, am
+  29.12.2026 nur in einer [Zusammenfassung](https://ai.info/policies/elevenlabs/prohibited-use-policy) gelesen): keine
+  Darstellung, die in Verletzung und Tod schwelgt, und keine Anwendung, die sich an Jugendliche unter 18 richtet.
+- Dass die Stimmen mit KI erzeugt sind, steht im Spiel unter „Lizenzen“.
 - Vor einer Veröffentlichung auf Steam im
   [Fragebogen zum Inhalt](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) angeben.
 
