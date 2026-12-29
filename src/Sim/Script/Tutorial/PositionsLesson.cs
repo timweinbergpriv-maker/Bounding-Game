@@ -92,6 +92,11 @@ internal static class PositionsLesson
                 Hint = "Klickst du nur, statt zu ziehen, baut der Trupp die übliche Länge. Ein Rechtsklick bricht das Ziehen ab.",
                 HintAfter = 40,
             },
+
+            new Step("help", "Was noch nicht gebaut ist, siehst du als Absperrband im Gelände und als gestrichelte Linie auf der Lagekarte. "
+                + "Geht es dir zu langsam, wähl einen anderen Trupp aus und klick mit rechts auf die Baustelle: Er baut mit. "
+                + "Der Plan bleibt auch stehen, wenn der Trupp weg muss, dann baut später jemand weiter. "
+                + "Brauchst du ihn nicht mehr, halt die rechte Maustaste darauf gedrückt und wähl „Plan aufgeben“."),
         ])
     {
         WhenWon = "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",

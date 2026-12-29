@@ -80,6 +80,9 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         foreach (var work in session.Current.Works)
             DrawRect(new Rect2(Place(new(work.X + 0.5f, work.Z + 0.5f)) - cell / 2, cell), new Color(1, 1, 1, work.Progress < 1 ? 0.3f : 0.6f));
 
+        foreach (var work in session.Current.Planned)
+            DrawRect(new Rect2(Place(new(work.X + 0.5f, work.Z + 0.5f)) - cell / 2, cell), new Color(1, 1, 1, 0.18f));
+
         if (session.Current.Operation is { } operation)
         {
             foreach (var structure in operation.Structures)
