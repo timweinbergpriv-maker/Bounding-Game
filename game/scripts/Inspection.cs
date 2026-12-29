@@ -466,7 +466,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "riseback" => BodyPose.Rising(share, onlyToHisKnees: true),
                 "riseknee" => BodyPose.Aim.Struck(share),
                 "creep" => BodyPose.Clearing(share, 0).Stepping(i < 2 ? Moves.Creep : i < 4 ? Moves.CreepAside : Moves.BackAway, i * 0.55f, 1),
-                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.15f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
+                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.4f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
                 _ => BodyPose.Resting,
