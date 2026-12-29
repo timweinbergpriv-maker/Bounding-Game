@@ -7,9 +7,10 @@ namespace Bounding.Sim;
 /// from the nearest outwards, clears its roads and goes for the enemy base once it has squads to
 /// spare. Like a player it knows nothing but its snapshot and only sends commands.
 /// </summary>
-public sealed class OperationBot(int player, GameMap map) : IBot
+public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLevel.Normal) : IBot
 {
-    private const int TicksBetweenThoughts = 2 * Simulation.TicksPerSecond;
+    /// <summary>What it likes best in a match depends on when its armoury stands, counted in these steps.</summary>
+    private const int TasteTicks = 2 * Simulation.TicksPerSecond;
 
     /// <summary>A squad that has not come near its goal after this long is sent again.</summary>
     private const int TicksUntilRepeat = 45 * Simulation.TicksPerSecond;
@@ -49,6 +50,10 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     /// <summary>Damaged like this it goes home and stays there until it is mended.</summary>
     private const float NeedsRepair = 0.35f;
 
+    /// <summary>An enemy known this close to a place keeps squads from running there, or this close to the squad itself.</summary>
+    private const float DangerAtPlace = 80;
+    private const float DangerAtSquad = 150;
+
     /// <summary>With this many fighting squads it sets up an outpost on the way to the next site, with one less only when it can send for no more men.</summary>
     private const int FightersForOutpost = 3;
 
@@ -61,6 +66,9 @@ public sealed class OperationBot(int player, GameMap map) : IBot
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
 
+    [IfMissing(BotLevel.Normal)]
+    private readonly BotLevel _level = level;
+
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
     private int _buildings;
@@ -68,14 +76,18 @@ public sealed class OperationBot(int player, GameMap map) : IBot
     private bool _hasMetDrones;
     private bool _hasMetVehicles;
     private int _nextVehicle;
+    private int _nextSquad;
 
     /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
     private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
 
     public int Player => player;
+    public BotLevel Level => _level;
 
-    public bool IsDue(int tick) => tick % TicksBetweenThoughts == 1;
+    private OpponentValues Skill => Balance.Default.Opponents[_level];
+
+    public bool IsDue(int tick) => tick >= World.Ticks(Skill.StartSeconds) && tick % World.Ticks(Skill.ThinkSeconds) == 1;
 
     private readonly record struct Unit(int Id, SquadType Type, Vector2 Centre, List<SoldierState> Men)
     {
@@ -128,17 +140,17 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         [
             (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
             (Has(StructureKind.Barracks) ? null : StructureKind.Barracks, null),
-            (null, fighters < 2 ? SquadType.Rifle : null),
+            (null, fighters < Math.Min(Skill.FirstRifles, Skill.MostFighters) ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
             (null, _hasMetVehicles && Stands(StructureKind.Armoury) && Count(SquadType.AntiTank) == 0 ? SquadType.AntiTank : null),
-            (null, fighters < 3 ? Fighter() : null),
+            (null, fighters < Math.Min(3, Skill.MostFighters) ? Fighter() : null),
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
             (outpost is null || fighters < FightersForOutpost ? null : StructureKind.Outpost, null),
             (null, Vehicle()),
-            (null, Fighter()),
+            (null, fighters < Skill.MostFighters ? Fighter() : null),
             (outpost is null ? null : StructureKind.Outpost, null),
         ];
         foreach (var (kind, type) in wishes)
@@ -155,7 +167,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
                 _buildings++;
                 return;
             }
-            if (type is not { } wanted) continue;
+            if (type is not { } wanted || snapshot.Tick < _nextSquad) continue;
             var values = Rules.Squads[wanted];
             var waiting = own.SelectMany(structure => structure.Queue.Types).Sum(queued => Balance.Default.Squads[queued].Size);
             if (state.Men + waiting + Balance.Default.Squads[wanted].Size > state.MenLimit) continue;
@@ -164,6 +176,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             if (from.Count == 0) continue;
             if (state.Supply < values.Cost) return;
             commands.Add(new RecruitCommand(from[0].Id, wanted));
+            _nextSquad = snapshot.Tick + World.Ticks(Skill.SecondsBetweenSquads);
             if (wanted.Part() == SquadPart.Armour) _nextVehicle = snapshot.Tick + TicksBetweenVehicles;
             return;
         }
@@ -181,7 +194,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
         // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.
         SquadType Fighter()
         {
-            if (Stands(StructureKind.Armoury) && _taste < 0) _taste = snapshot.Tick / TicksBetweenThoughts;
+            if (Stands(StructureKind.Armoury) && _taste < 0) _taste = snapshot.Tick / TasteTicks;
             var kinds = Rules.Squads.Where(squad => squad.Value.RiflesPer > 0).Select(squad => squad.Key).ToList();
             var others = kinds.Where(kind => kind is not (SquadType.MachineGun or SquadType.Drone)).ToList();
             var rifles = Count(SquadType.Rifle);
@@ -239,7 +252,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
             {
                 // Whoever is on the way there already keeps the job.
                 var squad = free.MinBy(unit => Vector2.Distance(unit.Centre, target.Place) - (IsGoal(unit, target.Place) ? 40 : 0));
-                Send(snapshot, squad, new Order(Place(squad, target.Place)), commands);
+                Send(snapshot, squad, new Order(Place(squad, target.Place), Approach: Haste(snapshot, squad, target.Place)), commands);
                 free.Remove(squad);
             }
         }
@@ -267,6 +280,12 @@ public sealed class OperationBot(int player, GameMap map) : IBot
 
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
+
+    /// <summary>Whoever is at a place first has the better position there, so squads run as long as they know of no enemy.</summary>
+    private Approach Haste(Snapshot snapshot, Unit squad, Vector2 place) => Skill.Hurries
+        && !snapshot.Soldiers.Any(man => man.Player != player && Vector2.Distance(man.Position, squad.Centre) < DangerAtSquad)
+        && !snapshot.Suspicions.Any(suspicion => Vector2.Distance(suspicion.Position, place) < DangerAtPlace)
+        ? Approach.Fast : Approach.Careful;
 
     private void Send(Snapshot snapshot, Unit squad, Order order, List<Command> commands, int repeatAfter = TicksUntilRepeat, float within = Arrived)
     {
