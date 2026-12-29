@@ -73,7 +73,12 @@ public partial class RadioLog : VBoxContainer
             _digest.Add(snapshot.Tick * Simulation.TickSeconds, sender.SquadId, name, message.ToSquad, message.Text, RadioWeights.Of(message.Text));
         }
         for (; Said is { } said && _said < said.Count; _said++)
-            _digest.Add(said[_said].Tick * Simulation.TickSeconds, said[_said].SquadId, said[_said].Speaker, null, said[_said].Text, RadioWeight.Story);
+        {
+            // A squad goes by its call sign here, whoever speaks for it, so that it is found in the list of squads.
+            var line = said[_said];
+            var name = line.SquadId is { } squad && _names.TryGetValue(squad, out var callSign) ? callSign : line.Speaker;
+            _digest.Add(line.Tick * Simulation.TickSeconds, line.SquadId, name, null, line.Text, RadioWeight.Story);
+        }
         ShowEntries(snapshot.Tick * Simulation.TickSeconds);
     }
 

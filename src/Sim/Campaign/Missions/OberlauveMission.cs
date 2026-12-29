@@ -17,7 +17,9 @@ internal static class OberlauveMission
     private const string Delta = "Delta";
 
     private const string Company = "Kompanie";
+    private const string Dahlke = "Oberleutnant Dahlke";
     private const string Soltau = "Soltau";
+    private const string Deputy = "deine Stellvertreterin";
     private const string Thaler = "Thaler";
 
     private const int Wanted = 4;
@@ -41,6 +43,9 @@ internal static class OberlauveMission
 
     private const string Scouts = "Spähtrupp";
     private const string Hillside = "Hang";
+    private const string LastOnRoad = "Straße 3";
+    private const string LastOnHillside = "Hang 2";
+    private const string LastOnMeadows = "Wiesen";
     private const string ScoutsGone = "Spähtrupp weicht aus";
     private const float LongestScouting = 75;
 
@@ -51,24 +56,26 @@ internal static class OberlauveMission
         new(Hillside, SquadType.Rifle, 5, 285, new(388, 112), [new(318, 74), new(262, 98), OberlauveGround.TrackEnd, new(178, 200), OberlauveGround.RoadOut]),
         new("MG 1", SquadType.MachineGun, 3, 470, new(390, 126), [new(336, 196), new(300, 204)]),
         new("Straße 2", SquadType.Rifle, 5, 480, new(388, 134), [new(330, 214), new(284, 228), new(222, 260), new(150, 216), OberlauveGround.RoadOut]),
-        new("Straße 3", SquadType.Rifle, 8, 655, new(388, 132), [new(330, 200), OberlauveGround.Village, new(160, 214), OberlauveGround.RoadOut]),
-        new("Hang 2", SquadType.Rifle, 8, 675, new(388, 112), [new(318, 74), new(262, 98), OberlauveGround.TrackEnd, new(130, 208), OberlauveGround.RoadOut]),
-        new("Wiesen", SquadType.Rifle, 6, 690, new(382, 210), [new(320, 244), new(250, 262), new(170, 250), OberlauveGround.RoadOut]),
+        new(LastOnRoad, SquadType.Rifle, 8, 655, new(388, 132), [new(330, 200), OberlauveGround.Village, new(160, 214), OberlauveGround.RoadOut]),
+        new(LastOnHillside, SquadType.Rifle, 8, 675, new(388, 112), [new(318, 74), new(262, 98), OberlauveGround.TrackEnd, new(130, 208), OberlauveGround.RoadOut]),
+        new(LastOnMeadows, SquadType.Rifle, 6, 690, new(382, 210), [new(320, 244), new(250, 262), new(170, 250), OberlauveGround.RoadOut]),
         new("MG 2", SquadType.MachineGun, 3, 680, new(390, 126), [new(310, 202), new(232, 206), new(170, 212)]),
     ];
 
     public static Scenario Create() => new("mission_oberlauve", "Oberlauve", "Die Straße halten, bis das Depot geräumt ist.", OberlauveGround.Create, Deploy,
     [
-        new Step("hold", "Haltet die Straße, bis der vierte Wagen raus ist. Jeder Wagen nimmt eure Verwundeten mit, wenn sie verbunden sind.",
-            new Goal("Die Straße halten, bis vier Wagen raus sind", stage => TrucksOut(stage) >= Wanted) { IsFailed = IsClosed })
+        new Step("hold", "Im Depot westlich vom Dorf werden sechs Lastwagen beladen. Haltet den Gegner auf, bis vier davon weg sind. "
+                + "Stehen drei Gegner an der Straße zum Depot, kommt kein Wagen mehr durch. Verbundene Schwerverwundete fahren mit jedem Wagen mit.",
+            new Goal("Die Straße halten, bis vier Wagen weg sind", stage => TrucksOut(stage) >= Wanted) { IsFailed = IsClosed })
         {
-            Marks = _ => [new Mark(OberlauveGround.RoadOut, 8, "Zum Depot")],
+            Marks = _ => [new Mark(OberlauveGround.RoadOut, 8, "Straße zum Depot")],
             Ends = stage => TrucksOut(stage) >= Wanted || IsClosed(stage) && TrucksOut(stage) >= LeastForPartial,
         },
-        new Step("withdraw", "Geht zurück zum Sägewerk. Nehmt alle mit.",
+        new Step("withdraw", "Geht zurück zum Sägewerk im Südwesten und nehmt alle mit. Solange die Straße frei ist, könnt ihr noch auf die letzten Wagen warten. "
+                + "Der Gegner kommt jetzt aber mit deutlich mehr Leuten.",
             new Goal("Alle zum Sägewerk bringen", stage => HasArrived(stage)),
-            new Goal("Bleiben, bis der fünfte Wagen raus ist", stage => TrucksOut(stage) >= 5) { IsOptional = true, IsFailed = IsClosed },
-            new Goal("Bleiben, bis der sechste Wagen raus ist", stage => TrucksOut(stage) >= 6) { IsOptional = true, IsFailed = IsClosed })
+            new Goal("Warten, bis der fünfte Wagen weg ist", stage => TrucksOut(stage) >= 5) { IsOptional = true, IsFailed = IsClosed },
+            new Goal("Warten, bis der sechste Wagen weg ist", stage => TrucksOut(stage) >= 6) { IsOptional = true, IsFailed = IsClosed })
         {
             Marks = _ => [new Mark(OberlauveGround.Sawmill, SawmillReach, "Sägewerk")],
             Ends = HasArrived,
@@ -94,7 +101,7 @@ internal static class OberlauveMission
                 new MapNote("Damm", new(376, 250)),
             ], Squads: 4, End)
         {
-            Status = stage => IsClosed(stage) ? $"{TrucksOut(stage)} von 6 Wagen raus, die Straße ist zu" : $"{TrucksOut(stage)} von 6 Wagen raus",
+            Status = Status,
             CanLeave = stage => stage.Squads.SelectMany(squad => squad.Fit).Any(IsAtSawmill) && (TrucksOut(stage) >= Wanted || IsClosed(stage)),
         },
     };
@@ -141,10 +148,13 @@ internal static class OberlauveMission
         {
             stage.Note(Closed, 1);
             stage.Say("road_lost", Company, TrucksOut(stage) < Wanted
-                ? "Die Straße ist zu. Wir sprengen, was noch hier steht. Geht zurück."
-                : "Die Straße ist zu. Den Rest sprengen wir.");
+                ? "Der Gegner steht auf der Straße zum Depot, es kommt kein Wagen mehr durch. Geht zurück zum Sägewerk."
+                : "Der Gegner steht auf der Straße zum Depot. Die letzten Wagen sprengen wir. Geht zurück zum Sägewerk.",
+                role: Dahlke);
             return;
         }
+        if (enemies > 0 && TrucksOut(stage) < Wanted)
+            stage.Say("road_threatened", Company, "Gegner an der Straße zum Depot. Vertreibt sie, sonst kommt kein Wagen mehr durch.", role: Dahlke);
         if (TrucksOut(stage) == Trucks.Length || stage.Clock < Trucks[TrucksOut(stage)]) return;
         stage.Note("Wagen", TrucksOut(stage) + 1);
         LoadWounded(stage);
@@ -166,51 +176,61 @@ internal static class OberlauveMission
     {
         var clock = stage.Clock;
         var trucks = TrucksOut(stage);
-        if (clock > 3) stage.Say("start", Soltau, "Alle auf Empfang. Wir sind einundzwanzig, zählt eure Leute noch mal durch.");
-        if (clock > 40) SayFrom(stage, Alfa, "fog", "Man sieht keine hundert Meter. Hören tut man sie aber.");
+        if (clock > 3) FromSoltau("start", "Wir sind 21 Leute. Die Torländer kommen von Osten über die Straße. Geht in die Häuser und wartet dort auf sie.");
+        if (clock > 40) SayFrom(stage, Alfa, "fog", "Im Nebel sehen wir nur rund hundert Meter weit. Wahrscheinlich hören wir sie, bevor wir sie sehen.");
 
         if (stage.IsInSight(Scouts) && stage.IsFirst("Spähtrupp gesehen"))
         {
             stage.Note("Gesehen um", (int)clock);
-            SayFrom(stage, Bravo, "scouts", "Bewegung auf der Straße. Vier, fünf Mann. Sind das sicher keine von uns?");
+            SayFrom(stage, Bravo, "scouts", "Gegner auf der Straße, sie kommen von Osten. Vier oder fünf Leute.");
         }
-        if (stage.HasSaid("scouts") && clock > stage.Note("Gesehen um") + 5) stage.Say("scouts_answer", Soltau, "Von uns ist da keiner mehr.");
+        if (stage.HasSaid("scouts") && clock > stage.Note("Gesehen um") + 5) FromSoltau("scouts_answer", "Das ist nur ein Spähtrupp. Der richtige Angriff kommt danach.");
         if (stage.HasSaid("scouts_answer") && stage.Note(ScoutsGone) is > 0 and var gone && clock > gone + 14 && !stage.IsInSight(Scouts))
-            SayFrom(stage, Alfa, "scouts_gone", "Die sind weg. Die wollten nur wissen, wo wir liegen.");
+            SayFrom(stage, Alfa, "scouts_gone", "Der Spähtrupp ist weg. Jetzt wissen sie, wo wir stehen.");
 
         if (stage.IsInSight(Hillside))
-            SayFrom(stage, Alfa, "hillside", "Die kommen oben durch den Wald. Da geht ein Rückeweg runter bis hinter die Häuser.");
+            SayFrom(stage, Alfa, "hillside", "Gegner im Wald nördlich vom Dorf. Von dort führt ein Weg bis hinter unsere Häuser.");
+        if (stage.IsInSight(LastOnRoad) || stage.IsInSight(LastOnHillside) || stage.IsInSight(LastOnMeadows))
+            SayFrom(stage, Bravo, "many", "Das sind viel mehr als vorhin. Lange können wir das Dorf nicht mehr halten.");
 
-        if (trucks >= 1) stage.Say("truck_1", Company, "Erster Wagen ist raus.");
-        if (trucks >= 2)
-        {
-            stage.Say("truck_2", Company, "Zweiter ist raus. Beim dritten springt der Motor nicht an, das dauert.");
-            if (clock > Trucks[1] + 25) stage.Say("thaler", Thaler, "Kompanie, Thaler. Ich steh noch am Schieberhaus. Soll ich den Stollen zumachen?");
-            if (clock > Trucks[1] + 33) stage.Say("thaler_answer", Company, "Nein. Der bleibt offen, da trinken Leute draus. Kommen Sie da weg.");
-        }
-        if (trucks >= 3) stage.Say("truck_3", Company, "Dritter ist raus. Der läuft jetzt.");
-        if (trucks >= 4) stage.Say("truck_4", Company, "Vierter ist raus. Zwoter Zug, ihr könnt gehen.");
-        if (trucks >= 5) stage.Say("truck_5", Company, "Fünfter ist raus.");
-        if (trucks >= 6) stage.Say("truck_6", Company, "Das waren alle sechs. Das hätte ich nicht gedacht. Jetzt raus da.");
+        if (trucks >= 1) FromCompany("truck_1", "Der erste Wagen ist weg. Noch drei, dann könnt ihr gehen.");
+        if (trucks >= 2) FromCompany("truck_2", "Der zweite Wagen ist weg. Beim dritten springt der Motor nicht an, der braucht länger.");
+        if (trucks >= 3) FromCompany("truck_3", "Der dritte Wagen ist weg. Noch einer, dann könnt ihr gehen.");
+        if (trucks >= 4) FromCompany("truck_4", "Der vierte Wagen ist weg. Das reicht uns. Geht zurück zum Sägewerk.");
+        if (trucks >= 5) FromCompany("truck_5", "Der fünfte Wagen ist weg. Einer steht noch hier.");
+        if (trucks >= 6) FromCompany("truck_6", "Alle sechs Wagen sind weg. Geht jetzt sofort zurück zum Sägewerk.");
 
-        if (stage.Note(Loaded) != 0) stage.Say("wounded_loaded", Company, "Eure Verwundeten haben wir mit drauf.");
+        if (stage.Note(Loaded) != 0) FromCompany("wounded_loaded", "Eure Schwerverwundeten sind mit dem Wagen weg und in Sicherheit.");
 
         if (stage.Squads.SelectMany(squad => squad.Members).Any(man => !man.Condition.IsAlive))
-            stage.Say("first_fallen", Soltau, "Name an mich. Den Rest macht ihr später.");
+            FromSoltau("first_fallen", "Wir haben den ersten Toten. Ich schreibe den Namen auf. Macht weiter.");
 
         if (trucks < Wanted && !IsClosed(stage)) return;
         var isLeaving = stage.Heard<MoveCommand>().Any(command => Vector2.Distance(command.Order.Target, OberlauveGround.Sawmill) < 60);
-        if (isLeaving) SayFrom(stage, Alfa, "leaving", "Zwei gehen, zwei schießen. Keiner rennt auf der Straße.");
+        if (isLeaving) SayFrom(stage, Alfa, "leaving", "Wir gehen zurück. Die einen laufen, die anderen geben ihnen Feuerschutz.");
         else if (trucks == Wanted && !IsClosed(stage) && clock > Trucks[Wanted - 1] + 60 && !stage.HasSaid("leaving"))
-            SayFrom(stage, Bravo, "waiting", "War das nicht der vierte? Worauf warten wir?");
+            SayFrom(stage, Bravo, "waiting", "Der vierte Wagen ist weg. Gehen wir zurück zum Sägewerk, oder warten wir auf die letzten?");
         if (!stage.HasSaid("sawmill") && !stage.HasSaid("sawmill_without_kolb") && stage.Squads.Any(squad => squad.Fit.Any(IsAtSawmill)))
         {
             // One of them can no longer be there to look after the others.
             var isKolbHere = stage.Squads.SelectMany(squad => squad.Fit).Any(man => man.Name == Cast.Kolb);
-            stage.Say(isKolbHere ? "sawmill" : "sawmill_without_kolb", Soltau, isKolbHere
-                ? "Setzt euch. Trinken. Wer blutet, geht zu Kolb, auch wenn es nur ein bisschen ist."
-                : "Setzt euch. Trinken. Wer blutet, sagt es mir, auch wenn es nur ein bisschen ist.");
+            FromSoltau(isKolbHere ? "sawmill" : "sawmill_without_kolb", isKolbHere
+                ? "Die Ersten sind am Sägewerk. Wer verwundet ist, geht zu Kolb, unserer Sanitäterin."
+                : "Die Ersten sind am Sägewerk. Wer verwundet ist, meldet sich bei mir.");
         }
+
+        void FromSoltau(string id, string text) => stage.Say(id, Soltau, text, role: Deputy);
+        void FromCompany(string id, string text) => stage.Say(id, Company, text, role: Dahlke);
+    }
+
+    /// <summary>Where the loading stands, and how long the player still has to hold out.</summary>
+    private static string Status(Stage stage)
+    {
+        var trucks = TrucksOut(stage);
+        if (trucks == Trucks.Length) return "Alle 6 Wagen sind weg";
+        if (IsClosed(stage)) return $"{trucks} von 6 Wagen weg, die Straße ist gesperrt";
+        var left = Math.Max(0, (int)MathF.Ceiling(Trucks[trucks] - stage.Clock));
+        return $"{trucks} von 6 Wagen weg, der nächste fährt in {left / 60}:{left % 60:00}";
     }
 
     /// <summary>The leader of the squad says it, whoever that is by now. If nobody there is left, another squad does.</summary>
@@ -282,9 +302,13 @@ internal static class OberlauveMission
                 missing > 0 ? $"{Capital(InWords(missing))} vermisst." : "",
             }.Where(part => part.Length > 0));
         var scene = new List<SceneLine> { new(Soltau, strength) };
+        // The gallery comes up again later, so whoever plays on has to know what it is.
+        scene.Add(new(Thaler, "Unter dem Damm liegt der Stollen, aus dem das ganze Tal sein Trinkwasser hat. Ich war heute früh noch dort und hätte ihn zudrehen können."));
+        scene.Add(new(Soltau, "Und warum hast du nicht?"));
+        scene.Add(new(Thaler, "Die Kompanie hat Nein gesagt. Da trinken Leute draus."));
         if (IsHere(Cast.Wiebe))
         {
-            scene.Add(new("Wiebe", "Hast du das bei der Spedition auch so gemacht?"));
+            scene.Add(new("Wiebe", "Hast du früher in der Spedition auch alles so genau gezählt?"));
             scene.Add(new(Soltau, "Paletten. Ja."));
             scene.Add(new("Wiebe", "Morgen sind wir in Kaltenried."));
             scene.Add(new(Soltau, "Ich weiß, wo du wohnst, Janek."));
