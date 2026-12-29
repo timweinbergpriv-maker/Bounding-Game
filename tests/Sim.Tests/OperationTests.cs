@@ -8,19 +8,20 @@ namespace Bounding.Tests;
 public class OperationTests
 {
     private static readonly OperationValues Rules = Balance.Default.Operation;
+    private static readonly VictoryRules Usual = new();
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
-    private static Simulation Village(uint seed = 1)
+    private static Simulation Village(uint seed = 1, VictoryRules? victory = null)
     {
         var simulation = new Simulation(VillageMatch.CreateMap(), seed);
-        simulation.BeginOperation();
+        simulation.BeginOperation(victory: victory);
         return simulation;
     }
 
     /// <summary>An operation in which nobody shoots or acts on his own, to try the rules without a fight getting in the way.</summary>
-    internal static Simulation Quiet(uint seed = 1)
+    internal static Simulation Quiet(uint seed = 1, VictoryRules? victory = null)
     {
-        var simulation = Village(seed);
+        var simulation = Village(seed, victory);
         foreach (var squad in simulation.Squads)
             simulation.Submit(squad.Player, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
         simulation.Step();
@@ -674,28 +675,125 @@ public class OperationTests
         foreach (var squad in simulation.Squads.Where(squad => squad.Player == 1)) Put(squad, new(170, 20));
         Put(SquadOf(simulation, 0, SquadType.Engineer), enemy.Base.Outside(new(100, 100), 6));
 
-        Run(simulation, Rules.BaseFallSeconds / 2);
+        Run(simulation, Usual.BaseSeconds / 2);
         Assert.Equal(-1, StateOf(simulation, 0).Winner);
         Assert.InRange(StateOf(simulation, 0).EnemyBaseFall, 0.4f, 0.6f);
         Assert.InRange(StateOf(simulation, 1).BaseFall, 0.4f, 0.6f);
-        Run(simulation, Rules.BaseFallSeconds / 2 + 2);
+        Run(simulation, Usual.BaseSeconds / 2 + 2);
         Assert.Equal((0, Ending.BaseTaken), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
         Assert.Equal((0, Ending.BaseTaken), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).Ending));
+    }
+
+    /// <summary>The first player holds the village on the crossroads in the middle. That also cuts the other one off from the farms.</summary>
+    private static Simulation Leading(VictoryRules victory)
+    {
+        var simulation = Quiet(victory: victory);
+        simulation.World.Operation!.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First().Owner = 0;
+        foreach (var squad in simulation.Squads) simulation.Submit(squad.Player, new StopCommand([squad.Id]));
+        return simulation;
+    }
+
+    [Fact]
+    public void Holding_fewer_sites_decides_nothing_by_the_usual_rules()
+    {
+        var simulation = Leading(Usual);
+        Run(simulation, 600);
+        Assert.Equal((-1, Rules.Support), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).Support));
+    }
+
+    [Fact]
+    public void Support_comes_back_to_whoever_holds_more_sites()
+    {
+        var simulation = Leading(new(VictoryGoal.BaseOrSupport, SupportMinutes: 2));
+        Run(simulation, 60);
+        var low = StateOf(simulation, 1).Support;
+        Assert.InRange(low, 40, 80);
+        foreach (var site in simulation.World.Operation!.Sites) site.Owner = 1;
+        Run(simulation, 30);
+        Assert.InRange(StateOf(simulation, 1).Support, low + 5, 99);
+        Assert.InRange(StateOf(simulation, 0).Support, 1, 99);
+    }
+
+    [Fact]
+    public void After_the_time_limit_more_sites_win()
+    {
+        var simulation = Leading(new(VictoryGoal.Endless, LimitMinutes: 1));
+        Run(simulation, 57);
+        Assert.Equal(-1, StateOf(simulation, 0).Winner);
+        Run(simulation, 5);
+        Assert.Equal((0, Ending.TimeUp), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
+    }
+
+    [Fact]
+    public void As_long_as_both_hold_as_many_sites_the_time_limit_waits()
+    {
+        var simulation = Quiet(victory: new(VictoryGoal.Endless, LimitMinutes: 1));
+        Run(simulation, 70);
+        Assert.Equal(-1, StateOf(simulation, 0).Winner);
+        foreach (var site in simulation.World.Operation!.Sites) site.Owner = 1;
+        Run(simulation, 3);
+        Assert.Equal((1, Ending.TimeUp), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
+    }
+
+    [Fact]
+    public void To_the_last_man_a_fallen_base_only_cuts_its_side_off()
+    {
+        var simulation = Quiet(victory: new(VictoryGoal.LastMan, BaseSeconds: 10));
+        var enemy = simulation.World.Operation!.Sides[1];
+        foreach (var squad in simulation.Squads.Where(squad => squad.Player == 1)) Put(squad, new(170, 20));
+        var own = SquadOf(simulation, 0, SquadType.Engineer);
+        Put(own, enemy.Base.Outside(new(100, 100), 6));
+        Run(simulation, 12);
+        Assert.Equal((-1, 1f), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).BaseFall));
+        enemy.Supply = 500;
+        simulation.Submit(1, new RecruitCommand(enemy.Base.Id, SquadType.Engineer));
+        Run(simulation, 1);
+        Assert.Equal(500, enemy.Supply);
+
+        // When nobody is there any more it stays lost, until its own men come back.
+        Put(own, new(60, 100));
+        Run(simulation, 5);
+        Assert.Equal(1, StateOf(simulation, 1).BaseFall);
+        Put(SquadOf(simulation, 1, SquadType.Engineer), enemy.Base.Outside(new(100, 100), 6));
+        Run(simulation, 1);
+        Assert.Equal(0, StateOf(simulation, 1).BaseFall);
+
+        // Without a base and with nobody left it is over.
+        Put(SquadOf(simulation, 1, SquadType.Engineer), new(170, 20));
+        Put(own, enemy.Base.Outside(new(100, 100), 6));
+        Run(simulation, 12);
+        Assert.Equal(-1, StateOf(simulation, 0).Winner);
+        foreach (var man in simulation.World.Soldiers.Where(man => man.Squad.Player == 1).Skip(Rules.LastMen)) man.Condition.Suffer(Wound.Dead, new RandomStream(1, 0));
+        Run(simulation, 1);
+        Assert.Equal((0, Ending.WipedOut), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
+    }
+
+    [Fact]
+    public void A_decided_operation_can_go_on_and_is_then_never_decided_again()
+    {
+        var simulation = Leading(new(VictoryGoal.BaseOrSupport, SupportMinutes: 1, LimitMinutes: 3));
+        simulation.Submit(0, new PlayOnCommand());
+        Run(simulation, 120);
+        Assert.Equal((0, Ending.SupportLost), (StateOf(simulation, 0).Winner, StateOf(simulation, 0).Ending));
+        var supply = StateOf(simulation, 0).Supply;
+        simulation.Submit(0, new PlayOnCommand());
+        Run(simulation, 120);
+        var state = StateOf(simulation, 0);
+        Assert.Equal((-1, Ending.None, VictoryGoal.Endless), (state.Winner, state.Ending, state.Victory.Goal));
+        Assert.Null(state.Result);
+        Assert.True(state.Supply > supply);
     }
 
     [Fact]
     public void Holding_fewer_sites_for_long_loses_the_support()
     {
-        var simulation = Quiet();
-        var operation = simulation.World.Operation!;
-        // The village on the crossroads in the middle. Whoever holds it also cuts the other one off from the farms.
-        operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First().Owner = 0;
-        foreach (var squad in simulation.Squads) simulation.Submit(squad.Player, new StopCommand([squad.Id]));
+        var simulation = Leading(new(VictoryGoal.BaseOrSupport, SupportMinutes: 10));
 
-        Run(simulation, 100);
+        // One of three sites more is two thirds of what counts as far behind, so ten minutes become fifteen.
+        Run(simulation, 90);
         Assert.Equal(Rules.Support, StateOf(simulation, 0).Support);
-        Assert.Equal(Rules.Support - 100 / Rules.SupportSeconds, StateOf(simulation, 0).EnemySupport, 1.5f);
-        Run(simulation, Rules.Support * Rules.SupportSeconds - 95);
+        Assert.Equal(Rules.Support * 0.9f, StateOf(simulation, 0).EnemySupport, 1.5f);
+        Run(simulation, 825);
         Assert.Equal((0, Ending.SupportLost), (StateOf(simulation, 1).Winner, StateOf(simulation, 1).Ending));
 
         // After the end nothing counts any more.

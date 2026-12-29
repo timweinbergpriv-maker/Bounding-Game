@@ -17,7 +17,7 @@ public static class FirstOperation
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = MatchKind.Local, Map = MapSettings.Default.ToCode(), Conditions = default, Mode = GameMode.Operation,
-            Level = BotLevel.Easy, Force = ForceSize.Small, Defence = null, IsTogether = false, IsPairs = false,
+            Level = BotLevel.Easy, Force = ForceSize.Small, Victory = null, Defence = null, IsTogether = false, IsPairs = false,
             Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         tree.ChangeSceneToFile(Main.Scene);

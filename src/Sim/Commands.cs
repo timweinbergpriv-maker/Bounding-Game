@@ -79,6 +79,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(FireSupportCommand), "fireSupport")]
 [JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
 [JsonDerivedType(typeof(CallWaveCommand), "callWave")]
+[JsonDerivedType(typeof(PlayOnCommand), "playOn")]
 [JsonDerivedType(typeof(TrialShellCommand), "trialShell")]
 [JsonDerivedType(typeof(WatchCommand), "watch")]
 public abstract record Command(int[] SquadIds);
@@ -213,6 +214,9 @@ public sealed record CeaseFireCommand() : Command([]);
 
 /// <summary>Lets the next wave come before its time. Only during a lull of a defence, and only for the one who defends.</summary>
 public sealed record CallWaveCommand() : Command([]);
+
+/// <summary>Goes on with an operation that has been decided. From then on nobody wins any more.</summary>
+public sealed record PlayOnCommand() : Command([]);
 
 /// <summary>A command as it was executed: when, and by whom.</summary>
 public sealed record IssuedCommand(int Tick, int Player, Command Command);
