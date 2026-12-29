@@ -210,23 +210,25 @@ public sealed class GameMap
     public event Action<int, int>? Changed;
 
     /// <summary>Everything about one cell that can change during a match.</summary>
-    internal readonly record struct CellState(Terrain Terrain, float ObstacleHeight, float Top, float Dug, bool HasHouse, (float Bottom, float Top)[]? Gaps);
+    internal readonly record struct CellState(Terrain Terrain, float ObstacleHeight, float Top, float Dug, byte Mines, bool HasHouse, (float Bottom, float Top)[]? Gaps);
 
-    internal CellState Read(int cell) => new(_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _houses[cell] is not null, _gaps[cell]);
+    internal CellState Read(int cell) => new(_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _houses[cell] is not null, _gaps[cell]);
 
     /// <summary>Brings a cell of a copy up to the state of the original. No house comes up during a match, they only go.</summary>
     internal void Write(int cell, CellState state)
     {
-        (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _gaps[cell]) = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Gaps);
+        if (GroundOf(_terrain[cell]) != GroundOf(state.Terrain)) _regions = _sides = null;
+        _traps += (state.Terrain == Terrain.TankTrap ? 1 : 0) - (_terrain[cell] == Terrain.TankTrap ? 1 : 0);
+        (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _gaps[cell])
+            = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Mines, state.Gaps);
         if (!state.HasHouse) _houses[cell] = null;
-        _regions = _sides = null;
         Changed?.Invoke(cell % Width, cell / Width);
     }
 
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Sight = Sight, WaterLevel = WaterLevel };
+        var copy = new GameMap(Width, Depth) { Sight = Sight, WaterLevel = WaterLevel, _traps = _traps };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -237,6 +239,7 @@ public sealed class GameMap
         _tops.CopyTo(copy._tops, 0);
         _gaps.CopyTo(copy._gaps, 0);
         _dug.CopyTo(copy._dug, 0);
+        _mines.CopyTo(copy._mines, 0);
         for (var cell = 0; cell < _houses.Length; cell++)
             if (_houses[cell] is { } house) copy._houses[cell] = houses[house];
         return copy;

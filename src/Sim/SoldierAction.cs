@@ -196,7 +196,7 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
     {
         Contact? best = null;
         var most = 0f;
-        foreach (var contact in soldier.Knowledge.Contacts)
+        foreach (var contact in soldier.Knowledge.All)
         {
             var turn = MathF.IEEERemainder(Formations.Facing(contact.Position - soldier.Position) - soldier.WantedFacing, MathF.Tau);
             var urgency = Mind.Urgency(contact, soldier.Position) * (MathF.Abs(turn) <= SteadyAngle ? SteadyGaze : 1);

@@ -200,7 +200,7 @@ internal sealed class BattleLog(Simulation simulation, Action? step = null)
                 if (hasTarget) (isWatching ? SeesButHolds : SeesButWalks)[player] += WatchSeconds;
             }
 
-            var threat = Mind.MostUrgent(soldier.Knowledge.Contacts.Where(c => c.Uncertainty <= KnownWithin), soldier.Position);
+            var threat = Mind.MostUrgent(soldier.Knowledge.Contacts.Where(c => c.Uncertainty <= KnownWithin).ToList(), soldier.Position);
             if (threat is null || soldier.Stance == Stance.Prone || soldier.Activity != Activity.Idle) continue;
             var protection = world.Cover.Protection(world.Map.CellOf(soldier.Position), threat.Position - soldier.Position, soldier.Stance);
             if (protection < 50) Exposed[player] += WatchSeconds;
