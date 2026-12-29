@@ -11,6 +11,9 @@ namespace Bounding.Game;
 /// </summary>
 public partial class MapLand(GameMap map, bool showsFields = false, bool showsHouses = true) : Node2D
 {
+    /// <summary>What it is drawn with: dark on paper, light on the ground of the menus.</summary>
+    public Color Ink { get; init; } = MenuStyle.Ink;
+
     private const int MostContours = 34;
 
     /// <summary>When a metre is smaller than this on the screen, plants are dots instead of signs.</summary>
@@ -97,7 +100,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
 
     public override void _Draw()
     {
-        var ink = MenuStyle.Ink;
+        var ink = Ink;
         if (showsFields && 1 / _pixel >= SmallScale) DrawFields(new Color(ink, 0.28f));
         DrawLines(_contours, new Color(ink, 0.18f), 1);
         DrawLines(_mainContours, new Color(ink, 0.4f), 1.4f);
@@ -129,7 +132,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
 
     private void DrawPlants()
     {
-        var ink = MenuStyle.Ink;
+        var ink = Ink;
         for (var z = 0; z < map.Depth; z++)
         {
             for (var x = 0; x < map.Width; x++)
@@ -166,7 +169,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
                     Terrain.Field => 0.07f,
                     _ => 0,
                 };
-                image.SetPixel(x, z, new Color(MenuStyle.Ink, strength));
+                image.SetPixel(x, z, new Color(Ink, strength));
             }
         }
         return ImageTexture.CreateFromImage(image);
@@ -178,7 +181,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
-                image.SetPixel(x, z, new Color(MenuStyle.Ink, map[x, z] switch { Terrain.Water => 0.24f, Terrain.Shallows => 0.1f, _ => 0 }));
+                image.SetPixel(x, z, new Color(Ink, map[x, z] switch { Terrain.Water => 0.24f, Terrain.Shallows => 0.1f, _ => 0 }));
         return ImageTexture.CreateFromImage(image);
     }
 

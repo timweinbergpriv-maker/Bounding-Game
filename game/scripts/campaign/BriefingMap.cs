@@ -10,7 +10,7 @@ namespace Bounding.Game;
 public partial class BriefingMap(GameMap map, IReadOnlyList<MapNote> notes) : Control
 {
     private readonly Control _frame = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
-    private readonly MapLand _land = new(map);
+    private readonly MapLand _land = new(map) { Ink = MenuStyle.Light };
     private readonly Control _notes = new() { MouseFilter = MouseFilterEnum.Ignore };
 
     private float PerMetre => _frame.Size.X / map.Width;
@@ -38,7 +38,7 @@ public partial class BriefingMap(GameMap map, IReadOnlyList<MapNote> notes) : Co
 
     private void DrawNotes()
     {
-        _notes.DrawRect(new Rect2(Vector2.Zero, _notes.Size), new Color(MenuStyle.Ink, 0.6f), filled: false, width: 2);
+        _notes.DrawRect(new Rect2(Vector2.Zero, _notes.Size), new Color(MenuStyle.Light, 0.6f), filled: false, width: 2);
         foreach (var note in notes.Where(note => note.Way is not null)) DrawWay([.. note.Way!.Select(Screen)], ColorOf(note.Kind));
         foreach (var note in notes) DrawName(note);
     }
@@ -59,14 +59,14 @@ public partial class BriefingMap(GameMap map, IReadOnlyList<MapNote> notes) : Co
         // Beside the sign, on the side where there is room.
         var isLeft = place.X + width + 30 > _notes.Size.X;
         var corner = place + new Vector2(isLeft ? -width - 18 : 18, 6);
-        _notes.DrawRect(new Rect2(corner + new Vector2(-6, -size), new Vector2(width + 12, size + 8)), new Color(MenuStyle.Paper, 0.94f));
+        _notes.DrawRect(new Rect2(corner + new Vector2(-6, -size), new Vector2(width + 12, size + 8)), new Color(MenuStyle.Night, 0.94f));
         _notes.DrawString(MenuStyle.Bold, corner, name, fontSize: size, modulate: ColorOf(note.Kind));
-        _notes.DrawCircle(place, 8, MenuStyle.Paper);
-        if (note.Kind == MapNoteKind.Place) _notes.DrawArc(place, 6, 0, Mathf.Tau, 28, MenuStyle.Ink, 2.5f, true);
+        _notes.DrawCircle(place, 8, MenuStyle.Night);
+        if (note.Kind == MapNoteKind.Place) _notes.DrawArc(place, 6, 0, Mathf.Tau, 28, MenuStyle.Light, 2.5f, true);
         else _notes.DrawCircle(place, 6, ColorOf(note.Kind), antialiased: true);
     }
 
     private Vector2 Screen(System.Numerics.Vector2 place) => new Vector2(place.X, place.Y) * PerMetre;
 
-    private static Color ColorOf(MapNoteKind kind) => kind == MapNoteKind.Enemy ? MapTroops.Enemy : MenuStyle.Ink;
+    private static Color ColorOf(MapNoteKind kind) => kind == MapNoteKind.Enemy ? MenuStyle.Alarm : MenuStyle.Light;
 }
