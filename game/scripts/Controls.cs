@@ -63,8 +63,8 @@ public static class Controls
     public static readonly Shortcut Pause = new("pause", "Pause", "Hält das Gefecht an oder setzt es fort. In der Pause kannst du in Ruhe Befehle geben.", Key.Space);
     public static readonly Shortcut Stop = new("stop", "Trupps anhalten", "Die ausgewählten Trupps brechen ihren Befehl ab und bleiben stehen.", Key.X);
     public static readonly Shortcut NextFormation = new("next_formation", "Formation wechseln", "Wechselt für die ausgewählten Trupps zwischen Keil, Linie und Reihe. Gilt ab dem nächsten Befehl.", Key.F);
-    public static readonly Shortcut OpenCard = new("order_card", "Befehlskarte",
-        "Öffnet die Befehlskarte für die ausgewählten Trupps, ohne dass du ein Ziel brauchst. Was du dort einstellst, behalten sie für alle weiteren Befehle.", Key.Tab);
+    public static readonly Shortcut OpenCard = new("order_card", "Verhalten einstellen",
+        "Klappt auf der Trupptafel auf, wie die ausgewählten Trupps vorgehen, wann sie schießen und wie sie sich aufstellen. Sie behalten es für alle weiteren Befehle.", Key.Tab);
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
     public static readonly Shortcut ShowReach = new("show_reach", "Schussfeld zeigen",
@@ -87,7 +87,7 @@ public static class Controls
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
     public static readonly Shortcut Build = new("build", "Gebäude bauen",
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
-    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Auf dem Übungsplatz dreht die Taste den angeklickten Trupp.", Key.R);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Im eigenen Gefecht dreht die Taste den angeklickten Trupp.", Key.R);
 
     public static readonly Shortcut Artillery = new("artillery", "Artillerie anfordern",
         "Klappt die Liste der Artillerie auf oder zu. Danach klickst du auf das Ziel.", Key.H);
@@ -103,21 +103,21 @@ public static class Controls
         "Zeigt deinem Mitspieler auf deiner Seite die Stelle unter der Maus. Bei ihm leuchtet sie im Gelände und auf der Karte kurz auf.", Key.P);
 
     public static readonly Shortcut WatchBoth = new("watch_both", "Beide Seiten zeigen",
-        "Wechselt auf dem Übungsplatz und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
-    public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht auf dem Übungsplatz und in einer Wiederholung langsamer laufen.", Key.Comma);
-    public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht auf dem Übungsplatz und in einer Wiederholung schneller laufen, bis zu viermal so schnell.", Key.Period);
-    public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Übungsplatz, solange du noch aufstellst.", Key.Delete);
+        "Wechselt im eigenen Gefecht und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
+    public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht im eigenen Gefecht und in einer Wiederholung langsamer laufen.", Key.Comma);
+    public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht im eigenen Gefecht und in einer Wiederholung schneller laufen, bis zu viermal so schnell.", Key.Period);
+    public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Feld, solange du noch aufstellst.", Key.Delete);
     public static readonly Shortcut UndoSetup = new("undo_setup", "Aufstellen zurücknehmen", "Nimmt die letzte Änderung an der Aufstellung zurück.", Key.Backspace);
 
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
-    public static readonly Shortcut Recover = Deed("recover", "Bergen", "Der Trupp hilft seinen Verwundeten: Er bringt sie in Deckung und stillt die Blutung. Wer mehr braucht, kommt ins Sanitätszelt, wenn du eins hast.", Key.Key4);
-    public static readonly Shortcut BreakAway = Deed("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Key5);
+    public static readonly Shortcut Recover = new("recover", "Bergen", "Der Trupp hilft seinen Verwundeten: Er bringt sie in Deckung und stillt die Blutung. Wer mehr braucht, kommt ins Sanitätszelt, wenn du eins hast.", Key.N);
+    public static readonly Shortcut BreakAway = new("break_away", "Zurückziehen", "Der Trupp zieht sich vom Gegner zurück. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.", Key.Y);
 
     public static readonly Shortcut Grenade = Deed("grenade", "Handgranate", "Ein Soldat des Trupps wirft eine Handgranate auf diese Stelle. Das geht nur aus der Nähe, etwa 25 Meter weit.", Key.Key6);
     public static readonly Shortcut Bombard = Deed("bombard", "Beschießen", "Der Trupp schießt mit seiner schweren Waffe auf diese Stelle, mit einer Rakete oder mit dem Mörser. Für eine Rakete muss der Schütze die Stelle sehen, der Mörser schießt über alles hinweg.", Key.Key0);
-    public static readonly Shortcut Dismount = Deed("dismount", "Absitzen", "Der Trupp im Transportpanzer steigt hinten aus. Der Panzer hält dafür an und fährt danach weiter.", Key.H);
+    public static readonly Shortcut Dismount = new("dismount", "Absitzen", "Der Trupp im Transportpanzer steigt hinten aus. Der Panzer hält dafür an und fährt danach weiter.", Key.I);
     public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
@@ -153,14 +153,14 @@ public static class Controls
     /// <summary>In the order in which the settings show them.</summary>
     public static readonly IReadOnlyList<(string Name, IReadOnlyList<Shortcut> Shortcuts)> Groups =
     [
-        ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
+        ("Kamera mit der Tastatur", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
+        ("Gefecht", [Pause, Stop, OpenCard, NextFormation, Recover, BreakAway, Dismount, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
         ("Mehrspieler", [HandOver, Chat, PointOut]),
-        ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Eigenes Gefecht", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Grenade, Bombard, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
-        ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
 

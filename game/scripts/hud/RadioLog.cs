@@ -14,7 +14,7 @@ public partial class RadioLog : HudPlate
 {
     private const double SecondsUntilFaint = 12;
     private const float FaintShare = 0.55f;
-    private const float Width = 330;
+    private const float Width = 290;
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
@@ -30,24 +30,30 @@ public partial class RadioLog : HudPlate
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
     /// <summary>A click on a message picks the squad that sent it.</summary>
-    public RadioLog(IGameSession session, Action<int> pick) : base(12, 8)
+    public RadioLog(IGameSession session, Action<int> pick) : base(10, 5)
     {
         (_session, _pick) = (session, pick);
         _names = new SquadNames(session);
         _said = Said?.Count ?? 0;
-        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Width, 0) };
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(MiniMap.Side - 20, 0) };
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         rows.AddThemeConstantOverride("separation", 4);
         AddChild(rows);
 
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", 10);
-        var heading = MenuStyle.Caption("Funk", 14);
+        head.AddThemeConstantOverride("separation", 6);
+        var heading = MenuStyle.Caption("Funk", 12);
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(heading);
         _volume = new DashRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
         head.AddChild(_volume);
-        _mute = new IconButton(Glyph.Sound, ToggleMute, height: 22) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
+        _mute = new IconButton(Glyph.Sound, ToggleMute, height: 20) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
         head.AddChild(_mute);
+        head.AddChild(new FoldButton(Fold.Radio, isLow: true, () =>
+        {
+            _list.Visible = _volume.Visible = !Fold.Radio.IsShut;
+            rows.CustomMinimumSize = new Vector2(Fold.Radio.IsShut ? MiniMap.Side - 20 : Width - 20, 0);
+        }));
         rows.AddChild(head);
 
         _list.MouseFilter = MouseFilterEnum.Ignore;
@@ -117,7 +123,6 @@ public partial class RadioLog : HudPlate
 
     private void ShowSettings()
     {
-        Visible = GameSettings.RadioText.Pick(true, false);
         var isMuted = GameSettings.RadioSound.Pick(false, true);
         _mute.Glyph = isMuted ? Glyph.Muted : Glyph.Sound;
         _volume.Modulate = new Color(1, 1, 1, isMuted ? 0.4f : 1);

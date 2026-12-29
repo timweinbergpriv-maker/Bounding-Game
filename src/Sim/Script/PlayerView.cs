@@ -24,7 +24,12 @@ public sealed record PlayerView
     /// <summary>The number keys and the squads they select.</summary>
     public Dictionary<int, int[]> Groups { get; init; } = [];
 
+    /// <summary>The card at a target.</summary>
     public bool IsCardOpen { get; init; }
+
+    /// <summary>He has open how the selected squads go about their orders.</summary>
+    [field: IfMissing(false)]
+    public bool IsConductOpen { get; init; }
 
     /// <summary>True while the flat map takes the place of the 3D view.</summary>
     public bool IsMap { get; init; }

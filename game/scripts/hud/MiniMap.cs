@@ -8,6 +8,9 @@ namespace Bounding.Game;
 /// <summary>Small map with the signs of the squads, the known enemies and what the large picture shows.</summary>
 public partial class MiniMap(IGameSession session, ArmyView army, Situation situation, BattleViews views) : Control
 {
+    /// <summary>How wide and high it is on the screen.</summary>
+    public const int Side = 190;
+
     private const float SignHeight = 8;
 
     /// <summary>Places that the players of the own side point out to each other, in a network match.</summary>

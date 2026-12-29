@@ -7,19 +7,19 @@ namespace Bounding.Game;
 /// <summary>One line of the squad list: key, map symbol, name, men and what is wrong or, if all is well, what it is up to. A click selects the squad.</summary>
 public partial class SquadEntry : Control
 {
-    private const float SignHeight = 14;
-    private const float NameAt = 62;
-    private const float NameWidth = 72;
-    private const float CountWidth = 20;
-    private const float StateAt = NameAt + NameWidth + CountWidth + 10;
-    private const float LeastWidth = 250;
-    private const float MostWidth = 330;
+    private const float SignHeight = 12;
+    private const float NameAt = 55;
+    private const float NameWidth = 64;
+    private const float CountWidth = 18;
+    private const float StateAt = NameAt + NameWidth + CountWidth + 9;
+    private const float LeastWidth = 220;
+    private const float MostWidth = 290;
 
     private readonly SquadType _type;
-    private readonly Label _key = MenuStyle.Text("", 13, MenuStyle.FaintLight);
-    private readonly Label _callSign = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _count = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _state = MenuStyle.Text("", 15, MenuStyle.Alarm);
+    private readonly Label _key = MenuStyle.Text("", 12, MenuStyle.FaintLight);
+    private readonly Label _callSign = MenuStyle.Text("", 14, MenuStyle.Light);
+    private readonly Label _count = MenuStyle.Text("", 14, MenuStyle.Light);
+    private readonly Label _state = MenuStyle.Text("", 13, MenuStyle.Alarm);
     private readonly Action<bool> _pick;
     private bool _selected;
     private bool _isPointedAt;
@@ -43,6 +43,9 @@ public partial class SquadEntry : Control
         MouseExited += () => Point(false);
     }
 
+    /// <summary>Only the key and the sign, for a folded list.</summary>
+    public const float ShutWidth = 58;
+
     /// <summary>How much room the entry needs to say all it has to.</summary>
     public float WantedWidth => Mathf.Clamp(StateAt + MenuStyle.Regular.GetStringSize(Tr(_state.Text), fontSize: _state.LabelSettings.FontSize).X + 12, LeastWidth, MostWidth);
 
@@ -50,7 +53,8 @@ public partial class SquadEntry : Control
     public void Align(float width, float height)
     {
         CustomMinimumSize = new Vector2(width, height);
-        Put(_key, 10, 20);
+        Put(_key, 9, 16);
+        _callSign.Visible = _count.Visible = _state.Visible = width > ShutWidth;
         Put(_callSign, NameAt, NameWidth);
         Put(_count, NameAt + NameWidth, CountWidth);
         Put(_state, StateAt, width - StateAt - 6);
@@ -93,7 +97,8 @@ public partial class SquadEntry : Control
         if (_selected) DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Amber, 0.18f));
         else if (_isPointedAt) DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.08f));
         if (_selected) DrawRect(new Rect2(0, 0, 3, Size.Y), MenuStyle.Amber);
-        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(42, Size.Y / 2), SignHeight);
+        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(37, Size.Y / 2), SignHeight);
+        if (!_callSign.Visible) return;
         // How many are left of those it should have.
         const float width = NameWidth + CountWidth;
         DrawRect(new Rect2(NameAt, Size.Y - 4, width, 2), new Color(1, 1, 1, 0.14f));

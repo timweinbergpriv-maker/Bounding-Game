@@ -12,12 +12,17 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 {
     private const double SecondsBetweenUpdates = 0.2;
     private const int Margin = 15;
-    private const int MiniMapSize = 184;
+    private const int MiniMapSize = MiniMap.Side;
+
+    /// <summary>What the line with the arrow needs on a plate.</summary>
+    private const float HeadHeight = 34;
 
     /// <summary>What the radio needs above the small map when it is full, with a gap.</summary>
-    private const float RadioRoom = 190;
+    private const float RadioRoom = 200;
 
     private readonly SquadScroll _squadList = new();
+    private readonly HudStack _squadPart = new(2);
+    private readonly Label _squadCaption = MenuStyle.Caption("Deine Trupps", 12);
     private readonly List<Rect2> _areas = [];
     private readonly List<Control> _top = [];
     private readonly Dictionary<int, SquadEntry> _squads = [];
@@ -32,7 +37,6 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly Label _pausedHint = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
     private readonly Panel _box = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Button _plans = new KeyButton(Controls.ShowPlans, ["Pläne"]);
-    private readonly Button _reach = new KeyButton(Controls.ShowReach, ["Schussfeld"]);
     private readonly Dictionary<MissionKind, KeyButton> _missionButtons = [];
     private readonly Dictionary<ScreenPart, Control> _parts = [];
     private double _untilUpdate;
@@ -47,7 +51,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public bool ShowsAllPlans => _plans.ButtonPressed || Controls.ShowPlans.IsHeld;
 
     /// <summary>True as long as the player wants to see how far the selected squads can fire.</summary>
-    public bool ShowsReach => _reach.ButtonPressed || Controls.ShowReach.IsHeld;
+    public bool ShowsReach => _plate.Reach.ButtonPressed || Controls.ShowReach.IsHeld;
 
     /// <summary>The number keys and the squads they select.</summary>
     public IReadOnlyDictionary<int, int[]> Groups { get; set; } = new Dictionary<int, int[]>();
@@ -55,14 +59,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Raised with a squad that was clicked in the list; true adds it to the selection.</summary>
     public event Action<int, bool>? SquadPicked;
 
-    /// <summary>Raised when the player wants the order card without a target.</summary>
-    public event Action? CardWanted;
-
     /// <summary>The player wants to give the selected squads to the other player on his side.</summary>
     public event Action? HandOverWanted;
-
-    /// <summary>Raised with what the selected squads are to do, when the player picks it on their plate.</summary>
-    public event Action<Deed>? DeedWanted;
 
     /// <summary>Raised in an operation when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
@@ -93,8 +91,17 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
     public override void _Ready()
     {
-        _squadList.Position = new Vector2(Margin, Margin);
-        AddChild(_squadList);
+        var squadHead = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _squadCaption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        _squadCaption.ClipText = true;
+        squadHead.AddChild(_squadCaption);
+        squadHead.AddChild(new FoldButton(Fold.Squads, isLow: false, Refresh));
+        var squadPlate = new HudPlate(9, 1);
+        squadPlate.AddChild(squadHead);
+        _squadPart.AddChild(squadPlate);
+        _squadPart.AddChild(_squadList);
+        _squadPart.Position = new Vector2(Margin, Margin);
+        AddChild(_squadPart);
         ListSquads();
 
         // One below the other: the clock, a bar of the match, and what has just happened.
@@ -124,23 +131,23 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _top.Add(corner);
         }
 
-        var miniMap = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize), Pointers = Pointers };
-        Add(miniMap, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
         var radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
-        Add(radio, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
-        radio.OffsetTop = radio.OffsetBottom = -(Margin + MiniMapSize + 6);
+        var (land, view) = CreateMap();
+        var corners = new HudStack(6);
+        corners.AddChild(radio);
+        corners.AddChild(land);
+        Add(corners, Control.LayoutPreset.BottomLeft, Control.GrowDirection.End, Control.GrowDirection.Begin);
 
         _plate = new SquadPlate(session, army, _names);
-        _plate.CardWanted += () => CardWanted?.Invoke();
         _plate.HandOverWanted += () => HandOverWanted?.Invoke();
-        _plate.DeedWanted += deed => DeedWanted?.Invoke(deed);
+        _plate.Send = command => Send(command);
         Add(_plate, Control.LayoutPreset.CenterBottom, Control.GrowDirection.Both, Control.GrowDirection.Begin);
 
-        var (tools, missions, view) = AddTools();
+        var missions = AddMissions();
         if (Chat is not null)
         {
             Add(Chat, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
-            Chat.OffsetTop = Chat.OffsetBottom = -(Margin + tools.GetCombinedMinimumSize().Y + 10);
+            Chat.OffsetTop = Chat.OffsetBottom = -(Margin + missions.GetCombinedMinimumSize().Y + 10);
             _top.Add(Chat);
         }
 
@@ -159,45 +166,64 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         AddChild(MissionCard);
         foreach (var (part, control) in new (ScreenPart, Control)[]
         {
-            (ScreenPart.SquadList, _squadList), (ScreenPart.MiniMap, miniMap), (ScreenPart.Radio, radio), (ScreenPart.Men, _plate),
-            (ScreenPart.PlansButton, _plans), (ScreenPart.ReachButton, _reach), (ScreenPart.ViewButton, view), (ScreenPart.CardButton, _plate.Conduct),
+            (ScreenPart.SquadList, _squadPart), (ScreenPart.MiniMap, land), (ScreenPart.Radio, radio), (ScreenPart.Men, _plate),
+            (ScreenPart.PlansButton, _plans), (ScreenPart.ReachButton, _plate.Reach), (ScreenPart.ViewButton, view), (ScreenPart.CardButton, _plate.Conduct),
             (ScreenPart.MissionButtons, missions),
         }) _parts[part] = control;
         if (_operation is not null) _parts[ScreenPart.Operation] = _operation;
-        _top.Add(tools);
         if (!session.CanCommand) missions.Hide();
         if (IsSetup)
         {
-            foreach (var part in new Control[] { _squadList, _standing, radio, missions, _plans, _reach }) part.Hide();
+            foreach (var part in new Control[] { _squadPart, _standing, radio, missions, _plans }) part.Hide();
         }
         Refresh();
     }
 
-    /// <summary>Missions, plans and the view in the lower right corner.</summary>
-    private (Control All, Control Missions, Control View) AddTools()
+    /// <summary>The small map below the buttons that belong to it: the large map, and what the squads are up to.</summary>
+    private (Control Part, Control View) CreateMap()
     {
-        var missions = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        missions.AddThemeConstantOverride("separation", 0);
+        var view = new KeyButton(Controls.ToggleMap, ["Karte", "3D"], () => views.IsMap ? 1 : 0) { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        view.Pressed += () => views.Switch(!views.IsMap);
+        _plans.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var map = new MiniMap(session, army, situation, views) { CustomMinimumSize = new Vector2(MiniMapSize, MiniMapSize), Pointers = Pointers };
+        var head = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        head.AddThemeConstantOverride("separation", 0);
+        foreach (var part in new Control[] { view, _plans, new FoldButton(Fold.Map, isLow: true, () => map.Visible = !Fold.Map.IsShut) }) head.AddChild(part);
+        var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(MiniMapSize, 0) };
+        rows.AddThemeConstantOverride("separation", 0);
+        rows.AddChild(head);
+        rows.AddChild(map);
+        var plate = new HudPlate { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        plate.AddChild(rows);
+        return (plate, view);
+    }
+
+    /// <summary>What can be drawn on the ground for all free squads, in the lower right corner.</summary>
+    private HudPlate AddMissions()
+    {
+        var rows = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        rows.AddThemeConstantOverride("separation", 0);
+        var kinds = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        kinds.AddThemeConstantOverride("separation", 0);
+        var head = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var caption = MenuStyle.Caption("Aufträge", 12);
+        caption.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        head.AddChild(caption);
+        head.AddChild(new FoldButton(Fold.Missions, isLow: true, () => kinds.Visible = !Fold.Missions.IsShut));
+        rows.AddChild(HudPlate.Inset(head, 9, 3));
+        rows.AddChild(kinds);
         foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })
         {
             var button = new KeyButton(shortcut, [MissionPlans.NameOf(kind)]);
             button.Pressed += () => MissionPicked?.Invoke(kind);
             _missionButtons[kind] = button;
-            missions.AddChild(button);
+            kinds.AddChild(MenuStyle.Rule());
+            kinds.AddChild(button);
         }
-        var view = new KeyButton(Controls.ToggleMap, ["Karte", "3D-Ansicht"], () => views.IsMap ? 1 : 0);
-        view.Pressed += () => views.Switch(!views.IsMap);
-        var sights = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        sights.AddThemeConstantOverride("separation", 0);
-        foreach (var button in new[] { _reach, _plans, view }) sights.AddChild(button);
-        var columns = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        columns.AddThemeConstantOverride("separation", 0);
-        columns.AddChild(missions);
-        columns.AddChild(sights);
-        var tools = new HudPlate();
-        tools.AddChild(columns);
-        Add(tools, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
-        return (tools, missions, view);
+        var missions = new HudPlate { CustomMinimumSize = new Vector2(176, 0) };
+        missions.AddChild(rows);
+        Add(missions, Control.LayoutPreset.BottomRight, Control.GrowDirection.Begin, Control.GrowDirection.Begin);
+        return missions;
     }
 
     public override void _Process(double delta)
@@ -215,13 +241,24 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public float CornerHeight => _operation?.GetGlobalRect().End.Y ?? 0;
 
     /// <summary>Where a part of the overlay is on the screen, for a text that points at it.</summary>
-    public Rect2 PlaceOf(ScreenPart part) => _parts[part].GetGlobalRect();
+    public Rect2 PlaceOf(ScreenPart part)
+    {
+        // A button on a folded plate does not show, but the plate does.
+        var place = _parts[part];
+        while (!place.IsVisibleInTree() && place.GetParent() is Control around) place = around;
+        return place.GetGlobalRect();
+    }
 
     /// <summary>Where the overlay lies on the screen just now, so that signs and names keep out of it.</summary>
     public IReadOnlyList<Rect2> Areas => _areas;
 
-    /// <summary>Lower left corner of the order card without a target: right above the plate of the squads it is for.</summary>
-    public Vector2 CardCorner => _plate.GetGlobalRect().Position - new Vector2(0, 8);
+    /// <summary>True while it can be set how the selected squads go about their orders.</summary>
+    public bool IsConductOpen => _plate.IsConductOpen;
+
+    public void ToggleConduct() => _plate.ToggleConduct();
+
+    /// <summary>Tells the selected squads to do something where they are.</summary>
+    public void Do(Deed deed) => _plate.Do(deed);
 
     public void ShowPaused(bool paused)
     {
@@ -235,9 +272,6 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     {
         foreach (var (kind, button) in _missionButtons) button.IsMarked = kind == drawn;
     }
-
-    /// <summary>Marks the deed whose place is being chosen.</summary>
-    public void ShowAim(Deed? aimed) => _plate.Mark(aimed);
 
     /// <summary>Says something in a line below the clock, where the news of the operation stand.</summary>
     public void Tell(string text) => _news?.Tell(text);
@@ -269,7 +303,10 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
         var listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
-        _squadList.Arrange(listed, _squadList.GetViewportRect().Size.Y - 2 * Margin - MiniMapSize - RadioRoom);
+        _squadList.Arrange(listed, _squadList.GetViewportRect().Size.Y - 2 * Margin - 2 * HeadHeight
+            - (Fold.Map.IsShut ? 0 : MiniMapSize) - (Fold.Radio.IsShut ? HeadHeight : RadioRoom), Fold.Squads.IsShut);
+        _squadCaption.Text = Fold.Squads.IsShut ? "" : "Deine Trupps";
+        _squadPart.Visible = !IsSetup && listed.Count > 0;
         _plate.Show(IsSetup ? [] : [.. army.Selected.SelectMany(squad => men[squad])]);
     }
 
