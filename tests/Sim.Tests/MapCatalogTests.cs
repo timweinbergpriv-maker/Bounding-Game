@@ -14,6 +14,8 @@ public class MapCatalogTests
     private static readonly Dictionary<string, ulong> Fingerprints = new()
     {
         ["river-town-1"] = 14223846857991056813,
+        ["ridge-1"] = 0,
+        ["forest-1"] = 0,
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();
