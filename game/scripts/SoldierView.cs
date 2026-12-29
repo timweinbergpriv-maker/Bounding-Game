@@ -248,7 +248,8 @@ public partial class SoldierView : Node3D
         // He was out of sight for a while.
         else _turn = new BodyTurn();
         _travelled += Mathf.Min(moved, 0.5f);
-        Position = position;
+        // Whoever stands still costs nothing: all that he wears would be placed anew with him.
+        if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
         _ring.Visible = state.Wound < Wound.Critical && !IsOnRamp;
         ShowAlert(state);
 

@@ -364,7 +364,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (camera is null) return 0;
         var distance = camera.GlobalPosition.DistanceTo(place);
         if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
-        return distance < 45 ? 0 : distance < 90 ? 0.03f : 0.06f;
+        return distance < 45 ? 0 : distance < 90 ? 0.03f : distance < 130 ? 0.06f : 0.1f;
     }
 
     private void NoticeShots(Snapshot snapshot)

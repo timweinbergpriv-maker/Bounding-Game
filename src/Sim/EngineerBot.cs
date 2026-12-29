@@ -16,6 +16,13 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <summary>The base is strengthened this far from its middle, so that there is still room for buildings.</summary>
     private const float BaseRadius = 30;
 
+    /// <summary>
+    /// A dugout lies on the side of the place away from the enemy, close enough for whoever holds it to run
+    /// there under shell fire. At the base it lies in front, where no buildings go.
+    /// </summary>
+    private const float DugoutBehind = 8;
+    private const float DugoutAtBase = 14;
+
     /// <summary>What it must have left after a job, so that squads and buildings do not have to wait for long.</summary>
     private const float Reserve = 70;
 
@@ -176,11 +183,15 @@ internal sealed class EngineerBot(int player, GameMap map)
         var strongholds = state.Sites.Where(site => site.Owner == player && site.IsLinked && (site.Taker < 0 || site.Taker == player))
             .OrderBy(site => Vector2.Distance(site.Position, enemyHome)).Take(Strongholds)
             .Append(new SiteState(home, BaseRadius, SiteKind.Farm, player, -1, 0, IsLinked: true));
+        var foremost = true;
         foreach (var site in strongholds)
         {
+            var isBase = site.Position == home;
+            var hasDugout = foremost || isBase;
+            foremost = false;
             if (IsDangerous(snapshot, site.Position) || IsAvoided(site.Position)) continue;
             var ahead = Vector2.Normalize(enemyHome - site.Position);
-            foreach (var job in Plans(site, ahead, home, nests, nests.Count < guns, hasMetVehicles, hasMetDrones))
+            foreach (var job in Plans(site, ahead, home, nests, nests.Count < guns, hasDugout ? isBase ? DugoutAtBase : -DugoutBehind : null, hasMetVehicles, hasMetDrones))
             {
                 if (IsBuilt(snapshot, job) || IsAvoided(job.Middle) || IsDangerous(snapshot, job.Middle)) continue;
                 // Saving up for the first thing it lacks is better than doing whatever is cheap.
@@ -191,7 +202,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         return null;
     }
 
-    private IEnumerable<Job> Plans(SiteState site, Vector2 ahead, Vector2 home, List<(Vector2 Middle, float Facing)> nests, bool hasGun, bool hasMetVehicles, bool hasMetDrones)
+    private IEnumerable<Job> Plans(SiteState site, Vector2 ahead, Vector2 home, List<(Vector2 Middle, float Facing)> nests, bool hasGun, float? dugout, bool hasMetVehicles, bool hasMetDrones)
     {
         var nest = Nest(site, ahead, nests);
         // A nest without a gun is of no use to anybody.
@@ -200,6 +211,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         // The wire lies well within the range of the gun, but too far away to throw a grenade across.
         var wire = Line(WorkKind.Wire, nest?.Middle ?? site.Position + ahead * site.Radius / 2, ahead, 32, 0);
         if (wire is { } fence) yield return fence;
+        if (dugout is { } metres && Line(WorkKind.Dugout, site.Position, ahead, metres, 0) is { } roof) yield return roof;
         if (hasMetDrones && nest is { } covered && nests.Exists(there => there.Middle == covered.Middle)) yield return new(false, WorkKind.DroneNet, covered.Middle - Side(covered) * 5, covered.Middle + Side(covered) * 5);
         // Whoever goes around the wire walks into the mines beside it.
         if (wire is { } middle)
