@@ -71,6 +71,7 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
 
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
+    [IfMissing(From = nameof(NewEngineers))] private readonly EngineerBot _engineers = new(player, map);
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
@@ -81,6 +82,8 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
     /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
     private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
+
+    private EngineerBot NewEngineers() => new(player, map);
 
     public int Player => player;
     public BotLevel Level => _level;
@@ -116,6 +119,7 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
         var commands = new List<Command>();
         Provide(snapshot, state, own, units, home, commands);
         Lead(snapshot, state, units, home, commands);
+        _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
         return commands;
     }
 
@@ -132,6 +136,8 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
 
         int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
         var fighters = Enum.GetValues<SquadType>().Where(type => type.IsFighting() && type != SquadType.Engineer).Sum(Count);
+        // In a larger operation the same level has as much larger an army.
+        var most = Skill.MostFighters * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
@@ -140,17 +146,17 @@ public sealed class OperationBot(int player, GameMap map, BotLevel level = BotLe
         [
             (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
             (Has(StructureKind.Barracks) ? null : StructureKind.Barracks, null),
-            (null, fighters < Math.Min(Skill.FirstRifles, Skill.MostFighters) ? SquadType.Rifle : null),
+            (null, fighters < Math.Min(Skill.FirstRifles, most) ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
             (null, _hasMetVehicles && Stands(StructureKind.Armoury) && Count(SquadType.AntiTank) == 0 ? SquadType.AntiTank : null),
-            (null, fighters < Math.Min(3, Skill.MostFighters) ? Fighter() : null),
+            (null, fighters < Math.Min(3, most) ? Fighter() : null),
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
             (outpost is null || fighters < FightersForOutpost ? null : StructureKind.Outpost, null),
             (null, Vehicle()),
-            (null, fighters < Skill.MostFighters ? Fighter() : null),
+            (null, fighters < most ? Fighter() : null),
             (outpost is null ? null : StructureKind.Outpost, null),
         ];
         foreach (var (kind, type) in wishes)

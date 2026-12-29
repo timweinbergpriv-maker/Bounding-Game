@@ -10,7 +10,7 @@ namespace Bounding.Game;
 /// </summary>
 public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? shown = null) : Button
 {
-    private const int KeySize = 13;
+    private const int KeySize = 14;
     private const float KeyGap = 8;
 
     private bool _isMarked;

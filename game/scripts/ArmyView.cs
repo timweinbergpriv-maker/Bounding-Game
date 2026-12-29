@@ -97,24 +97,23 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     public override void _ExitTree() => session.Ticked -= NoticeShots;
 
+    /// <summary>What there is to know about a man for one step of the simulation. Worked out once for all the pictures until the next.</summary>
+    private readonly record struct Shown(
+        SoldierState Now, SimVector LastPosition, float LastFacing, SoldierView View, SoldierView.Bearing Bearing, float Raised);
+
+    private readonly List<Shown> _shown = [];
+    private Snapshot? _shownStep;
+
     public override void _Process(double delta)
     {
-        var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
-        var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
+        if (!ReferenceEquals(_shownStep, session.Current)) LookAtStep();
+        var camera = GetViewport().GetCamera3D();
         var destinations = 0;
-        var bearings = Bearings();
-        var keepers = StretcherKeepers();
-        foreach (var view in _soldiers.Values) view.Visible = false;
-        foreach (var now in session.Current.Soldiers)
+        foreach (var (now, lastPosition, lastFacing, view, bearing, raised) in _shown)
         {
-            // An enemy who comes into view has no earlier place to blend from.
-            var last = before.GetValueOrDefault(now.Id, now);
-            var position = SimVector.Lerp(last.Position, now.Position, session.Blend);
-            var facing = Mathf.LerpAngle(last.Facing, now.Facing, session.Blend);
-            var view = ViewOf(now, squads[now.SquadId].Type);
+            var position = SimVector.Lerp(lastPosition, now.Position, session.Blend);
+            var facing = Mathf.LerpAngle(lastFacing, now.Facing, session.Blend);
             var place = session.Map.ToWorld(position);
-            // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
-            view.Visible = !now.IsAboard;
             if (WalkOf(now, place) is { } walk)
             {
                 if (walk.Step((float)delta, place))
@@ -127,8 +126,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 }
                 _walks.Remove(now.Id);
                 view.IsOnRamp = false;
-                view.Visible = !now.IsAboard;
             }
+            // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
+            view.Visible = !now.IsAboard;
             if (now.IsAboard)
             {
                 view.Position = place;
@@ -138,19 +138,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, Wound: < Wound.Critical }
                 ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
-            var bearing = bearings.GetValueOrDefault(now.Id);
-            // On a stretcher he is as high as those hold it who carry him.
-            var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + (bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0);
-            view.IsIndoors = session.Map.Buildings.Any(house => house.IsEnterable && house.Contains(now.Position));
-            view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(position, facing) : 0;
-            view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
-                && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
-            view.HasStretcher = keepers.Contains(now.Id);
-            view.Jams = session.Current.Air.Jammers.Any(jammer => jammer.SquadId == now.SquadId && SimVector.Distance(jammer.Position, now.Position) < 0.1f);
-            view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
-            view.Builds = squads[now.SquadId].Type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
-            if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
-            view.Show(place, facing, shown, lift, (float)delta, PauseAt(place), bearing.Bearing);
+            var lift = isOnWall ? 0.95f : earthworks.OffsetAt(place) + raised;
+            view.Show(place, facing, shown, lift, (float)delta, PauseAt(camera, place), bearing);
 
             if (now.Details is not { } details || !_selected.Contains(now.SquadId) || now.Wound >= Wound.Critical) continue;
             if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
@@ -160,6 +149,49 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         _destinations.VisibleInstanceCount = destinations;
         Gather((float)delta);
         ShowSuspicions();
+    }
+
+    /// <summary>Works out what stays the same until the next step of the simulation, which is most of it.</summary>
+    private void LookAtStep()
+    {
+        _shownStep = session.Current;
+        var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
+        var squads = session.Current.Squads.ToDictionary(squad => squad.Id);
+        var bearings = Bearings();
+        var keepers = StretcherKeepers();
+        _shown.Clear();
+        foreach (var now in session.Current.Soldiers)
+        {
+            // An enemy who comes into view has no earlier place to blend from.
+            var last = before.GetValueOrDefault(now.Id, now);
+            var type = squads[now.SquadId].Type;
+            var view = ViewOf(now, type);
+            var bearing = bearings.GetValueOrDefault(now.Id);
+            // On a stretcher he is as high as those hold it who carry him.
+            _shown.Add(new Shown(now, last.Position, last.Facing, view, bearing.Bearing,
+                bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
+            if (now.IsAboard) continue;
+            view.IsIndoors = IsIndoors(now.Position);
+            view.Crowded = now.Stance == Stance.Prone && now.Wound < Wound.Critical ? CrowdedBy(now.Position, now.Facing) : 0;
+            view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
+                && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
+            view.HasStretcher = keepers.Contains(now.Id);
+            view.Jams = session.Current.Air.Jammers.Any(jammer => jammer.SquadId == now.SquadId && SimVector.Distance(jammer.Position, now.Position) < 0.1f);
+            view.IsAtDoor = !view.IsIndoors && now.Activity == Activity.Idle && IsAtDoor(now.Position);
+            view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
+            if (now.Gesture == Gesture.Digging) view.StacksSandbags = IsBySandbags(now.Position);
+        }
+        // Whoever is no longer in sight.
+        var seen = _shown.Select(shown => shown.Now.Id).ToHashSet();
+        foreach (var (id, view) in _soldiers)
+            if (!seen.Contains(id)) view.Visible = false;
+    }
+
+    private bool IsIndoors(SimVector position)
+    {
+        foreach (var house in session.Map.Buildings)
+            if (house.IsEnterable && house.Contains(position)) return true;
+        return false;
     }
 
     /// <summary>
@@ -245,8 +277,18 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
     }
 
-    private bool IsAtDoor(SimVector position) => session.Map.Buildings.Any(house => house.IsEnterable && house.Openings.Any(opening =>
-        opening is { Kind: OpeningKind.Door, Storey: 0 } && SimVector.Distance(position, new SimVector(opening.X + 0.5f, opening.Z + 0.5f)) < DoorRange));
+    private bool IsAtDoor(SimVector position)
+    {
+        foreach (var house in session.Map.Buildings)
+        {
+            // Only a few of the houses are anywhere near.
+            if (position.X < house.X - DoorRange || position.X > house.X + house.Width + DoorRange) continue;
+            if (position.Y < house.Z - DoorRange || position.Y > house.Z + house.Depth + DoorRange || !house.IsEnterable) continue;
+            foreach (var opening in house.Openings)
+                if (opening is { Kind: OpeningKind.Door, Storey: 0 } && SimVector.Distance(position, new SimVector(opening.X + 0.5f, opening.Z + 0.5f)) < DoorRange) return true;
+        }
+        return false;
+    }
 
     /// <summary>He stands at an unfinished building of his side, as near as the simulation wants him to.</summary>
     private bool IsBuilding(SoldierState man) => session.Current.Operation is { } operation && operation.Structures.Any(structure =>
@@ -305,9 +347,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 
     /// <summary>Seconds between two changes of the body: far away or out of the picture nobody sees them.</summary>
-    private float PauseAt(Vector3 place)
+    private static float PauseAt(Camera3D? camera, Vector3 place)
     {
-        if (GetViewport().GetCamera3D() is not { } camera) return 0;
+        if (camera is null) return 0;
         var distance = camera.GlobalPosition.DistanceTo(place);
         if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
         return distance < 45 ? 0 : distance < 90 ? 0.03f : 0.06f;

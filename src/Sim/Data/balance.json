@@ -19,7 +19,7 @@
     "Drone": { "size": 3, "fireteams": 1, "part": "Rear" },
     "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" },
     "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" },
-    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6 },
+    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6, "thermal": true },
     "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" },
     "Tank": { "size": 4, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Tank" }
   },
@@ -96,6 +96,19 @@
     "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3,
     "allRoundRange": 8, "behind": 0.05, "smokeSight": 4, "inShadow": 0.3,
     "vehicleRange": 1.8, "vehicleSize": 5
+  },
+  "conditions": {
+    "daylight": {
+      "Day": { "hearing": 1 },
+      "Dusk": { "sight": 260, "hearing": 1.2 },
+      "Night": { "sight": 100, "thermalSight": 500, "hearing": 1.5 }
+    },
+    "weather": {
+      "Clear": { "hearing": 1, "shotError": 1 },
+      "Rain": { "sight": 400, "hearing": 0.5, "shotError": 1.3 },
+      "Fog": { "sight": 120, "hearing": 1, "shotError": 1 },
+      "Snow": { "sight": 200, "hearing": 0.6, "shotError": 1.2 }
+    }
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {
@@ -210,13 +223,18 @@
     "deputySeconds": 5, "pinnedDeputySeconds": 15, "nextManSeconds": 20, "followingTeamGap": 15
   },
   "opponents": {
-    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2 },
-    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99 },
-    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99 }
+    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2, "fortifies": false },
+    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99, "fortifies": true },
+    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99, "fortifies": true }
   },
   "operation": {
     "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
-    "startMen": 24, "menPerSite": 8,
+    "forces": {
+      "Small": { "startMen": 24, "menPerSite": 8, "startRifles": 1, "supply": 1 },
+      "Medium": { "startMen": 45, "menPerSite": 14, "startRifles": 2, "supply": 2.5 },
+      "Large": { "startMen": 70, "menPerSite": 20, "startRifles": 4, "supply": 5 }
+    },
+    "mostMen": 150,
     "refillRange": 25, "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
     "structures": {
       "Base": { "cost": 0, "seconds": 60, "width": 8, "depth": 6, "height": 3.0, "strength": 30 },

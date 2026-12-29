@@ -48,6 +48,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private readonly Queue<Vector3> _lastShots = new();
     private readonly List<double> _times = [];
+    private readonly System.Diagnostics.Stopwatch _watch = new();
+    private double _code, _drawing, _card;
+    private bool _isWeighing;
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
@@ -99,6 +102,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
         }
     }
+
+    /// <summary>True when the game was started to take pictures or to measure.</summary>
+    public static bool IsWanted => OS.GetCmdlineUserArgs().Any(argument => argument.StartsWith("--shot", StringComparison.Ordinal) || argument.StartsWith("--measure", StringComparison.Ordinal));
 
     public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, BattleViews views, ArmyView army)
     {
@@ -158,7 +164,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : view[0] != "piloting" && WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
-        camera.Show(focus, numbers[^2], numbers[^1]);
+        // "--view=start" leaves the camera where the match begins.
+        if (view[0] != "start") camera.Show(focus, numbers[^2], numbers[^1]);
 
         // In an operation squads have joined by now.
         own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
@@ -565,12 +572,26 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         _clock += delta;
         if (_clock > WarmUp) _times.Add(delta * 1000);
+        if (_clock > WarmUp) Weigh();
         if (_clock < WarmUp + Measured) return;
         _times.Sort();
-        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, "
+        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, of it game code {_code / _times.Count:0.00} ms, drawing on the processor {_drawing / _times.Count:0.00} ms and on the graphics card {_card / _times.Count:0.00} ms, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
         GetTree().Quit();
+    }
+
+    /// <summary>Adds up where the time of a picture goes: all _Process and _Draw together, and the two halves of the drawing.</summary>
+    private void Weigh()
+    {
+        var viewport = GetViewport().GetViewportRid();
+        _drawing += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu();
+        _card += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        if (_isWeighing) return;
+        _isWeighing = true;
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        GetTree().ProcessFrame += _watch.Restart;
+        RenderingServer.FramePreDraw += () => _code += _watch.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
