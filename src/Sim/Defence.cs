@@ -4,8 +4,8 @@ namespace Bounding.Sim;
 
 /// <summary>How a defence is set up.</summary>
 /// <param name="Waves">With this many waves beaten off the defence is won. 0 goes on until the position falls.</param>
-/// <param name="Strength">Multiplies the strength of every wave.</param>
-public sealed record DefenceOptions(int Waves = 8, float Strength = 1);
+/// <param name="Level">How strong the waves are, see <see cref="DefenceValues.Strengths"/>.</param>
+public sealed record DefenceOptions(int Waves = 8, [field: IfMissing(BotLevel.Normal)] BotLevel Level = BotLevel.Normal);
 
 public enum WavePhase : byte
 {
@@ -76,6 +76,8 @@ internal sealed class Defence
     public int Wave { get; private set; } = 1;
 
     public WavePhase Phase { get; private set; }
+
+    public BotLevel Level => _options.Level;
 
     /// <summary>Where the next wave is expected to come from first.</summary>
     public Vector2 MainAxis => _axes[0];
@@ -170,7 +172,7 @@ internal sealed class Defence
     /// </summary>
     private List<SquadType> Compose()
     {
-        var worth = (Rules.FirstWorth + Rules.WorthPerWave * (Wave - 1)) * _options.Strength;
+        var worth = (Rules.FirstWorth + Rules.WorthPerWave * (Wave - 1)) * Rules.Strengths[_options.Level];
         worth = MathF.Min(worth, Rules.MostWorth) - Fit(Attacker);
         var kinds = Rules.Attackers.Where(kind => kind.Value.From <= Wave).ToList();
         var squads = new List<SquadType> { SquadType.Rifle };

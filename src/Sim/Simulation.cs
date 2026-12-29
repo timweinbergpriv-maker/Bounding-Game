@@ -30,6 +30,7 @@ public sealed class Simulation
     public int Tick => _world.Tick;
     public GameMode Mode => _world.Operation switch
     {
+        null when _world.Sandbox is not null => GameMode.Sandbox,
         null => GameMode.Battle,
         { Defence: not null } => GameMode.Defence,
         _ => GameMode.Operation,
@@ -105,12 +106,35 @@ public sealed class Simulation
     /// <summary>An operation for a script: only the first player gets squads, and nobody wins.</summary>
     internal void BeginLesson() => Operation.Begin(this, isLesson: true);
 
+    /// <summary>Puts both sides on the map the way the player wants them. Until he says otherwise he sees all of them.</summary>
+    public void BeginSandbox(SandboxPlan plan) => Sandbox.Begin(this, plan);
+
+    /// <summary>Takes everybody off the map again. Only before the first step, when nobody knows of anybody yet.</summary>
+    internal void Clear()
+    {
+        if (Tick > 0) throw new InvalidOperationException("The match has begun.");
+        _world.Squads.Clear();
+        _world.Soldiers.Clear();
+        _world.Vehicles.Clear();
+        _world.Drones.Clear();
+        _world.Places.Clear();
+    }
+
     /// <summary>Whether the player may put the building there in an operation, leaving aside what it costs.</summary>
     public bool CanBuild(int player, StructureKind kind, Vector2 centre, bool isTurned = false) =>
         _world.Operation?.CanBuild(player, kind, centre, isTurned) == true;
 
     /// <summary>Hands in a command. It takes effect at the next step, if it is valid.</summary>
     public void Submit(int player, Command command) => _pending.Enqueue((player, command));
+
+    /// <summary>For a bot that helps a player: what the player himself has ordered in the meantime comes later and so stands.</summary>
+    internal void SubmitFirst(int player, IEnumerable<Command> commands)
+    {
+        (int, Command)[] others = [.. _pending];
+        _pending.Clear();
+        foreach (var command in commands) _pending.Enqueue((player, command));
+        foreach (var other in others) _pending.Enqueue(other);
+    }
 
     /// <summary>Has the leader of a squad say something over the radio at the next step, when everyone hears it.</summary>
     internal void Announce(Squad squad, string text) => _announced.Enqueue((squad, text));
@@ -143,11 +167,15 @@ public sealed class Simulation
         foreach (var soldier in _world.Soldiers) soldier.Act();
         foreach (var soldier in _world.Soldiers) Live(soldier);
         _world.Operation?.Update(this);
+        _world.Sandbox?.Update();
         _world.Tick++;
     }
 
     /// <summary>What the given player may see right now.</summary>
     public Snapshot TakeSnapshot(int player) => Reporter.Report(_world, player);
+
+    /// <summary>What is shown to the player: what his men know, or both sides if he watches them on the practice ground.</summary>
+    public Snapshot TakePicture(int player) => Reporter.Report(_world, player, _world.Sandbox is { SeesAll: true });
 
     public Replay TakeReplay() => new(_seed, Tick, [.. _history]);
 
@@ -215,6 +243,13 @@ public sealed class Simulation
             _world.Grenades.Burst(Clamp(shell.Target), Explosive.Shell, player);
             // Whoever tries it out wants to see what it does, wherever the own men are.
             _world.Destruction.Reveal(player);
+            _history.Add(new IssuedCommand(Tick, player, command));
+            return;
+        }
+        if (command is WatchCommand watch)
+        {
+            if (_world.Sandbox is not { } sandbox) return;
+            sandbox.SeesAll = watch.SeesAll;
             _history.Add(new IssuedCommand(Tick, player, command));
             return;
         }

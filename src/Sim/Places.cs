@@ -45,6 +45,8 @@ internal sealed class Places(GameMap map)
         return middle;
     }
 
+    public void Clear() => _owners.Clear();
+
     /// <summary>First place of a soldier who is not on the map yet.</summary>
     public void Deploy(Soldier soldier, Vector2 wish) =>
         soldier.Position = soldier.Destination = Take(soldier, wish, _ => true);
