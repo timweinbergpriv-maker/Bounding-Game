@@ -8,7 +8,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// The upper right corner of the overlay in an operation: a line with supply, strength and support, and
-/// what is on its way. The squads to send for and the buildings to put up fold out below when they are needed.
+/// what is on its way. The squads to send for, the buildings to put up and the artillery fold out below when they are needed.
 /// </summary>
 public partial class OperationPanel : VBoxContainer
 {
@@ -27,12 +27,16 @@ public partial class OperationPanel : VBoxContainer
     private readonly Label _builders = MenuStyle.BattleText("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
     private readonly KeyButton _recruitButton = new(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 4 };
     private readonly KeyButton _buildButton = new(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 4 };
+    private readonly KeyButton _fireButton = new(Controls.Artillery, ["Artillerie"]) { TextSize = TextSize, Air = 4 };
     private readonly Label _wave = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
     private readonly KeyButton _waveButton = new(Controls.CallWave, ["Welle rufen"]) { TextSize = TextSize, Air = 4 };
     private readonly VBoxContainer _recruitList = List();
     private readonly VBoxContainer _buildList = List();
+    private readonly VBoxContainer _fireList = List();
     private readonly Dictionary<SquadType, PanelRow> _recruits = [];
     private readonly Dictionary<StructureKind, PanelRow> _buildings = [];
+    private readonly Dictionary<FireKind, PanelRow> _calls = [];
+    private readonly PanelRow _ceaseFire;
 
     public OperationPanel(IGameSession session)
     {
@@ -48,15 +52,17 @@ public partial class OperationPanel : VBoxContainer
 
         _recruitButton.Pressed += () => Toggle(_recruitList);
         _buildButton.Pressed += () => Toggle(_buildList);
+        _fireButton.Pressed += () => Toggle(_fireList);
         _waveButton.Pressed += CallWave;
         AddChild(_wave);
-        if (session.CanCommand) AddChild(Line(22, _waveButton, _recruitButton, _buildButton));
+        if (session.CanCommand) AddChild(Line(22, _waveButton, _recruitButton, _buildButton, _fireButton));
 
         foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
         AddChild(_warning);
         AddChild(_onTheWay);
         AddChild(_recruitList);
         AddChild(_buildList);
+        AddChild(_fireList);
 
         foreach (var (type, values) in Rules.Squads)
         {
@@ -76,13 +82,28 @@ public partial class OperationPanel : VBoxContainer
             _buildList.AddChild(row);
         }
         _buildList.AddChild(_builders);
+        foreach (var kind in Balance.Default.Artillery.Calls.Keys)
+        {
+            var row = new PanelRow(OperationText.NameOf(kind), () => Fire(kind)).Explain(OperationText.HelpOf(kind));
+            _calls[kind] = row;
+            _fireList.AddChild(row);
+        }
+        _ceaseFire = new PanelRow("Feuer einstellen", () =>
+        {
+            Send(new CeaseFireCommand());
+            Toggle(_fireList);
+        }).Explain("Die Artillerie hört auf zu schießen. Granaten, die schon in der Luft sind, schlagen noch ein. Für den Rest bekommst du den Nachschub zurück.");
+        _fireList.AddChild(_ceaseFire);
     }
 
-    /// <summary>True while one of the two lists is folded out.</summary>
-    public bool IsOpen => _recruitList.Visible || _buildList.Visible;
+    /// <summary>True while one of the lists is folded out.</summary>
+    public bool IsOpen => _recruitList.Visible || _buildList.Visible || _fireList.Visible;
 
     /// <summary>Raised when the player wants to choose a place for a building.</summary>
     public event Action<StructureKind>? BuildWanted;
+
+    /// <summary>Raised when the player wants to choose a target for the artillery.</summary>
+    public event Action<FireKind>? FireWanted;
 
     /// <summary>Where commands go. During a pause they wait there.</summary>
     public Action<Command> Send { get; set; } = _ => { };
@@ -92,6 +113,7 @@ public partial class OperationPanel : VBoxContainer
         if (!_session.CanCommand) return;
         if (Controls.Recruit.IsPressed(input)) Toggle(_recruitList);
         else if (Controls.Build.IsPressed(input)) Toggle(_buildList);
+        else if (Controls.Artillery.IsPressed(input)) Toggle(_fireList);
         else if (_waveButton.Visible && Controls.CallWave.IsPressed(input)) CallWave();
         else return;
         GetViewport().SetInputAsHandled();
@@ -154,10 +176,25 @@ public partial class OperationPanel : VBoxContainer
             if (growing.Count > 0) onTheWay.Add(Words.Of($"{OperationText.NameOf(kind)}: {state}"));
         }
         _builders.Visible = !hasEngineers;
+        ShowArtillery(operation, onTheWay);
         _onTheWay.Text = string.Join("\n", onTheWay);
         _onTheWay.LabelSettings.FontColor = isAnyWaiting ? MenuStyle.Alarm : MenuStyle.FaintLight;
         // An open list says the same beside its lines.
         _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
+    }
+
+    private void ShowArtillery(OperationState operation, List<string> onTheWay)
+    {
+        var (readyIn, call) = operation.Artillery;
+        var state = call is { } running ? OperationText.Of(running) : readyIn > 0 ? Words.Of($"bereit in {Mathf.CeilToInt(readyIn)} s") : "";
+        foreach (var (kind, row) in _calls)
+        {
+            var cost = Balance.Default.Artillery.Calls[kind].Cost;
+            row.Show(cost, call is null || call.Value.Kind == kind ? state : "", call is null && readyIn <= 0 && operation.Supply >= cost, call is { IsHeld: true });
+        }
+        _ceaseFire.Visible = call is { Left: > 0 };
+        _ceaseFire.Show(null, "", isEnabled: true);
+        if (call is not null) onTheWay.Add(Words.Of($"Artillerie: {state}"));
     }
 
     private void ShowWave(OperationState operation)
@@ -183,9 +220,9 @@ public partial class OperationPanel : VBoxContainer
     private void Toggle(VBoxContainer list)
     {
         var opens = !list.Visible;
-        _recruitList.Visible = _buildList.Visible = false;
+        _recruitList.Visible = _buildList.Visible = _fireList.Visible = false;
         list.Visible = opens;
-        (_recruitButton.IsMarked, _buildButton.IsMarked) = (_recruitList.Visible, _buildList.Visible);
+        (_recruitButton.IsMarked, _buildButton.IsMarked, _fireButton.IsMarked) = (_recruitList.Visible, _buildList.Visible, _fireList.Visible);
         Refresh();
     }
 
@@ -193,6 +230,12 @@ public partial class OperationPanel : VBoxContainer
     {
         Toggle(_buildList);
         BuildWanted?.Invoke(kind);
+    }
+
+    private void Fire(FireKind kind)
+    {
+        Toggle(_fireList);
+        FireWanted?.Invoke(kind);
     }
 
     /// <summary>A damaged building sends for nobody until it is mended. Only the base always does.</summary>
