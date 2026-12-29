@@ -60,6 +60,10 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
             (true, Ending.Held) => "Du hast alle Wellen abgewehrt. Die Stellung ist gehalten.",
             (false, Ending.BaseTaken) when operation.Defence is { Waves: 0 } => "Der Gegner hat deine Stellung überrannt.",
             (false, Ending.BaseTaken) when operation.Defence is { } lost => Words.Of($"Der Gegner hat deine Stellung in Welle {lost.Wave} von {lost.Waves} überrannt."),
+            (true, Ending.WipedOut) => "Der Stützpunkt des Gegners ist gefallen, und er hat kaum noch jemanden, der kämpfen kann.",
+            (false, Ending.WipedOut) => "Dein Stützpunkt ist gefallen, und du hast kaum noch jemanden, der kämpfen kann.",
+            (true, Ending.TimeUp) => "Die Zeit ist um, und du hältst mehr Orte als der Gegner.",
+            (false, Ending.TimeUp) => "Die Zeit ist um, und der Gegner hält mehr Orte als du.",
             (true, Ending.BaseTaken) => "Du hast den Stützpunkt des Gegners genommen.",
             (true, _) => "Der Gegner hat zu lange zu wenige Orte gehalten und gibt die Operation auf.",
             (false, Ending.BaseTaken) => "Der Gegner hat deinen Stützpunkt genommen.",
@@ -81,6 +85,8 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         var menu = new VBoxContainer();
         menu.AddThemeConstantOverride("separation", 8);
         lines.AddChild(menu);
+        if (session is LocalSession && operation.Defence is null)
+            menu.AddChild(Entry("Weiterspielen", "Setzt diese Partie ohne Ende fort. Danach entscheidet nichts mehr, sie läuft, bis du sie verlässt.", PlayOn));
         if (canRestart)
             menu.AddChild(Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
         if (_rematch is not null)
@@ -121,6 +127,15 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         _sheet.Visible = isOpen;
         _corner.Visible = !isOpen;
         hud.Visible = !isOpen;
+    }
+
+    private void PlayOn()
+    {
+        session.Send(new PlayOnCommand());
+        _sheet.Visible = _corner.Visible = false;
+        hud.Visible = true;
+        // Nothing is decided any more, so there is nothing left to show.
+        QueueFree();
     }
 
     private void ToggleRematch()

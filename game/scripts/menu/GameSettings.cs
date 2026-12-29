@@ -134,6 +134,30 @@ public static class GameSettings
         "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Es kommt zweieinhalbmal so viel Nachschub.",
         "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Es kommt fünfmal so viel Nachschub. Braucht einen schnellen Rechner und am besten eine große Karte.",
     ]);
+    /// <summary>What decides an operation. The other three only show where they matter.</summary>
+    public static readonly Setting Victory = new("victory", "Sieg durch", ["Stützpunkt", "Rückhalt", "Letzter Mann", "Ohne Ende"], 0, "Wodurch eine Operation entschieden wird.",
+    [
+        "Es gewinnt, wer den Hauptstützpunkt des Gegners lange genug hält. Sonst beendet nichts die Partie.",
+        "Wie „Stützpunkt“. Außerdem verliert, wer zu lange weniger Orte hält als der Gegner.",
+        "Der Stützpunkt allein genügt nicht. Ist er gefallen, bekommt der Gegner keinen Nachschub mehr, und du musst auch seine letzten Trupps ausschalten.",
+        "Niemand gewinnt vorzeitig. Die Partie läuft, bis du sie verlässt oder das Zeitlimit endet.",
+    ]);
+    public static readonly Setting BaseHold = new("victory_base", "Stützpunkt halten", ["1 min", "3 min", "5 min", "10 min"], 1, "So lange müssen Soldaten allein am gegnerischen Hauptstützpunkt stehen, bis er fällt. Je länger, desto mehr Zeit bleibt, ihn zurückzuholen.");
+    public static readonly Setting SupportTime = new("victory_support", "Rückhalt reicht für", ["15 min", "30 min", "60 min"], 1, "So lange hält eine Seite durch, die viel weniger Orte hat. Ist der Unterschied klein, dauert es länger. Wer mehr Orte hält, gewinnt Rückhalt zurück.");
+    public static readonly Setting TimeLimit = new("victory_limit", "Zeitlimit", ["Keins", "30 min", "60 min", "90 min"], 0, "Ist die Zeit um, gewinnt, wer mehr Orte hält. Bei Gleichstand geht es weiter, bis eine Seite vorn liegt.");
+
+    private static VictoryGoal VictoryGoal => Victory.Pick(VictoryGoal.Base, VictoryGoal.BaseOrSupport, VictoryGoal.LastMan, VictoryGoal.Endless);
+
+    public static VictoryRules VictoryRules => new(VictoryGoal, BaseHold.Pick(60, 180, 300, 600), SupportTime.Pick(15, 30, 60), TimeLimit.Pick(0, 30, 60, 90));
+
+    /// <summary>What there is to choose about the end of an operation, as far as it matters for the chosen way to win.</summary>
+    public static Setting[] VictoryChoices => VictoryGoal switch
+    {
+        VictoryGoal.BaseOrSupport => [Victory, BaseHold, SupportTime, TimeLimit],
+        VictoryGoal.Endless => [Victory, TimeLimit],
+        _ => [Victory, BaseHold, TimeLimit],
+    };
+
     public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf 200 m liegen die Stützpunkte in Schussweite, es geht sofort los. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
     public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
@@ -202,7 +226,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

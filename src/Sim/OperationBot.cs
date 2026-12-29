@@ -267,7 +267,11 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         // An own site that is being taken comes first, then the others from the nearest outwards.
         var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
         targets.AddRange(sites.Where(site => site.Owner == player && site.Taker >= 0 && site.Taker != player).Select(site => new Target(site.Position, 2)));
-        targets.AddRange(sites.Where(site => site.Owner != player && !IsStormed(site)).Select(site => new Target(site.Position, site.Owner < 0 && _held[site.Position] == 0 ? 1 : 2)));
+        // Without enough men left to gather for an attack, a place that is held is one like the others.
+        var others = sites.Where(site => site.Owner != player && !IsStormed(site)).Select(NeededAt).ToList();
+        var busy = targets.Concat(others).Sum(target => target.Need);
+        _gathers = attackers.Count > 0 || free.Select(Strength).Order().Skip(busy).Sum() >= LeastForce;
+        targets.AddRange(_gathers ? others : sites.Where(site => site.Owner != player).Select(NeededAt));
 
         var spare = free.Count - targets.Sum(target => target.Need);
         if (free.Count < 2) _attacks = false;
@@ -291,7 +295,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             .MinBy(place => Vector2.Distance(place, enemyHome));
         if (CanStorm)
         {
-            foremost = Attack(snapshot, sites, attackers, free, [.. units.Where(unit => unit.Type == SquadType.Mortar && !empty.Contains(unit))], front, enemyHome, commands) ?? foremost ?? front;
+            foremost = Attack(snapshot, state, sites, attackers, free, [.. units.Where(unit => unit.Type == SquadType.Mortar && !empty.Contains(unit))], front, enemyHome, commands) ?? foremost ?? front;
         }
         else foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
 
@@ -309,6 +313,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Rear && !empty.Contains(unit)))
             Send(snapshot, crew, new Order(Place(crew, Behind(crew.Type == SquadType.Jammer ? JammerMetres : RearMetres))), commands);
 
+        Target NeededAt(SiteState site) => new(site.Position, site.Owner < 0 && _held[site.Position] == 0 ? 1 : 2);
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
 

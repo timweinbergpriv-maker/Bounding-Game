@@ -9,7 +9,7 @@ public class MissionTests
     private static readonly Scenario Oberlauve = Campaign.Missions[0];
 
     /// <summary>Holds the village, goes back when enough trucks are out, and ends it at the sawmill.</summary>
-    private sealed class Commander(uint seed, int trucks)
+    private sealed class Commander(uint seed, int trucks, bool usesHouses = false)
     {
         private const float LongestWait = 240;
 
@@ -35,12 +35,12 @@ public class MissionTests
             if (trucks == 0) return;
             if (clock == 1)
             {
-                Send("Alfa", new(286, 172), Freedom.Normal);
-                Send("Bravo", new(292, 226), Freedom.Normal);
-                Send("Charlie", new(275, 206), Freedom.Normal);
+                Send("Alfa", usesHouses ? new(286, 188) : new(286, 172), Freedom.Normal);
+                Send("Bravo", usesHouses ? new(310, 217) : new(292, 226), Freedom.Normal);
+                Send("Charlie", usesHouses ? new(290, 214) : new(275, 206), Freedom.Normal);
                 Send("Delta", new(232, 208), Freedom.Tight);
             }
-            if (clock == 300) Send("Alfa", new(232, 160), Freedom.Normal);
+            if (clock == 300 && !usesHouses) Send("Alfa", new(232, 160), Freedom.Normal);
             var isTime = Run.Stage.Note("Wagen") >= trucks || Run.Stage.Note("Straße zu") != 0;
             if (!isTime) return;
             _since = _isLeaving ? _since : clock;
@@ -65,17 +65,17 @@ public class MissionTests
     }
 
     /// <summary>Plays the mission with many seeds and returns how each ended.</summary>
-    private static List<Commander> PlayMany(int trucks, int runs)
+    private static List<Commander> PlayMany(int trucks, int runs, bool usesHouses = false)
     {
         var played = new System.Collections.Concurrent.ConcurrentBag<Commander>();
         Parallel.For(1, runs + 1, seed =>
         {
-            var commander = new Commander((uint)seed, trucks);
+            var commander = new Commander((uint)seed, trucks, usesHouses);
             commander.Play(1100);
             played.Add(commander);
         });
         var men = played.Select(commander => commander.Run.Stage.Squads.SelectMany(squad => squad.Members).ToList()).ToList();
-        Console.WriteLine($"Oberlauve, {trucks} Wagen: {played.Count(IsWon)} von {runs} gewonnen, im Mittel "
+        Console.WriteLine($"Oberlauve, {trucks} Wagen{(usesHouses ? ", in Häusern" : "")}: {played.Count(IsWon)} von {runs} gewonnen, im Mittel "
             + $"{men.Average(own => own.Count(man => !man.Condition.IsAlive)):0.0} gefallen, {men.Average(own => own.Count(man => man.Condition.IsEvacuated)):0.0} ausgefahren");
         return [.. played];
     }
@@ -97,6 +97,9 @@ public class MissionTests
 
     [Fact]
     public void Whoever_stays_for_all_trucks_risks_much_more() => Assert.InRange(PlayMany(trucks: 6, runs: 16).Count(IsWon), 1, 9);
+
+    [Fact]
+    public void The_houses_are_worth_holding() => Assert.InRange(PlayMany(trucks: 4, runs: 16, usesHouses: true).Count(IsWon), 11, 16);
 
     [Fact]
     public void Nobody_wins_without_giving_an_order() => Assert.DoesNotContain(PlayMany(trucks: 0, runs: 6), IsWon);
@@ -154,6 +157,35 @@ public class MissionTests
         Assert.Equal(1, read.After(0, before, before).Next);
         Assert.Null(Campaign.FromJson("{}"));
         Assert.Null(Campaign.FromJson("kaputt"));
+    }
+
+    [Fact]
+    public void Every_house_can_be_entered()
+    {
+        var map = OberlauveGround.Create();
+        var road = map.CellOf(OberlauveGround.Village);
+        Assert.Equal(18, map.Buildings.Count);
+        Assert.All(map.Buildings, house =>
+        {
+            Assert.True(house.IsEnterable, house.ToString());
+            var inside = Enumerable.Range(house.X, house.Width).SelectMany(x => Enumerable.Range(house.Z, house.Depth).Select(z => new Vector2(x + 0.5f, z + 0.5f)))
+                .Where(place => map[(int)place.X, (int)place.Y] == Terrain.Floor).ToList();
+            Assert.NotEmpty(inside);
+            Assert.All(inside, place => Assert.True(map.AreConnected(road, map.CellOf(place)), $"{house.X}, {house.Z}: {place}"));
+        });
+    }
+
+    [Fact]
+    public void A_squad_sent_into_a_house_mans_its_windows()
+    {
+        var session = ScenarioRun.Start(Oberlauve, 3);
+        var squad = session.Script!.Stage["Bravo"];
+        var house = session.Map.Buildings.Single(house => (house.X, house.Z) == (306, 209));
+        var middle = new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f + 2);
+        session.Send(new MoveCommand([squad.Id], new Order(middle, Facing: 0)));
+        for (var tick = 0; tick < 80 * Simulation.TicksPerSecond; tick++) session.Advance(Simulation.TickSeconds);
+        var inside = squad.Fit.Count(man => man.Position.X > house.X && man.Position.X < house.X + house.Width && man.Position.Y > house.Z && man.Position.Y < house.Z + house.Depth);
+        Assert.InRange(inside, 6, 8);
     }
 
     [Fact]

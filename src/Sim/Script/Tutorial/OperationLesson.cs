@@ -93,8 +93,8 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
-            new Step("op_win", "Du gewinnst, wenn du den Hauptstützpunkt des Gegners eine Minute lang hältst. "
-                + "Oder du hältst mehr Orte als der Gegner: Dann sinkt sein Rückhalt, und bei null gibt er auf. Für dich gilt dasselbe.")
+            new Step("op_win", "Du gewinnst, wenn deine Leute lange genug allein am Hauptstützpunkt des Gegners stehen. Für dich gilt dasselbe. "
+                + "Vor jeder Operation kannst du einstellen, wie lange das dauert und was sie sonst noch entscheidet.")
             {
                 PointsAt = ScreenPart.Operation,
             },
