@@ -103,8 +103,8 @@ public sealed class LocalSession : IGameSession, IRecordable
     /// <summary>What leads the player through this match, if it is a scripted one.</summary>
     public ScenarioRun? Script { get; }
 
-    /// <summary>How well the computer plays, or null when it does not lead an operation.</summary>
-    public BotLevel? Level => _bots.OfType<OperationBot>().FirstOrDefault()?.Level;
+    /// <summary>How well the computer plays, or null when it leads neither an operation nor the attackers of a defence.</summary>
+    public BotLevel? Level => _bots.OfType<OperationBot>().FirstOrDefault()?.Level ?? _simulation.World.Operation?.Defence?.Level;
 
     public GameMap Map => _loop.Map;
     public Snapshot Previous { get; private set; }

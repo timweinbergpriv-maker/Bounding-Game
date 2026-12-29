@@ -14,7 +14,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
-    private const float LowestRow = 38;
+    private const float LowestRow = 36;
     private const float SheetTop = 96;
 
     private readonly RowList _rows = new();
@@ -90,7 +90,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     /// <summary>What there is to choose above the landscape.</summary>
     private Setting[] Choices =>
     [
-        .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
+        .. IsPractice ? Array.Empty<Setting>() : IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force],
         GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind,
     ];
 

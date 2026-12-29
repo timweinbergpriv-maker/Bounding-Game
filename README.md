@@ -330,10 +330,16 @@ vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten
 übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
+Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
+feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
+Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
+wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
+die Pioniere ab.
+
 ## Verteidigung
 
 „Verteidigung“ im Hauptmenü ist die zweite Spielart gegen den Computer: eine Stellung halten, während er in Wellen angreift.
-Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelten die Regeln der Operation.
+Karte, Zahl der Wellen (5, 8, 12 oder ohne Ende) und Stärke der Angreifer (leicht, normal, schwer) stehen zur Wahl. Sonst gelten die Regeln der Operation.
 
 - Stellung: Hauptstützpunkt und Baracke stehen in einem Ort mit Abstand zum Kartenrand, dazu zwei Trupps Schützen und je ein Trupp MG,
   Pioniere und Sanitäter. Der Nachschub kommt über eine Straße. Orte in der Nähe einzunehmen lohnt sich weiterhin.
@@ -348,7 +354,7 @@ Karte und Zahl der Wellen (5, 8, 12 oder ohne Ende) stehen zur Wahl. Sonst gelte
 
 Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, die Zahlen in `balance.json` unter `defence`. Wie weit ein
 einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
-Direkt starten lässt sie sich mit `-- --mode=defence --waves=5`.
+Direkt starten lässt sie sich mit `-- --mode=defence --waves=5 --level=easy`.
 
 ## Übungsplatz
 
