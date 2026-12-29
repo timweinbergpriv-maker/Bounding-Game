@@ -59,6 +59,15 @@ einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Nie
 nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
 Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
 
+Bewusstlosen weichen Panzer und Lastwagen aus. Geht das nicht, fahren sie im Schritt, und der Mann wird vorher zur Seite gezogen.
+Lastwagen fahren rechts, weichen vor Hindernissen aus und warten, wo kein Platz ist. Ein eigener Panzer, der auf der Straße steht,
+fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/Sim/Lorries.cs`).
+
+Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
+bei Mörser und Panzergranate zwei, bei Artillerie vier (`throw` in balance.json).
+Wer nah dran steht und davonkommt, fliegt weniger weit und liegt dann anderthalb bis drei Sekunden da, ohne etwas zu tun, bevor er
+sich aufrappelt. Die Anzeige erfährt es über `ThrownEvent` und `SoldierState.KnockedDown`.
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -66,7 +75,11 @@ niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen
 eine Stellung erst, wenn einer seiner Männer sie gesehen hat. Auf der Lagekarte ist ein Loch ein
 kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenkette, blass solange daran gebaut wird.
 
-Pioniere bauen außerdem Hindernisse, quer zu dem Weg, auf dem sie kommen. Stacheldraht hält Soldaten auf, lässt aber Schüsse durch;
+Verlauf, Länge und Blickrichtung zieht der Spieler selbst, im Gelände oder auf der Lagekarte, bis zu 60 Meter auf einmal und auch mit
+Ecken. Die Vorschau zeigt jedes Stück, das gebaut wird, dazu Länge, Dauer und in einer Operation die Kosten; wo nichts geht, ist sie rot.
+Sind mehrere Trupps ausgewählt, teilen sie sich die Linie.
+
+Pioniere bauen außerdem Hindernisse. Stacheldraht hält Soldaten auf, lässt aber Schüsse durch;
 Fahrzeuge walzen ihn nieder. An Panzersperren kommt kein Fahrzeug vorbei, auch kein eigenes. Minen gehen unter Soldaten hoch,
 Panzerminen nur unter Fahrzeugen: Ein Transportpanzer ist danach ein Wrack oder schwer beschädigt, ein Kampfpanzer hält eine aus. Eigene Leute kennen ihre
 Minen und gehen darum herum. Der Gegner kennt sie erst, wenn eine hochgeht oder seine Pioniere auf 8 Meter heran sind. Räumen können
@@ -97,7 +110,8 @@ Mitte ein überdachtes Stück von 8 Metern, in das die Leute bei Beschuss laufen
 Unterstand, und vier Pioniere brauchen dafür etwa vier Minuten. Klickst du dafür auf einen eigenen Vorposten oder bis 20 Meter daneben,
 entsteht die Stellung vor dem Vorposten, und das überdachte Stück führt bis kurz vor ihn. Sie liegt auf der Seite, auf die du klickst,
 bei einem Klick auf den Vorposten auf der Seite, die vom Hauptstützpunkt wegzeigt. Ist dort eine Straße oder ein Haus im Weg, nehmen
-die Pioniere die Seite mit dem meisten Platz. Die Stellung blickt immer genau nach Norden, Osten, Süden oder Westen.
+die Pioniere die Seite mit dem meisten Platz. Vor einem Vorposten blickt die Stellung immer genau nach Norden, Osten, Süden oder Westen,
+selbst gezogen in jede Richtung.
 
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
@@ -155,10 +169,11 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
-| 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
+| 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Danach ziehst du mit der linken Maustaste die Linie, an der gebaut wird. Ein Klick baut die übliche Länge |
 | G, U und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung oder einen Unterstand bauen oder Drohnennetze spannen |
 | I auf der Befehlskarte | Nur mit Pionieren: eine Grabenstellung ausheben, einen Graben mit einem Unterstand dahinter. Neben einem Vorposten entsteht sie vor ihm |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
+| Beim Ziehen einer Stellung | Umschalt beim Loslassen setzt eine Ecke, die Rücktaste nimmt sie zurück, Eingabe beendet die Linie, R dreht die Vorderseite um, Rechtsklick oder Esc bricht ab. Bei der MG-Stellung legt das Ziehen fest, wohin sie schaut |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
@@ -304,7 +319,7 @@ nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen5-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
+Startparameter `--map=gen6-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
@@ -682,6 +697,8 @@ Hilfe braucht.
   ohne Menü: `--map=river-town-2`.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
+  Das Land zwischen Straßen, Gewässern und Häusern wird in Parzellen geteilt (`Countryside.cs`); jede ist als Ganzes Wald, Feld, Wiese,
+  Obstwiese oder Brache. `MapFaults` in den Tests findet auf jeder Karte, was ineinander steht.
 - `src/Sim/Drones.cs`: Drohnen in der Luft und Störsender. `DroneTeam.cs` ist der Kopf eines Drohnentrupps mit Vorrat, Aufklären und
   Angreifen, `Mind.Drones.cs` lässt den einzelnen Mann ausweichen oder schießen. Die Zahlen stehen in `balance.json` unter `drones`,
   die Anzeige in `game/scripts/DroneView.cs`.
@@ -725,7 +742,9 @@ Hilfe braucht.
 Alles, was eine Partie verändert, ist ein `Command`. Dadurch lassen sich Partien wiederholen, und
 der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe JSON zum Host, das auch im Replay steht.
 Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
-Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie graben oder Sandsäcke stapeln.
+Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie bauen, auch mit
+Ecken (`Bends`) und mit einer Vorderseite (`Facing`). Welche Zellen das ergibt, rechnet `src/Sim/WorkLayout.cs`; die Simulation und die
+Vorschau beim Ziehen (`game/scripts/WorkPlacement.cs`) nehmen dieselbe Rechnung.
 Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
 
 Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`

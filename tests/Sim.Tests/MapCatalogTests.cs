@@ -41,7 +41,7 @@ public class MapCatalogTests
     [InlineData("old-town-1")]
     [InlineData("winter-1")]
     [InlineData("desert-1")]
-    public void Nothing_grows_or_runs_where_it_should_not(string code) => Assert.Empty(MapFaults.Of(Make(code)).Where(fault => !fault.StartsWith("houses")));
+    public void Nothing_grows_or_runs_where_it_should_not(string code) => Assert.DoesNotContain(MapFaults.Of(Make(code)), fault => !fault.StartsWith("houses"));
 
     [Theory]
     [MemberData(nameof(Drawn))]

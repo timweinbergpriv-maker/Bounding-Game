@@ -36,6 +36,7 @@ internal static class OldTownMap
         plan.Shape(p => HeightAt(p, hills));
 
         plan.Twice(() => LayStreets(plan));
+        plan.Flatten(300, 300, 116, 8);
         plan.Square(270, 277, 60, 46);
         plan.Cover(Covering.Cobbles, 300, 300, 122);
         plan.Twice(() => plan.Cover(Covering.Cobbles, 150, 488, 34));

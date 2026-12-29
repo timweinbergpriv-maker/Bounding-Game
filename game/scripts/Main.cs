@@ -334,7 +334,9 @@ public partial class Main : Node3D
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session, _army), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
+        var debris = new Debris(session.Map);
+        var radio = new Radio(session);
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, debris, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         if (_replayBar is not null) _replayBar.Planning = _planning;
@@ -346,7 +348,14 @@ public partial class Main : Node3D
         };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
         var aim = new DeedAim(views, _army, _hud, _planning);
-        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive;
+        var works = new WorkPlacement(session, views, _planning) { IsInterrupted = () => missions.IsBusy || aim.IsActive };
+        works.Began = () =>
+        {
+            missions.Stop();
+            aim.Cancel();
+        };
+        _hud.OrderCard.WorkWanted += works.Start;
+        _input.IsClickTaken = () => missions.IsBusy || aim.IsActive || works.IsActive;
         _input.MissionAt = screen => missions.MissionAt(screen)?.Handle;
         views.Marks.Planning = _planning;
         views.Marks.Plans = () => plans.Current;
@@ -363,7 +372,7 @@ public partial class Main : Node3D
             _camera.Looks = _camera.Looks with { Yaw = Mathf.Snapped(_camera.Looks.Yaw, Mathf.Pi / 2) };
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
-        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
+        Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views, radio) : _guide;
         var canRestart = !_launch.IsNetwork && setup is null && replay is null && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
@@ -380,15 +389,22 @@ public partial class Main : Node3D
             {
                 fire.Cancel();
                 aim.Cancel();
+                works.Cancel();
                 placement.Start(kind);
             };
             _hud.FireWanted += kind =>
             {
                 placement.Cancel();
                 aim.Cancel();
+                works.Cancel();
                 fire.Start(kind);
             };
-            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive;
+            works.Began += () =>
+            {
+                placement.Cancel();
+                fire.Cancel();
+            };
+            _input.IsClickTaken = () => placement.IsActive || fire.IsActive || missions.IsBusy || aim.IsActive || works.IsActive;
             _hud.Send = _planning.Send;
             operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), .. replay is null ? [new EndScreen(session, _hud, canRestart, _recording is null ? null : WatchAgain)] : Array.Empty<Node>(), placement, fire];
         }
@@ -398,12 +414,12 @@ public partial class Main : Node3D
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), new CrateView(session, earthworks), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts, debris), new CrateView(session, earthworks), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
-            .. operation, aim,
+            .. operation, aim, works,
             .. setupTool is null ? Array.Empty<Node>() : [setupTool],
             .. pointers is null ? Array.Empty<Node>() : [pointers],
         ];
@@ -424,7 +440,7 @@ public partial class Main : Node3D
         {
             // In a network match the fight goes on behind a menu, and so does all that shows it: a picture that stands
             // still looks like a pause, which there is none. Only what takes orders waits for the menu to close.
-            if (_launch.IsNetwork && part is CameraRig or Planning or CommandInput or TargetHint or MissionTool or DeedAim or BuildPlacement or FirePlacement)
+            if (_launch.IsNetwork && part is CameraRig or Planning or CommandInput or TargetHint or MissionTool or DeedAim or WorkPlacement or BuildPlacement or FirePlacement)
                 part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }

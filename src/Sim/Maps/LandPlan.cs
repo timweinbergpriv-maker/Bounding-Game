@@ -97,6 +97,15 @@ internal sealed class LandPlan
             Roads.Pave(middle + new Vector2(-width / 2 + 2, line), middle + new Vector2(width / 2 - 2, line), 4);
     }
 
+    /// <summary>Makes the ground in a circle perfectly level, as rows of houses need it. To be called after the roads.</summary>
+    public void Flatten(float x, float z, float radius, float height)
+    {
+        var middle = At(new Vector2(x, z));
+        for (var cz = 0; cz <= _draft.Size; cz++)
+            for (var cx = 0; cx <= _draft.Size; cx++)
+                if (Vector2.Distance(middle, new Vector2(cx, cz)) <= radius) _draft.Height(cx, cz) = height;
+    }
+
     /// <summary>A place to capture. It lies on a road.</summary>
     public void Point(float x, float z) => _points.Add(At(new Vector2(x, z)));
 

@@ -69,6 +69,7 @@ public partial class WorldLight(GameMap map) : Node3D
         _sun.LightEnergy = look.SunEnergy;
         _sun.ShadowOpacity = look.ShadowOpacity;
         AddChild(_sun);
+        WorldMaterials.SetSun(_sun.Basis.Z, look.ShadowOpacity * 0.85f);
         var horizon = new Color(look.Horizon);
         var sky = new ProceduralSkyMaterial
         {

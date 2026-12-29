@@ -36,6 +36,13 @@ internal static class OberlauveMission
     private const float OutOfReach = 40;
     private const string Loaded = "Verwundete auf dem Wagen";
 
+    /// <summary>On the road at the western end of the village, where the fire from the dam does not reach.</summary>
+    public static readonly Vector2 Crates = new(214, 206);
+    private const int MagazinesInCrates = 120;
+
+    /// <summary>Not noted in matches saved before there were crates.</summary>
+    private const string HasCrates = "Munitionskisten";
+
     private const float SawmillReach = 38;
 
     /// <summary>Whoever is this close when the others leave is taken along.</summary>
@@ -68,7 +75,7 @@ internal static class OberlauveMission
                 + "Stehen drei Gegner an der Straße zum Depot, kommt kein Wagen mehr durch. Verbundene Schwerverwundete fahren mit jedem Wagen mit.",
             new Goal("Die Straße halten, bis vier Wagen weg sind", stage => TrucksOut(stage) >= Wanted) { IsFailed = IsClosed })
         {
-            Marks = _ => [new Mark(OberlauveGround.RoadOut, 8, "Straße zum Depot")],
+            Marks = stage => [new Mark(OberlauveGround.RoadOut, 8, "Straße zum Depot"), .. CratesMark(stage)],
             Ends = stage => TrucksOut(stage) >= Wanted || IsClosed(stage) && TrucksOut(stage) >= LeastForPartial,
         },
         new Step("withdraw", "Geht zurück zum Sägewerk im Südwesten und nehmt alle mit. Solange die Straße frei ist, könnt ihr noch auf die letzten Wagen warten. "
@@ -77,7 +84,7 @@ internal static class OberlauveMission
             new Goal("Warten, bis der fünfte Wagen weg ist", stage => TrucksOut(stage) >= 5) { IsOptional = true, IsFailed = IsClosed },
             new Goal("Warten, bis der sechste Wagen weg ist", stage => TrucksOut(stage) >= 6) { IsOptional = true, IsFailed = IsClosed })
         {
-            Marks = _ => [new Mark(OberlauveGround.Sawmill, SawmillReach, "Sägewerk")],
+            Marks = stage => [new Mark(OberlauveGround.Sawmill, SawmillReach, "Sägewerk"), .. CratesMark(stage)],
             Ends = HasArrived,
         },
     ])
@@ -91,11 +98,12 @@ internal static class OberlauveMission
                     + "das sind Munition und Verbandszeug für die ganze Kompanie.",
                 "Ihr haltet die Straße, bis der vierte Wagen raus ist. Dann geht ihr zurück zum Sägewerk. Wenn ihr länger könnt, gut. "
                     + "Wenn nicht, will ich darüber keine Diskussion.",
-                "Verstärkung habe ich keine. Fragen?",
+                "Munition stellen wir euch in Kisten auf die Straße, hinten im Dorf. Verstärkung habe ich keine. Fragen?",
             ],
             [
                 new MapNote("Torländer", new(372, 150), MapNoteKind.Enemy, OberlauveGround.Road[1..7]),
                 new MapNote("Zweiter Zug", new(290, 236), MapNoteKind.Own),
+                new MapNote("Munition", Crates),
                 new MapNote("Zum Depot", OberlauveGround.RoadOut),
                 new MapNote("Sägewerk", OberlauveGround.Sawmill),
                 new MapNote("Damm", new(376, 250)),
@@ -112,6 +120,8 @@ internal static class OberlauveMission
         Add(1, Bravo, SquadType.Rifle, new(300, 230));
         Add(2, Charlie, SquadType.MachineGun, new(280, 204));
         Add(3, Delta, SquadType.Medic, new(236, 206));
+        stage.PutDownAmmunition(Player, Crates, MagazinesInCrates);
+        stage.Note(HasCrates, 1);
 
         void Add(int number, string name, SquadType type, Vector2 place)
         {
@@ -120,6 +130,9 @@ internal static class OberlauveMission
             if (men.Count > 0) stage.Add(name, Player, type, place, East, men);
         }
     }
+
+    /// <summary>Empty crates are of no use to anyone, so nothing points at them any more.</summary>
+    private static IEnumerable<Mark> CratesMark(Stage stage) => stage.AmmunitionAt(Crates) > 0 ? [new Mark(Crates, 4, "Munition")] : [];
 
     private static void Update(Stage stage)
     {
@@ -178,6 +191,9 @@ internal static class OberlauveMission
         var trucks = TrucksOut(stage);
         if (clock > 3) FromSoltau("start", "Wir sind 21 Leute. Die Torländer kommen von Osten über die Straße. Geht in die Häuser und wartet dort auf sie.");
         if (clock > 40) SayFrom(stage, Alfa, "fog", "Im Nebel sehen wir nur rund hundert Meter weit. Achtet auf Geräusche.");
+
+        if (stage.Note(HasCrates) != 0 && clock > 60) FromSoltau("ammunition", "Hinten im Dorf stehen Kisten mit Munition auf der Straße. Wer wenig hat, holt sich dort neue.");
+        if (stage.Note(HasCrates) != 0 && stage.AmmunitionAt(Crates) == 0) FromSoltau("ammunition_gone", "Die Munitionskisten sind leer. Mehr haben wir nicht, geht sparsam damit um.");
 
         if (stage.IsInSight(Scouts) && stage.IsFirst("Spähtrupp gesehen"))
         {

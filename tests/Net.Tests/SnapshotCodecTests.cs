@@ -15,7 +15,7 @@ public class SnapshotCodecTests
                 Activity.Running, Wound.Light,
                 new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true, GoesUpstairs: true, Experience: Experience.Veteran), Gear: GearType.Launcher),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
-                Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher, IsAboard: true),
+                Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher, IsAboard: true, KnockedDown: true),
         ],
         Squads:
         [
@@ -49,6 +49,7 @@ public class SnapshotCodecTests
             new MortarEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 11.5f),
             new IncomingEvent(new Vector3(131, 1.5f, 40.25f), 1.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
+            new ThrownEvent(40, new Vector3(131, 1.5f, 40.25f), new Vector3(133.5f, 1.25f, 40.25f), new Vector3(130, 1.75f, -40.25f), 2.25f),
             new CannonEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 0.3f),
             new ArmourEvent(new Vector3(131, 1.5f, 40.25f), true),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
@@ -431,7 +432,7 @@ public class SnapshotCodecTests
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
-        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard",
+        AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown",
             // Worked out from the wound and the gesture, so there is nothing to send.
             "IsFit");
         AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs", "Experience");
@@ -451,6 +452,7 @@ public class SnapshotCodecTests
         AssertFields<CannonEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<ArmourEvent>(hint, "Position", "IsThrough");
         AssertFields<IncomingEvent>(hint, "Position", "Seconds");
+        AssertFields<ThrownEvent>(hint, "SoldierId", "From", "To", "BlastPosition", "Force");
         AssertFields<BlastEvent>(hint, "Position", "Explosive");
         AssertFields<WreckState>(hint, "X", "Z", "Kind", "Damage");
 

@@ -5,6 +5,8 @@ uniform float grain = 0.25;
 uniform float roughness = 0.92;
 // How much snow stays on it when the land lies under snow, and how much rain it takes up. 0 for what is under a roof or carried.
 uniform float open_to_sky = 0.0;
+// Snow lies at least so thick on all of it, for small things close together that carry one cover.
+uniform float covered = 0.0;
 global uniform float snow;
 global uniform float wet;
 
@@ -27,5 +29,5 @@ void paint_surface(vec3 paint, out vec3 albedo) {
 	float fine = texture(noise, (at.xz + at.yy) * 5.3).r;
 	albedo = pow(paint, vec3(2.2)) * (1.0 + (n - 0.5) * 2.0 * grain + (fine - 0.5) * grain);
 	albedo *= 1.0 - 0.3 * wet * open_to_sky;
-	albedo = mix(albedo, vec3(0.74, 0.78, 0.84), snow * open_to_sky * smoothstep(0.15, 0.55, upward + (n - 0.5) * 0.5));
+	albedo = mix(albedo, vec3(0.74, 0.78, 0.84), snow * open_to_sky * max(covered, smoothstep(0.15, 0.55, upward + (n - 0.5) * 0.5)));
 }

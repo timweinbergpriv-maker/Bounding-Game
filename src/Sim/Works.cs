@@ -105,28 +105,11 @@ internal sealed class Works(World world)
         public HashSet<int> KnownTo { get; } = [player];
     }
 
-    public static float Depth(WorkKind kind) => kind is WorkKind.Trench or WorkKind.Dugout ? Rules.TrenchDepth : Rules.FoxholeDepth;
-
-    private static float SecondsFor(WorkKind kind) => kind switch
-    {
-        WorkKind.Trench => Rules.TrenchSeconds,
-        WorkKind.Sandbags => Rules.SandbagSeconds,
-        >= WorkKind.Wire => Rules.Engineering[kind].Seconds,
-        _ => Rules.FoxholeSeconds,
-    };
-
     /// <summary>True where this kind of work is possible and not there yet.</summary>
     public bool IsOpen(int cell, WorkKind kind)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
-        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle() || site.Kind == WorkKind.DroneNet
-            || (site.Kind == WorkKind.GunNest && kind is WorkKind.DroneNet or WorkKind.Dugout))) return false;
-        if (kind == WorkKind.Mine) return world.Map.CanDig(x, z) && world.Map.DugAt(x, z) == 0;
-        // The roof goes over a hole or a trench that is there already just as well.
-        if (kind.IsRoofed()) return world.Map.CanDig(x, z);
-        return !kind.IsDug()
-            ? world.Map[x, z] is Terrain.Grass or Terrain.Field or Terrain.Road && world.Map.DugAt(x, z) == 0
-            : world.Map.CanDig(x, z) && world.Map.DugAt(x, z) < Depth(kind);
+        return WorkLayout.IsOpen(world.Map, x, z, kind, _sites.TryGetValue(cell, out var site) && site.IsDone ? site.Kind : null, world.Map.DugAt(x, z));
     }
 
     /// <summary>False when the side has too little supply to begin with this piece.</summary>
@@ -257,7 +240,7 @@ internal sealed class Works(World world)
             // A hole that is there already is that much of the trench.
             // Over a trench only the roof is left to do, which is half the work of a dugout.
             var start = site is { IsDone: true, Kind: WorkKind.Foxhole } && kind == WorkKind.Trench ? Rules.TrenchSeconds * Rules.FoxholeDepth / Rules.TrenchDepth
-                : site is { IsDone: true, Kind: WorkKind.Trench } && kind == WorkKind.Dugout ? SecondsFor(kind) * WorkKinds.DugShare : 0;
+                : site is { IsDone: true, Kind: WorkKind.Trench } && kind == WorkKind.Dugout ? WorkLayout.Seconds(kind) * WorkKinds.DugShare : 0;
             _sites[cell] = site = new Site(kind, soldier.Squad.Player) { Seconds = start };
         }
         if (kind.NeedsEngineers() && !site.IsPaid)
@@ -266,7 +249,7 @@ internal sealed class Works(World world)
             site.IsPaid = true;
         }
         site.Seconds += Simulation.TickSeconds * (soldier.Squad.Type == SquadType.Engineer ? Rules.EngineerSpeed : 1);
-        if (site.Seconds < SecondsFor(kind)) return false;
+        if (site.Seconds < WorkLayout.Seconds(kind)) return false;
         Finish(cell, site);
         return true;
     }
@@ -291,7 +274,7 @@ internal sealed class Works(World world)
         {
             if (kind == WorkKind.GunNest) _nests++;
             if (kind == WorkKind.Dugout) (_dugouts, _roofed) = (_dugouts + 1, null);
-            world.Map.Dig(x, z, Depth(kind));
+            world.Map.Dig(x, z, WorkLayout.Depth(kind));
         }
     }
 
@@ -494,7 +477,7 @@ internal sealed class Works(World world)
 
     public WorkState[] KnownTo(int player, bool all = false) => [.. _sites.Where(pair => all || pair.Value.KnownTo.Contains(player))
         .Select(pair => new WorkState(pair.Key % world.Map.Width, pair.Key / world.Map.Width, pair.Value.Kind,
-            pair.Value.IsDone ? 1 : pair.Value.Seconds / SecondsFor(pair.Value.Kind), pair.Value.Player))];
+            pair.Value.IsDone ? 1 : pair.Value.Seconds / WorkLayout.Seconds(pair.Value.Kind), pair.Value.Player))];
 }
 
 /// <summary>Works at one cell until the piece is finished or, when he clears, gone.</summary>

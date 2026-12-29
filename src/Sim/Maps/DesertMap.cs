@@ -25,6 +25,7 @@ internal static class DesertMap
         plan.Shape(p => HeightAt(p, hills));
 
         plan.Twice(() => LayRoads(plan));
+        plan.Flatten(400, 400, 116, 11);
         plan.Square(378, 384, 44, 32);
         plan.Looks = [HouseLook.Adobe];
         plan.Twice(() => BuildTown(plan));
@@ -50,7 +51,7 @@ internal static class DesertMap
         // Table mountains: steep rocks and a level top with a slope that can be climbed.
         land += MathF.Max(Table(p, hills), Table(turned, hills));
         // The town and the villages stand on level ground.
-        land = Level(land, 11, Vector2.Distance(p, new(400)), 84, 140);
+        land = Level(land, 11, Vector2.Distance(p, new(400)), 116, 142);
         foreach (var (place, height, size) in ((Vector2, float, float)[])[(new(160, 402), 10, 44), (new(196, 176), 10, 46), (new(396, 196), 8, 46)])
             land = Level(land, height, MathF.Min(Vector2.Distance(p, place), Vector2.Distance(turned, place)), size, size + 50);
         var toWadi = MathF.Min(LandPlan.Distance(p, Wadi), LandPlan.Distance(turned, Wadi)) + 5 * rolling;
@@ -188,7 +189,7 @@ internal static class DesertMap
         plan.Trees(12, true, new(268, 460), new(296, 530), new(284, 616));
         plan.Trees(9, false, new(212, 200), new(244, 206));
         plan.Trees(9, false, new(150, 190), new(166, 230));
-        plan.Trees(14, true, new(20, 398), new(110, 392));
+        plan.Trees(14, true, new(72, 396), new(112, 390));
         plan.Trees(18, true, new(110, 480), new(116, 560), new(160, 662));
         plan.Trees(18, true, new(310, 690), new(330, 780));
         plan.Trees(20, true, new(60, 180), new(140, 220));

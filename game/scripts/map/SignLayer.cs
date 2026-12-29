@@ -26,6 +26,8 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
     private const float NotesGone = 60;
 
     private readonly SignStack _stack = new();
+    private SignPictures _men = null!;
+    private SignPictures _squads = null!;
     private float _seconds;
 
     /// <summary>What an operation shows on top of the battlefield.</summary>
@@ -45,7 +47,20 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public Vector3? EnemyAt(Vector2 screen) => _stack.EnemyAt(screen);
 
-    public override void _Ready() => MouseFilter = MouseFilterEnum.Ignore;
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        // The signs of the squads lie on top of those of the men.
+        _men = Pictures();
+        _squads = Pictures();
+
+        SignPictures Pictures()
+        {
+            var holder = new Node2D();
+            AddChild(holder);
+            return new SignPictures(holder);
+        }
+    }
 
     public override void _Process(double delta)
     {
@@ -57,11 +72,15 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
     {
         Operation?.DrawOnBattlefield(this, camera);
         var height = SignHeight(camera.Distance);
+        _men.Begin();
         DrawMen(height * ManShare);
+        _men.End();
+        _squads.Begin();
         var signs = situation.Signs()
             .Select(sign => (Sign: sign, Head: sign.Place + Vector3.Up * 2.6f)).Where(item => !camera.IsBehind(item.Head))
             .Select(item => (item.Sign, camera.ToScreen(item.Head) + Vector2.Up * height / 2));
-        _stack.Draw(this, signs, army.Selected, height, isOnPaper: false, _seconds, hasAllNotes: camera.Distance < NotesGone);
+        _stack.Draw(this, signs, army.Selected, height, isOnPaper: false, _seconds, hasAllNotes: camera.Distance < NotesGone, _squads);
+        _squads.End();
     }
 
     /// <summary>Only for the selected squads, so that the picture stays calm.</summary>
@@ -80,7 +99,7 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
             if (!picture.HasPoint(place)) continue;
             // Someone in distress already has a mark there.
             var above = height * 0.6f + (SoldierView.AlertOf(man).Text.Length > 0 ? 26 : 4);
-            TacticalSign.OfMan(man, types[man.SquadId]).Draw(this, place + Vector2.Up * above, height, Mathf.Min(1, alpha));
+            _men.Show(new SignLook(TacticalSign.OfMan(man, types[man.SquadId]), height, Mathf.Min(1, alpha), null), place + Vector2.Up * above);
         }
     }
 }
