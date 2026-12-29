@@ -12,6 +12,9 @@ public sealed class Edges(GameMap map, Earthworks earthworks)
     private const float Reach = 1;
     private const float Step = 0.08f;
 
+    /// <summary>He needs so much room on every side.</summary>
+    private const float Elbows = 0.46f;
+
     /// <summary>Lower things are no hindrance.</summary>
     private const float Least = 0.55f;
 
@@ -45,14 +48,25 @@ public sealed class Edges(GameMap map, Earthworks earthworks)
         return found;
     }
 
-    /// <summary>How much of the way behind him is free, up to the given length.</summary>
-    public float FreeBehind(SimVector position, float lift, SimVector way, float farthest)
+    /// <summary>How far he has to step aside so that neither his knees nor his elbows are in a wall. Walls run along the cells of the map.</summary>
+    public SimVector Aside(SimVector position, float lift)
     {
-        for (var gone = Step; gone < farthest; gone += Step)
-            if (TopAt(position - way * gone, lift, way) >= Least) return gone - Step;
-        return farthest;
-    }
+        return new SimVector(Between(SimVector.UnitX), Between(SimVector.UnitY));
 
+        float Between(SimVector way)
+        {
+            float before = Free(-way), behind = Free(way);
+            // Between two walls he stays in the middle.
+            return before + behind >= 2 * Elbows ? MathF.Max(0, Elbows - before) - MathF.Max(0, Elbows - behind) : (behind - before) / 2;
+        }
+
+        float Free(SimVector way)
+        {
+            for (var gone = Step / 2; gone < 2 * Elbows; gone += Step / 2)
+                if (TopAt(position + way * gone, lift, way) >= Least) return gone;
+            return 2 * Elbows;
+        }
+    }
     private float TopAt(SimVector place, float lift, SimVector way)
     {
         int x = Mathf.FloorToInt(place.X), z = Mathf.FloorToInt(place.Y);

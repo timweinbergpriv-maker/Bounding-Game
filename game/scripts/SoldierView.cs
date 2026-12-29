@@ -305,6 +305,9 @@ public partial class SoldierView : Node3D
     /// <summary>He is inside a house, where the enemy may stand behind the next door.</summary>
     public bool IsIndoors { get; set; }
 
+    /// <summary>So far he keeps away from the walls beside him.</summary>
+    public Vector3 Aside { get; set; }
+
     /// <summary>What is right in front of him and could be in the way of his weapon: how high it is above his feet, and how far away. Null for nothing.</summary>
     public (float Top, float Distance)? Edge { get; set; }
 
@@ -459,9 +462,9 @@ public partial class SoldierView : Node3D
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
-        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + Closer(posture, seconds);
+        _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + (_closer = Closer(posture, seconds));
         // The ring of a man in a hole lies on the earth around it.
-        _ring.Position = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, -_back) + Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
+        _ring.Position = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, -_back) + (posture == Posture.LayingMine ? Vector3.Zero : _closer) + Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
         UseEdge(posture, seconds, isFirst);
         var pose = Still(posture);
@@ -660,13 +663,13 @@ public partial class SoldierView : Node3D
 
     private Vector3 Closer(Posture posture, float seconds)
     {
-        var wanted = Vector3.Zero;
+        var wanted = Aside;
         if (posture == Posture.LayingMine && _moving == 0)
         {
             wanted = WorkPlace - Position - new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, BodyPose.MineReach);
             wanted = (wanted with { Y = 0 }).LimitLength(0.6f);
         }
-        return _closer = _closer.IsEqualApprox(wanted) ? wanted : _closer.Lerp(wanted, 1 - Mathf.Exp(-5 * seconds));
+        return _closer.IsEqualApprox(wanted) ? wanted : _closer.Lerp(wanted, 1 - Mathf.Exp(-5 * seconds));
     }
 
     private float ThrowSeconds => _isSmoke ? SmokeSeconds : GrenadeSeconds;
