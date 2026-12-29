@@ -85,6 +85,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float ProneReach = 1.25f;
     private const float LegReach = 0.95f;
 
+    /// <summary>A man on his knee needs so much room before and behind him.</summary>
+    private const float RoomForKnees = 0.48f;
+    private const float RoomForPack = 0.4f;
+
+    private readonly Edges _edges = new(session.Map, earthworks);
+
     public static string TypeName(SquadType type) => OperationText.NameOf(type);
 
     public override void _Ready()
@@ -196,6 +202,12 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (now.IsAboard) continue;
             view.IsIndoors = IsIndoors(now.Position);
             view.Crowded = now.Stance == Stance.Prone && now.IsFit ? CrowdedBy(now.Position, now.Facing) : 0;
+            view.Edge = now.Stance != Stance.Prone && now.IsFit && now.Activity == Activity.Idle ? _edges.Ahead(now.Position, now.Lift, Formations.Direction(now.Facing)) : null;
+            if (view.Edge is { } edge && now.Gesture is Gesture.None or Gesture.Resting or Gesture.Reloading)
+            {
+                var missing = RoomForKnees - edge.Distance;
+                if (missing > 0) view.Crowded = Mathf.Max(0, Mathf.Min(missing, _edges.FreeBehind(now.Position, now.Lift, Formations.Direction(now.Facing), missing + RoomForPack) - RoomForPack));
+            }
             view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
                 && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
             view.HasStretcher = keepers.Contains(now.Id);

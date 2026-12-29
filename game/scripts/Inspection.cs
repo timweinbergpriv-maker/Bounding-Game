@@ -447,6 +447,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "aimup" => (i < 3 ? BodyPose.Aim : BodyPose.KneelingAim).AimedAt(-30 + i % 3 * 30),
                 "dive" => share < 0.5f ? BodyPose.Blend(BodyPose.Moving(0.1f, true), BodyPose.Diving, share * 2) : BodyPose.Blend(BodyPose.Diving, BodyPose.ProneAim, share * 2 - 1),
                 "vault" => BodyPose.Vaulting(share),
+                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.15f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
                 _ => BodyPose.Resting,

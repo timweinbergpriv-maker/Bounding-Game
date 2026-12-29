@@ -9,6 +9,11 @@ public partial class SoldierView : Node3D
     private const float StandingHeight = 1.67f;
     private const float KneelingHeight = 1.07f;
 
+    /// <summary>With his head down behind something. The eyes are the headroom lower than the top of the head, and count as above an edge with a little slack.</summary>
+    private const float SquattingHeight = 0.88f;
+    private static readonly float Headroom = Balance.Default.Postures.Headroom;
+    private const float Slack = 0.06f;
+
     /// <summary>The simulation lets go of a grenade after so many seconds, and the arm swings on.</summary>
     private const float GrenadeSeconds = 1.2f;
     private const float SmokeSeconds = 1.5f;
@@ -300,6 +305,9 @@ public partial class SoldierView : Node3D
     /// <summary>He is inside a house, where the enemy may stand behind the next door.</summary>
     public bool IsIndoors { get; set; }
 
+    /// <summary>What is right in front of him and could be in the way of his weapon: how high it is above his feet, and how far away. Null for nothing.</summary>
+    public (float Top, float Distance)? Edge { get; set; }
+
     /// <summary>He is at work on a building of the base.</summary>
     public bool Builds { get; set; }
 
@@ -453,8 +461,9 @@ public partial class SoldierView : Node3D
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
         _rig.Position = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + Closer(posture, seconds);
         // The ring of a man in a hole lies on the earth around it.
-        _ring.Position = Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
+        _ring.Position = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, -_back) + Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
 
+        UseEdge(posture, seconds, isFirst);
         var pose = Still(posture);
         if (_moving > 0) pose = BodyPose.Blend(pose, Moving(state), Mathf.SmoothStep(0, 1, _moving));
         if (_drag > 0) pose = BodyPose.Blend(pose, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag));
@@ -484,6 +493,33 @@ public partial class SoldierView : Node3D
         _glance = Mathf.Lerp(_glance, aside, 1 - Mathf.Exp(-2.2f * seconds));
         var turned = _glance + (watches ? Mathf.RadToDeg(_turn.Head) : 0);
         return Mathf.Abs(turned) < 0.1f ? pose : pose with { Head = BodyPose.Turned(0, turned) * pose.Head };
+    }
+
+    /// <summary>
+    /// Behind an edge he lays his weapon on it as long as the simulation lets him look over it. Else he squats behind it with
+    /// the weapon at his body. Before a wall he takes the muzzle up.
+    /// </summary>
+    private void UseEdge(Posture posture, float seconds, bool isFirst)
+    {
+        var edge = !_isProne && posture is Posture.Relaxed or Posture.Aiming ? Edge : null;
+        var isLow = edge is { } low && low.Top <= BodyPose.HighestRest;
+        var seesOver = edge is { } seen && _height - Headroom >= seen.Top - Slack;
+        if (edge is { } now) _edgeTop = isFirst || _rests + _hides == 0 ? now.Top : Mathf.Lerp(_edgeTop, now.Top, 1 - Mathf.Exp(-8 * seconds));
+        var step = isFirst ? 1 : seconds * 3.5f;
+        _rests = Mathf.MoveToward(_rests, isLow && seesOver ? 1 : 0, step);
+        _hides = Mathf.MoveToward(_hides, isLow && !seesOver ? 1 : 0, step);
+        _tucks = Mathf.MoveToward(_tucks, edge is not null && !isLow ? 1 : 0, step);
+    }
+
+    private BodyPose AtEdge(BodyPose pose)
+    {
+        if (_tucks > 0) pose = pose.Tucked(Mathf.SmoothStep(0, 1, _tucks), isHigh: true);
+        if (_hides > 0)
+        {
+            var hidden = BodyPose.Blend(BodyPose.Squatting, BodyPose.KneelingAim.Tucked(1, isHigh: false), Mathf.Clamp((_edgeTop - SquattingHeight) / (KneelingHeight - SquattingHeight), 0, 1));
+            pose = BodyPose.Blend(pose, hidden, Mathf.SmoothStep(0, 1, _hides));
+        }
+        return _rests > 0 ? BodyPose.Blend(pose, BodyPose.Rested(_edgeTop), Mathf.SmoothStep(0, 1, _rests)) : pose;
     }
 
     /// <summary>The kick of his own weapon, and how he winces when he is hit.</summary>
@@ -577,8 +613,8 @@ public partial class SoldierView : Node3D
     {
         var pose = posture switch
         {
-            Posture.Relaxed => BodyPose.Ready,
-            Posture.Aiming => Upright(),
+            Posture.Relaxed => AtEdge(BodyPose.Ready),
+            Posture.Aiming => AtEdge(Upright()),
             Posture.Treating => BodyPose.Bandaging(_clock * 0.7f),
             Posture.Throwing => BodyPose.Throwing(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
             Posture.ThrowingProne => BodyPose.ThrowingProne(Mathf.Min(1, _since / ThrowSeconds * ReleaseShare)),
@@ -686,6 +722,10 @@ public partial class SoldierView : Node3D
     }
 
     private float _stays = 1;
+
+    // How far, from 0 to 1, he has laid his weapon on the edge before him, hides behind it, or holds the weapon up before a wall.
+    private float _rests, _hides, _tucks;
+    private float _edgeTop;
 
     /// <summary>He leans into it when he starts to run and leans back when he stops.</summary>
     private void Lean(float seconds)
