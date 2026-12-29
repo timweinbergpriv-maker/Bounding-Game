@@ -245,9 +245,10 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// <summary>
 /// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
 /// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Fortifies = true);
 
 /// <summary>
 /// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;
