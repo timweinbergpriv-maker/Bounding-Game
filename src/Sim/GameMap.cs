@@ -228,7 +228,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Sight = Sight, WaterLevel = WaterLevel, _traps = _traps };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, _traps = _traps };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -252,7 +252,10 @@ public sealed class GameMap
     public List<Vector2> CapturePoints { get; } = [];
 
     /// <summary>In fog or rain, the distance in metres at which a man can no longer be made out. Without end in clear air.</summary>
-    public float Sight { get; init; } = float.PositiveInfinity;
+    public float Sight { get => MathF.Min(field, Conditions.AirSight); init; } = float.PositiveInfinity;
+
+    /// <summary>Time of day and weather. To be set before a match begins on the map.</summary>
+    public Conditions Conditions { get; set; }
 
     /// <summary>Height of the surface wherever there is water.</summary>
     public float WaterLevel { get; init; }

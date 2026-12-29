@@ -20,5 +20,18 @@ public class GeneratedMapTests
     }
 
     [Fact]
+    public void The_guest_plays_at_the_same_time_of_day_and_in_the_same_weather()
+    {
+        var conditions = new Conditions(Daylight.Night, Weather.Snow);
+        using var table = new Table(conditions: conditions);
+        var client = table.Join();
+        table.Run(2);
+
+        Assert.True(client.IsReady, $"{client.State}, {client.Problem}");
+        Assert.Equal(conditions, table.Host.Map.Conditions);
+        Assert.Equal(conditions, client.Map.Conditions);
+    }
+
+    [Fact]
     public void An_unknown_map_is_refused() => Assert.False(MatchSetup.Knows("gen4-400-flat-castle-0.1-8.medium-much-much-1"));
 }

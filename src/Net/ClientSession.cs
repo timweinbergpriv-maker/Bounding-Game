@@ -175,14 +175,14 @@ public sealed class ClientSession : IGameSession, IDisposable
 
     private void Join(Welcome welcome)
     {
-        if (welcome.TicksPerSecond != Simulation.TicksPerSecond || !MatchSetup.Knows(welcome.Map))
+        if (welcome.TicksPerSecond != Simulation.TicksPerSecond || !MatchSetup.Knows(welcome.Map) || !welcome.Conditions.IsKnown)
         {
             Lose(ClientProblem.OtherVersion);
             _transport.Disconnect(_host);
             return;
         }
         _welcome = welcome;
-        _map = MatchSetup.CreateMap(welcome.Map);
+        _map = MatchSetup.CreateMap(welcome.Map, welcome.Conditions);
         var delay = _options.DelayTicks > 0 ? _options.DelayTicks : 2 * welcome.TicksPerSnapshot + 1;
         _playback = new Playback(welcome.TicksPerSecond, welcome.TicksPerSnapshot, delay);
         State = ClientState.Joined;

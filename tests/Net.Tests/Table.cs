@@ -13,11 +13,11 @@ internal sealed class Table : IDisposable
     private int _ends;
 
     public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3, string map = MatchSetup.Village,
-        GameMode mode = GameMode.Battle)
+        GameMode mode = GameMode.Battle, Conditions conditions = default)
     {
         _line = line ?? new LineQuality();
         _network = new MemoryNetwork(packetSize);
-        Host = new HostSession(new MatchSetup(map, seed, mode), Line(_network.Host), options: options);
+        Host = new HostSession(new MatchSetup(map, seed, mode, Conditions: conditions), Line(_network.Host), options: options);
     }
 
     public double Now { get; private set; }

@@ -195,7 +195,7 @@ public sealed class HostSession : IGameSession, IDisposable
         else
         {
             guest.Player = free[0];
-            new Welcome(guest.Player, _setup.Map, Simulation.TicksPerSecond, _options.TicksPerSnapshot).Write(_writer);
+            new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot).Write(_writer);
         }
         Transmit(guest, _writer.Written, Delivery.Reliable);
     }
