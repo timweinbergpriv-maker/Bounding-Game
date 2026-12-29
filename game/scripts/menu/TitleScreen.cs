@@ -63,7 +63,7 @@ public partial class TitleScreen : Control
         menu.Add(_report);
         _licences = Entry("Lizenzen", "Wessen Klänge, Schrift und Programme im Spiel stecken.", OpenLicences);
         menu.Add(_licences);
-        menu.Add(Entry("Beenden", "Schließt das Spiel.", () => GetTree().Quit()));
+        menu.AddLast(Entry("Spiel beenden", "Schließt das Spiel.", () => GetTree().Quit()));
         if (RunLog.WasCutOff)
         {
             _cutOff = MenuStyle.Text("Das Spiel wurde beim letzten Mal unerwartet beendet. Was automatisch gesichert wurde, steht unter „Spiel laden“.\nMit „Fehler melden“ kannst du eine Datei darüber erstellen.", 18, MenuStyle.Ink);
