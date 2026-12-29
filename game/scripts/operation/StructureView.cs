@@ -41,7 +41,7 @@ public partial class StructureView(IGameSession session) : Node3D
         }
 
         // What waits for the end of a pause is shown as an outline, so that the click is not lost on the player.
-        var waiting = session.Waiting.OfType<BuildCommand>().ToList();
+        var waiting = session.Waiting.Select(QueueCommand.Plain).OfType<BuildCommand>().ToList();
         while (_planned.Count < waiting.Count)
         {
             _planned.Add(new FootprintGhost());

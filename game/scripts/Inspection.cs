@@ -575,12 +575,13 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var mask = button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left;
             _steps.Enqueue(new InputEventMouseMotion { Position = from, GlobalPosition = from });
             if (parts[0] == "move") continue;
+            var isShifted = wishes.GetValueOrDefault("--press", "").Split(',').Contains("Shift");
             for (var press = 0; press < (parts[0] == "double" ? 2 : 1); press++)
             {
-                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1 });
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1, ShiftPressed = isShifted });
                 if (to != from) _steps.Enqueue(new InputEventMouseMotion { Position = to, GlobalPosition = to, ButtonMask = mask });
                 if (parts[0] is "rhold" or "lhold") continue;
-                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to, ShiftPressed = parts[0] == "corner" });
+                _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to, ShiftPressed = isShifted || parts[0] == "corner" });
             }
         }
     }
