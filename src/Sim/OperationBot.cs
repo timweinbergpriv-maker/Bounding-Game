@@ -75,6 +75,8 @@ public sealed class OperationBot(int player, GameMap map) : IBot
 
     public int Player => player;
 
+    public bool IsDue(int tick) => tick % TicksBetweenThoughts == 1;
+
     private readonly record struct Unit(int Id, SquadType Type, Vector2 Centre, List<SoldierState> Men)
     {
         public int Fit => Men.Count;
@@ -88,7 +90,7 @@ public sealed class OperationBot(int player, GameMap map) : IBot
 
     public IEnumerable<Command> Think(Snapshot snapshot)
     {
-        if (snapshot.Operation is not { Winner: < 0 } state || snapshot.Tick % TicksBetweenThoughts != 1) return [];
+        if (snapshot.Operation is not { Winner: < 0 } state || !IsDue(snapshot.Tick)) return [];
         var own = state.Structures.Where(structure => structure.Player == player).ToList();
         if (!own.Exists(structure => structure.Kind == StructureKind.Base)) return [];
         var home = Middle(own.Find(structure => structure.Kind == StructureKind.Base));
