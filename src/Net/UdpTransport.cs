@@ -138,11 +138,21 @@ public sealed class UdpTransport : ITransport
     /// <summary>True while <see cref="Knock"/> is still at it.</summary>
     public bool IsKnocking => _knocks.Count > 0;
 
+    /// <summary>
+    /// True if the internet sees this port under its own number, and under the same one from everywhere. That is
+    /// how an ordinary home router does it, and two games that call each other over IPv4 get through there.
+    /// </summary>
+    public bool IsPlainlyReached => PublicEndPoint is { } seen && KeepsPort && seen.Port == Port;
+
     /// <summary>Every way this game may be reached by, as far as known by now, to pass on to the other player.</summary>
-    public Invite Describe(bool isAnswer = false)
+    /// <param name="answerTo">The invitation this is the answer to. Without one it is an invitation itself.</param>
+    public Invite Describe(Invite? answerTo = null)
     {
         IPEndPoint? Here(IPAddress? address) => address is null ? null : new IPEndPoint(address, Port);
-        return new Invite(PublicEndPoint, Here(Addresses.InHomeNetwork()), Here(Addresses.TowardsInternet()), isAnswer);
+        // The IPv6 address makes a code three times as long. So it only goes in where it may be needed: into an
+        // invitation when IPv4 alone looks doubtful here, and into an answer when the host has given his.
+        var withGlobal = answerTo is null ? !IsPlainlyReached : answerTo.Global is not null;
+        return new Invite(PublicEndPoint, Here(Addresses.InHomeNetwork()), withGlobal ? Here(Addresses.TowardsInternet()) : null, answerTo is not null);
     }
 
     /// <summary>Waits for clients on the given port. Port 0 takes any free one.</summary>
@@ -189,7 +199,8 @@ public sealed class UdpTransport : ITransport
         transport._manager.MaxConnectAttempts = Math.Max(1, (int)(patience.TotalMilliseconds / transport._manager.ReconnectDelay));
         try
         {
-            if (!transport._manager.Start()) throw new InvalidOperationException("No free port.");
+            // From the port of the game if it is free: then the answer to an invitation is as short as the invitation.
+            if (!transport._manager.Start(Protocol.DefaultPort) && !transport._manager.Start()) throw new InvalidOperationException("No free port.");
             transport._ways.AddRange(ways.Distinct());
             foreach (var way in transport._ways)
                 if (transport._manager.Connect(way, Key) is { } attempt) transport._attempts.Add(attempt);

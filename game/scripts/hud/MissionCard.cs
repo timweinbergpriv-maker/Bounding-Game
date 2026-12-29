@@ -81,7 +81,7 @@ public partial class MissionCard : PanelContainer
 
     public override void _Input(InputEvent input)
     {
-        if (!Visible || Controls.IsTyping) return;
+        if (!Visible || Controls.AreTaken) return;
         if (input.IsActionPressed("ui_cancel")) Close();
         else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Godot.Key.Delete }) Do(MissionDeed.Remove);
         else return;

@@ -35,6 +35,9 @@ public partial class NetStatus : CanvasLayer
     /// <summary>A text for the player to pass on, with the name of the button that copies it and what the button says afterwards.</summary>
     public sealed record Offer(string Label, string Done, string Text);
 
+    /// <summary>The longest invitation that is shown in full: four groups of four signs with their dashes.</summary>
+    private const int MostToReadOut = 19;
+
     public override void _Ready()
     {
         Layer = 5;
@@ -55,7 +58,7 @@ public partial class NetStatus : CanvasLayer
         _offers.AddThemeConstantOverride("separation", 12);
         _box.AddChild(_offers);
         _copy = new ChoiceEntry("", 18, Copy, ButtonLook.Main) { Visible = false }
-            .Explain("Legt den Text in die Zwischenablage. So kannst du ihn deinem Mitspieler in eine Nachricht einfügen.");
+            .Explain("Legt den Text in die Zwischenablage. So kannst du ihn deinem Mitspieler in eine Nachricht einfügen. Er nennt die Adresse deines Anschlusses und bleibt darum gleich, solange die sich nicht ändert.");
         _offers.AddChild(_copy);
         _paste = new ChoiceEntry("", 18, () => _toPaste?.Invoke()) { Visible = false }
             .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
@@ -174,12 +177,16 @@ public partial class NetStatus : CanvasLayer
     };
 
     /// <summary>What someone who joins by invitation is told while the host does not answer yet.</summary>
-    public static (string Details, Offer? Answer) ExplainJoining(UdpTransport line)
+    public static (string Details, Offer? Answer) ExplainJoining(UdpTransport line, Invite invite)
     {
         if (line.Search == AddressSearch.Asking) return ("", null);
-        var answer = line.Describe(isAnswer: true);
+        var answer = line.Describe(answerTo: invite);
         if (answer.IsEmpty) return ("Dieser Rechner hängt an keinem Netzwerk.", null);
-        return ("Dein Mitspieler muss dich noch hereinlassen. Schick ihm diese Antwort, er fügt sie in seinem Spiel ein.",
+        // A short invitation leaves out the way that would get around a router like this one.
+        var hard = !line.KeepsPort && invite.Global is null
+            ? "Dein Anschluss macht es schwer, bei anderen hereinzukommen. Klappt es nicht, eröffne besser du das Spiel und lade ihn ein."
+            : "";
+        return (Lines("Dein Mitspieler muss dich noch hereinlassen. Schick ihm diese Antwort, er fügt sie in seinem Spiel ein.", hard),
             new Offer("Antwort kopieren", "Antwort kopiert", answer.Code));
     }
 
@@ -194,7 +201,7 @@ public partial class NetStatus : CanvasLayer
         var invite = line.Describe();
         var isOpen = router is { State: RouterState.Open, Address: not null };
         // What the router has promised beats what a server has seen.
-        if (isOpen) invite = invite with { Public = new IPEndPoint(router!.Address!, router.PublicPort) };
+        if (isOpen) invite = invite with { Public = new IPEndPoint(router!.Address!, router.PublicPort), Global = null };
         if (invite.IsEmpty)
         {
             return (missing == Absence.NotYetThere
@@ -208,6 +215,8 @@ public partial class NetStatus : CanvasLayer
             Absence.Left => "Die Partie hält an. Mit deiner Einladung kann er wieder beitreten.",
             Absence.LineBroke when line.IsKnocking => "Die Partie hält an. Das Spiel versucht, ihn wieder hereinzuholen. Deine Einladung gilt weiter.",
             Absence.LineBroke => "Die Partie hält an. Er kam nicht von allein zurück. Mit deiner Einladung kann er wieder beitreten.",
+            // Short enough to read out to someone who is on the phone anyway.
+            _ when invite.Code.Length <= MostToReadOut => Words.Of($"Schick deinem Mitspieler die Einladung {invite.Code} oder sag sie ihm an. Er trägt sie unter „Mehrspieler“ ein und tritt bei."),
             _ => "Schick deinem Mitspieler die Einladung. Er fügt sie unter „Mehrspieler“ ein und tritt bei.",
         };
         if (isOpen) return (Lines(passOn, "Dein Router lässt ihn durch."), offer, false);

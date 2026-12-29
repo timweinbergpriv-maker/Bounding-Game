@@ -34,9 +34,17 @@ internal readonly record struct Barrier(int EnemyId, Vector2 Place, float Weight
 internal sealed partial class Tactics(World world, Squad squad)
 {
     private const float ContactSeconds = 15;
-    private const float StopWorkSeconds = 5;
+    /// <summary>So long after the last shot at the squad half of it still covers the work of the others.</summary>
+    private const float CoverWorkSeconds = 15;
+
+    /// <summary>After so much quiet a squad that a fight drove from its work goes back to it.</summary>
+    private const float ResumeWorkSeconds = 20;
+
+    /// <summary>So long nobody of the squad has had bullets close around him: the enemy is still there, but the squad has the upper hand.</summary>
+    private const float UpperHandSeconds = 12;
     /// <summary>How near to his piece of work a man has to stand to work on it, in metres.</summary>
     internal const float WorkReach = 0.8f;
+    private const float WorkReachBeside = 2;
     private const float BehindObstacle = 6;
     private const float ComesFromAfar = 5;
     private const float BoundMetres = 18;
@@ -106,6 +114,21 @@ internal sealed partial class Tactics(World world, Squad squad)
     private List<int> _sites = [];
     private Vector2 _workMiddle;
     private WorkKind _workKind;
+
+    /// <summary>True from the order to build something until it is finished or the player orders something else.</summary>
+    private bool _hasWork;
+
+    /// <summary>The men who keep the enemy busy while the others work on.</summary>
+    private List<int> _coverers = [];
+
+    /// <summary>How many could work when the shooting began: one fewer, and the fire is too much to work under.</summary>
+    private int _ableAtWork;
+
+    /// <summary>Since this tick nobody of the squad has had bullets close around him.</summary>
+    private int _calmSince;
+
+    /// <summary>True while the squad works on with an enemy about, because that one cannot get at it.</summary>
+    private bool _hasUpperHand;
     private bool _clears;
     private float _workFacing;
     private readonly Front _front = new(world, squad);
@@ -221,6 +244,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         _noFlankUntil = 0;
         _isUnderWay = false;
         _helping = null;
+        (_hasWork, _coverers, _ableAtWork, _hasUpperHand) = (false, [], 0, false);
         Enter(Drill.March);
         foreach (var member in squad.Members) member.Duty = null;
     }
@@ -553,6 +577,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         Reset();
         Enter(Drill.Build);
+        _hasWork = true;
         (_sites, _workKind, _clears, _workFacing, _workMiddle) = (cells, kind, clears, facing, middle);
         (_frontTrench, _roofsNext) = (null, null);
         squad.Head(middle, facing);
@@ -565,6 +590,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         if (Drill != Drill.Build) return;
         _work.Clear();
+        (_hasWork, _coverers) = (false, []);
         world.Report(squad, "Nachschub reicht nicht zum Bauen.");
         Report = "Bau abgebrochen: zu wenig Nachschub";
         Enter(Drill.March);
@@ -626,8 +652,132 @@ internal sealed partial class Tactics(World world, Squad squad)
             fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
         if (squad.Leader is { } leader) world.Say(leader, _clears ? "Weg ist frei!" : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
         Report = null;
+        (_hasWork, _coverers) = (false, []);
         Enter(Drill.March);
     }
+
+    /// <summary>
+    /// The work goes on under fire. Half of the squad, the machine gun first, turns to the enemy
+    /// and keeps him busy; the others stay at their spades for as long as each of them can bear it.
+    /// When it is quiet again, everybody works.
+    /// </summary>
+    private void ContinueWork(List<Soldier> fit, List<Contact> threats)
+    {
+        _hasWork = true;
+        var able = fit.Where(IsAble).ToList();
+        // Shots from before the order do not count: whoever gives it right after a fight means it.
+        var isShotAt = squad.IsUnderFire(CoverWorkSeconds) && squad.LastUnderFireTick >= _drillStart;
+        var isFoughtOver = isShotAt || threats.Count > 0;
+        if (!isFoughtOver)
+        {
+            (_ableAtWork, _hasUpperHand) = (0, false);
+            if (_coverers.Count > 0)
+            {
+                _coverers = [];
+                Report = null;
+                if (squad.Leader is { } leader) world.Say(leader, "Weiterbauen!");
+            }
+        }
+        // An enemy who turns up, or fire the covering half cannot keep off the others, is a fight for the
+        // whole squad. The spades are dropped, the order stands: when the squad has the upper hand
+        // or it is over, the work goes on.
+        else if (!_hasUpperHand || IsHardPressed(fit, able))
+        {
+            _work.Clear();
+            (_coverers, _hasUpperHand) = ([], false);
+            _calmSince = world.Tick;
+            if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
+            world.Report(squad, "Stehen unter Feuer. Bauen danach weiter.");
+            Enter(Drill.March);
+            foreach (var man in fit.Where(man => man.OrderedPlace is not null && man.Climbed is null))
+            {
+                man.OrderedPlace = null;
+                man.Reconsider();
+            }
+            return;
+        }
+        else if (able.Count > 1)
+        {
+            _ableAtWork = Math.Max(_ableAtWork, able.Count);
+            var wanted = able.Count / 2;
+            var enemy = Nearest(threats)?.Position;
+            _coverers.RemoveAll(id => !able.Exists(man => man.Id == id));
+            var isNew = _coverers.Count == 0;
+            foreach (var man in able.Where(man => !_coverers.Contains(man.Id))
+                .OrderByDescending(man => man.Weapon.Type == WeaponType.MachineGun)
+                .ThenByDescending(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible))
+                .ThenByDescending(man => man == squad.Leader)
+                .ThenBy(man => enemy is { } place ? Vector2.Distance(man.Position, place) : 0)
+                .ThenBy(man => man.Id))
+            {
+                if (_coverers.Count >= wanted) break;
+                _coverers.Add(man.Id);
+                // His piece goes to whoever is free next. He fights from where he is.
+                _work.Remove(man.Id);
+                if (man.OrderedPlace is not null && man.Climbed is null) man.OrderedPlace = null;
+                man.Reconsider();
+            }
+            if (isNew && squad.Leader is { } leader)
+            {
+                world.Say(leader, "Feuerschutz! Der Rest baut weiter!");
+                world.Report(squad, "Bauen unter Feuerschutz weiter.");
+            }
+            Report = "Baut unter Feuerschutz weiter";
+        }
+
+        // Whoever lost his piece of work to a wound or a fight leaves it to the others.
+        foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
+        foreach (var man in fit.Where(m => IsAble(m) && !_coverers.Contains(m.Id) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null))
+        {
+            GiveWork(man);
+            if (Drill != Drill.Build) return;
+        }
+        // Whoever took cover on the way or was called off for something else goes back to his piece.
+        foreach (var man in fit.Where(m => IsAble(m) && m.OrderedPlace is null && m.Condition.Pressure == Pressure.Calm && _work.TryGetValue(m.Id, out var cell)
+            && Vector2.Distance(m.Position, WorkPlace(cell)) > ReachOf(cell)))
+            man.Receive(WorkPlace(_work[man.Id]), _workFacing);
+    }
+
+    /// <summary>
+    /// How close a man has to be to his piece to work on it: right at it, or next to it where a
+    /// man lies who cannot get out of the way.
+    /// </summary>
+    public float ReachOf(int cell)
+    {
+        var place = WorkPlace(cell);
+        foreach (var man in world.Soldiers)
+            if (!(man.Condition.IsConscious && IsAble(man)) && man.Vehicle is null && !man.Condition.IsEvacuated && Vector2.Distance(man.Position, place) < 1) return WorkReachBeside;
+        return WorkReach;
+    }
+
+    /// <summary>
+    /// Fire that half of the squad cannot keep off the other half: a man has been hit since the
+    /// shooting began, or one of them has the bullets close around him.
+    /// </summary>
+    private bool IsHardPressed(List<Soldier> fit, List<Soldier> able) =>
+        able.Count < _ableAtWork || fit.Any(man => man.Condition.Pressure >= Pressure.Pressed);
+
+    /// <summary>After a fight that drove the squad from its work, it takes up the spades again.</summary>
+    private void ResumeWork(List<Soldier> fit, bool hasUpperHand)
+    {
+        Enter(Drill.Build);
+        _hasUpperHand = hasUpperHand;
+        Report = null;
+        _isSetBack = false;
+        _work.Clear();
+        (_coverers, _ableAtWork) = ([], 0);
+        if (squad.Leader is { } leader && Certain(leader).Count == 0) world.Say(leader, "Weiterbauen!");
+        ContinueWork(fit, Certain(squad.Leader));
+    }
+
+    /// <summary>True while a fight keeps the squad from the work it was ordered to do.</summary>
+    public bool HasWorkWaiting => _hasWork && Drill != Drill.Build;
+
+    /// <summary>True while this man keeps the enemy busy so that the others can work on.</summary>
+    public bool CoversWork(Soldier soldier) => Drill == Drill.Build && _coverers.Contains(soldier.Id);
+
+    /// <summary>True while part of the squad covers those at work.</summary>
+    public bool IsWorkCovered => Drill == Drill.Build && _coverers.Count > 0;
 
     /// <summary>Ends fire that was ordered on a place, for example because own men are about to get there.</summary>
     public void CeaseFire()
@@ -819,24 +969,24 @@ internal sealed partial class Tactics(World world, Squad squad)
                 ContinueClearing();
                 return;
             case Drill.Build:
-                // Under fire the spades are dropped. What is dug so far stays, and the squad fights from where it is.
-                // Shots from before the order do not count: whoever gives it right after a fight means it.
-                if (squad.IsUnderFire(StopWorkSeconds) && squad.LastUnderFireTick >= _drillStart)
-                {
-                    _work.Clear();
-                    if (squad.Leader is { } leader) world.Say(leader, "Feuer! Schanzen einstellen!");
-                    Report = "Stellungsbau abgebrochen: unter Beschuss";
-                    Enter(Drill.March);
-                    return;
-                }
-                // Whoever lost his piece of work to a wound or a fight leaves it to the others.
-                foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList()) _work.Remove(id);
-                foreach (var man in fit.Where(m => IsAble(m) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null)) GiveWork(man);
-                // Whoever took cover on the way or was called off for something else goes back to his piece.
-                foreach (var man in fit.Where(m => IsAble(m) && m.OrderedPlace is null && _work.TryGetValue(m.Id, out var cell)
-                    && Vector2.Distance(m.Position, WorkPlace(cell)) > WorkReach))
-                    man.Receive(WorkPlace(_work[man.Id]), _workFacing);
+                ContinueWork(fit, threats);
                 return;
+        }
+
+        // The work the player ordered is not forgotten over a fight: once it is quiet again, the squad goes back to it.
+        if (_hasWork && Drill == Drill.March && !_hasGivenUp && fit.Any(IsAble) && !fit.Any(man => man.Condition.Spirit == Spirit.Broken))
+        {
+            if (fit.Any(man => man.Condition.Pressure > Pressure.Calm)) _calmSince = world.Tick;
+            // With no enemy left that the leader knows of, all go back to work after a while. A squad that
+            // was thrown back waits longer, but it needs nobody's help to pick up a spade.
+            var isOver = threats.Count == 0 && !squad.IsUnderFire(_isSetBack ? ResumeWorkSeconds * 3 : ResumeWorkSeconds);
+            // With the enemy still there but no longer able to get at the squad, half of it goes back to work under the rifles of the other half.
+            var hasUpperHand = threats.Count > 0 && !_isSetBack && fit.Count(IsAble) > 1 && world.Tick - _calmSince >= World.Ticks(UpperHandSeconds);
+            if (isOver || hasUpperHand)
+            {
+                ResumeWork(fit, hasUpperHand);
+                return;
+            }
         }
 
         // Thrown back from a house, nobody is sent to its windows. Into a house the enemy holds

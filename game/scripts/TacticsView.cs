@@ -54,7 +54,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         Drill.BreakAway => "Der Trupp geht vom Gegner weg. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.",
         Drill.Regroup => "Der Trupp ordnet sich nach dem Kampf und verteilt die Munition neu.",
         Drill.Clear => "Der Trupp wirft eine Handgranate durch die Tür und geht dann Raum für Raum durch das Haus.",
-        Drill.Build => "Der Trupp gräbt, baut etwas auf oder räumt ein Hindernis weg. Wird er beschossen, hört er damit auf.",
+        Drill.Build => "Der Trupp gräbt, baut etwas auf oder räumt ein Hindernis weg. Wird er beschossen, wehrt er sich zuerst. Hat er den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Nach dem Gefecht bauen wieder alle.",
         Drill.Shelter => "Der Trupp sitzt unter dem Dach, bis der Beschuss vorbei ist. Ein Mann hält im Graben Ausschau. Kommt der Gegner näher, gehen alle sofort zurück an ihre Plätze.",
         _ => null,
     };
