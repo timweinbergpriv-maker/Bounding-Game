@@ -157,7 +157,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
 
     private void StartOrder(InputEventMouseButton button)
     {
-        if (army.Selected.Count == 0) return;
+        if (army.Selected.Count == 0 || !session.CanCommand) return;
         hud.OrderCard.Close();
         _orderHeld = 0;
         _orderFrom = button.Position;
@@ -196,7 +196,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     /// <summary>The thing under the mouse that a right click would be meant for, or the one it was pressed on.</summary>
     private OrderTarget? Announced()
     {
-        if (army.Selected.Count == 0 || hud.OrderCard.HasTarget || _selectFrom is not null || IsClickTaken()) return null;
+        if (!session.CanCommand || army.Selected.Count == 0 || hud.OrderCard.HasTarget || _selectFrom is not null || IsClickTaken()) return null;
         var mouse = GetViewport().GetMousePosition();
         if (_orderTarget is not null) return IsDrag(_orderFrom, mouse) && _orderThing is { Kind: TargetKind.Enemy or TargetKind.Wounded } ? null : _orderThing;
         if (GetViewport().GuiGetHoveredControl() is not null) return null;
@@ -237,7 +237,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     /// <summary>Gives the selected squads to the other player on the own side. They leave the selection once he has them.</summary>
     private void HandOver()
     {
-        if (session is ISharedLead { IsShared: true } lead && army.Selected.Count > 0) lead.HandOver([.. army.Selected]);
+        if (session is ISharedLead { IsShared: true } lead && army.Selected.Count > 0 && session.CanCommand) lead.HandOver([.. army.Selected]);
     }
 
     private void Press(InputEventKey key)
@@ -297,7 +297,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     private void ToggleCard()
     {
         if (hud.OrderCard.IsOpen) hud.OrderCard.Close();
-        else if (army.Selected.Count > 0) OpenCard();
+        else if (army.Selected.Count > 0 && session.CanCommand) OpenCard();
     }
 
     private void OpenCard() => hud.OrderCard.OpenAbove(hud.CardCorner, [.. army.Selected], ConductsOfSelected(), army.CanDismount, planning.Send);

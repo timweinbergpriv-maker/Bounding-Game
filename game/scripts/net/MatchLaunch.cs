@@ -47,6 +47,7 @@ public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? 
 /// <param name="RematchAfter">Asks for another match after this many seconds of every match, so that a test needs no clicks: <c>--rematch=20</c>.</param>
 /// <param name="Scenario">The scripted match to play instead of one on <paramref name="Map"/>, such as a lesson of the tutorial.</param>
 /// <param name="Platoon">Who goes into it, if that is a mission of the campaign.</param>
+/// <param name="Replay">A recorded match to watch instead of playing one. <c>--replay=file</c> takes one from anywhere.</param>
 /// <param name="Loaded">A saved match to go on with instead of a new one. <c>--load=file</c> takes one from anywhere, such as a scene that a test has set up.</param>
 public sealed record MatchLaunch(
     MatchKind Kind, string Address = "127.0.0.1", int Port = Protocol.DefaultPort, int LagMs = 0, bool IsDemo = false, bool IsLogged = false,
@@ -58,6 +59,7 @@ public sealed record MatchLaunch(
     IPEndPoint[]? AddressServers = null,
     int RematchAfter = 0,
     Conditions Conditions = default,
+    ReplayLaunch? Replay = null,
     bool IsTogether = false)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
@@ -88,6 +90,7 @@ public sealed record MatchLaunch(
                 "--waves" => launch with { Defence = (launch.Defence ?? new DefenceOptions()) with { Waves = Number(value, new DefenceOptions().Waves) } },
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },
+                "--replay" when value.Length > 0 => launch with { Replay = new ReplayLaunch(ReplayFiles.Open(value)) },
                 "--together" => launch with { IsTogether = true },
                 "--netlog" => launch with { IsLogged = true },
                 "--rematch" => launch with { RematchAfter = Math.Clamp(Number(value, 20), 1, 3600) },

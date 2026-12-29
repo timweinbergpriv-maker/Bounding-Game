@@ -10,8 +10,9 @@ namespace Bounding.Game;
 /// players it also arranges a rematch, which begins as soon as both have asked for it.
 /// </summary>
 /// <param name="hud">It makes room as long as this screen is open.</param>
+/// <param name="watch">Leaves the match and shows it again from the beginning, if it was recorded.</param>
 /// <param name="canRestart">A match against the computer can begin anew from here.</param>
-public partial class EndScreen(IGameSession session, Hud hud, bool canRestart) : CanvasLayer
+public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, System.Action? watch) : CanvasLayer
 {
     private readonly Control _sheet = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _said = MenuStyle.Text("", 18, MenuStyle.Light);
@@ -85,6 +86,12 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart) :
         {
             _again = Entry("Revanche", "Fragt deinen Mitspieler nach einer neuen Partie. Sie beginnt, sobald ihr beide wollt.", ToggleRematch);
             menu.AddChild(_again);
+        }
+        if (watch is not null)
+        {
+            menu.AddChild(Entry("Wiederholung ansehen", _rematch is null
+                ? "Zeigt die Partie noch einmal von Anfang an, auf Wunsch mit beiden Seiten."
+                : "Zeigt die Partie noch einmal von Anfang an. Das beendet die Verbindung zu deinem Mitspieler.", watch));
         }
         menu.AddChild(Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
         menu.AddChild(Entry("Schlachtfeld ansehen", "Schließt diese Übersicht, damit du dich umsehen kannst.", () => ShowOver(false)));
