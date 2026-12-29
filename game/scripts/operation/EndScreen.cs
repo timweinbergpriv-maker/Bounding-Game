@@ -1,13 +1,24 @@
 using System.Linq;
+using Bounding.Net;
 using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>Appears when the operation is decided: who has won, why, and a few numbers about it.</summary>
+/// <summary>
+/// Appears when the operation is decided: who has won, why, and a few numbers about it. Between two
+/// players it also arranges a rematch, which begins as soon as both have asked for it.
+/// </summary>
+/// <param name="hud">It makes room as long as this screen is open.</param>
 /// <param name="canRestart">A match against the computer can begin anew from here.</param>
-public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLayer
+public partial class EndScreen(IGameSession session, Hud hud, bool canRestart) : CanvasLayer
 {
+    private readonly Control _sheet = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly Label _said = MenuStyle.Text("", 18, MenuStyle.Light);
+    private readonly Label _call = MenuStyle.BattleText("", 18, MenuStyle.Light);
+    private readonly VBoxContainer _corner = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly IRematch? _rematch = session as IRematch;
+    private MenuEntry? _again;
     private bool _wasShown;
 
     public override void _Ready()
@@ -18,22 +29,30 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
 
     public override void _Process(double delta)
     {
-        if (_wasShown || session.Current.Operation is not { Winner: >= 0 } operation) return;
+        if (_wasShown)
+        {
+            ShowRematch();
+            return;
+        }
+        if (session.Current.Operation is not { Winner: >= 0 } operation) return;
         _wasShown = true;
         Show(operation);
+        ShowRematch();
     }
 
     private void Show(OperationState operation)
     {
         var hasWon = operation.Winner == session.Player;
         var shade = new ColorRect { Color = new Color(MenuStyle.Night, 0.72f), MouseFilter = Control.MouseFilterEnum.Stop };
-        AddChild(shade);
+        AddChild(_sheet);
+        _sheet.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _sheet.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        AddChild(new Heading(hasWon ? "Gewonnen" : "Verloren", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
+        _sheet.AddChild(new Heading(hasWon ? "Gewonnen" : "Verloren", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
 
-        var lines = new VBoxContainer { Position = new Vector2(83, 310) };
+        var lines = new VBoxContainer { Position = new Vector2(83, 300) };
         lines.AddThemeConstantOverride("separation", 6);
-        AddChild(lines);
+        _sheet.AddChild(lines);
         lines.AddChild(MenuStyle.Text((hasWon, operation.Ending) switch
         {
             (true, Ending.Held) => "Du hast alle Wellen abgewehrt. Die Stellung ist gehalten.",
@@ -45,37 +64,128 @@ public partial class EndScreen(IGameSession session, bool canRestart) : CanvasLa
             _ => "Du hast zu lange zu wenige Orte gehalten. Deine Führung bricht die Operation ab.",
         }, 22, MenuStyle.Light));
 
-        var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
-        var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
-        var sites = operation.Sites;
-        lines.AddChild(MenuStyle.Text(operation.Defence is { } defence
-            ? Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
-            + $"Abgewehrte Wellen: {(hasWon ? defence.Wave : defence.Wave - 1)}. Ausgefallene Angreifer: {defence.Fallen}. "
-            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen.")
-            : Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}. "
-            + $"Du hältst {sites.Count(site => site.Owner == session.Player)} von {sites.Length} Orten, "
-            + $"der Gegner {sites.Count(site => site.Owner >= 0 && site.Owner != session.Player)}. "
-            + $"Von deinen {own.Count} Soldaten sind {own.Count(man => man.Wound >= Wound.Critical)} ausgefallen."),
-            18, MenuStyle.FaintLight));
+        var seconds = (int)((operation.Result?.Tick ?? session.Current.Tick) * Simulation.TickSeconds);
+        lines.AddChild(MenuStyle.Text(Words.Of($"Dauer {seconds / 60}:{seconds % 60:00}"), 18, MenuStyle.FaintLight));
+        // A match that was saved after its end by an older version has no figures.
+        if (operation.Result is { Sides: [_, _] sides })
+        {
+            lines.AddChild(operation.Defence is { } defence
+                ? DefenceTable(sides[session.Player], hasWon ? defence.Wave : defence.Wave - 1, defence.Fallen)
+                : Table(sides[session.Player], sides[1 - session.Player]));
+        }
 
-        var menu = new VBoxContainer { Position = new Vector2(83, 430) };
+        lines.AddChild(new Control { CustomMinimumSize = new Vector2(0, _rematch is null ? 26 : 10) });
+        if (_rematch is not null) lines.AddChild(_said);
+        var menu = new VBoxContainer();
         menu.AddThemeConstantOverride("separation", 8);
-        AddChild(menu);
-        MenuEntry first;
+        lines.AddChild(menu);
         if (canRestart)
+            menu.AddChild(Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+        if (_rematch is not null)
         {
-            first = Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene());
-            menu.AddChild(first);
-            menu.AddChild(Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+            _again = Entry("Revanche", "Fragt deinen Mitspieler nach einer neuen Partie. Sie beginnt, sobald ihr beide wollt.", ToggleRematch);
+            menu.AddChild(_again);
         }
-        else
-        {
-            first = Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene));
-            menu.AddChild(first);
-        }
-        menu.AddChild(Entry("Schlachtfeld ansehen", "Schließt diese Übersicht. Über das Menü kommst du jederzeit zurück zum Hauptmenü.", () => Visible = false));
+        menu.AddChild(Entry("Zum Hauptmenü", "Geht zurück zum Hauptmenü.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene)));
+        menu.AddChild(Entry("Schlachtfeld ansehen", "Schließt diese Übersicht, damit du dich umsehen kannst.", () => ShowOver(false)));
+
+        // The way back stands below the clock and the news.
+        _corner.AddThemeConstantOverride("separation", 2);
+        _call.HorizontalAlignment = HorizontalAlignment.Center;
+        _corner.AddChild(_call);
+        var back = Entry("Zur Übersicht", "Zeigt das Ergebnis der Operation wieder an.", () => ShowOver(true));
+        back.TextSize = 20;
+        back.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        back.FocusMode = Control.FocusModeEnum.None;
+        _corner.AddChild(back);
+        AddChild(_corner);
+        _corner.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _corner.GrowHorizontal = Control.GrowDirection.Both;
+        _corner.OffsetTop = _corner.OffsetBottom = 118;
+
         Visible = true;
-        first.GrabFocus();
+        ShowOver(true);
+        menu.GetChild<MenuEntry>(0).GrabFocus();
+    }
+
+    private void ShowOver(bool isOpen)
+    {
+        _sheet.Visible = isOpen;
+        _corner.Visible = !isOpen;
+        hud.Visible = !isOpen;
+    }
+
+    private void ToggleRematch()
+    {
+        if (_rematch!.WantsRematch) _rematch.TakeBackRematch();
+        else _rematch.AskForRematch();
+        ShowRematch();
+    }
+
+    private void ShowRematch()
+    {
+        if (_rematch is null || _again is null) return;
+        _again.Disabled = !_rematch.CanRematch;
+        _again.Text = _rematch.WantsRematch ? "Revanche zurücknehmen" : "Revanche";
+        _said.Text = !_rematch.CanRematch ? "Dein Mitspieler ist nicht mehr da."
+            : _rematch.OtherWantsRematch ? "Dein Mitspieler möchte eine Revanche."
+            : _rematch.WantsRematch ? "Warte auf die Antwort deines Mitspielers …"
+            : "";
+        _call.Text = _rematch is { CanRematch: true, OtherWantsRematch: true } ? _said.Text : "";
+        _call.Visible = _call.Text.Length > 0;
+    }
+
+    /// <summary>What it cost both sides, the own figures first.</summary>
+    private static GridContainer Table(SideResult own, SideResult enemy)
+    {
+        var table = Grid(3);
+        Row(table, "", ["Du", "Gegner"], MenuStyle.FaintLight);
+        Count("Eingesetzte Soldaten", own.Men, enemy.Men);
+        Count("Davon ausgefallen", own.Out, enemy.Out);
+        Count("Davon gefallen", own.Dead, enemy.Dead);
+        Count("Eingesetzte Trupps", own.Squads, enemy.Squads);
+        Count("Verlorene Fahrzeuge", own.VehiclesLost, enemy.VehiclesLost);
+        Count("Verlorene Lastwagen", own.LorriesLost, enemy.LorriesLost);
+        Count("Gehaltene Orte am Ende", own.Sites, enemy.Sites);
+        return table;
+
+        void Count(string what, int mine, int theirs) => Row(table, what, [mine.ToString(), theirs.ToString()], MenuStyle.Light);
+    }
+
+    /// <summary>In a defence only the waves and the own losses count.</summary>
+    private static GridContainer DefenceTable(SideResult own, int waves, int fallenAttackers)
+    {
+        var table = Grid(2);
+        Count("Abgewehrte Wellen", waves);
+        Count("Ausgefallene Angreifer", fallenAttackers);
+        Count("Eigene Soldaten", own.Men);
+        Count("Davon ausgefallen", own.Out);
+        Count("Davon gefallen", own.Dead);
+        Count("Verlorene Fahrzeuge", own.VehiclesLost);
+        Count("Verlorene Lastwagen", own.LorriesLost);
+        return table;
+
+        void Count(string what, int figure) => Row(table, what, [figure.ToString()], MenuStyle.Light);
+    }
+
+    private static GridContainer Grid(int columns)
+    {
+        var table = new GridContainer { Columns = columns };
+        table.AddThemeConstantOverride("h_separation", 44);
+        table.AddThemeConstantOverride("v_separation", 2);
+        return table;
+    }
+
+    private static void Row(GridContainer table, string what, string[] figures, Color color)
+    {
+        table.AddChild(MenuStyle.Text(what, 18, MenuStyle.FaintLight));
+        foreach (var figure in figures)
+        {
+            var label = MenuStyle.Text(figure, 18, color);
+            label.HorizontalAlignment = HorizontalAlignment.Right;
+            label.CustomMinimumSize = new Vector2(64, 0);
+            table.AddChild(label);
+        }
     }
 
     private static MenuEntry Entry(string text, string help, System.Action pressed) =>

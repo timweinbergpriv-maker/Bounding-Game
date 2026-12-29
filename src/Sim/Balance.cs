@@ -24,7 +24,7 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 /// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null, bool Thermal = false)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
@@ -106,6 +106,17 @@ public sealed record PerceptionValues(
 /// the uncertainty back down to <see cref="ShotConfirmsWithin"/>.
 /// </summary>
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
+
+/// <summary>
+/// What the time of day does. Sight is the distance in metres at which a man can no longer be made out with the naked eye,
+/// thermal sight the same through a thermal sight; without a number the light does not limit it.
+/// </summary>
+public sealed record DaylightValues(float Hearing, float? Sight = null, float? ThermalSight = null);
+
+/// <summary>What rain, fog or snow in the air do. This sight also holds for thermal sights and muzzle flashes.</summary>
+public sealed record WeatherValues(float Hearing, float ShotError, float? Sight = null);
+
+public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
@@ -214,21 +225,35 @@ public sealed record DecisionValues(
 /// <param name="Strength">How much an explosion has to bring to destroy it, as with the houses: for every metre of wall.</param>
 public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height, float Strength);
 
+/// <summary>
+/// Men for squads that have lost some. They come with the lorry from the edge of the map, so many
+/// at most on each, and every one of them costs supply.
+/// </summary>
+public sealed record ReplacementValues(int PerLorry, float Cost);
+
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 /// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
 
+/// <summary>How large the armies of an operation become.</summary>
+/// <param name="StartMen">How many men a side may have without any site.</param>
+/// <param name="MenPerSite">How many more each linked site allows.</param>
+/// <param name="StartRifles">How many squads of riflemen are there from the start.</param>
+/// <param name="Supply">By how much more supply there is than usual, from the start and with every lorry, so that a larger army can be raised in the same time.</param>
+public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, float Supply);
+
 /// <summary>
 /// How a computer player of one level plays. It does nothing before the start seconds are over, thinks and sends for something new only every so many seconds. The first
 /// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
+/// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
 /// Storms: it goes for a defended site with gathered force instead of squad by squad, and sends for a mortar early for that.
 /// Rides: its carriers bring squads to the front.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides, bool Fortifies = true);
 
 /// <summary>
-/// The rules of an operation. Supply comes in per minute; a site counts by the houses around it;
+/// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;
 /// a road is closed for a while after an enemy stood within the block range. Every so many seconds
 /// a lorry sets out with what has come together; an enemy who stands at it alone for the ambush seconds takes its load.
 /// Explosions wear the buildings down. A base keeps BaseLeft of itself whatever hits it, and a hit that
@@ -244,14 +269,14 @@ public sealed record OutpostValues(
     float RoadRange, float Spacing, int Most, float Stock, float Load, float Reserve, float Range, float FallRange, float FallSeconds);
 
 public sealed record OperationValues(
-    float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, int StartMen, int MenPerSite,
+    float StartSupply, float BaseInflow, Dictionary<SiteKind, float> SiteInflow, Dictionary<ForceSize, ForceValues> Forces, int MostMen,
     float BuildRadius, float WorkRange, int FullCrew, int QueueLength,
     Dictionary<StructureKind, StructureValues> Structures, Dictionary<SquadType, RecruitValues> Squads,
     Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
-    OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
+    OutpostValues Outpost, float MagazineCost, float MagazineSeconds, ReplacementValues Replacements,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
@@ -276,6 +301,7 @@ public sealed record Balance(
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,
+    ConditionRules Conditions,
     TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,

@@ -156,7 +156,7 @@ public class OperationBotTests
         Assert.True(men[(int)BotLevel.Easy] < men[(int)BotLevel.Normal] && men[(int)BotLevel.Normal] <= men[(int)BotLevel.Hard], string.Join(", ", men));
     }
 
-    /// <summary>Sends the squads of the computer player's enemy to a site and gives it to them.</summary>
+    /// <summary>Gives one site to the enemy of the computer player and puts squads of theirs there. All others are its own.</summary>
     private static SiteState Garrisoned(Simulation simulation, params SquadType[] types)
     {
         var operation = simulation.World.Operation!;
@@ -208,7 +208,7 @@ public class OperationBotTests
         simulation.BeginLesson();
         var home = simulation.World.Operation!.Sides[1].Base.Centre;
         foreach (var squad in simulation.Squads.Where(squad => squad.Player == 0)) foreach (var man in squad.Members) man.Condition.Evacuate();
-        simulation.AddSquad(1, SquadType.Carrier, simulation.World.Operation.Sides[1].Rally, 0);
+        simulation.AddSquad(1, SquadType.Carrier, simulation.World.Operation.Sides[1].Base.Outside(new Vector2(200, 200), 8), 0);
         var bot = new OperationBot(1, simulation.Map, level);
 
         var hasRidden = false;

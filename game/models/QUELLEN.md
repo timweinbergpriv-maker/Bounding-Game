@@ -15,9 +15,20 @@ Stand 16.12.2026, gelesen am 28.12.2026:
 - Abschnitt 5: Die Ergebnisse dürfen nicht zum Trainieren von KI-Modellen dienen und nicht als
   von Menschen gemacht ausgegeben werden. Wo ein Gesetz es verlangt, ist die KI-Herkunft anzugeben.
 
-Vor einer Veröffentlichung des Spiels noch zu klären: ob für Modelle, die Higgsfield über Meshy
-erzeugt, zusätzliche Bedingungen gelten (Abschnitt 8 der Nutzungsbedingungen), und welche
-Angaben zu KI-Inhalten der jeweilige Shop verlangt.
+Geprüft am 29.12.2026:
+
+- Das Vorlagenbild entstand nur aus einer Beschreibung, ohne fremdes Bild. Verlangt waren ausdrücklich keine Abzeichen,
+  Flaggen oder Schriften, und in der Textur ist auch nichts davon zu erkennen.
+- [Meshy](https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects) gibt zahlenden
+  Kunden und Kunden der Schnittstelle die Rechte an ihren Modellen, auch für verkaufte Spiele und ohne Nennung. Nur Modelle
+  aus dem kostenlosen Tarif stehen unter CC BY 4.0. Was für Modelle gilt, die über einen Anbieter wie Higgsfield entstehen,
+  sagt Meshy nicht. Wir verlassen uns dafür auf Abschnitt 4.4 von Higgsfield. Meshys Acceptable Use Policy, die nach
+  Abschnitt 8 mitgilt, ließ sich nicht abrufen und ist noch zu lesen.
+- An rein maschinell erzeugten Werken entsteht oft kein Urheberrecht. Andere könnten ein ähnliches Modell verwenden, ohne
+  dass sich das verbieten lässt.
+- Dass das Modell mit KI erzeugt ist, steht im Spiel unter „Lizenzen“.
+
+Welche Angaben zu KI-Inhalten ein Shop verlangt, ist vor dem Einstellen dort zu prüfen.
 
 ## Alles andere
 

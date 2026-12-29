@@ -28,7 +28,7 @@ public sealed partial class OperationBot
     private sealed record Lift(int Carrier, int Riders, Vector2 Goal, LiftStage Stage, int Since, float Damage);
 
     [IfMissing(From = nameof(NoLifts))] private readonly List<Lift> _lifts = [];
-    private static List<Lift> NoLifts() => [];
+    private List<Lift> NoLifts() => [];
 
     private bool IsLifting(int squadId) => _lifts.Exists(lift => lift.Carrier == squadId);
 
@@ -54,7 +54,7 @@ public sealed partial class OperationBot
             if (carrier.Player != player || carrier is not { Type: VehicleType.Carrier, IsWreck: false, Aboard: 0 } || carrier.Damage >= NeedsRepair
                 || IsLifting(carrier.SquadId) || IsThreatened(snapshot, carrier.Position)) continue;
             var seats = Balance.Default.Vehicles[carrier.Type].Seats;
-            var squad = units.Where(unit => unit.Type.Part() != SquadPart.Armour && unit.Fit <= seats && !IsAttacking(unit) && !_lifts.Exists(lift => lift.Riders == unit.Id)
+            var squad = units.Where(unit => unit.Type != SquadType.Engineer && unit.Type.Part() != SquadPart.Armour && unit.Fit <= seats && !IsAttacking(unit) && !_lifts.Exists(lift => lift.Riders == unit.Id)
                     && Gain(unit) > 0 && !IsThreatened(snapshot, unit.Centre))
                 .OrderByDescending(Gain).Cast<Unit?>().FirstOrDefault();
             if (squad is { } found) _lifts.Add(new(carrier.SquadId, found.Id, _goals[found.Id], LiftStage.Fetching, snapshot.Tick, carrier.Damage));

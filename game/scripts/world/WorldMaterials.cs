@@ -9,18 +9,20 @@ public static class WorldMaterials
 
     private static ImageTexture Noise => _noise ??= CreateNoise();
 
-    public static ShaderMaterial Surface(float grain = 0.25f, float grainMetres = 1.5f, float roughness = 0.92f) =>
-        Surface("surface", grain, grainMetres, roughness);
+    /// <param name="openToSky">From 0 to 1, how much snow or rain it catches. Only for what stands outside and stays there.</param>
+    public static ShaderMaterial Surface(float grain = 0.25f, float grainMetres = 1.5f, float roughness = 0.92f, float openToSky = 0) =>
+        Surface("surface", grain, grainMetres, roughness, openToSky);
 
     /// <summary>For trees, which give way in front of the camera.</summary>
-    public static ShaderMaterial Branches() => Surface("branches", 0.5f, 0.5f, 0.92f);
+    public static ShaderMaterial Branches() => Surface("branches", 0.5f, 0.5f, 0.92f, openToSky: 0.75f);
 
-    private static ShaderMaterial Surface(string shader, float grain, float grainMetres, float roughness)
+    private static ShaderMaterial Surface(string shader, float grain, float grainMetres, float roughness, float openToSky)
     {
         var material = Load(shader);
         material.SetShaderParameter("grain", grain);
         material.SetShaderParameter("grain_metres", grainMetres);
         material.SetShaderParameter("roughness", roughness);
+        material.SetShaderParameter("open_to_sky", openToSky);
         return material;
     }
 
@@ -44,6 +46,20 @@ public static class WorldMaterials
 
     /// <summary>One point per cell of the map. Where it is white, the ground and its grass are not drawn.</summary>
     public static void LeaveOut(Texture2D pits) => RenderingServer.GlobalShaderParameterSet("pits", pits);
+
+    /// <summary>What the weather does to everything outside, from 0 to 1, and how light smoke and dust are.</summary>
+    public static void SetWeather(float snow, float wet, float brightness)
+    {
+        Brightness = brightness;
+        RenderingServer.GlobalShaderParameterSet("snow", snow);
+        RenderingServer.GlobalShaderParameterSet("wet", wet);
+        RenderingServer.GlobalShaderParameterSet("brightness", brightness);
+    }
+
+    /// <summary>For what is drawn without light, such as dust: 1 by day, less in the dark.</summary>
+    public static float Brightness { get; private set; } = 1;
+
+    public static ShaderMaterial Precipitation() => Load("precipitation");
 
     public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
     {

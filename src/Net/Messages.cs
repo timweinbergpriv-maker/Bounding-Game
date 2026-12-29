@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 27;
+    public const int Version = 31;
 
     public const int DefaultPort = 24680;
 }
@@ -18,12 +18,24 @@ internal enum MessageType : byte
     Command = 2,
     Received = 3,
 
+    /// <summary>One byte: 1 if this player wants another match, 0 if he takes that back.</summary>
+    Rematch = 4,
+
     // Host to client
     Welcome = 16,
     Refusal = 17,
     Text = 18,
     Snapshot = 19,
     Piece = 20,
+
+    /// <summary>One byte: whether the host wants another match.</summary>
+    RematchWish = 21,
+
+    /// <summary>
+    /// A snapshot of every second match. A late one of the match before can then never be taken for
+    /// one of the new match, which begins counting its ticks from zero again.
+    /// </summary>
+    SnapshotOdd = 22,
 }
 
 public enum Refusal : byte
@@ -39,9 +51,9 @@ public enum Refusal : byte
 
 /// <summary>
 /// Which match is played. The map is the village or the code of a generated one, from which every
-/// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up.
+/// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up, Conditions are the time of day and the weather.
 /// </summary>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null)
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default)
 {
     public const string Village = "village";
 
@@ -52,22 +64,32 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
 
     public Simulation CreateSimulation()
     {
-        var simulation = new Simulation(CreateMap(Map), Seed);
-        if (Mode == GameMode.Operation) simulation.BeginOperation();
+        var simulation = new Simulation(CreateMap(Map, Conditions), Seed);
+        if (Mode == GameMode.Operation) simulation.BeginOperation(Force);
         else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;
     }
 
-    public static GameMap CreateMap(string map) =>
-        map == Village ? VillageMatch.CreateMap()
-        : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
-        : throw new ArgumentException($"Unknown map {map}.");
+    public static GameMap CreateMap(string map, Conditions conditions = default)
+    {
+        var land = map == Village ? VillageMatch.CreateMap()
+            : MapSettings.FromCode(map) is { } settings ? MapGenerator.Create(settings)
+            : throw new ArgumentException($"Unknown map {map}.");
+        land.Conditions = conditions;
+        return land;
+    }
 }
 
 /// <summary>What the host tells a client who may join.</summary>
-internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int TicksPerSnapshot)
+/// <param name="Match">Rises with every new match on this line. The same number again means: back in the match that was running.</param>
+internal sealed record Welcome(int Player, string Map, Conditions Conditions, int TicksPerSecond, int TicksPerSnapshot, int Match = 0)
 {
+    /// <summary>The type that snapshots of this match travel under.</summary>
+    public MessageType SnapshotType => SnapshotTypeOf(Match);
+
+    public static MessageType SnapshotTypeOf(int match) => match % 2 == 0 ? MessageType.Snapshot : MessageType.SnapshotOdd;
+
     private const int LongestName = 64;
 
     public void Write(ByteWriter writer)
@@ -75,13 +97,16 @@ internal sealed record Welcome(int Player, string Map, int TicksPerSecond, int T
         writer.Byte((byte)MessageType.Welcome);
         writer.Byte((byte)Player);
         writer.Text(Map);
+        writer.Byte((byte)Conditions.Daylight);
+        writer.Byte((byte)Conditions.Weather);
         writer.Byte((byte)TicksPerSecond);
         writer.Byte((byte)TicksPerSnapshot);
+        writer.UInt(Match);
     }
 
     public static Welcome Read(ref ByteReader reader)
     {
-        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), reader.Byte(), reader.Byte());
+        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), new Conditions((Daylight)reader.Byte(), (Weather)reader.Byte()), reader.Byte(), reader.Byte(), reader.UInt(int.MaxValue));
         reader.End();
         if (welcome.TicksPerSecond == 0 || welcome.TicksPerSnapshot == 0) throw new WireException("Welcome without a rate.");
         return welcome;

@@ -6,6 +6,9 @@ public enum ClientState : byte
 {
     Connecting,
     Joined,
+
+    /// <summary>The line broke during the match, and the game is calling the host again. The picture stands still.</summary>
+    Rejoining,
     Lost,
 }
 
@@ -22,8 +25,11 @@ public enum ClientProblem : byte
     /// <summary>Every place in the match is taken.</summary>
     Full,
 
-    /// <summary>The connection broke off during the match.</summary>
+    /// <summary>The connection broke off during the match and did not come back.</summary>
     ConnectionLost,
+
+    /// <summary>The host ended the match or closed his game.</summary>
+    HostLeft,
 }
 
 /// <param name="DelayTicks">How far the picture runs behind the host. 0 picks two snapshots and a tick.</param>
@@ -33,16 +39,19 @@ public sealed record ClientOptions(int DelayTicks = 0);
 /// A client's side of a network match. It has no simulation: it shows what the host reports
 /// and sends the player's commands there.
 /// </summary>
-public sealed class ClientSession : IGameSession, IDisposable
+public sealed class ClientSession : IGameSession, IRematch, IDisposable
 {
     private readonly ITransport _transport;
     private readonly ClientOptions _options;
-    private readonly TextTable _texts = new();
-    private readonly PieceCollector _pieces = new();
+    private TextTable _texts = new();
+    private PieceCollector _pieces = new();
     private readonly List<WireSnapshot> _kept = [];
     private readonly List<WireEvent> _events = [];
     private readonly ByteWriter _writer = new();
     private Welcome? _welcome;
+
+    /// <summary>The match the picture shows. It lags behind <see cref="_welcome"/> until the first snapshot of a new match is in.</summary>
+    private int _shownMatch;
     private GameMap? _map;
     private WreckState[] _wrecks = [];
     private Playback? _playback;
@@ -55,14 +64,12 @@ public sealed class ClientSession : IGameSession, IDisposable
         _transport = transport;
         _options = options ?? new ClientOptions();
         transport.Connected += Greet;
-        transport.Disconnected += (_, cause) => Lose(
-            cause == DisconnectCause.Refused ? ClientProblem.OtherVersion
-            : State == ClientState.Connecting ? ClientProblem.Unreachable
-            : ClientProblem.ConnectionLost);
+        transport.Disconnected += Part;
         transport.Received += Receive;
     }
 
     public event Action<Snapshot>? Ticked;
+    public event Action? Restarted;
 
     public ClientState State { get; private set; }
     public ClientProblem Problem { get; private set; }
@@ -70,11 +77,16 @@ public sealed class ClientSession : IGameSession, IDisposable
     /// <summary>True once the match can be shown. Before that, only the state and the problem may be asked for.</summary>
     public bool IsReady => _playback?.Current is not null;
 
+    /// <remarks>The same player in every match on this line: the host keeps the places.</remarks>
     public int Player => (_welcome ?? throw NotReady()).Player;
     public GameMap Map => _map ?? throw NotReady();
     public Snapshot Previous => _playback?.Previous ?? throw NotReady();
     public Snapshot Current => _playback?.Current ?? throw NotReady();
     public float Blend => _playback?.Blend ?? 0;
+
+    public bool WantsRematch { get; private set; }
+    public bool OtherWantsRematch { get; private set; }
+    public bool CanRematch => State == ClientState.Joined;
 
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
@@ -111,7 +123,21 @@ public sealed class ClientSession : IGameSession, IDisposable
         _transport.Flush();
     }
 
+    public void AskForRematch() => Wish(true);
+
+    public void TakeBackRematch() => Wish(false);
+
     public void Dispose() => _transport.Dispose();
+
+    private void Wish(bool wants)
+    {
+        if (State != ClientState.Joined || WantsRematch == wants) return;
+        WantsRematch = wants;
+        _writer.Clear();
+        _writer.Byte((byte)MessageType.Rematch);
+        _writer.Byte((byte)(wants ? 1 : 0));
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
 
     /// <summary>Ruins and holes in walls have to be in the map here as well, for lines of sight, ways and heights.</summary>
     private void ShowWrecks()
@@ -132,6 +158,28 @@ public sealed class ClientSession : IGameSession, IDisposable
         Transmit(_writer.Written, Delivery.Reliable);
     }
 
+    private void Part(int peer, DisconnectCause cause)
+    {
+        _host = -1;
+        switch (State)
+        {
+            case ClientState.Connecting:
+                Lose(cause == DisconnectCause.Refused ? ClientProblem.OtherVersion : ClientProblem.Unreachable);
+                break;
+            // A host who goes says so. Silence means the line, and that may come back.
+            case ClientState.Joined when cause == DisconnectCause.TimedOut && _transport.Rejoin():
+                State = ClientState.Rejoining;
+                (WantsRematch, OtherWantsRematch) = (false, false);
+                break;
+            case ClientState.Joined:
+                Lose(cause == DisconnectCause.TimedOut ? ClientProblem.ConnectionLost : ClientProblem.HostLeft);
+                break;
+            case ClientState.Rejoining:
+                Lose(cause == DisconnectCause.Refused ? ClientProblem.OtherVersion : ClientProblem.ConnectionLost);
+                break;
+        }
+    }
+
     private void Lose(ClientProblem problem)
     {
         if (State == ClientState.Lost) return;
@@ -148,22 +196,27 @@ public sealed class ClientSession : IGameSession, IDisposable
             var reader = new ByteReader(message);
             switch ((MessageType)reader.Byte())
             {
-                case MessageType.Welcome when _welcome is null && delivery == Delivery.Reliable:
+                case MessageType.Welcome when delivery == Delivery.Reliable:
                     Join(Welcome.Read(ref reader));
                     break;
-                case MessageType.Refusal when _welcome is null && delivery == Delivery.Reliable:
+                case MessageType.Refusal when State != ClientState.Joined && delivery == Delivery.Reliable:
+                    // Coming back to a host who has taken someone else meanwhile ends the same way.
                     Lose(reader.Byte() == (byte)Refusal.Full ? ClientProblem.Full : ClientProblem.OtherVersion);
                     _transport.Disconnect(_host);
+                    break;
+                case MessageType.RematchWish when delivery == Delivery.Reliable:
+                    OtherWantsRematch = reader.Byte() != 0;
                     break;
                 case MessageType.Text when delivery == Delivery.Reliable:
                     var number = reader.UInt(TextTable.Limit);
                     _texts.Learn(number, reader.Text(4 * TextTable.LongestText));
                     break;
-                case MessageType.Snapshot:
-                    Show(reader.Rest());
+                case MessageType.Snapshot or MessageType.SnapshotOdd:
+                    // A straggler of the match before travels under the other type.
+                    if (message[0] == (byte?)_welcome?.SnapshotType) Show(reader.Rest());
                     break;
                 case MessageType.Piece:
-                    if (_pieces.Add(reader.Rest()) is { Length: > 0 } whole && whole[0] == (byte)MessageType.Snapshot) Show(whole.AsSpan(1));
+                    if (_pieces.Add(reader.Rest()) is { Length: > 0 } whole && whole[0] == (byte?)_welcome?.SnapshotType) Show(whole.AsSpan(1));
                     break;
             }
         }
@@ -175,17 +228,43 @@ public sealed class ClientSession : IGameSession, IDisposable
 
     private void Join(Welcome welcome)
     {
-        if (welcome.TicksPerSecond != Simulation.TicksPerSecond || !MatchSetup.Knows(welcome.Map))
+        if (welcome.TicksPerSecond != Simulation.TicksPerSecond || !MatchSetup.Knows(welcome.Map) || !welcome.Conditions.IsKnown)
         {
             Lose(ClientProblem.OtherVersion);
             _transport.Disconnect(_host);
             return;
         }
+        var isSameMatch = _welcome is { } before && before.Match == welcome.Match && before.Map == welcome.Map && before.Conditions == welcome.Conditions && before.Player == welcome.Player;
+        // A host only knows what he has told on this line: his numbers for texts and his snapshots begin anew.
+        (_texts, _pieces) = (new TextTable(), new PieceCollector());
+        _kept.Clear();
+        (WantsRematch, OtherWantsRematch) = (false, false);
+        State = ClientState.Joined;
+        if (_welcome is null)
+        {
+            _welcome = welcome;
+            _shownMatch = welcome.Match;
+            Begin();
+            return;
+        }
         _welcome = welcome;
-        _map = MatchSetup.CreateMap(welcome.Map);
+        if (isSameMatch)
+        {
+            // Back in the match that was running: the picture goes on where it stood.
+            _playback?.Forgive();
+            return;
+        }
+        // Another match. The old one stays in the picture until the first snapshot of the new one is in.
+        (_newestTick, _eventsThrough) = (-1, -1);
+    }
+
+    private void Begin()
+    {
+        var welcome = _welcome!;
+        _map = MatchSetup.CreateMap(welcome.Map, welcome.Conditions);
+        _wrecks = [];
         var delay = _options.DelayTicks > 0 ? _options.DelayTicks : 2 * welcome.TicksPerSnapshot + 1;
         _playback = new Playback(welcome.TicksPerSecond, welcome.TicksPerSnapshot, delay);
-        State = ClientState.Joined;
     }
 
     private void Show(ReadOnlySpan<byte> bytes)
@@ -217,7 +296,22 @@ public sealed class ClientSession : IGameSession, IDisposable
         _newestTick = _eventsThrough = tick;
         _kept.RemoveAll(kept => kept.Tick < tick - HostSession.HistoryTicks);
         _kept.Add(wire);
-        _playback.Add(snapshot);
+        if (_shownMatch != _welcome!.Match)
+        {
+            _shownMatch = _welcome.Match;
+            Begin();
+            _playback.Add(snapshot);
+            // So that the new match can be asked for at once, like a session that has just become ready.
+            _playback.Advance(0, null);
+            // Whoever listened did so to the old match. The view is made anew and listens again.
+            var restarted = Restarted;
+            (Ticked, Restarted) = (null, null);
+            restarted?.Invoke();
+        }
+        else
+        {
+            _playback.Add(snapshot);
+        }
         Confirm(tick);
     }
 

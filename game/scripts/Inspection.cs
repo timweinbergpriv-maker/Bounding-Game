@@ -24,7 +24,7 @@ namespace Bounding.Game;
 /// with "--deed=Storm", has them do that there, or with "--dig=Trench" build that there, along a line with "--order=30,110,40,114"; "--near" counts from the
 /// first man of the squads, and the view "works,12,0" looks at what they have built, "selected,12,0" at their heavy weapon after the order; "--then=40" lets the match go on
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
-/// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
+/// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6"; with "--near" and no order they count from the first man of the selected squads.
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,rhold:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand.
@@ -48,6 +48,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private readonly Queue<Vector3> _lastShots = new();
     private readonly List<double> _times = [];
+    private readonly System.Diagnostics.Stopwatch _watch = new();
+    private double _code, _drawing, _card;
+    private bool _isWeighing;
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
@@ -96,6 +99,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
         }
     }
+
+    /// <summary>True when the game was started to take pictures or to measure.</summary>
+    public static bool IsWanted => OS.GetCmdlineUserArgs().Any(argument => argument.StartsWith("--shot", StringComparison.Ordinal) || argument.StartsWith("--measure", StringComparison.Ordinal));
 
     public static Inspection? FromCommandLine(IGameSession session, CameraRig camera, BattleViews views, ArmyView army)
     {
@@ -155,7 +161,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             : view[0] != "piloting" && WaitFor(view[0]) is { } place ? session.Map.ToWorld(place)
             : _lastShots.Count == 0 ? new Vector3(session.Map.Width, 0, session.Map.Depth) / 2
             : _lastShots.OrderBy(shot => shot.X).ElementAt(_lastShots.Count / 2);
-        camera.Show(focus, numbers[^2], numbers[^1]);
+        // "--view=start" leaves the camera where the match begins.
+        if (view[0] != "start") camera.Show(focus, numbers[^2], numbers[^1]);
 
         // In an operation squads have joined by now.
         own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
@@ -220,8 +227,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     {
         if (wishes.TryGetValue("--shells", out var shells))
         {
+            // With "--near" and no order they count from the first man of the selected squads, to show losses.
+            var from = wishes.ContainsKey("--near") && !wishes.ContainsKey("--order")
+                ? session.Current.Soldiers.First(soldier => army.Selected.Contains(soldier.SquadId)).Position : default;
             foreach (var shell in shells.Split('/').Select(place => place.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray()))
-                session.Send(new TrialShellCommand(new SimVector(shell[0], shell[1])));
+                session.Send(new TrialShellCommand(new SimVector(shell[0] + from.X, shell[1] + from.Y)));
             // The match stands still for the picture, but its dust is to settle when a time is given.
             if (wishes.ContainsKey("--after")) Engine.TimeScale = 10;
             var pause = double.Parse(wishes.GetValueOrDefault("--after", "2"), CultureInfo.InvariantCulture);
@@ -559,18 +569,33 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }
         _clock += delta;
         if (_clock > WarmUp) _times.Add(delta * 1000);
+        if (_clock > WarmUp) Weigh();
         if (_clock < WarmUp + Measured) return;
         _times.Sort();
-        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, "
+        GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, of it game code {_code / _times.Count:0.00} ms, drawing on the processor {_drawing / _times.Count:0.00} ms and on the graphics card {_card / _times.Count:0.00} ms, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
         GetTree().Quit();
+    }
+
+    /// <summary>Adds up where the time of a picture goes: all _Process and _Draw together, and the two halves of the drawing.</summary>
+    private void Weigh()
+    {
+        var viewport = GetViewport().GetViewportRid();
+        _drawing += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport) + RenderingServer.GetFrameSetupTimeCpu();
+        _card += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        if (_isWeighing) return;
+        _isWeighing = true;
+        RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+        GetTree().ProcessFrame += _watch.Restart;
+        RenderingServer.FramePreDraw += () => _code += _watch.Elapsed.TotalMilliseconds;
     }
 
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>
     private SimVector? WaitFor(string kind)
     {
         if (kind == "tent" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.AidStation).ToArray() is [var tent, ..]) return OperationText.Middle(tent);
+        if (kind == "base" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Base && one.Player == session.Player).ToArray() is [var home, ..]) return OperationText.Middle(home);
         if (kind == "outpost" && session.Current.Operation?.Structures.Where(one => one.Kind == StructureKind.Outpost).ToArray() is [var outpost, ..]) return OperationText.Middle(outpost);
         Func<SoldierState, bool>? isMeant = kind switch
         {

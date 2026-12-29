@@ -13,6 +13,9 @@ public sealed partial class OperationBot
     /// <summary>Squads this close to the meeting place have arrived.</summary>
     private const float GatheredMetres = 30;
 
+    /// <summary>Squads this close to the place itself are in the fight for it.</summary>
+    private const float InTheFight = 85;
+
     /// <summary>An attack that has lost this share of its men is called off.</summary>
     private const float MostLosses = 0.6f;
     private const float LongestAttackSeconds = 360;
@@ -33,7 +36,7 @@ public sealed partial class OperationBot
     private const float FlankWorth = 0.8f;
 
     [IfMissing(From = nameof(NoForce))] private readonly HashSet<int> _force = [];
-    private static HashSet<int> NoForce() => [];
+    private HashSet<int> NoForce() => [];
     private Vector2? _aim;
     private Vector2 _meeting;
     private bool _isUnderWay;
@@ -77,7 +80,8 @@ public sealed partial class OperationBot
                 // It waits at its own front until it is strong enough, and only then moves up.
                 var isStrong = ready.Sum(Strength) >= needed;
                 if (!isStrong) _stageStart = snapshot.Tick;
-                var here = ready.Where(unit => Vector2.Distance(unit.Centre, _meeting) < GatheredMetres).ToList();
+                // Whoever got into the fight for the place on his way there goes in with the others, or he would lie in front of it for minutes.
+                var here = ready.Where(unit => Vector2.Distance(unit.Centre, _meeting) < GatheredMetres || Vector2.Distance(unit.Centre, goal) < InTheFight).ToList();
                 var isLate = snapshot.Tick - _stageStart > World.Ticks(LongestGatherSeconds);
                 if (isStrong && here.Sum(Strength) >= needed * (isLate ? LateShare : 1) && (here.Count == ready.Count || isLate))
                 {
@@ -129,13 +133,16 @@ public sealed partial class OperationBot
                 var place = aim + Formations.Direction(back + float.DegreesToRadians(degrees)) * distance;
                 if (place.X < 8 || place.Y < 8 || place.X > map.Width - 8 || place.Y > map.Depth - 8) continue;
                 if (!map.IsPassable(place) || !map.AreConnected(map.CellOf(place), map.CellOf(front))) continue;
-                var points = -2 * _exposure.At(place, watchers) - Vector2.Distance(place, front) / 120 + MathF.Min(MathF.Abs(degrees), 55) / 55 * FlankWorth;
+                var points = -2 * _exposure.At(place, watchers) - 2 * SeenOnTheWay(place) - Vector2.Distance(place, front) / 120 + MathF.Min(MathF.Abs(degrees), 55) / 55 * FlankWorth;
                 // After a failure it comes from the other side.
                 if (_failures % 2 == 1) points += MathF.Sign(degrees) * 0.5f;
                 if (points > most) (best, most) = (place, points);
             }
         }
         return best;
+
+        // Counted as if they went straight there.
+        float SeenOnTheWay(Vector2 place) => Enumerable.Range(1, 4).Average(step => _exposure.At(Vector2.Lerp(front, place, step / 5f), watchers));
     }
 
     private static float Held(List<(Vector2 Place, float Strength)> enemies, Vector2 place) =>

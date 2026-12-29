@@ -249,6 +249,17 @@ Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 Durch einen Bach kann man waten, über einen Fluss kommt man nur auf Brücken. Jeder Fluss hat mehrere davon
 (200 m: 2, 400 m: 3, 600 m: 4, 800 m: 5, mit Stadt eine mehr; Nebenflüsse 2 bis 3).
 
+## Tageszeit und Wetter
+
+`Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit oder neblig ist. Beides bleibt eine Partie lang gleich. Die Werte stehen in `balance.json` unter `conditions`:
+
+- **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
+- **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
+
+In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts.
+
+Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
+
 ## Operation
 
 „Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
@@ -291,6 +302,15 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
+- Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
+  Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
+  kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
+  Trupp kommt zuerst dran. Wartet ein Trupp an einem Vorposten, fährt der Lastwagen nach dem Abladen am Stützpunkt
+  auch ohne Ladung dorthin weiter. Mehr Leute, als die Mannstärke erlaubt, kommen nicht, und Besatzungen von
+  Fahrzeugen werden nicht aufgefüllt. Die Neuen sind unerfahren (`Experience.New`), gehen vom Lastwagen zu ihrem
+  Trupp, und wer den Schützen mit dem Maschinengewehr oder dem Werfer ersetzt, bekommt dessen Waffe
+  (`Simulation.Join`). Am Gebäude steht, für wie viele Leute Ersatz kommt oder warum keiner kommt. Die Zahlen
+  stehen in `balance.json` unter `operation.replacements`.
 - Schaden: Explosionen setzen den Gebäuden des Stützpunkts zu. Ein beschädigtes Gebäude fordert nichts mehr an, bis
   Pioniere es repariert haben (Rechtsklick darauf, wie beim Bauen). Ist nichts mehr übrig, ist es weg, und was dort
   bestellt war, kommt zurück. Der Hauptstützpunkt lässt sich nicht wegsprengen: Ein Viertel bleibt immer stehen,
@@ -305,8 +325,20 @@ Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht�
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
-vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
+übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
+
+Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
+Sicht, möglichst seitlich vom direkten Weg, und erst mit genug Leuten geht er gemeinsam vor, mit Mörserfeuer vorweg. Auf Karten
+unter 300 Metern lässt er das, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
+und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
+
+Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
+feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
+Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Panzerminen auf der Straße und Netze kommen erst dazu,
+wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
+die Pioniere ab.
 
 ## Verteidigung
 
@@ -364,7 +396,16 @@ Einladung reicht ihr selbst weiter. Der Router wird nur gefragt, solange das Spi
 beim Verlassen nimmt das Spiel die Freigabe zurück.
 
 Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
-zum anderen Rechner und Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
+zum anderen Rechner und Datenmenge.
+
+Bricht die Verbindung ab, hält die Partie an, und beide Spiele versuchen zwei Minuten lang von allein, wieder
+zusammenzukommen: Wer beigetreten ist, ruft den Host über denselben Port wieder an, und der Host klopft bei
+ihm an, damit sein Router den Anruf durchlässt. Das Bild bleibt solange stehen. Klappt es nicht, oder hat der
+Mitspieler das Spiel verlassen, wartet der Host weiter, und dieselbe Einladung gilt noch. Schließt der Host
+sein Spiel, ist die Partie zu Ende.
+
+Am Ende einer Operation gibt es den Knopf „Revanche“. Wollen beide, beginnt über dieselbe Verbindung eine neue
+Partie auf derselben Karte, ohne neue Einladung.
 
 ### Zum Testen auf einem Rechner
 
@@ -378,6 +419,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
 | `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+| `--rematch=20` | Wünscht sich nach 20 Sekunden jeder Partie eine Revanche. Bei beiden Programmen angegeben, beginnt alle 20 Sekunden eine neue Partie über dieselbe Verbindung. |
 | `--stun=203.0.113.1:3478` | Fragt diese Adresse statt der öffentlichen Dienste, wo das Spiel von außen zu sehen ist. Mehrere mit Komma. Für das Router-Labor unten. |
 
 Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ (englisch „Customize Run
@@ -389,7 +431,7 @@ Einzelspiel das Kreuz wieder entfernen.
 
 `tools/natlab` stellt auf einem Linux-Rechner zwei Heimnetze mit je einem Router nach und prüft, ob zwei
 Spiele dahinter zusammenfinden: mit und ohne Antwort, im selben Heimnetz, mit Portfreigabe, mit Routern,
-die den Port wechseln, und über IPv6. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
+die den Port wechseln, über IPv6, und nach zwölf Sekunden toter Leitung, auch wenn beide Router dabei alles vergessen. Es braucht Root-Rechte, `iproute2` und `iptables`, und nichts
 verlässt den Rechner.
 
 ```
@@ -480,8 +522,12 @@ Hilfe braucht.
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
   eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat). `Invite.cs` ist die Einladung als
   kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
-  Router dessen Antwort durchlässt.
+  Router dessen Antwort durchlässt. `Rejoin` ruft den Host nach einem Abbruch wieder an. `IRematch`
+  (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
+- `game/licenses`: Lizenztexte, die das Spiel im Hauptmenü unter „Lizenzen“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
+  hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
+  `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.

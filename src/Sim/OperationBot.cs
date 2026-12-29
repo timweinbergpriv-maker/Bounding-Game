@@ -71,6 +71,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
+    [IfMissing(From = nameof(NewEngineers))] private readonly EngineerBot _engineers = new(player, map);
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
@@ -81,6 +82,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>Which of the heavier squads it likes best in this match. Below zero as long as it has no armoury.</summary>
     private int _taste = -1;
     [NotSaved] private SupplyRoads? _roads;
+
+    private EngineerBot NewEngineers() => new(player, map);
 
     public int Player => player;
     public BotLevel Level => _level;
@@ -117,6 +120,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         Provide(snapshot, state, own, units, home, commands);
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
+        _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
         return commands;
     }
 
@@ -133,6 +137,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
         int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
         var fighters = Enum.GetValues<SquadType>().Where(type => type.IsFighting() && type != SquadType.Engineer).Sum(Count);
+        // In a larger operation the same level has as much larger an army.
+        var most = Skill.MostFighters * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
@@ -141,18 +147,18 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         [
             (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
             (Has(StructureKind.Barracks) ? null : StructureKind.Barracks, null),
-            (null, fighters < Math.Min(Skill.FirstRifles, Skill.MostFighters) ? SquadType.Rifle : null),
+            (null, fighters < Math.Min(Skill.FirstRifles, most) ? SquadType.Rifle : null),
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
             (null, _hasMetVehicles && Stands(StructureKind.Armoury) && Count(SquadType.AntiTank) == 0 ? SquadType.AntiTank : null),
             (null, Skill.Storms && Stands(StructureKind.Armoury) && Count(SquadType.Mortar) == 0 ? SquadType.Mortar : null),
-            (null, fighters < Math.Min(3, Skill.MostFighters) ? Fighter() : null),
+            (null, fighters < Math.Min(3, most) ? Fighter() : null),
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
             (null, Stands(StructureKind.AidStation) && Count(SquadType.Medic) == 0 ? SquadType.Medic : null),
             (outpost is null || fighters < FightersForOutpost ? null : StructureKind.Outpost, null),
             (null, Vehicle()),
-            (null, fighters < Skill.MostFighters ? Fighter() : null),
+            (null, fighters < most ? Fighter() : null),
             (outpost is null ? null : StructureKind.Outpost, null),
         ];
         foreach (var (kind, type) in wishes)
@@ -224,7 +230,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             free.Remove(crew);
         }
         // What is left of a squad that was shot to pieces guards the base.
-        foreach (var worn in free.Where(unit => unit.Fit * 3 <= Balance.Default.Squads[unit.Type].Size).ToList())
+        foreach (var worn in free.Where(unit => IsWorn(snapshot, unit, state, home)).ToList())
         {
             Send(snapshot, worn, new Order(Place(worn, home)), commands);
             free.Remove(worn);
@@ -405,6 +411,19 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var spare = unit.Men.Sum(man => man.Details?.SpareMagazines ?? 0);
         var full = unit.Men.Sum(man => Balance.Default.Weapons[man.Weapon].SpareMagazines);
         return spare < unit.Men.Count || (isThere && spare * 4 < full * 3);
+    }
+
+    /// <summary>
+    /// True for what is left of a squad that was shot to pieces. Once it stands at the base, it
+    /// stays there until the lorries have brought it new men, as long as any can come.
+    /// </summary>
+    private bool IsWorn(Snapshot snapshot, Unit unit, OperationState state, Vector2 home)
+    {
+        var size = Balance.Default.Squads[unit.Type].Size;
+        if (unit.Fit * 3 <= size) return true;
+        if (unit.Type.Part() == SquadPart.Armour || Vector2.Distance(unit.Centre, home) > Rules.RefillRange) return false;
+        var alive = snapshot.Soldiers.Count(man => man.Player == player && man.SquadId == unit.Id && man.Wound < Wound.Dead);
+        return alive < size && state.IsBaseLinked && state.Men < state.MenLimit && state.Supply >= Rules.Replacements.Cost;
     }
 
     /// <summary>How many squads of the type are on their way.</summary>

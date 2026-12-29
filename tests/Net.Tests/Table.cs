@@ -10,14 +10,15 @@ internal sealed class Table : IDisposable
 
     private readonly MemoryNetwork _network;
     private readonly LineQuality _line;
-    private int _ends;
+    private readonly Dictionary<ClientSession, ITransport> _ends = [];
+    private int _lines;
 
     public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3, string map = MatchSetup.Village,
-        GameMode mode = GameMode.Battle)
+        GameMode mode = GameMode.Battle, Conditions conditions = default)
     {
         _line = line ?? new LineQuality();
         _network = new MemoryNetwork(packetSize);
-        Host = new HostSession(new MatchSetup(map, seed, mode), Line(_network.Host), options: options);
+        Host = new HostSession(new MatchSetup(map, seed, mode, Conditions: conditions), Line(_network.Host), options: options);
     }
 
     public double Now { get; private set; }
@@ -31,9 +32,21 @@ internal sealed class Table : IDisposable
 
     public ClientSession Join(ClientOptions? options = null)
     {
-        var client = new ClientSession(Line(_network.Join()), options);
+        var end = _network.Join();
+        var client = new ClientSession(Line(end), options);
         Clients.Add(client);
+        _ends[client] = end;
         return client;
+    }
+
+    /// <summary>The line to this client breaks without a word from either side.</summary>
+    public void Cut(ClientSession client) => _network.Cut(_ends[client]);
+
+    /// <summary>While true nobody gets through to the host.</summary>
+    public bool IsDown
+    {
+        get => _network.IsDown;
+        set => _network.IsDown = value;
     }
 
     /// <summary>A bare end of the line, to say things no proper client would.</summary>
@@ -114,5 +127,5 @@ internal sealed class Table : IDisposable
     }
 
     private ITransport Line(ITransport end) =>
-        _line.IsPerfect ? end : new LaggyTransport(end, _line, () => Now, seed: ++_ends);
+        _line.IsPerfect ? end : new LaggyTransport(end, _line, () => Now, seed: ++_lines);
 }

@@ -82,7 +82,7 @@ public partial class StructureModel : Node3D
                 AddMast(body, new Vector3(-length / 2 + 1.6f, 2.6f, -span / 2 + 2));
                 break;
         }
-        _body.Mesh = body.Build(WorldMaterials.Surface(0.22f, 1.1f));
+        _body.Mesh = body.Build(WorldMaterials.Surface(0.22f, 1.1f, openToSky: 0.9f));
         AddChild(_body);
 
         var debris = new MeshSketch { Place = turn };
