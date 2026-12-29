@@ -13,7 +13,18 @@ public sealed class Situation(IGameSession session, ArmyView army)
 {
     private readonly EnemyGroups _enemies = new(session);
 
-    public List<PlacedSign> Signs()
+    private List<PlacedSign> _signs = [];
+    private ulong _picture = ulong.MaxValue;
+
+    /// <summary>The same list for everyone who asks while one picture is made.</summary>
+    public IReadOnlyList<PlacedSign> Signs()
+    {
+        if (_picture == Engine.GetProcessFrames()) return _signs;
+        _picture = Engine.GetProcessFrames();
+        return _signs = WorkOut();
+    }
+
+    private List<PlacedSign> WorkOut()
     {
         var signs = new List<PlacedSign>();
         foreach (var group in _enemies.Current)

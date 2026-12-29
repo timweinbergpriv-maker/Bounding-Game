@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using Bounding.Net;
 using Bounding.Sim;
@@ -32,6 +33,7 @@ public partial class Main : Node3D
     private readonly MatchLaunch _launch = MatchLaunch.Next;
     private readonly NetStatus _status = new();
     private IGameSession? _session;
+    private TimeSpan _advancing;
     private ClientSession? _joining;
     private RouterPort? _router;
     private UdpTransport? _line;
@@ -93,6 +95,7 @@ public partial class Main : Node3D
                         Sandbox = loaded.Session.Current.Sandbox is { } practice ? new SandboxLaunch(practice.Plan, IsSetup: false) : null,
                         Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
+                        Force = loaded.Session.Current.Operation?.Force ?? _launch.Force,
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
@@ -176,7 +179,7 @@ public partial class Main : Node3D
         {
             try
             {
-                _session.Advance(delta);
+                LetPass(delta);
             }
             catch when (_autoSave is not null)
             {
@@ -186,6 +189,18 @@ public partial class Main : Node3D
             }
         }
         if (_launch.IsNetwork) Report(delta);
+    }
+
+    /// <summary>
+    /// A session waits for its steps when the pictures are slower than those. A picture that was long only because of such a
+    /// wait must not lead to the next one, so its time goes in smaller parts, for which nobody waits.
+    /// </summary>
+    private void LetPass(double delta)
+    {
+        var parts = delta >= Simulation.TickSeconds && delta - _advancing.TotalSeconds < Simulation.TickSeconds ? (int)(delta / Simulation.TickSeconds) + 1 : 1;
+        var began = Stopwatch.GetTimestamp();
+        for (var i = 0; i < parts; i++) _session!.Advance(delta / parts);
+        _advancing = Stopwatch.GetElapsedTime(began);
     }
 
     public override void _UnhandledKeyInput(InputEvent input)

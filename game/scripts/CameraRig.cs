@@ -6,6 +6,8 @@ namespace Bounding.Game;
 /// <summary>Camera looking at a point on the ground: pan, turn and zoom.</summary>
 public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi / 2) : Node3D, IGroundView
 {
+    /// <summary>Straight ahead is 1, exactly beside the camera is 0.</summary>
+    private const float LeastAhead = 0.15f;
     private const float MinDistance = 8;
     private const float SteepFrom = 130;
     private const float SightFactor = 3;
@@ -98,7 +100,11 @@ public partial class CameraRig(GameMap map, Vector3 focus, float yaw = -Mathf.Pi
         Place();
     }
 
-    public bool IsBehind(Vector3 point) => _camera.IsPositionBehind(point);
+    /// <summary>
+    /// Also true for what lies beside the camera and hardly in front of it. On the screen that would be tens of
+    /// thousands of pixels away, where a small shape has no corners left and cannot be drawn.
+    /// </summary>
+    public bool IsBehind(Vector3 point) => _camera.GlobalPosition.DirectionTo(point).Dot(-_camera.GlobalBasis.Z) < LeastAhead;
     public Vector2 ToScreen(Vector3 point) => _camera.UnprojectPosition(point);
 
     public (Vector3 From, Vector3 Direction) RayAt(Vector2 screen) => (_camera.ProjectRayOrigin(screen), _camera.ProjectRayNormal(screen));
