@@ -38,7 +38,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
         if (IsDefence) AddChoice(GameSettings.Waves);
-        else if (!hosts) AddChoice(GameSettings.Opponent);
+        else if (!hosts && !IsPractice) AddChoice(GameSettings.Opponent);
         AddChoice(GameSettings.MapKind);
         ShowLandscape();
 
@@ -93,7 +93,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(IsDefence || !hosts ? 2 : 1);
+        _rows.KeepFirst(IsDefence || !hosts && !IsPractice ? 2 : 1);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
