@@ -54,6 +54,11 @@ Leute. Seine Panzerung ist vorn am dicksten, deshalb dreht er sich im Stand zu d
 vorn etwa fünf Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
 und holt sich gegen deine eine Panzerabwehr.
 
+Panzer brauchen Platz: Durch Häuser, Wasser, Panzersperren und andere Fahrzeuge kommen sie nicht, auch nicht mit einer Ecke. In
+einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Niedrige Mauern, Hecken, Sandsäcke und Bäume drücken sie
+nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
+Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt

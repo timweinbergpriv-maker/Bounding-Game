@@ -37,7 +37,7 @@ internal sealed partial class Navigation(GameMap map)
     [NotSaved] private bool[]? _trenchSquares;
     private const int TrenchSquare = 8;
 
-    private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 1);
+    private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 2);
 
     /// <summary>Gets ready for vehicles before the match begins, because measuring a large map for them would hold up a step.</summary>
     public void ExpectVehicles() => _ = VehicleWays;
@@ -51,49 +51,29 @@ internal sealed partial class Navigation(GameMap map)
     /// <summary>A way for a vehicle, to the place or as near to it as it gets. Null when it cannot move at all.</summary>
     public List<Vector2>? FindForVehicle(int player, Vector2 from, Vector2 to) => VehicleWays.FindPath(from, to, player: player);
 
-    /// <summary>The nearest place where there is room for a vehicle.</summary>
-    public Vector2 NearestDrivable(Vector2 wish)
+    /// <summary>Whether a vehicle has room to both sides all along the straight line.</summary>
+    public bool IsWideOpen(int player, Vector2 from, Vector2 to) => VehicleWays.IsLineClear(from, to, player);
+
+    /// <summary>The nearest place where there is room for a vehicle, also for all of its hull when that is asked for.</summary>
+    public Vector2 NearestDrivable(Vector2 wish, Func<Vector2, bool>? fits = null)
     {
         const int widest = 30;
         for (var radius = 0; radius <= widest; radius++)
             for (var step = 0; step < 16; step++)
             {
                 var place = wish + Formations.Direction(step * MathF.Tau / 16) * radius;
-                if (VehicleWays.IsRoomy(place)) return place;
+                if (VehicleWays.IsRoomy(place) && fits?.Invoke(place) != false) return place;
             }
         return wish;
     }
 
-    /// <summary>Whether the middle of a vehicle may go from one place to the other.</summary>
-    public bool CanDrive(Vector2 from, Vector2 to)
-    {
-        int x = (int)MathF.Floor(to.X), z = (int)MathF.Floor(to.Y);
-        return Pathfinder.IsDrivable(map, x, z) || !Pathfinder.IsDrivable(map, (int)MathF.Floor(from.X), (int)MathF.Floor(from.Y));
-    }
-
-    /// <summary>Whether a vehicle gets from one place to the other in a straight line.</summary>
+    /// <summary>Whether a vehicle gets from one place to the other in a straight line, without pushing over trees.</summary>
     public bool CanDriveStraight(Vector2 from, Vector2 to)
     {
         var steps = (int)MathF.Ceiling(Vector2.Distance(from, to) / 0.25f);
         for (var i = 1; i <= steps; i++)
-        {
-            var place = Vector2.Lerp(from, to, (float)i / steps);
-            if (!Pathfinder.IsDrivable(map, (int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return false;
-        }
+            if (!VehicleWays.IsOpenForVehicle(Vector2.Lerp(from, to, (float)i / steps))) return false;
         return true;
-    }
-
-    /// <summary>
-    /// Where a vehicle comes to with one step. It scrapes along what stands in its way instead of
-    /// stopping at it, as men do, and stays where it is only in front of it.
-    /// </summary>
-    public Vector2 Roll(Vector2 from, Vector2 step)
-    {
-        if (CanDrive(from, from + step)) return from + step;
-        var alongX = from + new Vector2(step.X, 0);
-        var alongZ = from + new Vector2(0, step.Y);
-        var (first, second) = MathF.Abs(step.X) >= MathF.Abs(step.Y) ? (alongX, alongZ) : (alongZ, alongX);
-        return CanDrive(from, first) ? first : CanDrive(from, second) ? second : from;
     }
 
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>
@@ -360,7 +340,7 @@ internal sealed partial class Navigation(GameMap map)
                     var distance = away.Length();
                     if (distance >= space) continue;
                     // Someone straight ahead is passed on the right.
-                    var direction = distance > 0.01f ? away / distance : new Vector2(-ahead.Y, ahead.X);
+                    var direction = distance > 0.05f ? away / distance : new Vector2(-ahead.Y, ahead.X) * (soldier.Id < other.Id ? 1 : -1);
                     if (Vector2.Dot(direction, ahead) < -0.7f) direction += new Vector2(-ahead.Y, ahead.X);
                     push += direction * (1f - distance / space);
                 }
