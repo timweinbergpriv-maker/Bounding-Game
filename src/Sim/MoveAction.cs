@@ -10,6 +10,7 @@ internal sealed class MoveAction(
     private const float ArrivalDistance = 0.12f;
     private const float WaypointDistance = 0.45f;
     private const float DeadEndMetres = 2;
+    private const float BesideMetres = 5;
 
     private static readonly MovementValues Values = Balance.Default.Movement;
 
@@ -43,7 +44,7 @@ internal sealed class MoveAction(
             world.Navigation.Request(soldier, this);
             return;
         }
-        SetPath(JoinRoute(soldier.Position, soldier.Destination));
+        SetPath(JoinRoute(soldier));
     }
 
     internal override void End(Soldier soldier)
@@ -54,9 +55,22 @@ internal sealed class MoveAction(
         if (Kind == ActionKind.FollowOrder) soldier.Squad.Tactics.FinishBound(soldier);
     }
 
-    /// <summary>Joins the common way at its nearest stretch and leaves it at the end for the own place.</summary>
-    private List<Vector2> JoinRoute(Vector2 position, Vector2 destination)
+    /// <summary>
+    /// Where a man walks beside the common way: where he stands from the middle of his squad,
+    /// drawn together so that the squad stays a narrow band.
+    /// </summary>
+    private static Vector2 Beside(Soldier soldier)
     {
+        var squad = soldier.Squad;
+        var widest = 0f;
+        foreach (var man in squad.Fit) widest = MathF.Max(widest, Vector2.Distance(man.Position, squad.Centre));
+        return (soldier.Position - squad.Centre) * MathF.Min(1, BesideMetres / MathF.Max(widest, 0.01f));
+    }
+
+    /// <summary>Joins the common way at its nearest stretch and leaves it at the end for the own place.</summary>
+    private List<Vector2> JoinRoute(Soldier soldier)
+    {
+        Vector2 position = soldier.Position, destination = soldier.Destination;
         var next = 0;
         var least = Vector2.Distance(route![0], position);
         for (var i = 1; i < route.Count; i++)
@@ -67,7 +81,10 @@ internal sealed class MoveAction(
             if (distance >= least) continue;
             (least, next) = (distance, i);
         }
-        List<Vector2> rest = [.. route.Skip(next), destination];
+        // Each walks beside the common way where he stands in the squad, as far as there is room,
+        // instead of treading on the heels of the man in front.
+        var beside = Beside(soldier);
+        List<Vector2> rest = [.. route.Skip(next).Select(point => world.Navigation.IsLineClear(point, point + beside) ? point + beside : point), destination];
         // Nobody walks back to a point of the way he is past already, only to turn round there.
         while (rest.Count >= 2 && Vector2.Dot(rest[0] - position, rest[1] - rest[0]) < 0)
         {
@@ -86,11 +103,8 @@ internal sealed class MoveAction(
             rest.AddRange(direct);
             if (direct.Count > 1) break;
         }
-        // Whoever has strayed finds his own way back, around whatever lies in between.
-        if (least > 3 && world.Navigation.FindNow(position, rest[0]) is { } back) rest = [.. back, .. rest.Skip(1)];
-
         // The common way is drawn in long strides. Where a wall or a hedge stands between two of
-        // its points, he walks round it instead of running into it.
+        // its points, or between him and the way, he walks round it instead of running into it.
         var navigation = world.Navigation;
         var walkable = new List<Vector2>(rest.Count);
         var from = position;
@@ -200,7 +214,7 @@ internal sealed class MoveAction(
         if (route is not null && !_hasRejoined)
         {
             _hasRejoined = true;
-            SetPath(JoinRoute(soldier.Position, soldier.Destination));
+            SetPath(JoinRoute(soldier));
             return;
         }
         world.Navigation.Request(soldier, this);
