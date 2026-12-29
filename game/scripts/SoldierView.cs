@@ -289,6 +289,31 @@ public partial class SoldierView : Node3D
         Struck(way);
     }
 
+    /// <summary>A blast has thrown him off his feet. The simulation has him at once where he comes down.</summary>
+    public void Flung(Vector3 blast, float force, Vector3 landing)
+    {
+        Blasted(blast, force);
+        _landing = landing;
+        _sinceFlung = 0;
+    }
+
+    /// <summary>What he falls with, for a man near enough. Null for all others, who fall in a ready-made way.</summary>
+    public Ragdolls? Dolls { get; set; }
+
+    /// <summary>Nobody sees him any more, so he lies where he has got to.</summary>
+    public void Settle()
+    {
+        if (_doll is not null) ComeToRest();
+    }
+
+    /// <summary>He is the same man as this one was.</summary>
+    public void LiesLike(SoldierView other)
+    {
+        other.Settle();
+        if (other._lain is null) return;
+        (_lain, _lainYaw, _lainOnBack) = (other._lain, other._lainYaw, other._lainOnBack);
+    }
+
     /// <summary>How far he is over the wall that he climbs, from 0 to 1, and how high that is. Null while there is none.</summary>
     public (float Share, float Height)? OnWall { get; set; }
 
@@ -387,11 +412,11 @@ public partial class SoldierView : Node3D
         _covered += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.IsFit && !IsOnRamp;
+        _ring.Visible = state.IsFit && !IsOnRamp && _doll is null;
         ShowAlert(state);
 
         _waiting += seconds;
-        if (_posture is not null && _waiting < Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause)) return;
+        if (_posture is not null && _doll is null && _waiting < Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause)) return;
         var step = _waiting;
         _waiting = 0;
         var isHasty = state.Activity != Activity.Idle || _sinceShot < 1 || state.Gesture is Gesture.ThrowingGrenade or Gesture.ThrowingSmoke or Gesture.Launching or Gesture.ServingMortar
@@ -399,10 +424,13 @@ public partial class SoldierView : Node3D
         _turn.Follow(WorldSpace.ToYaw(facing) + Mathf.Pi, isHasty, step);
         BeDragged(state, _turn.Yaw, step);
         _yaw = _lie ?? _turn.Yaw;
+        // As he has come to lie, until he is moved or gets up.
+        if (_doll is not null || _lain is not null) _yaw = Mathf.LerpAngle(_lainYaw, _yaw, _posture == Posture.Fallen ? Mathf.SmoothStep(0, 1, _drag) : Mathf.SmoothStep(0.3f, 1, _change));
         Lean(step);
         Pose(state, lift, step);
         _rig.Basis = new Basis(_slope) * new Basis(Vector3.Up, _yaw);
         BeBlasted();
+        if (_untilLimp > 0) GoLimpSoon(step);
     }
 
     /// <summary>Whoever is pulled along while he is down comes to lie on his back with his head towards his helper.</summary>
@@ -423,12 +451,13 @@ public partial class SoldierView : Node3D
         var isFirst = _posture is null;
         var posture = PostureOf(state);
         // Nothing moves any more.
-        if (_posture == Posture.Fallen && posture == Posture.Fallen && _change >= 1 && _drag == 0 && _isSettled) return;
+        if (_posture == Posture.Fallen && posture == Posture.Fallen && _change >= 1 && _drag == 0 && _isSettled && _doll is null) return;
         _isSettled = _drag == 0;
 
         _clock += seconds;
         _sinceShot += seconds;
         _sinceBlast += seconds;
+        _sinceFlung += seconds;
         _sinceRocket += seconds;
         _sinceBomb += seconds;
         _sinceRound += seconds;
@@ -441,18 +470,25 @@ public partial class SoldierView : Node3D
         {
             if (!isFirst)
             {
+                Settle();
                 // Whoever is hit while running falls the way he ran.
                 _from = Still(_posture!.Value);
                 // It is in the air already.
                 if (posture == Posture.Steering && HasLaunched) _from = _from with { Tool = Tool.None };
                 if (_moving > 0.5f && !_isProne) _from = BodyPose.Blend(_from, Moving(state with { Stance = Stance.Standing, Activity = Activity.Running }), _moving);
             }
-            _rises = !isFirst && _isProne && _posture is Posture.Prone or Posture.Hugging && posture is Posture.Relaxed or Posture.Aiming;
+            _rises = !isFirst && _isProne && (_posture is Posture.Prone or Posture.Hugging || _posture == Posture.Fallen && _lain is not null) && posture is Posture.Relaxed or Posture.Aiming;
             _sinks = !isFirst && !_isProne && _moving <= 0.5f && _posture is Posture.Relaxed or Posture.Aiming && posture is Posture.Prone or Posture.Hugging;
             _isDiving = !isFirst && !_isProne && _moving > 0.5f && posture is Posture.Prone or Posture.Hugging;
             _wasUpright = !isFirst && !_isProne;
-            _thrown = posture == Posture.Fallen && _sinceBlast < 0.4f && !isFirst
+            _thrown = posture == Posture.Fallen && _sinceFlung < 0.4f && !isFirst
                 ? (Mathf.Min(6.6f, 2.1f + 1.9f * _blastForce), _blastedAt, _blastForce > 1.5f ? 1 : 0) : null;
+            _untilLimp = 0;
+            if (posture == Posture.Fallen && !isFirst && Dolls is not null && state.Lift == 0 && _bearing == Bearing.None)
+            {
+                if (_thrown is { } thrown && BeThrown(thrown.Rise)) _thrown = null;
+                else if (_thrown is null) _untilLimp = LimpAfter;
+            }
             if (posture == Posture.Fallen) _fellStanding = _height > (KneelingHeight + StandingHeight) / 2 || _moving > 0.5f;
             _change = isFirst ? 1 : 0;
             // Whoever comes into view at his mortar has set it up long ago.
@@ -476,6 +512,12 @@ public partial class SoldierView : Node3D
         _moving = isFirst ? isMoving ? 1 : 0 : Mathf.MoveToward(_moving, isMoving ? 1 : 0, seconds * 4);
         _back = isFirst ? Crowded : Mathf.Lerp(_back, Crowded, 1 - Mathf.Exp(-5 * seconds));
         _lift = Mathf.Lerp(_lift, lift, 1 - Mathf.Exp(-5 * seconds));
+        if (posture != Posture.Fallen && _change >= 1) _lain = null;
+        if (posture == Posture.Fallen && (_doll is not null || _lain is not null))
+        {
+            LieLimp();
+            return;
+        }
         _stands = Vector3.Up * _lift + new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag) - _back) + (_closer = Closer(posture, seconds));
         // The ring of a man in a hole lies on the earth around it.
         _ring.Position = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, -_back) + (posture == Posture.LayingMine ? Vector3.Zero : _closer) + Vector3.Up * (_lift < -0.1f ? 0.3f : 0.06f + Mathf.Min(_lift, 0.3f));
@@ -560,7 +602,8 @@ public partial class SoldierView : Node3D
     private Posture PostureOf(in SoldierState state)
     {
         if (_bearing == Bearing.LiesOn) return Posture.OnStretcher;
-        if (state.Wound >= Wound.Critical) return Posture.Fallen;
+        // Whoever has been knocked down gets up again after a while.
+        if (state.Wound >= Wound.Critical || state.KnockedDown) return Posture.Fallen;
         // Badly wounded he lies where he was hit, his face down.
         if (state.Gesture == Gesture.GivenUp) return state.Stance == Stance.Prone ? Posture.Hugging : Posture.GivenUp;
         var isIdle = state.Activity == Activity.Idle;
@@ -628,6 +671,7 @@ public partial class SoldierView : Node3D
     /// <summary>How he stays in one place, on the way from his last posture.</summary>
     private BodyPose Still(Posture posture)
     {
+        if (posture == Posture.Fallen && _lain is { } lain) return lain;
         var pose = posture switch
         {
             Posture.Relaxed => AtEdge(BodyPose.Ready),
@@ -678,7 +722,8 @@ public partial class SoldierView : Node3D
         if (_rises || _sinks)
         {
             var isKneeling = _height < (KneelingHeight + StandingHeight) / 2;
-            var between = BodyPose.Rising(_rises ? _change : 1 - _change, isKneeling);
+            var between = _rises && _lain is { } lay ? _lainOnBack ? BodyPose.RisingFromBack(_change, isKneeling, lay.HipsAt) : BodyPose.Rising(_change, isKneeling, lay.HipsAt)
+                : BodyPose.Rising(_rises ? _change : 1 - _change, isKneeling);
             return BodyPose.Blend(BodyPose.Blend(_from, between, Mathf.SmoothStep(0, 0.22f, _change)), pose, Mathf.SmoothStep(0.62f, 1, _change));
         }
         if (posture == Posture.Fallen && _wasUpright && !_fellStanding) return Through(BodyPose.Buckling(FallsBackwards), pose, 0.42f);
@@ -717,6 +762,83 @@ public partial class SoldierView : Node3D
             _kick += _kickSpeed * step;
         }
         if (_kick.LengthSquared() < 1e-8f && _kickSpeed.LengthSquared() < 1e-5f) (_kick, _kickSpeed) = (Vector2.Zero, Vector2.Zero);
+    }
+
+    private Ragdoll? _doll;
+    private BodyPose? _lain;
+    private float _lainYaw;
+    private bool _lainOnBack;
+    private Vector3 _landing;
+    private float _sinceFlung = 1000;
+    private float _untilLimp;
+    private Transform3D[]? _parts, _partsBefore;
+
+    /// <summary>Whoever is shot still reels for so long before his body gives way.</summary>
+    private const float LimpAfter = 0.24f;
+
+    private Transform3D Rig => new(new Basis(Vector3.Up, _lainYaw), GlobalPosition + _rig.Position);
+
+    /// <summary>The blast takes him away as a limp body. False when too many are in the air already.</summary>
+    private bool BeThrown(float rise)
+    {
+        // From where he was seen last.
+        _rig.Position += _blastedAt - Position;
+        var speed = ((_landing - _blastedAt) with { Y = 0 } / (FlightSeconds(rise) + 0.35f)).LimitLength(9);
+        // When something keeps him where he is, he strikes against it.
+        if (speed.Length() < 1.2f) speed = _blastWay * 1.2f;
+        speed += Vector3.Up * rise;
+        var spin = Vector3.Up.Cross(_blastWay) * (1.2f + 1.6f * _blastForce) * (0.5f + GD.Randf()) + Vector3.Up * (GD.Randf() - 0.5f) * 5;
+        return GoLimp(null, 0, speed, spin, _landing);
+    }
+
+    private bool GoLimp(Transform3D[]? before, float seconds, Vector3 speed, Vector3 spin, Vector3 goal)
+    {
+        _doll = Dolls?.Begin(_rig, before, seconds, speed, spin, goal);
+        if (_doll is null) return false;
+        (_lainYaw, _lain) = (_yaw, null);
+        return true;
+    }
+
+    /// <summary>He begins to fall in a ready-made way, and the limp body goes on just as fast.</summary>
+    private void GoLimpSoon(float seconds)
+    {
+        _untilLimp -= seconds;
+        if (_posture != Posture.Fallen || seconds <= 0) return;
+        (_partsBefore, _parts) = (_parts, _partsBefore ?? new Transform3D[Ragdoll.Parts]);
+        for (var i = 0; i < _parts.Length; i++) _parts[i] = _rig.PlaceOf((Ragdoll.Part)i);
+        if (_untilLimp > 0) return;
+        var way = new Basis(Vector3.Up, _yaw) * (FallsBackwards ? Vector3.Forward : Vector3.Back);
+        GoLimp(_partsBefore, seconds, way * 0.5f, Vector3.Up.Cross(way) * 0.8f, GlobalPosition);
+        (_parts, _partsBefore) = (null, null);
+    }
+
+    private void LieLimp()
+    {
+        _slope = Quaternion.Identity;
+        _rig.Position = _stands = new Basis(Vector3.Up, _yaw) * new Vector3(0, 0, DragGap * Mathf.SmoothStep(0, 1, _drag));
+        _ring.Position = Vector3.Up * 0.06f;
+        if (_doll is not null)
+        {
+            _change = 1;
+            _yaw = _lainYaw;
+            if (_doll.IsAtRest) ComeToRest();
+            else _rig.Take(_doll.PoseIn(Rig, (float)Engine.GetPhysicsInterpolationFraction()));
+        }
+        // Whoever has been pulled along lies on his back from then on.
+        if (_drag >= 1) _lain = null;
+        if (_lain is not { } lain) return;
+        _rig.Take(_drag > 0 ? BodyPose.Blend(lain, BodyPose.Dragged(_travelled / BodyPose.Stride(isRunning: false)), Mathf.SmoothStep(0, 1, _drag)) : lain);
+    }
+
+    /// <summary>From now on he costs nothing and lies as he has fallen.</summary>
+    private void ComeToRest()
+    {
+        (_lainYaw, _lainOnBack) = _doll!.Lie();
+        _yaw = _lainYaw;
+        _rig.Position = _stands = Vector3.Zero;
+        _lain = _doll.PoseIn(Rig, 1);
+        _doll.Release();
+        _doll = null;
     }
 
     /// <summary>Throws him through the air, or only pushes him.</summary>

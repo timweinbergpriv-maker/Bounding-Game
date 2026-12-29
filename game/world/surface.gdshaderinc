@@ -20,6 +20,12 @@ void vertex() {
 	side = abs(NORMAL);
 	above_root = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - MODEL_MATRIX[3].y;
 	upward = normalize(mat3(MODEL_MATRIX) * NORMAL).y;
+#ifdef BOUGHS_GIVE_WAY
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	open_share = 0.94 * hides_men(at, above_root, INV_VIEW_MATRIX, PROJECTION_MATRIX) * smoothstep(1.4, 2.8, above_root);
+	// Every bough has a colour of its own, and so its own turn.
+	order = fract(sin(dot(COLOR.rgb, vec3(127.1, 311.7, 74.7)) + MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.61) * 43758.5453);
+#endif
 }
 
 void paint_surface(vec3 paint, out vec3 albedo) {

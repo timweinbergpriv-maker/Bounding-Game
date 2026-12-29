@@ -81,6 +81,8 @@ internal static class Reporter
         return isFree && !soldier.IsDazed && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
     }
 
+    private const float OnTheWayMetres = 10;
+
     private static string? Trouble(World world, Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
@@ -99,6 +101,9 @@ internal static class Reporter
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
+        // Told to run and walking: the player shall see that it is breath they lack, not will.
+        if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)
+            return "Außer Atem, rennt gleich weiter";
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
     }
 
