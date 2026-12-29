@@ -17,13 +17,100 @@ internal static class Landform
         {
             Relief.Flat => (2.5f, 120f),
             Relief.Hilly => (10f, 125f),
-            _ => (24f, 150f),
+            // On a small map the bases would look at each other across a valley, whatever stands in it.
+            _ => (draft.Size > 200 ? 24f : 13f, 150f),
         };
         var hills = new Noise(draft.Seed ^ 0x51u);
         var bumps = new Noise(draft.Seed ^ 0x52u);
         for (var z = 0; z <= draft.Size; z++)
             for (var x = 0; x <= draft.Size; x++)
                 draft.Height(x, z) = height * hills.Layered(x / length, z / length, 3) + 0.25f * bumps.At(x / 11f, z / 11f);
+    }
+
+    /// <summary>
+    /// On a small map the two bases lie within sight of each other wherever the land is open. A rise of the ground
+    /// between them, just as high as it has to be, hides each from the other. It leaves the waters alone.
+    /// Returns the share of the lines of sight that are still open after that.
+    /// </summary>
+    public static float HideBases(Draft draft)
+    {
+        const int step = 4;
+        const float eyes = 1.7f;
+        const float spare = 1.4f;
+        const float highest = 18;
+        var size = draft.Size;
+        if (size > 200) return 0;
+
+        // Everywhere in the two strips where a base with its first squads may stand.
+        List<Vector3> west = [], east = [];
+        for (var z = (int)(size * 0.2f); z <= size * 0.8f; z += step)
+        {
+            for (var x = 6; x <= size * 0.34f; x += step)
+            {
+                west.Add(new Vector3(x, draft.Height(x, z) + eyes, z));
+                east.Add(new Vector3(size - x, draft.Height(size - x, z) + eyes, z));
+            }
+        }
+        var open = new List<(Vector3 From, Vector3 To)>();
+        foreach (var from in west)
+            foreach (var to in east)
+                if (!IsHidden(from, to)) open.Add((from, to));
+        if (open.Count == 0) return 0;
+
+        // Where the least earth is needed and no water cuts through.
+        float[]? rises = null;
+        var middle = 0f;
+        var least = float.MaxValue;
+        for (var share = 0.38f; share < 0.63f; share += 0.04f)
+        {
+            var tried = RisesAt(size * share, out var effort);
+            if (effort >= least) continue;
+            (rises, middle, least) = (tried, size * share, effort);
+        }
+        var bends = new Noise(draft.Seed ^ 0x53u);
+        for (var z = 0; z <= size; z++)
+        {
+            // It swells and sinks gently along its crest too.
+            var rise = 0f;
+            for (var other = Math.Max(0, z - 28); other <= Math.Min(size, z + 28); other++) rise = MathF.Max(rise, rises![other] * Ease(1.4f - MathF.Abs(other - z) / 20f));
+            if (rise <= 0) continue;
+            var crest = middle + 5 * bends.At(z / 45f, 0.5f);
+            var width = MathF.Max(24, rise * 5);
+            for (var x = 0; x <= size; x++) draft.Height(x, z) += rise * Ease(1.15f - MathF.Abs(x - crest) / width) * Dry(x, z);
+        }
+        return open.Count(line => !IsHidden(line.From, line.To)) / (float)(west.Count * east.Count);
+
+        bool IsHidden(Vector3 from, Vector3 to)
+        {
+            for (var i = 1; i < 24; i++)
+            {
+                var p = Vector3.Lerp(from, to, i / 24f);
+                if (draft.HeightAt(new Vector2(p.X, p.Z)) > p.Y + 0.3f) return true;
+            }
+            return false;
+        }
+
+        float[] RisesAt(float x, out float effort)
+        {
+            var needed = new float[size + 1];
+            foreach (var (from, to) in open)
+            {
+                var p = Vector3.Lerp(from, to, (x - from.X) / (to.X - from.X));
+                ref var here = ref needed[(int)p.Z];
+                here = MathF.Max(here, MathF.Min(highest, p.Y + spare - draft.HeightAt(new Vector2(p.X, p.Z))));
+            }
+            effort = 0;
+            for (var z = 0; z <= size; z++) effort += needed[z] + 60 * (needed[z] > 0 ? 1 - Dry((int)x, z) : 0);
+            return needed;
+        }
+
+        float Dry(int x, int z) => Ease((draft.WaterDistance(x, z) - 12) / 14);
+
+        static float Ease(float t)
+        {
+            t = Math.Clamp(t, 0, 1);
+            return t * t * (3 - 2 * t);
+        }
     }
 
     /// <summary>

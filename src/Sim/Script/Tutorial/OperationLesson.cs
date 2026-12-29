@@ -16,7 +16,7 @@ internal static class OperationLesson
         [
             new Step("op_base", "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. "
                 + "Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. "
-                + "Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.")
+                + "Unter „Soldaten“ siehst du, wie viele du hast und wie viele du höchstens haben kannst.")
             {
                 Marks = stage => [new Mark(stage.Base, 8, "Stützpunkt")],
                 PointsAt = ScreenPart.Operation,
@@ -31,7 +31,7 @@ internal static class OperationLesson
             },
 
             new Step("op_take", "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. "
-                + "Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke.",
+                + "Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und Platz für mehr Soldaten.",
                 new Goal("Den Hof einnehmen", stage => stage.Holds(PracticeGround.Roadside)))
             {
                 Marks = _ => [new Mark(PracticeGround.Roadside, Balance.Default.Operation.SiteRadius[SiteKind.Farm], "Hof")],
@@ -88,7 +88,7 @@ internal static class OperationLesson
 
             new Step("op_replace", "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. "
                 + "Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. "
-                + "Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht.")
+                + "Die Neuen sind unerfahren, und mehr Soldaten, als du höchstens haben kannst, kommen nicht.")
             {
                 PointsAt = ScreenPart.Operation,
             },
@@ -99,8 +99,8 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
-            new Step("op_defence", "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. "
-                + "Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. "
+            new Step("op_defence", "Unter „Neues Spiel“ findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. "
+                + "Oben in der Mitte steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. "
                 + "Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}."),
         ])
         {

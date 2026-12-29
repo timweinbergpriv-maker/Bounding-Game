@@ -23,8 +23,8 @@ public partial class ChatBox(ITeamTalk talk) : VBoxContainer
     private readonly List<(Label Line, double Age)> _lines = [];
     private readonly VBoxContainer _shown = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly HBoxContainer _entry = new() { Visible = false };
-    private readonly Label _scope = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
-    private readonly Label _hint = MenuStyle.BattleText("", 13, MenuStyle.FaintLight);
+    private readonly Label _scope = MenuStyle.BattleText("", 14, MenuStyle.Light, bold: true);
+    private readonly Label _hint = MenuStyle.BattleText("", 12, MenuStyle.FaintLight);
     private readonly LineEdit _field = new()
     {
         MaxLength = Talk.LongestText,
@@ -52,7 +52,7 @@ public partial class ChatBox(ITeamTalk talk) : VBoxContainer
 
         _entry.AddThemeConstantOverride("separation", 10);
         _entry.AddChild(_scope);
-        MenuStyle.Dress(_field, 16);
+        MenuStyle.Dress(_field, 14);
         _field.Explain("Schreib deine Nachricht und schick sie mit der Eingabetaste ab. Esc bricht ab.");
         _field.TextSubmitted += Send;
         _field.GuiInput += Hear;
@@ -159,7 +159,7 @@ public partial class ChatBox(ITeamTalk talk) : VBoxContainer
 
     private void Add(string text, Color colour, double age = 0)
     {
-        var line = MenuStyle.BattleText(text, 16, colour);
+        var line = MenuStyle.BattleText(text, 14, colour);
         (line.LabelSettings.OutlineSize, line.LabelSettings.OutlineColor) = (6, new Color(MenuStyle.Night, 0.7f));
         line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         line.CustomMinimumSize = new Vector2(Width, 0);

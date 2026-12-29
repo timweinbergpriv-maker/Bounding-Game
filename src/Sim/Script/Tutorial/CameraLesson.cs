@@ -44,7 +44,7 @@ internal static class CameraLesson
         },
 
         new Step("chart", "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. "
-            + "Der Knopf unten rechts macht dasselbe.",
+            + "Der Knopf über der kleinen Karte macht dasselbe.",
             new Goal("Lagekarte öffnen", stage =>
             {
                 if (stage.View.IsMap) stage.Note(SawMap, 1);

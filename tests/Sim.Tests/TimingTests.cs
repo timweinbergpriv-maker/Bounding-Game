@@ -33,7 +33,7 @@ public class TimingTests
     [Fact]
     public void An_operation_costs_little_time_to_compute()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen6-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen7-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation();
         Run(simulation, 5);
@@ -50,7 +50,7 @@ public class TimingTests
     [Fact]
     public void Building_on_a_large_map_does_not_hold_up_the_match()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen6-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen7-800-hilly-2.4.5-2.3-20.medium-medium-medium-7")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation();
         Run(simulation, 1);

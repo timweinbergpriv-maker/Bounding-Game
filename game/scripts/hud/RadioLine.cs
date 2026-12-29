@@ -20,13 +20,13 @@ public partial class RadioLine : HBoxContainer
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddThemeConstantOverride("separation", 8);
         var seconds = (int)entry.Time;
-        Add($"{seconds / 60}:{seconds % 60:00}", 14, MenuStyle.FaintLight, width: 34);
-        _sender = Add("", 15, MenuStyle.Light, width: 78, bold: true);
+        Add($"{seconds / 60}:{seconds % 60:00}", 12, MenuStyle.FaintLight, width: 30);
+        _sender = Add("", 13, MenuStyle.Light, width: 68, bold: true);
         // A long message goes on in a second line instead of reaching far into the picture.
-        var words = Add(text, 15, MenuStyle.Light);
+        var words = Add(text, 13, MenuStyle.Light);
         words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _times = Add("", 14, MenuStyle.FaintLight);
+        _times = Add("", 12, MenuStyle.FaintLight);
         Update();
     }
 
