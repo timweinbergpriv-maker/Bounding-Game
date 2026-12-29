@@ -131,6 +131,15 @@ public readonly record struct TruckState(int Id, int Player, Vector2 Position, f
 public readonly record struct StretcherState(int Id, int Player, Vector2 Position, float Facing, int PatientId, bool IsCarried);
 
 /// <summary>
+/// What an operation has cost and brought one side. Out counts the men who could no longer fight when it
+/// ended, the dead among them. Sites are those that counted for the side at the end.
+/// </summary>
+public readonly record struct SideResult(int Squads, int Men, int Out, int Dead, int VehiclesLost, int LorriesLost, int Sites);
+
+/// <summary>How it all stood in the moment the operation was decided, one entry for each player. Then nothing is a secret any more.</summary>
+public sealed record OperationResult(int Tick, SideResult[] Sides);
+
+/// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
 /// travels on and 2 where a way he needs is closed. BaseFall and EnemyBaseFall run from 0 to 1 while
@@ -144,6 +153,9 @@ public sealed record OperationState(
     public TruckState[] Trucks { get; init; } = [];
 
     public StretcherState[] Stretchers { get; init; } = [];
+
+    /// <summary>Null while the operation goes on.</summary>
+    public OperationResult? Result { get; init; }
 
     /// <summary>How it stands with the waves, or null unless this is a defence.</summary>
     public DefenceState? Defence { get; init; }
