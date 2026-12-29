@@ -220,9 +220,12 @@ public sealed class Simulation
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                foreach (var squad in squads.Where(squad => squad.Vehicle is not null || squad.Ride is not null))
-                    squad.Reasons.Refuse(squad.Vehicle is null ? "Geht nicht im Fahrzeug, erst absitzen" : "Geht nicht mit einem Fahrzeug");
-                foreach (var squad in squads.Where(squad => squad.Vehicle is null && squad.Ride is null))
+                var builders = squads.Where(squad => squad.Reasons.WhyUnable(build.Kind) is null).ToList();
+                if (builders.Count == 0)
+                {
+                    foreach (var squad in squads) squad.Reasons.Refuse(squad.Reasons.WhyUnable(build.Kind)!);
+                }
+                foreach (var squad in builders)
                 {
                     _world.Missions.Release(squad);
                     squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
@@ -343,6 +346,10 @@ public sealed class Simulation
                 break;
             case Deed.DroneStrike:
                 _world.Drones.TeamOf(squad)?.StrikeAt(target);
+                break;
+            case Deed.Clear when squad.Type == SquadType.Engineer:
+                _world.Missions.Release(squad);
+                squad.Tactics.ClearObstacles(target);
                 break;
             case Deed.Bombard:
                 squad.Tactics.Bombard(target);

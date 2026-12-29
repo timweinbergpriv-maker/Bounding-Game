@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Bounding.Sim;
 
-/// <summary>What soldiers can build with a spade and sandbags.</summary>
+/// <summary>What soldiers can build. From the wire on it is work for engineers and uses up supply.</summary>
 public enum WorkKind : byte
 {
     /// <summary>A hole for one man, deep enough to lie in below the ground.</summary>
@@ -12,14 +12,38 @@ public enum WorkKind : byte
     Trench,
 
     Sandbags,
+
+    /// <summary>Barbed wire: holds up men on foot. Vehicles flatten it.</summary>
+    Wire,
+
+    /// <summary>Steel hedgehogs that no vehicle gets past.</summary>
+    TankTrap,
+
+    /// <summary>Mines against men on foot. The enemy does not see them.</summary>
+    Mine,
+
+    /// <summary>Mines that only a vehicle sets off.</summary>
+    TankMine,
 }
 
-/// <summary>A piece of work as a player knows it. Progress runs from 0 to 1.</summary>
-public readonly record struct WorkState(int X, int Z, WorkKind Kind, float Progress);
+public static class WorkKinds
+{
+    /// <summary>True for what keeps the enemy away instead of covering the own men.</summary>
+    public static bool IsObstacle(this WorkKind kind) => kind >= WorkKind.Wire;
+
+    public static bool IsMine(this WorkKind kind) => kind is WorkKind.Mine or WorkKind.TankMine;
+
+    /// <summary>Every squad has spades. Obstacles are the business of engineers.</summary>
+    public static bool CanBeBuiltBy(this WorkKind kind, SquadType type) => !kind.IsObstacle() || type == SquadType.Engineer;
+}
+
+/// <summary>A piece of work as a player knows it, and whose it is. Progress runs from 0 to 1.</summary>
+public readonly record struct WorkState(int X, int Z, WorkKind Kind, float Progress, int Player = 0);
 
 /// <summary>
-/// Holes, trenches and sandbags: who is building what, how far it is and which side has seen it.
-/// Finished work changes the map, so that everything else reckons with it.
+/// Holes, trenches, sandbags and obstacles: who is building what, how far it is and which side
+/// knows of it. Finished work changes the map, so that everything else reckons with it. Mines
+/// change nothing that can be seen: whoever does not know of one walks or drives onto it.
 /// </summary>
 internal sealed class Works(World world)
 {
@@ -35,6 +59,15 @@ internal sealed class Works(World world)
         public int Player { get; } = player;
         public float Seconds { get; set; }
         public bool IsDone { get; set; }
+
+        /// <summary>For how long somebody has worked on taking it away again.</summary>
+        public float Cleared { get; set; }
+
+        /// <summary>The ground it stands on, which comes back when it is gone.</summary>
+        public Terrain Ground { get; set; }
+
+        /// <summary>One of the sides has paid for it.</summary>
+        public bool IsPaid { get; set; }
         public HashSet<int> KnownTo { get; } = [player];
     }
 
@@ -44,6 +77,7 @@ internal sealed class Works(World world)
     {
         WorkKind.Trench => Rules.TrenchSeconds,
         WorkKind.Sandbags => Rules.SandbagSeconds,
+        WorkKind.Wire or WorkKind.TankTrap or WorkKind.Mine or WorkKind.TankMine => Rules.Obstacles[kind].Seconds,
         _ => Rules.FoxholeSeconds,
     };
 
@@ -51,11 +85,33 @@ internal sealed class Works(World world)
     public bool IsOpen(int cell, WorkKind kind)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
-        if (_sites.TryGetValue(cell, out var site) && site.IsDone && site.Kind >= kind) return false;
-        return kind == WorkKind.Sandbags
+        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle())) return false;
+        if (kind == WorkKind.Mine) return world.Map.CanDig(x, z) && world.Map.DugAt(x, z) == 0;
+        return kind >= WorkKind.Sandbags
             ? world.Map[x, z] is Terrain.Grass or Terrain.Field or Terrain.Road && world.Map.DugAt(x, z) == 0
             : world.Map.CanDig(x, z) && world.Map.DugAt(x, z) < Depth(kind);
     }
+
+    /// <summary>False when the side has too little supply to begin with this piece.</summary>
+    public bool CanAfford(int player, int cell, WorkKind kind) => !kind.IsObstacle() || world.Operation is not { } operation
+        || (_sites.TryGetValue(cell, out var site) && site.IsPaid && site.Kind == kind) || operation.Sides[player].Supply >= Rules.Obstacles[kind].Cost;
+
+    /// <summary>The obstacles around a place that the player knows of, the nearest first.</summary>
+    public List<int> ObstaclesNear(Vector2 place, float within, int player) => [.. _sites
+        .Where(pair => pair.Value is { IsDone: true } site && site.Kind.IsObstacle() && site.KnownTo.Contains(player)
+            && Vector2.Distance(world.Map.Centre(pair.Key), place) <= within)
+        .Select(pair => pair.Key).OrderBy(cell => Vector2.DistanceSquared(world.Map.Centre(cell), place))];
+
+    /// <summary>How many finished pieces of this kind stand around a place.</summary>
+    public int Count(WorkKind kind, Vector2 place, float radius) =>
+        _sites.Count(pair => pair.Value.IsDone && pair.Value.Kind == kind && Vector2.Distance(world.Map.Centre(pair.Key), place) <= radius);
+
+    public bool IsObstacle(int cell) => _sites.TryGetValue(cell, out var site) && site.IsDone && site.Kind.IsObstacle();
+
+    /// <summary>Where the tank traps stand and where mines lie that the player knows of: no lorry drives there.</summary>
+    public IEnumerable<Vector2> ClosedToLorries(int player) => _sites
+        .Where(pair => pair.Value.IsDone && (pair.Value.Kind == WorkKind.TankTrap || (pair.Value.Kind == WorkKind.TankMine && pair.Value.KnownTo.Contains(player))))
+        .Select(pair => world.Map.Centre(pair.Key));
 
     /// <summary>One tick of work by one man. True when the piece is finished.</summary>
     public bool Work(Soldier soldier, int cell, WorkKind kind)
@@ -68,22 +124,71 @@ internal sealed class Works(World world)
                 ? Rules.TrenchSeconds * Rules.FoxholeDepth / Rules.TrenchDepth : 0;
             _sites[cell] = site = new Site(kind, soldier.Squad.Player) { Seconds = start };
         }
+        if (kind.IsObstacle() && !site.IsPaid)
+        {
+            if (world.Operation is { } operation) operation.Sides[soldier.Squad.Player].Supply -= Rules.Obstacles[kind].Cost;
+            site.IsPaid = true;
+        }
         site.Seconds += Simulation.TickSeconds * (soldier.Squad.Type == SquadType.Engineer ? Rules.EngineerSpeed : 1);
         if (site.Seconds < SecondsFor(kind)) return false;
+        Finish(cell, site);
+        return true;
+    }
 
+    /// <summary>Puts up an obstacle at once, for scenes that are set up instead of played.</summary>
+    public void Raise(int player, WorkKind kind, Vector2 place)
+    {
+        var cell = world.Map.CellOf(place);
+        if (IsOpen(cell, kind)) Finish(cell, _sites[cell] = new Site(kind, player) { IsPaid = true });
+    }
+
+    private void Finish(int cell, Site site)
+    {
+        var kind = site.Kind;
         site.IsDone = true;
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
-        if (kind == WorkKind.Sandbags) world.Map.Set(x, z, Terrain.Sandbags);
+        site.Ground = world.Map[x, z];
+        if (kind.IsMine()) Mark(cell, site, site.Player);
+        else if (Standing(kind) is { } terrain) world.Map.Set(x, z, terrain);
         else world.Map.Dig(x, z, Depth(kind));
+    }
+
+    private static Terrain? Standing(WorkKind kind) => kind switch
+    {
+        WorkKind.Sandbags => Terrain.Sandbags,
+        WorkKind.Wire => Terrain.Wire,
+        WorkKind.TankTrap => Terrain.TankTrap,
+        _ => null,
+    };
+
+    /// <summary>One tick of taking an obstacle away. True when it is gone.</summary>
+    public bool Clear(Soldier soldier, int cell)
+    {
+        if (!IsObstacle(cell)) return true;
+        var site = _sites[cell];
+        site.Cleared += Simulation.TickSeconds * (soldier.Squad.Type == SquadType.Engineer ? Rules.EngineerSpeed : 1);
+        if (site.Cleared < Rules.Obstacles[site.Kind].ClearSeconds) return false;
+        Remove(cell);
         return true;
+    }
+
+    /// <summary>The player learns of a mine.</summary>
+    private void Mark(int cell, Site site, int player)
+    {
+        site.KnownTo.Add(player);
+        world.Map.Mark(cell % world.Map.Width, cell / world.Map.Width, site.Kind == WorkKind.Mine ? MineKind.Men : MineKind.Vehicles, player, isThere: true);
     }
 
     /// <summary>Once a second: whoever has a piece of work in view from now on knows it is there.</summary>
     public void Update()
     {
+        if (_sites.Count == 0) return;
+        SetOff();
         if (world.Tick % Simulation.TicksPerSecond != 0) return;
+        Search();
         foreach (var (cell, site) in _sites)
         {
+            if (site.Kind.IsMine()) continue;
             var place = world.Map.Centre(cell);
             var top = new Vector3(place.X, world.Map.SurfaceAt(place) + 0.3f, place.Y);
             foreach (var soldier in world.Soldiers)
@@ -95,18 +200,150 @@ internal sealed class Works(World world)
         }
     }
 
-    /// <summary>The piece has been blown to bits.</summary>
-    public void Remove(int cell) => _sites.Remove(cell);
+    /// <summary>Mines go off under whoever does not know of them, and wire goes down under tracks and wheels.</summary>
+    private void SetOff()
+    {
+        List<(int Cell, int Player)>? stepped = null;
+        foreach (var soldier in world.Soldiers)
+        {
+            if (soldier.Vehicle is not null || !soldier.Condition.IsAlive || soldier.Velocity.LengthSquared() < 0.01f) continue;
+            var cell = world.Map.CellOf(soldier.Position);
+            if (!_sites.TryGetValue(cell, out var site) || site is not { IsDone: true, Kind: WorkKind.Mine } || site.KnownTo.Contains(soldier.Squad.Player)) continue;
+            (stepped ??= []).Add((cell, soldier.Squad.Player));
+        }
+        foreach (var vehicle in world.Vehicles.All)
+        {
+            if (vehicle.IsWreck || MathF.Abs(vehicle.Speed) < 0.1f) continue;
+            foreach (var cell in Under(vehicle))
+            {
+                if (!_sites.TryGetValue(cell, out var site) || !site.IsDone) continue;
+                // A crew steers between the mines of its own side.
+                if (site.Kind.IsMine() && site.Player != vehicle.Squad.Player) (stepped ??= []).Add((cell, vehicle.Squad.Player));
+                else if (site.Kind == WorkKind.Wire) (stepped ??= []).Add((cell, -1));
+            }
+        }
+        foreach (var lorry in world.Operation?.Trucks ?? [])
+        {
+            if (lorry.IsWreck) continue;
+            var cell = world.Map.CellOf(lorry.Position);
+            for (var dz = -1; dz <= 1; dz++)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    var near = cell + dz * world.Map.Width + dx;
+                    if (!_sites.TryGetValue(near, out var site) || !site.IsDone) continue;
+                    if (site.Kind == WorkKind.TankMine && site.Player != lorry.Player) (stepped ??= []).Add((near, lorry.Player));
+                    else if (site.Kind == WorkKind.Wire) (stepped ??= []).Add((near, -1));
+                }
+            }
+        }
+        if (stepped is null) return;
+        foreach (var (cell, player) in stepped)
+        {
+            if (!_sites.TryGetValue(cell, out var site)) continue;
+            if (player < 0) Remove(cell);
+            else GoOff(cell, site, player);
+        }
+    }
+
+    /// <summary>Cells under the hull.</summary>
+    private List<int> Under(Vehicle vehicle)
+    {
+        var cells = new List<int>();
+        var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2;
+        var reach = half.Length();
+        for (var z = (int)(vehicle.Position.Y - reach); z <= vehicle.Position.Y + reach; z++)
+        {
+            for (var x = (int)(vehicle.Position.X - reach); x <= vehicle.Position.X + reach; x++)
+            {
+                if (!world.Map.Contains(x, z)) continue;
+                var local = Vector2.Abs(vehicle.Local(new Vector2(x + 0.5f, z + 0.5f)));
+                if (local.X <= half.X && local.Y <= half.Y) cells.Add(world.Map.Index(x, z));
+            }
+        }
+        return cells;
+    }
+
+    private void GoOff(int cell, Site site, int player)
+    {
+        var place = world.Map.Centre(cell);
+        Remove(cell);
+        // Now everybody on that side knows what they have walked into, and finds the others around.
+        Reveal(player, _sites.Where(pair => pair.Value.Kind.IsMine() && pair.Value.IsDone
+            && Vector2.Distance(world.Map.Centre(pair.Key), place) <= Rules.MineFoundAfterBlast).Select(pair => pair.Key));
+        world.Grenades.Burst(place, site.Kind == WorkKind.Mine ? Explosive.Mine : Explosive.TankMine, site.Player);
+        if (world.Squads.Where(squad => squad.Player == player && squad.Leader is not null).MinBy(squad => Vector2.Distance(squad.Centre, place)) is { } squad
+            && Vector2.Distance(squad.Centre, place) < SightRange)
+            world.ReportOnce(squad, "Sind auf Minen gestoßen.");
+    }
+
+    /// <summary>Engineers on the move keep their eyes on the ground and find mines before they step on them.</summary>
+    private void Search()
+    {
+        foreach (var squad in world.Squads)
+        {
+            if (squad.Type != SquadType.Engineer) continue;
+            var found = _sites.Where(pair => pair.Value is { IsDone: true } site && site.Kind.IsMine() && !site.KnownTo.Contains(squad.Player)
+                && squad.Members.Any(man => man.Condition.IsConscious && man.Vehicle is null
+                    && Vector2.Distance(man.Position, world.Map.Centre(pair.Key)) <= Rules.MineFoundByEngineers)).Select(pair => pair.Key).ToList();
+            if (found.Count == 0) continue;
+            Reveal(squad.Player, found);
+            world.ReportOnce(squad, "Minen entdeckt.");
+        }
+    }
+
+    /// <summary>The side learns of these mines, and whoever is on his way looks for one around them.</summary>
+    private void Reveal(int player, IEnumerable<int> cells)
+    {
+        var isNews = false;
+        foreach (var cell in cells.ToList())
+        {
+            if (_sites[cell].KnownTo.Contains(player)) continue;
+            Mark(cell, _sites[cell], player);
+            isNews = true;
+        }
+        if (!isNews) return;
+        foreach (var soldier in world.Soldiers)
+            if (soldier.Squad.Player == player && soldier.Vehicle is null && soldier.Action is MoveAction move) move.Reroute(soldier);
+        foreach (var vehicle in world.Vehicles.All)
+            if (vehicle.Squad.Player == player && vehicle.Way is [.., var goal]) world.Vehicles.Drive(vehicle, goal, vehicle.FinalFacing);
+    }
+
+    /// <summary>An explosion strong enough blows up the mines close to it.</summary>
+    public void Blow(Vector2 place, ChargeValues charge)
+    {
+        if (charge.Power < Rules.PowerThatBlowsMines) return;
+        foreach (var cell in _sites.Where(pair => pair.Value.Kind.IsMine() && Vector2.Distance(world.Map.Centre(pair.Key), place) <= charge.Radius / 2)
+            .Select(pair => pair.Key).ToList()) Remove(cell);
+    }
+
+    /// <summary>The piece is gone, blown to bits or taken away. A hole in the ground stays.</summary>
+    public void Remove(int cell)
+    {
+        if (!_sites.Remove(cell, out var site) || !site.IsDone) return;
+        int x = cell % world.Map.Width, z = cell / world.Map.Width;
+        if (Standing(site.Kind) is not null) world.Map.Set(x, z, site.Ground);
+        foreach (var player in site.Kind.IsMine() ? site.KnownTo : [])
+            world.Map.Mark(x, z, site.Kind == WorkKind.Mine ? MineKind.Men : MineKind.Vehicles, player, isThere: false);
+    }
 
     public WorkState[] KnownTo(int player) => [.. _sites.Where(pair => pair.Value.KnownTo.Contains(player))
         .Select(pair => new WorkState(pair.Key % world.Map.Width, pair.Key / world.Map.Width, pair.Value.Kind,
-            pair.Value.IsDone ? 1 : pair.Value.Seconds / SecondsFor(pair.Value.Kind)))];
+            pair.Value.IsDone ? 1 : pair.Value.Seconds / SecondsFor(pair.Value.Kind), pair.Value.Player))];
 }
 
-/// <summary>Digs or stacks at one cell until the piece is finished.</summary>
-internal sealed class DigAction(World world, int cell, WorkKind kind)
-    : SoldierAction(ActionKind.Dig, kind == WorkKind.Sandbags ? "Stapelt Sandsäcke" : "Gräbt sich ein")
+/// <summary>Works at one cell until the piece is finished or, when he clears, gone.</summary>
+internal sealed class DigAction(World world, int cell, WorkKind kind, bool clears = false) : SoldierAction(ActionKind.Dig, clears ? "Räumt ein Hindernis" : kind switch
 {
+    WorkKind.Sandbags => "Stapelt Sandsäcke",
+    WorkKind.Wire => "Zieht Stacheldraht",
+    WorkKind.TankTrap => "Stellt Panzersperren auf",
+    WorkKind.Mine or WorkKind.TankMine => "Legt Minen",
+    _ => "Gräbt sich ein",
+})
+{
+    [IfMissing(false)] private readonly bool _clears = clears;
+
     internal int Cell => cell;
 
     public override Gesture Gesture => Gesture.Digging;
@@ -116,7 +353,12 @@ internal sealed class DigAction(World world, int cell, WorkKind kind)
         soldier.WantedVelocity = Vector2.Zero;
         soldier.Stance = Stance.Kneeling;
         soldier.RaisedTo = null;
-        if (!world.Works.Work(soldier, cell, kind)) return ActionStatus.Running;
+        if (!_clears && !world.Works.CanAfford(soldier.Squad.Player, cell, kind))
+        {
+            soldier.Squad.Tactics.RunShort();
+            return ActionStatus.Failed;
+        }
+        if (!(_clears ? world.Works.Clear(soldier, cell) : world.Works.Work(soldier, cell, kind))) return ActionStatus.Running;
         soldier.Squad.Tactics.FinishWork(soldier);
         return ActionStatus.Done;
     }

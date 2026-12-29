@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
@@ -55,7 +56,7 @@ public static class Controls
     public static readonly Shortcut ShowPlans = new("show_plans", "Pläne zeigen", "Zeigt, solange du drückst, wohin deine Trupps gehen und was sie vorhaben.", Key.V);
 
     public static readonly Shortcut ShowReach = new("show_reach", "Schussfeld zeigen",
-        "Zeigt, solange du drückst, wie weit die ausgewählten Trupps schießen können und was sie von dort aus treffen. Mit Umschalt siehst du dasselbe für die Stelle unter der Maus.", Key.N);
+        "Zeigt, solange du drückst, wie weit die ausgewählten Trupps schießen können und was sie von dort aus treffen. Mit Umschalt siehst du dasselbe für die Stelle unter der Maus.", Key.J);
 
     public static readonly Shortcut ToggleMap = new("toggle_map", "Lagekarte", "Wechselt zwischen der 3D-Ansicht und der Lagekarte. Auf der Karte kannst du genauso auswählen und befehlen.", Key.M);
 
@@ -88,6 +89,12 @@ public static class Controls
     public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
     public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
 
+    public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", Words.Later($"Pioniere ziehen hier Stacheldraht, quer zu dem Weg, auf dem sie kommen. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}"), Key.Z);
+    public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", Words.Later($"Pioniere stellen hier eine Reihe Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}"), Key.P);
+    public static readonly Shortcut LayMines = Deed("lay_mines", "Minen", Words.Later($"Pioniere legen hier Minen gegen Soldaten. Der Gegner sieht sie nicht, bis eine hochgeht oder Pioniere sie finden. Deine Leute kennen sie und gehen darum herum. {CostOf(WorkKind.Mine)}"), Key.M);
+    public static readonly Shortcut LayTankMines = Deed("lay_tank_mines", "Panzerminen", Words.Later($"Pioniere legen hier Minen, die nur unter Fahrzeugen hochgehen. Das klappt auch auf der Straße. {CostOf(WorkKind.TankMine)}"), Key.N);
+    public static readonly Shortcut ClearObstacles = Deed("clear_obstacles", "Räumen", "Pioniere räumen Draht, Panzersperren und Minen im Umkreis dieser Stelle weg, soweit du sie kennst.", Key.X);
+
     public static readonly Shortcut Scout = Deed("scout", "Aufklären", "Der Drohnentrupp schickt eine Aufklärungsdrohne über diese Stelle und meldet, wen er dort sieht. Unter Bäumen und Dächern sieht sie niemanden.", Key.R);
     public static readonly Shortcut DroneStrike = Deed("drone_strike", "Angriffsdrohne", "Der Drohnentrupp steuert eine Drohne mit Sprengladung in dieses Ziel. Störsender, Bäume und Dächer halten sie ab.", Key.T);
 
@@ -111,7 +118,7 @@ public static class Controls
         ("Gefecht", [Pause, Stop, NextFormation, OpenCard, ShowPlans, ShowReach, ToggleMap]),
         ("Aufträge", [MissionLine, MissionArea, MissionAttack]),
         ("Operation", [Recruit, Build, TurnBuilding]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, Scout, DroneStrike]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
         ("Ausprobieren", [TrialShell]),
@@ -182,6 +189,13 @@ public static class Controls
     {
         var label = DisplayServer.KeyboardGetLabelFromPhysical(key);
         return OS.GetKeycodeString(label == Key.None ? key : label);
+    }
+
+    /// <summary>What an obstacle ordered at a point takes from the supply.</summary>
+    private static string CostOf(WorkKind kind)
+    {
+        var (works, values) = (Balance.Default.Works, Balance.Default.Works.Obstacles[kind]);
+        return Words.Later($"Kostet {(Mathf.RoundToInt(works.ObstacleLine / values.Spacing) + 1) * values.Cost:0} Nachschub.");
     }
 
     private static Shortcut Deed(string id, string label, string help, Key key) => new(id, label, help, key, KeyPlace.Card);

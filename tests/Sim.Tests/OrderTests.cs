@@ -87,7 +87,21 @@ public class OrderTests
         }
     }
 
+    [Theory, MemberData(nameof(Kinds))]
+    public void Every_order_to_build_is_answered(SquadType type)
+    {
+        foreach (var work in Enum.GetValues<WorkKind>())
+        {
+            var (simulation, squad) = Field(type);
+            var place = Start + new Vector2(20, 0);
+            var said = Run(simulation, squad, 1, new FortifyCommand([squad.Id], work, place, place));
+            Assert.True(said.Count > 0 || TroubleOf(simulation) is not null, $"{type} {work}");
+        }
+    }
+
     [Theory]
+    [InlineData(SquadType.Rifle, Deed.Clear, 20, "Das können nur Pioniere")]
+    [InlineData(SquadType.Engineer, Deed.Clear, 20, "Hier gibt es nichts zu räumen")]
     [InlineData(SquadType.Rifle, Deed.Suppress, 330, "Zu weit weg zum Schießen")]
     [InlineData(SquadType.Rifle, Deed.Grenade, 60, "Zu weit für eine Handgranate")]
     [InlineData(SquadType.Rifle, Deed.Smoke, 60, "Zu weit für eine Rauchgranate")]

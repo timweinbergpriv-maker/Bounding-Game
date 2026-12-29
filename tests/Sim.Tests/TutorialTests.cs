@@ -147,6 +147,9 @@ public partial class TutorialTests
                 case "ride" when turn == 1: Send(Tutorial.Bravo, new Order(mark!.Value)); break;
                 case "dismount" when turn == 1: Do(Tutorial.Bravo, Deed.Dismount, default); break;
                 case "cannon" when turn == 1: Do(Tutorial.Charlie, Deed.Bombard, mark!.Value); break;
+                case "wire" when turn == 1: Build(WorkKind.Wire, mark!.Value); break;
+                case "tank_mines" when turn == 1: Build(WorkKind.TankMine, mark!.Value); break;
+                case "clear_way" when turn == 1: Point(Tutorial.Alfa, mark!.Value); break;
                 case "mortar" when turn == 1: Do(Tutorial.Bravo, Deed.Bombard, mark!.Value); break;
                 case "scout" when turn == 1: Do(Tutorial.Alfa, Deed.Scout, mark!.Value); break;
                 case "strike" when turn == 1: Do(Tutorial.Alfa, Deed.DroneStrike, mark!.Value); break;
@@ -171,6 +174,8 @@ public partial class TutorialTests
             var (map, now) = (Session.Map, Session.Current);
             foreach (var command in TargetOrders.For(map, now, 0, [Stage[squad].Id], TargetOrders.At(map, now, place)!.Value, new Order(place))) Session.Send(command);
         }
+
+        private void Build(WorkKind kind, Vector2 place) => Session.Send(new FortifyCommand([Stage[Tutorial.Alfa].Id], kind, place, place));
 
         private void Do(string squad, Deed deed, Vector2 target) => Session.Send(new ActCommand([Stage[squad].Id], deed, target));
     }

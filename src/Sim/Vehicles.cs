@@ -184,7 +184,7 @@ internal sealed class Vehicles(World world)
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
         if (vehicle.IsWreck) return;
-        vehicle.Way = world.Navigation.FindForVehicle(vehicle.Position, goal);
+        vehicle.Way = world.Navigation.FindForVehicle(vehicle.Squad.Player, vehicle.Position, goal);
         vehicle.FinalFacing = facing;
         vehicle.StuckSeconds = 0;
         vehicle.Goal = goal;
@@ -553,7 +553,7 @@ internal sealed class Vehicles(World world)
         vehicle.StuckSeconds = isStuck ? stuckBefore + Simulation.TickSeconds : 0;
         // Pushed off its way by another one, it may stand right in front of a tree. From there it needs another way.
         if ((int)(vehicle.StuckSeconds / RethinkSeconds) > (int)(stuckBefore / RethinkSeconds)
-            && world.Navigation.FindForVehicle(vehicle.Position, vehicle.Way![^1]) is [_, ..] around) vehicle.Way = around;
+            && world.Navigation.FindForVehicle(vehicle.Squad.Player, vehicle.Position, vehicle.Way![^1]) is [_, ..] around) vehicle.Way = around;
     }
 
     /// <summary>

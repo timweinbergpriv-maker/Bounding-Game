@@ -62,17 +62,21 @@ internal sealed class Reasons(World world, Squad squad)
             Deed.Suppress or Deed.Storm or Deed.BreakAway => null,
             Deed.Bombard => vehicle.Values.Cannon is null ? "Hat keine schwere Waffe" : null,
             Deed.Dismount => vehicle.Riders is null ? "Niemand fährt mit" : null,
-            _ => "Geht nicht mit einem Fahrzeug",
+            _ => NotByVehicle,
         };
-        if (squad.Ride is not null) return deed is Deed.Dismount or Deed.Board ? null : "Geht nicht im Fahrzeug, erst absitzen";
+        if (squad.Ride is not null) return deed is Deed.Dismount or Deed.Board ? null : NotAboard;
         return deed switch
         {
             Deed.Dismount => "Sitzt in keinem Fahrzeug",
+            Deed.Clear when squad.Type != SquadType.Engineer => OnlyEngineers,
             Deed.Scout or Deed.DroneStrike when world.Drones.TeamOf(squad) is null => "Hat keine Drohnen",
             Deed.Bombard when !squad.Members.Any(man => man.Gear?.Type is GearType.Mortar or GearType.Launcher) => "Hat keine schwere Waffe",
             _ => null,
         };
     }
+
+    public string? WhyUnable(WorkKind work) => squad.Vehicle is not null ? NotByVehicle : squad.Ride is not null ? NotAboard
+        : work.CanBeBuiltBy(squad.Type) ? null : OnlyEngineers;
 
     /// <summary>Why nobody of them can fire at the place.</summary>
     public string WhyNoFire(Vector2 target)
@@ -83,6 +87,9 @@ internal sealed class Reasons(World world, Squad squad)
             : NoLine;
     }
 
+    private const string NotByVehicle = "Geht nicht mit einem Fahrzeug";
+    private const string NotAboard = "Geht nicht im Fahrzeug, erst absitzen";
+    private const string OnlyEngineers = "Das können nur Pioniere";
     public const string NoLine = "Kein freies Schussfeld dorthin";
     public const string OwnMen = "Eigene Leute zu nah am Ziel";
 
