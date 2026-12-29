@@ -12,19 +12,19 @@ public partial class WorldLight(GameMap map) : Node3D
 {
     /// <summary>What one kind of light looks like. The veil is the colour of the air, brightness that of smoke and dust.</summary>
     private sealed record Look(
-        string Sun, float SunEnergy, float ShadowOpacity, string SkyTop, string Horizon, string Veil, float Ambient, float Saturation, float Exposure, float Brightness);
+        string Sun, float SunEnergy, float ShadowOpacity, string SkyTop, string Horizon, string Veil, float Ambient, float Saturation, float Exposure, float Brightness, float Contrast);
 
-    private static readonly Look ClearDay = new("ffe6c4", 2.1f, 1, "8fa6b8", "dcd8cb", "d9d3c2", 0.7f, 0.94f, 1.05f, 1);
+    private static readonly Look ClearDay = new("ffe2bd", 2.7f, 1, "6f8fb0", "b9c2c8", "c2c6c4", 0.5f, 1.05f, 0.95f, 1, 1.5f);
 
     /// <summary>No sun and hardly a shadow: the light comes from everywhere.</summary>
-    private static readonly Look Overcast = new("dfe4e6", 0.75f, 0.35f, "b9bfc0", "c9ccc8", "c9ccc8", 0.85f, 0.72f, 1.05f, 0.9f);
+    private static readonly Look Overcast = new("dfe6ec", 1.0f, 0.5f, "a9b3ba", "bcc3c6", "b9c1c4", 0.8f, 0.92f, 1.1f, 0.9f, 1.45f);
 
-    private static readonly Look ClearDusk = new("ffb78a", 1.1f, 0.85f, "56647e", "b89a86", "8f8480", 0.7f, 0.75f, 1.0f, 0.3f);
-    private static readonly Look OvercastDusk = new("b9b4c4", 0.35f, 0.3f, "5c6478", "7d7f8a", "7d7f8a", 0.7f, 0.65f, 1.0f, 0.28f);
-    private static readonly Look ClearNight = new("a9bfe6", 0.95f, 0.8f, "1c2740", "3c4b69", "27324a", 0.95f, 0.5f, 1.05f, 0.09f);
-    private static readonly Look OvercastNight = new("9badcb", 0.8f, 0.4f, "222b3b", "38445a", "2a3344", 1.1f, 0.42f, 1.05f, 0.08f);
+    private static readonly Look ClearDusk = new("ffb78a", 1.1f, 0.85f, "56647e", "b89a86", "8f8480", 1.5f, 0.88f, 1.7f, 0.3f, 1.35f);
+    private static readonly Look OvercastDusk = new("b9b4c4", 0.35f, 0.3f, "5c6478", "7d7f8a", "7d7f8a", 1.5f, 0.8f, 1.7f, 0.28f, 1.35f);
+    private static readonly Look ClearNight = new("a9bfe6", 0.95f, 0.8f, "1c2740", "3c4b69", "27324a", 1.25f, 0.6f, 1.6f, 0.09f, 1.3f);
+    private static readonly Look OvercastNight = new("9badcb", 0.8f, 0.4f, "222b3b", "38445a", "2a3344", 1.4f, 0.5f, 1.6f, 0.08f, 1.3f);
 
-    private const float Haze = 0.0007f;
+    private const float Haze = 0.0004f;
 
     /// <summary>What the air leaves at the end of sight is a twentieth.</summary>
     private const float FogOverSight = 3;
@@ -38,7 +38,7 @@ public partial class WorldLight(GameMap map) : Node3D
     private readonly DirectionalLight3D _sun = new()
     {
         ShadowEnabled = true,
-        ShadowBlur = 1.3f,
+        ShadowBlur = 0.6f,
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
     };
 
@@ -48,7 +48,7 @@ public partial class WorldLight(GameMap map) : Node3D
     private bool IsVeiled => !float.IsPositiveInfinity(_sight);
 
     /// <summary>How thick the air looks from above. Rain and snow hide less than fog.</summary>
-    private float Thickness => map.Conditions.Weather switch { Weather.Rain => 0.35f, Weather.Snow => 0.4f, _ => 1 };
+    private float Thickness => map.Conditions.Weather switch { Weather.Rain => 0.2f, Weather.Snow => 0.22f, _ => 0.7f };
 
     public override void _Ready()
     {
@@ -85,12 +85,13 @@ public partial class WorldLight(GameMap map) : Node3D
             AmbientLightEnergy = look.Ambient,
             TonemapMode = Environment.ToneMapper.Agx,
             TonemapExposure = look.Exposure,
+            TonemapAgxContrast = look.Contrast,
             AdjustmentEnabled = true,
-            AdjustmentContrast = 1.12f,
+            AdjustmentContrast = 1.04f,
             AdjustmentSaturation = look.Saturation,
             SsaoEnabled = true,
             SsaoRadius = 0.9f,
-            SsaoIntensity = 2.2f,
+            SsaoIntensity = 3.4f,
             FogEnabled = true,
             FogLightColor = new Color(look.Veil),
             FogDensity = Haze,
