@@ -5,7 +5,7 @@ namespace Bounding.Sim;
 /// <summary>
 /// The tools to lay out a map by hand. Places are metres from the north-western corner. What is drawn
 /// <see cref="Twice"/> also appears on the other half, turned by 180 degrees: so both sides find the same
-/// roads, hills and woods, while houses, gardens and trees differ. Like the generator it uses no sines or
+/// roads, hills and woods, while houses, gardens and trees differ. <see cref="Mirror"/> at the end makes them equal as well. Like the generator it uses no sines or
 /// powers, or the map would not be the same on every computer.
 /// The order matters: heights, waters, bridges, roads, houses, walls, fields, woods, single trees.
 /// </summary>
@@ -266,23 +266,39 @@ internal sealed class LandPlan
     }
 
     /// <summary>
-    /// Gives the second half the very plants, fields and walls of the first, turned around the middle. For a map where
-    /// they decide so much that even the chance in them would favour one side.
+    /// Makes one half the same as the other, turned around the middle: ground, heights, bridges and houses to the last cell.
+    /// Even a hedge or a house that stands better on one side shows in who wins. To be called when all is drawn.
     /// </summary>
-    public void Match()
+    /// <param name="fromWest">Whether the western half is taken over instead of the northern one. A house may only stand across the line between them if another one faces it.</param>
+    public void Mirror(bool fromWest = false)
     {
-        var last = _draft.Size - 1;
-        for (var z = 0; z <= last / 2; z++)
-        {
-            for (var x = 0; x <= last; x++)
-            {
-                int tx = last - x, tz = last - z;
-                if (Grows(x, z) && Grows(tx, tz)) _draft[tx, tz] = _draft[x, z];
-            }
-        }
+        var size = _draft.Size;
+        var half = size / 2f;
+        bool IsFirst(float x, float z) => fromWest ? x < half || x == half && z < half : z < half || z == half && x < half;
 
-        bool Grows(int x, int z) => _draft[x, z] is Terrain.Grass or Terrain.Field or Terrain.Tree or Terrain.Hedge or Terrain.LowWall
-            && !_draft.IsNear(x, z, 2, Terrain.Building);
+        var houses = new List<Building>();
+        foreach (var house in _draft.Buildings)
+        {
+            float x = house.X + house.Width / 2f, z = house.Z + house.Depth / 2f;
+            if ((fromWest ? house.X < half && house.X + house.Width > half : house.Z < half && house.Z + house.Depth > half)
+                && !_draft.Buildings.Exists(other => (other.X, other.Z, other.Width, other.Depth) == (size - house.X - house.Width, size - house.Z - house.Depth, house.Width, house.Depth)))
+                _problems.Add($"The house at {house.X}, {house.Z} stands across the middle.");
+            if (IsFirst(x, z)) houses.AddRange([house, Sim.Houses.Turned(house, size, size)]);
+        }
+        _draft.Buildings.Clear();
+        _draft.Buildings.AddRange(houses);
+
+        var bridges = _draft.Bridges.Where(bridge => IsFirst(bridge.Centre.X, bridge.Centre.Y)).ToList();
+        _draft.Bridges.Clear();
+        foreach (var bridge in bridges)
+            _draft.Bridges.AddRange([bridge, new Bridge(size - bridge.X - bridge.Width, size - bridge.Z - bridge.Depth, bridge.Width, bridge.Depth)]);
+
+        for (var z = 0; z < size; z++)
+            for (var x = 0; x < size; x++)
+                if (IsFirst(x + 0.5f, z + 0.5f)) _draft[size - 1 - x, size - 1 - z] = _draft[x, z];
+        for (var z = 0; z <= size; z++)
+            for (var x = 0; x <= size; x++)
+                if (IsFirst(x, z)) _draft.Height(size - x, size - z) = _draft.Height(x, z);
     }
 
     /// <summary>The finished map. Throws when something that was to stand at an exact place found no room there.</summary>

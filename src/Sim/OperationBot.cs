@@ -28,6 +28,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>Squads stand this far from the middle of their goal, each on its own side.</summary>
     private const float Spread = 9;
 
+    /// <summary>Where the first squad begins with that. From 0 on, in the village an idle player loses twice as many men in the first two minutes.</summary>
+    private const int FirstPlace = 3;
+
     /// <summary>With this many squads beyond those the sites need, the attack on the enemy base begins.</summary>
     private const int SpareForAttack = 3;
 
@@ -71,6 +74,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
     private readonly Dictionary<int, Vector2> _goals = [];
     private readonly Dictionary<int, int> _orderedAt = [];
+
+    /// <summary>Its squads by their ids, counted from 0 in the order in which they came.</summary>
+    [IfMissing] private readonly Dictionary<int, int> _numbers = [];
     [IfMissing(From = nameof(NewEngineers))] private readonly EngineerBot _engineers = new(player, map);
     private int _buildings;
     private bool _attacks;
@@ -92,7 +98,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
     public bool IsDue(int tick) => tick >= World.Ticks(Skill.StartSeconds) && tick % World.Ticks(Skill.ThinkSeconds) == 1;
 
-    private readonly record struct Unit(int Id, SquadType Type, Vector2 Centre, List<SoldierState> Men)
+    private readonly record struct Unit(int Id, int Number, SquadType Type, Vector2 Centre, List<SoldierState> Men)
     {
         public int Fit => Men.Count;
         public bool Fights => Type.IsFighting() && Type != SquadType.Engineer;
@@ -111,8 +117,10 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var home = Middle(own.Find(structure => structure.Kind == StructureKind.Base));
 
         var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+        foreach (var squad in snapshot.Squads)
+            if (squad.Player == player) _numbers.TryAdd(squad.Id, _numbers.Count);
         var units = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any())
-            .Select(squad => new Unit(squad.Id, squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
+            .Select(squad => new Unit(squad.Id, _numbers[squad.Id], squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
 
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
@@ -326,7 +334,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     private bool IsGoal(Unit squad, Vector2 place) => _goals.TryGetValue(squad.Id, out var goal) && Vector2.Distance(goal, place) < Spread + SameGoal;
 
     /// <summary>Every squad has its own side of a goal, so that several do not stand on one spot.</summary>
-    private static Vector2 Place(Unit squad, Vector2 goal) => goal + Formations.Direction(squad.Id * 2.4f) * Spread;
+    /// <summary>Where the squad stands around the goal. The two sides spread turned towards each other, or one of them would always have the better places.</summary>
+    private Vector2 Place(Unit squad, Vector2 goal) => goal + Formations.Direction((player == 0 ? MathF.PI : 0) + (squad.Number + FirstPlace) * 2.4f) * Spread;
 
     /// <summary>The closed point of a road that lies nearest to the base: whoever blocks it stands there.</summary>
     private Vector2? ClosedRoad(OperationState state, Vector2 home)

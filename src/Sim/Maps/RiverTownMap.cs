@@ -47,6 +47,7 @@ internal static class RiverTownMap
         plan.Gardens(0.5f, 8);
         plan.Twice(() => Plant(plan));
         plan.Banks(p => p.Y is > 215 and < 385 && (p.X < 262 || p.X > 338));
+        plan.Mirror(fromWest: true);
         plan.Point(300, 300);
         return plan.ToMap();
     }
@@ -115,9 +116,9 @@ internal static class RiverTownMap
 
     private static void BuildIsland(LandPlan plan)
     {
-        // The church stands in the middle of its yard, everything else huddles around it.
-        plan.Square(288, 292, 26, 18);
-        plan.House(296, 268, 10, 19, 9, 0, 1);
+        // The church and the old monastery school face each other across the yard, everything else huddles around them.
+        plan.Square(287, 291, 26, 18);
+        plan.Twice(() => plan.House(296, 268, 10, 19, 9, 0, 1));
         plan.Twice(() =>
         {
             plan.Houses(new(258, 286), new(280, 286), (1, 2), (4, 5), 0.6f);
