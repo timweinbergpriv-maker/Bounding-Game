@@ -67,6 +67,19 @@ public sealed record MortarValues(
     float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
     float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
+/// <summary>What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.</summary>
+public sealed record FireCallValues(float Cost, int Shells, float Scatter);
+
+/// <summary>
+/// The guns off the map. The first shell misses by up to the first error; whoever watches brings the error down to
+/// the corrected share of it, until it is good enough or the most ranging shells are fired. They break off when own
+/// men stay within the clearance for the hold seconds.
+/// </summary>
+public sealed record ArtilleryValues(
+    Dictionary<FireKind, FireCallValues> Calls, float FirstReadySeconds, float ReadySeconds, float PrepareSeconds, float FlightSeconds,
+    float CorrectSeconds, float SecondsBetweenShells, float FirstError, float RangingScatter, float Correction, float GoodEnough, int MostRangingShells,
+    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange);
+
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is
 /// how far own men have to be from the target. He fires only at what is known this closely.
@@ -315,6 +328,7 @@ public sealed record Balance(
     GrenadeValues Grenades,
     LauncherValues Launcher,
     MortarValues Mortar,
+    ArtilleryValues Artillery,
     WorkValues Works,
     DestructionValues Destruction,
     TacticsValues Tactics,

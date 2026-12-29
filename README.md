@@ -136,6 +136,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
 | U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
+| H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
 | K, Komma und Punkt auf dem Übungsplatz | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
@@ -303,6 +304,15 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
+- Artillerie: „Artillerie“ (H) ruft Geschütze, die weit außerhalb der Karte stehen. Sie sind nach drei Minuten zum ersten
+  Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50. Nach
+  gut 20 Sekunden schlägt die erste Granate ein, meist daneben. Sieht ein eigener Trupp (bis 300 Meter) oder eine
+  Aufklärungsdrohne das Ziel, wird das Feuer korrigiert, dann folgen acht Granaten in einem Umkreis von 20 Metern. Sieht
+  niemand das Ziel, bleibt der Fehler. Den Blitz der Einschläge sieht man auch nachts, durch dichten Nebel nicht. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
+  später ins Ziel, warten die Geschütze und brechen nach 20 Sekunden ab. Was nicht verschossen ist, kommt als Nachschub zurück.
+  Granaten pfeifen kurz vor dem Einschlag, wer es rechtzeitig hört, wirft sich hin. Von acht Schützen fallen im Freien im
+  Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
+  `balance.json` unter `artillery`.
 - Ersatzleute: Ein Trupp zu Fuß, der Leute verloren hat, bekommt am Hauptstützpunkt (25 Meter) oder an einem
   Vorposten (30 Meter) neue. Sie kommen mit dem Lastwagen vom Kartenrand, höchstens vier je Lastwagen, und jeder
   kostet 12 Nachschub: am Stützpunkt aus dem Nachschub der Seite, am Vorposten aus dessen Vorrat. Der schwächste
@@ -327,7 +337,8 @@ Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er 
 Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gesperrte Straßen und greift den
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
 vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
-übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Artillerie ruft er auf Gruppen ab vier Mann, die im Freien stehen und die er sieht oder
+gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie

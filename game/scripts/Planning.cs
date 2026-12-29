@@ -31,6 +31,8 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
         SetMissionCommand set => MissionPlans.NameOf(set.Kind),
         JoinMissionCommand => "Schließt sich dem Auftrag an",
         BuildCommand build => Words.Of($"{OperationText.NameOf(build.Kind)} bauen"),
+        FireSupportCommand => "Artillerie anfordern",
+        CeaseFireCommand => "Feuer einstellen",
         _ => "Anhalten",
     };
 

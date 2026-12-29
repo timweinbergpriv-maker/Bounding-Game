@@ -318,7 +318,8 @@ public class SaveTests
             Assert.Equal(SaveProblem.Damaged, Assert.Throws<SaveException>(() => Load(file[..length])).Problem);
 
         var changed = file.ToArray();
-        changed[^200] ^= 0x10;
+        // One bit alone may point the packer to another copy of the same bytes. Then the match is still whole, as the checksum says.
+        for (var i = 200; i < 220; i++) changed[^i] ^= 0xFF;
         Assert.Equal(SaveProblem.Damaged, Assert.Throws<SaveException>(() => Load(changed)).Problem);
     }
 
