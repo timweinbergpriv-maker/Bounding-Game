@@ -162,10 +162,10 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
 
         foreach (var (tail, tip) in Threats(operation))
         {
-            Vector2 from = OnMap(view, tail), to = OnMap(view, tip), along = (to - from).Normalized() * 14, across = along.Orthogonal() * 0.6f;
+            Vector2 from = OnMap(view, tail), to = OnMap(view, tip), way = (to - from).Normalized(), along = way * 14, across = along.Orthogonal() * 0.6f;
             canvas.DrawLine(from, to - along, MapTroops.Enemy, 4, true);
             canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MapTroops.Enemy);
-            Write(canvas, (from + to) / 2 + new Vector2(0, -12), "Angriff erwartet", 13, MapTroops.Enemy, MenuStyle.Paper);
+            Write(canvas, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MapTroops.Enemy, MenuStyle.Paper);
         }
 
         if (building() is not { } sketch) return;
