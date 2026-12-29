@@ -20,6 +20,16 @@ public sealed record Mission(
 
     /// <summary>Whether the player may end the mission, though some of his men are still on their way.</summary>
     public Func<Stage, bool> CanLeave { get; init; } = _ => false;
+
+    /// <summary>What only this mission has to do, each with a button beside its goals.</summary>
+    public IReadOnlyList<MissionAction> Actions { get; init; } = [];
+}
+
+/// <summary>Something the player decides in a mission besides his orders, such as when to blow up a bridge.</summary>
+public sealed record MissionAction(string Text, string Help, Func<Stage, bool> IsAvailable, Action<Stage> Do)
+{
+    /// <summary>What speaks against it at the moment. The player is then asked once more.</summary>
+    public Func<Stage, string?>? Doubt { get; init; }
 }
 
 /// <summary>A name on the map of the briefing, and the way that belongs to it, if there is one.</summary>
