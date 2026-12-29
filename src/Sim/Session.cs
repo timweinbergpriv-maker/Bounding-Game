@@ -28,17 +28,31 @@ public interface IGameSession
 public interface IBot
 {
     int Player { get; }
+
+    /// <summary>False for ticks at which it does nothing in any case. That saves working out what it sees.</summary>
+    bool IsDue(int tick) => true;
+
     IEnumerable<Command> Think(Snapshot snapshot);
+}
+
+/// <summary>A match at one moment, ready to be written to a file.</summary>
+public sealed class CapturedMatch
+{
+    private readonly byte[] _state;
+
+    internal CapturedMatch(SaveInfo info, byte[] state) => (Info, _state) = (info, state);
+
+    public SaveInfo Info { get; }
+
+    public void Write(Stream file) => SavedMatch.Write(file, Info, _state);
 }
 
 /// <summary>Runs the simulation on this computer, for single player and later for the host.</summary>
 public sealed class LocalSession : IGameSession
 {
-    private const int MaxStepsPerFrame = 5;
-
     private readonly Simulation _simulation;
     private readonly IBot[] _bots;
-    private double _elapsed;
+    private readonly SimulationLoop _loop;
 
     /// <summary>Continues a saved match. Throws a <see cref="SaveException"/> when the file does not allow it.</summary>
     public static (LocalSession Session, SaveInfo Info) Load(Stream file)
@@ -59,7 +73,8 @@ public sealed class LocalSession : IGameSession
         _simulation = simulation;
         _bots = bots;
         Player = player;
-        Previous = Current = simulation.TakeSnapshot(player);
+        _loop = new SimulationLoop(simulation, [player], bots);
+        Previous = Current = _loop.Current(player);
     }
 
     public event Action<Snapshot>? Ticked;
@@ -69,42 +84,50 @@ public sealed class LocalSession : IGameSession
     /// <summary>What leads the player through this match, if it is a scripted one.</summary>
     public ScenarioRun? Script { get; }
 
-    public GameMap Map => _simulation.Map;
+    public GameMap Map => _loop.Map;
     public Snapshot Previous { get; private set; }
     public Snapshot Current { get; private set; }
-    public float Blend => (float)(_elapsed / Simulation.TickSeconds);
+    public float Blend => _loop.Blend;
 
-    public IReadOnlyList<Command> Waiting => _simulation.WaitingOf(Player);
+    public IReadOnlyList<Command> Waiting => _loop.WaitingOf(Player);
+
+    /// <summary>
+    /// Works out the steps on another thread from now on. To be called before the view is made. The script of a lesson or
+    /// mission looks into the simulation for every picture, so there everything stays on one thread.
+    /// </summary>
+    public void RunInBackground()
+    {
+        if (Script is null) _loop.RunInBackground();
+    }
 
     public void Send(Command command)
     {
-        _simulation.Submit(Player, command);
+        _loop.Submit(Player, command);
         Script?.Hear(command);
     }
 
     /// <summary>Writes the whole match, including commands that wait for the next step.</summary>
-    public void Save(Stream file, string name, DateTime now, string view = "")
+    public void Save(Stream file, string name, DateTime now, string view = "") => Capture(name, now, view).Write(file);
+
+    /// <summary>
+    /// Holds on to the whole match as it is right now. That takes a few milliseconds. What takes longer is
+    /// <see cref="CapturedMatch.Write"/>, which can happen on another thread while the match goes on.
+    /// </summary>
+    public CapturedMatch Capture(string name, DateTime now, string view = "")
     {
+        _loop.Settle();
         var own = Current.Soldiers.Where(soldier => soldier.Player == Player).ToList();
-        var info = new SaveInfo(name, now, Current.Tick, own.Count(soldier => soldier.Wound < Wound.Critical), own.Count, view);
-        SavedMatch.Write(file, info, _simulation, Player, _bots, Script);
+        var info = new SaveInfo(name, now, _simulation.Tick, own.Count(soldier => soldier.Wound < Wound.Critical), own.Count, view);
+        return new CapturedMatch(info, SavedMatch.State(_simulation, Player, _bots, Script));
     }
 
     public void Advance(double seconds)
     {
         if (Script is { HoldsMatch: true }) return;
-        // After a long hitch the match falls behind instead of freezing the picture.
-        _elapsed = Math.Min(_elapsed + seconds, MaxStepsPerFrame * Simulation.TickSeconds);
-        while (_elapsed >= Simulation.TickSeconds)
+        _loop.Advance(seconds, () =>
         {
-            _elapsed -= Simulation.TickSeconds;
-            foreach (var bot in _bots)
-                foreach (var command in bot.Think(_simulation.TakeSnapshot(bot.Player)))
-                    _simulation.Submit(bot.Player, command);
-            _simulation.Step();
-            Previous = Current;
-            Current = _simulation.TakeSnapshot(Player);
+            (Previous, Current) = (Current, _loop.Current(Player));
             Ticked?.Invoke(Current);
-        }
+        });
     }
 }

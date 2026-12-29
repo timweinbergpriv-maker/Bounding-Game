@@ -152,10 +152,21 @@ public sealed record GrenadeValues(
     int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
     float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance);
 
-/// <summary>Depths in metres, and the seconds one man works on one metre of each.</summary>
+/// <summary>
+/// Depths in metres, and the seconds one man works on one metre of each. An obstacle ordered at a
+/// point gets as long as the obstacle line. The mine values are how fast a man walks past a known
+/// one, as a share of his speed, and from how far mines are found.
+/// </summary>
 public sealed record WorkValues(
     float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
-    float RestSeconds, int LongestLine);
+    float RestSeconds, int LongestLine, float ObstacleLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
+    float PowerThatBlowsMines, float ClearRadius, Dictionary<WorkKind, ObstacleValues> Obstacles);
+
+/// <summary>
+/// One piece of an obstacle: metres from one to the next, seconds one man would take without the
+/// practice of an engineer to put it up and to take it away, and what it takes from the stores.
+/// </summary>
+public sealed record ObstacleValues(float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at

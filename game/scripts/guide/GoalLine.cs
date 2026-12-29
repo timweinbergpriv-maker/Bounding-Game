@@ -16,7 +16,7 @@ public partial class GoalLine : HBoxContainer
     {
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 8);
-        _text = MenuStyle.BattleText(GuideText.Fill(goal.Text) + (goal.IsOptional ? " (freiwillig)" : ""), 17, MenuStyle.Light, bold: true);
+        _text = MenuStyle.BattleText(goal.IsOptional ? Words.Of($"{GuideText.Fill(goal.Text)} (freiwillig)") : GuideText.Fill(goal.Text), 17, MenuStyle.Light, bold: true);
         _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _text.CustomMinimumSize = new Vector2(width - BoxSize - 14, 0);
         AddChild(_box);

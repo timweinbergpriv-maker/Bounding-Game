@@ -57,6 +57,12 @@ niemand weiter. Nebeneinander gegrabene Stücke wachsen zu einem Graben zusammen
 eine Stellung erst, wenn einer seiner Männer sie gesehen hat. Auf der Lagekarte ist ein Loch ein
 kleiner Ring, ein Graben eine Doppellinie und eine Reihe Sandsäcke eine Perlenkette, blass solange daran gebaut wird.
 
+Pioniere bauen außerdem Hindernisse, quer zu dem Weg, auf dem sie kommen. Stacheldraht hält Soldaten auf, lässt aber Schüsse durch;
+Fahrzeuge walzen ihn nieder. An Panzersperren kommt kein Fahrzeug vorbei, auch kein eigenes. Minen gehen unter Soldaten hoch,
+Panzerminen nur unter Fahrzeugen: Ein Transportpanzer ist danach ein Wrack oder schwer beschädigt, ein Kampfpanzer hält eine aus. Eigene Leute kennen ihre
+Minen und gehen darum herum. Der Gegner kennt sie erst, wenn eine hochgeht oder seine Pioniere auf 8 Meter heran sind. Räumen können
+nur Pioniere; starke Explosionen sprengen Minen in der Nähe mit. In einer Operation kostet jedes Stück Nachschub.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -71,7 +77,7 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü erklärt das Spiel in dreizehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
+„Tutorial“ im Hauptmenü erklärt das Spiel in vierzehn kurzen Abschnitten auf einem eigenen Übungsplatz, am Ende steht ein kleines
 Gefecht. Jeder Abschnitt lässt sich einzeln starten, einzelne Schritte kann man überspringen.
 
 Ein neuer Abschnitt braucht eine Datei in `src/Sim/Script/Tutorial` und eine Zeile in `Tutorial.cs`. Er besteht aus Schritten
@@ -100,6 +106,8 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
+| Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
+| X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
 | Alt+Rechtsklick | Geduckt schleichen |
@@ -149,6 +157,26 @@ bleibt, bekommt ihn erklärt.
 Für neue Tasten und Knöpfe im Code: Tasten stehen nur in `game/scripts/Controls.cs`, dann erscheinen sie von selbst in den
 Einstellungen. Knöpfe und Regler bekommen ihre Erklärung mit `.Explain(…)` aus `game/scripts/menu/Hints.cs`.
 
+### Texte und Sprachen
+
+Alle Texte stehen auf Deutsch im Code, und der deutsche Text ist zugleich der Schlüssel zur Übersetzung in `game/text/en.json`.
+Wer einen Text schreibt oder ändert, fasst diese Datei nicht an. Was dort fehlt, erscheint auf Deutsch.
+
+- Fester Text für Beschriftung, Knopf, `.Explain(…)`, `Setting` oder `Shortcut`: einfach hinschreiben, er wird beim Anzeigen übersetzt.
+- Text mit Lücken: `Words.Of($"{men} von {all} einsatzfähig")`. Ganze Sätze bilden, nicht mit `+` stückeln. Einzahl und Mehrzahl
+  sind zwei Texte. Deutsche Wörter in den Lücken werden mit übersetzt.
+- Ein einzelnes kleingeschriebenes Wort sieht für die Prüfung aus wie eine Kennung: `Words.Of("wartet")`.
+- Selbst Gezeichnetes (`DrawString`): den Text vorher durch `Words.Of(text)` schicken, auch vor dem Messen der Breite.
+- Einmal zusammengesetzt und aufgehoben, etwa in einem `static readonly`: `Words.Later($"…")`.
+- `src/Sim` und `src/Net` bleiben deutsch und wissen nichts davon. Übersetzt wird erst die Anzeige, deshalb darf jeder Spieler
+  im Netz seine eigene Sprache haben und ein Spielstand in jeder Sprache laden.
+- Was der Spieler selbst eintippt (Namen von Spielständen): `AutoTranslateMode = AutoTranslateModeEnum.Disabled`.
+
+`TextTests.cs` schlägt fehl, wenn ein Text so geschrieben ist, dass er deutsch bliebe, und nennt Stelle und Abhilfe. `dotnet run --project tools/texts`
+zählt, was übersetzt ist. Mit `-- offen` kommt die Liste der fehlenden Texte zum Ausfüllen, mit `-- pruefsprache x.json` eine Sprache,
+in der jeder Text in eckigen Klammern steht: Das Spiel mit `-- --texts=x.json` starten, dann fällt auf, was noch keine hat.
+Was im Bild keine Übersetzung findet, steht außerdem mit `[text]` in der Ausgabe.
+
 ### Aufträge
 
 Ein Auftrag gilt nicht einem einzelnen Trupp, sondern allen freien Trupps in der Nähe. Sie teilen sich selbst ein und melden
@@ -175,7 +203,21 @@ Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
-Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
+### Ältere Spielstände laden
+
+Ein Spielstand enthält alle Felder, aus denen eine Partie besteht, und eine Beschreibung ihrer Typen. Spätere Versionen lesen
+ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas in `src/Sim` ändert, muss dafür meistens nichts tun:
+
+- Neues Feld: wird von selbst gespeichert. Gibt der Konstruktor oder ein Anfangswert ihm einen Wert, braucht es
+  `[IfMissing(Wert)]` für ältere Spielstände, oder `[IfMissing(From = nameof(Methode))]`, wenn er sich erst errechnen lässt.
+- Feld, Typ oder Wert einer Aufzählung umbenannt: `[FormerName("AlterName")]` an den neuen Namen.
+- Typ oder Wert einer Aufzählung gelöscht: in `StateSchema.Removed` eintragen.
+- Bei Eigenschaften steht `field:` davor, etwa `[field: IfMissing(100)]`.
+- Reine Zwischenspeicher bekommen `[NotSaved]`. Delegaten lassen sich nicht speichern.
+
+`OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
+Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
+`BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
 
 ## Karten erzeugen
 
@@ -326,6 +368,7 @@ echte Spiel zu starten. Wie, steht oben in der Datei.
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
 | Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
 | Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
+| Fähnchen im Boden | Eine Mine, die du kennst: helles Fähnchen eigene, rotes feindliche |
 | Helle Wolke | Rauch. Er nimmt beiden Seiten die Sicht und verzieht sich nach etwa einer Minute. Auf den Karten ist er nicht zu sehen |
 
 Die Zeichen folgen der NATO-Norm APP-6. Minikarte und Lagekarte zeigen ein Zeichen je Trupp, keine einzelnen Männer.
@@ -337,6 +380,9 @@ Hilfe braucht.
 ## Aufbau
 
 - `src/Sim`: die Simulation, ohne jede Abhängigkeit von Godot. Sie läuft mit 20 festen Schritten pro Sekunde.
+- `src/Sim/SimulationLoop.cs`: treibt die Schritte an. Im Spiel rechnet der nächste Schritt schon im Hintergrund, während der letzte
+  angezeigt wird, damit ein langer Schritt kein Bild aufhält. Die Anzeige darf deshalb nur Momentaufnahmen und `IGameSession.Map` lesen, eine
+  Kopie der Karte (`MapMirror.cs`), nie die laufende Simulation. Tests, Tutorial und Missionen rechnen alles auf einem Faden.
 - `src/Sim/StateSchema.cs`: legt fest, was zu einem Spielstand gehört, nämlich jedes Feld der laufenden Partie. Neue Felder sind
   von selbst dabei. Nur Zwischenspeicher, die sich neu berechnen lassen, bekommen `[NotSaved]`. Funktionen (`Func`, `Action`) lassen
   sich nicht speichern und gehören in eigene Klassen. `SaveTests.cs` prüft beides und ob ein geladenes Gefecht genauso weiterläuft.

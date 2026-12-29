@@ -88,7 +88,7 @@ public partial class Main : Node3D
                 }
                 catch (PortInUseException)
                 {
-                    _status.Say("Hier läuft schon ein eröffnetes Spiel.", $"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}");
+                    _status.Say("Hier läuft schon ein eröffnetes Spiel.", Words.Of($"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}"));
                     break;
                 }
                 Open(new HostSession(NewSetup(), Line(_line)));
@@ -123,8 +123,8 @@ public partial class Main : Node3D
             joining.Advance(delta);
             if (joining.IsReady) Open(joining);
             else if (joining.State == ClientState.Lost)
-                _status.Say(NetStatus.Explain(joining.Problem, _launch.Invite is not null), $"{NetStatus.Advise(joining.Problem, _launch.Invite is not null)}\n{BackHint}");
-            else if (_launch.Invite is null) _status.Say($"Verbinde mit {_launch.Address} …", BackHint);
+                _status.Say(NetStatus.Explain(joining.Problem, _launch.Invite is not null), Words.Of($"{NetStatus.Advise(joining.Problem, _launch.Invite is not null)}\n{BackHint}"));
+            else if (_launch.Invite is null) _status.Say(Words.Of($"Verbinde mit {_launch.Address} …"), BackHint);
             else ReportJoining(delta);
             return;
         }
@@ -155,6 +155,8 @@ public partial class Main : Node3D
     private void Open(IGameSession session)
     {
         _session = session;
+        (session as LocalSession)?.RunInBackground();
+        (session as HostSession)?.RunInBackground();
         var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;
@@ -164,6 +166,7 @@ public partial class Main : Node3D
         _camera = new CameraRig(session.Map, new Vector3(focus.X, 0, focus.Y),
             own.Count == 0 ? -Mathf.Pi / 2 : WorldSpace.ToYaw(Formations.Facing(middle - centre)));
         var earthworks = new Earthworks(session);
+        var obstacles = new Obstacles(session);
         _army = new ArmyView(session, earthworks);
         var situation = new Situation(session, _army);
         var signs = new SignLayer(session, _army, situation, _camera);
@@ -212,7 +215,7 @@ public partial class Main : Node3D
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation);
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, save: session is LocalSession ? Save : null),
             .. operation,
@@ -253,7 +256,7 @@ public partial class Main : Node3D
         // Asking the computer for its addresses takes too long to do it for every picture.
         _untilNotice -= delta;
         if (_untilNotice <= 0) (_joinNotice, _untilNotice) = (NetStatus.ExplainJoining(_line!), 1);
-        _status.Say(Calling, _joinNotice.Details.Length == 0 ? BackHint : $"{_joinNotice.Details}\n{BackHint}", _joinNotice.Answer);
+        _status.Say(Calling, _joinNotice.Details.Length == 0 ? BackHint : Words.Of($"{_joinNotice.Details}\n{BackHint}"), _joinNotice.Answer);
     }
 
     /// <summary>Takes the answer of the joining player from the clipboard and calls him back.</summary>
@@ -281,7 +284,7 @@ public partial class Main : Node3D
             var note = !_hasKnocked ? _answerNote
                 : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
                 : NetStatus.AdviseHost(_launch.Port);
-            _status.Say("Warte auf Mitspieler …", note.Length == 0 ? _hostNotice.Details : $"{_hostNotice.Details}\n\n{note}", _hostNotice.Invite,
+            _status.Say("Warte auf Mitspieler …", note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
                 _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null);
         }
         else if (host is not null)
@@ -290,7 +293,7 @@ public partial class Main : Node3D
             (_hasKnocked, _answerNote) = (false, "");
             _status.Say("");
         }
-        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), $"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü.");
+        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), Words.Of($"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
         else _status.Say("");
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);

@@ -33,6 +33,9 @@ public static class GameSettings
     private const string Path = "user://settings.cfg";
     private const string Section = "settings";
 
+    /// <summary>Every language is called by its own name, so that anybody finds theirs.</summary>
+    public static readonly Setting Language = new("language", "Sprache", ["Deutsch", "English"], 0, "Die Sprache aller Texte im Spiel. Was noch nicht übersetzt ist, steht auf Deutsch da. Gesprochen wird immer Deutsch.");
+
     public static readonly Setting CameraSpeed = new("camera_speed", "Kamera verschieben", ["Langsam", "Normal", "Schnell"], 1, "Wie schnell die Kamera über das Gelände fährt.");
     public static readonly Setting TurnSpeed = new("turn_speed", "Kamera drehen", ["Langsam", "Normal", "Schnell"], 1, "Wie schnell sich die Kamera dreht.");
     public static readonly Setting ZoomSpeed = new("zoom_speed", "Zoomen", ["Langsam", "Normal", "Schnell"], 1, "Wie weit das Mausrad mit jedem Schritt zoomt.");
@@ -80,7 +83,7 @@ public static class GameSettings
     /// <summary>Whether the buttons for missions are folded away. Chosen in the battle, not in the settings.</summary>
     public static readonly Setting MissionMenu = new("mission_menu", "Aufträge", ["Offen", "Eingeklappt"], 0);
 
-    public static readonly IReadOnlyList<Setting> Play = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
+    public static readonly IReadOnlyList<Setting> Play = [Language, CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, TextSize];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows];
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
@@ -236,6 +239,8 @@ public static class GameSettings
 
     private static void Apply(Window window)
     {
+        Game.Language.Apply(window, Language.Choice);
+
         // Setting the mode again would undo a window that the player has maximised.
         var fullscreen = Display.Pick(false, true);
         if (fullscreen != (window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen))

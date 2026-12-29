@@ -42,11 +42,21 @@ public partial class OrderCard : PanelContainer
         (Controls.StackSandbags, WorkKind.Sandbags),
     ];
 
+    /// <summary>What only engineers can build.</summary>
+    private static readonly (Shortcut Shortcut, WorkKind Kind)[] Obstacles =
+    [
+        (Controls.PullWire, WorkKind.Wire),
+        (Controls.SetTankTraps, WorkKind.TankTrap),
+        (Controls.LayMines, WorkKind.Mine),
+        (Controls.LayTankMines, WorkKind.TankMine),
+    ];
+
     private readonly VBoxContainer _rows = new();
     private readonly Label _title = MenuStyle.Text("", 16, MenuStyle.FaintLight);
     private Action<Command>? _send;
     private int[] _squads = [];
     private int[] _fliers = [];
+    private int[] _engineers = [];
     private System.Numerics.Vector2? _target;
     private bool _canBombard;
     private bool _canDismount;
@@ -73,12 +83,15 @@ public partial class OrderCard : PanelContainer
     /// <summary>Picks the drone teams out of the selected squads.</summary>
     public Func<int[], int[]> FliersAmong { get; set; } = _ => [];
 
+    /// <summary>Picks the engineers out of the selected squads.</summary>
+    public Func<int[], int[]> EngineersAmong { get; set; } = _ => [];
+
     /// <summary>True while the card stands open for a place on the ground.</summary>
     public bool HasTarget => Visible && _target is not null;
 
-    public static string NameOf(Deed deed) => Array.Find([.. Deeds, .. Flights], entry => entry.Deed == deed).Shortcut.Label;
+    public static string NameOf(Deed deed) => deed == Deed.Clear ? Controls.ClearObstacles.Label : Array.Find([.. Deeds, .. Flights], entry => entry.Deed == deed).Shortcut.Label;
 
-    public static string NameOf(WorkKind kind) => Array.Find(Works, entry => entry.Kind == kind).Shortcut.Label;
+    public static string NameOf(WorkKind kind) => Array.Find([.. Works, .. Obstacles], entry => entry.Kind == kind).Shortcut.Label;
 
     /// <summary>Opens the card beside a target, which stands at this point of the screen. Only squads with a heavy weapon can bombard it, and only passengers can get out.</summary>
     public void OpenAt(Vector2 screen, System.Numerics.Vector2 target, int[] squads, IReadOnlyList<Conduct> conducts, bool canBombard, bool canDismount, Action<Command> send)
@@ -106,8 +119,9 @@ public partial class OrderCard : PanelContainer
     {
         (_target, _squads, _send) = (target, squads, send);
         _fliers = target is null ? [] : FliersAmong(squads);
-        var whom = squads.Length == 1 ? "einen Trupp" : $"{squads.Length} Trupps";
-        _title.Text = target is null ? $"Einstellungen für {whom}" : $"Befehl für {whom}";
+        _engineers = target is null ? [] : EngineersAmong(squads);
+        var whom = squads.Length == 1 ? "einen Trupp" : Words.Of($"{squads.Length} Trupps");
+        _title.Text = target is null ? Words.Of($"Einstellungen für {whom}") : Words.Of($"Befehl für {whom}");
         foreach (var row in _rows.GetChildren())
         {
             _rows.RemoveChild(row);
@@ -134,7 +148,9 @@ public partial class OrderCard : PanelContainer
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
         else if (_fliers.Length > 0 && Array.FindIndex(Flights, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var flight) Fly(Flights[flight].Deed);
-        else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(Works[work].Kind);
+        else if (_target is not null && Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(_squads, Works[work].Kind);
+        else if (_engineers.Length > 0 && Array.FindIndex(Obstacles, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var obstacle) Build(_engineers, Obstacles[obstacle].Kind);
+        else if (_engineers.Length > 0 && Controls.ClearObstacles.IsPressed(input)) Clear();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -158,10 +174,12 @@ public partial class OrderCard : PanelContainer
     }
 
     /// <summary>A single point: the squad lays the line through it, as long as it needs.</summary>
-    private void Build(WorkKind kind)
+    private void Build(int[] squads, WorkKind kind)
     {
-        if (_target is { } target) Send(new FortifyCommand(_squads, kind, target, target));
+        if (_target is { } target) Send(new FortifyCommand(squads, kind, target, target));
     }
+
+    private void Clear() => Send(new ActCommand(_engineers, Deed.Clear, _target ?? default));
 
     private void Send(Command command)
     {
@@ -181,7 +199,9 @@ public partial class OrderCard : PanelContainer
         _rows.AddChild(WithoutFocus(row));
 
         // A position is built at a place, so this row needs a target.
-        if (_target is not null) AddNamed("Stellung bauen", Works.Select(entry => Entry(entry.Shortcut, () => Build(entry.Kind))));
+        if (_target is not null) AddNamed("Stellung bauen", Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))));
+        if (_engineers.Length > 0)
+            AddNamed("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
         if (_fliers.Length > 0) AddNamed("Drohnen", Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed))));
         _rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Light, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
     }
@@ -199,7 +219,7 @@ public partial class OrderCard : PanelContainer
 
     private static Control Entry(Shortcut shortcut, Action press)
     {
-        var text = shortcut.Key == Key.None ? shortcut.Label : $"{shortcut.KeyName} {shortcut.Label}";
+        var text = shortcut.Key == Key.None ? shortcut.Label : Words.Of($"{shortcut.KeyName} {shortcut.Label}");
         return new ChoiceEntry(text, 16, press, isLight: true, isAction: true).Explain(shortcut);
     }
 

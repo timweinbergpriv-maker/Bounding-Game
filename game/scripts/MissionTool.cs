@@ -360,7 +360,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
             var hint = "";
             if (tool._moved is { } moved)
             {
-                hint = $"{moved.Name} verschieben: auf die neue Stelle klicken. Esc bricht ab.";
+                hint = Words.Of($"{moved.Name} verschieben: auf die neue Stelle klicken. Esc bricht ab.");
                 if (here is { } target)
                     DrawShape(moved.Kind, [.. moved.Points.Select(point => point + target - moved.Handle)], moved.Radius, moved.Facing, new Color(Main, 0.9f), 2.6f);
             }
@@ -388,6 +388,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
                     DrawShape(kind, [middle], radius, null, new Color(ColorOf(kind), 0.9f), 2.6f);
                 }
             }
+            hint = Words.Of(hint);
             var window = GetViewportRect().Size;
             // White on a dark edge in both views: next to the map the window is dark.
             var size = MenuStyle.Bold.GetStringSize(hint, HorizontalAlignment.Left, -1, 17);
@@ -434,6 +435,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
         private void Write(string text, Vector2 top, Font font, float strength)
         {
             if (text.Length == 0) return;
+            text = Words.Of(text);
             var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
             Labels.Add(new Rect2(top.X - size.X / 2, top.Y, size));
             var baseline = new Vector2(top.X - size.X / 2, top.Y + font.GetAscent(FontSize));

@@ -30,7 +30,7 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
         FortifyCommand build => OrderCard.NameOf(build.Kind),
         SetMissionCommand set => MissionPlans.NameOf(set.Kind),
         JoinMissionCommand => "Schließt sich dem Auftrag an",
-        BuildCommand build => $"{OperationText.NameOf(build.Kind)} bauen",
+        BuildCommand build => Words.Of($"{OperationText.NameOf(build.Kind)} bauen"),
         _ => "Anhalten",
     };
 

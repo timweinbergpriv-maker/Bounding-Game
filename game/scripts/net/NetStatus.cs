@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using Bounding.Net;
 using Godot;
@@ -81,7 +82,7 @@ public partial class NetStatus : CanvasLayer
     }
 
     public void Report(string role, int roundTripMs, Traffic received, Traffic sent) => _line.Text =
-        $"{role}   {(roundTripMs < 0 ? "–" : roundTripMs)} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s";
+        Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s");
 
     /// <param name="byInvite">True if he came with an invitation instead of a bare address.</param>
     public static string Explain(ClientProblem problem, bool byInvite = false) => problem switch
@@ -96,10 +97,10 @@ public partial class NetStatus : CanvasLayer
     /// <summary>What the player can do about a problem.</summary>
     public static string Advise(ClientProblem problem, bool byInvite = false) => problem switch
     {
-        ClientProblem.Unreachable when byInvite => "Hat dein Mitspieler das Spiel noch offen, und hat er deine Antwort eingefügt? "
-            + "Klappt es so nicht, probiert es andersherum: Du eröffnest das Spiel und schickst ihm deine Einladung.",
-        ClientProblem.Unreachable => "Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? "
-            + $"Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort}).",
+        ClientProblem.Unreachable when byInvite =>
+            "Hat dein Mitspieler das Spiel noch offen, und hat er deine Antwort eingefügt? Klappt es so nicht, probiert es andersherum: Du eröffnest das Spiel und schickst ihm deine Einladung.",
+        ClientProblem.Unreachable => Words.Of(
+            $"Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort})."),
         ClientProblem.OtherVersion => "Ihr braucht beide dieselbe Fassung. Holt euch beide die neueste.",
         ClientProblem.Full => "Dort spielen schon zwei.",
         _ => "Dein Mitspieler hat das Spiel beendet, oder die Leitung ist weg.",
@@ -130,23 +131,25 @@ public partial class NetStatus : CanvasLayer
 
         var offer = new Offer("Einladung kopieren", "Einladung kopiert", invite.Code);
         const string PassOn = "Schick deinem Mitspieler die Einladung. Er fügt sie unter „Mehrspieler“ ein und tritt bei.";
-        if (isOpen) return ($"{PassOn}\nDein Router lässt ihn durch.", offer, false);
+        if (isOpen) return (Lines(PassOn, "Dein Router lässt ihn durch."), offer, false);
         if (invite.Public is null && invite.Global is null)
-            return ($"Das Spiel findet keinen Weg ins Internet. Im selben Netzwerk klappt es trotzdem.\n{PassOn}", offer, false);
+            return (Lines("Das Spiel findet keinen Weg ins Internet. Im selben Netzwerk klappt es trotzdem.", PassOn), offer, false);
         var hard = !line.KeepsPort && invite.Global is null
-            ? "\nDein Anschluss macht es Mitspielern schwer hereinzukommen. Klappt es nicht, eröffnet besser er das Spiel."
+            ? "Dein Anschluss macht es Mitspielern schwer hereinzukommen. Klappt es nicht, eröffnet besser er das Spiel."
             : "";
-        return ($"{PassOn}\nKommt er nicht von allein herein, zeigt ihm sein Spiel eine Antwort für dich. Die fügst du hier ein.{hard}", offer, true);
+        return (Lines(PassOn, "Kommt er nicht von allein herein, zeigt ihm sein Spiel eine Antwort für dich. Die fügst du hier ein.", hard), offer, true);
     }
 
     /// <summary>What to try when both games called each other and still did not meet.</summary>
     public static string AdviseHost(int port)
     {
         var home = Addresses.InHomeNetwork();
-        return "Es kam keine Verbindung zustande. Probiert es andersherum: Dein Mitspieler eröffnet, und du trittst bei. "
-            + $"Hilft auch das nicht, braucht einer von euch eine Portfreigabe im Router: UDP-Port {port} an "
-            + (home is null ? "seinen Rechner." : $"diesen Rechner ({home}).");
+        return home is null
+            ? Words.Of($"Es kam keine Verbindung zustande. Probiert es andersherum: Dein Mitspieler eröffnet, und du trittst bei. Hilft auch das nicht, braucht einer von euch eine Portfreigabe im Router: UDP-Port {port} an den Rechner, der eröffnet.")
+            : Words.Of($"Es kam keine Verbindung zustande. Probiert es andersherum: Dein Mitspieler eröffnet, und du trittst bei. Hilft auch das nicht, braucht einer von euch eine Portfreigabe im Router: UDP-Port {port} an diesen Rechner ({home}).");
     }
+
+    private static string Lines(params string[] lines) => string.Join('\n', lines.Where(line => line.Length > 0).Select(Words.Of));
 
     private void Copy()
     {

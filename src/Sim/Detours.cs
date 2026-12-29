@@ -39,6 +39,9 @@ internal sealed class Detours
     private readonly float[] _seen;
     private readonly int[] _seenIn;
     [NotSaved] private readonly float[] _efforts;
+
+    /// <summary>Whether anything stands in <see cref="_efforts"/> at all.</summary>
+    [NotSaved] private bool _knowsEfforts;
     private readonly PriorityQueue<int, float> _open = new();
     private int _search;
 
@@ -62,7 +65,13 @@ internal sealed class Detours
         _seen = new float[nodes];
         _seenIn = new int[nodes];
         _efforts = new float[nodes * Neighbours.Length];
-        world.Map.Changed += (_, _) => Array.Clear(_efforts);
+        // A building changes many cells at once, and clearing takes long on a large map.
+        world.Map.Changed += (_, _) =>
+        {
+            if (!_knowsEfforts) return;
+            Array.Clear(_efforts);
+            _knowsEfforts = false;
+        };
     }
 
     /// <summary>
@@ -147,6 +156,7 @@ internal sealed class Detours
     {
         ref var kept = ref _efforts[node * Neighbours.Length + neighbour];
         if (kept != Unknown) return kept;
+        _knowsEfforts = true;
 
         var map = _world.Map;
         var here = Centre(node);

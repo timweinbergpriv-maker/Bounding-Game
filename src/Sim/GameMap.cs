@@ -41,6 +41,19 @@ public enum Terrain : byte
     Stump,
 
     FallenTree,
+
+    /// <summary>Coils of barbed wire. One sees and shoots through it, but getting across takes time.</summary>
+    Wire,
+
+    /// <summary>A steel hedgehog: men climb past it, no vehicle gets by.</summary>
+    TankTrap,
+}
+
+/// <summary>What a mine is laid against. Men do not set off one that is meant for vehicles.</summary>
+public enum MineKind : byte
+{
+    Men,
+    Vehicles,
 }
 
 public enum OpeningKind : byte
@@ -171,6 +184,10 @@ public sealed class GameMap
     private readonly Building?[] _houses;
     private readonly (float Bottom, float Top)[]?[] _gaps;
     private readonly float[] _dug;
+
+    /// <summary>Which players know of a mine in the cell: a bit for each, those against vehicles four further up.</summary>
+    [IfMissing(From = nameof(NoMines))] private readonly byte[] _mines;
+    private int _traps;
     [NotSaved] private int[]? _regions;
     [NotSaved] private int[]? _sides;
 
@@ -185,11 +202,45 @@ public sealed class GameMap
         _houses = new Building?[width * depth];
         _gaps = new (float, float)[]?[width * depth];
         _dug = new float[width * depth];
+        _mines = new byte[width * depth];
     }
 
     /// <summary>Raised with the cell when something is built or destroyed there.</summary>
     [field: NotSaved]
     public event Action<int, int>? Changed;
+
+    /// <summary>Everything about one cell that can change during a match.</summary>
+    internal readonly record struct CellState(Terrain Terrain, float ObstacleHeight, float Top, float Dug, bool HasHouse, (float Bottom, float Top)[]? Gaps);
+
+    internal CellState Read(int cell) => new(_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _houses[cell] is not null, _gaps[cell]);
+
+    /// <summary>Brings a cell of a copy up to the state of the original. No house comes up during a match, they only go.</summary>
+    internal void Write(int cell, CellState state)
+    {
+        (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _gaps[cell]) = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Gaps);
+        if (!state.HasHouse) _houses[cell] = null;
+        _regions = _sides = null;
+        Changed?.Invoke(cell % Width, cell / Width);
+    }
+
+    /// <summary>A map of its own in the same state, with its own houses.</summary>
+    internal GameMap Copy()
+    {
+        var copy = new GameMap(Width, Depth) { Sight = Sight, WaterLevel = WaterLevel };
+        var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
+        foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
+        copy.Bridges.AddRange(Bridges);
+        copy.CapturePoints.AddRange(CapturePoints);
+        _terrain.CopyTo(copy._terrain, 0);
+        _heights.CopyTo(copy._heights, 0);
+        _obstacleHeights.CopyTo(copy._obstacleHeights, 0);
+        _tops.CopyTo(copy._tops, 0);
+        _gaps.CopyTo(copy._gaps, 0);
+        _dug.CopyTo(copy._dug, 0);
+        for (var cell = 0; cell < _houses.Length; cell++)
+            if (_houses[cell] is { } house) copy._houses[cell] = houses[house];
+        return copy;
+    }
 
     public int Width { get; }
     public int Depth { get; }
@@ -273,8 +324,37 @@ public sealed class GameMap
     /// <summary>True where a spade gets into the ground.</summary>
     public bool CanDig(int x, int z) => Contains(x, z) && this[x, z] is Terrain.Grass or Terrain.Field;
 
+    /// <summary>From now on the player knows of a mine in the cell, or knows that it is gone.</summary>
+    public void Mark(int x, int z, MineKind kind, int player, bool isThere)
+    {
+        var bit = (byte)MineBit(kind, player);
+        var marks = (byte)(isThere ? _mines[Index(x, z)] | bit : _mines[Index(x, z)] & ~bit);
+        if (marks == _mines[Index(x, z)]) return;
+        _mines[Index(x, z)] = marks;
+        Changed?.Invoke(x, z);
+    }
+
+    private byte[] NoMines() => new byte[Width * Depth];
+
+    public bool IsMineKnown(int cell, MineKind kind, int player) => (_mines[cell] & MineBit(kind, player)) != 0;
+
+    /// <summary>All marks of a cell, to be tested with <see cref="MineBit"/>.</summary>
+    internal byte MinesAt(int x, int z) => Contains(x, z) ? _mines[Index(x, z)] : (byte)0;
+
+    internal static int MineBit(MineKind kind, int player) => 1 << (player + (kind == MineKind.Vehicles ? 4 : 0));
+
+    /// <summary>True where a tank trap stands so close that the hull of a vehicle would strike it.</summary>
+    public bool IsTrapped(int x, int z)
+    {
+        if (_traps == 0) return false;
+        for (var cz = z - 1; cz <= z + 1; cz++)
+            for (var cx = x - 1; cx <= x + 1; cx++)
+                if (Contains(cx, cz) && this[cx, cz] == Terrain.TankTrap) return true;
+        return false;
+    }
+
     /// <summary>True for what can be climbed over but is no place to stand or run through.</summary>
-    public bool IsBarrier(int x, int z) => Values(this[x, z]) is { Passable: true, Height: > 0.5f };
+    public bool IsBarrier(int x, int z) => this[x, z] == Terrain.Wire || Values(this[x, z]) is { Passable: true, Height: > 0.5f };
 
     /// <summary>The way out of a door or window in an outer wall, or (0, 0) elsewhere.</summary>
     public (int X, int Z) OutwardOf(int x, int z) =>
@@ -298,10 +378,12 @@ public sealed class GameMap
     public void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
+        _traps += (terrain == Terrain.TankTrap ? 1 : 0) - (this[x, z] == Terrain.TankTrap ? 1 : 0);
+        // A building that only grows or a hedge that is gone closes no way and opens none.
+        if (GroundOf(this[x, z]) != GroundOf(terrain)) _regions = _sides = null;
         _terrain[Index(x, z)] = terrain;
         _obstacleHeights[Index(x, z)] = height;
         MeasureTop(x, z);
-        _regions = _sides = null;
         Changed?.Invoke(x, z);
     }
 
@@ -488,35 +570,61 @@ public sealed class GameMap
         return sides[cellA] == sides[cellB] || sides[cellA] == 0 || sides[cellB] == 0;
     }
 
+    /// <summary>What a cell is to somebody who walks, as far as <see cref="CanStep(int, int, int, int)"/> tells cells apart.</summary>
+    private enum Ground : byte
+    {
+        Closed,
+        Open,
+        Room,
+        Post,
+    }
+
+    private static Ground GroundOf(Terrain terrain) =>
+        !Values(terrain).Passable ? Ground.Closed
+        : terrain == Terrain.Window ? Ground.Post
+        : terrain == Terrain.Floor ? Ground.Room
+        : Ground.Open;
+
+    /// <summary>
+    /// Numbers the parts of the map that belong together. It runs in the middle of a match whenever
+    /// a wall falls or a building is begun, so it has to be quick on the largest map as well.
+    /// </summary>
     private int[] BuildRegions(bool withBridges = true)
     {
-        var regions = new int[_terrain.Length];
-        var open = new Queue<int>();
+        var ground = new Ground[_terrain.Length];
+        for (var cell = 0; cell < ground.Length; cell++) ground[cell] = GroundOf(_terrain[cell]);
+        if (!withBridges)
+            foreach (var bridge in Bridges)
+                for (var z = Math.Max(0, bridge.Z); z < Math.Min(Depth, bridge.Z + bridge.Depth); z++)
+                    for (var x = Math.Max(0, bridge.X); x < Math.Min(Width, bridge.X + bridge.Width); x++)
+                        ground[Index(x, z)] = Ground.Closed;
+
+        var regions = new int[ground.Length];
+        var open = new Stack<int>();
         var next = 0;
         for (var start = 0; start < regions.Length; start++)
         {
-            if (regions[start] != 0 || !IsOpen(start % Width, start / Width)) continue;
+            if (regions[start] != 0 || ground[start] == Ground.Closed) continue;
             regions[start] = ++next;
-            open.Enqueue(start);
-            while (open.TryDequeue(out var cell))
+            open.Push(start);
+            while (open.TryPop(out var cell))
             {
-                int x = cell % Width, z = cell / Width;
-                Visit(x, z, x - 1, z);
-                Visit(x, z, x + 1, z);
-                Visit(x, z, x, z - 1);
-                Visit(x, z, x, z + 1);
+                var x = cell % Width;
+                if (x > 0) Visit(cell, cell - 1);
+                if (x < Width - 1) Visit(cell, cell + 1);
+                if (cell >= Width) Visit(cell, cell - Width);
+                if (cell < regions.Length - Width) Visit(cell, cell + Width);
             }
         }
         return regions;
 
-        bool IsOpen(int x, int z) => IsPassable(x, z) && (withBridges || !Bridges.Exists(bridge =>
-            x >= bridge.X && z >= bridge.Z && x < bridge.X + bridge.Width && z < bridge.Z + bridge.Depth));
-
-        void Visit(int fromX, int fromZ, int x, int z)
+        void Visit(int from, int to)
         {
-            if (!IsOpen(x, z) || !CanStep(fromX, fromZ, x, z) || regions[Index(x, z)] != 0) return;
-            regions[Index(x, z)] = next;
-            open.Enqueue(Index(x, z));
+            if (regions[to] != 0 || ground[to] == Ground.Closed) return;
+            // A window is reached and left through the room behind it.
+            if ((ground[from] == Ground.Post && ground[to] != Ground.Room) || (ground[to] == Ground.Post && ground[from] != Ground.Room)) return;
+            regions[to] = next;
+            open.Push(to);
         }
     }
 }

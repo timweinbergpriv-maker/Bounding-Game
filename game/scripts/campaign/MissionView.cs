@@ -126,7 +126,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         else
         {
             var ending = run.Ending!;
-            _text.Text = ending.Success == Success.Failed ? $"{ending.Title}. {ending.Text}" : ending.Text;
+            _text.Text = ending.Success == Success.Failed ? Words.Of($"{ending.Title}. {ending.Text}") : ending.Text;
             if (ending.Platoon is { } platoon)
             {
                 CampaignFile.Finish(run.Scenario, run.Platoon!, platoon);

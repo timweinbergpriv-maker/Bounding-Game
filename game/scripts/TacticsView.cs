@@ -36,7 +36,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         Drill.BreakAway => "Zieht sich zurück",
         Drill.Regroup => "Sammelt sich",
         Drill.Clear => "Säubert ein Haus",
-        Drill.Build => "Baut eine Stellung",
+        Drill.Build => "Bei der Arbeit",
         _ => null,
     };
 
@@ -50,7 +50,7 @@ public partial class TacticsView(IGameSession session) : Node3D
         Drill.BreakAway => "Der Trupp geht vom Gegner weg. Eine Hälfte läuft, die andere gibt ihr Feuerschutz.",
         Drill.Regroup => "Der Trupp ordnet sich nach dem Kampf und verteilt die Munition neu.",
         Drill.Clear => "Der Trupp wirft eine Handgranate durch die Tür und geht dann Raum für Raum durch das Haus.",
-        Drill.Build => "Der Trupp gräbt oder stapelt Sandsäcke. Wird er beschossen, hört er damit auf.",
+        Drill.Build => "Der Trupp gräbt, baut etwas auf oder räumt ein Hindernis weg. Wird er beschossen, hört er damit auf.",
         _ => null,
     };
 
@@ -124,7 +124,7 @@ public partial class TacticsView(IGameSession session) : Node3D
 
             var fade = Mathf.Clamp((CallSeconds - call.Age) / 0.6f, 0, 1);
             label.Visible = true;
-            label.Text = $"„{call.Text}“";
+            label.Text = Words.Of($"„{call.Text}“");
             label.Position = session.Map.ToWorld(speaker.Position) + Vector3.Up * (speaker.Height + 0.9f + 0.4f * call.Age);
             if (GetViewport().GetCamera3D() is { } eye) label.PixelSize = WorldSpace.SignPixel * SignLayer.Share(eye.GlobalPosition.DistanceTo(label.Position));
             label.Modulate = new Color(WorldSpace.Bright(MenuStyle.Light), fade);

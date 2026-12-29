@@ -38,6 +38,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
         TargetKind.Site => target.Owner == player ? "Halten" : "Einnehmen",
         TargetKind.House => "Haus besetzen",
         TargetKind.Works => "Stellung beziehen",
+        TargetKind.Obstacle => "Hindernis räumen",
         TargetKind.Vehicle => "Aufsitzen",
         TargetKind.Mission => "Auftrag übernehmen",
         _ => "In Deckung gehen",
@@ -72,7 +73,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
                 Line([.. Enumerable.Range(0, 41).Select(i => middle + Vector2.FromAngle(Mathf.Tau * i / 40) * radius)], color, edge);
             }
 
-            var text = NameOf(target, hint.Player, hint.Help);
+            var text = Words.Of(NameOf(target, hint.Player, hint.Help));
             var size = MenuStyle.Bold.GetStringSize(text, fontSize: FontSize);
             var window = GetViewportRect().Size;
             // Beside the pointer, on the other side of it at the right edge of the window.

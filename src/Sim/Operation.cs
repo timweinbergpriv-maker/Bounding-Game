@@ -182,6 +182,8 @@ internal sealed class Side(int player)
 /// </summary>
 internal sealed class Operation
 {
+    /// <summary>A point of the road this close to a tank trap or a known mine is closed.</summary>
+    private const float LorryClearance = 4;
     private const int RoadInterval = Simulation.TicksPerSecond / 2;
     private const float Step = Simulation.TickSeconds;
     private const float RallyDistance = 6;
@@ -348,6 +350,7 @@ internal sealed class Operation
         var start = Armies.Start(map, side.Player);
         var middle = new Vector2(map.Width, map.Depth) / 2;
         var anchor = start;
+        var values = Rules.Structures[StructureKind.Base];
         side.ClosedUntil = new int[Roads.Points.Count];
         side.Roads = new byte[Roads.Points.Count];
         if (Roads.Points.Count > 0)
@@ -359,9 +362,22 @@ internal sealed class Operation
             var candidates = Enumerable.Range(0, lengths.Length).Where(point => lengths[point] >= inwards && lengths[point] < inwards + 8).ToList();
             side.BasePoint = candidates.Count > 0 ? Roads.NearestOf(candidates, middle) : side.Entry;
             anchor = Roads.Points[side.BasePoint];
+            if (FindFree(anchor, values.Width, values.Depth) is null)
+            {
+                // Steep land and woods may leave no room there. Then it lies further down the road, on its own half.
+                var others = Enumerable.Range(0, lengths.Length)
+                    .Where(point => lengths[point] < float.MaxValue && Vector2.Distance(Roads.Points[point], start) < Vector2.Distance(Roads.Points[point], Armies.Start(map, 1 - side.Player)))
+                    .OrderBy(point => MathF.Abs(lengths[point] - inwards)).ThenBy(point => point);
+                foreach (var point in others)
+                {
+                    if (FindFree(Roads.Points[point], values.Width, values.Depth) is null) continue;
+                    side.BasePoint = point;
+                    anchor = Roads.Points[point];
+                    break;
+                }
+            }
         }
 
-        var values = Rules.Structures[StructureKind.Base];
         var homes = new List<Home>();
         foreach (var aside in HideSteps)
         {
@@ -696,6 +712,7 @@ internal sealed class Operation
         {
             var closed = new bool[count];
             for (var point = 0; point < count; point++) closed[point] = side.ClosedUntil[point] > _world.Tick;
+            foreach (var place in _world.Works.ClosedToLorries(side.Player)) roads.Near(place, LorryClearance, point => closed[point] = true);
             foreach (var site in Sites)
                 if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
 

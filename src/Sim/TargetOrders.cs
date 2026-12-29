@@ -30,6 +30,9 @@ public enum TargetKind : byte
 
     /// <summary>One of the own vehicles with room for a squad.</summary>
     Vehicle,
+
+    /// <summary>Wire, a tank trap or a mine of the enemy.</summary>
+    Obstacle,
 }
 
 /// <summary>What can be done for a wounded man.</summary>
@@ -84,8 +87,9 @@ public static class TargetOrders
                 if (Vector2.Distance(point, place) <= FlagMetres) return new OrderTarget(TargetKind.Site, point);
         }
         if (map.HouseAt(place) is { } house) return new OrderTarget(TargetKind.House, Middle(house));
-        var works = snapshot.Works.Where(work => work.Progress >= 1 && Vector2.Distance(Middle(work), place) <= WorksMetres).ToList();
-        if (works.Count > 0) return new OrderTarget(TargetKind.Works, works.Select(Middle).MinBy(middle => Vector2.Distance(middle, place)));
+        var works = snapshot.Works.Where(work => work.Progress >= 1 && Vector2.Distance(Middle(work), place) <= WorksMetres)
+            .OrderBy(work => work.Kind.IsObstacle()).ThenBy(work => Vector2.Distance(Middle(work), place)).ToList();
+        if (works.Count > 0) return new OrderTarget(works[0].Kind.IsObstacle() ? TargetKind.Obstacle : TargetKind.Works, Middle(works[0]), works[0].Player);
         var walls = CellsAround(map, place, WallMetres).Where(cell => map[(int)cell.X, (int)cell.Y] == Terrain.LowWall).ToList();
         return walls.Count > 0 ? new OrderTarget(TargetKind.LowWall, walls.MinBy(cell => Vector2.Distance(cell, place))) : null;
     }
@@ -132,6 +136,11 @@ public static class TargetOrders
             case TargetKind.Construction:
                 int[] engineers = [.. squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Place.Id)];
                 return target.Owner == player && engineers.Length > 0 ? [new MoveCommand(engineers, there)] : [];
+
+            // What the own side has put up stays, unless the player says so on the card.
+            case TargetKind.Obstacle:
+                int[] clearers = [.. squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Place.Id)];
+                return target.Owner != player && clearers.Length > 0 ? [new ActCommand(clearers, Deed.Clear, target.Place)] : [];
 
             case TargetKind.Base or TargetKind.Site:
                 return [new MoveCommand(all, there)];
@@ -213,7 +222,7 @@ public static class TargetOrders
     /// <summary>Lines the squad up along the cover, on the side away from the enemy or, as long as none is known, on its own side.</summary>
     private static Order Behind(GameMap map, Snapshot snapshot, int player, Vector2 from, OrderTarget target, Order order)
     {
-        var works = snapshot.Works.Where(work => work.Progress >= 1).ToList();
+        var works = snapshot.Works.Where(work => work.Progress >= 1 && !work.Kind.IsObstacle()).ToList();
         var isWall = target.Kind == TargetKind.LowWall;
         var isRaised = isWall || works.Any(work => work.Kind == WorkKind.Sandbags && Middle(work) == target.Place);
         var row = isWall ? CellsAround(map, target.Place, RowMetres).Where(cell => map[(int)cell.X, (int)cell.Y] == Terrain.LowWall).ToList()
