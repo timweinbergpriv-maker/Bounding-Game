@@ -36,12 +36,13 @@ internal sealed class DroneTeam(World world, Squad squad)
     /// <summary>The player names an area to watch. It is watched until he names another one or moves the team.</summary>
     public void Watch(Vector2 place)
     {
+        if (IsTooFar(DroneKind.Scout, place)) return;
         _area = place;
         _jammed.Clear();
         // The drone over the old place comes home and the next one goes to the new one.
         foreach (var drone in Own(DroneKind.Scout).Where(drone => drone.Phase is DronePhase.Outbound or DronePhase.OnStation))
             drone.Phase = DronePhase.Returning;
-        if (Scouts == 0 && !Own(DroneKind.Scout).Any()) world.Report(squad, "Keine Aufklärungsdrohne mehr.");
+        if (Scouts == 0 && !Own(DroneKind.Scout).Any()) Refuse("Keine Aufklärungsdrohne mehr");
         else world.Acknowledge(squad, "Verstanden.");
     }
 
@@ -49,13 +50,30 @@ internal sealed class DroneTeam(World world, Squad squad)
     {
         if (Strikes == 0)
         {
-            world.Report(squad, "Keine Angriffsdrohnen mehr.");
+            Refuse("Keine Angriffsdrohnen mehr");
             return;
         }
+        if (IsTooFar(DroneKind.Strike, place)) return;
         _strikeAt = place;
         _strikeFrom = Math.Min(_strikeFrom, world.Tick);
         world.Acknowledge(squad, "Verstanden.");
     }
+
+    private void Refuse(string reason)
+    {
+        squad.Reasons.Refuse(reason);
+        world.Report(squad, reason + ".");
+    }
+
+    private bool IsTooFar(DroneKind kind, Vector2 place)
+    {
+        if (Vector2.Distance(squad.Centre, place) <= Rules.Kinds[kind].Range) return false;
+        squad.Reasons.Refuse("Zu weit für die Drohne");
+        return true;
+    }
+
+    /// <summary>What keeps the team from flying where the player wants it to, or null.</summary>
+    public string? Obstacle { get; private set; }
 
     public void NoteJammed(Vector2 place) => _jammed.Add((place, world.Tick + World.Ticks(SecondsToAvoidJammer)));
 
@@ -79,14 +97,17 @@ internal sealed class DroneTeam(World world, Squad squad)
     {
         if ((world.Tick + squad.Id * 7) % Simulation.TicksPerSecond != 0 || squad.Leader is not { } leader) return;
         Refill();
+        Obstacle = null;
         _jammed.RemoveAll(zone => world.Tick >= zone.Until);
 
         // Nobody flies on the march or while bullets come in.
-        if (squad.Fit.Any(man => man.OrderedPlace is not null) || squad.IsUnderFire(QuietSeconds)) return;
+        if (squad.Tactics.Drill == Drill.BreakAway || squad.Fit.Any(man => man.OrderedPlace is not null) || squad.IsUnderFire(QuietSeconds)) return;
         // The leader keeps watch as long as there is somebody else to fly.
         var pilots = squad.Fit.Where(man => man.Duty is null && man.Condition is { Wound: < Wound.Severe, Pressure: < Pressure.Pinned, Spirit: not Spirit.Broken })
             .OrderBy(man => man == leader).ToList();
         if (pilots.Count == 0) return;
+
+        if (new[] { _strikeAt, _area }.OfType<Vector2>().Any(wanted => IsBlocked(pilots[0], wanted))) Obstacle = "Ein Störsender hält die Drohne ab";
 
         var isScoutUp = Own(DroneKind.Scout).Any() || squad.Fit.Any(man => man.Duty is FlyDroneDuty { Drone: DroneKind.Scout });
         if (!isScoutUp && Scouts > 0 && world.Tick >= _scoutFrom && ScoutTarget(leader) is { } place && !IsBlocked(pilots[0], place))

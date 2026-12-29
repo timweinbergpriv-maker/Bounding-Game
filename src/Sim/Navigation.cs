@@ -63,6 +63,15 @@ internal sealed class Navigation(GameMap map)
         return Pathfinder.IsDrivable(map, x, z) || !Pathfinder.IsDrivable(map, (int)MathF.Floor(from.X), (int)MathF.Floor(from.Y));
     }
 
+    /// <summary>The same all along the straight line.</summary>
+    public bool CanDriveStraight(Vector2 from, Vector2 to)
+    {
+        var steps = (int)MathF.Ceiling(Vector2.Distance(from, to) / 0.4f);
+        for (var i = 1; i <= steps; i++)
+            if (Vector2.Lerp(from, to, (float)i / steps) is var place && !Pathfinder.IsDrivable(map, (int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return false;
+        return true;
+    }
+
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>
     public void Update(List<Soldier> soldiers)
     {

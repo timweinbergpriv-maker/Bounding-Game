@@ -195,6 +195,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     public void Reset()
     {
         Report = null;
+        squad.Reasons.Forget();
         _hasGivenUp = false;
         _isSetBack = false;
         _isToldToStorm = false;
@@ -210,6 +211,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         Enter(Drill.March);
         foreach (var member in squad.Members) member.Duty = null;
     }
+
+    /// <summary>Tells the player why the order he just gave is not carried out. It stands until the next one.</summary>
+    public void Explain(string reason) => Report = reason;
 
     /// <summary>Makes the leader think again at once, for example because a man went down.</summary>
     public void Reconsider() => _isUrgent = true;
@@ -303,6 +307,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         var wasStorming = Drill is Drill.Assault or Drill.Clear;
         Enter(Drill.BreakAway);
         Report = reason;
+        // Nobody sits down to fly a drone while the others wait for him to run.
+        foreach (var pilot in fit.Where(man => man.Duty is FlyDroneDuty)) pilot.Duty = null;
         // Without a place to go to there is nothing to take up again. A storm the player ordered
         // is over when it fails: whether to try again is his to decide.
         _isSetBack = reason is not null && squad.HasDestination && !_isToldToStorm;
@@ -345,14 +351,20 @@ internal sealed partial class Tactics(World world, Squad squad)
     public void Suppress(Vector2 target)
     {
         var shooters = squad.Fit.Where(m => m.Weapon.Rounds + m.Weapon.SpareMagazines > 0
-            && world.Combat.FiringHeight(m, target, 1) is not null).ToList();
+            && Reasons.IsInWeaponRange(m, target) && world.Combat.FiringHeight(m, target, 1) is not null).ToList();
         foreach (var man in shooters)
         {
             man.Duty = new SuppressDuty(world, man, target);
             man.Reconsider();
         }
-        if (shooters.Count == 0) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+        if (shooters.Count == 0) RefuseFire(squad.Reasons.WhyNoFire(target));
         else world.Acknowledge(squad, "Verstanden.");
+    }
+
+    private void RefuseFire(string reason)
+    {
+        squad.Reasons.Refuse(reason);
+        world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
     }
 
     /// <summary>A hand grenade at a place named by the player, thrown by the nearest man who can get it there.</summary>
@@ -363,7 +375,11 @@ internal sealed partial class Tactics(World world, Squad squad)
             .MinBy(m => Vector2.Distance(m.Position, target));
         if (thrower is null)
         {
-            if (squad.Leader is { } leader) world.Say(leader, squad.Fit.Any(m => m.Grenades > 0) ? "Handgranate: kein Wurf möglich!" : "Keine Handgranaten mehr!");
+            var holders = squad.Fit.Where(m => m.Grenades > 0).ToList();
+            squad.Reasons.Refuse(holders.Count == 0 ? "Keine Handgranaten mehr"
+                : holders.All(m => Vector2.Distance(m.Position, target) > Balance.Default.Grenades.ThrowRange) ? "Zu weit für eine Handgranate"
+                : "Kein freier Wurf dorthin");
+            if (squad.Leader is { } leader) world.Say(leader, holders.Count > 0 ? "Handgranate: kein Wurf möglich!" : "Keine Handgranaten mehr!");
             return;
         }
         thrower.Duty = new ThrowGrenadeDuty(world, target, isDirect: true);
@@ -372,9 +388,20 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     private void Shell(Soldier gunner, Vector2 target)
     {
-        if (gunner.Gear!.Left == 0) world.Say(gunner, "Keine Granaten mehr!");
-        else if (!Mortars.IsInRange(gunner.Position, target) || !world.Mortars.CanFireFrom(gunner.Position)) world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
-        else if (world.Mortars.EndangersOwnMen(squad.Player, target)) world.Say(gunner, "Da sind eigene Leute!");
+        var rules = Balance.Default.Mortar;
+        if (gunner.Gear!.Left == 0)
+        {
+            squad.Reasons.Refuse("Keine Granaten mehr");
+            world.Say(gunner, "Keine Granaten mehr!");
+        }
+        else if (!world.Mortars.CanFireFrom(gunner.Position)) RefuseFire("Der Mörser braucht freien Himmel");
+        else if (!Mortars.IsInRange(gunner.Position, target))
+            RefuseFire(Reasons.TooFarOrNear(Vector2.Distance(gunner.Position, target), rules.ShortestRange, rules.Range));
+        else if (world.Mortars.EndangersOwnMen(squad.Player, target))
+        {
+            squad.Reasons.Refuse(Reasons.OwnMen);
+            world.Say(gunner, "Da sind eigene Leute!");
+        }
         else
         {
             gunner.Duty = new FireMissionDuty(world, target);
@@ -392,16 +419,22 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
         var gunners = squad.Fit.Where(m => m.Gear?.Type == GearType.Launcher).ToList();
-        if (gunners.Count == 0) return;
+        if (gunners.Count == 0)
+        {
+            squad.Reasons.Refuse("Niemand da für die schwere Waffe");
+            return;
+        }
         if (gunners.All(m => m.Gear!.Left == 0))
         {
+            squad.Reasons.Refuse("Keine Raketen mehr");
             world.Say(gunners[0], "Keine Raketen mehr!");
             return;
         }
         var gunner = gunners.FirstOrDefault(m => m.Gear!.Left > 0 && world.Rockets.FiringHeight(m, target) is not null);
         if (gunner is null)
         {
-            world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
+            var distance = gunners.Where(m => m.Gear!.Left > 0).Min(m => Vector2.Distance(m.Position, target));
+            RefuseFire(Reasons.TooFarOrNear(distance, Balance.Default.Launcher.ShortestRange, Balance.Default.Launcher.Range));
             return;
         }
         gunner.Duty = new LaunchDuty(world, target);
@@ -437,6 +470,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (cells.Count == 0)
         {
+            squad.Reasons.Refuse("Hier lässt sich nichts bauen");
             if (squad.Leader is { } leader) world.Say(leader, "Hier lässt sich nichts bauen!");
             return;
         }
@@ -513,7 +547,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         {
             // What the squad cannot do itself, a neighbour may.
             var words = _casualties.HasSmoke ? "Rauch nicht möglich, zu weit." : "Kein Rauch mehr.";
-            if (world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, target, words + " Erbitten Rauch.") is null) world.Report(squad, words);
+            if (world.Net.Ask(squad, Need.Smoke, Occasion.Hidden, target, words + " Erbitten Rauch.") is not null) return;
+            squad.Reasons.Refuse(_casualties.HasSmoke ? "Zu weit für eine Rauchgranate" : "Keine Rauchgranaten mehr");
+            world.Report(squad, words);
         }
     }
 
@@ -537,7 +573,7 @@ internal sealed partial class Tactics(World world, Squad squad)
             {
                 _awaited = wanted;
                 if (_casualties.Care(threats, Freedom, isDirect: true, wanted)) world.Acknowledge(squad, "Verstanden.");
-                else world.Report(squad, "Niemand zu bergen.");
+                else NobodyToRecover();
                 return;
             }
             // Too far for one man on his own: the squad goes there first, but not right up to him.
@@ -553,7 +589,13 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
         if (_casualties.Care(threats, Freedom, isDirect: true)) world.Acknowledge(squad, "Verstanden.");
-        else world.Report(squad, "Niemand zu bergen.");
+        else NobodyToRecover();
+    }
+
+    private void NobodyToRecover()
+    {
+        squad.Reasons.Refuse("Niemand zu bergen");
+        world.Report(squad, "Niemand zu bergen.");
     }
 
     private void FetchAwaited(List<Contact> threats)
@@ -593,7 +635,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (Drill != Drill.March || !squad.HasDestination || IsOffOrder) return;
         var isUnderWay = fit.Any(HasWayToGo);
         if (_isUnderWay && !isUnderWay)
-            world.Report(squad, threats.Count > 0 || squad.IsInCombat ? "Stellung erreicht." : "Stellung erreicht. Kein Feind in Sicht.");
+            world.Report(squad, squad.Reasons.IsCutOff ? "Kommen nicht weiter." : threats.Count > 0 || squad.IsInCombat ? "Stellung erreicht." : "Stellung erreicht. Kein Feind in Sicht.");
         _isUnderWay = isUnderWay;
     }
 

@@ -210,10 +210,18 @@ public sealed class Simulation
                 Attack(squads, attack.Order);
                 break;
             case ActCommand act when act.IsValid && squads.Count > 0:
-                foreach (var squad in squads) Act(squad, act);
+                // Together with others who can, whoever cannot simply stays out of it.
+                var able = squads.Where(squad => squad.Reasons.WhyUnable(act.Deed) is null).ToList();
+                if (able.Count == 0)
+                {
+                    foreach (var squad in squads) squad.Reasons.Refuse(squad.Reasons.WhyUnable(act.Deed)!);
+                }
+                foreach (var squad in able) Act(squad, act);
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
+                foreach (var squad in squads.Where(squad => squad.Vehicle is not null || squad.Ride is not null))
+                    squad.Reasons.Refuse(squad.Vehicle is null ? "Geht nicht im Fahrzeug, erst absitzen" : "Geht nicht mit einem Fahrzeug");
                 foreach (var squad in squads.Where(squad => squad.Vehicle is null && squad.Ride is null))
                 {
                     _world.Missions.Release(squad);
