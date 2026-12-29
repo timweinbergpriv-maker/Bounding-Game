@@ -10,6 +10,9 @@ public enum GameMode : byte
 
     /// <summary>Both sides start with a base and two squads, build up, take sites and live on supply.</summary>
     Operation,
+
+    /// <summary>The practice ground: the player has put both sides on the map himself and watches them.</summary>
+    Sandbox,
 }
 
 /// <summary>A place to take, by the houses around it.</summary>

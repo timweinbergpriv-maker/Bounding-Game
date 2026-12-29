@@ -26,7 +26,7 @@ public sealed class SimulationLoop
     public SimulationLoop(Simulation simulation, int[] players, params IBot[] bots)
     {
         (_simulation, _players, _bots) = (simulation, players, bots);
-        _current = players.ToDictionary(player => player, simulation.TakeSnapshot);
+        _current = players.ToDictionary(player => player, simulation.TakePicture);
     }
 
     /// <summary>The map as it was at the step shown. Ask for it only after <see cref="RunInBackground"/>.</summary>
@@ -103,9 +103,11 @@ public sealed class SimulationLoop
         foreach (var bot in _bots)
         {
             if (!bot.IsDue(_simulation.Tick)) continue;
-            foreach (var command in bot.Think(_simulation.TakeSnapshot(bot.Player))) _simulation.Submit(bot.Player, command);
+            var commands = bot.Think(_simulation.TakeSnapshot(bot.Player));
+            if (_players.Contains(bot.Player)) _simulation.SubmitFirst(bot.Player, commands);
+            else foreach (var command in commands) _simulation.Submit(bot.Player, command);
         }
         _simulation.Step();
-        return new Result([.. _players.Select(_simulation.TakeSnapshot)], _mirror?.Collect() ?? MapChanges.None);
+        return new Result([.. _players.Select(_simulation.TakePicture)], _mirror?.Collect() ?? MapChanges.None);
     }
 }
