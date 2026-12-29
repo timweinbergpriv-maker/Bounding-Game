@@ -26,7 +26,7 @@ namespace Bounding.Game;
 /// for so many seconds after the order. "--press=Space,V" holds keys down. "--frames=10" takes the picture sooner, for a slow computer.
 /// "--shells=100,80/104,80" lets heavy shells land there after the order, two seconds before the picture or "--after=6".
 /// "--chart=100,100,1" shows the map at x, z and zoom instead of the 3D view.
-/// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,double:800:400,move:10:10" plays keys and the mouse,
+/// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,rhold:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand.
 /// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
 /// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
@@ -509,7 +509,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             var numbers = parts.Skip(1).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
             var from = new Vector2(numbers[0], numbers[1]);
             var to = numbers.Length > 3 ? new Vector2(numbers[2], numbers[3]) : from;
-            var button = parts[0] == "rclick" ? MouseButton.Right : MouseButton.Left;
+            var button = parts[0] is "rclick" or "rhold" ? MouseButton.Right : MouseButton.Left;
             var mask = button == MouseButton.Right ? MouseButtonMask.Right : MouseButtonMask.Left;
             _steps.Enqueue(new InputEventMouseMotion { Position = from, GlobalPosition = from });
             if (parts[0] == "move") continue;
@@ -517,6 +517,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             {
                 _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = from, GlobalPosition = from, ButtonMask = mask, DoubleClick = press == 1 });
                 if (to != from) _steps.Enqueue(new InputEventMouseMotion { Position = to, GlobalPosition = to, ButtonMask = mask });
+                if (parts[0] == "rhold") continue;
                 _steps.Enqueue(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = to, GlobalPosition = to });
             }
         }
