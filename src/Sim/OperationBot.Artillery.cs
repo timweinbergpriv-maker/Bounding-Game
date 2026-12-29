@@ -6,37 +6,55 @@ namespace Bounding.Sim;
 public sealed partial class OperationBot
 {
     /// <summary>So many enemies have to be near each other to be worth the shells.</summary>
-    private const int WorthFiringAt = 5;
+    private const int WorthFiringAt = 4;
     private const float GroupRadius = 18;
 
     /// <summary>Whoever has moved less than this since the last thought stays where he is.</summary>
-    private const float StaysWithin = 2;
+    private const float StaysWithin = 4;
 
     /// <summary>Farther than the guns themselves ask for, since its men may be on their way there.</summary>
-    private const float OwnMenAway = 100;
+    private const float OwnMenAway = 75;
 
     /// <summary>Before that squads are more useful than shells.</summary>
     private const int FightersForArtillery = 2;
 
+    /// <summary>With this many it keeps the price of a call back once the guns are ready, so that it can fire as soon as there is something to fire at.</summary>
+    private const int FightersForReserve = 4;
+
     private readonly Dictionary<int, Vector2> _seenAt = [];
 
-    private void CallArtillery(Snapshot snapshot, OperationState state, List<Unit> units, List<Command> commands)
+    /// <summary>Of men out of sight only those count whose place is known this well.</summary>
+    private const float KnownWithin = 12;
+
+    private static float Reserve(OperationState state, int fighters) =>
+        fighters >= FightersForReserve && state.Artillery is { ReadyIn: <= 0, Mission: null } ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
+
+    /// <summary>True when the guns are called or worth waiting for, so that the supply is not spent on something else.</summary>
+    private bool CallArtillery(Snapshot snapshot, OperationState state, List<Unit> units, List<Command> commands)
     {
         var enemies = snapshot.Soldiers.Where(man => man.Player != player && man.Wound < Wound.Critical && !man.IsAboard).ToList();
         var still = enemies.Where(man => _seenAt.TryGetValue(man.Id, out var before) && Vector2.Distance(before, man.Position) < StaysWithin
             && map.HouseAt(man.Position) is null).Select(man => man.Position).ToList();
+        still.AddRange(snapshot.Suspicions.Where(suspicion => suspicion.Kind != ContactKind.Vehicle && suspicion.Uncertainty < KnownWithin && map.HouseAt(suspicion.Position) is null)
+            .Select(suspicion => suspicion.Position));
         _seenAt.Clear();
         foreach (var man in enemies) _seenAt[man.Id] = man.Position;
 
-        if (still.Count < WorthFiringAt || state.Supply < Balance.Default.Artillery.Calls[FireKind.Explosive].Cost) return;
-        // The supply may have been spent a moment ago.
-        if (commands.Exists(command => command is BuildCommand or RecruitCommand) || units.Count(unit => unit.Fights) < FightersForArtillery) return;
+        var cost = Balance.Default.Artillery.Calls[FireKind.Explosive].Cost;
+        if (still.Count < WorthFiringAt || units.Count(unit => unit.Fights) < FightersForArtillery) return false;
 
-        List<Vector2> Near(Vector2 place) => [.. still.Where(other => Vector2.Distance(other, place) <= GroupRadius)];
-        var group = still.Select(Near).MaxBy(near => near.Count)!;
-        if (group.Count < WorthFiringAt) return;
-        var target = group.Aggregate(Vector2.Zero, (sum, place) => sum + place) / group.Count;
-        if (snapshot.Soldiers.Any(man => man.Player == player && man.Wound < Wound.Dead && Vector2.Distance(man.Position, target) < OwnMenAway)) return;
-        if (FireRules.Check(map, snapshot, player, FireKind.Explosive, target) == FireProblem.None) commands.Add(new FireSupportCommand(FireKind.Explosive, target));
+        // The largest group that is far enough from every one of its own men.
+        var own = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Dead).Select(man => man.Position).ToList();
+        var targets = still.Select(place => still.Where(other => Vector2.Distance(other, place) <= GroupRadius).ToList())
+            .Where(group => group.Count >= WorthFiringAt).OrderByDescending(group => group.Count)
+            .Select(group => group.Aggregate(Vector2.Zero, (sum, place) => sum + place) / group.Count);
+        foreach (var target in targets)
+        {
+            if (own.Exists(man => Vector2.Distance(man, target) < OwnMenAway)) continue;
+            if (FireRules.Check(map, snapshot, player, FireKind.Explosive, target) != FireProblem.None) return false;
+            if (state.Supply >= cost) commands.Add(new FireSupportCommand(FireKind.Explosive, target));
+            return true;
+        }
+        return false;
     }
 }

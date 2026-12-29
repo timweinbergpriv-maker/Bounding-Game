@@ -138,13 +138,13 @@ public class OperationBotTests
 
     /// <summary>A squad of the enemy stands in the open where a squad of the computer player can see it, but too far off to be hit by its shells.</summary>
     [Theory]
-    [InlineData(110, true)]
+    [InlineData(125, true)]
     [InlineData(70, false)]
     public void It_fires_its_artillery_at_men_in_the_open_but_not_beside_its_own(float distance, bool isExpected)
     {
         var simulation = new Simulation(new GameMap(200, 200), 3);
         simulation.BeginOperation();
-        var place = new Vector2(100, 30);
+        var place = new Vector2(80, 30);
         simulation.AddSquad(0, SquadType.Rifle, place, 0);
         simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(0, distance), 0);
         simulation.AddSquad(1, SquadType.Rifle, place + new Vector2(20, distance), 0);
