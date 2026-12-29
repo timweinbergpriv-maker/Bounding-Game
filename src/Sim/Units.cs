@@ -463,6 +463,21 @@ public sealed class Squad
                 centre -= Formations.Direction(facing) * 4;
             }
         }
+        // In a trench or among holes everyone takes one, and under the roof of a dugout a place there.
+        if (_world.Works.PostsAt(centre, men.Count, this) is [_, ..] posts)
+        {
+            // The farthest place goes first, to the man nearest to it: so nobody has to squeeze past another in the trench.
+            men = [.. men];
+            var from = men.Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men.Count;
+            foreach (var post in posts.OrderByDescending(post => Vector2.DistanceSquared(post, from)).ThenBy(post => post.Y).ThenBy(post => post.X))
+            {
+                var man = men.OrderBy(one => Vector2.DistanceSquared(one.Position, post)).ThenBy(one => one.Id).First();
+                men.Remove(man);
+                man.Receive(post, facing);
+            }
+            if (men.Count == 0) return;
+            centre -= Formations.Direction(facing) * 4;
+        }
         var right = Formations.Right(facing);
         // Sent to a place beside a house, nobody goes inside.
         var slots = Formations.Slots(formation, men.Count, centre, facing).Select(_world.Map.Outside).OrderBy(slot => Vector2.Dot(slot, right));

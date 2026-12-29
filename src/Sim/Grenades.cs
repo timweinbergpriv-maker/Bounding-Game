@@ -129,7 +129,8 @@ internal sealed class Grenades(World world)
     /// <summary>Goes off at the place: hits and stuns the men around it and damages what stands there.</summary>
     public void Burst(Vector2 place, Explosive explosive, int player)
     {
-        var reach = Balance.Default.Destruction.Charges[explosive].Reach;
+        var charge = Balance.Default.Destruction.Charges[explosive];
+        var reach = charge.Reach;
         var (radius, suppressionRange) = (Rules.Radius * reach, SuppressionRange * reach);
         var centre = At(place) + Vector3.UnitY * 0.2f;
         world.Events.Add(new BlastEvent(centre, explosive));
@@ -139,6 +140,12 @@ internal sealed class Grenades(World world)
             if (!soldier.Condition.IsAlive || soldier.Vehicle is not null) continue;
             var distance = Vector2.Distance(soldier.Position, place);
             if (distance > suppressionRange) continue;
+            // Under the roof of a dugout a man hears it and feels the ground shake, no more.
+            if (world.Works.Shelters(soldier.Position, place, charge))
+            {
+                if (soldier.Condition.IsConscious) soldier.Condition.Suppress(Rules.Suppression * (1 - distance / suppressionRange) * 0.25f, fromFlank: false);
+                continue;
+            }
             // Splinters fly straight: a wall, the edge of a trench or the floor above stops them.
             var isExposed = Trace.Reach(world.Map, centre, soldier.Above(soldier.TopHeight / 2), () => false) > 0.98f
                 || Trace.Reach(world.Map, centre, soldier.Top, () => false) > 0.98f;
@@ -164,6 +171,9 @@ internal sealed class Grenades(World world)
             soldier.Condition.Hit(part, soldier.Random);
             world.Combat.Shock(soldier);
         }
+        // What comes from the guns, the mortars and the drones sends whoever has a dugout close by under its roof.
+        if (explosive is Explosive.Shell or Explosive.MortarBomb or Explosive.DroneCharge or Explosive.TankShell)
+            foreach (var squad in world.Squads) squad.Tactics.TakeShelter(place);
         world.Destruction.Strike(centre, explosive);
         world.Operation?.HitLorries(place, explosive);
         world.Vehicles.Strike(place, explosive);

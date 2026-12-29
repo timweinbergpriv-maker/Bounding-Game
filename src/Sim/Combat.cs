@@ -42,6 +42,8 @@ internal sealed class Combat(World world)
         var victim = FirstInLine(shooter, from, end, ref reach);
         // The slit of a nest is narrow, and the rest of him is behind logs and earth.
         if (victim is not null && world.Works.IsNest(world.Map.CellOf(victim.Position)) && shooter.Random.Next() < Balance.Default.Works.NestStopsBullet) victim = null;
+        // Logs and earth lie over a dugout. Only from its entrance does a bullet find the men in it.
+        if (victim is not null && world.Works.Hides(shooter.Position, victim.Position)) victim = null;
         // Armour stops every bullet, whoever stands behind it.
         if (world.Vehicles.FirstInLine(from, end, ref reach, shooter.Vehicle) is { } hit)
         {

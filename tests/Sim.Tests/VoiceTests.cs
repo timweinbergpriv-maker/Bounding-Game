@@ -17,6 +17,7 @@ public partial class VoiceTests
         "Sind auf Minen gestoßen.", "Minen entdeckt.", "Hier gibt es nichts zu räumen.", "Nachschub reicht nicht zum Bauen.",
         "Draht ziehen!", "Sperren aufstellen!", "Minen legen!", "Hindernis räumen!", "Weg ist frei!", "Sperre steht!",
         "MG-Stellung bauen!", "Netz spannen!", "Drohne hängt im Netz.",
+        "Unterstand bauen!", "In den Unterstand!", "Raus, an die Plätze!", "Gegner kommt! Raus, an die Plätze!",
         "Vorposten steht.", "Vorposten ist repariert.",
         "Einschlag gesehen.", "Wir korrigieren.", "Einschlag liegt gut.", "Wirkungsfeuer.", "Artillerie!",
     ];

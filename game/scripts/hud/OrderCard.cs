@@ -46,6 +46,7 @@ public partial class OrderCard : PanelContainer
     private static readonly (Shortcut Shortcut, WorkKind Kind)[] Shelters =
     [
         (Controls.BuildNest, WorkKind.GunNest),
+        (Controls.BuildDugout, WorkKind.Dugout),
         (Controls.StretchNets, WorkKind.DroneNet),
     ];
 
