@@ -12,6 +12,8 @@ public partial class Main : Node3D
 {
     public const string Scene = "res://scenes/Main.tscn";
 
+    private const string BackHint = "Esc: zurück zum Hauptmenü";
+
     /// <summary>How far in front of the own men the camera looks at the start.</summary>
     private const float CameraLead = 18;
 
@@ -19,6 +21,7 @@ public partial class Main : Node3D
     private readonly NetStatus _status = new();
     private IGameSession? _session;
     private ClientSession? _joining;
+    private RouterPort? _router;
     private Hud? _hud;
     private ArmyView? _army;
     private CameraRig? _camera;
@@ -30,6 +33,8 @@ public partial class Main : Node3D
     private bool _stands;
     private bool _demoSent;
     private double _untilLog;
+    private double _untilNotice;
+    private (string Details, string? ToCopy) _hostNotice = ("", null);
 
     public override void _Ready()
     {
@@ -67,10 +72,12 @@ public partial class Main : Node3D
                 try
                 {
                     Open(new HostSession(NewSetup(), Line(UdpTransport.Host(_launch.Port))));
+                    // A player from the internet only gets in if the router at home passes the port on.
+                    _router = RouterPort.Open(_launch.Port);
                 }
                 catch (InvalidOperationException)
                 {
-                    _status.Say($"Port {_launch.Port} ist belegt.\nLäuft schon ein Host auf diesem Rechner?");
+                    _status.Say("Hier läuft schon ein eröffnetes Spiel.", $"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}");
                 }
                 break;
             case MatchKind.Join:
@@ -84,6 +91,8 @@ public partial class Main : Node3D
     {
         (_session as IDisposable)?.Dispose();
         _joining?.Dispose();
+        _router?.Dispose();
+        if (_launch.IsNetwork) GetWindow().Title = "Bounding";
     }
 
     public override void _Process(double delta)
@@ -92,9 +101,8 @@ public partial class Main : Node3D
         {
             joining.Advance(delta);
             if (joining.IsReady) Open(joining);
-            else _status.Say(joining.State == ClientState.Lost
-                ? NetStatus.Explain(joining.Problem)
-                : $"Verbinde mit {_launch.Address} …");
+            else if (joining.State == ClientState.Lost) _status.Say(NetStatus.Explain(joining.Problem), $"{NetStatus.Advise(joining.Problem)}\n{BackHint}");
+            else _status.Say($"Verbinde mit {_launch.Address} …", BackHint);
             return;
         }
         if (_session is null) return;
@@ -213,9 +221,15 @@ public partial class Main : Node3D
     {
         var host = _session as HostSession;
         var client = _session as ClientSession;
-        _status.Say(host?.State == HostState.WaitingForPlayers ? $"Warte auf Mitspieler …\nPort {_launch.Port}"
-            : client?.State == ClientState.Lost ? NetStatus.Explain(client.Problem)
-            : "");
+        if (host?.State == HostState.WaitingForPlayers)
+        {
+            // Asking the computer for its addresses takes too long to do it for every picture.
+            _untilNotice -= delta;
+            if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _launch.Port), 1);
+            _status.Say("Warte auf Mitspieler …", _hostNotice.Details, _hostNotice.ToCopy);
+        }
+        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), $"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü.");
+        else _status.Say("");
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 

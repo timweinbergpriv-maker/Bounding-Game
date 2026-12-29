@@ -111,6 +111,11 @@ public static class GameSettings
     /// <summary>Two maps with the same choices differ by this number.</summary>
     public static uint MapNumber { get; private set; } = 1;
 
+    private const string HostAddressKey = "host_address";
+
+    /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
+    public static string HostAddress { get; private set; } = "";
+
     private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
@@ -129,11 +134,18 @@ public static class GameSettings
                 setting.Choice = choice >= 0 && choice < setting.Options.Count ? choice : setting.Standard;
             }
             MapNumber = (uint)Mathf.Clamp(file.GetValue(Section, MapNumberKey, 1).AsInt64(), 0, uint.MaxValue);
+            HostAddress = file.GetValue(Section, HostAddressKey, "").AsString();
         }
         Map = _wish = Map.Fitted();
         Controls.Load(file);
         Hints.Style();
         Apply(window);
+    }
+
+    public static void ChangeHostAddress(string address)
+    {
+        HostAddress = address;
+        Save();
     }
 
     public static void ChangeMap(uint number)
@@ -216,6 +228,7 @@ public static class GameSettings
         var file = new ConfigFile();
         foreach (var setting in Stored) file.SetValue(Section, setting.Key, setting.Choice);
         file.SetValue(Section, MapNumberKey, (long)MapNumber);
+        file.SetValue(Section, HostAddressKey, HostAddress);
         Controls.Save(file);
         var error = file.Save(Path);
         if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");

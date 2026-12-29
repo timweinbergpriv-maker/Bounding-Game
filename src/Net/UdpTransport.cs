@@ -29,8 +29,10 @@ public sealed class UdpTransport : ITransport
         };
         _listener.PeerDisconnectedEvent += (peer, info) =>
         {
-            _peers.Remove(peer.Id);
-            Disconnected?.Invoke(peer.Id, info.Reason switch
+            // A name nobody knows ends here without a peer.
+            var id = peer?.Id ?? 0;
+            _peers.Remove(id);
+            Disconnected?.Invoke(id, info.Reason switch
             {
                 DisconnectReason.Timeout => DisconnectCause.TimedOut,
                 DisconnectReason.ConnectionRejected or DisconnectReason.InvalidProtocol => DisconnectCause.Refused,

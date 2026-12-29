@@ -9,7 +9,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>Sets up an operation: which map, what the land is like, and a drawing of what comes out.</summary>
-public partial class MatchScreen(Action close) : Control
+/// <param name="hosts">The match is opened for a second player instead of played against the computer.</param>
+public partial class MatchScreen(Action close, bool hosts = false) : Control
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
@@ -25,10 +26,10 @@ public partial class MatchScreen(Action close) : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var haze = new ColorRect { Color = new Color(MenuStyle.Paper, 0.96f) };
+        var haze = new ColorRect { Color = new Color(MenuStyle.Paper, GetParent() is MenuPage ? 1 : 0.96f) };
         AddChild(haze);
         haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading("Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
+        AddChild(new Heading(hosts ? "Spiel eröffnen" : "Operation", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
 
         AddChild(_rows);
         _rows.SetAnchorsPreset(LayoutPreset.LeftWide);
@@ -57,13 +58,14 @@ public partial class MatchScreen(Action close) : Control
         _actions.OffsetLeft -= 20;
         _actions.OffsetRight -= 20;
 
-        var back = new ChoiceEntry("Zurück", 20, close).Explain("Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
+        var back = new ChoiceEntry("Zurück", 20, close).Explain(hosts ? "Zurück. Deine Auswahl bleibt gespeichert." : "Zurück zum Hauptmenü. Deine Auswahl bleibt gespeichert.");
         AddChild(back);
         back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         back.OffsetLeft += 23;
         back.OffsetRight += 23;
-        var start = new MenuEntry("Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(
-            "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
+        var start = new MenuEntry(hosts ? "Spiel eröffnen" : "Operation beginnen", MenuStyle.Ink, MenuStyle.FaintInk, Start).Explain(hosts
+            ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Adresse, die er zum Beitreten braucht."
+            : "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;
@@ -183,7 +185,11 @@ public partial class MatchScreen(Action close) : Control
     private void Start()
     {
         TakeNumber();
-        MatchLaunch.Next = MatchLaunch.Next with { Map = Code, Mode = GameMode.Operation, Scenario = null };
+        MatchLaunch.Next = MatchLaunch.Next with
+        {
+            Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
+            Map = Code, Mode = GameMode.Operation, Scenario = null, Platoon = null, Loaded = null,
+        };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
 }
