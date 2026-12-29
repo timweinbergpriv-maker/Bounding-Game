@@ -70,6 +70,10 @@ public partial class Main : Node3D
     private int _peopleSeen = 1;
     private bool _isHandedOn;
     private double _runningFor;
+    private double _waitedFor;
+
+    /// <summary>How long the host of a test match of two against two waits for players, in seconds.</summary>
+    private const double DemoWait = 25;
 
     /// <summary>The squads this player led when last looked, or null while he led all of them.</summary>
     private HashSet<int>? _led;
@@ -553,7 +557,9 @@ public partial class Main : Node3D
         if (client is not null)
             _status.Report(client.Places is { IsOfMany: true } many ? NetStatus.Role("Mitspieler", many, client.Player) : "Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 
-        var isRunning = host?.State == HostState.Running || client?.State == ClientState.Joined;
+        // A test without clicks: two against two the host begins after a while with whoever has come.
+        if (_launch is { IsDemo: true, IsPairs: true } && host is { State: HostState.WaitingForPlayers, Current.Tick: 0 } && (_waitedFor += delta) > DemoWait) host.PlaysAlone = true;
+        var isRunning = host?.State == HostState.Running || client is { State: ClientState.Joined, Places: null or { IsRunning: true } };
         if (_launch.IsDemo && !_demoSent && isRunning)
         {
             _demoSent = true;
@@ -586,8 +592,8 @@ public partial class Main : Node3D
         if (_session is not ISharedLead lead || _hud is null) return;
         var now = _session.Current;
         int[] own = [.. now.Squads.Where(squad => squad.Player == _session.Player).Select(squad => squad.Id)];
-        // The word about who leads what can arrive before the first picture of the match.
-        if (own.Length == 0) return;
+        // The word about who leads what can arrive before the first picture of the match, and nothing is shared out before its first step.
+        if (own.Length == 0 || now.Tick == 0) return;
         HashSet<int>? led = lead.IsShared ? [.. own.Where(lead.Leads)] : null;
         // At the first sharing out every squad is named, later only those that were there before.
         var (before, known) = (_led, _led is null ? [.. own] : _ownSquads);
