@@ -55,6 +55,22 @@ public static class OperationText
         _ => "",
     };
 
+    public static string NameOf(SquadType type) => type switch
+    {
+        SquadType.Rifle => "Schützen",
+        SquadType.MachineGun => "MG-Trupp",
+        SquadType.Engineer => "Pioniere",
+        SquadType.Medic => "Sanitäter",
+        SquadType.AntiTank => "Panzerabwehr",
+        SquadType.Drone => "Drohnen",
+        SquadType.Jammer => "Störtrupp",
+        SquadType.Mortar => "Mörsertrupp",
+        SquadType.Marksman => "Scharfschützen",
+        SquadType.Carrier => "Transportpanzer",
+        SquadType.Tank => "Kampfpanzer",
+        _ => type.ToString(),
+    };
+
     /// <summary>What a squad is good for, said where the player sends for it.</summary>
     public static string HelpOf(SquadType type) => type switch
     {
