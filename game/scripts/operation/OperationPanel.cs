@@ -12,26 +12,27 @@ namespace Bounding.Game;
 /// </summary>
 public partial class OperationPanel : HudPlate
 {
-    private const float Width = 364;
-    private const int TextSize = 15;
-    private const int SmallText = 14;
+    public const float Width = 320;
+    private const int TextSize = 13;
+    private const int SmallText = 12;
 
     private static readonly OperationValues Rules = Balance.Default.Operation;
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation, StructureKind.Outpost];
 
     private readonly IGameSession _session;
-    private readonly Label _supply = MenuStyle.Text("", 22, MenuStyle.Amber);
+    private readonly Label _supply = MenuStyle.Text("", 19, MenuStyle.Amber);
     private readonly Label _inflow = MenuStyle.Text("", TextSize, MenuStyle.Light);
-    private readonly Label _men = MenuStyle.Text("", 22, MenuStyle.Light);
+    private readonly Label _men = MenuStyle.Text("", 19, MenuStyle.Light);
     private readonly Label _limit = MenuStyle.Text("", TextSize, MenuStyle.FaintLight);
     private readonly Label _warning = MenuStyle.Text("", TextSize, MenuStyle.Alarm);
     private readonly Label _onTheWay = MenuStyle.Text("", SmallText, MenuStyle.FaintLight);
-    private readonly Label _builders = MenuStyle.Text("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
-    private readonly KeyButton _recruitButton = Tool(Controls.Recruit, "Anfordern");
-    private readonly KeyButton _buildButton = Tool(Controls.Build, "Bauen");
+    private readonly Label _builders = MenuStyle.Text("Zum Bauen brauchst du Pioniere. Hol welche unter „Trupps“.", SmallText, MenuStyle.Alarm);
+    private readonly KeyButton _recruitButton = Tool(Controls.Recruit, "Trupps");
+    private readonly KeyButton _buildButton = Tool(Controls.Build, "Gebäude");
     private readonly KeyButton _fireButton = Tool(Controls.Artillery, "Artillerie");
     private readonly Label _wave = MenuStyle.Text("", TextSize, MenuStyle.Light);
     private readonly KeyButton _waveButton = Tool(Controls.CallWave, "Welle rufen");
+    private readonly VBoxContainer _tools = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly MarginContainer _notes;
     private readonly VBoxContainer _recruitList = List();
     private readonly VBoxContainer _buildList = List();
@@ -50,8 +51,8 @@ public partial class OperationPanel : HudPlate
         AddChild(rows);
 
         var supply = Pair("Nachschub", _supply, _inflow).Explain("Nachschub bezahlt Gebäude und neue Trupps. Dahinter steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
-        var men = Pair("Mann", _men, _limit).Explain("So viele Soldaten hast du im Feld, und so viele kannst du haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
-        rows.AddChild(Inset(Line(22, supply, men), 12, 4));
+        var men = Pair("Soldaten", _men, _limit).Explain("So viele Soldaten hast du im Feld, und so viele kannst du haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
+        rows.AddChild(Inset(Line(14, supply, men, new FoldButton(Fold.Supply, isLow: false, Refresh)), 8, 3));
 
         _recruitButton.Pressed += () => Toggle(_recruitList);
         _buildButton.Pressed += () => Toggle(_buildList);
@@ -59,8 +60,10 @@ public partial class OperationPanel : HudPlate
         _waveButton.Pressed += CallWave;
         if (session.CanCommand)
         {
-            rows.AddChild(MenuStyle.Rule());
-            rows.AddChild(Line(0, _recruitButton, _buildButton, _fireButton));
+            _tools.AddThemeConstantOverride("separation", 0);
+            _tools.AddChild(MenuStyle.Rule());
+            _tools.AddChild(Line(0, _recruitButton, MenuStyle.Rule(), _buildButton, MenuStyle.Rule(), _fireButton));
+            rows.AddChild(_tools);
         }
 
         var notes = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -69,7 +72,7 @@ public partial class OperationPanel : HudPlate
         foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         foreach (var label in new[] { _wave, _warning, _onTheWay }) notes.AddChild(label);
         if (session.CanCommand) notes.AddChild(_waveButton);
-        _notes = Inset(notes, 12, 7);
+        _notes = Inset(notes, 10, 6);
         rows.AddChild(_notes);
         foreach (var list in new[] { _recruitList, _buildList, _fireList }) rows.AddChild(list);
 
@@ -138,6 +141,7 @@ public partial class OperationPanel : HudPlate
     public void Refresh()
     {
         if (_session.Current.Operation is not { } operation) return;
+        _tools.Visible = !Fold.Supply.IsShut;
         (_supply.Text, _inflow.Text) = ($"{Mathf.FloorToInt(operation.Supply)}", $"+{operation.Inflow:0}");
         (_men.Text, _limit.Text) = ($"{operation.Men}", $"/ {operation.MenLimit}");
         ShowWave(operation);
@@ -166,7 +170,7 @@ public partial class OperationPanel : HudPlate
             var state = ordered == 0 ? ""
                 : !operation.IsBaseLinked ? "Straße gesperrt"
                 : !isNext ? Words.Of("wartet")
-                : next.Trained >= 1 ? "Mannstärke voll"
+                : next.Trained >= 1 ? "Höchstzahl erreicht"
                 : Words.Of($"noch {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s");
             row.Show(values.Cost, ordered > 1 ? Words.Of($"{ordered} bestellt, {state}") : state,
                 operation.Supply >= values.Cost && from.Any(structure => structure.Queue.Count < Rules.QueueLength), isWaiting);
@@ -190,7 +194,7 @@ public partial class OperationPanel : HudPlate
         _onTheWay.Text = string.Join("\n", onTheWay);
         _onTheWay.LabelSettings.FontColor = isAnyWaiting ? MenuStyle.Alarm : MenuStyle.FaintLight;
         // An open list says the same beside its lines.
-        _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
+        _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen && !Fold.Supply.IsShut;
         _notes.Visible = _wave.Visible || _warning.Visible || _onTheWay.Visible || _waveButton.Visible;
     }
 
@@ -272,7 +276,7 @@ public partial class OperationPanel : HudPlate
         return pair;
     }
 
-    private static KeyButton Tool(Shortcut shortcut, string text) => new(shortcut, [text]) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    private static KeyButton Tool(Shortcut shortcut, string text) => new(shortcut, [text]) { SizeFlagsHorizontal = SizeFlags.ExpandFill, IsCentred = true };
 
     private static HBoxContainer Line(int gap, params Control[] parts)
     {

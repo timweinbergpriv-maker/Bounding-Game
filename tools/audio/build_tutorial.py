@@ -4,7 +4,7 @@
 
 tutorial/texte.json lists every recording with the text on the screen and what is said instead. They
 differ where a key is named, because the player can change the keys. When a text in the game has
-changed since, the script names it: then the recording has to be made anew. An entry with same_as
+changed since, the script names it and takes the voice out of the game: then the recording has to be made anew. An entry with same_as
 has no recording of its own: the first steps take their texts from the full lessons.
 """
 
@@ -68,6 +68,10 @@ def main():
             continue
         if text["shown"] not in code:
             print(f"Text im Spiel geändert, neu aufnehmen: {name}")
+            # Better no voice than one that says something else than the screen.
+            for old in (TARGET / "de" / f"{name}.ogg", TARGET / "de" / f"{name}.ogg.import"):
+                old.unlink(missing_ok=True)
+            continue
         source = HERE / "de" / f"{name}.mp3"
         if not source.exists():
             print(f"Aufnahme fehlt: {name}")

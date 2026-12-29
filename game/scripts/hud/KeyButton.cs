@@ -10,21 +10,21 @@ namespace Bounding.Game;
 /// </summary>
 public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? shown = null) : Button
 {
-    private const float Across = 10;
-    private const float KeyGap = 10;
+    private const float Across = 9;
+    private const float KeyGap = 8;
 
     private bool _isMarked;
 
-    public int TextSize { get; init; } = 15;
+    public int TextSize { get; init; } = 13;
 
     /// <summary>Free height above and below the text.</summary>
-    public int Air { get; init; } = 7;
+    public int Air { get; init; } = 6;
 
     /// <summary>With a ground of its own and a frame, for a button that does not lie side by side with others.</summary>
     public bool IsFramed { get; init; }
 
-    /// <summary>False where the key does something else, as long as nothing has been opened.</summary>
-    public bool ShowsKey { get; init; } = true;
+    /// <summary>For buttons side by side that share the width of a plate: text and key stand together in the middle.</summary>
+    public bool IsCentred { get; init; }
 
     /// <summary>In the colour of what is chosen: for a button that stands for something going on.</summary>
     public bool IsMarked
@@ -38,12 +38,12 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
         }
     }
 
-    private int KeySize => TextSize - 2;
+    private int KeySize => TextSize - 1;
 
     public override void _Ready()
     {
         FocusMode = FocusModeEnum.None;
-        Alignment = ShowsKey ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        Alignment = IsCentred ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         if (TooltipText.Length == 0) this.Explain(shortcut);
         GameSettings.Changed += Fit;
         Fit();
@@ -69,14 +69,16 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
         if (KeyText.Length == 0) return;
         var color = _isMarked ? MenuStyle.OnAmber : MenuStyle.FaintLight;
         var width = KeyWidth();
-        var frame = new Rect2(Size.X - Across - width, (Size.Y - KeySize - 7) / 2, width, KeySize + 7);
+        var right = !IsCentred ? Size.X - Across
+            : (Size.X + (_isMarked ? MenuStyle.Bold : MenuStyle.Regular).GetStringSize(Words.Of(Text), fontSize: TextSize).X + KeyGap + width) / 2;
+        var frame = new Rect2(right - width, (Size.Y - KeySize - 6) / 2, width, KeySize + 6);
         DrawRect(frame, new Color(color, 0.6f), false, 1);
         DrawString(MenuStyle.Regular, new Vector2(frame.Position.X, Size.Y / 2 + 0.36f * KeySize), KeyText, HorizontalAlignment.Center, width, KeySize, color);
     }
 
-    private string KeyText => !ShowsKey || shortcut.Key == Key.None ? "" : Words.Of(shortcut.KeyName);
+    private string KeyText => shortcut.Key == Key.None ? "" : Words.Of(shortcut.KeyName);
 
-    private float KeyWidth() => Mathf.Max(KeySize + 7, Mathf.Ceil(MenuStyle.Regular.GetStringSize(KeyText, fontSize: KeySize).X) + 8);
+    private float KeyWidth() => Mathf.Max(KeySize + 6, Mathf.Ceil(MenuStyle.Regular.GetStringSize(KeyText, fontSize: KeySize).X) + 8);
 
     private void Fit()
     {

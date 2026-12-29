@@ -6,15 +6,15 @@ namespace Bounding.Game;
 /// <summary>One line of a panel that can be clicked: a name, a note about its state and what it costs.</summary>
 public partial class PanelRow : Control
 {
-    private const float Width = 364;
-    private const float Height = 30;
-    private const float Inset = 10;
-    private const float CostWidth = 44;
-    private const float NoteWidth = 196;
+    private const float Width = OperationPanel.Width;
+    private const float Height = 26;
+    private const float Inset = 9;
+    private const float CostWidth = 38;
+    private const float NoteWidth = 172;
 
-    private readonly Label _name = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _cost = MenuStyle.Text("", 16, MenuStyle.Amber);
-    private readonly Label _note = MenuStyle.Text("", 14, MenuStyle.FaintLight);
+    private readonly Label _name = MenuStyle.Text("", 14, MenuStyle.Light);
+    private readonly Label _cost = MenuStyle.Text("", 14, MenuStyle.Amber);
+    private readonly Label _note = MenuStyle.Text("", 12, MenuStyle.FaintLight);
     private readonly Action _pick;
     private bool _isEnabled = true;
     private bool _isMarked;

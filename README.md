@@ -44,7 +44,7 @@ Man hört ihn auf 120 Meter. Gewehre und Maschinengewehre richten nichts gegen i
 ihn. Raketen, schwere Granaten und Angriffsdrohnen beschädigen ihn, vorn weniger als an der Seite und hinten. Ab der Hälfte
 fährt er langsamer und weicht zurück, bei 100 Prozent brennt er aus. Etwa jeder zweite Mann kommt dann heraus und kämpft zu Fuß
 weiter, das Wrack bleibt liegen. Ein Trupp zu Fuß kann hinten einsteigen (Rechtsklick auf den Panzer) und mitfahren, der Panzer
-wartet so lange. Hinaus kommt er mit „Absitzen“ auf der Befehlskarte oder mit jedem Befehl, der ihm allein gilt. Nach einem
+wartet so lange. Hinaus kommt er mit „Absitzen“ auf der Trupptafel (Taste I) oder mit jedem Befehl, der ihm allein gilt. Nach einem
 schweren Treffer weicht der Panzer aus und lässt ihn von selbst heraus. Von drinnen lässt sich kein Ort einnehmen. Am Stützpunkt und in verbundenen Orten wird er gegen Nachschub repariert und bekommt neue
 Munition (`src/Sim/Vehicles.cs`, Anzeige in `game/scripts/vehicles`).
 
@@ -128,10 +128,10 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 
 ## Tutorial
 
-„Tutorial“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
+„Lernen“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
 der Abschnitt „Operation“ und die erste richtige Operation gegen einen leichten Gegner (`FirstOperation.cs`). Darunter stehen dreizehn
 ausführliche Abschnitte zum Nachholen. Jeder lässt sich einzeln starten, einzelne Schritte kann man überspringen. Wer neu ist, findet
-„Erste Schritte“ ganz oben im Hauptmenü, bis er eine Operation zu Ende gespielt hat.
+„Erste Schritte“ als großen Knopf auf der Startseite, bis er eine Operation gespielt hat oder einen Spielstand zum Weiterspielen hat.
 
 Neue Funktionen gehören in die ausführlichen Abschnitte, nicht in den Einstieg: Er soll kurz bleiben. „Erste Schritte“ nimmt seine
 Schritte aus den ausführlichen Abschnitten (`FirstSteps.cs`), damit es jeden Text und jede Aufnahme nur einmal gibt.
@@ -164,12 +164,12 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
 | Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen, in einen Transportpanzer einsteigen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
-| Rechte Maustaste halten | Befehlskarte: einen direkten Befehl geben oder das Vorrücken genau einstellen |
-| Tab oder Knopf „Befehlskarte“ unten | Befehlskarte ohne Ziel: Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
-| 1 bis 5 auf der Befehlskarte | Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen |
+| Rechte Maustaste halten | Befehlskarte: alles, was an dieser Stelle geht |
+| Tab oder Knopf „Verhalten“ auf der Trupptafel | Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
+| 1 bis 3 auf der Befehlskarte | Niederhalten, Rauch, Stürmen |
+| N, Y und I | Bergen, Zurückziehen, Absitzen. Diese Befehle brauchen kein Ziel und stehen deshalb auf der Trupptafel. Auf einer deutschen Tastatur ist Y die Taste Z |
 | 6 auf der Befehlskarte | Handgranate an diese Stelle werfen |
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
-| H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Danach ziehst du mit der linken Maustaste die Linie, an der gebaut wird. Ein Klick baut die übliche Länge |
 | G, U und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung oder einen Unterstand bauen oder Drohnennetze spannen |
 | I auf der Befehlskarte | Nur mit Pionieren: eine Grabenstellung ausheben, einen Graben mit einem Unterstand dahinter. Neben einem Vorposten entsteht sie vor ihm |
@@ -188,21 +188,21 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Q und E | Kamera um 90 Grad drehen |
 | Umschalt+Q und Umschalt+E | Kamera frei drehen |
 | Mausrad | Zoomen |
-| M oder Knopf „Karte“ unten rechts | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
+| M oder Knopf „Karte“ über der kleinen Karte | Zwischen 3D-Ansicht und Lagekarte wechseln. Auf der Karte gelten dieselben Befehle; Mausrad zoomt, gedrücktes Mausrad verschiebt |
 | L, B, G oder die Knöpfe unten rechts | Auftrag auf das Gelände zeichnen: Linie halten, Bereich sichern, Ziel angreifen. Die freien Trupps in der Nähe übernehmen ihn von selbst. Geht auch in der Pause und auf der Lagekarte |
 | Linksklick auf die Raute eines Auftrags | Auftrag verschieben, neu zeichnen, Front wenden oder löschen (Entf) |
 | Rechtsklick auf die Raute eines Auftrags | Die ausgewählten Trupps dem Auftrag zuteilen |
 | Leertaste | Gefecht anhalten und Befehle planen. Sie gelten, sobald es weitergeht. Nicht im Mehrspieler |
-| J gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf unten rechts |
-| V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf unten rechts |
+| J gedrückt halten | Schussfeld der ausgewählten Trupps zeigen: Schussweite, was sie von dort treffen und was der Stelle unter der Maus im Weg steht. Mit Umschalt für die Stelle unter der Maus. Geht auch mit dem Knopf auf der Trupptafel |
+| V gedrückt halten | Pläne aller eigenen Trupps zeigen, geht auch mit dem Knopf über der kleinen Karte |
 | U in der Verteidigung | Nächste Welle sofort kommen lassen |
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
-| K, Komma und Punkt auf dem Übungsplatz und in Wiederholungen | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
+| K, Komma und Punkt im eigenen Gefecht und in Wiederholungen | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
 | O, Eingabetaste und P im Mehrspieler | Ausgewählte Trupps an den Mitspieler übergeben; eine Nachricht schreiben; dem Mitspieler die Stelle unter der Maus zeigen |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
-| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
+| Funk unten links | Meldungen mitlesen. Wie laut der Funk ist und ob er stumm bleibt, stellst du in den Einstellungen unter „Ton“ ein. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
@@ -271,7 +271,7 @@ da, sobald die Maus auf der Raute liegt.
 
 ## Spielstände
 
-Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. F5 speichert ohne Menü, F9 lädt diesen Stand
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht alles unter „Spielstände“, auch die Wiederholungen. F5 speichert ohne Menü, F9 lädt diesen Stand
 wieder. Operationen und Einsätze sichert das Spiel außerdem von selbst, alle fünf Minuten und beim Verlassen; die letzten drei Stände
 bleiben erhalten. Wie oft, steht unter „Einstellungen, Spiel“. Ein geladenes Spiel beginnt
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
@@ -343,8 +343,9 @@ Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt
 
 ## Operation
 
-„Operation“ im Hauptmenü beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
-oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rückhalt. „Anfordern“ (T) und „Bauen“ (C) klappen die Listen auf.
+„Operation“ unter „Neues Spiel“ beginnt mit einem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Rechts
+oben stehen Nachschub und Soldaten, oben in der Mitte die Uhr, Orte und Rückhalt. „Trupps“ (T), „Gebäude“ (C) und „Artillerie“ (H) klappen die Listen auf.
+Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel merkt es sich.
 
 - Bauen: Gebäude anklicken, Platz in der Nähe des Stützpunkts wählen (R dreht, Rechtsklick bricht ab). Pioniere gehen
   hin und bauen, solange sie dort stehen und nicht beschossen werden. Wer sie weggeschickt hat, schickt sie mit einem
@@ -463,9 +464,9 @@ Die Regeln stehen in `Defence.cs`, die Führung der Angreifer in `WaveBot.cs`, d
 einfacher Verteidiger kommt, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.DefenceLab --logger "console;verbosity=detailed"`.
 Direkt starten lässt sie sich mit `-- --mode=defence --waves=5 --level=easy`.
 
-## Übungsplatz
+## Eigenes Gefecht
 
-„Übungsplatz“ im Hauptmenü ist zum Ausprobieren: beide Seiten selbst aufstellen und zusehen, wie das Gefecht ausgeht. Nach der Wahl der
+„Eigenes Gefecht“ unter „Neues Spiel“ ist zum Ausprobieren: beide Seiten selbst aufstellen und zusehen, wie das Gefecht ausgeht. Nach der Wahl der
 Karte steht alles still, bis du „Übung beginnen“ drückst.
 
 - Aufstellen: Rechts oben die Seite und einen Trupp wählen, dann auf das Gelände klicken. Ziehen beim Klicken legt die Blickrichtung fest.
@@ -500,9 +501,9 @@ Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
 - „Übergeben“ (Taste O) gibt die ausgewählten Trupps an deinen Mitspieler ab. So könnt ihr die Aufteilung
   jederzeit ändern, etwa wenn einer angreift und der andere die Stellung hält.
 - Bauen, Trupps anfordern, Artillerie rufen und in der Verteidigung die nächste Welle rufen können beide.
-  Nachschub und Mannstärke gehören euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.
+  Nachschub und Höchstzahl der Soldaten gehören euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.
 - Spielt der Host allein, führt er alle Trupps. Kommt der Mitspieler zurück, bekommt er seine Trupps wieder.
-- Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Computergegner“ gewählt.
+- Der Computer führt die andere Seite auf dem Rechner des Hosts, so stark wie bei „Können“ gewählt.
   Er ist derselbe wie allein, also nicht stärker, weil ihr zu zweit seid.
 - Der Host muss nicht warten: „Allein beginnen“ startet die Partie sofort, und der Mitspieler kommt mit der
   Einladung später mitten in die Partie. Geht er oder bricht seine Verbindung ab, hält die Partie an, und
@@ -521,7 +522,7 @@ Plätze, bis zu drei Mitspieler treten mit derselben Einladung bei.
   der anderen Seite ein Platz frei ist. So stellt ihr die Paare zusammen, bevor es losgeht.
 - Die Partie beginnt erst, wenn der Host „Jetzt beginnen“ wählt. Es müssen nicht alle Plätze besetzt sein:
   Wer allein auf seiner Seite ist, führt sie allein. Eine Seite ohne Spieler führt der Computer, so stark wie
-  bei „Computergegner“ gewählt. Wer später beitritt, bekommt einen freien Platz und findet die Partie, wie sie
+  bei „Können“ gewählt. Wer später beitritt, bekommt einen freien Platz und findet die Partie, wie sie
   gerade steht.
 - Zwei auf einer Seite teilen sich die Trupps wie beim Spiel zusammen gegen den Computer: Jeder führt seine
   eigenen, „Übergeben“ (Taste O) gibt Trupps an den Partner ab.
@@ -722,11 +723,12 @@ Hilfe braucht.
   Momentaufnahme und wartende Befehle zusammen, damit ein in der Pause gezeichneter Auftrag sofort zu sehen ist.
 - `game/scripts/guide`: zeigt, was ein geskriptetes Gefecht sagt und will: Text rechts, Ringe im Gelände, Rahmen um Teile der Anzeige.
 - `game/scripts/hud`: Bausteine der Anzeige im Gefecht und die Befehlskarte. Jede Tafel ist eine `HudPlate`, jeder Knopf mit Taste ein `KeyButton`.
+  Regel: Was ein Ziel braucht, steht nur auf der Befehlskarte (`OrderCard.cs`), was keins braucht, nur auf der Trupptafel (`SquadPlate.cs`). Jede Tafel klappt mit einem `FoldButton` ein.
 - `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude, Nachschubwege und Lastwagen im Gelände und auf der Lagekarte, `TruckView.cs` zeigt die Lastwagen. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
-  Seite erbt von `MenuPage`, Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeigt `Backdrop.cs`
-  zufällige kleine Gefechte in 3D (`src/Sim/Skirmish.cs`).
+  Seite erbt von `MenuPage` (mit `IsTab` ist sie ein Reiter des Hauptmenüs), Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeichnet `MapBackdrop.cs`
+  eine Geländekarte, auf der zufällige kleine Gefechte laufen (`src/Sim/Skirmish.cs`).
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
@@ -735,7 +737,7 @@ Hilfe braucht.
   Router dessen Antwort durchlässt. `Rejoin` ruft den Host nach einem Abbruch wieder an. `IRematch`
   (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
-- `game/licenses`: Lizenztexte, die das Spiel im Hauptmenü unter „Lizenzen“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
+- `game/licenses`: Lizenztexte, die das Spiel in den Einstellungen unter „Über“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
   hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
   `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
@@ -749,7 +751,7 @@ Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle:
 Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie bauen, auch mit
 Ecken (`Bends`) und mit einer Vorderseite (`Facing`). Welche Zellen das ergibt, rechnet `src/Sim/WorkLayout.cs`; die Simulation und die
 Vorschau beim Ziehen (`game/scripts/WorkPlacement.cs`) nehmen dieselbe Rechnung.
-Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
+Was ein Ziel braucht, steht auf der Befehlskarte (`OrderCard.cs`), der Rest auf der Trupptafel (`SquadPlate.cs`).
 
 Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`
 in `src/Sim`). Zum Obergeschoss führt eine Treppe über drei Zellen (`Stairs.cs`, Wege in

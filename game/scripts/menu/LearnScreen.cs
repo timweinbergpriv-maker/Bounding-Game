@@ -5,8 +5,8 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The lessons of the tutorial: the short way in, which ends in a first operation, and everything in full. Each can be played on its own.</summary>
-public partial class TutorialScreen(Action close) : MenuPage("Tutorial", close)
+/// <summary>Everything there is to learn: the short way in, which ends in a first operation, the lessons in full, and the book to look things up in.</summary>
+public partial class LearnScreen(Action close) : MenuPage("Lernen", close)
 {
     protected override void Fill()
     {
@@ -15,12 +15,15 @@ public partial class TutorialScreen(Action close) : MenuPage("Tutorial", close)
         // The way in is suggested first, then whatever has not been looked at yet.
         var next = LessonProgress.NextOnPath
             ?? (LessonProgress.HasPlayedOperation ? Tutorial.Details.FirstOrDefault(lesson => !LessonProgress.IsDone(lesson)) ?? Tutorial.Path[0] : null);
-        AddHeading(rows, "Einstieg, der Reihe nach");
+        AddHeading(rows, "Einstieg");
         foreach (var lesson in Tutorial.Path) AddLesson(lesson);
         var first = AddRow(rows, FirstOperation.Title, FirstOperation.Summary, "Startet deine erste Operation. Deine eigenen Einstellungen bleiben, wie sie sind.",
             LessonProgress.HasPlayedOperation ? "Gespielt" : "", () => FirstOperation.Start(GetTree()));
         if (next is null) first.GrabFocus();
-        AddHeading(rows, "Zum Nachholen, wenn du mehr wissen willst");
+        AddHeading(rows, "Zum Nachlesen");
+        AddRow(rows, "Nachschlagewerk", "Alles über Trupps, Waffen, Fahrzeuge, Gebäude, Befehle und Regeln, mit Zahlen.", "Öffnet das Nachschlagewerk. Im Gefecht findest du es im Menü.", "",
+            () => Open(back => new ManualScreen(back)));
+        AddHeading(rows, "Übungen zu allen Themen");
         foreach (var lesson in Tutorial.Details) AddLesson(lesson);
 
         void AddLesson(Scenario lesson)
@@ -28,7 +31,6 @@ public partial class TutorialScreen(Action close) : MenuPage("Tutorial", close)
             var entry = AddRow(rows, lesson.Title, lesson.Summary, "Startet diesen Abschnitt.", LessonProgress.IsDone(lesson) ? "Geschafft" : "", () => Play(this, lesson));
             if (lesson == next) entry.GrabFocus();
         }
-
     }
 
     private static void AddHeading(Container rows, string text)

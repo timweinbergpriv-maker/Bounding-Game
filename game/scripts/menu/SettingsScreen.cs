@@ -5,8 +5,9 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>All settings, opened from the title screen or from the pause menu. Changes apply at once, and the picture beside them shows it.</summary>
-public partial class SettingsScreen(Action close) : MenuPage("Einstellungen", close)
+/// <summary>All settings, opened from the title screen or from the pause menu. Changes apply at once, and over a match the picture beside them shows it.</summary>
+/// <param name="isInMatch">Opened over a match, whose own menu offers the way to report an error.</param>
+public partial class SettingsScreen(Action close, bool isInMatch = false) : MenuPage("Einstellungen", close)
 {
     private const float RowsWidth = 690;
     private const float HelpHeight = 210;
@@ -15,11 +16,13 @@ public partial class SettingsScreen(Action close) : MenuPage("Einstellungen", cl
     private readonly HelpPane _help = new();
     private readonly Control _window = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<Action> _refresh = [];
-    private VBoxContainer _keys = null!;
+    /// <summary>For the pages that are no plain list of settings.</summary>
+    private VBoxContainer _wide = null!;
+    private MenuEntry _resetEntry = null!;
     private Action _reset = () => { };
 
-    /// <summary>What is behind the menu stays in sight there, so that one sees at once what a setting does.</summary>
-    protected override Control Window => _window;
+    /// <summary>The battlefield stays in sight there, so that one sees at once what a setting does. Behind the main menu there is only a map.</summary>
+    protected override Control? Window => isInMatch ? _window : null;
 
     protected override void Fill()
     {
@@ -30,68 +33,82 @@ public partial class SettingsScreen(Action close) : MenuPage("Einstellungen", cl
         _window.SetAnchorsPreset(LayoutPreset.FullRect);
         (_window.OffsetLeft, _window.OffsetRight, _window.OffsetTop, _window.OffsetBottom) = (Left + RowsWidth + 50, -Right, Top, -Bottom - HelpHeight - 24);
         AddChild(_help);
-        _help.SetAnchorsPreset(LayoutPreset.BottomWide);
-        (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (Left + RowsWidth + 50, -Right, -Bottom - HelpHeight, -Bottom);
-        _keys = AddColumn(0, 1);
+        _help.SetAnchorsPreset(isInMatch ? LayoutPreset.BottomWide : LayoutPreset.FullRect);
+        (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (Left + RowsWidth + 50, -Right, isInMatch ? -Bottom - HelpHeight : Top, -Bottom);
+        _wide = AddColumn(0, 1);
 
-        AddTab("Spiel", "Sprache, Kamera, Pause und Schriftgröße.", GameSettings.Play,
-            ("Allgemein", [GameSettings.Language, GameSettings.TextSize, GameSettings.AutoSave, GameSettings.PauseInBackground]),
-            ("Kamera", [GameSettings.CameraSpeed, GameSettings.TurnSpeed, GameSettings.ZoomSpeed, GameSettings.EdgeScroll]));
-        AddTab("Grafik", "Anzeige und Bildqualität.", GameSettings.Graphics,
-            ("Bild", [GameSettings.Display, GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),
+        AddTab("Spiel", "Sprache, Schrift, Speichern und womit neue Trupps anfangen.",
+            ("Allgemein", [GameSettings.Language, GameSettings.TextSize]),
+            ("Speichern und Pause", [GameSettings.AutoSave, GameSettings.PauseInBackground]),
+            ("Womit neue Trupps anfangen", GameSettings.Orders));
+        AddTab("Bild", "Anzeige und Bildqualität.",
+            ("Anzeige", [GameSettings.Display, GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),
             ("Qualität", [GameSettings.Resolution, GameSettings.Smoothing, GameSettings.Shadows]));
-        AddTab("Ton", "Lautstärken und Funk.", [.. GameSettings.Sound, .. GameSettings.Radio], ("Lautstärke", GameSettings.Sound), ("Funk", GameSettings.Radio));
-        AddTab("Befehle", "Damit gehen deine Trupps ins Gefecht. Dort kannst du es für jeden Trupp auf der Befehlskarte ändern.", GameSettings.Orders, ("Neue Trupps", GameSettings.Orders));
-        Bar.AddTab("Tasten", "Alle Tasten ansehen und ändern.", ShowControls);
+        AddTab("Ton", "Alle Lautstärken und der Funk.", ("Lautstärke", GameSettings.Sound), ("Funk", GameSettings.Radio));
+        Bar.AddTab("Steuerung", "Kamera und alle Tasten.", ShowControls);
+        Bar.AddTab("Über", isInMatch ? "Lizenzen und Fassung des Spiels." : "Lizenzen, Fassung des Spiels und Fehler melden.", ShowAbout);
         Bar.AddRight(MenuStyle.Text("Änderungen gelten sofort", 15, MenuStyle.FaintLight));
-        AddAction("Seite zurücksetzen", "Stellt alles auf dieser Seite wieder so ein wie am Anfang.", () => _reset());
+        _resetEntry = AddAction("Seite zurücksetzen", "Stellt alles auf dieser Seite wieder so ein wie am Anfang.", () => _reset());
         Bar.Open(0);
     }
 
-    /// <param name="settings">What the tab can reset.</param>
-    private void AddTab(string name, string help, IReadOnlyList<Setting> settings, params (string Name, IReadOnlyList<Setting> Settings)[] groups) => Bar.AddTab(name, help, () =>
+    private void AddTab(string name, string help, params (string Name, IReadOnlyList<Setting> Settings)[] groups) => Bar.AddTab(name, help, () =>
     {
-        ShowPage(isKeys: false);
+        ShowPage(isWide: false);
         _reset = () =>
         {
-            GameSettings.Reset(GetWindow(), settings);
+            GameSettings.Reset(GetWindow(), groups.SelectMany(group => group.Settings));
             Refresh();
         };
-        // Whatever belongs to no group must not go missing.
-        var rest = settings.Except(groups.SelectMany(group => group.Settings)).ToArray();
-        foreach (var (group, members) in groups.Append(("Weiteres", rest)))
+        foreach (var (group, members) in groups)
             foreach (var setting in members) AddRow(group, setting);
-        _help.Show(settings[0]);
+        _help.Show(groups[0].Settings[0]);
     });
 
     private void ShowControls()
     {
-        ShowPage(isKeys: true);
+        ShowPage(isWide: true);
         var keys = new KeyList(text => Message.Text = text);
         _refresh.Add(keys.ShowKeys);
-        _keys.AddChild(keys);
+        _wide.AddChild(keys);
         _reset = () =>
         {
             Controls.Reset();
-            GameSettings.KeysChanged();
+            GameSettings.Reset(GetWindow(), GameSettings.Camera);
             Refresh();
         };
     }
 
-    private void ShowPage(bool isKeys)
+    private void ShowAbout()
+    {
+        ShowPage(isWide: true);
+        _resetEntry.Hide();
+        AddRow("Lizenzen", "Wessen Klänge, Schrift und Programme im Spiel stecken.", close => new LicenceScreen(close));
+        if (!isInMatch) AddRow("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", close => new ReportScreen(close));
+        _wide.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
+        _wide.AddChild(MenuStyle.Text(Words.Of($"Fassung {ErrorReport.Version.Split('+')[0]}"), 16, MenuStyle.FaintLight));
+
+        void AddRow(string title, string summary, Func<Action, MenuPage> create)
+        {
+            _wide.AddChild(new RowEntry(title, () => Open(create), titleWidth: 240).With(summary));
+            _wide.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+        }
+    }
+
+    private void ShowPage(bool isWide)
     {
         _rows.Clear();
-        foreach (var part in _keys.GetChildren()) part.QueueFree();
-        ToTop(_keys);
+        foreach (var part in _wide.GetChildren()) part.QueueFree();
+        ToTop(_wide);
         _refresh.Clear();
         Message.Text = "";
-        _rows.Visible = _help.Visible = !isKeys;
-        _window.Visible = !isKeys;
+        _rows.Visible = _help.Visible = _window.Visible = !isWide;
+        _resetEntry.Show();
     }
 
     private void AddRow(string group, Setting setting)
     {
-        Control content = GameSettings.Sound.Contains(setting) ? new DashRow(setting, Change) : new Stepper(setting, Change);
+        Control content = GameSettings.Sound.Append(GameSettings.RadioVolume).Contains(setting) ? new DashRow(setting, Change) : new Stepper(setting, Change);
         _refresh.Add(content.QueueRedraw);
         _rows.Add(group, setting.Label, content, () => _help.Show(setting));
 
