@@ -83,6 +83,8 @@ Je Aufnahme die Vorschaudatei in hoher Qualität als `<Nummer>.ogg`, zu finden u
 | 614062 | Heavy Metal Impact | magnuswaker | Treffer auf Panzerung |
 | 698209 | Fire Large Roar And Hiss With Crackles | theoneandtruelybitch | Brennende Fahrzeuge |
 | 563765 | Fire Auto - car on fire | florianreichelt | Brennende Fahrzeuge |
+| 393728 | Steady rain in Zeist | hz37 | Regen |
+| 364860 | Japan_Kashiwa_Field_Crickets_Midnight.wav | RutgerMuller | Grillen in der Dämmerung und nachts |
 
 Die Fahrzeugaufnahmen von qubodup (169743, 182793, 184275, 187676, 239135) stammen laut ihren Seiten aus Videos von
 Behörden der USA. Deren Werke sind gemeinfrei, eingestellt sind sie unter CC0.
