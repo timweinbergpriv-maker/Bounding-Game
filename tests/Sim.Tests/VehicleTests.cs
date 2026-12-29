@@ -124,6 +124,23 @@ public class VehicleTests
     }
 
     [Fact]
+    public void Nobody_drives_over_a_man_who_lies_in_the_way()
+    {
+        var map = new GameMap(120, 60);
+        // In the open it steers round him, between the walls somebody has to pull him aside.
+        map.Fill(60, 20, 30, 8, Terrain.Building);
+        map.Fill(60, 34, 30, 8, Terrain.Building);
+        var simulation = new Simulation(map, 1);
+        var men = simulation.AddSquad(0, SquadType.MachineGun, new(20, 50), 0).Members;
+        foreach (var man in men) simulation.World.Combat.Strike(man, Wound.Critical);
+        (men[0].Position, men[1].Position, men[2].Position) = (new(35, 31), new(48, 30.6f), new(75, 31));
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(20, 31), 0);
+        Go(simulation, squad, new(110, 31));
+        Run(simulation, 60, () => Assert.All(men, man => Assert.True(squad.Vehicle!.DistanceTo(man.Position) > 0, $"{squad.Vehicle.Position} over {man.Position}")));
+        Assert.True(Vector2.Distance(squad.Vehicle!.Position, new(110, 31)) < 5, squad.Vehicle.Position.ToString());
+    }
+
+    [Fact]
     public void Two_carriers_meeting_head_on_get_past_each_other()
     {
         var simulation = new Simulation(new GameMap(200, 60), 1);
