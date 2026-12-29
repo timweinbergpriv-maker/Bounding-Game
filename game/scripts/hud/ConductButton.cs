@@ -15,7 +15,7 @@ public partial class ConductButton : Button
     public ConductButton(Action open)
     {
         FocusMode = FocusModeEnum.None;
-        CustomMinimumSize = new Vector2(236, 46);
+        CustomMinimumSize = new Vector2(270, 46);
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
         MenuStyle.Dress(this, TextSize, ButtonLook.Plate);
         this.Explain(Controls.OpenCard);

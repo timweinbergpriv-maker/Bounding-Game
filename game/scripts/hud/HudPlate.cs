@@ -11,6 +11,14 @@ public partial class HudPlate : PanelContainer
         AddThemeStyleboxOverride("panel", MenuStyle.Plate(MenuStyle.Panel, across: across, down: down));
     }
 
+    /// <summary>A plate hangs on an edge of the picture and does not shrink by itself when it has less to show.</summary>
+    public override void _Process(double delta)
+    {
+        if (GetParent() is Container) return;
+        var least = GetCombinedMinimumSize();
+        if (Size.X > least.X + 1 || Size.Y > least.Y + 1) ResetSize();
+    }
+
     /// <summary>Lays a plate under something, which shows as long as that does.</summary>
     public static HudPlate Under(Control content, float across = 14, float down = 10)
     {

@@ -38,6 +38,5 @@ public partial class ClickHint : CanvasLayer
         Visible = true;
         (_hint.Text, _problem.Text) = (hint, problem);
         _problem.Visible = problem.Length > 0;
-        Plate.ResetSize();
     }
 }

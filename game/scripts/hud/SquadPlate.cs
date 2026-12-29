@@ -107,8 +107,8 @@ public partial class SquadPlate : HudPlate
         _buttons[Deed.Scout].Visible = _buttons[Deed.DroneStrike].Visible = squads.Any(squad => squad.Type == SquadType.Drone);
         var conducts = Conducts.Choices([], [.. _army.Selected.Select(_session.ConductOf)])
             .Select(choice => choice.Setting.Choice < 0 ? Words.Of($"{choice.Setting.Label} gemischt") : Words.Of(choice.Setting.Options[choice.Setting.Choice])).ToList();
-        // How they go and when they fire, then how free they are and how they stand.
-        Conduct.Show(Words.Of($"Vorgehen: {conducts[0]}, Feuer: {conducts[2]}"), Words.Of($"Eigenständig: {conducts[1]}, {conducts[3]}"));
+        // How they go and stand, then when they fire and how free they are.
+        Conduct.Show(Words.Of($"{conducts[0]}, {conducts[3]}"), Words.Of($"Feuer: {conducts[2]}, eigenständig: {conducts[1]}"));
 
         if (squads is not [var one])
         {

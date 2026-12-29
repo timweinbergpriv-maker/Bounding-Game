@@ -57,7 +57,7 @@ public partial class PanelRow : Control
         _cost.Text = cost is { } supply ? $"{supply:0}" : "";
         _note.Text = note;
         _note.LabelSettings.FontColor = isAlarm ? MenuStyle.Alarm : MenuStyle.FaintLight;
-        _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.45f);
+        _name.Modulate = _cost.Modulate = new Color(1, 1, 1, isEnabled ? 1 : 0.55f);
         MouseDefaultCursorShape = isEnabled ? CursorShape.PointingHand : CursorShape.Arrow;
         if (isEnabled == _isEnabled) return;
         _isEnabled = isEnabled;

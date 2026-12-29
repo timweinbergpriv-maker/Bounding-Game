@@ -15,7 +15,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private const int Margin = 15;
     private const int Inset = 18;
     private const float TextWidth = 340;
-    private const float SubtitleWidth = 800;
+    private const float SubtitleWidth = 640;
     private const int SubtitleTop = 118;
 
     private const double LeastSeconds = 3.5;
@@ -28,8 +28,8 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly VBoxContainer _goals = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly HBoxContainer _actions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly VBoxContainer _subtitle = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
-    private readonly Label _speaker = MenuStyle.BattleText("", 17, MenuStyle.FaintLight, bold: true);
-    private readonly Label _line = MenuStyle.BattleText("", 21, MenuStyle.Light);
+    private readonly Label _speaker = MenuStyle.Caption("", 14, MenuStyle.Amber);
+    private readonly Label _line = MenuStyle.Text("", 20, MenuStyle.Light);
     private readonly Queue<SpokenLine> _waiting = [];
     private GuideMarks _marks = null!;
     private readonly HudPlate _plate = new(Inset, 14);
@@ -63,13 +63,15 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _text.CustomMinimumSize = new Vector2(TextWidth, 0);
         foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _actions }) _content.AddChild(part);
 
-        overlay.AddChild(_subtitle);
+        var plate = HudPlate.Under(_subtitle, 20, 10);
+        plate.MouseFilter = Control.MouseFilterEnum.Ignore;
+        overlay.AddChild(plate);
         _subtitle.AddThemeConstantOverride("separation", 0);
-        _subtitle.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-        (_subtitle.OffsetLeft, _subtitle.OffsetRight, _subtitle.OffsetTop, _subtitle.OffsetBottom) = (-SubtitleWidth / 2, SubtitleWidth / 2, SubtitleTop, SubtitleTop);
+        _line.CustomMinimumSize = new Vector2(SubtitleWidth, 0);
+        plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        plate.GrowHorizontal = Control.GrowDirection.Both;
+        plate.OffsetTop = plate.OffsetBottom = SubtitleTop;
         _speaker.HorizontalAlignment = _line.HorizontalAlignment = HorizontalAlignment.Center;
-        // Said over ground of any colour, so the edge has to be stronger than usual.
-        foreach (var label in new[] { _speaker, _line }) (label.LabelSettings.OutlineSize, label.LabelSettings.OutlineColor) = (9, new Color(MenuStyle.Night, 0.8f));
         _subtitle.AddChild(_speaker);
         _subtitle.AddChild(_line);
 
@@ -89,8 +91,6 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
         if (_canLeave != run.CanLeave) ShowActions();
         _marks.Show([.. run.Marks]);
-        // It hangs on its upper end, so it has to be told to shrink.
-        _plate.ResetSize();
         ShowLines(delta);
     }
 

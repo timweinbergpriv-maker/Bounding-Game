@@ -169,8 +169,6 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         if (IsSetup)
         {
             foreach (var part in new Control[] { _squadList, _standing, radio, missions, _plans, _reach }) part.Hide();
-            // The buttons hang on their right end, so they have to be told to shrink.
-            tools.ResetSize();
         }
         Refresh();
     }

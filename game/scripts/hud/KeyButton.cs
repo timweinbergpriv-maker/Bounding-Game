@@ -43,7 +43,7 @@ public partial class KeyButton(Shortcut shortcut, string[] texts, Func<int>? sho
     public override void _Ready()
     {
         FocusMode = FocusModeEnum.None;
-        Alignment = HorizontalAlignment.Left;
+        Alignment = ShowsKey ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         if (TooltipText.Length == 0) this.Explain(shortcut);
         GameSettings.Changed += Fit;
         Fit();

@@ -79,8 +79,6 @@ public partial class RadioLog : HudPlate
         for (; Said is { } said && _said < said.Count; _said++)
             _digest.Add(said[_said].Tick * Simulation.TickSeconds, said[_said].SquadId, said[_said].Speaker, null, said[_said].Text, RadioWeight.Story);
         ShowEntries(snapshot.Tick * Simulation.TickSeconds);
-        // It hangs on its lower end, so it has to be told to shrink.
-        ResetSize();
     }
 
     private void ShowEntries(double time)

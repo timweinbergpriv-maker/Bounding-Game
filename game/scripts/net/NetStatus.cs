@@ -46,6 +46,7 @@ public partial class NetStatus : CanvasLayer
         _plate.GrowVertical = Control.GrowDirection.Both;
         _box.AddThemeConstantOverride("separation", 14);
         _plate.AddChild(_box);
+        _box.CustomMinimumSize = new Vector2(Width - 80, 0);
         _notice.HorizontalAlignment = HorizontalAlignment.Center;
         _box.AddChild(_notice);
         _details.HorizontalAlignment = HorizontalAlignment.Center;
@@ -104,8 +105,6 @@ public partial class NetStatus : CanvasLayer
         _toGoOn = alone?.Pressed;
         _alone.Visible = alone is not null;
         if (alone is not null) _alone.Text = alone.Value.Label;
-        // It keeps to the middle, so it has to be told to shrink.
-        _plate.ResetSize();
     }
 
     /// <summary>A small entry below the clock for someone who plays on alone and would like the other player back. Null takes it away.</summary>

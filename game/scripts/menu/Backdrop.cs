@@ -92,7 +92,7 @@ public partial class Backdrop : Node
         private static readonly float _pitch = Mathf.DegToRad(27);
 
         /// <summary>Moves the battle to the right, beside the menu.</summary>
-        private readonly Camera3D _camera = new() { Fov = 40, Far = 600, HOffset = -9, Current = true };
+        private readonly Camera3D _camera = new() { Fov = 40, Far = 600, HOffset = -13, Current = true };
         private readonly SkirmishSession _session = new(skirmish);
         private float _yaw = Random.Shared.NextSingle() * Mathf.Tau;
 

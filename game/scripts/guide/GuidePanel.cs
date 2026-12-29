@@ -77,7 +77,6 @@ public partial class GuidePanel(ScenarioRun run, Hud hud) : Control
         _hint.Visible = run.ShowsHint;
         // Below the lists of an operation, however far they are folded out.
         _plate.OffsetTop = Mathf.Max(Margin, hud.CornerHeight + 8);
-        _plate.ResetSize();
     }
 
     private void Play(Scenario scenario)

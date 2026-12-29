@@ -99,7 +99,11 @@ public partial class TopBar : PanelContainer
 
         private string Capitals => Words.Of(_name).ToUpper();
 
-        public override Vector2 _GetMinimumSize() => new(MenuStyle.Caps.GetStringSize(Capitals, fontSize: TextSize).X + 2 * Side, Height - 1);
+        public override void _Notification(int what)
+        {
+            if (what == NotificationReady || what == NotificationTranslationChanged)
+                CustomMinimumSize = new Vector2(MenuStyle.Caps.GetStringSize(Capitals, fontSize: TextSize).X + 2 * Side, Height - 1);
+        }
 
         public override void _Draw()
         {

@@ -16,7 +16,7 @@ public static class MenuStyle
     public static readonly Color OnAmber = new("17120a");
 
     /// <summary>The ground of everything that lies on the picture.</summary>
-    public static readonly Color Panel = new(0.06f, 0.07f, 0.075f, 0.8f);
+    public static readonly Color Panel = new(0.055f, 0.065f, 0.07f, 0.87f);
     public static readonly Color Row = new(1, 1, 1, 0.055f);
     public static readonly Color Line = new(1, 1, 1, 0.16f);
 

@@ -96,7 +96,6 @@ public partial class StandingBar : HudPlate
             }
         }
         _left.Visible = _left.Text.Length > 0;
-        ResetSize();
     }
 
     private void Compare(int own, int enemy, float most)

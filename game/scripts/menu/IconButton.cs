@@ -48,7 +48,12 @@ public partial class IconButton : Button
 
     private float WordWidth => _word.Length == 0 ? 0 : 9 + MenuStyle.Regular.GetStringSize(Words.Of(_word), fontSize: 16).X;
 
-    public override Vector2 _GetMinimumSize() => new(Sign + WordWidth + (CustomMinimumSize.Y < 30 ? 8 : 2 * Side), 0);
+    public override void _Notification(int what)
+    {
+        // The word is as long as the language makes it.
+        if (what == NotificationReady || what == NotificationTranslationChanged)
+            CustomMinimumSize = CustomMinimumSize with { X = Sign + WordWidth + (CustomMinimumSize.Y < 30 ? 8 : 2 * Side) };
+    }
 
     public override void _Draw()
     {

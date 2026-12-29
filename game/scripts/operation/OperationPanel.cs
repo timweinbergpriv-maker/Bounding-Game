@@ -192,8 +192,6 @@ public partial class OperationPanel : HudPlate
         // An open list says the same beside its lines.
         _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
         _notes.Visible = _wave.Visible || _warning.Visible || _onTheWay.Visible || _waveButton.Visible;
-        // It hangs on its right end, so it has to be told to shrink.
-        ResetSize();
     }
 
     private void ShowArtillery(OperationState operation, List<string> onTheWay)
