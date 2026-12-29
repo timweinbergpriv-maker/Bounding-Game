@@ -19,7 +19,7 @@ public sealed record SandboxSquad(int Key, int Player, SquadType Type, Vector2 P
 public sealed record SandboxPlan(SandboxSquad[] Squads, SandboxStance Own = SandboxStance.Attack, SandboxStance Enemy = SandboxStance.Hold)
 {
     /// <summary>More men than this on one side are too much for the computer that has to think for them.</summary>
-    public const int MostMen = 150;
+    public static int MostMen => Balance.Default.Operation.MostMen;
 
     public static SandboxPlan Empty { get; } = new([]);
 

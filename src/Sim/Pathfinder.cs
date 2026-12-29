@@ -45,6 +45,9 @@ public sealed class Pathfinder
     private readonly Node[] _nodes;
     private readonly OpenCells _open = new();
     private int _search;
+
+    /// <summary>Which part of the map each cell belongs to, for vehicles. Null when it has to be worked out anew.</summary>
+    [NotSaved] private int[]? _parts;
     private int _mineBit;
     private float _weight = 1;
 
@@ -93,13 +96,18 @@ public sealed class Pathfinder
         if (from == to) return [goal];
         if (_clearance == 0 && !_map.AreConnected(from, to)) return null;
 
+        // A vehicle that cannot get to the place goes as near to it as it can.
+        if (_clearance > 0 && NearestReachable(from, to) is var end && end != to)
+        {
+            if (end == from) return null;
+            (to, goal) = (end, _map.Centre(end));
+        }
+
         _search++;
         _open.Clear();
         _weight = 1;
         var looked = 0;
         Reach(from, 0, from);
-        // A vehicle that cannot get to the place goes as near to it as it can.
-        var (nearest, least) = (from, Estimate(from, to));
         while (_open.TryDequeue(out var cell))
         {
             if (_nodes[cell].Seen == 2 * _search + 1) continue;
@@ -107,10 +115,78 @@ public sealed class Pathfinder
             _nodes[cell].Seen = 2 * _search + 1;
             Effort++;
             if (++looked % PatientCells == 0) Hurry(to);
-            if (_clearance > 0 && Estimate(cell, to) < least) (nearest, least) = (cell, Estimate(cell, to));
             Expand(cell, to, extraCost);
         }
-        return nearest == from ? null : Route(start, _map.Centre(nearest), from, nearest, straighten: true);
+        return null;
+    }
+
+    /// <summary>
+    /// The cell itself if a vehicle gets there, or else the nearest one that it does get to. Without this a search for a
+    /// place in a wood or beyond a river would look at the whole map before it gave up.
+    /// </summary>
+    private int NearestReachable(int from, int to)
+    {
+        var parts = _parts ??= Divide();
+        var part = PartAround(from);
+        if (part == 0) return from;
+        if (parts[to] == part) return to;
+        int x = to % _map.Width, z = to / _map.Width;
+        var (nearest, least) = (from, Estimate(from, to));
+        for (var ring = 1; ring < Math.Max(_map.Width, _map.Depth) && UsualStep * 10 * ring < least; ring++)
+        {
+            for (var cz = Math.Max(0, z - ring); cz <= Math.Min(_map.Depth - 1, z + ring); cz++)
+            {
+                var isEdge = Math.Abs(cz - z) == ring;
+                for (var cx = x - ring; cx <= x + ring; cx += isEdge ? 1 : 2 * ring)
+                {
+                    if (cx < 0 || cx >= _map.Width) continue;
+                    var cell = cz * _map.Width + cx;
+                    if (parts[cell] == part && Estimate(cell, to) < least) (nearest, least) = (cell, Estimate(cell, to));
+                }
+            }
+        }
+        return nearest;
+
+        // Something may have come down on the very spot where the vehicle stands.
+        int PartAround(int cell)
+        {
+            if (parts[cell] != 0) return parts[cell];
+            int cx = cell % _map.Width, cz = cell / _map.Width;
+            for (var nz = Math.Max(0, cz - 1); nz <= Math.Min(_map.Depth - 1, cz + 1); nz++)
+                for (var nx = Math.Max(0, cx - 1); nx <= Math.Min(_map.Width - 1, cx + 1); nx++)
+                    if (parts[nz * _map.Width + nx] is not 0 and var part) return part;
+            return 0;
+        }
+    }
+
+    /// <summary>Numbers the parts of the map between which no way leads.</summary>
+    private int[] Divide()
+    {
+        var parts = new int[_nodes.Length];
+        var open = new Stack<int>();
+        var count = 0;
+        for (var start = 0; start < parts.Length; start++)
+        {
+            if (parts[start] != 0 || _nodes[start].Cost == Blocked) continue;
+            count++;
+            Visit(start);
+            while (open.TryPop(out var cell))
+            {
+                var x = cell % _map.Width;
+                if (x > 0) Visit(cell - 1);
+                if (x < _map.Width - 1) Visit(cell + 1);
+                if (cell >= _map.Width) Visit(cell - _map.Width);
+                if (cell < parts.Length - _map.Width) Visit(cell + _map.Width);
+            }
+        }
+        return parts;
+
+        void Visit(int cell)
+        {
+            if (parts[cell] != 0 || _nodes[cell].Cost == Blocked) return;
+            parts[cell] = count;
+            open.Push(cell);
+        }
     }
 
     private void Hurry(int goal)
@@ -165,6 +241,7 @@ public sealed class Pathfinder
                 else if (_map.IsBarrier(x + dx, z + dz)) isOpen = false;
             }
         }
+        if (IsDrivable(_map, x, z) == (_nodes[cell].Cost == Blocked)) _parts = null;
         _nodes[cell].Cost = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
         _clear[cell] = isRoomy && isOpen;
         _mines[cell] = mines;
@@ -204,7 +281,8 @@ public sealed class Pathfinder
                 // A row of wire at an angle has no gaps where its pieces meet at the corners.
                 if (diagonal) cost += Math.Max(SnagCost(cell + dx), SnagCost(cell + dz * width));
                 var distance = here + cost * (diagonal ? 14 : 10);
-                if (node.Seen >> 1 == _search && distance >= node.Distance) continue;
+                // In a hurry nobody looks a second time at a cell that is done with, or the same ones would be gone over again and again.
+                if (node.Seen >> 1 == _search && (distance >= node.Distance || (_weight > 1 && (node.Seen & 1) == 1))) continue;
                 Reach(next, distance, cell, _weight == 1 ? Estimate(next, goal) : Weighed(next, goal));
             }
         }

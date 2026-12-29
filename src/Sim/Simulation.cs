@@ -98,7 +98,7 @@ public sealed class Simulation
     }
 
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
-    public void BeginOperation() => Operation.Begin(this);
+    public void BeginOperation(ForceSize force = ForceSize.Small) => Operation.Begin(this, force: force);
 
     /// <summary>Turns the match into a defence: the first player holds a position, the other one attacks it in waves.</summary>
     public void BeginDefence(DefenceOptions? options = null) => Operation.Begin(this, options ?? new DefenceOptions(), _seed);

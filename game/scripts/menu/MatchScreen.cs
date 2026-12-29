@@ -37,9 +37,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        if (IsDefence) AddChoice(GameSettings.Waves);
-        else if (!hosts && !IsPractice) AddChoice(GameSettings.Opponent);
-        AddChoice(GameSettings.MapKind);
+        foreach (var choice in Choices) AddChoice(choice);
         ShowLandscape();
 
         AddChild(_sheet);
@@ -89,11 +87,17 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private bool IsPractice => mode == GameMode.Sandbox;
 
+    /// <summary>What there is to choose above the landscape.</summary>
+    private Setting[] Choices => IsPractice ? [GameSettings.MapKind]
+        : IsDefence ? [GameSettings.Waves, GameSettings.MapKind]
+        : hosts ? [GameSettings.Force, GameSettings.MapKind]
+        : [GameSettings.Opponent, GameSettings.Force, GameSettings.MapKind];
+
     private static string Code => GameSettings.MapKind.Pick(GameSettings.Map.ToCode(), MatchSetup.Village);
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(IsDefence || !hosts && !IsPractice ? 2 : 1);
+        _rows.KeepFirst(Choices.Length);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
@@ -196,7 +200,8 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = mode, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
+            Map = Code, Mode = mode, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
