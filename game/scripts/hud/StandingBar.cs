@@ -75,7 +75,7 @@ public partial class StandingBar : HudPlate
         }
         else
         {
-            var own = now.Soldiers.Where(man => man.Player == _session.Player).ToList();
+            var own = Allies.OwnMen(_session);
             _goal.Text = Words.Of($"Einsatzfähig {own.Count(man => man.IsFit)} von {own.Count}");
         }
         var isShut = Fold.Standing.IsShut;

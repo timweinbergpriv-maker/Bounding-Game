@@ -25,6 +25,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     // What lies about is made of a few shapes only, and its materials are shared.
     private readonly Dictionary<int, ArrayMesh> _fallenTrees = [];
+    private readonly List<(Bridge Bridge, Node3D Model, bool IsDown)> _bridges = [];
     private Material? _stone;
     private Material? _wood;
 
@@ -51,7 +52,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         AddTrees();
         AddChild(new Undergrowth(map));
         if (WaterModel.Create(map) is { } water) AddChild(water);
-        foreach (var bridge in map.Bridges) AddChild(BridgeModel.Create(map, bridge));
+        foreach (var bridge in map.Bridges) AddBridge(bridge);
         if (!hasFlags) return;
         foreach (var point in map.CapturePoints)
         {
@@ -59,6 +60,29 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             flag.Position = map.ToWorld(point);
             AddChild(flag);
         }
+    }
+
+    private void ShowBrokenBridges()
+    {
+        for (var i = 0; i < _bridges.Count; i++)
+        {
+            var (bridge, model, isDown) = _bridges[i];
+            if (isDown || !map.IsDown(bridge)) continue;
+            model.QueueFree();
+            _bridges.RemoveAt(i);
+            for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+                for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                    if (GameMap.IsSpan(bridge, x, z)) _standingWalls.Remove(x, z);
+            AddBridge(bridge);
+            return;
+        }
+    }
+
+    private void AddBridge(Bridge bridge)
+    {
+        var model = BridgeModel.Create(map, bridge);
+        AddChild(model);
+        _bridges.Add((bridge, model, map.IsDown(bridge)));
     }
 
     private void AddBuilding(Building building, int number)
@@ -189,6 +213,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
     {
         for (var i = _toppling.Count - 1; i >= 0; i--)
             if (!_toppling[i].Step((float)delta)) _toppling.RemoveAt(i);
+        ShowBrokenBridges();
     }
 
     /// <summary>The trunk lies beside its splintered stump.</summary>
