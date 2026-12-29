@@ -56,6 +56,73 @@ public class VehicleTests
         }
     }
 
+    /// <summary>How deep the hull reaches into a rectangle, measured along its axes and those of the hull.</summary>
+    private static float DepthIn(Vehicle vehicle, Vector2 middle, Vector2 half, float facing)
+    {
+        Vector2 ahead = Formations.Direction(vehicle.Facing), side = Formations.Right(vehicle.Facing), front = Formations.Direction(facing), flank = Formations.Right(facing);
+        return new[] { ahead, side, front, flank }.Min(axis => vehicle.Values.Length / 2 * MathF.Abs(Vector2.Dot(ahead, axis)) + vehicle.Values.Width / 2 * MathF.Abs(Vector2.Dot(side, axis))
+            + half.X * MathF.Abs(Vector2.Dot(front, axis)) + half.Y * MathF.Abs(Vector2.Dot(flank, axis)) - MathF.Abs(Vector2.Dot(middle - vehicle.Position, axis)));
+    }
+
+    [Fact]
+    public void No_part_of_a_vehicle_gets_into_a_house_the_water_or_another_vehicle()
+    {
+        const float scrape = 0.25f;
+        var map = MapGenerator.Create(MapSettings.FromCode("gen5-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")!);
+        var simulation = new Simulation(map, 3);
+        var random = new Random(3);
+        Vector2 Somewhere() => simulation.World.Navigation.NearestDrivable(new(random.Next(5, map.Width - 5), random.Next(5, map.Depth - 5)));
+        var squads = Enumerable.Range(0, 6).Select(i => simulation.AddSquad(0, i % 2 == 0 ? SquadType.Tank : SquadType.Carrier, Somewhere(), i)).ToList();
+        for (var round = 0; round < 4; round++)
+        {
+            foreach (var squad in squads) Go(simulation, squad, Somewhere());
+            Run(simulation, 60, () =>
+            {
+                foreach (var vehicle in simulation.World.Vehicles.All)
+                {
+                    for (var z = (int)vehicle.Position.Y - 5; z <= vehicle.Position.Y + 5; z++)
+                        for (var x = (int)vehicle.Position.X - 5; x <= vehicle.Position.X + 5; x++)
+                            if (map.StopsVehicles(x, z)) Assert.True(DepthIn(vehicle, new(x + 0.5f, z + 0.5f), new(0.5f), 0) < scrape, $"{vehicle.Type} {vehicle.Position} in {map[x, z]}");
+                    foreach (var other in simulation.World.Vehicles.All)
+                        if (other != vehicle) Assert.True(DepthIn(vehicle, other.Position, new Vector2(other.Values.Length, other.Values.Width) / 2, other.Facing) < 2 * scrape, $"{vehicle.Position} in {other.Position}");
+                }
+            });
+        }
+    }
+
+    [Theory]
+    [InlineData(Terrain.LowWall, Terrain.Rubble)]
+    [InlineData(Terrain.Hedge, Terrain.Grass)]
+    [InlineData(Terrain.Tree, Terrain.FallenTree)]
+    [InlineData(Terrain.Sandbags, Terrain.Grass)]
+    public void Walls_hedges_and_trees_go_down_where_a_tank_drives_through_them(Terrain before, Terrain after)
+    {
+        var map = new GameMap(120, 60);
+        map.Fill(60, 0, 1, 60, before);
+        var simulation = new Simulation(map, 1);
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(30, 30), 0);
+        Go(simulation, squad, new(90, 30));
+        Run(simulation, 30);
+        Assert.True(Vector2.Distance(squad.Vehicle!.Position, new(90, 30)) < 5, squad.Vehicle.Position.ToString());
+        Assert.InRange(Enumerable.Range(0, 60).Count(z => map[60, z] == after), 3, 6);
+        Assert.Equal(before, map[60, 5]);
+        Assert.True(before == Terrain.Sandbags || simulation.TakeSnapshot(0).Wrecks.Any(wreck => wreck.X == 60));
+    }
+
+    [Fact]
+    public void In_a_street_too_narrow_to_turn_round_in_a_vehicle_backs_out()
+    {
+        var map = new GameMap(120, 60);
+        map.Fill(20, 20, 60, 8, Terrain.Building);
+        map.Fill(20, 33, 60, 8, Terrain.Building);
+        map.Fill(20, 28, 4, 5, Terrain.Building);
+        var simulation = new Simulation(map, 1);
+        var squad = simulation.AddSquad(0, SquadType.Tank, new(40, 30.5f), MathF.PI);
+        Go(simulation, squad, new(110, 10));
+        Run(simulation, 60);
+        Assert.True(Vector2.Distance(squad.Vehicle!.Position, new(110, 10)) < 5, squad.Vehicle.Position.ToString());
+    }
+
     [Fact]
     public void Two_carriers_meeting_head_on_get_past_each_other()
     {
@@ -366,7 +433,7 @@ public class VehicleTests
         var simulation = OperationTests.Quiet();
         var site = simulation.World.Operation!.Sites.First(site => site.Owner < 0);
         var place = Enumerable.Range(0, 32).Select(i => site.Position + Formations.Direction(i * MathF.Tau / 32) * (site.Radius * 0.7f))
-            .First(place => simulation.World.Navigation.CanDrive(place, place));
+            .First(place => Pathfinder.IsDrivable(simulation.Map, (int)place.X, (int)place.Y));
         simulation.AddSquad(0, SquadType.Carrier, place, 0);
         Run(simulation, 60);
         Assert.Equal(-1, site.Owner);

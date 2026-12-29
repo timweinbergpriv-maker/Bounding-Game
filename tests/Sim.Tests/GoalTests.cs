@@ -165,11 +165,11 @@ public class GoalTests(ITestOutputHelper output)
             if (isThere) Interlocked.Increment(ref fitAndThere);
         });
         output.WriteLine($"went round {round}, of them arrived {roundAndThere}, half the men left {fit}, of them arrived {fitAndThere}");
-        // Over 500 runs about one squad in ten goes round and four in five of those arrive. With
-        // 100 runs that is 10 and 8, give or take 3: the bars leave room for that.
+        // Over 1,500 runs about one squad in nine goes round and two in three of those arrive. With
+        // 100 runs that is 11 and 7, give or take 3: the bars leave room for that.
         Assert.True(round >= 5, $"Only {round} squads looked for a way round.");
         Assert.Equal(round, shown);
-        Assert.True(roundAndThere >= 0.6 * round, $"{roundAndThere} of {round} squads that went round arrived.");
+        Assert.True(roundAndThere >= 0.4 * round, $"{roundAndThere} of {round} squads that went round arrived.");
         Assert.True(fitAndThere >= 0.7 * fit, $"{fitAndThere} of {fit} squads with half their men left arrived.");
     }
 

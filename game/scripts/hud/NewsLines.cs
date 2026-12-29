@@ -48,6 +48,7 @@ public partial class NewsLines(IGameSession session) : VBoxContainer
     {
         var line = MenuStyle.BattleText(text, 16, isAlarm ? MenuStyle.Alarm : MenuStyle.Light, bold: true);
         line.HorizontalAlignment = HorizontalAlignment.Center;
+        (line.LabelSettings.OutlineSize, line.LabelSettings.OutlineColor) = (8, new Color(MenuStyle.Night, 0.8f));
         AddChild(line);
         _lines.Add((line, 0));
         if (_lines.Count <= MostLines) return;
