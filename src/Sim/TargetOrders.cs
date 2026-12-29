@@ -33,6 +33,9 @@ public enum TargetKind : byte
 
     /// <summary>Wire, a tank trap or a mine of the enemy.</summary>
     Obstacle,
+
+    /// <summary>A trench, an obstacle or another work of one's own that is planned or half done.</summary>
+    WorkSite,
 }
 
 /// <summary>What can be done for a wounded man.</summary>
@@ -61,6 +64,9 @@ public static class TargetOrders
 {
     private const float FlagMetres = 3;
     private const float WorksMetres = 1.5f;
+
+    /// <summary>A net is much wider than its pole.</summary>
+    private const float NetMetres = 3;
     private const float WallMetres = 1.2f;
 
     /// <summary>So much of a row of cover around the target tells which way it runs.</summary>
@@ -87,6 +93,14 @@ public static class TargetOrders
                 if (Vector2.Distance(point, place) <= FlagMetres) return new OrderTarget(TargetKind.Site, point);
         }
         if (map.HouseAt(place) is { } house) return new OrderTarget(TargetKind.House, Middle(house));
+        var planned = snapshot.Planned.Where(work => Vector2.Distance(Middle(work), place) <= (work.Kind == WorkKind.DroneNet ? NetMetres : WorksMetres))
+            .OrderBy(work => Vector2.Distance(Middle(work), place)).ToList();
+        return planned.Count > 0 ? new OrderTarget(TargetKind.WorkSite, Middle(planned[0])) : Finished(map, snapshot, place);
+    }
+
+    /// <summary>The finished works and the walls at a place.</summary>
+    private static OrderTarget? Finished(GameMap map, Snapshot snapshot, Vector2 place)
+    {
         var works = snapshot.Works.Where(work => work.Progress >= 1 && work.Kind != WorkKind.DroneNet && Vector2.Distance(Middle(work), place) <= WorksMetres)
             .OrderBy(work => work.Kind.IsObstacle()).ThenBy(work => Vector2.Distance(Middle(work), place)).ToList();
         if (works.Count > 0) return new OrderTarget(works[0].Kind.IsObstacle() ? TargetKind.Obstacle : TargetKind.Works, Middle(works[0]), works[0].Player);
@@ -136,6 +150,15 @@ public static class TargetOrders
             case TargetKind.Construction:
                 int[] engineers = [.. squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Place.Id)];
                 return target.Owner == player && engineers.Length > 0 ? [new MoveCommand(engineers, there)] : [];
+
+            case TargetKind.WorkSite:
+                // The number of the plan is not in the target, so the pieces at the place tell it.
+                var numbers = snapshot.Planned.Where(work => Middle(work) == target.Place).Select(work => work.Plan).ToHashSet();
+                int[] builders = [.. squads.Where(squad => squad.Type.Part() != SquadPart.Armour && !men[squad.Place.Id].Any(man => man.IsAboard)
+                    && snapshot.Planned.Any(work => numbers.Contains(work.Plan) && work.Kind.CanBeBuiltBy(squad.Type))).Select(squad => squad.Place.Id)];
+                if (builders.Length > 0) return [new FortifyCommand(builders, snapshot.Planned.First(work => Middle(work) == target.Place).Kind, target.Place, target.Place, Joins: true)];
+                // Whoever cannot build may still man what is there.
+                return Finished(map, snapshot, target.Place) is { } finished ? For(map, snapshot, player, squadIds, finished, order) : [];
 
             // What the own side has put up stays, unless the player says so on the card.
             case TargetKind.Obstacle:
@@ -276,5 +299,6 @@ public static class TargetOrders
     }
 
     private static Vector2 Middle(Building house) => new(house.X + house.Width / 2f, house.Z + house.Depth / 2f);
+    private static Vector2 Middle(PlannedWork work) => new(work.X + 0.5f, work.Z + 0.5f);
     private static Vector2 Middle(WorkState work) => new(work.X + 0.5f, work.Z + 0.5f);
 }

@@ -258,7 +258,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         _noFlankUntil = 0;
         _isUnderWay = false;
         _helping = null;
-        (_hasWork, _coverers, _ableAtWork, _hasUpperHand) = (false, [], 0, false);
+        (_hasWork, _coverers, _ableAtWork, _hasUpperHand, _plan) = (false, [], 0, false, null);
         Enter(Drill.March);
         foreach (var member in squad.Members) member.Duty = null;
     }
@@ -513,10 +513,18 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// </summary>
     /// <param name="wanted">Which way the work is to look, if the player has said so.</param>
     /// <param name="share">Which of all the men who build along the line are those of this squad.</param>
-    public void Build(WorkKind kind, Vector2[] path, float? wanted, bool hasCoveredWay, (int First, int End, int All) share)
+    /// <param name="shared">The plan that other squads have just made of the same line.</param>
+    /// <returns>What is built now, or null.</returns>
+    public WorkPlan? Build(WorkKind kind, Vector2[] path, float? wanted, bool hasCoveredWay, (int First, int End, int All) share, WorkPlan? shared = null)
     {
         var fit = squad.Fit.Where(IsAble).ToList();
-        if (fit.Count == 0) return;
+        if (fit.Count == 0) return shared;
+        if (shared is not null)
+        {
+            var whole = shared.Cells;
+            Join(shared, whole[(whole.Count * share.First / share.All)..(whole.Count * share.End / share.All)]);
+            return shared;
+        }
         path = WorkLayout.Shorten(path);
         var (men, isPoint) = (share.All, WorkLayout.Length(path) < WorkLayout.ShortestLine);
         // An obstacle goes across the way the squad comes, everything else across the way it looks.
@@ -538,7 +546,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         {
             squad.Reasons.Refuse("Hier lässt sich nichts bauen");
             if (squad.Leader is { } leader) world.Say(leader, "Hier lässt sich nichts bauen!");
-            return;
+            return null;
         }
 
         // The work faces the enemy if one is known, else away from where the squad came from.
@@ -552,12 +560,22 @@ internal sealed partial class Tactics(World world, Squad squad)
             var normal = new Vector2(-along.Y, along.X);
             facing = Formations.Facing(Vector2.Dot(threat - middle, normal) < 0 ? -normal : normal);
         }
-        if (cells.Count == 0) (cells, roofs, kind) = (roofs, [], WorkKind.Dugout);
-        Set(cells, kind, clears: false, middle, facing);
-        if (roofs.Count > 0) (_frontTrench, _roofsNext) = (cells, roofs);
+        if (line.Count == 0) (cells, line, roofs, kind) = (roofs, roofs, [], WorkKind.Dugout);
+        var plan = (roofs.Count == 0 ? world.Works.PlanOfOthers(squad, kind, line) : null)
+            ?? world.Works.Plan(squad.Player, kind, line, roofs, null, middle, facing);
+        Join(plan, cells);
+        return plan;
+    }
+
+    /// <summary>Sends the squad to a work, whoever else is at it.</summary>
+    /// <param name="own">The pieces it takes before it helps the others with theirs.</param>
+    public void Join(WorkPlan plan, List<int> own)
+    {
+        if (!squad.Fit.Any(IsAble) || (own.Count == 0 && IsAtWorkOn(plan))) return;
+        Set(own, plan.Kind, clears: false, plan.Middle, plan.Facing, plan);
         if (squad.Leader is { } speaker)
         {
-            world.Say(speaker, kind switch
+            world.Say(speaker, plan.Kind switch
             {
                 WorkKind.Sandbags => "Sandsäcke stapeln!",
                 WorkKind.Wire => "Draht ziehen!",
@@ -587,15 +605,27 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (squad.Leader is { } speaker) world.Say(speaker, "Hindernis räumen!");
     }
 
-    private void Set(List<int> cells, WorkKind kind, bool clears, Vector2 middle, float facing)
+    /// <summary>What the squad builds. Null while it clears.</summary>
+    private WorkPlan? _plan;
+
+    /// <summary>Those who lend a hand with the piece of another man, and where they stand.</summary>
+    private readonly Dictionary<int, Vector2> _beside = [];
+
+    /// <summary>True until the work the squad was ordered to do is done, also while a fight keeps it from it.</summary>
+    public bool HasWork => _hasWork;
+
+    public bool IsAtWorkOn(WorkPlan plan) => _hasWork && _plan == plan;
+
+    private void Set(List<int> cells, WorkKind kind, bool clears, Vector2 middle, float facing, WorkPlan? plan = null)
     {
         Reset();
         Enter(Drill.Build);
         _hasWork = true;
         (_sites, _workKind, _clears, _workFacing, _workMiddle) = (cells, kind, clears, facing, middle);
-        (_frontTrench, _roofsNext) = (null, null);
+        (_frontTrench, _roofsNext, _plan) = (null, null, plan);
         squad.Head(middle, facing);
         _work.Clear();
+        _beside.Clear();
         foreach (var man in squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(facing)))) GiveWork(man);
     }
 
@@ -604,7 +634,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         if (Drill != Drill.Build) return;
         _work.Clear();
-        (_hasWork, _coverers) = (false, []);
+        (_hasWork, _coverers, _plan) = (false, [], null);
         world.Report(squad, "Nachschub reicht nicht zum Bauen.");
         Report = "Bau abgebrochen: zu wenig Nachschub";
         Enter(Drill.March);
@@ -614,8 +644,11 @@ internal sealed partial class Tactics(World world, Squad squad)
     public (int Cell, WorkKind Kind, bool Clears)? WorkOf(Soldier soldier) =>
         Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind, _clears) : null;
 
+    /// <summary>Where this man stands while he works on a cell.</summary>
+    public Vector2 WorkPlaceOf(Soldier soldier, int cell) => _beside.TryGetValue(soldier.Id, out var place) ? place : WorkPlace(cell);
+
     /// <summary>Where a man stands while he works on a cell: in his hole, or behind what he puts up or takes away.</summary>
-    public Vector2 WorkPlace(int cell) => WorkPlace(cell, _workKind.IsDug() ? 0 : 1);
+    private Vector2 WorkPlace(int cell) => WorkPlace(cell, _workKind.IsDug() ? 0 : 1);
 
     private Vector2 WorkPlace(int cell, float behind)
     {
@@ -632,7 +665,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         bool HasRoom(Vector2 place)
         {
             int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
-            return world.Map.Contains(x, z) && !_sites.Contains(world.Map.Index(x, z)) && world.Places.CanStandAt(x, z);
+            return world.Map.Contains(x, z) && !(_plan?.Cells ?? _sites).Contains(world.Map.Index(x, z)) && world.Places.CanStandAt(x, z);
         }
     }
 
@@ -645,44 +678,117 @@ internal sealed partial class Tactics(World world, Squad squad)
     {
         if (Drill != Drill.Build) return;
         _work.Remove(soldier.Id);
+        _beside.Remove(soldier.Id);
         GiveWork(soldier);
     }
 
+    /// <summary>Whether somebody of the squad works on this piece or is on his way to it.</summary>
+    public int HandsOn(int cell) => _work.Values.Count(taken => taken == cell);
+
     private void GiveWork(Soldier man)
     {
+        _beside.Remove(man.Id);
         // What they come across while they clear goes with the rest.
         if (_clears) _sites = [.. _sites.Union(world.Works.ObstaclesNear(_workMiddle, Balance.Default.Works.ClearRadius, squad.Player))];
-        var open = _sites.Where(cell => IsToDo(cell) && !_work.ContainsValue(cell)).ToList();
-        if (open.Count > 0)
+        // A match that was saved before there were plans.
+        else if (_plan is null) (_plan, _frontTrench, _roofsNext) = (world.Works.Plan(squad.Player, _workKind, _sites, _roofsNext ?? [], _frontTrench, _workMiddle, _workFacing), null, null);
+
+        if (_plan is { } plan)
         {
-            var cell = open.MinBy(c => Vector2.DistanceSquared(world.Map.Centre(c), man.Position));
+            var isDone = world.Works.IsFinished(plan);
+            if (isDone)
+            {
+                world.Works.Complete(plan);
+                return;
+            }
+            if (plan.Kind != _workKind)
+            {
+                // The trench of a position is dug: now the roofs behind it.
+                _work.Clear();
+                _beside.Clear();
+                if (!plan.Kind.CanBeBuiltBy(squad.Type))
+                {
+                    Settle(plan, 0, 1);
+                    return;
+                }
+                (_workKind, _sites) = (plan.Kind, []);
+                if (squad.Leader is { } foreman) world.Say(foreman, "Unterstand bauen!");
+            }
+        }
+
+        var others = _plan is { } shared ? world.Works.BuildersOf(shared).Select(builder => builder.Tactics).ToList() : [this];
+        int Hands(int cell) => others.Sum(builder => builder.HandsOn(cell));
+        var open = (_plan?.Cells ?? _sites).Where(IsToDo).Select(cell => (Cell: cell, Hands: Hands(cell))).ToList();
+        var free = open.Where(piece => piece.Hands == 0).Select(piece => piece.Cell).ToList();
+        if (free.Count > 0)
+        {
+            // Its own share first, then what others have not come to yet.
+            if (_plan is not null && free.Where(_sites.Contains).ToList() is { Count: > 0 } own) free = own;
+            var cell = free.MinBy(c => Vector2.DistanceSquared(world.Map.Centre(c), man.Position));
             _work[man.Id] = cell;
             man.Receive(WorkPlace(cell), _workFacing);
             return;
         }
-        if (_work.Count > 0) return;
-
-        // The trench of a position is dug: now the roofs behind it.
-        if (_roofsNext is { } roofs)
+        if (_plan is not null)
         {
-            (_sites, _workKind, _roofsNext) = (roofs, WorkKind.Dugout, null);
-            if (squad.Leader is { } foreman) world.Say(foreman, "Unterstand bauen!");
-            foreach (var builder in squad.Fit.Where(IsAble))
+            // Every piece has its man. Two get done with one sooner, if there is room beside it.
+            foreach (var cell in open.Where(piece => piece.Hands == 1).Select(piece => piece.Cell).OrderBy(c => Vector2.DistanceSquared(world.Map.Centre(c), man.Position)))
             {
-                if (Drill == Drill.Build) GiveWork(builder);
+                if (Beside(cell, others) is not { } place) continue;
+                (_work[man.Id], _beside[man.Id]) = (cell, place);
+                man.Receive(place, _workFacing);
+                return;
             }
             return;
         }
+        if (_work.Count > 0) return;
+        SpreadAlong(_sites, "Weg ist frei!");
+    }
 
-        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle,
-        // and a nest is left to the gun it was built for.
+    /// <summary>A free place at the edge of a piece on which somebody works already.</summary>
+    private Vector2? Beside(int cell, List<Tactics> others)
+    {
+        var taken = others.SelectMany(builder => builder._beside.Values.Concat(builder._work.Values.Select(taken => builder.WorkPlace(taken)))).ToList();
+        int cx = cell % world.Map.Width, cz = cell / world.Map.Width;
+        foreach (var turn in Aside.Prepend(0))
+        {
+            var way = -Formations.Direction(_workFacing + turn);
+            int x = cx + (int)MathF.Round(way.X), z = cz + (int)MathF.Round(way.Y);
+            if (!world.Map.Contains(x, z) || _plan!.Cells.Contains(world.Map.Index(x, z)) || !world.Places.CanStandAt(x, z)) continue;
+            var place = new Vector2(x + 0.5f, z + 0.5f);
+            if (taken.TrueForAll(other => Vector2.Distance(other, place) > 0.8f)) return place;
+        }
+        return null;
+    }
+
+    /// <summary>The work is done: the squad takes its share of the places in it. One that is fighting just now has nothing left to come back to.</summary>
+    public void Settle(WorkPlan plan, int part, int parts)
+    {
+        _plan = null;
+        if (Drill != Drill.Build)
+        {
+            (_hasWork, _coverers) = (false, []);
+            return;
+        }
+        var sites = (plan.Front ?? plan.Cells).OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        var share = sites[(sites.Count * part / parts)..(sites.Count * (part + 1) / parts)];
+        SpreadAlong(share.Count > 0 ? share : sites, part > 0 ? null : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
+    }
+
+    /// <summary>
+    /// The squad spreads out along what it has built. Nobody stays right behind an obstacle, and
+    /// a nest is left to the gun it was built for.
+    /// </summary>
+    private void SpreadAlong(List<int> along, string? call)
+    {
         var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
-        var sites = (_frontTrench ?? _sites).OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
-        _frontTrench = null;
-        for (var i = 0; i < fit.Count; i++)
+        var sites = along.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
+        for (var i = 0; i < fit.Count && sites.Count > 0; i++)
             fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
-        if (squad.Leader is { } leader) world.Say(leader, _clears ? "Weg ist frei!" : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
+        if (call is not null && squad.Leader is { } leader) world.Say(leader, call);
+        _work.Clear();
+        _beside.Clear();
         Report = null;
         (_hasWork, _coverers) = (false, []);
         Enter(Drill.March);
@@ -766,17 +872,17 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         // Whoever took cover on the way or was called off for something else goes back to his piece.
         foreach (var man in fit.Where(m => IsAble(m) && m.OrderedPlace is null && m.Condition.Pressure == Pressure.Calm && _work.TryGetValue(m.Id, out var cell)
-            && Vector2.Distance(m.Position, WorkPlace(cell)) > ReachOf(cell)))
-            man.Receive(WorkPlace(_work[man.Id]), _workFacing);
+            && Vector2.Distance(m.Position, WorkPlaceOf(m, cell)) > ReachOf(m, cell)).ToList())
+            man.Receive(WorkPlaceOf(man, _work[man.Id]), _workFacing);
     }
 
     /// <summary>
     /// How close a man has to be to his piece to work on it: right at it, or next to it where a
     /// man lies who cannot get out of the way.
     /// </summary>
-    public float ReachOf(int cell)
+    public float ReachOf(Soldier worker, int cell)
     {
-        var place = WorkPlace(cell);
+        var place = WorkPlaceOf(worker, cell);
         foreach (var man in world.Soldiers)
             if (!(man.Condition.IsConscious && IsAble(man)) && man.Vehicle is null && !man.Condition.IsEvacuated && Vector2.Distance(man.Position, place) < 1) return WorkReachBeside;
         return WorkReach;

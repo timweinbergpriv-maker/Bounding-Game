@@ -422,7 +422,7 @@ internal sealed partial class Mind(World world, Soldier self)
             if (Condition.Pressure >= Pressure.Pinned || Condition.Spirit == Spirit.Broken) return;
             if (Condition.Pressure > Pressure.Calm && !(work.Kind.IsDug() && !work.Clears)) return;
             if (threat is { IsVisible: true } && (IsAtHand(threat) || Vector2.Distance(threat.Position, self.Position) < NoSpadeMetres || !self.Squad.Tactics.IsWorkCovered)) return;
-            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > self.Squad.Tactics.ReachOf(work.Cell)) return;
+            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlaceOf(self, work.Cell)) > self.Squad.Tactics.ReachOf(self, work.Cell)) return;
             Offer(ActionKind.Dig, 1, () => self.Action is DigAction running && running.Cell == work.Cell
                 ? running
                 : new DigAction(world, work.Cell, work.Kind, work.Clears), Rules.RoleBonus);

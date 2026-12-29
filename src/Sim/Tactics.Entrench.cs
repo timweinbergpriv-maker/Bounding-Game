@@ -18,10 +18,10 @@ internal sealed partial class Tactics
     /// <summary>This share of a position must fit on a side of an outpost, else another side is taken.</summary>
     private const float RoomForAPosition = 0.7f;
 
-    /// <summary>The roofs that follow once the trench in front of them is dug, or none.</summary>
+    /// <summary>The roofs that follow once the trench in front of them is dug. Only in matches from before there were plans, as the next one.</summary>
     private List<int>? _roofsNext;
 
-    /// <summary>The trench of a position. The builders spread along it when all is done.</summary>
+    /// <summary>The trench of a position.</summary>
     private List<int>? _frontTrench;
 
     /// <summary>Has engineers dig a trench across the way the enemy comes and roof a way that leads back from its middle.</summary>
@@ -68,9 +68,9 @@ internal sealed partial class Tactics
             return;
         }
 
-        Set(front.Count > 0 ? front : roofs, front.Count > 0 ? WorkKind.Trench : WorkKind.Dugout, clears: false, middle, Formations.Facing(ahead));
-        if (front.Count > 0) (_frontTrench, _roofsNext) = (front, roofs.Count > 0 ? roofs : null);
-        if (squad.Leader is { } speaker) world.Say(speaker, front.Count > 0 ? "Eingraben!" : "Unterstand bauen!");
+        var facing = Formations.Facing(ahead);
+        Join(front.Count > 0 ? world.Works.Plan(squad.Player, WorkKind.Trench, front, roofs, null, middle, facing)
+            : world.Works.Plan(squad.Player, WorkKind.Dugout, roofs, [], null, middle, facing), []);
     }
 
     /// <summary>The middle of the trench in front of that side of the outpost: so far out that the roofed way ends short of the store.</summary>
