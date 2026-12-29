@@ -19,7 +19,7 @@ public partial class ManFigure : Control
 
     public ManFigure()
     {
-        CustomMinimumSize = new Vector2(62, 64);
+        CustomMinimumSize = new Vector2(41, 48);
         this.Explain("So steht, kniet oder liegt der Soldat gerade. Der Balken zeigt seine Ausdauer. Rot heißt: verwundet, in Panik oder unter Feuer festgelegt. Sein Zustand steht darunter.");
     }
 
@@ -46,15 +46,16 @@ public partial class ManFigure : Control
             { Stance: Stance.Kneeling } => Kneeling,
             _ => Standing,
         };
-        DrawSetTransform(new Vector2(7, 0));
+        DrawSetTransform(new Vector2(0, 1), 0, new Vector2(0.86f, 0.86f));
         DrawCircle(pose.Head, 4, color, true, -1, true);
         foreach (var limb in pose.Body) DrawPolyline(limb, color, 4.2f, true);
         if (pose.Gun.Length > 0) DrawPolyline(pose.Gun, color, 2.3f, true);
         DrawSetTransform(Vector2.Zero);
 
         var stamina = _man.Details is { } details && _man.IsFit ? details.Stamina / 100 : 0;
-        DrawRect(new Rect2(8, 49, 46, 3), new Color(MenuStyle.Light, 0.25f));
-        DrawRect(new Rect2(8, 49, 46 * Mathf.Clamp(stamina, 0, 1), 3), color);
-        if (_chosen) DrawRect(new Rect2(8, 58, 46, 2.5f), MenuStyle.Light);
+        DrawRect(new Rect2(3, 42, 35, 3), new Color(MenuStyle.Light, 0.25f));
+        DrawRect(new Rect2(3, 42, 35 * Mathf.Clamp(stamina, 0, 1), 3), color == MenuStyle.Light ? TacticalSign.Own : color);
+        // The one that the line below is about.
+        if (_chosen) DrawRect(new Rect2(0, 0, Size.X, Size.Y), new Color(1, 1, 1, 0.1f));
     }
 }

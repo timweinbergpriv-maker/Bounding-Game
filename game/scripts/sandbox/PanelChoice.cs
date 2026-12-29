@@ -3,7 +3,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>A word over the battlefield that can be clicked. What is chosen is underlined, as in the menus.</summary>
+/// <summary>A small button in a panel of the battle display. What is chosen has the colour for that.</summary>
 public sealed partial class PanelChoice(string text, Action pick, Shortcut? shortcut = null, int size = 15) : Button
 {
     private bool _isMarked;
@@ -15,7 +15,7 @@ public sealed partial class PanelChoice(string text, Action pick, Shortcut? shor
         {
             if (_isMarked == value) return;
             _isMarked = value;
-            QueueRedraw();
+            Dress();
         }
     }
 
@@ -33,13 +33,11 @@ public sealed partial class PanelChoice(string text, Action pick, Shortcut? shor
     {
         FocusMode = FocusModeEnum.None;
         Text = text;
-        MenuStyle.MakePlain(this, size, MenuStyle.Light, MenuStyle.FaintLight, marginBelow: 5, marginAbove: 4);
-        AddThemeConstantOverride("outline_size", 5);
-        AddThemeColorOverride("font_outline_color", new Color(MenuStyle.Night, 0.45f));
+        Dress();
         Pressed += pick;
-        MouseEntered += QueueRedraw;
-        MouseExited += QueueRedraw;
     }
+
+    private void Dress() => MenuStyle.Dress(this, size, ButtonLook.Plate, _isMarked, across: 9, down: 3);
 
     public override void _UnhandledKeyInput(InputEvent input)
     {
@@ -48,17 +46,17 @@ public sealed partial class PanelChoice(string text, Action pick, Shortcut? shor
         pick();
     }
 
-    public override void _Draw()
-    {
-        if (_isMarked || (IsHovered() && !Disabled)) DrawLine(new Vector2(0, Size.Y - 3), new Vector2(Size.X, Size.Y - 3), new Color(MenuStyle.Light, _isMarked ? 1 : 0.5f), 2);
-    }
-
     /// <summary>Choices beside each other at the right edge of the picture, with a word in front of them if there is one.</summary>
     public static HBoxContainer Line(string title, params Control[] choices)
     {
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
-        line.AddThemeConstantOverride("separation", 18);
-        if (title.Length > 0) line.AddChild(MenuStyle.BattleText(title, 15, MenuStyle.FaintLight));
+        line.AddThemeConstantOverride("separation", 6);
+        if (title.Length > 0)
+        {
+            var name = MenuStyle.Text(title, 15, MenuStyle.FaintLight);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            line.AddChild(name);
+        }
         foreach (var choice in choices) line.AddChild(choice);
         return line;
     }

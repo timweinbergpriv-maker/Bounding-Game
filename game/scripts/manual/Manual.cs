@@ -415,7 +415,7 @@ public static class Manual
         };
         yield return new(Topic.Victory, "Sieg und Niederlage",
             "Wodurch eine Operation endet, stellst du vorher unter „Sieg durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
-            "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen rechts oben.",
+            "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen oben in der Mitte neben der Uhr.",
             Words.Of($"Mit „Letzter Mann“ schneidet der Fall des Stützpunkts eine Seite nur vom Nachschub ab. Verloren hat sie, wenn höchstens {rules.LastMen} Soldaten noch kämpfen können. Holt sie den Stützpunkt zurück, geht es weiter."),
             "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du gegen den Computer trotzdem weiterspielen.")
         {

@@ -52,12 +52,7 @@ public partial class ChatBox(ITeamTalk talk) : VBoxContainer
 
         _entry.AddThemeConstantOverride("separation", 10);
         _entry.AddChild(_scope);
-        var line = new StyleBoxFlat { BgColor = new Color(MenuStyle.Night, 0.35f), BorderColor = MenuStyle.Light, BorderWidthBottom = 1, ContentMarginBottom = 3, ContentMarginLeft = 4, ContentMarginRight = 4 };
-        foreach (var state in new[] { "normal", "focus", "read_only" }) _field.AddThemeStyleboxOverride(state, line);
-        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) _field.AddThemeColorOverride(part, MenuStyle.Light);
-        _field.AddThemeColorOverride("selection_color", new Color(MenuStyle.Light, 0.25f));
-        _field.AddThemeFontOverride("font", MenuStyle.Regular);
-        _field.AddThemeFontSizeOverride("font_size", 16);
+        MenuStyle.Dress(_field, 16);
         _field.Explain("Schreib deine Nachricht und schick sie mit der Eingabetaste ab. Esc bricht ab.");
         _field.TextSubmitted += Send;
         _field.GuiInput += Hear;

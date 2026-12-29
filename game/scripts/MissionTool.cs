@@ -238,7 +238,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
         private const float TickEvery = 7;
         private const float TickMetres = 2.6f;
 
-        private static readonly Color Amber = new("ffcf70");
+        private static readonly Color Amber = MenuStyle.Amber.Lightened(0.25f);
 
         public List<Rect2> Labels { get; } = [];
 

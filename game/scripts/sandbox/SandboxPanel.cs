@@ -15,7 +15,7 @@ public partial class SandboxPanel(IGameSession session, Action<Command> send, Ac
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeConstantOverride("separation", 4);
+        AddThemeConstantOverride("separation", 8);
         _both = new PanelChoice("Beide Seiten", () => send(new WatchCommand(true))).Explain("Zeigt alle Soldaten beider Seiten. Deine Trupps wissen trotzdem nur, was sie selbst sehen.", Controls.WatchBoth);
         _own = new PanelChoice("Nur was deine Trupps sehen", () => send(new WatchCommand(false))).Explain("Zeigt vom Gegner nur, was deine Trupps sehen oder hören, wie im richtigen Gefecht.", Controls.WatchBoth);
         AddChild(PanelChoice.Line("Anzeigen", _both, _own));

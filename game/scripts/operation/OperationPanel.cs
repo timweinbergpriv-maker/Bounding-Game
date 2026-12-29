@@ -7,11 +7,12 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// The upper right corner of the overlay in an operation: a line with supply, strength and support, and
+/// The upper right corner of the overlay in an operation: supply and strength, and
 /// what is on its way. The squads to send for, the buildings to put up and the artillery fold out below when they are needed.
 /// </summary>
-public partial class OperationPanel : VBoxContainer
+public partial class OperationPanel : HudPlate
 {
+    private const float Width = 364;
     private const int TextSize = 15;
     private const int SmallText = 14;
 
@@ -19,17 +20,19 @@ public partial class OperationPanel : VBoxContainer
     private static readonly StructureKind[] Buildings = [StructureKind.Barracks, StructureKind.Armoury, StructureKind.AidStation, StructureKind.Outpost];
 
     private readonly IGameSession _session;
-    private readonly Label _supply = MenuStyle.BattleText("", TextSize, MenuStyle.Light, bold: true);
-    private readonly Label _men = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
-    private readonly Label _support = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
-    private readonly Label _warning = MenuStyle.BattleText("", TextSize, MenuStyle.Alarm, bold: true);
-    private readonly Label _onTheWay = MenuStyle.BattleText("", SmallText, MenuStyle.FaintLight);
-    private readonly Label _builders = MenuStyle.BattleText("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
-    private readonly KeyButton _recruitButton = new(Controls.Recruit, ["Anfordern"]) { TextSize = TextSize, Air = 4 };
-    private readonly KeyButton _buildButton = new(Controls.Build, ["Bauen"]) { TextSize = TextSize, Air = 4 };
-    private readonly KeyButton _fireButton = new(Controls.Artillery, ["Artillerie"]) { TextSize = TextSize, Air = 4 };
-    private readonly Label _wave = MenuStyle.BattleText("", TextSize, MenuStyle.Light);
-    private readonly KeyButton _waveButton = new(Controls.CallWave, ["Welle rufen"]) { TextSize = TextSize, Air = 4 };
+    private readonly Label _supply = MenuStyle.Text("", 22, MenuStyle.Amber);
+    private readonly Label _inflow = MenuStyle.Text("", TextSize, MenuStyle.Light);
+    private readonly Label _men = MenuStyle.Text("", 22, MenuStyle.Light);
+    private readonly Label _limit = MenuStyle.Text("", TextSize, MenuStyle.FaintLight);
+    private readonly Label _warning = MenuStyle.Text("", TextSize, MenuStyle.Alarm);
+    private readonly Label _onTheWay = MenuStyle.Text("", SmallText, MenuStyle.FaintLight);
+    private readonly Label _builders = MenuStyle.Text("Zum Bauen brauchst du Pioniere. Fordere welche an.", SmallText, MenuStyle.Alarm);
+    private readonly KeyButton _recruitButton = Tool(Controls.Recruit, "Anfordern");
+    private readonly KeyButton _buildButton = Tool(Controls.Build, "Bauen");
+    private readonly KeyButton _fireButton = Tool(Controls.Artillery, "Artillerie");
+    private readonly Label _wave = MenuStyle.Text("", TextSize, MenuStyle.Light);
+    private readonly KeyButton _waveButton = Tool(Controls.CallWave, "Welle rufen");
+    private readonly MarginContainer _notes;
     private readonly VBoxContainer _recruitList = List();
     private readonly VBoxContainer _buildList = List();
     private readonly VBoxContainer _fireList = List();
@@ -41,29 +44,34 @@ public partial class OperationPanel : VBoxContainer
     public OperationPanel(IGameSession session)
     {
         _session = session;
-        MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeConstantOverride("separation", 0);
-        _supply.Explain("Nachschub bezahlt Gebäude und neue Trupps. In Klammern steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
-        _men.Explain("So viele Soldaten kannst du im Feld haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
-        _support.Explain(session.Current.Operation?.Defence is not null ? "So viele Angriffe musst du abwehren. Eine Welle ist abgewehrt, wenn die meisten Angreifer ausgefallen sind. Wer übrig bleibt, kommt mit der nächsten wieder."
-            : session.Current.Operation?.Victory.Goal == VictoryGoal.BaseOrSupport ? "Wer weniger Orte hält, verliert Rückhalt, wer mehr hält, gewinnt ihn zurück. Fällt er auf null, bricht die Führung die Operation ab."
-            : "Ist die Zeit um, gewinnt, wer mehr Orte hält. Bei Gleichstand geht es weiter, bis eine Seite vorn liegt.");
-        foreach (var label in new[] { _supply, _men, _support }) label.MouseFilter = MouseFilterEnum.Stop;
-        AddChild(Line(20, _supply, _men, _support));
+        CustomMinimumSize = new Vector2(Width, 0);
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        rows.AddThemeConstantOverride("separation", 0);
+        AddChild(rows);
+
+        var supply = Pair("Nachschub", _supply, _inflow).Explain("Nachschub bezahlt Gebäude und neue Trupps. Dahinter steht, wie viel jede Minute dazukommt: über die Straße von deinem Kartenrand und aus jedem Ort, den du hältst.");
+        var men = Pair("Mann", _men, _limit).Explain("So viele Soldaten hast du im Feld, und so viele kannst du haben. Jeder Ort, den du hältst und der mit deinem Stützpunkt verbunden ist, erhöht die Grenze.");
+        rows.AddChild(Inset(Line(22, supply, men), 12, 4));
 
         _recruitButton.Pressed += () => Toggle(_recruitList);
         _buildButton.Pressed += () => Toggle(_buildList);
         _fireButton.Pressed += () => Toggle(_fireList);
         _waveButton.Pressed += CallWave;
-        AddChild(_wave);
-        if (session.CanCommand) AddChild(Line(22, _waveButton, _recruitButton, _buildButton, _fireButton));
+        if (session.CanCommand)
+        {
+            rows.AddChild(MenuStyle.Rule());
+            rows.AddChild(Line(0, _recruitButton, _buildButton, _fireButton));
+        }
 
-        foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.HorizontalAlignment = HorizontalAlignment.Right;
-        AddChild(_warning);
-        AddChild(_onTheWay);
-        AddChild(_recruitList);
-        AddChild(_buildList);
-        AddChild(_fireList);
+        var notes = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        notes.AddThemeConstantOverride("separation", 2);
+        _warning.LabelSettings.Font = MenuStyle.Bold;
+        foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        foreach (var label in new[] { _wave, _warning, _onTheWay }) notes.AddChild(label);
+        if (session.CanCommand) notes.AddChild(_waveButton);
+        _notes = Inset(notes, 12, 7);
+        rows.AddChild(_notes);
+        foreach (var list in new[] { _recruitList, _buildList, _fireList }) rows.AddChild(list);
 
         foreach (var (type, values) in Rules.Squads)
         {
@@ -130,22 +138,8 @@ public partial class OperationPanel : VBoxContainer
     public void Refresh()
     {
         if (_session.Current.Operation is not { } operation) return;
-        _supply.Text = Words.Of($"Nachschub {Mathf.FloorToInt(operation.Supply)} (+{operation.Inflow:0})");
-        _men.Text = Words.Of($"Mannstärke {operation.Men} von {operation.MenLimit}");
-        _support.Text = operation.Defence switch
-        {
-            null when operation.Victory.Goal != VictoryGoal.BaseOrSupport => "",
-            null => Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}"),
-            { Waves: 0 } endless => Words.Of($"Welle {endless.Wave}"),
-            { } counted => Words.Of($"Welle {counted.Wave} von {counted.Waves}"),
-        };
-        if (operation is { Defence: null, Winner: < 0, Victory.LimitMinutes: > 0 and var limit })
-        {
-            var left = Math.Max(0, limit * 60 - (int)(_session.Current.Tick * Simulation.TickSeconds));
-            var time = left > 0 ? Words.Of($"Noch {left / 60}:{left % 60:00}") : "Verlängerung";
-            _support.Text = _support.Text.Length == 0 ? time : $"{_support.Text}   {time}";
-        }
-        _support.Visible = _support.Text.Length > 0;
+        (_supply.Text, _inflow.Text) = ($"{Mathf.FloorToInt(operation.Supply)}", $"+{operation.Inflow:0}");
+        (_men.Text, _limit.Text) = ($"{operation.Men}", $"/ {operation.MenLimit}");
         ShowWave(operation);
         _warning.Text = operation.Winner >= 0 ? "" : operation.BaseFall > 0 ? BaseWarning(operation)
             : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
@@ -197,6 +191,7 @@ public partial class OperationPanel : VBoxContainer
         _onTheWay.LabelSettings.FontColor = isAnyWaiting ? MenuStyle.Alarm : MenuStyle.FaintLight;
         // An open list says the same beside its lines.
         _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen;
+        _notes.Visible = _wave.Visible || _warning.Visible || _onTheWay.Visible || _waveButton.Visible;
     }
 
     private void ShowArtillery(OperationState operation, List<string> onTheWay)
@@ -267,9 +262,21 @@ public partial class OperationPanel : VBoxContainer
         if (!Input.IsKeyPressed(Key.Shift)) Toggle(_recruitList);
     }
 
+    /// <summary>What a number is about, the number, and what belongs behind it.</summary>
+    private static HBoxContainer Pair(string text, Label figure, Label rest)
+    {
+        figure.LabelSettings.Font = MenuStyle.Bold;
+        var pair = Line(6, MenuStyle.Text(text, TextSize, MenuStyle.FaintLight), figure, rest);
+        pair.MouseFilter = MouseFilterEnum.Stop;
+        foreach (var part in pair.GetChildren()) ((Control)part).SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        return pair;
+    }
+
+    private static KeyButton Tool(Shortcut shortcut, string text) => new(shortcut, [text]) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+
     private static HBoxContainer Line(int gap, params Control[] parts)
     {
-        var line = new HBoxContainer { Alignment = AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
+        var line = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
         line.AddThemeConstantOverride("separation", gap);
         foreach (var part in parts) line.AddChild(part);
         return line;
@@ -277,7 +284,7 @@ public partial class OperationPanel : VBoxContainer
 
     private static VBoxContainer List()
     {
-        var list = new VBoxContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkEnd, MouseFilter = MouseFilterEnum.Ignore };
+        var list = new VBoxContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore };
         list.AddThemeConstantOverride("separation", 0);
         return list;
     }

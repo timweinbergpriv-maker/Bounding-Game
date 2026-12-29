@@ -10,10 +10,11 @@ namespace Bounding.Game;
 /// The radio to read along: who said what, the latest at the bottom. It goes on when the radio
 /// is muted. The head sets how loud it is. What stands here when much comes in is up to <see cref="RadioDigest"/>.
 /// </summary>
-public partial class RadioLog : VBoxContainer
+public partial class RadioLog : HudPlate
 {
     private const double SecondsUntilFaint = 12;
     private const float FaintShare = 0.55f;
+    private const float Width = 330;
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
@@ -23,32 +24,35 @@ public partial class RadioLog : VBoxContainer
     private readonly VBoxContainer _list = new();
     private int _said;
     private readonly DashRow _volume;
-    private readonly ChoiceEntry _mute;
+    private readonly IconButton _mute;
 
     /// <summary>What the people of a mission say. They need not be on the map.</summary>
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
     /// <summary>A click on a message picks the squad that sent it.</summary>
-    public RadioLog(IGameSession session, Action<int> pick)
+    public RadioLog(IGameSession session, Action<int> pick) : base(12, 8)
     {
         (_session, _pick) = (session, pick);
         _names = new SquadNames(session);
         _said = Said?.Count ?? 0;
-        MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeConstantOverride("separation", 4);
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Width, 0) };
+        rows.AddThemeConstantOverride("separation", 4);
+        AddChild(rows);
 
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", 16);
-        head.AddChild(MenuStyle.BattleText("Funk", 14, MenuStyle.Light, bold: true));
+        head.AddThemeConstantOverride("separation", 10);
+        var heading = MenuStyle.Caption("Funk", 14);
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(heading);
         _volume = new DashRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
         head.AddChild(_volume);
-        _mute = new ChoiceEntry("", 14, ToggleMute, isLight: true) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
+        _mute = new IconButton(Glyph.Sound, ToggleMute, height: 22) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
         head.AddChild(_mute);
-        AddChild(head);
+        rows.AddChild(head);
 
         _list.MouseFilter = MouseFilterEnum.Ignore;
         _list.AddThemeConstantOverride("separation", 0);
-        AddChild(_list);
+        rows.AddChild(_list);
     }
 
     public override void _Ready()
@@ -115,8 +119,7 @@ public partial class RadioLog : VBoxContainer
     {
         Visible = GameSettings.RadioText.Pick(true, false);
         var isMuted = GameSettings.RadioSound.Pick(false, true);
-        _mute.Text = isMuted ? "Stumm" : "Stumm schalten";
-        _mute.Chosen = isMuted;
+        _mute.Glyph = isMuted ? Glyph.Muted : Glyph.Sound;
         _volume.Modulate = new Color(1, 1, 1, isMuted ? 0.4f : 1);
         _volume.QueueRedraw();
     }
