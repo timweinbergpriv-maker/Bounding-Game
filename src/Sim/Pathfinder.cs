@@ -15,8 +15,12 @@ public sealed class Pathfinder
     private const float BodyRadius = 0.35f;
     private const int Blocked = -1;
 
-    /// <summary>What a step costs a vehicle where it hardly fits through. It takes a long way round instead, but never gets stuck for good.</summary>
-    private const int Tight = 400;
+    /// <summary>What a step costs a vehicle where it has to push over a tree. It takes a long way round instead, but never gets stuck for good.</summary>
+    private const int Felling = 400;
+
+    /// <summary>The same where it scrapes along a house, and where it flattens a garden wall or a hedge.</summary>
+    private const int Scraping = 30;
+    private const int Flattening = 40;
 
     /// <summary>
     /// How many cells a search looks at before it stops weighing every way round against the
@@ -66,7 +70,7 @@ public sealed class Pathfinder
     public int Effort { get; private set; }
 
     /// <param name="map">The ground.</param>
-    /// <param name="clearance">Cells to each side that a vehicle needs besides the one its middle is on. 0 stands for a man on foot.</param>
+    /// <param name="clearance">Cells to each side that a vehicle likes to have free besides the one its middle is on. 0 stands for a man on foot.</param>
     public Pathfinder(GameMap map, int clearance = 0)
     {
         _map = map;
@@ -93,6 +97,13 @@ public sealed class Pathfinder
     {
         _mineBit = BitOf(player);
         int from = _map.CellOf(start), to = _map.CellOf(goal);
+        // Something has been built or come down so close to it that it first has to get clear of that.
+        if (_clearance > 0 && _nodes[from].Cost == Blocked)
+        {
+            if (Beside(from) is not (>= 0 and var clear)) return null;
+            var first = _map.Centre(clear);
+            return FindPath(first, goal, extraCost, player) is { } rest ? [first, .. rest] : [first];
+        }
         if (from == to) return [goal];
         if (_clearance == 0 && !_map.AreConnected(from, to)) return null;
 
@@ -151,12 +162,25 @@ public sealed class Pathfinder
         int PartAround(int cell)
         {
             if (parts[cell] != 0) return parts[cell];
-            int cx = cell % _map.Width, cz = cell / _map.Width;
-            for (var nz = Math.Max(0, cz - 1); nz <= Math.Min(_map.Depth - 1, cz + 1); nz++)
-                for (var nx = Math.Max(0, cx - 1); nx <= Math.Min(_map.Width - 1, cx + 1); nx++)
-                    if (parts[nz * _map.Width + nx] is not 0 and var part) return part;
-            return 0;
+            return Beside(cell) is var beside and >= 0 ? parts[beside] : 0;
         }
+    }
+
+    /// <summary>The nearest cell a vehicle can drive on, a few steps around one it cannot, or -1.</summary>
+    private int Beside(int cell)
+    {
+        const int widest = 5;
+        int x = cell % _map.Width, z = cell / _map.Width;
+        var (nearest, least) = (-1, int.MaxValue);
+        for (var cz = Math.Max(0, z - widest); cz <= Math.Min(_map.Depth - 1, z + widest); cz++)
+        {
+            for (var cx = Math.Max(0, x - widest); cx <= Math.Min(_map.Width - 1, x + widest); cx++)
+            {
+                var distance = (cx - x) * (cx - x) + (cz - z) * (cz - z);
+                if (distance < least && _nodes[cz * _map.Width + cx].Cost != Blocked) (nearest, least) = (cz * _map.Width + cx, distance);
+            }
+        }
+        return nearest;
     }
 
     /// <summary>Numbers the parts of the map between which no way leads.</summary>
@@ -201,8 +225,7 @@ public sealed class Pathfinder
 
     private void UpdateAround(int x, int z)
     {
-        // A tank trap keeps vehicles away from the cells around it as well.
-        var reach = 1 + _clearance;
+        var reach = Math.Max(1, _clearance);
         for (var cz = z - reach; cz <= z + reach; cz++)
             for (var cx = x - reach; cx <= x + reach; cx++)
                 if (_map.Contains(cx, cz)) Measure(cx, cz);
@@ -223,27 +246,49 @@ public sealed class Pathfinder
         _isRoom[_map.Index(x, z)] = _map.IsRoom(x, z);
     }
 
-    /// <summary>True where the middle of a vehicle can be at all.</summary>
-    public static bool IsDrivable(GameMap map, int x, int z) => map.IsPassable(x, z) && map.HouseAt(x, z) is null && !map.IsTrapped(x, z);
+    /// <summary>
+    /// True where the middle of a vehicle can be at all: its hull reaches a cell further to both sides. It also stays out of
+    /// alleys only just as wide as itself, for it would never get round the corner into one.
+    /// </summary>
+    public static bool IsDrivable(GameMap map, int x, int z)
+    {
+        if (!map.Contains(x, z)) return false;
+        for (var cz = z - 1; cz <= z + 1; cz++)
+            for (var cx = x - 1; cx <= x + 1; cx++)
+                if (map.StopsVehicles(cx, cz)) return false;
+        return !(map.StopsVehicles(x - 2, z) && map.StopsVehicles(x + 2, z)) && !(map.StopsVehicles(x, z - 2) && map.StopsVehicles(x, z + 2));
+    }
+
+    /// <summary>True where a vehicle drives without having to push over a tree.</summary>
+    internal bool IsOpenForVehicle(Vector2 place)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        return _map.Contains(x, z) && _nodes[_map.Index(x, z)].Cost is not Blocked and < Felling;
+    }
 
     private void MeasureForVehicle(int x, int z)
     {
         var cell = _map.Index(x, z);
         var isRoomy = true;
-        var isOpen = true;
+        bool scrapes = false, flattens = false, fells = false;
         byte mines = 0;
         for (var dz = -_clearance; dz <= _clearance; dz++)
         {
             for (var dx = -_clearance; dx <= _clearance; dx++)
             {
-                mines |= _map.MinesAt(x + dx, z + dz);
-                if (!_map.Contains(x + dx, z + dz) || !IsDrivable(_map, x + dx, z + dz)) isRoomy = false;
-                else if (_map.IsBarrier(x + dx, z + dz)) isOpen = false;
+                int cx = x + dx, cz = z + dz;
+                var isUnder = Math.Abs(dx) <= 1 && Math.Abs(dz) <= 1;
+                if (isUnder) mines |= _map.MinesAt(cx, cz);
+                if (!_map.Contains(cx, cz) || _map.StopsVehicles(cx, cz)) (isRoomy, scrapes) = (false, true);
+                else if (_map[cx, cz] == Terrain.Tree) (isRoomy, fells) = (false, fells || isUnder);
+                else if (_map.IsBarrier(cx, cz)) (isRoomy, flattens) = (false, flattens || isUnder);
             }
         }
-        if (IsDrivable(_map, x, z) == (_nodes[cell].Cost == Blocked)) _parts = null;
-        _nodes[cell].Cost = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
-        _clear[cell] = isRoomy && isOpen;
+        var isDrivable = IsDrivable(_map, x, z);
+        if (isDrivable == (_nodes[cell].Cost == Blocked)) _parts = null;
+        _nodes[cell].Cost = !isDrivable ? Blocked
+            : GameMap.Values(_map[x, z]).PathCost + (scrapes ? Scraping : 0) + (flattens ? Flattening : 0) + (fells ? Felling : 0);
+        _clear[cell] = isRoomy;
         _mines[cell] = mines;
     }
 

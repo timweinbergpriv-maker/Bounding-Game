@@ -157,8 +157,10 @@ public static class Manual
             SquadType.Mortar => ["Die ersten Granaten streuen. Sieht einer deiner Trupps das Ziel, liegt jede weitere näher. Gegen Leute in Häusern hilft er wenig, und unter einem Dach lässt er sich nicht aufbauen."],
             SquadType.Marksman => ["Was sie sehen, melden sie über Funk allen anderen. Sie schießen selten, aber genau."],
             SquadType.Carrier => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Aus dem Panzer heraus lässt sich kein Ort einnehmen.",
-                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus."],
-            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten."],
+                "Ab der Hälfte des Schadens fährt er langsamer und weicht zurück. Brennt er aus, kommt etwa jeder Zweite heraus.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
+            SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
             _ => [],
         };
         var values = Balance.Default.Squads[type];
@@ -412,6 +414,7 @@ public static class Manual
         };
         yield return new(Topic.Refill, "Munition und Ersatz",
             Words.Of($"Jeder Soldat trägt nur ein paar Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem Vorposten bekommt er neue, wenn er höchstens {rules.RefillRange:0} m entfernt ist. Das geht von selbst und kostet Nachschub."),
+            Words.Of($"Hat ein Trupp viel verschossen, schickt er in einer Feuerpause von selbst einen Mann los. Der holt am nächsten Platz mit Munition Magazine für alle, höchstens {Balance.Default.Ammunition.FetchRange:0} m weit. Bei Eigenständigkeit „Gering“ geht niemand."),
             "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück.")
         {
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],

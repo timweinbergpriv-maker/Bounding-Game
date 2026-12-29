@@ -54,6 +54,11 @@ Leute. Seine Panzerung ist vorn am dicksten, deshalb dreht er sich im Stand zu d
 vorn etwa fünf Treffer, von hinten einen oder zwei. Der Computergegner fordert beide Panzer an, sobald er genug Trupps zu Fuß hat,
 und holt sich gegen deine eine Panzerabwehr.
 
+Panzer brauchen Platz: Durch Häuser, Wasser, Panzersperren und andere Fahrzeuge kommen sie nicht, auch nicht mit einer Ecke. In
+einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Niedrige Mauern, Hecken, Sandsäcke und Bäume drücken sie
+nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
+Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt
@@ -361,6 +366,11 @@ oben stehen Nachschub und Mannstärke, oben in der Mitte die Uhr, Orte und Rück
   neben einem fertigen Vorposten darf ein Sanitätszelt stehen. Ist die Straße dorthin gesperrt, kommt nichts mehr
   an, der Vorrat reicht aber weiter. Steht der Gegner 20 Sekunden allein davor, nimmt er den Vorposten samt Vorrat
   ein. Explosionen beschädigen und zerstören ihn wie die anderen Gebäude.
+- Läufer: Hat ein Trupp weniger als 60 % seiner Munition, schickt er in einer Feuerpause von selbst einen Mann zum nächsten
+  Platz, an dem es welche gibt (bis 150 m, auch außerhalb der Operation zu Kisten, die ein Skript mit
+  `Stage.PutDownAmmunition` abstellt). Er trägt bis 25 kg zurück und verteilt sie. Bei Eigenständigkeit „Gering“ geht keiner.
+  Halb leere Magazine wirft niemand weg: Der Rest wird in ruhigen Momenten umgefüllt (`Ammunition.cs`, `Weapon.Loose`). Wohin
+  die Munition geht, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.AmmoLab --logger "console;verbosity=detailed"`.
 - Munition: Jeder Soldat trägt nur eine Handvoll Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
