@@ -41,6 +41,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
 
     private readonly ITransport _transport;
     private readonly HostOptions _options;
+    private readonly Func<Simulation, IBot[]>? _opponents;
     private Simulation _simulation;
     private SimulationLoop _loop;
     private MatchSetup _setup;
@@ -50,14 +51,20 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     private readonly ByteWriter _writer = new();
     private readonly ByteWriter _scratch = new();
 
-    public HostSession(MatchSetup setup, ITransport transport, int player = 0, HostOptions? options = null)
+    /// <param name="opponents">
+    /// The computer players of a match, which think here on the host. Asked once for every match, as they
+    /// remember what they are up to.
+    /// </param>
+    public HostSession(MatchSetup setup, ITransport transport, int player = 0, HostOptions? options = null, Func<Simulation, IBot[]>? opponents = null)
     {
+        if (!setup.Led.Contains(player)) throw new ArgumentException("The host has to lead a side of his own match.", nameof(player));
         _setup = setup;
         _simulation = setup.CreateSimulation();
         _transport = transport;
         _options = options ?? new HostOptions();
+        _opponents = opponents;
         Player = player;
-        _loop = new SimulationLoop(_simulation, [.. Enumerable.Range(0, setup.Players)]);
+        _loop = NewLoop();
         Previous = Current = _loop.Current(player);
         transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond };
         transport.Disconnected += (peer, cause) =>
@@ -77,16 +84,25 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     public Snapshot Current { get; private set; }
     public float Blend => _loop.Blend;
 
-    public HostState State => _guests.Values.Count(guest => guest.Player >= 0) == _setup.Players - 1
+    public HostState State => Players.Count() == _setup.People - 1 || (PlaysAlone && _setup.Together)
         ? HostState.Running
         : HostState.WaitingForPlayers;
+
+    /// <summary>
+    /// In a match together against the computer the host may go on without the other player, who can
+    /// still join later and then finds the match as it is. It makes no difference in a match against each other.
+    /// </summary>
+    public bool PlaysAlone { get; set; }
+
+    /// <summary>True while somebody else is in the match.</summary>
+    public bool HasGuest => Players.Any();
 
     /// <summary>Why the match waits, while it does.</summary>
     public Absence Missing { get; private set; }
 
     public bool WantsRematch { get; private set; }
     public bool OtherWantsRematch => Players.Any(guest => guest.WantsRematch);
-    public bool CanRematch => State == HostState.Running;
+    public bool CanRematch => State == HostState.Running && HasGuest;
 
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
@@ -133,7 +149,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
             _transport.Flush();
             return;
         }
-        if (WantsRematch && Players.All(guest => guest.WantsRematch))
+        if (WantsRematch && Players.Any() && Players.All(guest => guest.WantsRematch))
         {
             Restart();
             _transport.Flush();
@@ -229,8 +245,11 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
 
     private void Greet(Guest guest, int version)
     {
+        // Together everyone leads the side of the host. Against each other everyone gets a side of his own.
         var taken = _guests.Values.Select(other => other.Player).Append(Player).ToHashSet();
-        var free = Enumerable.Range(0, _setup.Players).Where(player => !taken.Contains(player)).ToList();
+        var free = Players.Count() >= _setup.People - 1 ? []
+            : _setup.Together ? [Player]
+            : _setup.Led.Where(player => !taken.Contains(player)).ToList();
         var refusal = version != Protocol.Version ? Refusal.OtherVersion : free.Count == 0 ? Refusal.Full : Refusal.None;
         _writer.Clear();
         if (refusal != Refusal.None)
@@ -269,6 +288,8 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     }
 
     /// <summary>The same players and the same map again, with other luck.</summary>
+    private SimulationLoop NewLoop() => new(_simulation, _setup.Led, _opponents?.Invoke(_simulation) ?? []);
+
     private void Restart()
     {
         // A step that is still being worked out belongs to the old match and has to be over first.
@@ -276,7 +297,7 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
         _match++;
         _setup = _setup with { Seed = unchecked(_setup.Seed * 747796405u + 2891336453u) };
         _simulation = _setup.CreateSimulation();
-        _loop = new SimulationLoop(_simulation, [.. Enumerable.Range(0, _setup.Players)]);
+        _loop = NewLoop();
         if (_runsInBackground) _loop.RunInBackground();
         Previous = Current = _loop.Current(Player);
         WantsRematch = false;
