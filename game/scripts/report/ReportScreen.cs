@@ -12,8 +12,8 @@ namespace Bounding.Game;
 public partial class ReportScreen(Action close, IGameSession? session = null, Func<CapturedMatch>? capture = null) : MenuPage("Fehler melden", close)
 {
     private readonly TextEdit _words = new() { CustomMinimumSize = new Vector2(0, 170), WrapMode = TextEdit.LineWrappingMode.Boundary, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly Label _preview = Paragraph("", 14, MenuStyle.FaintInk);
-    private readonly Label _message = Paragraph("", 18, MenuStyle.Ink, isBold: true);
+    private readonly Label _preview = Paragraph("", 14, MenuStyle.FaintLight);
+    private readonly Label _message = Paragraph("", 18, MenuStyle.Light, isBold: true);
     private readonly Setting _withMatch = new("", "", ["Ja", "Nein"], 0, "Mit dem Spielstand lässt sich der Fehler meistens nachstellen. Er enthält nur die Partie.");
     private ChoiceEntry? _show;
     private string _path = "";
@@ -21,16 +21,16 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
     protected override void Fill()
     {
         var left = AddColumn(0, 0.5f, separation: 14);
-        if (RunLog.WasCutOff) left.AddChild(Paragraph("Das Spiel wurde beim letzten Mal unerwartet beendet.", 18, MenuStyle.Ink, isBold: true));
-        left.AddChild(Paragraph("Was ist passiert, und was hast du kurz davor gemacht?", 18, MenuStyle.Ink));
+        if (RunLog.WasCutOff) left.AddChild(Paragraph("Das Spiel wurde beim letzten Mal unerwartet beendet.", 18, MenuStyle.Light, isBold: true));
+        left.AddChild(Paragraph("Was ist passiert, und was hast du kurz davor gemacht?", 18, MenuStyle.Light));
         foreach (var state in new[] { "normal", "focus" })
             _words.AddThemeStyleboxOverride(state, new StyleBoxFlat
             {
-                BgColor = new Color(MenuStyle.Ink, 0.05f), BorderColor = MenuStyle.Ink, BorderWidthBottom = 2,
+                BgColor = MenuStyle.Row, BorderColor = state == "focus" ? MenuStyle.Amber : MenuStyle.Line, BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
                 ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 10, ContentMarginBottom = 10,
             });
-        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) _words.AddThemeColorOverride(part, MenuStyle.Ink);
-        _words.AddThemeColorOverride("selection_color", new Color(MenuStyle.Ink, 0.16f));
+        foreach (var part in new[] { "font_color", "caret_color", "font_selected_color" }) _words.AddThemeColorOverride(part, MenuStyle.Light);
+        _words.AddThemeColorOverride("selection_color", new Color(MenuStyle.Light, 0.16f));
         _words.AddThemeFontOverride("font", MenuStyle.Regular);
         _words.AddThemeFontSizeOverride("font_size", 18);
         _words.TextChanged += Refresh;
@@ -40,28 +40,27 @@ public partial class ReportScreen(Action close, IGameSession? session = null, Fu
         if (capture is not null || saved is not null)
         {
             var row = new HBoxContainer();
-            var name = MenuStyle.Text(capture is not null ? "Diese Partie beilegen" : "Letzten Spielstand beilegen", 18, MenuStyle.Ink);
+            var name = MenuStyle.Text(capture is not null ? "Diese Partie beilegen" : "Letzten Spielstand beilegen", 18, MenuStyle.Light);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
-            row.AddChild(new ChoiceRow(_withMatch, 18, choice => _withMatch.Choice = choice));
+            row.AddChild(new ChoiceRow(_withMatch, 16, choice => _withMatch.Choice = choice));
             left.AddChild(row);
         }
         left.AddChild(Paragraph("Das Spiel verschickt nichts. Du bekommst eine Datei und entscheidest selbst, wem du sie gibst. Dein Benutzername und "
-            + "Adressen aus dem Netzwerk werden vorher entfernt.", 16, MenuStyle.FaintInk));
+            + "Adressen aus dem Netzwerk werden vorher entfernt.", 16, MenuStyle.FaintLight));
         left.AddChild(_message);
-        _show = new ChoiceEntry("Datei im Ordner zeigen", 18, () => OS.ShellShowInFileManager(_path), isAction: true) { Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }
+        _show = new ChoiceEntry("Datei im Ordner zeigen", 17, () => OS.ShellShowInFileManager(_path)) { Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin }
             .Explain("Öffnet den Ordner, in dem der Bericht liegt.");
         left.AddChild(_show);
 
         var right = AddColumn(0.5f, 1, separation: 10);
-        right.AddChild(Paragraph("Das steht im Bericht, dazu kommen die Protokolle der letzten beiden Starts:", 16, MenuStyle.Ink));
+        right.AddChild(Paragraph("Das steht im Bericht, dazu kommen die Protokolle der letzten beiden Starts:", 16, MenuStyle.Light));
         // The report itself stays German, for those who read it.
         _preview.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         right.AddChild(_preview);
         Refresh();
 
         AddMain("Bericht erstellen", "Schreibt alles in eine Datei auf deinem Rechner.", () => Create(saved));
-        AddAction("Zurück", "Schließt diese Seite.", Close);
         _words.GrabFocus();
     }
 

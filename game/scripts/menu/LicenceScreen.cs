@@ -21,18 +21,18 @@ public partial class LicenceScreen(Action close) : MenuPage("Lizenzen", close)
 
     protected override void Fill()
     {
-        _list = AddColumn(0, ListShare, separation: 8);
-        _page = AddColumn(ListShare, 1, separation: 14);
+        _list = AddColumn(0, ListShare, separation: 3, bottom: 36);
+        _page = AddColumn(ListShare, 1, separation: 14, bottom: 36);
         AddTab("Klänge", "Wer die Aufnahmen gemacht hat.", ShowRecordings);
         AddTab("Mit KI erzeugt", "Was im Spiel nicht von Menschen stammt.", ShowGenerated);
         AddTab("Schrift", "Die Schrift im ganzen Spiel.", () =>
         {
-            Say("Alle Texte im Spiel stehen in Sofia Sans und Sofia Sans Extra Condensed.");
+            Say("Die Texte im Spiel stehen in Barlow Semi Condensed, der Name und die großen Titel in Sofia Sans Extra Condensed.");
+            Quote(ReadResource("license.Barlow"));
             Quote(ReadResource("license.SofiaSans"));
         });
         AddTab("Spiel-Engine", "Godot und alles, was darin steckt.", ShowEngine);
         AddTab("Weitere Programme", "Was das Spiel sonst noch zum Laufen braucht.", ShowLibraries);
-        AddAction("Zurück", "Schließt diese Seite.", Close);
 
         var first = _list.GetChild<ChoiceEntry>(0);
         first.EmitSignal(BaseButton.SignalName.Pressed);
@@ -54,14 +54,14 @@ public partial class LicenceScreen(Action close) : MenuPage("Lizenzen", close)
     private void AddTab(string name, string help, Action show)
     {
         ChoiceEntry tab = null!;
-        tab = new ChoiceEntry(name, 25, () =>
+        tab = new ChoiceEntry(name, 19, () =>
         {
             foreach (var other in _list.GetChildren()) ((ChoiceEntry)other).Chosen = other == tab;
             Forget();
             foreach (var part in _page.GetChildren()) part.QueueFree();
-            _page.GetParent<ScrollContainer>().ScrollVertical = 0;
+            ToTop(_page);
             show();
-        }).Explain(help);
+        }, ButtonLook.Line).Explain(help);
         _list.AddChild(tab);
     }
 
@@ -121,9 +121,9 @@ public partial class LicenceScreen(Action close) : MenuPage("Lizenzen", close)
         Quote(ReadResource("license.dotnet-notices"));
     }
 
-    private void Say(string text) => _waiting.Enqueue(Paragraph(text, 18, MenuStyle.Ink));
+    private void Say(string text) => _waiting.Enqueue(Paragraph(text, 18, MenuStyle.Light));
 
-    private void Caption(string text) => AddOriginal(Paragraph(text, 18, MenuStyle.Ink, isBold: true));
+    private void Caption(string text) => AddOriginal(Paragraph(text, 18, MenuStyle.Light, isBold: true));
 
     private void Quote(string text)
     {
@@ -138,7 +138,7 @@ public partial class LicenceScreen(Action close) : MenuPage("Lizenzen", close)
 
         void Finish()
         {
-            AddOriginal(Paragraph(piece.ToString(), 14, MenuStyle.FaintInk));
+            AddOriginal(Paragraph(piece.ToString(), 14, MenuStyle.FaintLight));
             piece.Clear();
         }
     }

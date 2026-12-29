@@ -6,28 +6,11 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>The lessons of the tutorial: the short way in, which ends in a first operation, and everything in full. Each can be played on its own.</summary>
-public partial class TutorialScreen(Action close) : Control
+public partial class TutorialScreen(Action close) : MenuPage("Tutorial", close)
 {
-    private const int RowHeight = 62;
-
-    public override void _Ready()
+    protected override void Fill()
     {
-        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var haze = new ColorRect { Color = new Color(MenuStyle.Paper, 0.94f) };
-        AddChild(haze);
-        haze.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(new Heading("Tutorial", 108, MenuStyle.Ink) { Position = new Vector2(80, 64) });
-
-        var list = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
-        AddChild(list);
-        list.SetAnchorsPreset(LayoutPreset.FullRect);
-        list.OffsetLeft = 83;
-        list.OffsetRight = -80;
-        list.OffsetTop = 230;
-        list.OffsetBottom = -130;
-        var rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", 0);
-        list.AddChild(rows);
+        var rows = AddColumn(0, 1, separation: 4, bottom: 36);
 
         // The way in is suggested first, then whatever has not been looked at yet.
         var next = LessonProgress.NextOnPath
@@ -46,45 +29,21 @@ public partial class TutorialScreen(Action close) : Control
             if (lesson == next) entry.GrabFocus();
         }
 
-        var back = new ChoiceEntry("Zurück", 20, close).Explain("Zurück zum Hauptmenü.");
-        AddChild(back);
-        back.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
-        back.OffsetLeft += 23;
-        back.OffsetRight += 23;
-    }
-
-    public override void _UnhandledInput(InputEvent input)
-    {
-        if (!input.IsActionPressed("ui_cancel")) return;
-        GetViewport().SetInputAsHandled();
-        close();
     }
 
     private static void AddHeading(Container rows, string text)
     {
-        var heading = MenuStyle.Text(text, 18, MenuStyle.Ink);
+        var heading = MenuStyle.Caption(text);
         heading.VerticalAlignment = VerticalAlignment.Bottom;
-        heading.CustomMinimumSize = new Vector2(0, rows.GetChildCount() == 0 ? 0 : 70);
+        heading.CustomMinimumSize = new Vector2(0, rows.GetChildCount() == 0 ? 26 : 52);
         rows.AddChild(heading);
-        rows.AddChild(new ColorRect { Color = MenuStyle.Ink, CustomMinimumSize = new Vector2(0, 2) });
     }
 
-    private static ChoiceEntry AddRow(Container rows, string title, string summary, string help, string state, Action play)
+    private static RowEntry AddRow(Container rows, string title, string summary, string help, string state, Action play)
     {
-        var row = new HBoxContainer { CustomMinimumSize = new Vector2(0, RowHeight) };
-        var entry = new ChoiceEntry(title, 22, play, isAction: true) { SizeFlagsVertical = SizeFlags.ShrinkCenter }
-            .Explain(help);
-        // As wide as the longest title, so that the second column lines up.
-        var first = new HBoxContainer { CustomMinimumSize = new Vector2(400, 0) };
-        first.AddChild(entry);
-        row.AddChild(first);
-        var about = MenuStyle.Text(summary, 18, MenuStyle.FaintInk);
-        about.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(about);
-        row.AddChild(MenuStyle.Text(state, 18, MenuStyle.Ink));
+        var row = new RowEntry(title, play, titleWidth: 340).With(summary).With(state, color: MenuStyle.Amber, width: 70).Explain(help);
         rows.AddChild(row);
-        rows.AddChild(new ColorRect { Color = new Color(MenuStyle.Ink, 0.2f), CustomMinimumSize = new Vector2(0, 1) });
-        return entry;
+        return row;
     }
 
     public static void Play(Node screen, Scenario lesson)

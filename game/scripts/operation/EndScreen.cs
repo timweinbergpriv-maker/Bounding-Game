@@ -45,14 +45,15 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
     {
         var hasWon = operation.Winner == session.Player;
         if (session is LocalSession && operation.Defence is null) LessonProgress.NotePlayedOperation();
-        var shade = new ColorRect { Color = new Color(MenuStyle.Night, 0.72f), MouseFilter = Control.MouseFilterEnum.Stop };
+        var shade = MenuStyle.Fade(MenuStyle.Night, [0, 0.5f, 1], [0.92f, 0.82f, 0.5f], Vector2.Zero, Vector2.Right);
+        shade.MouseFilter = Control.MouseFilterEnum.Stop;
         AddChild(_sheet);
         _sheet.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _sheet.AddChild(shade);
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _sheet.AddChild(new Heading(hasWon ? "Gewonnen" : "Verloren", 150, MenuStyle.Light) { Position = new Vector2(80, 120) });
+        _sheet.AddChild(new Heading(hasWon ? "Gewonnen" : "Verloren", 130, MenuStyle.Light) { Position = new Vector2(60, 60) });
 
-        var lines = new VBoxContainer { Position = new Vector2(83, 300) };
+        var lines = new VBoxContainer { Position = new Vector2(60, 226) };
         lines.AddThemeConstantOverride("separation", 6);
         _sheet.AddChild(lines);
         lines.AddChild(MenuStyle.Text((hasWon, operation.Ending) switch
@@ -82,16 +83,15 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
 
         lines.AddChild(new Control { CustomMinimumSize = new Vector2(0, _rematch is null ? 26 : 10) });
         if (_rematch is not null) lines.AddChild(_said);
-        var menu = new VBoxContainer();
-        menu.AddThemeConstantOverride("separation", 8);
+        var menu = new MenuList { CustomMinimumSize = new Vector2(420, 0), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
         lines.AddChild(menu);
         if (session is LocalSession && operation.Defence is null)
             menu.AddChild(Entry("Weiterspielen", "Setzt diese Partie ohne Ende fort. Danach entscheidet nichts mehr, sie läuft, bis du sie verlässt.", PlayOn));
         if (canRestart)
-            menu.AddChild(Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene()));
+            menu.AddChild(Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene(), isMain: true));
         if (_rematch is not null)
         {
-            _again = Entry("Revanche", "Fragt deinen Mitspieler nach einer neuen Partie. Sie beginnt, sobald ihr beide wollt.", ToggleRematch);
+            _again = Entry("Revanche", "Fragt deinen Mitspieler nach einer neuen Partie. Sie beginnt, sobald ihr beide wollt.", ToggleRematch, isMain: true);
             menu.AddChild(_again);
         }
         if (watch is not null)
@@ -108,7 +108,7 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         _call.HorizontalAlignment = HorizontalAlignment.Center;
         _corner.AddChild(_call);
         var back = Entry("Zur Übersicht", "Zeigt das Ergebnis der Operation wieder an.", () => ShowOver(true));
-        back.TextSize = 20;
+        back.Fitted();
         back.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         back.FocusMode = Control.FocusModeEnum.None;
         _corner.AddChild(back);
@@ -213,6 +213,6 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
         }
     }
 
-    private static MenuEntry Entry(string text, string help, System.Action pressed) =>
-        new MenuEntry(text, MenuStyle.Light, MenuStyle.FaintLight, pressed).Explain(help);
+    private static MenuEntry Entry(string text, string help, System.Action pressed, bool isMain = false) =>
+        new MenuEntry(text, pressed, isMain: isMain).Explain(help);
 }
