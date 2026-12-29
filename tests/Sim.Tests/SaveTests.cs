@@ -323,13 +323,39 @@ public class SaveTests
     }
 
     [Fact]
-    public void Files_from_another_version_are_recognised()
+    public void Files_from_another_version_are_recognised_and_loaded()
+    {
+        var (original, _) = Battle(1);
+        Run(original, 100);
+        var file = Save(original);
+        // The fingerprint follows the magic word, the format and its own length.
+        file[8 + 4 + 1] ^= 1;
+        Assert.True(LocalSession.ReadInfo(new MemoryStream(file)) is { IsFromOtherVersion: true, IsLoadable: true });
+        // The trial of such a match must leave no trace in what the player gets.
+        Assert.Equal(Describe(original.Current), Describe(Load(file).Current));
+    }
+
+    [Fact]
+    public void Files_without_a_description_of_their_types_need_the_same_version()
     {
         var file = Save(Battle(1).Session);
-        // The fingerprint follows the magic word, the format and its own length.
+        file[8] = 1;
         file[8 + 4 + 1] ^= 1;
         Assert.False(LocalSession.ReadInfo(new MemoryStream(file)).IsLoadable);
         Assert.Equal(SaveProblem.OtherVersion, Assert.Throws<SaveException>(() => Load(file)).Problem);
+    }
+
+    [Fact]
+    public void A_captured_match_can_be_written_while_the_original_goes_on()
+    {
+        var (session, _) = Battle(2);
+        Run(session, 100);
+        var before = Save(session);
+        var captured = session.Capture("Test", new DateTime(2026, 12, 28, 14, 5, 0), "Kamera");
+        Run(session, 50);
+        using var file = new MemoryStream();
+        captured.Write(file);
+        Assert.Equal(before, file.ToArray());
     }
 
     [Fact]

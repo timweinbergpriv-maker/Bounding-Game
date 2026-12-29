@@ -44,8 +44,8 @@ public sealed record MissionSketch(int Key, MissionKind Kind, SimVector[] Points
     public string Summary => Squads switch
     {
         0 => Status,
-        1 => $"1 Trupp · {Status}",
-        _ => $"{Squads} Trupps · {Status}",
+        1 => Words.Of($"1 Trupp · {Status}"),
+        _ => Words.Of($"{Squads} Trupps · {Status}"),
     };
 }
 

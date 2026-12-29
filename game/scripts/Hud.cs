@@ -211,12 +211,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _untilUpdate = SecondsBetweenUpdates;
         _pausedHint.Text = Controls.Pause.Key == Key.None
             ? "Die Pause hat keine Taste mehr. Unter „Einstellungen“, „Steuerung“ kannst du eine festlegen."
-            : $"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.";
+            : Words.Of($"Weiter mit: {Controls.Pause.KeyName}. Deine Befehle gelten, sobald es weitergeht.");
         var seconds = (int)(session.Current.Tick * Simulation.TickSeconds);
         var own = session.Current.Soldiers.Where(man => man.Player == session.Player).ToList();
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
-        _strength.Text = $"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}";
-        _framesPerSecond.Text = $"{Engine.GetFramesPerSecond():0} Bilder/s";
+        _strength.Text = Words.Of($"Einsatzfähig {own.Count(man => man.Wound < Wound.Critical)} von {own.Count}");
+        _framesPerSecond.Text = Words.Of($"{Engine.GetFramesPerSecond():0} Bilder/s");
 
         ListSquads();
         _operation?.Refresh();
@@ -271,7 +271,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
 
         if (!isOneSquad || men.Count == 0)
         {
-            _line.Text = men.Count == 0 ? "" : $"{army.Selected.Count} Trupps ausgewählt.";
+            _line.Text = men.Count == 0 ? "" : Words.Of($"{army.Selected.Count} Trupps ausgewählt.");
             return;
         }
         // The man under the mouse, otherwise the one who needs attention most.

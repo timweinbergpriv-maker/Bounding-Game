@@ -9,38 +9,6 @@ namespace Bounding.Sim.Tests;
 /// <summary>Every text of the game can be translated. What the rules are stands in the README under "Texte und Sprachen".</summary>
 public sealed partial class TextTests : IDisposable
 {
-    /// <summary>Files that still have to be brought into line. Take one out as soon as it is done.</summary>
-    private static readonly HashSet<string> Pending =
-    [
-        "game/scripts/DroneView.cs",
-        "game/scripts/Hud.cs",
-        "game/scripts/Main.cs",
-        "game/scripts/MissionPlans.cs",
-        "game/scripts/MissionTool.cs",
-        "game/scripts/PlanPen.cs",
-        "game/scripts/Planning.cs",
-        "game/scripts/TargetHint.cs",
-        "game/scripts/campaign/BriefingMap.cs",
-        "game/scripts/campaign/EndingScreen.cs",
-        "game/scripts/campaign/RosterScreen.cs",
-        "game/scripts/guide/GuideMarks.cs",
-        "game/scripts/guide/GuidePanel.cs",
-        "game/scripts/guide/GuideText.cs",
-        "game/scripts/hud/KeyButton.cs",
-        "game/scripts/hud/ManText.cs",
-        "game/scripts/hud/OrderCard.cs",
-        "game/scripts/hud/RadioLog.cs",
-        "game/scripts/map/MapMarks.cs",
-        "game/scripts/map/MissionSigns.cs",
-        "game/scripts/map/SignStack.cs",
-        "game/scripts/operation/BuildPlacement.cs",
-        "game/scripts/operation/EndScreen.cs",
-        "game/scripts/operation/OperationMarks.cs",
-        "game/scripts/operation/OperationPanel.cs",
-        "game/scripts/operation/OperationText.cs",
-        "game/scripts/vehicles/VehicleView.cs",
-    ];
-
     private static readonly string Root = FindRoot();
 
     public void Dispose() => Words.UseGerman();
@@ -48,12 +16,9 @@ public sealed partial class TextTests : IDisposable
     [Fact]
     public void Every_text_can_be_translated()
     {
-        var slips = SourceTexts.Read(Root).Slips;
+        var slips = SourceTexts.Read(Root).Slips.Select(slip => $"{slip.File}:{slip.Line}: „{slip.Text}“: {slip.Remedy}").ToList();
 
-        var isNew = slips.Where(slip => !Pending.Contains(slip.File)).Select(slip => $"{slip.File}:{slip.Line}: „{slip.Text}“: {slip.Remedy}").ToList();
-        Assert.True(isNew.Count == 0, "Bliebe in anderen Sprachen deutsch:\n" + string.Join("\n", isNew));
-        var isDone = Pending.Except(slips.Select(slip => slip.File)).ToList();
-        Assert.True(isDone.Count == 0, "Fertig, bitte aus Pending streichen: " + string.Join(", ", isDone));
+        Assert.True(slips.Count == 0, "Bliebe in anderen Sprachen deutsch:\n" + string.Join("\n", slips));
     }
 
     [Fact]
@@ -99,6 +64,7 @@ public sealed partial class TextTests : IDisposable
 
         Assert.Equal("Copy. Moving up.", Words.Of("Verstanden. Rücken vor."));
         Assert.Equal("Village secured.", Words.Of("Dorf gesichert."));
+        Assert.Equal("Enemy machine gun. Village.", Words.Of("Feindliches MG. Dorf."));
         Assert.Equal("Enemy machine gun. Unbekannt.", Words.Of("Feindliches MG. Unbekannt."));
     }
 
@@ -139,6 +105,8 @@ public sealed partial class TextTests : IDisposable
     [InlineData("label.Text = \"Ein langer Text, \" + \"der umbrochen ist.\";", 0)]
     [InlineData("label.Text = isOn ? \"Stumm\" : \"Stumm schalten\";", 0)]
     [InlineData("label.Text = $\"{minutes}:{seconds:00}\";", 0)]
+    [InlineData("label.Text = Words.Of($\"{count} Trupps, \" + $\"{men} Mann\");", 0)]
+    [InlineData("label.Text = Words.Of(\"Alle Trupps, \" + $\"{men} Mann\");", 1)]
     [InlineData("throw new Exception($\"Kein Trupp {id}\");", 0)]
     [InlineData("DrawString(font, place, text);", 1)]
     [InlineData("DrawString(font, place, Words.Of(text));", 0)]

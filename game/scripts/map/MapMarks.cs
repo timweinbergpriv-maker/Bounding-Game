@@ -187,7 +187,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         var left = right + Vector2.Left * length;
         var color = Written(left);
         DrawPolyline([left + Vector2.Up * 6, left, right, right + Vector2.Up * 6], color, 1.6f, true);
-        DrawString(MenuStyle.Bold, left + new Vector2(0, -8), $"{metres} m", HorizontalAlignment.Center, length, 13, color);
+        DrawString(MenuStyle.Bold, left + new Vector2(0, -8), Words.Of($"{metres} m"), HorizontalAlignment.Center, length, 13, color);
         var foot = right + new Vector2(-6, -34);
         color = Written(foot);
         DrawLine(foot, foot + Vector2.Up * 26, color, 1.6f, true);

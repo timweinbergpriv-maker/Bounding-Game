@@ -98,7 +98,9 @@ internal sealed class Roads
             Pave(Centre(ends[0]), Centre(ends[1]), width);
         }
 
-        bool HasRoom(Bridge site) => _crossings.Where(crossing => crossing.Value.Bridge == site).All(crossing => PlaceAshore(crossing.Key) is not null);
+        // Where two rivers meet, the bridge of the other one may have taken an end of this one.
+        bool HasRoom(Bridge site) => _crossings.Where(crossing => crossing.Value.Bridge == site).Select(crossing => crossing.Key).ToList() is { Count: 2 } ends
+            && ends.TrueForAll(end => PlaceAshore(end) is not null);
 
         // The border counts as well, so that the bridges spread over the whole river.
         float Room(Bridge site, List<Bridge> built)

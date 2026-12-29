@@ -63,13 +63,29 @@ internal sealed class Navigation(GameMap map)
         return Pathfinder.IsDrivable(map, x, z) || !Pathfinder.IsDrivable(map, (int)MathF.Floor(from.X), (int)MathF.Floor(from.Y));
     }
 
-    /// <summary>The same all along the straight line.</summary>
+    /// <summary>Whether a vehicle gets from one place to the other in a straight line.</summary>
     public bool CanDriveStraight(Vector2 from, Vector2 to)
     {
-        var steps = (int)MathF.Ceiling(Vector2.Distance(from, to) / 0.4f);
+        var steps = (int)MathF.Ceiling(Vector2.Distance(from, to) / 0.25f);
         for (var i = 1; i <= steps; i++)
-            if (Vector2.Lerp(from, to, (float)i / steps) is var place && !Pathfinder.IsDrivable(map, (int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return false;
+        {
+            var place = Vector2.Lerp(from, to, (float)i / steps);
+            if (!Pathfinder.IsDrivable(map, (int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return false;
+        }
         return true;
+    }
+
+    /// <summary>
+    /// Where a vehicle comes to with one step. It scrapes along what stands in its way instead of
+    /// stopping at it, as men do, and stays where it is only in front of it.
+    /// </summary>
+    public Vector2 Roll(Vector2 from, Vector2 step)
+    {
+        if (CanDrive(from, from + step)) return from + step;
+        var alongX = from + new Vector2(step.X, 0);
+        var alongZ = from + new Vector2(0, step.Y);
+        var (first, second) = MathF.Abs(step.X) >= MathF.Abs(step.Y) ? (alongX, alongZ) : (alongZ, alongX);
+        return CanDrive(from, first) ? first : CanDrive(from, second) ? second : from;
     }
 
     /// <summary>Answers waiting requests and notes where everyone stands at the start of the tick.</summary>

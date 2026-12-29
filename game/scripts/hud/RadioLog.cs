@@ -71,7 +71,7 @@ public partial class RadioLog : VBoxContainer
             var sender = snapshot.Soldiers.FirstOrDefault(soldier => soldier.Id == message.SoldierId);
             if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name)) continue;
             // What one squad answers another names the squad it is meant for.
-            var text = message.ToSquad is { } to && _names.TryGetValue(to, out var other) ? $"An {other}: {message.Text}" : message.Text;
+            var text = message.ToSquad is { } to && _names.TryGetValue(to, out var other) ? Words.Of($"An {other}: {message.Text}") : message.Text;
             Add(snapshot.Tick, name, text, sender.SquadId);
         }
         for (; Said is { } said && _said < said.Count; _said++)

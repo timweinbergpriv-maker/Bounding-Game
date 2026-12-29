@@ -14,9 +14,10 @@ public static class ManText
             GearType.Mortar => "Mörserschütze",
             _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
-        if (man.Wound == Wound.Dead) return $"{name}. Gefallen.";
-        if (man.Details is not { } details) return $"{name}. {(man.Wound == Wound.Critical ? "Bewusstlos." : "")}".TrimEnd();
-        if (man.Wound == Wound.Critical) return $"{name}. Bewusstlos" + (details.IsBleeding ? " und blutet." : ". Die Blutung ist gestillt, behandeln kann man ihn nur im Sanitätszelt.");
+        if (man.Wound == Wound.Dead) return Words.Of($"{name}. Gefallen.");
+        if (man.Details is not { } details) return man.Wound == Wound.Critical ? Words.Of($"{name}. Bewusstlos.") : Words.Of($"{name}.");
+        if (man.Wound == Wound.Critical) return details.IsBleeding ? Words.Of($"{name}. Bewusstlos und blutet.")
+            : Words.Of($"{name}. Bewusstlos. Die Blutung ist gestillt, behandeln kann man ihn nur im Sanitätszelt.");
         var spirit = (details.Spirit, details.Pressure) switch
         {
             (Spirit.Broken, _) => "In Panik",
@@ -28,11 +29,11 @@ public static class ManText
         };
         var wound = man.Wound switch
         {
-            Wound.Severe => ", schwer verwundet" + (details.IsBleeding ? " und blutet" : ", braucht einen Sanitäter"),
-            Wound.Light => ", leicht verwundet" + (details.IsTended ? " und verbunden" : ""),
+            Wound.Severe => details.IsBleeding ? ", schwer verwundet und blutet" : ", schwer verwundet, braucht einen Sanitäter",
+            Wound.Light => details.IsTended ? ", leicht verwundet und verbunden" : ", leicht verwundet",
             _ => "",
         };
-        var doing = details.Doing is null ? "" : $"{details.Doing}. ";
+        var doing = details.Doing is null ? "" : Words.Of($"{details.Doing}. ");
         var gear = man.Gear switch
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),
@@ -40,14 +41,14 @@ public static class ManText
             GearType.Mortar => Left(details.GearLeft, "Mörsergranate", "Mörsergranaten"),
             _ => "",
         };
-        return $"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.";
+        return Words.Of($"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.");
     }
 
     private static string Left(int count, string one, string many) => count switch
     {
-        0 => $", keine {many} mehr",
-        1 => $", 1 {one}",
-        _ => $", {count} {many}",
+        0 => Words.Of($", keine {many} mehr"),
+        1 => Words.Of($", 1 {one}"),
+        _ => Words.Of($", {count} {many}"),
     };
 
     /// <summary>How much a man needs attention, to pick whom to show first.</summary>

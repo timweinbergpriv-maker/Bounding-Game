@@ -164,9 +164,11 @@ public partial class SavesScreen : Control
     private static string Describe(SaveInfo? info)
     {
         if (info is null) return "Beschädigt, lässt sich nicht laden";
-        if (!info.IsLoadable) return "Aus einer anderen Spielversion";
+        if (!info.IsLoadable) return "Aus einer älteren Version, lässt sich nicht mehr laden";
         var seconds = (int)(info.Tick * Simulation.TickSeconds);
-        return Words.Of($"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig");
+        return info.IsFromOtherVersion
+            ? Words.Of($"Aus einer anderen Version, Spielzeit {seconds / 60}:{seconds % 60:00}")
+            : Words.Of($"Spielzeit {seconds / 60}:{seconds % 60:00}, {info.Fit} von {info.Men} einsatzfähig");
     }
 
     private static string When(DateTime time) =>
@@ -222,7 +224,7 @@ public partial class SavesScreen : Control
             GD.PushWarning($"{what}: {problem}");
             _message.Text = Words.Of($"{what} fehlgeschlagen.") + " " + Words.Of(problem switch
             {
-                SaveException { Problem: SaveProblem.OtherVersion } => "Der Spielstand stammt aus einer anderen Spielversion.",
+                SaveException { Problem: SaveProblem.OtherVersion } => "Der Spielstand stammt aus einer anderen Spielversion und lässt sich in dieser nicht fortsetzen.",
                 SaveException => "Die Datei ist beschädigt.",
                 IOException or UnauthorizedAccessException => "Auf die Datei kann nicht zugegriffen werden. Ist genug Platz auf der Festplatte?",
                 _ => "Es ist ein unerwarteter Fehler aufgetreten.",

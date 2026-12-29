@@ -211,7 +211,8 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
     {
         if (Project(note.Place) is not { } place) return;
         var font = isSelected || look.IsMap ? MenuStyle.Bold : MenuStyle.Regular;
-        var size = font.GetStringSize(note.Text, HorizontalAlignment.Left, -1, look.FontSize);
+        var text = Words.Of(note.Text);
+        var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, look.FontSize);
         var usual = new Rect2(place + (look.IsMap ? new Vector2(NoseReach * RingRadius(note.Place) * (PixelsPerMetre(note.Place) ?? 1) + 5, -size.Y / 2) : new Vector2(-size.X / 2, 14)), size);
         if (!canvas.GetViewportRect().Intersects(usual)) return;
         var box = FreeLine(usual);
@@ -220,8 +221,8 @@ public sealed class PlanPen(CanvasItem canvas, GameMap map, Func<Vector3, Vector
         if (look.IsMap && Mathf.Abs(box.Position.Y - usual.Position.Y) > size.Y)
             canvas.DrawLine(place, box.Position + new Vector2(-3, size.Y / 2), new Color(look.Line, 0.6f), 1, true);
         var baseline = box.Position + new Vector2(0, font.GetAscent(look.FontSize));
-        canvas.DrawStringOutline(font, baseline, note.Text, HorizontalAlignment.Left, -1, look.FontSize, 6, new Color(look.Edge, 0.85f));
-        canvas.DrawString(font, baseline, note.Text, HorizontalAlignment.Left, -1, look.FontSize, isSelected ? look.Line : look.FaintText);
+        canvas.DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, look.FontSize, 6, new Color(look.Edge, 0.85f));
+        canvas.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, look.FontSize, isSelected ? look.Line : look.FaintText);
     }
 
     private Rect2 FreeLine(Rect2 usual)
