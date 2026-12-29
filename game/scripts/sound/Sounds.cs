@@ -112,7 +112,7 @@ public static class Sounds
     public static readonly Sound Sandbag = new("sandbag", 2, reach: 7, pitchSpread: 0.08f);
 
     /// <summary>Wire, tank traps, nets and mines: a blow on a post, the coil pulled apart, hands in the earth, a fuse screwed in.</summary>
-    public static readonly Sound Hammer = new("hammer", -1, reach: 13, pitchSpread: 0.07f);
+    public static readonly Sound Hammer = new("hammer", -8, reach: 13, pitchSpread: 0.07f);
     public static readonly Sound Wire = new("wire", 2, reach: 7, pitchSpread: 0.06f);
     public static readonly Sound Scoop = new("scoop", 3, reach: 6, pitchSpread: 0.1f);
     public static readonly Sound Fuse = new("fuse", 3, reach: 4, pitchSpread: 0.05f);
