@@ -452,6 +452,9 @@ Hilfe braucht.
   kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
   Router dessen Antwort durchlässt.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
+- `game/licenses`: Lizenztexte, die das Spiel im Hauptmenü unter „Lizenzen“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
+  hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
+  `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
