@@ -26,9 +26,18 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         _ground = ImageTexture.CreateFromImage(_picture);
     }
 
+    private const double SecondsBetweenPictures = 0.04;
+    private double _untilRedraw;
+
     public override void _Process(double delta)
     {
-        QueueRedraw();
+        // It is so small that nobody sees more pictures than these, and with many squads it takes its time.
+        _untilRedraw -= delta;
+        if (_untilRedraw <= 0)
+        {
+            _untilRedraw = SecondsBetweenPictures;
+            QueueRedraw();
+        }
         if (session.Current.Wrecks.AsSpan().SequenceEqual(_wrecks)) return;
         _wrecks = session.Current.Wrecks;
         foreach (var wreck in _wrecks)
