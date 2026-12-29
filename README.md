@@ -200,7 +200,9 @@ da, sobald die Maus auf der Raute liegt.
 
 ## Spielstände
 
-Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. Ein geladenes Spiel beginnt
+Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel laden“. F5 speichert ohne Menü, F9 lädt diesen Stand
+wieder. Operationen und Einsätze sichert das Spiel außerdem von selbst, alle fünf Minuten und beim Verlassen; die letzten drei Stände
+bleiben erhalten. Wie oft, steht unter „Einstellungen, Spiel“. Ein geladenes Spiel beginnt
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
@@ -219,6 +221,13 @@ ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas 
 `OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
 Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
 `BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
+
+## Fehler melden
+
+„Fehler melden“ im Hauptmenü und im Menü (Esc) schreibt eine Zip-Datei: die Beschreibung des Spielers, Angaben zu Spiel und Rechner, die
+Fehler seit dem Start, die Protokolle der letzten beiden Starts und auf Wunsch den Spielstand. Das Spiel verschickt nichts. Benutzername und
+Netzwerkadressen werden entfernt (`src/Net/Discretion.cs`). Endete das Spiel beim letzten Mal unerwartet, weist das Hauptmenü darauf hin;
+beim Start aus dem Editor nur mit `-- --watch-ending`. Den beiliegenden Spielstand öffnet `-- --load=Spielstand.bounding`.
 
 ## Karten erzeugen
 

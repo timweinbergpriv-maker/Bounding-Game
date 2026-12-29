@@ -66,6 +66,7 @@ public abstract partial class MenuPage(string title, Action close) : Control
     protected VBoxContainer AddColumn(float from, float to, int top = Top, int separation = 0)
     {
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        MenuStyle.MakePlain(scroll.GetVScrollBar(), MenuStyle.Ink);
         AddChild(scroll);
         scroll.AnchorLeft = from;
         scroll.AnchorRight = to;
