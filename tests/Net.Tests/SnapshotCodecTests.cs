@@ -70,6 +70,7 @@ public class SnapshotCodecTests
             Roads: [0, 1, 1, 2, 0],
             Winner: 1, Ending: Ending.SupportLost)
         {
+            Force = ForceSize.Large,
             Trucks = [new TruckState(7, 0, new Vector2(40.5f, 110.25f), 0, 20, false), new TruckState(12, 1, new Vector2(150, 96), MathF.PI / 2, 7.5f, true, true)],
             Stretchers = [new StretcherState(9, 0, new Vector2(33.5f, 71.25f), 0, -1, false), new StretcherState(31, 1, new Vector2(122, 14), MathF.PI / 2, 17, true)],
             Result = new OperationResult(24_600, [new SideResult(6, 41, 12, 5, 1, 2, 3), new SideResult(7, 44, 30, 21, 0, 4, 1)]),
@@ -413,7 +414,7 @@ public class SnapshotCodecTests
         AssertFields<MissionState>(hint, "Id", "Kind", "Points", "Radius", "Facing", "Status", "Tasks");
         AssertFields<MissionTask>(hint, "SquadId", "Role", "Place");
         AssertFields<OperationState>(hint, "Supply", "Inflow", "Men", "MenLimit", "Support", "EnemySupport", "IsBaseLinked", "BaseFall",
-            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Defence", "Result");
+            "EnemyBaseFall", "Sites", "Structures", "Roads", "Winner", "Ending", "Trucks", "Stretchers", "Force", "Defence", "Result");
         AssertFields<DefenceState>(hint, "Wave", "Waves", "Phase", "SecondsLeft", "Axes", "Fallen");
         AssertFields<OperationResult>(hint, "Tick", "Sides");
         AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites");
