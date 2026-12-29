@@ -12,11 +12,13 @@ internal sealed partial class Mind
     private void ConsiderRocket()
     {
         if (self.Gear is not { Type: GearType.Launcher, Left: > 0 } gear || world.Tick < gear.ReadyFrom) return;
-        if (Condition.Pressure >= Pressure.Pinned || Condition.Spirit == Spirit.Broken || self.OrderedPlace is not null) return;
+        if (Condition.Pressure >= Pressure.Pinned || Condition.Spirit == Spirit.Broken) return;
         if (FireRule == FireRule.Hold || (FireRule == FireRule.ReturnFire && !self.Squad.IsUnderFire(10))) return;
 
+        // On his way to a place he stops for armour only: that is what he carries the tube for.
+        var isUnderWay = self.OrderedPlace is not null;
         var rules = Balance.Default.Launcher;
-        foreach (var (contact, worth) in self.Knowledge.Contacts.Select(contact => (contact, RocketWorth(contact)))
+        foreach (var (contact, worth) in self.Knowledge.Contacts.Where(contact => contact.IsArmoured || !isUnderWay).Select(contact => (contact, RocketWorth(contact)))
             .Where(pair => pair.Item2 > 0 && Rockets.IsInRange(self, pair.contact.Position)).OrderByDescending(pair => pair.Item2).Take(3))
         {
             if (IsNearOwnMen(contact.Position, rules.OwnMenClearance) || world.Rockets.FiringHeight(self, contact.Position) is null) continue;
@@ -24,7 +26,7 @@ internal sealed partial class Mind
             Offer(ActionKind.LaunchRocket, worth, () => new LaunchAction(world, place, enemy), Rules.RoleBonus);
             return;
         }
-        if (FireRule != FireRule.Free || self.Squad.IsUnderFire(10)) return;
+        if (isUnderWay || FireRule != FireRule.Free || self.Squad.IsUnderFire(10)) return;
         foreach (var place in world.Operation?.LorriesSeenBy(self.Squad.Player, 1 / rules.Speed, self.Position, rules.AimSeconds) ?? [])
         {
             if (IsNearOwnMen(place, rules.OwnMenClearance) || world.Rockets.FiringHeight(self, place) is null) continue;
