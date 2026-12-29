@@ -136,7 +136,7 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
 internal sealed class Side(int player)
 {
     public int Player { get; } = player;
-    public float Supply { get; set; } = Balance.Default.Operation.StartSupply;
+    public float Supply { get; set; }
 
     /// <summary>What comes in per minute right now.</summary>
     public float Inflow { get; set; }
@@ -184,6 +184,8 @@ internal sealed class Operation
 {
     private const int RoadInterval = Simulation.TicksPerSecond / 2;
     private const float Step = Simulation.TickSeconds;
+    /// <summary>Between the squads that are there from the start.</summary>
+    private const float RallySpace = 12;
     private const float RallyDistance = 6;
 
     /// <summary>How far beside its way a lorry comes to lie that was blown up.</summary>
@@ -236,6 +238,10 @@ internal sealed class Operation
     /// <summary>As in <see cref="Begin"/>.</summary>
     private bool IsLesson { get; init; }
 
+    private ForceSize Size { get; init; }
+
+    private ForceValues Force => Rules.Forces[Size];
+
     /// <summary>The player who has won, or -1 while the operation goes on.</summary>
     public int Winner { get; private set; } = -1;
 
@@ -245,9 +251,10 @@ internal sealed class Operation
 
     /// <summary>Sets up both sides: a base on the own road near the edge of the map, riflemen and engineers.</summary>
     /// <param name="isLesson">Then the other side has nothing but its base, and nobody wins: the script says when it is over.</param>
-    public static Operation Begin(Simulation simulation, bool isLesson = false)
+    /// <param name="force">How large the armies become.</param>
+    public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small)
     {
-        var operation = new Operation(simulation.World) { IsLesson = isLesson };
+        var operation = new Operation(simulation.World) { IsLesson = isLesson, Size = force };
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -301,7 +308,7 @@ internal sealed class Operation
             .Select(truck => new TruckState(truck.Id, truck.Player, truck.Position, truck.Facing, truck.Load, truck.IsHeld, truck.IsWreck)).ToArray();
         return new OperationState(side.Supply, side.Inflow, side.Men, side.MenLimit, side.Support, Sides[1 - player].Support,
             side.IsBaseLinked, side.FallSeconds / Rules.BaseFallSeconds, Sides[1 - player].FallSeconds / Rules.BaseFallSeconds,
-            sites, structures, side.Roads, Winner, Ending) { Trucks = trucks, Stretchers = [.. Stretchers(player)] };
+            sites, structures, side.Roads, Winner, Ending) { Force = Size, Trucks = trucks, Stretchers = [.. Stretchers(player)] };
     }
 
     private IEnumerable<StretcherState> Stretchers(int player) => Medical.Stretchers
@@ -331,6 +338,7 @@ internal sealed class Operation
             var kind = near >= Rules.TownHouses ? SiteKind.Town : near >= Rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
             Sites.Add(new Locality(point, kind, Roads.NearestTo(point)));
         }
+        foreach (var side in Sides) side.Supply = Rules.StartSupply * Force.Supply;
         var (west, east) = Hidden(HomesOf(Sides[0]), HomesOf(Sides[1]));
         Settle(simulation, Sides[0], west);
         Settle(simulation, Sides[1], east);
@@ -469,7 +477,8 @@ internal sealed class Operation
 
         if (IsLesson && side.Player != 0) return;
         var facing = Formations.Facing(middle - home.Rally);
-        simulation.AddSquad(side.Player, SquadType.Rifle, home.Rally, facing);
+        for (var i = 0; i < (IsLesson ? 1 : Force.StartRifles); i++)
+            simulation.AddSquad(side.Player, SquadType.Rifle, home.Rally + Formations.Right(facing) * RallySpace * ((i + 1) / 2 * (i % 2 == 0 ? 1 : -1)), facing);
         simulation.AddSquad(side.Player, SquadType.Engineer, home.Rally - Formations.Direction(facing) * 5, facing);
     }
 
@@ -815,8 +824,8 @@ internal sealed class Operation
     {
         side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive);
         var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
-        side.Inflow = (side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]);
-        side.MenLimit = Rules.StartMen + Rules.MenPerSite * linked.Count;
+        side.Inflow = Force.Supply * ((side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]));
+        side.MenLimit = Math.Min(Rules.MostMen, Force.StartMen + Force.MenPerSite * linked.Count);
     }
 
     /// <summary>
@@ -854,10 +863,10 @@ internal sealed class Operation
         foreach (var truck in Trucks.Where(truck => !truck.IsWreck).ToArray()) Drive(truck, roads);
     }
 
-    /// <summary>A lorry with what came in at the given rate per minute since the last one.</summary>
+    /// <summary>A lorry with what came in at the usual rate per minute since the last one, the more for a larger force.</summary>
     private void Send(Side side, int from, float perMinute)
     {
-        var load = perMinute * Rules.TruckSeconds / 60;
+        var load = perMinute * Force.Supply * Rules.TruckSeconds / 60;
         if (from < 0 || from == side.BasePoint) side.Supply += load;
         else Trucks.Add(new Truck(_trucksSent++, side.Player, from, Roads.Points[from], load));
     }

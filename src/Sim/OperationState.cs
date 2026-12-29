@@ -103,6 +103,14 @@ public readonly record struct TruckState(int Id, int Player, Vector2 Position, f
 /// </summary>
 public readonly record struct StretcherState(int Id, int Player, Vector2 Position, float Facing, int PatientId, bool IsCarried);
 
+/// <summary>How many men each side of an operation can bring up.</summary>
+public enum ForceSize : byte
+{
+    Small,
+    Medium,
+    Large,
+}
+
 /// <summary>
 /// What a player knows of the operation. Inflow is what comes in per minute, by lorry. Roads holds a number for every
 /// point of <see cref="SupplyRoads"/>: 0 for a road he does not use, 1 for one his supply
@@ -117,4 +125,9 @@ public sealed record OperationState(
     public TruckState[] Trucks { get; init; } = [];
 
     public StretcherState[] Stretchers { get; init; } = [];
+
+    public ForceSize Force { get; init; }
+
+    /// <summary>What a site of that kind brings per minute.</summary>
+    public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
 }

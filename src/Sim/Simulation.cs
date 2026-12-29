@@ -66,7 +66,7 @@ public sealed class Simulation
     }
 
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
-    public void BeginOperation() => Operation.Begin(this);
+    public void BeginOperation(ForceSize force = ForceSize.Small) => Operation.Begin(this, force: force);
 
     /// <summary>An operation for a script: only the first player gets squads, and nobody wins.</summary>
     internal void BeginLesson() => Operation.Begin(this, isLesson: true);

@@ -97,7 +97,7 @@ public class OperationTests
             var state = StateOf(simulation, player);
             Assert.Equal([SquadType.Rifle, SquadType.Engineer], simulation.Squads.Where(squad => squad.Player == player).Select(squad => squad.Type));
             Assert.Equal(12, state.Men);
-            Assert.Equal(Rules.StartMen, state.MenLimit);
+            Assert.Equal(Rules.Forces[ForceSize.Small].StartMen, state.MenLimit);
             Assert.Equal(Rules.StartSupply, state.Supply);
             Assert.Equal(Rules.BaseInflow, state.Inflow);
             Assert.True(state.IsBaseLinked);
@@ -114,6 +114,26 @@ public class OperationTests
         }
         // The road to the base is drawn as in use.
         Assert.Contains((byte)1, StateOf(simulation, 0).Roads);
+    }
+
+    [Fact]
+    public void Larger_forces_get_more_men_and_more_supply_up_to_the_limit()
+    {
+        var map = MapGenerator.Create(MapSettings.FromCode("gen4-800-flat-0.0.8-0.0-10.small-little-much-5")!);
+        var simulation = new Simulation(map, 1);
+        simulation.BeginOperation(ForceSize.Large);
+
+        var force = Rules.Forces[ForceSize.Large];
+        var state = StateOf(simulation, 0);
+        Assert.Equal((force.StartMen, Rules.StartSupply * force.Supply, Rules.BaseInflow * force.Supply), (state.MenLimit, state.Supply, state.Inflow));
+        Run(simulation, Rules.TruckSeconds + 1);
+        Assert.Equal(Rules.BaseInflow * force.Supply * Rules.TruckSeconds / 60, StateOf(simulation, 0).Trucks[0].Load);
+
+        // Every site together would allow for more than the most.
+        Assert.True(force.StartMen + force.MenPerSite * map.CapturePoints.Count > Rules.MostMen);
+        foreach (var site in simulation.World.Operation!.Sites) site.Owner = 0;
+        Run(simulation, 2);
+        Assert.Equal(Rules.MostMen, StateOf(simulation, 0).MenLimit);
     }
 
     [Fact]
@@ -559,7 +579,7 @@ public class OperationTests
         var taken = state.Sites.Single(other => other.Position == site.Position);
         Assert.Equal((0, true), (taken.Owner, taken.IsLinked));
         Assert.Equal(Rules.BaseInflow + Rules.SiteInflow[taken.Kind], state.Inflow);
-        Assert.Equal(Rules.StartMen + Rules.MenPerSite, state.MenLimit);
+        Assert.Equal(Rules.Forces[ForceSize.Small].StartMen + Rules.Forces[ForceSize.Small].MenPerSite, state.MenLimit);
         Assert.Equal(-1, StateOf(simulation, 1).Sites.Single(other => other.Position == site.Position).Owner);
 
         // It stays theirs when they move on, and the enemy needs twice as long to take it.
@@ -591,7 +611,7 @@ public class OperationTests
         var state = StateOf(simulation, 0);
         Assert.False(state.Sites.Single(other => other.Position == site.Position).IsLinked);
         Assert.Equal(Rules.BaseInflow, state.Inflow);
-        Assert.Equal(Rules.StartMen, state.MenLimit);
+        Assert.Equal(Rules.Forces[ForceSize.Small].StartMen, state.MenLimit);
         Assert.Contains((byte)2, state.Roads);
 
         // He leaves, and after a while the road counts as free again.

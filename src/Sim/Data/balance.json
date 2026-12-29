@@ -194,7 +194,12 @@
   },
   "operation": {
     "startSupply": 300, "baseInflow": 40, "siteInflow": { "Farm": 10, "Village": 20, "Town": 40 },
-    "startMen": 24, "menPerSite": 8,
+    "forces": {
+      "Small": { "startMen": 24, "menPerSite": 8, "startRifles": 1, "supply": 1 },
+      "Medium": { "startMen": 45, "menPerSite": 14, "startRifles": 2, "supply": 2 },
+      "Large": { "startMen": 70, "menPerSite": 20, "startRifles": 4, "supply": 3.5 }
+    },
+    "mostMen": 150,
     "refillRange": 25, "buildRadius": 40, "workRange": 8, "fullCrew": 4, "queueLength": 5,
     "structures": {
       "Base": { "cost": 0, "seconds": 60, "width": 8, "depth": 6, "height": 3.0, "strength": 30 },
