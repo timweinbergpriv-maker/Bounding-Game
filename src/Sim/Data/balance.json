@@ -186,7 +186,7 @@
     "mineCareSpeed": 0.25, "mineFoundByEngineers": 8, "mineFoundAfterBlast": 8, "powerThatBlowsMines": 4, "clearRadius": 6, "powerThatBreaksRoofs": 9,
     "nestReach": 2.5, "nestStopsBullet": 0.5, "nestStopsSplinter": 0.75, "nestSteadiness": 0.7,
     "netRadius": 4, "netHeight": 3.2, "netCatches": 0.8, "netTears": 0.5, "netView": 0.5,
-    "powerThatBreaksDugouts": 12, "dugoutReach": 6, "shelterRange": 30, "shelterSeconds": 20, "shelterAlarmRange": 40, "shelterEnemyRange": 60,
+    "powerThatBreaksDugouts": 12, "dugoutReach": 6, "shelterRange": 30, "shelterSeconds": 20, "shelterAlarmRange": 40, "shelterEnemyRange": 60, "openWayCost": 5,
     "engineering": {
       "Wire": { "line": 14, "spacing": 1, "seconds": 16, "clearSeconds": 12, "cost": 1 },
       "TankTrap": { "line": 14, "spacing": 2, "seconds": 40, "clearSeconds": 40, "cost": 4 },

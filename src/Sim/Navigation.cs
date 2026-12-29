@@ -33,6 +33,10 @@ internal sealed class Navigation(GameMap map)
     private readonly Dictionary<int, (Vector2 Start, Vector2 Goal, List<Vector2> Path)> _trunks = [];
     [NotSaved] private bool _watchesMap;
 
+    /// <summary>Squares of the map with a trench in them, so that nobody looks for a covered way where there is none.</summary>
+    [NotSaved] private bool[]? _trenchSquares;
+    private const int TrenchSquare = 8;
+
     private Pathfinder VehicleWays => _vehicleWays ??= new Pathfinder(map, clearance: 1);
 
     /// <summary>Gets ready for vehicles before the match begins, because measuring a large map for them would hold up a step.</summary>
@@ -98,7 +102,11 @@ internal sealed class Navigation(GameMap map)
         if (!_watchesMap)
         {
             _watchesMap = true;
-            map.Changed += (_, _) => _trunks.Clear();
+            map.Changed += (x, z) =>
+            {
+                _trunks.Clear();
+                if (_trenchSquares is { } squares && IsTrench(x, z)) squares[SquareOf(x, z)] = true;
+            };
         }
         var limit = _pathfinder.Effort + EffortPerTick;
         while (_pathfinder.Effort < limit && _requests.TryDequeue(out var request))
@@ -106,6 +114,13 @@ internal sealed class Navigation(GameMap map)
             if (request.Action.IsEnded) continue;
             var soldier = request.Soldier;
             var player = soldier.Squad.Player;
+            // With reason to keep his head down he takes a trench that leads his way.
+            if (soldier.Squad.Tactics.WantsCoveredWays && Covered(soldier) is { } covered)
+            {
+                request.Action.SetPath(covered);
+                Note(request.Action, soldier, covered);
+                continue;
+            }
             // Nothing in between: straight there, which is what a search would come to as well.
             if (_pathfinder.IsLineClear(soldier.Position, soldier.Destination, player))
             {
@@ -135,6 +150,89 @@ internal sealed class Navigation(GameMap map)
             if (!_nearby.TryGetValue(cell, out var list)) _nearby[cell] = list = [];
             list.Add(soldier);
         }
+    }
+
+    private bool IsTrench(int x, int z) => map.DugAt(x, z) >= Balance.Default.Works.TrenchDepth - 0.01f;
+
+    private bool IsTrench(Vector2 place) => IsTrench((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y));
+
+    private int SquaresAcross => (map.Width + TrenchSquare - 1) / TrenchSquare;
+
+    private int SquareOf(int x, int z) => z / TrenchSquare * SquaresAcross + x / TrenchSquare;
+
+    /// <summary>True when a trench lies within a few steps of the straight line between the two places.</summary>
+    private bool HasTrenchNear(Vector2 from, Vector2 to)
+    {
+        if (_trenchSquares is not { } squares)
+        {
+            _trenchSquares = squares = new bool[SquaresAcross * ((map.Depth + TrenchSquare - 1) / TrenchSquare)];
+            for (var z = 0; z < map.Depth; z++)
+                for (var x = 0; x < map.Width; x++)
+                    if (IsTrench(x, z)) squares[SquareOf(x, z)] = true;
+        }
+        var steps = Math.Max(1, (int)MathF.Ceiling(Vector2.Distance(from, to) / TrenchSquare));
+        for (var i = 0; i <= steps; i++)
+        {
+            var place = Vector2.Lerp(from, to, (float)i / steps);
+            int sx = (int)MathF.Floor(place.X) / TrenchSquare, sz = (int)MathF.Floor(place.Y) / TrenchSquare;
+            for (var dz = -1; dz <= 1; dz++)
+                for (var dx = -1; dx <= 1; dx++)
+                    if (sx + dx >= 0 && sx + dx < SquaresAcross && sz + dz >= 0 && (sz + dz) * SquaresAcross + sx + dx < squares.Length
+                        && squares[(sz + dz) * SquaresAcross + sx + dx]) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// A way that keeps to trenches, where one leads towards the place without much of a detour:
+    /// open ground counts for more than it is long, a trench for what it is. Null when the way
+    /// found touches no trench, and the man walks as he always does.
+    /// </summary>
+    private List<Vector2>? Covered(Soldier soldier)
+    {
+        Vector2 from = soldier.Position, to = soldier.Destination;
+        if (Vector2.Distance(from, to) < 3 || !HasTrenchNear(from, to)) return null;
+        var width = map.Width;
+        var extra = Balance.Default.Works.OpenWayCost;
+        if (_pathfinder.FindPath(from, to, cell => IsTrench(cell % width, cell / width) ? 0 : extra, soldier.Squad.Player) is not { } raw) return null;
+        if (!raw.Exists(IsTrench)) return null;
+
+        // The stretches in the open are walked straight. In the trench every cell stays a point of the way, or he would cut its corners across the open.
+        List<Vector2> points = [from, .. raw];
+        var path = new List<Vector2>();
+        var anchor = 0;
+        while (anchor < points.Count - 1)
+        {
+            var limit = anchor + 1;
+            while (limit < points.Count - 1 && !IsTrench(points[limit])) limit++;
+            var reach = anchor + 1;
+            if (!IsTrench(points[anchor]) || limit > anchor + 1)
+                for (var next = limit; next > anchor + 1; next--)
+                    if (_pathfinder.IsLineClear(points[anchor], points[next], soldier.Squad.Player) && !CrossesTrench(points[anchor], points[next]))
+                    {
+                        reach = next;
+                        break;
+                    }
+            path.Add(points[reach]);
+            anchor = reach;
+        }
+        // Points in a row along a straight trench say nothing new.
+        for (var i = path.Count - 2; i >= 1; i--)
+        {
+            Vector2 before = path[i] - path[i - 1], after = path[i + 1] - path[i];
+            if (MathF.Abs(before.X * after.Y - before.Y * after.X) < 0.001f && Vector2.Dot(before, after) > 0 && IsTrench(path[i - 1]) && IsTrench(path[i + 1])) path.RemoveAt(i);
+        }
+        return path;
+    }
+
+    /// <summary>True when the straight line leaves a trench it starts in, apart from its ends.</summary>
+    private bool CrossesTrench(Vector2 from, Vector2 to)
+    {
+        if (!IsTrench(from)) return false;
+        var steps = (int)MathF.Ceiling(Vector2.Distance(from, to) / 0.5f);
+        for (var i = 1; i < steps; i++)
+            if (!IsTrench(Vector2.Lerp(from, to, (float)i / steps))) return true;
+        return false;
     }
 
     /// <summary>Keeps the first way to an ordered place as that of the squad, ending in the middle of its places.</summary>
@@ -262,6 +360,9 @@ internal sealed class Navigation(GameMap map)
         var strength = push.Length();
         var giving = strength < 0.001f ? Vector2.Zero : push / strength * MathF.Min(strength, 0.7f) * speed;
         giving += KeepInterval(soldier, ahead) * speed;
+        // Nobody steps up out of a trench to make room either. They pass in it as best they can.
+        if (IsTrench(soldier.Position) && !IsTrench(soldier.Position + (ahead * speed + giving) * GlanceSeconds)
+            && IsTrench(soldier.Position + ahead * speed * GlanceSeconds)) return Vector2.Zero;
         // Nobody steps into wire or among mines only to make room for somebody else.
         return IsSnag(soldier, soldier.Position + (ahead * speed + giving) * GlanceSeconds) && !IsSnag(soldier, soldier.Position)
             && !IsSnag(soldier, soldier.Position + ahead * speed * GlanceSeconds) ? Vector2.Zero : giving;
