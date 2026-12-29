@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 29;
+    public const int Version = 31;
 
     public const int DefaultPort = 24680;
 }
@@ -53,7 +53,7 @@ public enum Refusal : byte
 /// Which match is played. The map is the village or the code of a generated one, from which every
 /// computer makes the same map. The seed of the chance in the match stays with the host. Defence says how a defence is set up, Conditions are the time of day and the weather.
 /// </summary>
-public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, Conditions Conditions = default)
+public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default)
 {
     public const string Village = "village";
 
@@ -65,7 +65,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
     public Simulation CreateSimulation()
     {
         var simulation = new Simulation(CreateMap(Map, Conditions), Seed);
-        if (Mode == GameMode.Operation) simulation.BeginOperation();
+        if (Mode == GameMode.Operation) simulation.BeginOperation(Force);
         else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;
