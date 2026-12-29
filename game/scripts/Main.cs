@@ -92,7 +92,7 @@ public partial class Main : Node3D
                         Platoon = loaded.Session.Script?.Platoon,
                         Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
-                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
+                        Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
                     Restore(loaded.View);

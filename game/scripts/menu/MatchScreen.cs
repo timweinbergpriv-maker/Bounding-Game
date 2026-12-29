@@ -14,7 +14,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 {
     private const float RowsWidth = 660;
     private const float RowHeight = 58;
-    private const float LowestRow = 38;
+    private const float LowestRow = 36;
     private const float SheetTop = 96;
 
     private readonly RowList _rows = new();
@@ -37,7 +37,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         _rows.OffsetRight = 83 + RowsWidth;
         _rows.OffsetTop = 220;
         _rows.OffsetBottom = -120;
-        Setting[] choices = IsDefence ? [GameSettings.Waves] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force];
+        Setting[] choices = IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : hosts ? [GameSettings.Force] : [GameSettings.Opponent, GameSettings.Force];
         foreach (var choice in choices.Concat([GameSettings.TimeOfDay, GameSettings.Weather, GameSettings.MapKind])) AddChoice(choice);
         ShowLandscape();
 
@@ -89,7 +89,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
 
     private void ShowLandscape()
     {
-        _rows.KeepFirst(IsDefence || hosts ? 4 : 5);
+        _rows.KeepFirst(hosts ? 4 : 5);
         _refresh.Clear();
         var isGenerated = GameSettings.MapKind.Pick(true, false);
         _actions.Visible = isGenerated;
