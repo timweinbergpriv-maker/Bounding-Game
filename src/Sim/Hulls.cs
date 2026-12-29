@@ -21,16 +21,25 @@ internal sealed class Hulls(World world)
     /// <summary>A vehicle that stands in the way is pushed along this fast.</summary>
     private const float ShovedMetres = 0.06f;
 
+    private const float TurnedAngle = 0.02f;
+
     /// <summary>With so much room around its middle a vehicle can turn on the spot.</summary>
     private const float TurningMetres = 4.1f;
+
+    [NotSaved] private Truck? _struckLorry;
+
+    /// <summary>While a lorry pushes, it touches what it pushes.</summary>
+    [NotSaved] private bool _isPushed;
 
     private static Vector2 HalfOf(Vehicle vehicle) =>
         new(vehicle.Values.Length / 2 - Skin, MathF.Min(vehicle.Values.Width / 2 - Skin, WidestHalf));
 
     /// <summary>A hull at a place: its middle, half its size and the direction of its front.</summary>
-    private readonly record struct Hull(Vector2 Middle, Vector2 Half, Vector2 Ahead)
+    public readonly record struct Hull(Vector2 Middle, Vector2 Half, Vector2 Ahead)
     {
         public Vector2 Side => new(-Ahead.Y, Ahead.X);
+
+        public bool Touches(Hull other) => WayOut(other.Middle, other.Half, other.Ahead) != Vector2.Zero;
 
         /// <summary>The shortest way out of the other rectangle, or zero when they do not touch.</summary>
         public Vector2 WayOut(Vector2 middle, Vector2 half, Vector2 ahead)
@@ -51,6 +60,8 @@ internal sealed class Hulls(World world)
             return way;
         }
     }
+
+    public static Hull HullOf(Vehicle vehicle) => HullOf(vehicle, vehicle.Position, vehicle.Facing);
 
     private static Hull HullOf(Vehicle vehicle, Vector2 place, float facing) => new(place, HalfOf(vehicle), Formations.Direction(facing));
 
@@ -88,10 +99,12 @@ internal sealed class Hulls(World world)
 
     /// <summary>
     /// Moves and turns the vehicle as far as there is room. Where it would strike something it is
-    /// pushed off along the wall, and when that does not help either it does only one of both.
+    /// pushed off along the wall, and when that does not help either it does only one of both. Returns the vehicle
+    /// it drove against, if any.
     /// </summary>
-    public void Move(Vehicle vehicle, Vector2 step, float turn)
+    public Vehicle? Move(Vehicle vehicle, Vector2 step, float turn)
     {
+        Vehicle? touched = null;
         // Something was built right around it, or it was set down there: it may drive out, but not further in.
         if (!Fits(vehicle, vehicle.Position, vehicle.Facing)) Free(vehicle);
         var parts = Math.Max(1, (int)MathF.Ceiling((step.Length() + MathF.Abs(turn) * vehicle.Values.Length / 2) / StepMetres));
@@ -99,14 +112,19 @@ internal sealed class Hulls(World world)
         for (var i = 0; i < parts; i++)
         {
             Vehicle? struck = null;
+            _struckLorry = null;
             if (!Take(vehicle, step, turn, ref struck) && !Take(vehicle, Vector2.Zero, turn, ref struck) && !Take(vehicle, step, 0, ref struck))
             {
                 Dodge(vehicle, step, turn);
                 i = parts;
             }
+            touched = struck ?? touched;
             if (struck is not null) Shove(struck, Formations.Direction(vehicle.Facing) * (Vector2.Dot(step, Formations.Direction(vehicle.Facing)) < 0 ? -1 : 1));
+            // What is left of a lorry is light enough to be pushed out of the way.
+            if (_struckLorry is { IsWreck: true } wreck) wreck.Position += Vector2.Normalize(wreck.Position - vehicle.Position + new Vector2(0.01f, 0)) * ShovedMetres;
         }
         if (step != Vector2.Zero || turn != 0) Flatten(vehicle);
+        return touched;
     }
 
     private bool Take(Vehicle vehicle, Vector2 step, float turn, ref Vehicle? struck)
@@ -144,8 +162,13 @@ internal sealed class Hulls(World world)
     private void Free(Vehicle vehicle)
     {
         const float most = 0.1f;
-        var way = DeepestOverlap(vehicle, HullOf(vehicle, vehicle.Position, vehicle.Facing), out _);
-        vehicle.Position += way.Length() > most ? way / way.Length() * most : way * 1.02f;
+        var hull = HullOf(vehicle);
+        // Out of the wall first. What drives against it never pushes it into one.
+        var wall = DeepestOverlap(null, hull, out _);
+        var way = wall != Vector2.Zero ? wall : DeepestOverlap(vehicle, hull, out _);
+        way = way.Length() > most ? way / way.Length() * most : way * 1.02f;
+        if (wall == Vector2.Zero && DeepestOverlap(null, hull with { Middle = hull.Middle + way }, out _) != Vector2.Zero) return;
+        vehicle.Position += way;
     }
 
     /// <summary>A wreck or a vehicle that stands is pushed on by one that drives against it, if there is room behind.</summary>
@@ -186,7 +209,42 @@ internal sealed class Hulls(World world)
             struck = other;
             if (way.LengthSquared() > most) (deepest, most) = (way, way.LengthSquared());
         }
+        foreach (var lorry in _isPushed ? [] : world.Operation?.Trucks ?? [])
+        {
+            if (Vector2.DistanceSquared(lorry.Position, hull.Middle) > 81) continue;
+            var way = hull.WayOut(lorry.Position, Lorries.Half, Formations.Direction(lorry.Facing));
+            if (way == Vector2.Zero) continue;
+            _struckLorry = lorry;
+            if (way.LengthSquared() > most) (deepest, most) = (way, way.LengthSquared());
+        }
         return deepest;
+    }
+
+    /// <summary>A lorry pushes a wreck off its road, to a side where there is room.</summary>
+    public void PushAside(Vehicle wreck, Vector2 road, float facing)
+    {
+        const float enough = 6, beside = 3;
+        _isPushed = true;
+        var right = Formations.Right(facing);
+        Vehicle? next = null;
+        // To the side it lies on already, or lorries from both ends would push it to and fro.
+        var side = Vector2.Dot(wreck.Position - road, right) >= 0 ? right : -right;
+        if (Room(side) < beside && Room(-side) > Room(side)) side = -side;
+        var ahead = Formations.Direction(facing);
+        // Between houses it goes along the street until there is room beside it.
+        var way = Room(side) >= beside || Room(side) >= Room(ahead) ? side : ahead;
+        // Wedged between two walls it has to be turned first.
+        if (Room(way) == 0) Take(wreck, Vector2.Zero, MathF.IEEERemainder(facing - wreck.Facing, MathF.PI) < 0 ? -TurnedAngle : TurnedAngle, ref next);
+        else Take(wreck, way * ShovedMetres, 0, ref next);
+        Flatten(wreck);
+        _isPushed = false;
+
+        float Room(Vector2 way)
+        {
+            var metres = 0f;
+            while (metres < enough && Fits(wreck, wreck.Position + way * (metres + 0.5f), wreck.Facing)) metres += 0.5f;
+            return metres;
+        }
     }
 
     /// <summary>Whatever gives way under the hull is pushed down. That costs it some of its speed.</summary>

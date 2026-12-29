@@ -36,6 +36,12 @@ public sealed record ArmourEvent(Vector3 Position, bool IsThrough) : SimEvent;
 /// <summary>A heavy shell from off the map is heard coming down, for the given seconds.</summary>
 public sealed record IncomingEvent(Vector3 Position, float Seconds) : SimEvent;
 
+/// <summary>
+/// A blast throws a man away, whether he comes off alive or not. From and To are on the ground: where he stood and
+/// where he comes to lie, which are the same when a wall holds him. Force runs from 0 to 3.
+/// </summary>
+public sealed record ThrownEvent(int SoldierId, Vector3 From, Vector3 To, Vector3 BlastPosition, float Force) : SimEvent;
+
 /// <summary>Something goes off.</summary>
 public sealed record BlastEvent(Vector3 Position, Explosive Explosive) : SimEvent;
 
@@ -52,11 +58,12 @@ public sealed record SoldierDetails(
 /// Height is the visible height of the body in metres. Lift is how far his feet are above the
 /// ground as it lies: below zero in a hole or a trench. Details are null for enemies. Gesture is
 /// what anyone sees him do, so it is there for enemies in view as well. Aboard he sits in a vehicle and is not seen himself.
+/// KnockedDown is true while a blast has him lying on the ground, able to do nothing, although he is still in the fight.
 /// </summary>
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
-    GearType Gear = GearType.None, bool IsAboard = false)
+    GearType Gear = GearType.None, bool IsAboard = false, bool KnockedDown = false)
 {
     /// <summary>True for a man who takes part in the fight: neither out of action nor a prisoner.</summary>
     public bool IsFit => Wound < Wound.Critical && Gesture != Gesture.GivenUp;

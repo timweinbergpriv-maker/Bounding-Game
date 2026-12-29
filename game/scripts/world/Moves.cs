@@ -23,6 +23,23 @@ public sealed class Moves
     /// <summary>One cycle of two steps at a run, on the spot.</summary>
     public static Moves Charge { get; }
 
+    /// <summary>Torn off his feet by a blast: he turns over in the air and comes down on his back.</summary>
+    public static Moves BlownAway { get; }
+
+    /// <summary>Struck without falling, ending as it begins.</summary>
+    public static Moves HitLow { get; }
+    public static Moves RiseFromBack { get; }
+    public static Moves RiseFromFace { get; }
+    public static Moves RiseFromKnee { get; }
+
+    /// <summary>One cycle of two steps in a crouch, on the spot: ahead, to the left and backwards.</summary>
+    public static Moves Creep { get; }
+    public static Moves CreepAside { get; }
+    public static Moves BackAway { get; }
+
+    /// <summary>How far one cycle leads, before it was laid on the spot.</summary>
+    public Vector3 Way { get; }
+
     static Moves()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("moves.json") ?? throw new InvalidOperationException("The movements are missing.");
@@ -30,6 +47,14 @@ public sealed class Moves
         FallBack = new Moves(moves["FallBack"], staysOnSpot: false);
         FallForward = new Moves(moves["FallForward"], staysOnSpot: false);
         Charge = new Moves(moves["Charge"], staysOnSpot: true);
+        BlownAway = new Moves(moves["BlownAway"], staysOnSpot: false);
+        HitLow = new Moves(moves["HitLow"], staysOnSpot: false);
+        RiseFromBack = new Moves(moves["RiseFromBack"], staysOnSpot: false);
+        RiseFromFace = new Moves(moves["RiseFromFace"], staysOnSpot: false);
+        RiseFromKnee = new Moves(moves["RiseFromKnee"], staysOnSpot: false);
+        Creep = new Moves(moves["Creep"], staysOnSpot: true);
+        CreepAside = new Moves(moves["CreepAside"], staysOnSpot: true);
+        BackAway = new Moves(moves["BackAway"], staysOnSpot: true);
     }
 
     private Moves(JsonElement move, bool staysOnSpot)
@@ -37,10 +62,10 @@ public sealed class Moves
         Seconds = move.GetProperty("seconds").GetSingle();
         _frames = [.. move.GetProperty("frames").EnumerateArray().Select(PoseOf)];
         // A run has moved on by a whole cycle at its end. Without that way it can be laid on any.
-        var way = staysOnSpot ? _frames[^1].HipsAt.Z - _frames[0].HipsAt.Z : 0;
+        Way = staysOnSpot ? (_frames[^1].HipsAt - _frames[0].HipsAt) with { Y = 0 } : Vector3.Zero;
         for (var i = 0; i < _frames.Length; i++)
         {
-            var back = new Vector3(0, 0, -way * i / (_frames.Length - 1));
+            var back = -Way * i / (_frames.Length - 1);
             var frame = _frames[i];
             _frames[i] = frame with { HipsAt = frame.HipsAt + back, LeftFoot = frame.LeftFoot + back, RightFoot = frame.RightFoot + back };
         }

@@ -26,7 +26,7 @@ public sealed class Shortcut(string id, string label, string help, Key standard,
     public Key Standard { get; } = standard;
     public KeyPlace Place => place;
 
-    /// <summary>The place of the key on the keyboard, or none when another shortcut has taken it.</summary>
+    /// <summary>The place of the key on the keyboard. <see cref="Controls"/> sees to it that there always is one.</summary>
     public Key Key { get; set; } = standard;
 
     /// <summary>What is printed on the key, on the keyboard of this player.</summary>
@@ -87,7 +87,7 @@ public static class Controls
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
     public static readonly Shortcut Build = new("build", "Gebäude bauen",
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
-    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Auf dem Übungsplatz dreht die Taste den angeklickten Trupp.", Key.R);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Ziehst du gerade eine Stellung, schaut sie danach zur anderen Seite. Auf dem Übungsplatz dreht die Taste den angeklickten Trupp.", Key.R);
 
     public static readonly Shortcut Artillery = new("artillery", "Artillerie anfordern",
         "Klappt die Liste der Artillerie auf oder zu. Danach klickst du auf das Ziel.", Key.H);
@@ -119,16 +119,16 @@ public static class Controls
     public static readonly Shortcut Bombard = Deed("bombard", "Beschießen", "Der Trupp schießt mit seiner schweren Waffe auf diese Stelle, mit einer Rakete oder mit dem Mörser. Für eine Rakete muss der Schütze die Stelle sehen, der Mörser schießt über alles hinweg.", Key.Key0);
     public static readonly Shortcut Dismount = Deed("dismount", "Absitzen", "Der Trupp im Transportpanzer steigt hinten aus. Der Panzer hält dafür an und fährt danach weiter.", Key.H);
     public static readonly Shortcut DigHoles = Deed("dig_holes", "Eingraben", "Jeder Soldat gräbt sich hier ein Deckungsloch. Das dauert etwa eine Minute und schützt gut gegen Beschuss.", Key.Key7);
-    public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt hier einen Graben aus, quer zu seiner Blickrichtung. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
-    public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt hier eine Reihe Sandsäcke, quer zu seiner Blickrichtung. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
+    public static readonly Shortcut DigTrench = Deed("dig_trench", "Graben", "Der Trupp hebt einen Graben aus, entlang der Linie, die du mit der Maus ziehst. Darin kann man stehen und gedeckt gehen. Gräben nebeneinander wachsen zusammen.", Key.Key8);
+    public static readonly Shortcut StackSandbags = Deed("stack_sandbags", "Sandsäcke", "Der Trupp stapelt Sandsäcke, entlang der Linie, die du mit der Maus ziehst. Das geht schneller als graben und klappt auch auf der Straße.", Key.Key9);
 
-    public static readonly Shortcut BuildNest = Deed("build_nest", "MG-Stellung", Words.Later($"Pioniere bauen hier eine Grube mit Sandsäcken und einem Dach aus Baumstämmen, gerade groß genug für einen MG-Trupp. Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schießt daraus genauer. {CostOf(WorkKind.GunNest)}"), Key.G);
-    public static readonly Shortcut BuildDugout = Deed("build_dugout", "Unterstand", Words.Later($"Pioniere bauen hier ein Stück Graben mit einem Dach aus Baumstämmen und Erde, auch über einem Graben, den es schon gibt. Wer darunter sitzt, ist vor Granaten und Drohnen sicher, sieht aber nichts. Trupps in der Nähe laufen bei Beschuss von selbst hinein. Nur ein schwerer Treffer genau auf das Dach bricht es auf. {CostOf(WorkKind.Dugout)}"), Key.U);
-    public static readonly Shortcut Entrench = Deed("entrench", "Grabenstellung", Words.Later($"Pioniere heben hier eine ganze Stellung aus: einen Graben zum Kämpfen und dahinter ein überdachtes Stück, in das die Leute bei Beschuss laufen. Klickst du dafür auf einen Vorposten oder daneben, entsteht sie vor ihm, auf der Seite, auf die du klickst, wenn dort Platz ist. {CostOf(WorkKind.Dugout)}"), Key.I);
-    public static readonly Shortcut StretchNets = Deed("stretch_nets", "Drohnennetz", Words.Later($"Pioniere spannen hier Netze auf Pfosten. Darin bleiben die meisten Angriffsdrohnen hängen, und Aufklärungsdrohnen sehen schlechter, wer darunter ist. {CostOf(WorkKind.DroneNet)}"), Key.B);
+    public static readonly Shortcut BuildNest = Deed("build_nest", "MG-Stellung", Words.Later($"Pioniere bauen hier eine Grube mit Sandsäcken und einem Dach aus Baumstämmen, gerade groß genug für einen MG-Trupp. Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schießt daraus genauer. Wohin sie schaut, bestimmst du durch Ziehen mit der Maus. {CostOf(WorkKind.GunNest)}"), Key.G);
+    public static readonly Shortcut BuildDugout = Deed("build_dugout", "Unterstand", Words.Later($"Pioniere bauen entlang deiner Linie ein Stück Graben mit einem Dach aus Baumstämmen und Erde, auch über einem Graben, den es schon gibt. Wer darunter sitzt, ist vor Granaten und Drohnen sicher, sieht aber nichts. Trupps in der Nähe laufen bei Beschuss von selbst hinein. Nur ein schwerer Treffer genau auf das Dach bricht es auf. {CostOf(WorkKind.Dugout)}"), Key.U);
+    public static readonly Shortcut Entrench = Deed("entrench", "Grabenstellung", Words.Later($"Pioniere heben hier eine ganze Stellung aus: einen Graben zum Kämpfen und dahinter ein überdachtes Stück, in das die Leute bei Beschuss laufen. Klickst du dafür auf einen Vorposten oder daneben, entsteht sie vor ihm, auf der Seite, auf die du klickst, wenn dort Platz ist. Sonst ziehst du mit der Maus die Linie, an der gekämpft wird. {CostOf(WorkKind.Dugout)}"), Key.I);
+    public static readonly Shortcut StretchNets = Deed("stretch_nets", "Drohnennetz", Words.Later($"Pioniere spannen entlang deiner Linie Netze auf Pfosten. Darin bleiben die meisten Angriffsdrohnen hängen, und Aufklärungsdrohnen sehen schlechter, wer darunter ist. {CostOf(WorkKind.DroneNet)}"), Key.B);
 
-    public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", Words.Later($"Pioniere ziehen hier Stacheldraht, quer zu dem Weg, auf dem sie kommen. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}"), Key.Z);
-    public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", Words.Later($"Pioniere stellen hier eine Reihe Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}"), Key.P);
+    public static readonly Shortcut PullWire = Deed("pull_wire", "Stacheldraht", Words.Later($"Pioniere ziehen Stacheldraht, entlang der Linie, die du mit der Maus ziehst. Er hält Soldaten lange auf, aber man kann hindurchschießen. Panzer walzen ihn nieder. {CostOf(WorkKind.Wire)}"), Key.Z);
+    public static readonly Shortcut SetTankTraps = Deed("set_tank_traps", "Panzersperren", Words.Later($"Pioniere stellen entlang deiner Linie Stahligel auf. Kein Fahrzeug kommt daran vorbei, auch deine eigenen nicht. Auf einer Straße halten sie auch Lastwagen auf. {CostOf(WorkKind.TankTrap)}"), Key.P);
     public static readonly Shortcut LayMines = Deed("lay_mines", "Minen", Words.Later($"Pioniere legen hier Minen gegen Soldaten. Der Gegner sieht sie nicht, bis eine hochgeht oder Pioniere sie finden. Deine Leute kennen sie und gehen darum herum. {CostOf(WorkKind.Mine)}"), Key.M);
     public static readonly Shortcut LayTankMines = Deed("lay_tank_mines", "Panzerminen", Words.Later($"Pioniere legen hier Minen, die nur unter Fahrzeugen hochgehen. Das klappt auch auf der Straße. {CostOf(WorkKind.TankMine)}"), Key.N);
     public static readonly Shortcut ClearObstacles = Deed("clear_obstacles", "Räumen", "Pioniere räumen Draht, Panzersperren und Minen im Umkreis dieser Stelle weg, soweit du sie kennst.", Key.X);
@@ -158,13 +158,17 @@ public static class Controls
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
         ("Mehrspieler", [HandOver, Chat, PointOut]),
         ("Übungsplatz", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Befehlskarte", [Suppress, Smoke, Storm, Recover, BreakAway, Grenade, Bombard, Dismount, DigHoles, DigTrench, StackSandbags, BuildNest, BuildDugout, Entrench, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Kamera", [PanForward, PanBack, PanLeft, PanRight, TurnLeft, TurnRight]),
         ("Trupps", Squads),
     ];
 
-    private static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
+    /// <summary>What a shortcut gets when its own key is taken, letters first.</summary>
+    private static readonly IReadOnlyList<Key> Spares =
+        [.. Row(Key.A, Key.Z), .. Row(Key.Key0, Key.Key9), .. Row(Key.F1, Key.F12), .. Row(Key.Kp0, Key.Kp9)];
+
+    public static IEnumerable<Shortcut> All => Groups.SelectMany(group => group.Shortcuts);
 
     /// <summary>The shortcut with that name in the settings file, for texts that mention its key.</summary>
     public static Shortcut? Find(string id) => All.FirstOrDefault(shortcut => shortcut.Id == id);
@@ -173,12 +177,14 @@ public static class Controls
     public static bool IsAllowed(Key key) => key is not (Key.None or Key.Unknown or Key.Escape or Key.Enter or Key.KpEnter
         or Key.Up or Key.Down or Key.Left or Key.Right or Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Print);
 
-    /// <summary>Gives a key to a shortcut. Whoever had it loses it and is returned.</summary>
+    /// <summary>Gives a key to a shortcut. Whoever had it gets the former key of that shortcut in return, and is returned.</summary>
     public static Shortcut? Assign(Shortcut shortcut, Key key)
     {
-        var other = All.FirstOrDefault(other => other != shortcut && other.Place == shortcut.Place && other.Key == key);
-        if (other is not null) other.Key = Key.None;
-        shortcut.Key = key;
+        var former = shortcut.Key;
+        var other = Take(shortcut, key);
+        if (other is null) return null;
+        if (IsAllowed(former)) other.Key = former;
+        else FillGaps();
         return other;
     }
 
@@ -187,18 +193,44 @@ public static class Controls
         foreach (var shortcut in All) shortcut.Key = shortcut.Standard;
     }
 
-    public static void Load(ConfigFile file)
+    public static void Load(ConfigFile file) => Restore(All.Where(shortcut => file.HasSectionKey(Section, shortcut.Id))
+        .ToDictionary(shortcut => shortcut.Id, shortcut => (Key)file.GetValue(Section, shortcut.Id).AsInt64()));
+
+    /// <param name="chosen">The keys that the player has changed, by the id of the shortcut.</param>
+    public static void Restore(IReadOnlyDictionary<string, Key> chosen)
     {
         Reset();
-        var changed = All.Where(shortcut => file.HasSectionKey(Section, shortcut.Id)).ToList();
+        var changed = All.Where(shortcut => chosen.ContainsKey(shortcut.Id)).ToList();
         // What the player chose goes before the standard keys, also those of shortcuts that came later.
         foreach (var shortcut in changed) shortcut.Key = Key.None;
         foreach (var shortcut in changed)
-        {
-            var key = (Key)file.GetValue(Section, shortcut.Id).AsInt64();
-            if (IsAllowed(key)) Assign(shortcut, key);
-        }
+            if (IsAllowed(chosen[shortcut.Id])) Take(shortcut, chosen[shortcut.Id]);
+        FillGaps();
     }
+
+    private static Shortcut? Take(Shortcut shortcut, Key key)
+    {
+        var other = All.FirstOrDefault(other => other != shortcut && other.Place == shortcut.Place && other.Key == key);
+        if (other is not null) other.Key = Key.None;
+        shortcut.Key = key;
+        return other;
+    }
+
+    /// <summary>
+    /// Whoever has no key gets the standard one, or a spare one if that is taken. Settings from an earlier
+    /// version leave such gaps, when the player had chosen a key that a new shortcut came to use.
+    /// </summary>
+    private static void FillGaps()
+    {
+        var gaps = All.Where(shortcut => shortcut.Key == Key.None).ToList();
+        foreach (var shortcut in gaps.Where(shortcut => IsFree(shortcut.Standard, shortcut.Place))) shortcut.Key = shortcut.Standard;
+        foreach (var shortcut in gaps.Where(shortcut => shortcut.Key == Key.None))
+            shortcut.Key = Spares.Where(key => IsFree(key, shortcut.Place)).OrderBy(key => All.Any(other => other.Key == key)).First();
+    }
+
+    private static bool IsFree(Key key, KeyPlace place) => !All.Any(shortcut => shortcut.Place == place && shortcut.Key == key);
+
+    private static IEnumerable<Key> Row(Key first, Key last) => Enumerable.Range((int)first, (int)(last - first) + 1).Select(key => (Key)key);
 
     /// <summary>Only what differs from the standard is stored.</summary>
     public static void Save(ConfigFile file)
@@ -221,6 +253,8 @@ public static class Controls
         Key.End => "Ende",
         Key.Pageup => "Bild auf",
         Key.Pagedown => "Bild ab",
+        Key.Comma => "Komma",
+        Key.Period => "Punkt",
         >= Key.Kp0 and <= Key.Kp9 => Words.Of($"Num {(int)(key - Key.Kp0)}"),
         _ => Printed(key),
     };

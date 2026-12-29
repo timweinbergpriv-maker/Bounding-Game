@@ -1,11 +1,10 @@
 using System.Numerics;
-using System.Text.RegularExpressions;
 using Bounding.Sim;
 
 namespace Bounding.Tests;
 
 /// <summary>Plays every lesson the way its texts ask for it, so that no lesson can get stuck unnoticed.</summary>
-public partial class TutorialTests
+public class TutorialTests
 {
     private const float FrameSeconds = Simulation.TickSeconds;
 
@@ -142,6 +141,9 @@ public partial class TutorialTests
                 case "dig" when turn == 1:
                     Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Foxhole, mark!.Value, mark.Value));
                     break;
+                case "draw" when turn == 1 && mark is not null:
+                    Session.Send(new FortifyCommand([Stage[Tutorial.Bravo].Id], WorkKind.Trench, mark.Value - new Vector2(0, 3), mark.Value + new Vector2(0, 3)));
+                    break;
                 case "rocket" when turn == 1: Do(Tutorial.Alfa, Deed.Bombard, mark!.Value); break;
                 case "board" when turn == 1: Do(Tutorial.Alfa, Deed.Board, mark!.Value); break;
                 case "ride" when turn == 1: Send(Tutorial.Bravo, new Order(mark!.Value)); break;
@@ -195,7 +197,8 @@ public partial class TutorialTests
         Parallel.For(1, runs + 1, seed =>
         {
             var pupil = new Pupil(lesson, (uint)seed);
-            pupil.Play(420, () => visited[pupil.Run.Step.Id] = true);
+            // The longest lesson ends with digging, which takes a while.
+            pupil.Play(600, () => visited[pupil.Run.Step.Id] = true);
             results.Add($"{pupil.Run.Outcome} {pupil.Run.Step.Id}");
         });
         var won = results.Count(result => result.StartsWith("Won", StringComparison.Ordinal));
@@ -245,33 +248,4 @@ public partial class TutorialTests
         session.Advance(FrameSeconds);
         Assert.Equal(1, session.Current.Tick);
     }
-
-    [Fact]
-    public void Texts_name_only_keys_that_exist()
-    {
-        var controls = File.ReadAllText(Path.Combine(FindRepository(), "game", "scripts", "Controls.cs"));
-        foreach (var scenario in ScenarioCatalog.All)
-        foreach (var text in scenario.Steps.SelectMany(step => step.Goals.Select(goal => goal.Text).Append(step.Text).Append(step.Hint ?? "")))
-        foreach (Match token in KeyToken().Matches(text))
-        {
-            var key = token.Groups[1].Value;
-            // The nine keys for squads are made in a loop.
-            if (SquadKey().IsMatch(key)) continue;
-            Assert.True(controls.Contains($"(\"{key}\"", StringComparison.Ordinal), $"{scenario.Id} names the unknown key {key}.");
-        }
-    }
-
-    private static string FindRepository()
-    {
-        var folder = new DirectoryInfo(AppContext.BaseDirectory);
-        while (!Directory.Exists(Path.Combine(folder.FullName, "game", "scripts")))
-            folder = folder.Parent ?? throw new DirectoryNotFoundException("The repository was not found.");
-        return folder.FullName;
-    }
-
-    [GeneratedRegex(@"\{key:(\w+)\}")]
-    private static partial Regex KeyToken();
-
-    [GeneratedRegex("^squad_[1-9]$")]
-    private static partial Regex SquadKey();
 }

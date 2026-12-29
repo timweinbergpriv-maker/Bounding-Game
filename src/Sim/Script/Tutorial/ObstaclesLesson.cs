@@ -33,7 +33,7 @@ internal static class ObstaclesLesson
             new Goal("Warten, bis der Draht steht", stage => stage.Works(WorkKind.Wire, WirePlace, 20) >= 5 && stage.IsDoneBuilding(Alfa)))
         {
             Marks = _ => [new Mark(WirePlace, 6, "Stacheldraht")],
-            Hint = "Die Zeile „Hindernisse“ steht nur auf der Karte, wenn Pioniere ausgewählt sind und du sie an einem Ziel öffnest.",
+            Hint = "Nach der Taste klickst du noch mit links in den Ring. Die Zeile „Hindernisse“ steht nur auf der Karte, wenn Pioniere ausgewählt sind.",
             HintAfter = 40,
         },
 
@@ -41,13 +41,17 @@ internal static class ObstaclesLesson
             + "Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren mit {key:set_tank_traps}. "
             + "Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht."),
 
+        new Step("draw", "Wo der Draht verläuft und wie lang er wird, bestimmst du selbst: Zieh nach {key:pull_wire} mit gedrückter linker Maustaste eine Linie. "
+            + "Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. "
+            + "So geht das mit allem, was deine Trupps bauen, auch mit Netzen und Gräben. Bei der MG-Stellung legst du durch das Ziehen fest, wohin sie schaut."),
+
         new Step("nest", "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit {key:build_nest} auf der Befehlskarte. "
             + "Sie hat Sandsäcke und ein Dach gegen Splitter.",
             new Goal("Alfa im Ring eine MG-Stellung bauen lassen", stage => stage.HasBegun(Alfa, WorkKind.GunNest)),
             new Goal("Warten, bis sie fertig ist", stage => stage.Works(WorkKind.GunNest, NestPlace, 14) >= 2 && stage.IsDoneBuilding(Alfa)))
         {
             Marks = _ => [new Mark(NestPlace, 5, "MG-Stellung")],
-            Hint = "Die Stellung steht auf der Karte in der Zeile „Stellung bauen“. Auch sie bauen nur Pioniere.",
+            Hint = "Die Stellung steht auf der Karte in der Zeile „Stellung bauen“. Klick danach mit links in den Ring. Auch sie bauen nur Pioniere.",
             HintAfter = 40,
         },
 
