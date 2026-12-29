@@ -26,6 +26,21 @@ public enum SiteKind : byte
     Town,
 }
 
+/// <summary>What makes a place a farm, a village or a town, for whoever wants to know before a match begins.</summary>
+public static class SiteKinds
+{
+    /// <summary>It goes by the houses around the point.</summary>
+    public static SiteKind Of(GameMap map, Vector2 point)
+    {
+        var rules = Balance.Default.Operation;
+        var near = map.Buildings.Count(house => Vector2.Distance(new Vector2(house.X + house.Width / 2f, house.Z + house.Depth / 2f), point) <= rules.HouseRange);
+        return near >= rules.TownHouses ? SiteKind.Town : near >= rules.VillageHouses ? SiteKind.Village : SiteKind.Farm;
+    }
+
+    /// <summary>What such a place brings its owner in supply per minute.</summary>
+    public static float InflowOf(SiteKind kind, ForceSize force) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[force].Supply;
+}
+
 public enum StructureKind : byte
 {
     /// <summary>The main base at the own edge of the map. Supply arrives here, and losing it ends the operation.</summary>
@@ -135,11 +150,12 @@ public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind
 /// explosions have brought down from one that is still going up. Which squads it has been asked
 /// for and how far the first of them is, is only told to its owner. So are the stock of an
 /// outpost, whether a road from the base to it is free, and how many men the squads that
-/// wait at the base or the outpost are short of.
+/// wait at the base or the outpost are short of. IsWaiting tells him that no engineers
+/// have taken on a new building yet.
 /// </summary>
 public readonly record struct StructureState(
     int Id, int Player, StructureKind Kind, int X, int Z, int Width, int Depth, float Height, float Built,
-    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0)
+    SquadQueue Queue, float Trained, bool IsDamaged = false, float Stock = 0, bool IsLinked = false, int Wanted = 0, bool IsWaiting = false)
 {
     public float DistanceTo(Vector2 place) =>
         Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z), new Vector2(X + Width, Z + Depth)));
@@ -195,7 +211,7 @@ public sealed record OperationState(
     public VictoryRules Victory { get; init; } = new();
 
     /// <summary>What a site of that kind brings per minute.</summary>
-    public float InflowOf(SiteKind kind) => Balance.Default.Operation.SiteInflow[kind] * Balance.Default.Operation.Forces[Force].Supply;
+    public float InflowOf(SiteKind kind) => SiteKinds.InflowOf(kind, Force);
 
     /// <summary>The guns off the map as they stand for this player.</summary>
     public ArtilleryState Artillery { get; init; }

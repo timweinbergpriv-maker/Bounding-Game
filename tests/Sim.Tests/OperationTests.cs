@@ -50,10 +50,10 @@ public class OperationTests
 
     /// <summary>Steep land leaves no room for the base at its road, and where rivers meet a bridge may lose one of its ends.</summary>
     [Theory]
-    [InlineData("gen5-400-steep-1.0.2-2.0-12.large-much-little-932")]
-    [InlineData("gen5-200-steep-1.2.0-0.1-4.large-little-little-644")]
-    [InlineData("gen5-400-steep-1.6.0-2.3-12.large-medium-medium-653")]
-    [InlineData("gen5-400-steep-1.6.0-2.3-12.small-little-little-476")]
+    [InlineData("gen7-400-steep-1.0.2-2.0-12.large-much-little-932")]
+    [InlineData("gen7-200-steep-1.2.0-0.1-4.large-little-little-644")]
+    [InlineData("gen7-400-steep-1.6.0-2.3-12.large-medium-medium-653")]
+    [InlineData("gen7-400-steep-1.6.0-2.3-12.small-little-little-476")]
     public void An_operation_begins_on_difficult_land_as_well(string code)
     {
         var simulation = new Simulation(MapGenerator.Create(MapSettings.FromCode(code)!), 1);
@@ -81,11 +81,11 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen5-200-flat-0.1.2-0.0-4.medium-little-little-3")]
-    [InlineData("gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
-    [InlineData("gen5-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
-    [InlineData("gen5-600-steep-0.5.4-2.2-20.large-much-much-2")]
-    [InlineData("gen5-800-flat-0.0.8-0.0-10.small-little-much-5")]
+    [InlineData("gen7-200-flat-0.1.2-0.0-4.medium-little-little-3")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen7-400-hilly-1.2.3-1.1-8.medium-medium-medium-7")]
+    [InlineData("gen7-600-steep-0.5.4-2.2-20.large-much-much-2")]
+    [InlineData("gen7-800-flat-0.0.8-0.0-10.small-little-much-5")]
     public void Both_sides_start_with_a_base_riflemen_and_engineers(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -120,7 +120,7 @@ public class OperationTests
     [Fact]
     public void Larger_forces_get_more_men_and_more_supply_up_to_the_limit()
     {
-        var map = MapGenerator.Create(MapSettings.FromCode("gen5-800-flat-0.0.8-0.0-10.small-little-much-5")!);
+        var map = MapGenerator.Create(MapSettings.FromCode("gen7-800-flat-0.0.8-0.0-10.small-little-much-5")!);
         var simulation = new Simulation(map, 1);
         simulation.BeginOperation(ForceSize.Large);
 
@@ -211,7 +211,8 @@ public class OperationTests
             foreach (var (truck, place) in last.Where(seen => !operation.Trucks.Contains(seen.Key)).ToList())
             {
                 Assert.True(truck.IsEmpty, "A lorry with its load is gone.");
-                Assert.InRange(Vector2.Distance(place, edge), 0, 1);
+                // It keeps to the right of the road.
+                Assert.InRange(Vector2.Distance(place, edge), 0, 2);
                 last.Remove(truck);
                 left++;
             }
@@ -240,6 +241,26 @@ public class OperationTests
         Assert.Equal(3, near.Left);
         Assert.Equal(0, far.Left);
         Assert.InRange(side.Supply, 0.9f, 1.1f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_lorry_gets_past_a_tank_on_the_road_without_driving_through_it(bool isWreck)
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        Run(simulation, Rules.TruckSeconds + 1);
+        var truck = operation.Trucks.First(truck => truck.Player == 0);
+        // Across the road, right in front of it.
+        var tank = simulation.AddSquad(0, SquadType.Tank, truck.Position + Formations.Direction(truck.Facing) * 20, truck.Facing + MathF.PI / 2).Vehicle!;
+        if (isWreck) while (!tank.IsWreck) simulation.World.Grenades.Burst(tank.Position, Explosive.Rocket, 1);
+        for (var tick = 0; tick < 60 * Simulation.TicksPerSecond && !truck.IsEmpty; tick++)
+        {
+            simulation.Step();
+            Assert.False(Hulls.HullOf(tank).Touches(new Hulls.Hull(truck.Position, Lorries.Half - new Vector2(0.2f), Formations.Direction(truck.Facing))), $"{truck.Position} in {tank.Position}");
+        }
+        Assert.True(truck.IsEmpty, $"It still stands at {truck.Position}.");
     }
 
     [Fact]
@@ -346,10 +367,10 @@ public class OperationTests
 
     [Theory]
     [InlineData("village")]
-    [InlineData("gen5-200-flat-0.1.2-0.0-4.medium-little-little-7")]
-    [InlineData("gen5-200-hilly-0.2.1-0.1-6.small-little-much-3")]
-    [InlineData("gen5-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
-    [InlineData("gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen7-200-flat-0.1.2-0.0-4.medium-little-little-7")]
+    [InlineData("gen7-200-hilly-0.2.1-0.1-6.small-little-much-4")]
+    [InlineData("gen7-200-steep-0.1.2-0.0-4.medium-medium-medium-7")]
+    [InlineData("gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
     public void Where_the_land_gives_cover_the_bases_stand_out_of_sight_of_each_other(string code)
     {
         var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
@@ -842,6 +863,86 @@ public class OperationTests
         simulation.Submit(0, new MoveCommand([engineers.Id], new Order(place)));
         Run(simulation, 70);
         Assert.Equal(1, StateOf(simulation, 0).Structures.Single(structure => structure.Kind == StructureKind.Barracks).Built);
+    }
+
+    [Fact]
+    public void A_new_building_waits_until_the_engineers_have_finished_the_one_they_are_at()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        foreach (var kind in new[] { StructureKind.Barracks, StructureKind.AidStation, StructureKind.Armoury })
+        {
+            simulation.World.Operation!.Sides[0].Supply = 1000;
+            simulation.Submit(0, new BuildCommand([engineers.Id], kind, RoomFor(simulation, 0, kind)));
+            Run(simulation, 1);
+        }
+        Assert.Equal([false, true, true], Sites().Select(site => site.IsWaiting));
+
+        // One after the other, in the order they were asked for, and nobody has to be told again.
+        for (var next = 0; next < 3; next++)
+        {
+            for (var second = 0; second < 150 && Sites()[next].Built < 1; second++)
+            {
+                Assert.All(Sites().Skip(next + 1), site => Assert.InRange(site.Built, 0, 0.01f));
+                Run(simulation, 1);
+            }
+            Assert.Equal(1, Sites()[next].Built);
+        }
+        Run(simulation, 1);
+        Assert.False(engineers.IsBuilding);
+
+        StructureState[] Sites() => [.. StateOf(simulation, 0).Structures.Where(structure => structure.Player == 0 && structure.Kind != StructureKind.Base).OrderBy(structure => structure.Id)];
+    }
+
+    [Fact]
+    public void Engineers_leave_a_building_only_when_they_are_told_to()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        simulation.World.Operation!.Sides[0].Supply = 1000;
+        var first = RoomFor(simulation, 0, StructureKind.Barracks);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, first));
+        Run(simulation, 1);
+        var second = RoomFor(simulation, 0, StructureKind.AidStation);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.AidStation, second));
+        Run(simulation, 1);
+
+        // Sent to the second one they begin there, and afterwards go back to the first by themselves.
+        simulation.Submit(0, new MoveCommand([engineers.Id], new Order(second)));
+        Run(simulation, 1);
+        Assert.True(Site(StructureKind.Barracks).IsWaiting);
+        Assert.False(Site(StructureKind.AidStation).IsWaiting);
+        for (var i = 0; i < 250 && Site(StructureKind.Barracks).Built < 1; i++) Run(simulation, 1);
+        Assert.Equal(1, Site(StructureKind.AidStation).Built);
+        Assert.Equal(1, Site(StructureKind.Barracks).Built);
+
+        // Any other order ends it: they stay where they were sent.
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Armoury, RoomFor(simulation, 0, StructureKind.Armoury)));
+        Run(simulation, 1);
+        simulation.Submit(0, new StopCommand([engineers.Id]));
+        Run(simulation, 20);
+        Assert.True(Site(StructureKind.Armoury).IsWaiting);
+        Assert.False(engineers.IsBuilding);
+
+        StructureState Site(StructureKind kind) => StateOf(simulation, 0).Structures.Single(structure => structure.Player == 0 && structure.Kind == kind);
+    }
+
+    [Fact]
+    public void Engineers_finish_a_position_before_they_go_to_a_new_building()
+    {
+        var simulation = Quiet();
+        var engineers = SquadOf(simulation, 0, SquadType.Engineer);
+        var here = engineers.Centre;
+        simulation.Submit(0, new FortifyCommand([engineers.Id], WorkKind.Sandbags, here, here + new Vector2(4, 0)));
+        Run(simulation, 1);
+        Assert.True(engineers.Tactics.HasWork);
+        simulation.Submit(0, new BuildCommand([engineers.Id], StructureKind.Barracks, RoomFor(simulation, 0, StructureKind.Barracks)));
+        Run(simulation, 1);
+        Assert.True(engineers.Tactics.HasWork);
+
+        for (var i = 0; i < 400 && StateOf(simulation, 0).Structures.Any(structure => structure is { Player: 0, Built: < 1 }); i++) Run(simulation, 1);
+        Assert.Contains(StateOf(simulation, 0).Structures, structure => structure is { Player: 0, Kind: StructureKind.Barracks, Built: 1 });
+        Assert.DoesNotContain(StateOf(simulation, 0).Structures, structure => structure.IsWaiting);
     }
 
     [Fact]

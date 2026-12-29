@@ -7,7 +7,7 @@ namespace Bounding.Tests;
 /// <summary>The computer player of an operation: it has to build up, take sites and come for the base by itself.</summary>
 public class OperationBotTests
 {
-    private const string Generated = "gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
+    private const string Generated = "gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 
     private static Simulation Operation(string code, uint seed)

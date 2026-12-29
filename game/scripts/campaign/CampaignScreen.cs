@@ -5,7 +5,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>The missions of the campaign. Every one that has been reached can be played, also once more.</summary>
-public partial class CampaignScreen(Action close) : MenuPage("Zwölf Kilometer", close)
+/// <param name="reopen">Shows the page anew, after the campaign has begun again.</param>
+public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zwölf Kilometer", close)
 {
     /// <summary>They follow in the story but cannot be played yet.</summary>
     private static readonly (string Title, string Summary)[] Coming =
@@ -16,8 +17,12 @@ public partial class CampaignScreen(Action close) : MenuPage("Zwölf Kilometer",
 
     protected override void Fill()
     {
-        AddIntro("Ein Reservistenzug, ein Tal, ein Jahr Krieg. Deine Leute haben Namen, und wer fällt, fehlt bis zum Ende.");
-        var rows = AddColumn(0, 1, Top + 44, separation: 4);
+        var name = MenuStyle.Text("Zwölf Kilometer", 32, MenuStyle.Light);
+        name.LabelSettings.Font = MenuStyle.Bold;
+        AddChild(name);
+        name.Position = new Vector2(Left, TopBar.Height + 24);
+        AddIntro("Ein Reservistenzug, ein Tal, ein Jahr Krieg. Deine Leute haben Namen, und wer fällt, fehlt bis zum Ende.", below: 44);
+        var rows = AddColumn(0, 1, Top + 88, separation: 4);
         var next = CampaignFile.Current?.Next ?? 0;
         for (var i = 0; i < Campaign.Missions.Count; i++)
         {
@@ -36,7 +41,7 @@ public partial class CampaignScreen(Action close) : MenuPage("Zwölf Kilometer",
         restart = AddAction("Von vorn beginnen", "Beginnt die Kampagne mit dem vollzähligen Zug neu.", () => ask.Press(() =>
         {
             CampaignFile.Restart();
-            Close();
+            reopen();
         }));
         ask.Watch();
     }

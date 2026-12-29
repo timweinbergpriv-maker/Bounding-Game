@@ -59,7 +59,7 @@ public sealed record MapSettings(
     int Woods, WoodSize WoodSize, Amount Fields, Amount Hedges, uint Seed)
 {
     /// <summary>Rises when the generator changes, because an old code would then mean another map.</summary>
-    private const string Version = "gen5";
+    private const string Version = "gen7";
 
     public static MapSettings Default { get; } = new(
         MapSize.Medium, Relief.Hilly, Towns: 0, Villages: 1, Farms: 4, Rivers: 0, Streams: 1,

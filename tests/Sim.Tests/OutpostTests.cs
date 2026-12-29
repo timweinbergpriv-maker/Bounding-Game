@@ -139,7 +139,7 @@ public class OutpostTests
                 foreach (var (truck, place) in last.Where(seen => !operation.Trucks.Contains(seen.Key)).ToList())
                 {
                     Assert.True(truck.IsEmpty, "A lorry with its load is gone.");
-                    Assert.InRange(Vector2.Distance(place, edge), 0, 1);
+                    Assert.InRange(Vector2.Distance(place, edge), 0, 2);
                     last.Remove(truck);
                 }
                 foreach (var truck in operation.Trucks.Where(truck => truck.Player == 0)) last[truck] = truck.Position;
@@ -301,7 +301,7 @@ public class OutpostTests
         Assert.Equal(-1, truck.Outpost);
     }
 
-    private const string Generated = "gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
+    private const string Generated = "gen7-400-hilly-0.1.4-0.1-8.medium-medium-medium-1";
 
     [Fact]
     public void The_computer_sets_up_an_outpost_on_its_way_forward_and_lorries_fill_it()

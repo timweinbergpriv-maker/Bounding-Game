@@ -10,7 +10,7 @@ namespace Bounding.Game;
 public static class FirstOperation
 {
     public const string Title = "Erste Operation";
-    public const string Summary = "Deine erste richtige Partie: kleine Mannstärke, leichter Gegner.";
+    public const string Summary = "Deine erste richtige Partie: kleine Armeen, leichter Gegner.";
 
     public static void Start(SceneTree tree)
     {

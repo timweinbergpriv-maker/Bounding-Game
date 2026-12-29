@@ -187,7 +187,8 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     private void Send(MissionKind kind, int key, SimVector[] points, float radius, float? facing) =>
         planning.Send(new SetMissionCommand([], key, kind, points, radius, facing));
 
-    private void Stop()
+    /// <summary>Drops what is being drawn or moved.</summary>
+    public void Stop()
     {
         (_drawing, _redrawn, _moved, _pressedAt) = (null, null, null, null);
         _points.Clear();

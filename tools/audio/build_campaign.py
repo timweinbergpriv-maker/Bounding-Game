@@ -20,9 +20,13 @@ from build_radio import MOODS, RADIO_RATE, receive, transmit, waver
 from build_sounds import RATE, SOURCES as HERE, TARGET, fade, gain, level, mono
 from build_voices import split
 
-MISSIONS = Path(__file__).parents[2] / "src/Sim/Campaign/Missions"
-FACE_TO_FACE = -19
+MISSIONS = Path(__file__).parents[2] / "src/Sim/Campaign"
+FACE_TO_FACE = -13.5
 READABLE_LENGTH = 48
+
+# In hundredths of a second. A word as short as this is never followed by such a break, not even before a hard consonant.
+LONGEST_SCRAP = 10
+SHORTEST_BREAK = 7
 
 
 def name_of(text):
@@ -42,8 +46,23 @@ def read(path):
     return resample_poly(mono(sound), RATE // step, rate // step)
 
 
+def without_false_start(line, sound):
+    """The voice sometimes begins a word, breaks off and says it again: a scrap, silence and only then the sentence."""
+    size = RATE // 100
+    loudness = np.sqrt(np.mean(sound[: len(sound) // size * size].reshape(-1, size) ** 2, axis=1))
+    is_loud = loudness > 0.03 * np.percentile(loudness, 95)
+    begin = int(np.argmax(is_loud))
+    end = begin + int(np.argmin(is_loud[begin:]))
+    again = end + int(np.argmax(is_loud[end:]))
+    if end - begin > LONGEST_SCRAP or again - end < SHORTEST_BREAK:
+        return sound
+    print(f"Ansatz weggeschnitten ({again - begin}0 ms): {line['speaker']}: {line['text']}")
+    return sound[max(0, again - 2) * size:]
+
+
 def save(line, sound):
     """Breath and room before the first and after the last word are gone by now."""
+    sound = without_false_start(line, sound)
     if line["kind"] == "funk":
         push, loudness = MOODS["angespannt"]
         sound, rate = fade(receive(waver(transmit(sound, push))), 0.004, 0.03), RADIO_RATE
@@ -58,7 +77,7 @@ def save(line, sound):
 
 
 def main():
-    code = re.sub(r'"\s*\+\s*"', "", "\n".join(file.read_text("utf-8") for file in sorted(MISSIONS.glob("*.cs"))))
+    code = re.sub(r'"\s*\+\s*"', "", "\n".join(file.read_text("utf-8") for file in sorted(MISSIONS.rglob("*.cs"))))
     groups = {}
     for line in json.loads((HERE / "texte.json").read_text("utf-8")):
         folder = HERE / "de" / line["kind"] / line["speaker"]
@@ -78,9 +97,10 @@ def main():
             print(f"Aufnahme fehlt: {original.relative_to(HERE)}")
             continue
         pieces = split(read(original))
-        if len(pieces) != len(lines):
+        if len(pieces) < len(lines):
             raise SystemExit(f"{original}: {len(pieces)} Sätze gefunden, {len(lines)} erwartet")
-        for line, piece in zip(lines, pieces):
+        # The speaker tries the first ones several times before she reads the list in one go. That comes last.
+        for line, piece in zip(lines, pieces[-len(lines):]):
             save(line, piece)
     print(f"{len(list((TARGET / 'campaign').rglob('*.ogg')))} Aufnahmen in {TARGET / 'campaign'}")
 

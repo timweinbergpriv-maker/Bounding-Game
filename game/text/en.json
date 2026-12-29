@@ -348,5 +348,7 @@
   "Über das Internet muss der Router von dem, der eröffnet, den Mitspieler durchlassen. Das Spiel bittet den Router selbst darum und sagt dir, ob es geklappt hat und was sonst zu tun ist. Fragt Windows beim ersten Mal, ob das Spiel ins Netzwerk darf, erlaube es. Ihr braucht beide dieselbe Fassung des Spiels.": "Over the internet, the host's router has to let the other player through. The game asks the router for this itself and tells you whether it worked and what else needs doing. If Windows asks the first time whether the game may use the network, allow it. You both need the same version of the game.",
   "Über einen Fluss kommen Soldaten nur auf Brücken. Weitere Flüsse münden in den ersten.": "Soldiers can cross a river only on bridges. Further rivers flow into the first one.",
   "Überschreibt diesen Spielstand mit dem jetzigen Stand.": "Overwrites this saved game with the current state.",
-  "„{0}“ überschreiben?": "Overwrite “{0}”?"
+  "„{0}“ überschreiben?": "Overwrite “{0}”?",
+  "wartet auf Pioniere": "waiting for engineers",
+  "Setzt du mehrere Gebäude, baut ein Trupp sie der Reihe nach. Ein neues Gebäude holt niemanden von der Arbeit weg. Soll es zuerst drankommen, schick den Trupp mit einem Rechtsklick dorthin.": "If you place several buildings, a squad puts them up one after the other. A new building takes nobody away from their work. If it is to come first, send the squad there with a right click."
 }

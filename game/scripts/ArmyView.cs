@@ -18,6 +18,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>Nearer to the camera than this, every man is drawn anew in every picture.</summary>
     private const float CloseUp = 18;
 
+    /// <summary>With more men than this in view, those farther away move less smoothly.</summary>
+    private const int Crowd = 90;
+
+    private const float OutOfSight = 0.25f;
+
     private const float CrouchedHeight = 1.1f;
 
     private static readonly Color OwnColor = Colors.White;
@@ -61,9 +66,6 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     public IReadOnlyCollection<int> Selected => _selected;
 
-    /// <summary>False for a picture without the signs that help to lead a match.</summary>
-    public bool ShowsSigns { get; init; } = true;
-
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
@@ -79,6 +81,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     /// <summary>So far a man lying down reaches forward with his weapon and back with his feet.</summary>
     private const float ProneReach = 1.25f;
     private const float LegReach = 0.95f;
+
+    private readonly Edges _edges = new(session.Map, earthworks);
 
     public static string TypeName(SquadType type) => OperationText.NameOf(type);
 
@@ -140,8 +144,9 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
                 continue;
             }
             view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
-            var pause = PauseAt(camera, place);
-            view.Ground = pause == 0 ? _ground : null;
+            var distance = camera?.GlobalPosition.DistanceTo(place) ?? 0;
+            var pause = PauseAt(camera, place, distance, _shown.Count);
+            view.Ground = distance < 80 && pause < OutOfSight ? _ground : null;
             view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
             var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
@@ -162,7 +167,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             _untilOpening = OpeningPause;
         }
         Gather((float)delta);
-        if (ShowsSigns) ShowSuspicions();
+        ShowSuspicions();
     }
 
     /// <summary>Works out what stays the same until the next step of the simulation, which is most of it.</summary>
@@ -190,6 +195,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (now.IsAboard) continue;
             view.IsIndoors = IsIndoors(now.Position);
             view.Crowded = now.Stance == Stance.Prone && now.IsFit ? CrowdedBy(now.Position, now.Facing) : 0;
+            var stays = now.Stance != Stance.Prone && now.IsFit && now.Activity == Activity.Idle && now.Gesture != Gesture.Digging && !view.Builds;
+            var aside = stays ? _edges.Aside(now.Position, now.Lift) : SimVector.Zero;
+            view.Aside = new Vector3(aside.X, 0, aside.Y);
+            view.Edge = stays ? _edges.Ahead(now.Position + aside, now.Lift, Formations.Direction(now.Facing)) : null;
             view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
                 && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
             view.HasStretcher = keepers.Contains(now.Id);
@@ -390,12 +399,14 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             .Select(soldier => (soldier.SquadId, _soldiers[soldier.Id].Position + Vector3.Up * soldier.Height * 0.65f));
 
     /// <summary>Seconds between two changes of the body: far away or out of the picture nobody sees them.</summary>
-    private static float PauseAt(Camera3D? camera, Vector3 place)
+    private static float PauseAt(Camera3D? camera, Vector3 place, float distance, int men)
     {
         if (camera is null) return 0;
-        var distance = camera.GlobalPosition.DistanceTo(place);
-        if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return 0.25f;
-        return distance < 80 ? 0 : distance < 120 ? 0.03f : distance < 160 ? 0.06f : 0.1f;
+        if (distance > 12 && !camera.IsPositionInFrustum(place + Vector3.Up)) return OutOfSight;
+        // In a crowd nobody can follow every single man. His place still changes in every picture, only his limbs do not.
+        var isCrowd = men > Crowd;
+        if (distance < (isCrowd ? 30 : 80)) return 0;
+        return distance < 80 ? 0.025f : distance < 120 ? isCrowd ? 0.045f : 0.03f : distance < 160 ? isCrowd ? 0.08f : 0.06f : isCrowd ? 0.14f : 0.1f;
     }
 
     private readonly System.Func<Vector3, float> _ground = place => session.Map.SurfaceAt(place.ToSim());
@@ -423,6 +434,22 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             Mathf.Clamp(session.Map.ObstacleHeight(Mathf.FloorToInt(middle.X), Mathf.FloorToInt(middle.Y)), 0.4f, 1.1f));
     }
 
+    /// <summary>Pushes everybody around a blast away from it.</summary>
+    private void NoticeBlast(BlastEvent blast, Snapshot snapshot)
+    {
+        var size = GrenadeEffects.SizeOf(blast.Explosive);
+        var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
+        var reach = 2 + 3 * size;
+        foreach (var man in snapshot.Soldiers)
+        {
+            // Whoever is thrown away lies elsewhere by now. What counts is where he was seen last.
+            if (man.IsAboard || !_soldiers.TryGetValue(man.Id, out var view)) continue;
+            var distance = SimVector.Distance(view.Position.ToSim(), place.ToSim());
+            if (distance > reach) continue;
+            view.Blasted(place, Mathf.Min(3, size * 1.2f * (1 - distance / reach)));
+        }
+    }
+
     /// <summary>The man nearest to where a bullet has struck somebody.</summary>
     private void NoticeHit(ShotEvent shot, Snapshot snapshot)
     {
@@ -437,6 +464,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         {
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired(new Vector3(shot.To.X, shot.To.Y, shot.To.Z));
             if (simEvent is ShotEvent { HitSomeone: true } hit) NoticeHit(hit, snapshot);
+            if (simEvent is BlastEvent blast) NoticeBlast(blast, snapshot);
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
             if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }
@@ -453,7 +481,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
         view = new SoldierView(soldier.Id, type, soldier.Weapon, soldier.Gear, _uniforms[side],
-            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { ShowsSigns = ShowsSigns, Selected = _selected.Contains(soldier.SquadId) };
+            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         _soldiers[soldier.Id] = view;
         AddChild(view);
         return view;

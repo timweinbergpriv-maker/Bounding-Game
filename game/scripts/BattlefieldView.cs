@@ -131,12 +131,15 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     private static Vector3 LocalTo(Transform3D place, int x, int z) => place.AffineInverse() * new Vector3(x + 0.5f, place.Origin.Y, z + 0.5f);
 
-    /// <summary>Takes away what was drawn on a cell and shows what an explosion has left of it.</summary>
-    public void ShowWreck(int x, int z)
+    /// <summary>Takes away what was drawn on a cell and shows what an explosion has left of it. Returns what stood there.</summary>
+    /// <param name="blast">Where it has just gone off. A tree then topples away from it, else it lies there already.</param>
+    /// <param name="onLanding">Called with the place where the crown of a tree comes down.</param>
+    public Terrain? ShowWreck(int x, int z, Vector3? blast = null, Action<Vector3>? onLanding = null)
     {
-        if (_standingTrees.Remove(x, z) > 0 || Is(x, z, Terrain.FallenTree)) AddFallenTree(x, z);
-        _standingHedges.Remove(x, z);
-        if (_standingWalls.Remove(x, z) == 0 && !Is(x, z, Terrain.Rubble)) return;
+        var isTree = _standingTrees.Remove(x, z) > 0;
+        if (isTree || Is(x, z, Terrain.FallenTree)) AddFallenTree(x, z, blast, onLanding);
+        var isHedge = _standingHedges.Remove(x, z) > 0;
+        if (_standingWalls.Remove(x, z) == 0 && !Is(x, z, Terrain.Rubble)) return isTree ? Terrain.Tree : isHedge ? Terrain.Hedge : null;
         var sketch = new MeshSketch();
         var random = new Random(x * 1009 + z);
         for (var i = 0; i < 26; i++)
@@ -148,18 +151,59 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             sketch.Stone(random, 1);
         }
         AddChild(new MeshInstance3D { Mesh = sketch.Build(_stone ??= WorldMaterials.Surface(0.4f, 0.8f)) });
+        return Terrain.LowWall;
+    }
+
+    /// <summary>A tree on its way to the ground.</summary>
+    private sealed class Toppling(Node3D tree, Vector3 foot, float yaw, Action<Vector3>? onLanding)
+    {
+        private const float Seconds = 1.9f;
+        private const float Lying = 84;
+
+        private float _age;
+        private bool _hasLanded;
+
+        public bool Step(float seconds)
+        {
+            _age += seconds;
+            // It hesitates, falls faster and faster, and springs back once from its branches.
+            var share = Mathf.Min(1, _age / Seconds);
+            var after = _age - Seconds;
+            var angle = Lying * Mathf.Pow(share, 2.6f) - (after > 0 ? 5 * Mathf.Exp(-after * 3) * Mathf.Abs(Mathf.Sin(after * 6)) : 0);
+            tree.Transform = At(foot, yaw, angle);
+            if (after > 0 && !_hasLanded)
+            {
+                _hasLanded = true;
+                onLanding?.Invoke(foot + new Basis(Vector3.Up, yaw) * new Vector3(0, 0.3f, 4));
+            }
+            return after < 1.5f;
+        }
+
+        public static Transform3D At(Vector3 foot, float yaw, float angle = Lying) =>
+            new(new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, Mathf.DegToRad(angle)), foot + Vector3.Up * 0.35f * angle / Lying);
+    }
+
+    private readonly List<Toppling> _toppling = [];
+
+    public override void _Process(double delta)
+    {
+        for (var i = _toppling.Count - 1; i >= 0; i--)
+            if (!_toppling[i].Step((float)delta)) _toppling.RemoveAt(i);
     }
 
     /// <summary>The trunk lies beside its splintered stump.</summary>
-    private void AddFallenTree(int x, int z)
+    private void AddFallenTree(int x, int z, Vector3? blast, Action<Vector3>? onLanding)
     {
         var random = new Random(x * 1009 + z);
         var foot = new Vector3(x + 0.5f, 0, z + 0.5f);
         foot.Y = Ground(foot);
-        var turn = new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau) * new Basis(Vector3.Right, Mathf.DegToRad(84));
+        var yaw = random.NextSingle() * Mathf.Tau;
+        if (blast is { } burst && new Vector2(foot.X - burst.X, foot.Z - burst.Z) is var away && away.Length() > 0.3f) yaw = Mathf.Atan2(away.X, away.Y) + (random.NextSingle() - 0.5f) * 0.6f;
         var shape = random.Next(1, 5);
         if (!_fallenTrees.TryGetValue(shape, out var tree)) _fallenTrees[shape] = tree = Nature.Tree(shape, Fineness.Coarse, HasLeaves);
-        AddChild(new MeshInstance3D { Mesh = tree, Transform = new Transform3D(turn, foot + Vector3.Up * 0.35f) });
+        var trunk = new MeshInstance3D { Mesh = tree, Transform = Toppling.At(foot, yaw, blast is null ? 84 : 0) };
+        AddChild(trunk);
+        if (blast is not null) _toppling.Add(new Toppling(trunk, foot, yaw, onLanding));
         var sketch = new MeshSketch { Paint = new Color("6b5d4e"), Place = new Transform3D(Basis.Identity, foot) };
         sketch.Rod(Vector3.Down * 0.2f, Vector3.Up * 0.4f, 0.24f, 9);
         sketch.Paint = new Color("b39a74");
@@ -276,7 +320,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
         for (var i = 0; i < trees.Length; i++)
         {
-            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
+            _standingTrees.Add(Scatter.InTiles(_trees, trees[i], null, _standingTrees.TileSize, new Detail(Nature.Tree(i + 1, hasLeaves: HasLeaves), HasLeaves ? 34 : 55), new Detail(Nature.Tree(i + 1, Fineness.Coarse, HasLeaves), 125),
                 new Detail(Nature.Tree(i + 1, Fineness.Sparse, HasLeaves), 260), new Detail(Nature.Tree(i + 1, Fineness.Outline, HasLeaves), float.PositiveInfinity, false)));
         }
     }

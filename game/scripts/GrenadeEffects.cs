@@ -87,6 +87,18 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
 
     public override void _ExitTree() => session.Ticked -= Collect;
 
+    /// <summary>The last blast close to a place, if one has just gone off there.</summary>
+    public (Vector3 Place, float Size)? BlastNear(Vector3 place)
+    {
+        Blast? last = null;
+        foreach (var blast in _blasts)
+            if (blast is { Flashes: true, Age: < 1.5f } && blast.Place.DistanceTo(place) < 4 + 3 * blast.Size && (last is null || blast.Age < last.Age)) last = blast;
+        return last is null ? null : (last.Place, last.Size);
+    }
+
+    /// <summary>How large a blast is, as so many times that of a hand grenade.</summary>
+    public static float SizeOf(Explosive explosive) => explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket or Explosive.MortarBomb or Explosive.TankMine or Explosive.TankShell => MiddleSize, _ => 1 };
+
     /// <summary>A cloud of dust without fire, such as where a house falls in.</summary>
     public void RaiseDust(Vector3 place, float size) => Start(place, size, flashes: false);
 
@@ -178,7 +190,11 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
         var place = blast.Place + (flown + Wind * age + Vector3.Down * fall) * scale + Vector3.Up * 0.15f;
         var size = piece.Size * (0.45f + 1.1f * Mathf.Sqrt(share) + 0.4f * share) * scale;
         _puffs.SetInstanceTransform(index, new Transform3D(Basis.FromScale(Vector3.One * size), place));
-        _puffs.SetInstanceColor(index, new Color(first.Lerp(last, Mathf.Min(1, share * 2)), alpha));
+        var color = first.Lerp(last, Mathf.Min(1, share * 2));
+        // For a moment what is thrown up still glows from within.
+        var heat = blast.Flashes && (number < Jets || number >= Jets + Skirts) ? Mathf.Exp(-age * 5) : 0;
+        if (heat > 0.02f) color = color with { R = 1 + 3 * heat };
+        _puffs.SetInstanceColor(index, new Color(color, Mathf.Min(1, alpha * (1 + heat))));
     }
 
     private void ShowLump(int index, Blast blast, in Piece piece)
@@ -203,7 +219,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             }
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            Start(place, blast.Explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket or Explosive.MortarBomb or Explosive.TankMine => MiddleSize, _ => 1 }, flashes: true);
+            Start(place, SizeOf(blast.Explosive), flashes: true);
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);

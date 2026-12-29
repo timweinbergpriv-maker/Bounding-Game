@@ -135,6 +135,15 @@ public sealed class Soldier
     /// <summary>The tick at which he last went down.</summary>
     internal int FellAt { get; private set; }
 
+    /// <summary>Until this tick a blast keeps him on the ground, and until the other one he gets up again.</summary>
+    private int _downUntil, _dazedUntil;
+
+    /// <summary>True while a blast has him lying there, able to do nothing.</summary>
+    internal bool IsKnockedDown => _world.Tick < _downUntil && Condition.IsConscious;
+
+    /// <summary>True until he has also got up again.</summary>
+    internal bool IsDazed => _world.Tick < _dazedUntil && Condition.IsConscious;
+
     /// <summary>Until this tick he puts away the ammunition that he was last given.</summary>
     internal int RefillsUntil { get; set; }
 
@@ -215,6 +224,13 @@ public sealed class Soldier
             WantedVelocity = Vector2.Zero;
             return;
         }
+        if (IsDazed)
+        {
+            WantedVelocity = Vector2.Zero;
+            // Up on his knees, unless what comes in keeps his head down.
+            if (_world.Tick == _downUntil && Condition is { Wound: < Wound.Severe, Pressure: < Pressure.Pinned }) Stance = Stance.Kneeling;
+            return;
+        }
         _mind.Think();
         if (Action?.Step(this) is ActionStatus.Done or ActionStatus.Failed)
         {
@@ -244,12 +260,27 @@ public sealed class Soldier
     /// <summary>Makes him decide anew at once instead of at his next regular turn.</summary>
     internal void Reconsider() => _mind.IsUrgent = true;
 
+    /// <summary>True for a house he will not go into or stay in, because a tank has it under its gun.</summary>
+    internal bool Shuns(Building house) => _mind.IsDeathTrap(house);
+
     /// <summary>The reflex to the first near shot.</summary>
     internal void Startle()
     {
         if (Action is { IsInterruptible: false }) return;
         Stance = Stance.Prone;
         Reconsider();
+    }
+
+    /// <summary>A blast throws him to the ground. What he was told to do he takes up again afterwards.</summary>
+    internal void KnockDown(float seconds)
+    {
+        Drop();
+        Stance = Stance.Prone;
+        WantedVelocity = Velocity = Vector2.Zero;
+        WantedFacing = Facing;
+        Activity = Activity.Idle;
+        _downUntil = Math.Max(_downUntil, _world.Tick + World.Ticks(seconds));
+        _dazedUntil = _downUntil + World.Ticks(Balance.Default.Grenades.RisingSeconds);
     }
 
     internal void FallDown()
@@ -408,6 +439,15 @@ public sealed class Squad
     /// <summary>The mission the squad takes part in, which then gives it its orders.</summary>
     internal DrawnMission? Mission { get; set; }
 
+    /// <summary>
+    /// True for engineers from the order to put up a building until no building is left to be put
+    /// up, or until they get another order. In between they go from one site to the next.
+    /// </summary>
+    internal bool IsBuilding { get; private set; }
+
+    /// <summary>The number of the building they are at or on their way to, or -1.</summary>
+    [field: IfMissing(-1)] internal int Site { get; private set; } = -1;
+
     /// <summary>Middle and facing of the last order, to return to after a fight.</summary>
     internal Vector2 OrderCentre { get; private set; }
     internal float OrderFacing { get; private set; }
@@ -492,6 +532,7 @@ public sealed class Squad
 
     internal void Follow(Order order, Vector2 centre, float facing)
     {
+        LeaveSites();
         if (Ride is not null)
         {
             _world.Vehicles.LetOut(this, order, centre, facing);
@@ -505,6 +546,12 @@ public sealed class Squad
         Assign([.. Fit], centre, facing, Formation);
     }
 
+    /// <summary>Takes on a building, or with -1 whichever comes next once the squad has finished what it is at.</summary>
+    internal void TakeSite(int structure) => (IsBuilding, Site) = (true, structure);
+
+    /// <summary>The squad has been told to do something else, or nothing is left to be put up.</summary>
+    internal void LeaveSites() => (IsBuilding, Site) = (false, -1);
+
     /// <summary>Sets where the squad is to end up, without telling anyone to go yet.</summary>
     internal void Head(Vector2 centre, float facing)
     {
@@ -515,6 +562,7 @@ public sealed class Squad
 
     internal void Halt()
     {
+        LeaveSites();
         if (Ride is not null && !_world.Vehicles.StopBoarding(this)) return;
         HasDestination = false;
         Way = null;
@@ -681,6 +729,8 @@ public sealed class Squad
     {
         const float PostReach = 0.6f;
         if (!HasDestination || _world.Map.HouseAt(OrderCentre) is not { } house) return;
+        // Nobody is sent to a window a tank has under its gun.
+        if (_world.Destruction.IsShelled(house, 30)) return;
         var posts = HousePosts(house, OrderCentre, OrderFacing);
         var men = Fit.Where(man => man != _leader && man.Condition.Pressure < Pressure.Paralysed).ToList();
         for (var i = 0; i < posts.Count && posts[i].IsFront; i++)

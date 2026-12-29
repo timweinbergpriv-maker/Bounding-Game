@@ -67,7 +67,7 @@ internal static class Reporter
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
             soldier.Lift - soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), GestureOf(soldier),
-            soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null);
+            soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null, soldier.IsKnockedDown);
     }
 
     private static Gesture GestureOf(Soldier soldier)
@@ -77,7 +77,7 @@ internal static class Reporter
         // Ammunition is put away only by a man who has his hands free and his head up.
         var isFree = gesture is Gesture.None or Gesture.Resting && soldier is { Activity: Activity.Idle, Vehicle: null, IsCarried: false }
             && soldier.Condition is { IsConscious: true, Pressure: < Pressure.Pinned };
-        return isFree && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
+        return isFree && !soldier.IsDazed && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
     }
 
     private static string? Trouble(World world, Squad squad)
@@ -87,6 +87,9 @@ internal static class Reporter
         // The player has just asked for something that cannot be done: that is what he wants to know now.
         if (squad.Reasons.Refusal is { } refusal) return refusal;
         if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
+        // Ordered into a house and not in it: the player wants to know why before anything else.
+        if (squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is { } house && fit.Exists(man => man.Shuns(house)))
+            return "Weicht dem Panzer aus, geht danach zurück ins Haus";
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
         if (fit.All(m => m.Weapon.Total == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
@@ -128,6 +131,8 @@ internal static class Reporter
             case NewsEvent news when news.Player != player:
                 return null;
             case RadioEvent report when world.Soldiers[report.SoldierId].Squad.Player != player:
+                return null;
+            case ThrownEvent thrown when world.Soldiers[thrown.SoldierId].Squad.Player != player && !seen.Contains(thrown.SoldierId):
                 return null;
             case CasualtyEvent casualty when world.Soldiers[casualty.SoldierId].Squad.Player != player && !seen.Contains(casualty.SoldierId):
                 return null;

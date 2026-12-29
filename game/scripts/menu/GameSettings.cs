@@ -42,7 +42,7 @@ public static class GameSettings
     public static readonly Setting EdgeScroll = new("edge_scroll", "Kamera am Bildrand verschieben", ["An", "Aus"], 1, "Die Kamera fährt los, wenn du die Maus an den Rand des Bildes schiebst.");
     public static readonly Setting PauseInBackground = new("pause_in_background", "Pause beim Verlassen des Fensters", ["An", "Aus"], 0, "Hält das Gefecht an, sobald du zu einem anderen Programm wechselst.");
     public static readonly Setting AutoSave = new("auto_save", "Automatisch sichern", ["Aus", "Alle 2 Minuten", "Alle 5 Minuten", "Alle 10 Minuten"], 2,
-        "Sichert Operationen und Einsätze von selbst, auch wenn du sie verlässt. Die letzten drei Stände findest du unter „Spiel laden“.");
+        "Sichert Operationen und Einsätze von selbst, auch wenn du sie verlässt. Die letzten drei Stände findest du unter „Spielstände“.");
     public static readonly Setting TextSize = new("text_size", "Schriftgröße", ["Klein", "Normal", "Groß"], 1, "Macht alle Texte und Anzeigen kleiner oder größer.");
 
     public static readonly Setting OrderApproach = new("order_approach", "Vorgehen", ["Schnell", "Vorsichtig", "Schleichend"], 1, "Wie sich die Trupps auf dem Weg verhalten.",
@@ -65,6 +65,13 @@ public static class GameSettings
         "Die Soldaten schießen nicht, auch nicht zurück. So bleiben sie länger unentdeckt.",
     ]);
 
+    public static readonly Setting OrderFormation = new("order_formation", "Formation", ["Keil", "Linie", "Reihe"], 0, "Wie sich der Trupp am Ziel aufstellt. Gilt ab dem nächsten Befehl.",
+    [
+        "Vorn einer, die anderen seitlich dahinter. Gut nach allen Seiten.",
+        "Alle nebeneinander. Nach vorn kann jeder schießen.",
+        "Alle hintereinander. Gut auf engen Wegen, nach vorn aber schwach.",
+    ]);
+
     public static readonly Setting Display = new("display", "Anzeige", ["Fenster", "Vollbild"], 0, "Zeigt das Spiel in einem Fenster oder auf dem ganzen Bildschirm.");
     public static readonly Setting VSync = new("vsync", "VSync", ["An", "Aus"], 0, "Verhindert, dass das Bild bei Bewegung zerreißt. Ausgeschaltet reagiert die Maus etwas schneller.");
     public static readonly Setting FrameLimit = new("frame_limit", "Bilder pro Sekunde", ["60", "120", "Unbegrenzt"], 2, "Begrenzt die Bildrate. Weniger Bilder halten den Rechner kühler und leiser.");
@@ -81,17 +88,17 @@ public static class GameSettings
     public static readonly Setting AmbienceVolume = Volume("ambience_volume", "Umgebung", "Wind, Vögel und andere Geräusche der Landschaft.");
     public static readonly Setting InterfaceVolume = Volume("interface_volume", "Menüs", "Geräusche beim Klicken in den Menüs.");
 
-    public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem.");
-    public static readonly Setting RadioText = new("radio_text", "Funk mitlesen", ["An", "Aus"], 0, "Zeigt die Funkmeldungen im Gefecht unten links als Text.");
+    public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem, im Gefecht unten links.");
 
-    public static readonly IReadOnlyList<Setting> Play = [Language, CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll, PauseInBackground, AutoSave, TextSize];
-    public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule];
+    public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground];
+    public static readonly IReadOnlyList<Setting> Camera = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll];
+    public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule, OrderFormation];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
-    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, RadioVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
-    public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioText];
+    public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
+    public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioVolume];
 
     // Whoever has never chosen begins with the easy opponent and few men. A stored choice always stays as it is.
-    public static readonly Setting Opponent = new("opponent", "Computergegner", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    public static readonly Setting Opponent = new("opponent", "Können", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
     [
         "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
         "Der Computer baut zügig auf und kämpft um jeden Ort.",
@@ -113,26 +120,34 @@ public static class GameSettings
         "Ihr haltet einen Stützpunkt. Der Computer greift in Wellen an, jede stärker als die vorige.",
     ]);
 
-    public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Fertig"], 0, "Woher die Karte kommt.",
+    /// <summary>What the page for a new game sets up.</summary>
+    public static readonly Setting Mode = new("new_mode", "Spielart", ["Operation", "Verteidigung", "Eigenes Gefecht"], 0, "Was du spielst.",
     [
-        "Eine zufällig erzeugte Karte. Größe, Gelände, Orte und Bewuchs stellst du selbst ein.",
-        "Eine von Hand gestaltete Karte zum direkten Losspielen.",
+        "Stützpunkt aufbauen, Orte einnehmen",
+        "Stellung gegen Angriffswellen halten",
+        "Beide Seiten selbst aufstellen",
     ]);
 
-    /// <summary>Which of the maps made by hand.</summary>
-    public static readonly Setting MadeMap = new("map_made", "Fertige Karte", [.. MapCatalog.All.Select(map => map.Name)], 0, "Jede dieser Karten ist für beide Seiten gleich gut.",
-        [.. MapCatalog.All.Select(map => map.Description)]);
+    /// <summary>A map made by chance, or one of those made by hand.</summary>
+    public static readonly Setting MapChoice = new("map_choice", "Karte", ["Zufällig", .. MapCatalog.All.Select(map => map.Name)], 0, "Eine zufällig erzeugte Karte oder eine von Hand gestaltete.",
+    [
+        "Jedes Mal eine andere. Größe, Gelände, Orte und Bewuchs stellst du selbst ein.",
+        .. MapCatalog.All.Select(map => map.Description),
+    ]);
+
+    public static bool IsMapRandom => MapChoice.Choice == 0;
 
     /// <summary>What a match passes on to say which map is played.</summary>
-    public static string MapCode => MapKind.Pick(Map.ToCode(), MapCatalog.All[MadeMap.Choice].Code);
-    public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
+    public static string MapCode => IsMapRandom ? Map.ToCode() : MapCatalog.All[MapChoice.Choice - 1].Code;
+
+    public static readonly Setting Force = new("force", "Soldaten je Seite", ["Klein, ab 24", "Mittel, ab 45", "Groß, ab 70"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
     [
         "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
         "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Der Nachschub wächst mit.",
         "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Der Nachschub wächst mit. Braucht einen schnellen Rechner und am besten eine große Karte.",
     ]);
     /// <summary>What decides an operation. The other three only show where they matter.</summary>
-    public static readonly Setting Victory = new("victory", "Sieg durch", ["Stützpunkt", "Rückhalt", "Letzter Mann", "Ohne Ende"], 0, "Wodurch eine Operation entschieden wird.",
+    public static readonly Setting Victory = new("victory", "Du gewinnst durch", ["Stützpunkt", "Rückhalt", "Letzter Mann", "Ohne Ende"], 0, "Wodurch eine Operation entschieden wird.",
     [
         "Es gewinnt, wer den Hauptstützpunkt des Gegners lange genug hält. Sonst beendet nichts die Partie.",
         "Wie „Stützpunkt“. Außerdem verliert, wer zu lange weniger Orte hält als der Gegner.",
@@ -223,9 +238,9 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MapKind).Append(MadeMap).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(Mode).Append(MapChoice).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
-    private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
+    private static IEnumerable<Setting> All => Play.Concat(Camera).Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 
     /// <summary>Raised after any change, for what shows a setting outside the settings screen.</summary>
     public static event Action? Changed;
@@ -246,6 +261,7 @@ public static class GameSettings
         }
         Map = _wish = Map.Fitted();
         Controls.Load(file);
+        Fold.Load(file);
         Hints.Style();
         Apply(window);
     }
@@ -324,8 +340,8 @@ public static class GameSettings
         Changed?.Invoke();
     }
 
-    /// <summary>To be called after a shortcut has got another key.</summary>
-    public static void KeysChanged()
+    /// <summary>To be called after something changed that is stored here but kept elsewhere, such as a key or a folded plate.</summary>
+    public static void Keep()
     {
         Save();
         Changed?.Invoke();
@@ -347,6 +363,7 @@ public static class GameSettings
         file.SetValue(Section, HostAddressKey, HostAddress);
         file.SetValue(Section, PlayerNameKey, PlayerName);
         Controls.Save(file);
+        Fold.Save(file);
         var error = file.Save(Path);
         if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");
     }

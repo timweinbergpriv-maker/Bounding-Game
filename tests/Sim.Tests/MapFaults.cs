@@ -59,9 +59,10 @@ internal static class MapFaults
             return false;
         }
 
-        // A fence that heads straight for the house, after the free ground around it.
+        // A fence that heads straight for the house, unless it only comes up to the fence around it.
         bool Runs(int x, int z, int stepX, int stepZ) =>
-            Enumerable.Range(2, 3).All(i => IsFence(x + stepX * i, z + stepZ * i));
+            Enumerable.Range(2, 3).All(i => IsFence(x + stepX * i, z + stepZ * i))
+            && !Enumerable.Range(1, 3).Any(i => IsFence(x + stepX * i + stepZ, z + stepZ * i + stepX) || IsFence(x + stepX * i - stepZ, z + stepZ * i - stepX));
 
         // Bushes grow as they like, so a wall has to be part of it.
         bool IsCrossing(int x, int z)

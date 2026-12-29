@@ -342,16 +342,7 @@ public sealed class Simulation
                 break;
             // Told to dig in at a place, a squad leaves its mission as it does for a march order.
             case FortifyCommand build when build.IsValid && squads.Count > 0:
-                var builders = squads.Where(squad => squad.Reasons.WhyUnable(build.Kind) is null).ToList();
-                if (builders.Count == 0)
-                {
-                    foreach (var squad in squads) squad.Reasons.Refuse(squad.Reasons.WhyUnable(build.Kind)!);
-                }
-                foreach (var squad in builders)
-                {
-                    _world.Missions.Release(squad);
-                    squad.Tactics.Build(build.Kind, Clamp(build.From), Clamp(build.To));
-                }
+                Fortify(squads, build);
                 break;
             case ConductCommand { IsValid: true } conduct when squads.Count > 0:
                 foreach (var squad in squads) squad.Take(conduct);
@@ -364,6 +355,32 @@ public sealed class Simulation
                 return;
         }
         _history.Add(new IssuedCommand(Tick, player, command));
+    }
+
+    /// <summary>Whoever can build it sets to work. A line that was drawn is shared out along its length, so that several squads do not get in each other's way.</summary>
+    private void Fortify(List<Squad> squads, FortifyCommand build)
+    {
+        var skill = build.HasCoveredWay ? WorkKind.Dugout : build.Kind;
+        var builders = squads.Where(squad => squad.Reasons.WhyUnable(skill) is null).ToList();
+        if (builders.Count == 0)
+        {
+            foreach (var squad in squads) squad.Reasons.Refuse(squad.Reasons.WhyUnable(skill)!);
+            return;
+        }
+        Vector2[] path = [.. build.Path.Select(Clamp)];
+        // A mere point every squad understands in its own way.
+        var isLine = WorkLayout.Length(path) >= WorkLayout.ShortestLine;
+        var along = WorkLayout.Along(path);
+        var all = builders.Sum(squad => squad.Fit.Count());
+        var before = 0;
+        foreach (var squad in builders.OrderBy(squad => isLine ? Vector2.Dot(squad.Centre, along) : 0).ToList())
+        {
+            var men = squad.Fit.Count();
+            _world.Missions.Release(squad);
+            squad.LeaveSites();
+            squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men));
+            before += men;
+        }
     }
 
     /// <summary>Sent off together with the vehicle it sits in, a squad drives along and does not get out.</summary>
@@ -423,6 +440,7 @@ public sealed class Simulation
     private void Act(Squad squad, ActCommand command)
     {
         var target = Vector2.Clamp(command.Target, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+        if (command.Deed is Deed.Storm or Deed.BreakAway or Deed.Board or Deed.Clear or Deed.Entrench) squad.LeaveSites();
         if (squad.Vehicle is { } vehicle)
         {
             if (command.Deed is Deed.Storm or Deed.BreakAway) _world.Missions.Release(squad);

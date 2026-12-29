@@ -167,15 +167,19 @@ public static class ManualFacts
         {
             var seconds = kind switch { WorkKind.Trench => rules.TrenchSeconds, WorkKind.Sandbags => rules.SandbagSeconds, _ => rules.FoxholeSeconds };
             yield return new("Wer", "Alle Trupps zu Fuß");
+            yield return Longest();
             yield return new("Arbeit je Meter", Words.Of($"{seconds:0} Sekunden für einen Soldaten, {seconds / rules.EngineerSpeed:0} für einen Pionier"));
             yield break;
         }
         var pieces = PiecesOf(values);
         yield return new("Wer", "Nur Pioniere");
+        if (kind != WorkKind.GunNest) yield return Longest();
         yield return new("Kosten", pieces > 1 ? Words.Of($"{pieces * values.Cost:0} Nachschub für {values.Line:0} m") : Supply(values.Cost));
         yield return new("Arbeit", Words.Of($"{values.Seconds / rules.EngineerSpeed:0} Sekunden je Stück für einen Pionier, {pieces} Stück"));
         yield return new("Wegräumen", Words.Of($"{values.ClearSeconds / rules.EngineerSpeed:0} Sekunden je Stück für einen Pionier"));
     }
+
+    private static ManualFact Longest() => new("Länge", Words.Of($"Frei wählbar, höchstens {Rules.Works.LongestLine:0} m auf einmal"));
 
     /// <summary>How many pieces come of it when it is ordered at a point.</summary>
     public static int PiecesOf(EngineeringValues values) => (int)MathF.Round(values.Line / values.Spacing) + 1;
@@ -264,7 +268,7 @@ public static class ManualFacts
     private static string PerMinute(float inflow)
     {
         float Of(ForceSize force) => inflow * Rules.Operation.Forces[force].Supply;
-        return Words.Of($"{Of(ForceSize.Small):0}, {Of(ForceSize.Medium):0} oder {Of(ForceSize.Large):0} Nachschub je Minute, je nach Mannstärke");
+        return Words.Of($"{Of(ForceSize.Small):0}, {Of(ForceSize.Medium):0} oder {Of(ForceSize.Large):0} Nachschub je Minute, je nach Größe der Armeen");
     }
 
     private static string Metres(float metres) => Words.Of($"{metres:0} m");

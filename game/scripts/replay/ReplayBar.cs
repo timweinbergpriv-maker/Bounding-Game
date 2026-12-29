@@ -12,7 +12,7 @@ public partial class ReplayBar(ReplaySession session, Action<ReplaySession> show
 {
     private const int Leap = 30 * Simulation.TicksPerSecond;
 
-    private readonly Label _note = MenuStyle.BattleText("", 16, MenuStyle.Light, bold: true);
+    private readonly Label _note = MenuStyle.BattleText("", 14, MenuStyle.Light, bold: true);
     private readonly CancellationTokenSource _left = new();
     private TimeLine _line = null!;
     private PanelChoice _hold = null!;
