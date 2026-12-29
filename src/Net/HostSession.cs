@@ -94,12 +94,15 @@ public sealed class HostSession : IGameSession, IRematch, IDisposable
     /// </summary>
     public bool PlaysAlone { get; set; }
 
+    /// <summary>True while somebody else is in the match.</summary>
+    public bool HasGuest => Players.Any();
+
     /// <summary>Why the match waits, while it does.</summary>
     public Absence Missing { get; private set; }
 
     public bool WantsRematch { get; private set; }
     public bool OtherWantsRematch => Players.Any(guest => guest.WantsRematch);
-    public bool CanRematch => State == HostState.Running && Players.Any();
+    public bool CanRematch => State == HostState.Running && HasGuest;
 
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();

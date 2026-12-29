@@ -33,6 +33,7 @@ public enum MatchKind
 /// </param>
 /// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
+/// <param name="IsTogether">Who hosts and who joins lead one side together against the computer: <c>--together</c> beside <c>--host</c>.</param>
 /// <param name="LagMs">Makes the line worse by this many milliseconds each way, to try out the internet at home.</param>
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
@@ -47,7 +48,8 @@ public sealed record MatchLaunch(
     GameMode Mode = GameMode.Operation, BotLevel Level = BotLevel.Normal, DefenceOptions? Defence = null,
     Invite? Invite = null,
     IPEndPoint[]? AddressServers = null,
-    int RematchAfter = 0)
+    int RematchAfter = 0,
+    bool IsTogether = false)
 {
     /// <summary>What the next match will be. A lobby or a list of saved matches may set this before it changes to the match.</summary>
     public static MatchLaunch Next { get; set; } = FromCommandLine(OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()));
@@ -74,6 +76,7 @@ public sealed record MatchLaunch(
                 "--waves" => launch with { Defence = new DefenceOptions(Number(value, new DefenceOptions().Waves)) },
                 "--lesson" when ScenarioCatalog.Find(value) is { } lesson => launch with { Scenario = lesson },
                 "--load" when value.Length > 0 => launch with { Loaded = SaveFiles.Load(new SavedGame(value, null, default)) },
+                "--together" => launch with { IsTogether = true },
                 "--netlog" => launch with { IsLogged = true },
                 "--rematch" => launch with { RematchAfter = Math.Clamp(Number(value, 20), 1, 3600) },
                 "--stun" => launch with { AddressServers = [.. value.Split(',').Select(server => IPEndPoint.TryParse(server, out var parsed) ? parsed : null).OfType<IPEndPoint>()] },

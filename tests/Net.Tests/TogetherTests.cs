@@ -113,6 +113,26 @@ public class TogetherTests
     }
 
     [Fact]
+    public void A_broken_line_brings_the_other_player_back_into_the_match_that_went_on_without_him()
+    {
+        using var table = Operation();
+        table.TruthFor = 0;
+        var client = table.Join();
+        table.Run(3);
+        table.Host.PlaysAlone = true;
+
+        table.Cut(client);
+        table.Run(0.5);
+        Assert.Equal(ClientState.Joined, client.State);
+        var before = client.Current.Tick;
+        table.Run(4);
+        Assert.Equal(HostState.Running, table.Host.State);
+        Assert.Equal(0, client.Player);
+        Assert.True(client.Current.Tick > before + 50, $"The picture stands at tick {client.Current.Tick}, it was at {before} before.");
+        Table.AssertSameState(table.Truth[client.Current.Tick], client.Current);
+    }
+
+    [Fact]
     public void Going_on_alone_means_nothing_against_each_other()
     {
         using var table = new Table();

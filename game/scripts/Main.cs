@@ -105,16 +105,7 @@ public partial class Main : Node3D
                 var simulation = NewSetup().CreateSimulation();
                 Inspection.AddSquads(simulation);
                 simulation.AllowsTrials = Inspection.IsWanted;
-                // An operation needs an opponent who builds up and takes sites as well.
-                IBot[] opponents = Inspection.IsAlone ? [] :
-                [
-                    simulation.Mode switch
-                    {
-                        GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
-                        GameMode.Defence => new WaveBot(1, simulation.Map),
-                        _ => new GarrisonBot(1, simulation.Map),
-                    },
-                ];
+                IBot[] opponents = Inspection.IsAlone ? [] : Opponents(simulation);
                 Open(new LocalSession(simulation, player: 0, [.. opponents, .. Inspection.Staging()]));
                 break;
             case MatchKind.Host:
@@ -128,7 +119,8 @@ public partial class Main : Node3D
                     _status.Say("Hier läuft schon ein eröffnetes Spiel.", Words.Of($"Der Port {_launch.Port} ist belegt. Schließe das andere Spiel auf diesem Rechner.\n{BackHint}"));
                     break;
                 }
-                Open(new HostSession(NewSetup(), Line(_line)));
+                // Two people on one side need the computer on the other, which the host then leads for both.
+                Open(new HostSession(NewSetup() with { Together = _launch.IsTogether }, Line(_line), opponents: _launch.IsTogether ? Opponents : null));
                 // Two ways in for a player from the internet: the router passes the port on when asked,
                 // or both games call each other at the same time, for which each has to know its own address.
                 _router = RouterPort.Open(_launch.Port);
@@ -203,8 +195,21 @@ public partial class Main : Node3D
         GetWindow().Title = title;
         // The session has to go on while a menu holds everything else.
         ProcessMode = ProcessModeEnum.Always;
+        _status.ShowsTraffic = _launch.IsLogged;
         AddChild(_status);
     }
+
+    /// <summary>The computer on the other side. Every match needs one of its own, because it remembers what it has seen.</summary>
+    private IBot[] Opponents(Simulation simulation) =>
+    [
+        simulation.Mode switch
+        {
+            // An operation needs an opponent who builds up and takes sites as well.
+            GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
+            GameMode.Defence => new WaveBot(1, simulation.Map),
+            _ => new GarrisonBot(1, simulation.Map),
+        },
+    ];
 
     private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence);
 
@@ -363,7 +368,9 @@ public partial class Main : Node3D
                 : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
                 : NetStatus.AdviseHost(_launch.Port);
             _status.Say(NetStatus.Waiting(host.Missing), note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
-                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null);
+                _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null,
+                // Against the computer nobody has to wait for the other one.
+                _launch.IsTogether ? (NetStatus.GoOnAlone(hasBegun: host.Current.Tick > 0), () => host.PlaysAlone = true) : null);
         }
         else if (host is not null)
         {
@@ -386,6 +393,8 @@ public partial class Main : Node3D
         {
             _status.Say("");
         }
+        // Who went on alone gets the other player back with the same invitation.
+        _status.OfferInvite(!isDecided && host is { State: HostState.Running, PlaysAlone: true, HasGuest: false } ? () => host.PlaysAlone = false : null);
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 
