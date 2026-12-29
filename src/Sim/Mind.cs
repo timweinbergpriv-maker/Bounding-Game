@@ -34,6 +34,9 @@ internal sealed partial class Mind(World world, Soldier self)
 
     /// <summary>Filled and used up within one decision.</summary>
     [NotSaved] private readonly List<Option> _options = [];
+    [NotSaved] private readonly List<Contact> _targets = [];
+    [NotSaved] private readonly List<float> _worths = [];
+    private const int MostTargets = 4;
 
     /// <summary>The enemy he could shoot at right now, found anew in every decision.</summary>
     [NotSaved] private Contact? _inSight;
@@ -57,8 +60,17 @@ internal sealed partial class Mind(World world, Soldier self)
     private bool IsGunner => self.Weapon.Type == WeaponType.MachineGun;
 
     /// <summary>Close and dangerous enemies first; old and vague knowledge counts less.</summary>
-    public static Contact? MostUrgent(IEnumerable<Contact> contacts, Vector2 position) =>
-        contacts.MaxBy(contact => Urgency(contact, position));
+    public static Contact? MostUrgent(IReadOnlyList<Contact> contacts, Vector2 position)
+    {
+        Contact? most = null;
+        var urgency = 0f;
+        for (var i = 0; i < contacts.Count; i++)
+        {
+            var one = Urgency(contacts[i], position);
+            if (most is null || one > urgency) (most, urgency) = (contacts[i], one);
+        }
+        return most;
+    }
 
     public void Think()
     {
@@ -102,7 +114,7 @@ internal sealed partial class Mind(World world, Soldier self)
     private bool IsFaceToFace()
     {
         if (Condition.Spirit == Spirit.Broken) return false;
-        foreach (var contact in self.Knowledge.Contacts)
+        foreach (var contact in self.Knowledge.All)
             if (contact.IsVisible && IsAtHand(contact)) return true;
         return false;
     }
@@ -396,9 +408,7 @@ internal sealed partial class Mind(World world, Soldier self)
         var mayDefend = FireRule != FireRule.Hold || isUnderFire;
 
         var calm = Condition.Pressure switch { Pressure.Calm => 1f, Pressure.Pressed => 0.9f, _ => 0.4f };
-        var contacts = self.Knowledge.Contacts
-            .Where(c => !c.IsArmoured && Vector2.Distance(c.Position, self.Position) < self.Weapon.Values.Range)
-            .OrderByDescending(Worth).Take(4).ToList();
+        var contacts = FindTargets();
         // Whoever has taken aim fires first. Looking from one enemy to the next and back, no shot
         // would ever fall. Only an enemy a few steps away is reason enough to swing round.
         if (self.Action is FireAction { IsTakingAim: true } aiming && self.Knowledge.About(aiming.TargetId) is { } aimedAt
@@ -451,13 +461,38 @@ internal sealed partial class Mind(World world, Soldier self)
     /// How much a contact is worth shooting at. The squad spreads its rifles over the enemies;
     /// the machine gun always takes the most dangerous one.
     /// </summary>
+    /// <summary>The few enemies in range most worth a shot, the best first. Of equals the one with the lower number comes first.</summary>
+    private List<Contact> FindTargets()
+    {
+        _targets.Clear();
+        _worths.Clear();
+        foreach (var contact in self.Knowledge.All)
+        {
+            if (contact.IsArmoured || Vector2.Distance(contact.Position, self.Position) >= self.Weapon.Values.Range) continue;
+            var worth = Worth(contact);
+            var at = _worths.Count;
+            while (at > 0 && worth > _worths[at - 1]) at--;
+            if (at == MostTargets) continue;
+            if (_worths.Count == MostTargets)
+            {
+                _targets.RemoveAt(MostTargets - 1);
+                _worths.RemoveAt(MostTargets - 1);
+            }
+            _targets.Insert(at, contact);
+            _worths.Insert(at, worth);
+        }
+        return _targets;
+    }
+
     private float Worth(Contact contact)
     {
         var worth = Urgency(contact, self.Position) * (contact.Height > UprightHeight ? 2 : 1)
             * (contact.IsVisible && IsAtHand(contact) ? 3 : 1);
         if (self.Action is FireAction mine && mine.TargetId == contact.EnemyId) return worth * 1.3f;
         if (IsGunner) return worth;
-        var others = self.Squad.Members.Count(m => m != self && m.Action is FireAction theirs && theirs.TargetId == contact.EnemyId);
+        var others = 0;
+        foreach (var member in self.Squad.Members)
+            if (member != self && member.Action is FireAction theirs && theirs.TargetId == contact.EnemyId) others++;
         return worth / (1 + 0.5f * others);
     }
 

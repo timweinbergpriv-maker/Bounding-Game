@@ -199,9 +199,9 @@ public sealed class GameMap
     /// <summary>Brings a cell of a copy up to the state of the original. No house comes up during a match, they only go.</summary>
     internal void Write(int cell, CellState state)
     {
+        if (GroundOf(_terrain[cell]) != GroundOf(state.Terrain)) _regions = _sides = null;
         (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _gaps[cell]) = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Gaps);
         if (!state.HasHouse) _houses[cell] = null;
-        _regions = _sides = null;
         Changed?.Invoke(cell % Width, cell / Width);
     }
 

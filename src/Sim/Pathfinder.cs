@@ -18,18 +18,37 @@ public sealed class Pathfinder
     /// <summary>What a step costs a vehicle where it hardly fits through. It takes a long way round instead, but never gets stuck for good.</summary>
     private const int Tight = 400;
 
+    /// <summary>
+    /// How many cells a search looks at before it stops weighing every way round against the
+    /// others. From then on, and again each time it has looked at as many more, the rest of the
+    /// way counts for more, so that it heads for the goal. The way it finds may be a little
+    /// longer, but no search holds up the whole match.
+    /// </summary>
+    private const int PatientCells = 25_000;
+    private const float Haste = 0.25f;
+
     private readonly GameMap _map;
     private readonly int _clearance;
-    private readonly int[] _cost;
     private readonly bool[] _clear;
     private readonly bool[] _isPost;
     private readonly bool[] _isRoom;
-    private readonly int[] _distance;
-    private readonly int[] _cameFrom;
-    private readonly int[] _seenIn;
-    private readonly bool[] _closed;
-    private readonly PriorityQueue<int, int> _open = new();
+
+    /// <summary>What a search needs of a cell, side by side in memory: on large maps most of its time goes into fetching it.</summary>
+    private readonly Node[] _nodes;
+    private readonly OpenCells _open = new();
     private int _search;
+    private float _weight = 1;
+
+    private struct Node
+    {
+        /// <summary>Of a step onto the cell, or <see cref="Blocked"/>. Stays between searches.</summary>
+        public int Cost;
+        public int Distance;
+        public int CameFrom;
+
+        /// <summary>Twice the number of the search that reached it last, and one more once it is closed.</summary>
+        public int Seen;
+    }
 
     /// <summary>Cells looked at since the start: the measure of how much work the searches were.</summary>
     public int Effort { get; private set; }
@@ -41,14 +60,10 @@ public sealed class Pathfinder
         _map = map;
         _clearance = clearance;
         var cells = map.Width * map.Depth;
-        _cost = new int[cells];
         _clear = new bool[cells];
         _isPost = new bool[cells];
         _isRoom = new bool[cells];
-        _distance = new int[cells];
-        _cameFrom = new int[cells];
-        _seenIn = new int[cells];
-        _closed = new bool[cells];
+        _nodes = new Node[cells];
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
                 Measure(x, z);
@@ -68,20 +83,31 @@ public sealed class Pathfinder
 
         _search++;
         _open.Clear();
+        _weight = 1;
+        var looked = 0;
         Reach(from, 0, from);
         // A vehicle that cannot get to the place goes as near to it as it can.
         var (nearest, least) = (from, Estimate(from, to));
-        while (_open.TryDequeue(out var cell, out _))
+        while (_open.TryDequeue(out var cell))
         {
-            if (_closed[cell]) continue;
+            if (_nodes[cell].Seen == 2 * _search + 1) continue;
             if (cell == to) return Route(start, goal, from, to, straighten: extraCost is null);
-            _closed[cell] = true;
+            _nodes[cell].Seen = 2 * _search + 1;
             Effort++;
+            if (++looked % PatientCells == 0) Hurry(to);
             if (_clearance > 0 && Estimate(cell, to) < least) (nearest, least) = (cell, Estimate(cell, to));
             Expand(cell, to, extraCost);
         }
         return nearest == from ? null : Route(start, _map.Centre(nearest), from, nearest, straighten: true);
     }
+
+    private void Hurry(int goal)
+    {
+        _weight += Haste;
+        _open.Reorder(cell => _nodes[cell].Distance + Weighed(cell, goal));
+    }
+
+    private int Weighed(int cell, int goal) => (int)(Estimate(cell, goal) * _weight);
 
     private void UpdateAround(int x, int z)
     {
@@ -98,7 +124,7 @@ public sealed class Pathfinder
             MeasureForVehicle(x, z);
             return;
         }
-        _cost[_map.Index(x, z)] = _map.IsPassable(x, z) ? StepCost(x, z) : Blocked;
+        _nodes[_map.Index(x, z)].Cost = _map.IsPassable(x, z) ? StepCost(x, z) : Blocked;
         // Nobody walks through a window: the way to one ends there.
         _clear[_map.Index(x, z)] = _map.IsPassable(x, z) && !_map.IsBarrier(x, z) && !_map.IsPost(x, z);
         _isPost[_map.Index(x, z)] = _map.IsPost(x, z);
@@ -121,7 +147,7 @@ public sealed class Pathfinder
                 else if (_map.IsBarrier(x + dx, z + dz)) isOpen = false;
             }
         }
-        _cost[cell] = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
+        _nodes[cell].Cost = !IsDrivable(_map, x, z) ? Blocked : GameMap.Values(_map[x, z]).PathCost + (isRoomy ? 0 : Tight);
         _clear[cell] = isRoomy && isOpen;
     }
 
@@ -138,32 +164,34 @@ public sealed class Pathfinder
 
     private void Expand(int cell, int goal, Func<int, int>? extraCost)
     {
-        int x = cell % _map.Width, z = cell / _map.Width;
+        var nodes = _nodes;
+        var width = _map.Width;
+        int x = cell % width, z = cell / width;
+        var here = nodes[cell].Distance;
         for (var dz = -1; dz <= 1; dz++)
         {
             if (z + dz < 0 || z + dz >= _map.Depth) continue;
             for (var dx = -1; dx <= 1; dx++)
             {
-                if ((dx == 0 && dz == 0) || x + dx < 0 || x + dx >= _map.Width) continue;
-                var next = cell + dz * _map.Width + dx;
-                if (_cost[next] == Blocked) continue;
+                if ((dx == 0 && dz == 0) || x + dx < 0 || x + dx >= width) continue;
+                var next = cell + dz * width + dx;
+                ref var node = ref nodes[next];
+                if (node.Cost == Blocked) continue;
                 var diagonal = dx != 0 && dz != 0;
-                if (diagonal && (_cost[cell + dx] == Blocked || _cost[cell + dz * _map.Width] == Blocked)) continue;
+                if (diagonal && (nodes[cell + dx].Cost == Blocked || nodes[cell + dz * width].Cost == Blocked)) continue;
                 if ((_isPost[cell] && (diagonal || !_isRoom[next])) || (_isPost[next] && (diagonal || !_isRoom[cell]))) continue;
 
-                var distance = _distance[cell] + (_cost[next] + (extraCost?.Invoke(next) ?? 0)) * (diagonal ? 14 : 10);
-                if (_seenIn[next] == _search && distance >= _distance[next]) continue;
-                Reach(next, distance, cell, Estimate(next, goal));
+                var distance = here + (node.Cost + (extraCost?.Invoke(next) ?? 0)) * (diagonal ? 14 : 10);
+                if (node.Seen >> 1 == _search && distance >= node.Distance) continue;
+                Reach(next, distance, cell, _weight == 1 ? Estimate(next, goal) : Weighed(next, goal));
             }
         }
     }
 
     private void Reach(int cell, int distance, int cameFrom, int estimate = 0)
     {
-        _seenIn[cell] = _search;
-        _closed[cell] = false;
-        _distance[cell] = distance;
-        _cameFrom[cell] = cameFrom;
+        ref var node = ref _nodes[cell];
+        (node.Seen, node.Distance, node.CameFrom) = (2 * _search, distance, cameFrom);
         _open.Enqueue(cell, distance + estimate);
     }
 
@@ -177,7 +205,7 @@ public sealed class Pathfinder
     private List<Vector2> Route(Vector2 start, Vector2 goal, int from, int to, bool straighten)
     {
         var raw = new List<Vector2> { goal };
-        for (var cell = _cameFrom[to]; cell != from; cell = _cameFrom[cell]) raw.Add(_map.Centre(cell));
+        for (var cell = _nodes[to].CameFrom; cell != from; cell = _nodes[cell].CameFrom) raw.Add(_map.Centre(cell));
         raw.Add(start);
         raw.Reverse();
         if (!straighten) return raw[1..];
@@ -225,5 +253,69 @@ public sealed class Pathfinder
     {
         int x = (int)MathF.Floor(p.X), z = (int)MathF.Floor(p.Y);
         return x >= 0 && z >= 0 && x < _map.Width && z < _map.Depth && _clear[z * _map.Width + x];
+    }
+
+    /// <summary>
+    /// The cells still to look at, the cheapest first. Works like a <see cref="PriorityQueue{TElement, TPriority}"/> down to the
+    /// order of equals, but without the detours that one takes for comparers and versions.
+    /// </summary>
+    private sealed class OpenCells
+    {
+        private (int Cell, int Priority)[] _heap = new (int, int)[1024];
+        private int _count;
+
+        public void Clear() => _count = 0;
+
+        /// <summary>Asks anew how much each cell costs.</summary>
+        public void Reorder(Func<int, int> priority)
+        {
+            var count = _count;
+            _count = 0;
+            // Each entry goes in at or before the place it is read from.
+            for (var i = 0; i < count; i++) Enqueue(_heap[i].Cell, priority(_heap[i].Cell));
+        }
+
+        public void Enqueue(int cell, int priority)
+        {
+            if (_count == _heap.Length) Array.Resize(ref _heap, 2 * _count);
+            var heap = _heap;
+            var at = _count++;
+            while (at > 0)
+            {
+                var parent = (at - 1) >> 2;
+                if (priority >= heap[parent].Priority) break;
+                heap[at] = heap[parent];
+                at = parent;
+            }
+            heap[at] = (cell, priority);
+        }
+
+        public bool TryDequeue(out int cell)
+        {
+            cell = -1;
+            if (_count == 0) return false;
+            var heap = _heap;
+            cell = heap[0].Cell;
+            var last = heap[--_count];
+            var at = 0;
+            while (true)
+            {
+                var child = (at << 2) + 1;
+                if (child >= _count) break;
+                var end = Math.Min(child + 4, _count);
+                var least = child;
+                var priority = heap[child].Priority;
+                while (++child < end)
+                {
+                    if (heap[child].Priority >= priority) continue;
+                    (least, priority) = (child, heap[child].Priority);
+                }
+                if (last.Priority <= priority) break;
+                heap[at] = heap[least];
+                at = least;
+            }
+            heap[at] = last;
+            return true;
+        }
     }
 }

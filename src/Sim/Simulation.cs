@@ -160,11 +160,17 @@ public sealed class Simulation
         if (!soldier.Condition.IsAlive) return;
         if (soldier.Condition.IsConscious && soldier.Vehicle is null) _world.Navigation.MoveBody(soldier);
         var squad = soldier.Squad;
-        var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !squad.Fit.Any(other =>
-            other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance);
+        var isAlone = squad.Members.Count > 1 && !soldier.IsAway && !HasCompany(soldier);
         var hasDied = soldier.Condition.Pass(TickSeconds, soldier.Velocity.Length(),
             soldier.Stance == Stance.Prone, isAlone, squad.HasFired(5));
         if (hasDied) _world.Combat.Shock(soldier);
+    }
+
+    private static bool HasCompany(Soldier soldier)
+    {
+        foreach (var other in soldier.Squad.Fit)
+            if (other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance) return true;
+        return false;
     }
 
     private void Execute(int player, Command command)
