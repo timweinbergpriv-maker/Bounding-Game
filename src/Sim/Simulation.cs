@@ -465,6 +465,10 @@ public sealed class Simulation
                 _world.Missions.Release(squad);
                 squad.Tactics.ClearObstacles(target);
                 break;
+            case Deed.Entrench when squad.Type == SquadType.Engineer:
+                _world.Missions.Release(squad);
+                squad.Tactics.Entrench(target);
+                break;
             case Deed.Bombard:
                 squad.Tactics.Bombard(target);
                 break;

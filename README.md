@@ -83,6 +83,13 @@ Gräben sind auch gedeckte Wege. Ein Trupp, der in der letzten halben Minute bes
 Nähe Granaten eingeschlagen sind, läuft durch einen Graben statt über das offene Feld daneben, solange der Weg dadurch höchstens etwa
 um die Hälfte länger wird. Ohne Gefahr gehen die Leute geradeaus.
 
+Mit „Grabenstellung“ heben Pioniere eine ganze Stellung auf einen Befehl aus: einen Graben von 15 Metern zum Kämpfen und hinter seiner
+Mitte ein überdachtes Stück von 8 Metern, in das die Leute bei Beschuss laufen. Der Graben kostet nichts, das Dach so viel wie ein
+Unterstand, und vier Pioniere brauchen dafür etwa vier Minuten. Klickst du dafür auf einen eigenen Vorposten oder bis 20 Meter daneben,
+entsteht die Stellung vor dem Vorposten, und das überdachte Stück führt bis kurz vor ihn. Sie liegt auf der Seite, auf die du klickst,
+bei einem Klick auf den Vorposten auf der Seite, die vom Hauptstützpunkt wegzeigt. Ist dort eine Straße oder ein Haus im Weg, nehmen
+die Pioniere die Seite mit dem meisten Platz. Die Stellung blickt immer genau nach Norden, Osten, Süden oder Westen.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -136,6 +143,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
 | G, U und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung oder einen Unterstand bauen oder Drohnennetze spannen |
+| I auf der Befehlskarte | Nur mit Pionieren: eine Grabenstellung ausheben, einen Graben mit einem Unterstand dahinter. Neben einem Vorposten entsteht sie vor ihm |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |

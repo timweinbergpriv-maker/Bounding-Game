@@ -28,6 +28,8 @@ public class OutpostTests
             .Where(simulation.Map.IsPassable).OrderBy(spot => Vector2.Distance(spot, place)));
         foreach (var member in squad.Members)
         {
+            // The place he was on his way to is free again, else nobody could ever stand there.
+            simulation.World.Places.Release(member);
             member.Position = member.Destination = free.Dequeue();
             member.OrderedPlace = null;
         }

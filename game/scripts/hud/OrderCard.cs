@@ -100,6 +100,7 @@ public partial class OrderCard : PanelContainer
     public static string NameOf(Deed deed) => deed switch
     {
         Deed.Clear => Controls.ClearObstacles.Label,
+        Deed.Entrench => Controls.Entrench.Label,
         // A right click on the vehicle, so it is not on the card.
         Deed.Board => TargetHint.NameOf(new OrderTarget(TargetKind.Vehicle, default), 0),
         _ => Deeds.Concat(Flights).First(entry => entry.Deed == deed).Shortcut.Label,
@@ -168,6 +169,7 @@ public partial class OrderCard : PanelContainer
         else if (_engineers.Length > 0 && Array.FindIndex(Shelters, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var shelter) Build(_engineers, Shelters[shelter].Kind);
         else if (_engineers.Length > 0 && Array.FindIndex(Obstacles, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var obstacle) Build(_engineers, Obstacles[obstacle].Kind);
         else if (_engineers.Length > 0 && Controls.ClearObstacles.IsPressed(input)) Clear();
+        else if (_engineers.Length > 0 && _target is not null && Controls.Entrench.IsPressed(input)) Entrench();
         else return;
         GetViewport().SetInputAsHandled();
     }
@@ -198,6 +200,9 @@ public partial class OrderCard : PanelContainer
 
     private void Clear() => Send(new ActCommand(_engineers, Deed.Clear, _target ?? default));
 
+    /// <summary>A whole position at the place: the trench and the roofed way behind it.</summary>
+    private void Entrench() => Send(new ActCommand(_engineers, Deed.Entrench, _target ?? default));
+
     private void Send(Command command)
     {
         var send = _send;
@@ -217,7 +222,8 @@ public partial class OrderCard : PanelContainer
 
         // A position is built at a place, so this row needs a target.
         if (_target is not null) AddNamed("Stellung bauen", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
-            .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind)))]);
+            .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),
+            .. _engineers.Length > 0 ? new[] { Entry(Controls.Entrench, Entrench) } : []]);
         if (_engineers.Length > 0)
             AddNamed("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
         if (_fliers.Length > 0) AddNamed("Drohnen", Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed))));
