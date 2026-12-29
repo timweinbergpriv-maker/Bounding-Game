@@ -63,6 +63,11 @@ Panzerminen nur unter Fahrzeugen: Ein Transportpanzer ist danach ein Wrack oder 
 Minen und gehen darum herum. Der Gegner kennt sie erst, wenn eine hochgeht oder seine Pioniere auf 8 Meter heran sind. Räumen können
 nur Pioniere; starke Explosionen sprengen Minen in der Nähe mit. In einer Operation kostet jedes Stück Nachschub.
 
+Auch Stellungen bauen Pioniere aus. Eine MG-Stellung ist eine Grube mit Sandsäcken und einem Dach aus Baumstämmen für einen Trupp von
+drei Mann: Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schießt daraus genauer. Schwere Granaten zerstören das Dach,
+die Grube bleibt. Ein Drohnennetz fängt etwa vier von fünf Angriffsdrohnen ab und erschwert Aufklärungsdrohnen die Sicht. Jeder zweite
+Einschlag zerreißt es.
+
 Häuser, Mauern, Hecken und Bäume lassen sich zerstören. Ein Haus steht zu Beginn heil da. Treffer kosten es Scheiben
 und Dachziegel und reißen Löcher in die Wände, durch die man gehen und schießen kann. Wird es zu viel, stürzt es ein und
 trifft, wer darin ist. Die Ruine bietet nur noch niedrige Deckung. Auch die Gebäude eines Stützpunkts
@@ -106,6 +111,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | 0 auf der Befehlskarte | Beschießen: mit der schweren Waffe des Trupps auf diese Stelle, etwa einer Rakete oder dem Mörser. Steht nur da, wenn einer der Trupps so eine Waffe hat |
 | H auf der Befehlskarte | Absitzen: der Trupp im Transportpanzer steigt aus. Steht nur da, wenn gerade jemand mitfährt |
 | 7 bis 9 auf der Befehlskarte | Stellung bauen: Eingraben (ein Loch je Mann), Graben, Sandsäcke. Die Stellung liegt quer zur Blickrichtung des Trupps |
+| G und B auf der Befehlskarte | Nur mit Pionieren: eine MG-Stellung bauen oder Drohnennetze spannen |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |

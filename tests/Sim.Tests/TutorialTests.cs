@@ -148,6 +148,8 @@ public partial class TutorialTests
                 case "dismount" when turn == 1: Do(Tutorial.Bravo, Deed.Dismount, default); break;
                 case "cannon" when turn == 1: Do(Tutorial.Charlie, Deed.Bombard, mark!.Value); break;
                 case "wire" when turn == 1: Build(WorkKind.Wire, mark!.Value); break;
+                case "nest" when turn == 1: Build(WorkKind.GunNest, mark!.Value); break;
+                case "man_nest" when turn == 1: Point(Tutorial.Bravo, mark!.Value); break;
                 case "tank_mines" when turn == 1: Build(WorkKind.TankMine, mark!.Value); break;
                 case "clear_way" when turn == 1: Point(Tutorial.Alfa, mark!.Value); break;
                 case "mortar" when turn == 1: Do(Tutorial.Bravo, Deed.Bombard, mark!.Value); break;
