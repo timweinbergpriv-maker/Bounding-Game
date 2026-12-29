@@ -31,6 +31,7 @@ public partial class Obstacles(IGameSession session) : Node3D
         _pieces[WorkKind.TankMine] = Add(ObstacleModel.TankMine());
         _pieces[WorkKind.GunNest] = Add(ObstacleModel.NestRoof());
         _pieces[WorkKind.DroneNet] = Add(ObstacleModel.Net());
+        _pieces[WorkKind.Dugout] = Add(ObstacleModel.DugoutRoof());
         _sacks = Add(Sandbags.Sack());
         _flags = Add(ObstacleModel.Flag());
         session.Ticked += Show;
@@ -59,10 +60,13 @@ public partial class Obstacles(IGameSession session) : Node3D
     private void Show(Snapshot snapshot)
     {
         if (snapshot.Works == _shown || snapshot.Works.AsSpan().SequenceEqual(_shown)) return;
-        var before = _shown.Where(work => work.Kind.NeedsEngineers());
+        // A roof lies along the trench it covers, so trenches count here as well.
+        var before = _shown.Where(work => work.Kind.NeedsEngineers() || work.Kind == WorkKind.Trench);
         _shown = snapshot.Works;
-        var works = _shown.Where(work => work.Kind.NeedsEngineers()).ToArray();
+        var works = _shown.Where(work => work.Kind.NeedsEngineers() || work.Kind == WorkKind.Trench).ToArray();
         if (before.SequenceEqual(works)) return;
+        var trenches = works.Where(work => work.Kind is WorkKind.Trench or WorkKind.Dugout).ToArray();
+        Fill(_pieces[WorkKind.Dugout], [.. trenches.Where(work => work is { Kind: WorkKind.Dugout, Progress: >= 1 }).Select(work => (Cover(work, trenches), Colors.White))]);
 
         Fill(_pieces[WorkKind.Wire], [.. Coils([.. works.Where(work => work.Kind == WorkKind.Wire)])]);
         foreach (var kind in new[] { WorkKind.TankTrap, WorkKind.Mine, WorkKind.TankMine })
@@ -90,11 +94,20 @@ public partial class Obstacles(IGameSession session) : Node3D
 
     private static bool Has(WorkState[] works, WorkState work, int x, int z) => works.Any(other => other.X == work.X + x && other.Z == work.Z + z);
 
-    /// <summary>The logs lie across the row that the cells of the nest form.</summary>
+    /// <summary>The logs lie across the row that the cells of the nest or of the trench form.</summary>
     private Transform3D Roof(WorkState work, WorkState[] nests)
     {
         var goesAlongZ = Has(nests, work, 0, 1) || Has(nests, work, 0, -1);
         return new Transform3D(new Basis(Vector3.Up, goesAlongZ ? Mathf.Pi / 2 : 0), session.Map.ToWorld(Middle(work)));
+    }
+
+    /// <summary>The roof of a dugout lies along the row of roofs, or along the trench where it is the only one. Every other one is turned round, so that no two look alike side by side.</summary>
+    private Transform3D Cover(WorkState work, WorkState[] trenches)
+    {
+        var roofs = trenches.Where(other => other.Kind == WorkKind.Dugout).ToArray();
+        bool Along(WorkState[] row, int x, int z) => Has(row, work, x, z) || Has(row, work, -x, -z);
+        var goesAlongZ = Along(roofs, 0, 1) || (!Along(roofs, 1, 0) && Along(trenches, 0, 1));
+        return new Transform3D(new Basis(Vector3.Up, (goesAlongZ ? Mathf.Pi / 2 : 0) + ((work.X + work.Z) % 2 == 0 ? 0 : Mathf.Pi)), session.Map.ToWorld(Middle(work)));
     }
 
     /// <summary>Two layers of sacks along every side on which the nest ends.</summary>

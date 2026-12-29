@@ -186,6 +186,7 @@ public sealed record WorkValues(
     float RestSeconds, int LongestLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
     float PowerThatBlowsMines, float ClearRadius, float PowerThatBreaksRoofs,
     float NestReach, float NestStopsBullet, float NestStopsSplinter, float NestSteadiness, float NetRadius, float NetHeight, float NetCatches, float NetTears, float NetView,
+    float PowerThatBreaksDugouts, float DugoutReach, float ShelterRange, float ShelterSeconds, float ShelterAlarmRange, float ShelterEnemyRange,
     Dictionary<WorkKind, EngineeringValues> Engineering);
 
 /// <summary>
@@ -260,8 +261,10 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// squads of riflemen come before its armoury. Hurries: its squads run to places as long as no enemy is known there.
 /// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
+/// Storms: it goes for a defended site with gathered force instead of squad by squad, and sends for a mortar early for that.
+/// Rides: its carriers bring squads to the front.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Fortifies = true);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides, bool Fortifies = true);
 
 /// <summary>
 /// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;

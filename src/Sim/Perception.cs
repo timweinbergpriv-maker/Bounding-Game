@@ -183,6 +183,8 @@ internal sealed class Perception(World world)
         // Behind his back he notices only who is close enough to be heard and felt.
         var isBehind = angle > MathF.PI / 2;
         if (isBehind && distance > Rules.AllRoundRange) return 0;
+        // Out of a dugout and into one nobody sees, except from its entrance.
+        if (world.Works.Hides(observer.Position, target.Position)) return 0;
         var isFlashing = world.Tick - target.LastShotTick <= World.Ticks(Rules.MuzzleFlashSeconds);
         // Within a few steps a man is made out even in the thickest smoke.
         var visibility = distance <= Rules.SmokeSight

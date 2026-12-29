@@ -282,6 +282,8 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
         shell.IsHeard = true;
         world.Events.Add(new IncomingEvent(new Vector3(shell.Place.X, world.Map.HeightAt(shell.Place), shell.Place.Y), (shell.HitTick - world.Tick) * Simulation.TickSeconds));
         if (shell.Kind == FireKind.Smoke) return;
+        // Whoever holds a place with a dugout close by runs for it at the whistle, not only at the burst.
+        foreach (var squad in world.Squads) squad.Tactics.TakeShelter(shell.Place);
         foreach (var soldier in world.Soldiers)
         {
             if (!soldier.Condition.IsConscious || soldier.Vehicle is not null || Vector2.Distance(soldier.Position, shell.Place) > Rules.WhistleRange) continue;

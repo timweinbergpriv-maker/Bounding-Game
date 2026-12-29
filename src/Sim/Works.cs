@@ -30,10 +30,19 @@ public enum WorkKind : byte
 
     /// <summary>A net on poles that strike drones get caught in and that hides from above what is under it.</summary>
     DroneNet,
+
+    /// <summary>
+    /// A stretch of trench under a roof of logs and earth. Whoever sits in it is safe from drones
+    /// and from everything that bursts outside, but he sees nothing and fights nobody from there.
+    /// </summary>
+    Dugout,
 }
 
 public static class WorkKinds
 {
+    /// <summary>The share of the work on a dugout that goes into the digging. The rest is the roof.</summary>
+    public const float DugShare = 0.5f;
+
     /// <summary>True for what keeps the enemy away instead of covering the own men.</summary>
     public static bool IsObstacle(this WorkKind kind) => kind is >= WorkKind.Wire and <= WorkKind.TankMine;
 
@@ -43,7 +52,10 @@ public static class WorkKinds
     public static bool NeedsEngineers(this WorkKind kind) => kind >= WorkKind.Wire;
 
     /// <summary>Dug into the ground and not put up on it.</summary>
-    public static bool IsDug(this WorkKind kind) => kind is WorkKind.Foxhole or WorkKind.Trench or WorkKind.GunNest;
+    public static bool IsDug(this WorkKind kind) => kind is WorkKind.Foxhole or WorkKind.Trench or WorkKind.GunNest or WorkKind.Dugout;
+
+    /// <summary>With a roof over it.</summary>
+    public static bool IsRoofed(this WorkKind kind) => kind is WorkKind.GunNest or WorkKind.Dugout;
 
     public static bool CanBeBuiltBy(this WorkKind kind, SquadType type) => !kind.NeedsEngineers() || type == SquadType.Engineer;
 }
@@ -60,6 +72,9 @@ internal sealed class Works(World world)
 {
     private const float SightRange = 120;
 
+    /// <summary>How close to a roofed cell a shell has to come down to break its roof.</summary>
+    private const float RoofHitRadius = 1.5f;
+
     private static readonly WorkValues Rules = Balance.Default.Works;
 
     private readonly SortedDictionary<int, Site> _sites = [];
@@ -67,6 +82,10 @@ internal sealed class Works(World world)
     /// <summary>How many nets and nests are finished, so that most matches need not look for any.</summary>
     private int _nets;
     private int _nests;
+    private int _dugouts;
+
+    /// <summary>The cells under a roof, asked for with every look and every shot. Made anew after a roof comes or goes.</summary>
+    [NotSaved] private HashSet<int>? _roofed;
 
     private sealed class Site(WorkKind kind, int player)
     {
@@ -86,7 +105,7 @@ internal sealed class Works(World world)
         public HashSet<int> KnownTo { get; } = [player];
     }
 
-    public static float Depth(WorkKind kind) => kind == WorkKind.Trench ? Rules.TrenchDepth : Rules.FoxholeDepth;
+    public static float Depth(WorkKind kind) => kind is WorkKind.Trench or WorkKind.Dugout ? Rules.TrenchDepth : Rules.FoxholeDepth;
 
     private static float SecondsFor(WorkKind kind) => kind switch
     {
@@ -100,10 +119,11 @@ internal sealed class Works(World world)
     public bool IsOpen(int cell, WorkKind kind)
     {
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
-        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle() || (kind == WorkKind.DroneNet && site.Kind == WorkKind.GunNest))) return false;
+        if (_sites.TryGetValue(cell, out var site) && site.IsDone && (site.Kind >= kind || site.Kind.IsObstacle() || site.Kind == WorkKind.DroneNet
+            || (site.Kind == WorkKind.GunNest && kind is WorkKind.DroneNet or WorkKind.Dugout))) return false;
         if (kind == WorkKind.Mine) return world.Map.CanDig(x, z) && world.Map.DugAt(x, z) == 0;
-        // The roof goes over a hole that is there already just as well.
-        if (kind == WorkKind.GunNest) return world.Map.CanDig(x, z);
+        // The roof goes over a hole or a trench that is there already just as well.
+        if (kind.IsRoofed()) return world.Map.CanDig(x, z);
         return !kind.IsDug()
             ? world.Map[x, z] is Terrain.Grass or Terrain.Field or Terrain.Road && world.Map.DugAt(x, z) == 0
             : world.Map.CanDig(x, z) && world.Map.DugAt(x, z) < Depth(kind);
@@ -126,6 +146,87 @@ internal sealed class Works(World world)
     public List<Vector2> NestAt(Vector2 place) => _nests == 0 ? [] : [.. _sites
         .Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.GunNest } && Vector2.Distance(world.Map.Centre(pair.Key), place) <= Rules.NestReach)
         .Select(pair => world.Map.Centre(pair.Key)).OrderBy(cell => Vector2.DistanceSquared(cell, place))];
+
+    /// <summary>Whether this cell lies under the roof of a finished dugout.</summary>
+    public bool IsDugout(int cell) => _dugouts > 0
+        && (_roofed ??= [.. _sites.Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.Dugout }).Select(pair => pair.Key)]).Contains(cell);
+
+    public bool IsDugout(Vector2 place) => _dugouts > 0 && IsDugout(world.Map.CellOf(place));
+
+    /// <summary>True when one of the two sits in a dugout and the other is not right at its entrance: they do not see each other.</summary>
+    public bool Hides(Vector2 one, Vector2 other) =>
+        _dugouts > 0 && Vector2.Distance(one, other) > Rules.DugoutReach && (IsDugout(one) || IsDugout(other));
+
+    /// <summary>
+    /// True when the roof of a dugout keeps what bursts at a place from a man. It does so for all
+    /// that goes off outside the trench, unless a heavy shell comes down right on top of him.
+    /// What goes off down in the trench finds its way in.
+    /// </summary>
+    public bool Shelters(Vector2 man, Vector2 burst, ChargeValues charge)
+    {
+        if (!IsDugout(man)) return false;
+        if (world.Map.DugAt((int)MathF.Floor(burst.X), (int)MathF.Floor(burst.Y)) > 0 && !IsDugout(burst)) return false;
+        return charge.Power < Rules.PowerThatBreaksDugouts || Vector2.Distance(world.Map.Centre(world.Map.CellOf(man)), burst) > RoofHitRadius;
+    }
+
+    /// <summary>The free places under the roofs of the player around a place, the nearest first.</summary>
+    public List<Vector2> DugoutsNear(Vector2 place, float within, int player) => _dugouts == 0 ? [] : [.. _sites
+        .Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.Dugout } site && site.KnownTo.Contains(player)
+            && Vector2.Distance(world.Map.Centre(pair.Key), place) <= within)
+        .Select(pair => world.Map.Centre(pair.Key)).OrderBy(cell => Vector2.DistanceSquared(cell, place))];
+
+    /// <summary>A free place in the open trench right beside one of the roofs, the nearest to the man, or null.</summary>
+    public Vector2? WatchPost(List<Vector2> roofs, Soldier man)
+    {
+        var map = world.Map;
+        Vector2? best = null;
+        foreach (var roof in roofs)
+            foreach (var step in new[] { new Vector2(1, 0), new(-1, 0), new(0, 1), new(0, -1) })
+            {
+                var place = roof + step;
+                int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+                if (!map.Contains(x, z) || map.DugAt(x, z) < Rules.FoxholeDepth - 0.01f || !world.Places.CanStandAt(x, z)) continue;
+                var cell = map.Index(x, z);
+                if (IsDugout(cell) || IsNest(cell) || !world.Places.IsFreeFor(cell, man)) continue;
+                if (best is null || Vector2.DistanceSquared(place, man.Position) < Vector2.DistanceSquared(best.Value, man.Position)) best = place;
+            }
+        return best;
+    }
+
+    /// <summary>
+    /// Places in the trench or the holes at a spot, for as many men as asked for and no more than
+    /// there is room for: the nearest first, two steps apart where the trench is long enough.
+    /// Sent to a dugout, they go under its roof. Empty where nothing is dug.
+    /// </summary>
+    public List<Vector2> PostsAt(Vector2 centre, int men, Squad squad)
+    {
+        const float reach = 2.5f;
+        var map = world.Map;
+        int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
+        if (men == 0 || !map.Contains(cx, cz)) return [];
+        var wantsRoof = IsDugout(centre);
+        bool IsPost(int x, int z)
+        {
+            if (!map.Contains(x, z) || map.DugAt(x, z) < Rules.FoxholeDepth - 0.01f || !world.Places.CanStandAt(x, z)) return false;
+            var cell = map.Index(x, z);
+            if (IsNest(cell) || IsDugout(cell) != wantsRoof) return false;
+            // A place another squad of the side holds or is on its way to is left to it.
+            return !world.Places.IsTaken(cell) || squad.Members.Any(member => world.Places.IsFreeFor(cell, member) && map.CellOf(member.Destination) == cell);
+        }
+        var span = (int)MathF.Ceiling(MathF.Max(6, men * 1.5f));
+        var found = new List<Vector2>();
+        for (var z = cz - span; z <= cz + span; z++)
+            for (var x = cx - span; x <= cx + span; x++)
+                if (IsPost(x, z)) found.Add(new Vector2(x + 0.5f, z + 0.5f));
+        if (found.Count == 0 || found.Min(post => Vector2.Distance(post, centre)) > reach) return [];
+        found = [.. found.OrderBy(post => Vector2.DistanceSquared(post, centre)).ThenBy(post => post.Y).ThenBy(post => post.X)];
+        // First two steps apart, then into the gaps, so that a short trench still takes everybody it has room for.
+        var posts = new List<Vector2>();
+        foreach (var gap in wantsRoof ? new[] { 0.9f } : [1.9f, 0.9f])
+            foreach (var post in found)
+                if (posts.Count < men && posts.TrueForAll(taken => Vector2.Distance(taken, post) >= gap)) posts.Add(post);
+        return posts;
+    }
 
     /// <summary>The pole of a net over this place, or null under the open sky.</summary>
     public int? NetOver(Vector2 place)
@@ -154,8 +255,9 @@ internal sealed class Works(World world)
         if (!_sites.TryGetValue(cell, out var site) || site.IsDone || site.Kind != kind)
         {
             // A hole that is there already is that much of the trench.
-            var start = site is { IsDone: true, Kind: WorkKind.Foxhole } && kind == WorkKind.Trench
-                ? Rules.TrenchSeconds * Rules.FoxholeDepth / Rules.TrenchDepth : 0;
+            // Over a trench only the roof is left to do, which is half the work of a dugout.
+            var start = site is { IsDone: true, Kind: WorkKind.Foxhole } && kind == WorkKind.Trench ? Rules.TrenchSeconds * Rules.FoxholeDepth / Rules.TrenchDepth
+                : site is { IsDone: true, Kind: WorkKind.Trench } && kind == WorkKind.Dugout ? SecondsFor(kind) * WorkKinds.DugShare : 0;
             _sites[cell] = site = new Site(kind, soldier.Squad.Player) { Seconds = start };
         }
         if (kind.NeedsEngineers() && !site.IsPaid)
@@ -188,6 +290,7 @@ internal sealed class Works(World world)
         else
         {
             if (kind == WorkKind.GunNest) _nests++;
+            if (kind == WorkKind.Dugout) (_dugouts, _roofed) = (_dugouts + 1, null);
             world.Map.Dig(x, z, Depth(kind));
         }
     }
@@ -352,17 +455,23 @@ internal sealed class Works(World world)
     public void Blow(Vector2 place, ChargeValues charge)
     {
         if (charge.Power < Rules.PowerThatBlowsMines) return;
-        if (_nets + _nests > 0 && charge.Power >= Rules.PowerThatBreaksRoofs)
+        if (_nets + _nests + _dugouts > 0 && charge.Power >= Rules.PowerThatBreaksRoofs)
         {
-            foreach (var (cell, site) in _sites.Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.GunNest or WorkKind.DroneNet }
-                && Vector2.Distance(world.Map.Centre(pair.Key), place) <= (pair.Value.Kind == WorkKind.GunNest ? 1.5f : charge.Radius)).ToList())
+            foreach (var (cell, site) in _sites.Where(pair => pair.Value is { IsDone: true, Kind: WorkKind.GunNest or WorkKind.DroneNet or WorkKind.Dugout }
+                && Vector2.Distance(world.Map.Centre(pair.Key), place) <= (pair.Value.Kind == WorkKind.DroneNet ? charge.Radius : RoofHitRadius)).ToList())
             {
                 if (site.Kind == WorkKind.DroneNet) Remove(cell);
-                else
+                else if (site.Kind == WorkKind.GunNest)
                 {
                     // The roof is gone, the hole is still there.
                     site.Kind = WorkKind.Foxhole;
                     _nests--;
+                }
+                else if (charge.Power >= Rules.PowerThatBreaksDugouts)
+                {
+                    // More earth lies on a dugout, but a heavy shell goes through. The trench under it stays.
+                    site.Kind = WorkKind.Trench;
+                    (_dugouts, _roofed) = (_dugouts - 1, null);
                 }
             }
         }
@@ -376,6 +485,7 @@ internal sealed class Works(World world)
         if (!_sites.Remove(cell, out var site) || !site.IsDone) return;
         if (site.Kind == WorkKind.DroneNet) _nets--;
         if (site.Kind == WorkKind.GunNest) _nests--;
+        if (site.Kind == WorkKind.Dugout) (_dugouts, _roofed) = (_dugouts - 1, null);
         int x = cell % world.Map.Width, z = cell / world.Map.Width;
         if (Standing(site.Kind) is not null) world.Map.Set(x, z, site.Ground);
         foreach (var player in site.Kind.IsMine() ? site.KnownTo : [])
@@ -396,6 +506,7 @@ internal sealed class DigAction(World world, int cell, WorkKind kind, bool clear
     WorkKind.Mine or WorkKind.TankMine => "Legt Minen",
     WorkKind.GunNest => "Baut eine MG-Stellung",
     WorkKind.DroneNet => "Spannt ein Netz",
+    WorkKind.Dugout => "Baut einen Unterstand",
     _ => "Gräbt sich ein",
 })
 {

@@ -64,6 +64,10 @@ internal static class ObstaclesLesson
         new Step("nets", "Gegen Drohnen spannen Pioniere mit {key:stretch_nets} Netze über eine Stellung oder einen Weg. Darin bleiben die meisten Angriffsdrohnen hängen. "
             + "Manche reißen dabei ein Loch hinein, dann braucht es ein neues Netz."),
 
+        new Step("dugout", "Gegen Artillerie hilft nur ein Dach über dem Kopf. Mit {key:build_dugout} bauen Pioniere einen Unterstand, am besten als Stück eines Grabens. "
+            + "Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. "
+            + "Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau."),
+
         new Step("tank_mines", "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück {key:lay_tank_mines}. "
             + "Dann legt Alfa Panzerminen quer über die Straße.",
             new Goal("Alfa im Ring Panzerminen legen lassen", stage => stage.HasBegun(Alfa, WorkKind.TankMine)),
