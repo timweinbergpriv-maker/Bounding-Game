@@ -155,13 +155,15 @@ public class VehicleTests
     [InlineData(SquadType.Tank, Deed.Suppress)]
     [InlineData(SquadType.Tank, Deed.Bombard)]
     [InlineData(SquadType.Carrier, Deed.Suppress)]
-    public void Told_to_fire_at_the_spot_where_it_stands_a_vehicle_does_nothing(SquadType type, Deed deed)
+    public void Told_to_fire_at_the_spot_where_it_stands_a_vehicle_says_that_it_is_too_near(SquadType type, Deed deed)
     {
         var simulation = new Simulation(new GameMap(120, 60), 1);
         var squad = simulation.AddSquad(0, type, new(30, 30), 0);
         simulation.Step();
         var vehicle = simulation.World.Vehicles.All.Single();
         simulation.Submit(0, new ActCommand([squad.Id], deed, vehicle.Position));
+        simulation.Step();
+        Assert.Equal("Zu nah dran, mehr Abstand nötig", squad.Reasons.Refusal);
         Assert.Empty(Run(simulation, 20).OfType<ShotEvent>());
         Assert.True(float.IsFinite(vehicle.TurretFacing));
     }
