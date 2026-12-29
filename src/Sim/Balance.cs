@@ -214,6 +214,12 @@ public sealed record DecisionValues(
 /// <param name="Strength">How much an explosion has to bring to destroy it, as with the houses: for every metre of wall.</param>
 public sealed record StructureValues(float Cost, float Seconds, int Width, int Depth, float Height, float Strength);
 
+/// <summary>
+/// Men for squads that have lost some. They come with the lorry from the edge of the map, so many
+/// at most on each, and every one of them costs supply.
+/// </summary>
+public sealed record ReplacementValues(int PerLorry, float Cost);
+
 /// <summary>What a new squad costs, how long it takes to arrive, and which building it comes from.</summary>
 /// <param name="RiflesPer">The computer player sends for one such squad for every so many squads of riflemen. 0 leaves it out of that.</param>
 public sealed record RecruitValues(float Cost, float Seconds, StructureKind From, int RiflesPer = 0);
@@ -249,7 +255,7 @@ public sealed record OperationValues(
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
     float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
-    OutpostValues Outpost, float MagazineCost, float MagazineSeconds,
+    OutpostValues Outpost, float MagazineCost, float MagazineSeconds, ReplacementValues Replacements,
     float RefillRange, float BaseRadius, float BaseFallSeconds, float Support, float SupportSeconds);
 
 /// <summary>One kind of squad among the attackers of a defence: from which wave on it comes, what it counts of the worth of a wave, its share, and how many there may be in one.</summary>
