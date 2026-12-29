@@ -52,6 +52,20 @@ internal sealed class Rockets(World world)
         return null;
     }
 
+    /// <summary>True when a rocket fired from the place, on one knee or standing, would get to the target.</summary>
+    public bool ReachesFrom(Vector2 place, Vector2 target)
+    {
+        if (Vector2.Distance(place, target) is var distance && (distance < Rules.ShortestRange || distance > Rules.Range)) return false;
+        var aim = new Vector3(target.X, world.Map.HeightAt(target) + Rules.AimHeight, target.Y);
+        var ground = world.Map.HeightAt(place);
+        foreach (var height in Balance.Default.Postures.EyeHeights)
+        {
+            if (height < Balance.Default.Postures.StanceEyeHeights[Stance.Kneeling]) continue;
+            if (GetsThere(new Vector3(place.X, ground + height, place.Y), aim, null)) return true;
+        }
+        return false;
+    }
+
     /// <summary>The same for a gun on a vehicle, which cannot choose its height.</summary>
     public Vector3? AimFrom(Soldier gunner, Vector2 target, float above)
     {

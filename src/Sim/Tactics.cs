@@ -265,7 +265,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         TakeOverMachineGun(threats);
         TakeOverGear(threats);
         Decide(threats);
-        _pursuit.Update(isFree: Drill is Drill.March or Drill.Bounding || Drill == Drill.Support && _supported is null);
+        _pursuit.Update(isFree: _ambush is null && (Drill is Drill.March or Drill.Bounding || Drill == Drill.Support && _supported is null));
     }
 
     /// <summary>May this man move towards his ordered place now, and how?</summary>
@@ -274,6 +274,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         switch (Drill)
         {
             case Drill.March:
+                if (_ambush is not null) return new Advance("Geht in Stellung gegen ein Panzerfahrzeug", IsExact: soldier.Gear is { Type: GearType.Launcher });
                 if (_front.IsTurning) return new Advance("Wendet die Front zum Gegner");
                 return OnBypass ? new Advance("Geht auf einem Umweg zum Ziel", Route: _bypass) : new Advance("Rückt vor");
             case Drill.Clear when HasLeader:
@@ -717,7 +718,7 @@ internal sealed partial class Tactics(World world, Squad squad)
 
         ReportAmmunition(fit);
 
-        if (Drill != Drill.March || !squad.HasDestination || IsOffOrder) return;
+        if (Drill != Drill.March || !squad.HasDestination || IsOffOrder || _ambush is not null) return;
         var isUnderWay = fit.Any(HasWayToGo);
         if (_isUnderWay && !isUnderWay)
             world.Report(squad, squad.Reasons.IsCutOff ? "Kommen nicht weiter." : threats.Count > 0 || squad.IsInCombat ? "Stellung erreicht." : "Stellung erreicht. Kein Feind in Sicht.");
@@ -741,6 +742,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         _route = null;
         _supported = null;
         _hasConfirmed = false;
+        _ambush = null;
     }
 
     private const float IntoTheHouseMetres = 40;
@@ -788,6 +790,8 @@ internal sealed partial class Tactics(World world, Squad squad)
             BreakAway("Zieht sich zurück, der Druck ist zu groß");
             return;
         }
+
+        if (Drill == Drill.March && Hunt(fit)) return;
 
         switch (Drill)
         {
