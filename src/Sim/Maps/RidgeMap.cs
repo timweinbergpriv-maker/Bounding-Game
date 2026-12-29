@@ -27,12 +27,14 @@ internal static class RidgeMap
         plan.Fill(1, plan.Water(false, true, 3.6f, west), plan.Water(false, true, 3.6f, [.. west.Reverse().Select(point => new Vector2(Size) - point)]));
 
         plan.Twice(() => LayRoads(plan));
-        BuildMonastery(plan);
         plan.Twice(() => BuildPlaces(plan));
+        plan.Gardens(0.45f, 9);
+        // What both sides fight for is the same for both, so chance has no part in it.
+        plan.Square(384, 390, 32, 20);
+        plan.Twice(() => BuildHeights(plan));
         plan.Settle();
 
         plan.Twice(() => Enclose(plan));
-        plan.Gardens(0.45f, 9);
         plan.Twice(() => Plant(plan));
         plan.Banks();
         plan.Point(400, 400);
@@ -73,14 +75,18 @@ internal static class RidgeMap
         plan.Point(418, 245);
     }
 
-    private static void BuildMonastery(LandPlan plan)
+    private static void BuildHeights(LandPlan plan)
     {
-        plan.Square(384, 390, 32, 20);
-        plan.House(380, 362, 24, 11, 9, 0, 1);
-        plan.House(364, 372, 9, 14, 6, 1, 0);
+        // The wings of the monastery around its yard.
+        plan.House(378, 362, 24, 11, 8, 0, 1);
+        plan.House(361, 370, 9, 16, 6, 1, 0);
         plan.House(410, 354, 12, 20, 6, 0, 1);
-        plan.House(394, 418, 22, 9, 6, 0, -1);
-        plan.House(376, 420, 11, 8, 4.5f, 0, -1);
+        // The inn on the pass.
+        plan.House(424, 226, 14, 10, 6, 0, 1);
+        plan.House(398, 226, 10, 9, 4.5f, 0, 1);
+        plan.House(408, 262, 12, 8, 4.5f, 0, -1);
+        plan.Fence(Terrain.LowWall, new(392, 218), new(444, 218), new(446, 240));
+        plan.Fence(Terrain.Hedge, new(400, 276), new(428, 276));
     }
 
     private static void BuildPlaces(LandPlan plan)
@@ -96,10 +102,6 @@ internal static class RidgeMap
         plan.House(240, 604, 11, 10, 6, -1, 0);
         plan.House(238, 630, 17, 9, 5, 0, -1);
         plan.House(208, 632, 10, 18, 5, 1, 0);
-        // The inn on the pass.
-        plan.House(424, 226, 14, 10, 6, 0, 1);
-        plan.House(398, 226, 10, 9, 4.5f, 0, 1);
-        plan.House(408, 262, 12, 8, 4.5f, 0, -1);
     }
 
     private static void Enclose(LandPlan plan)
