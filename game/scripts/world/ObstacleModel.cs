@@ -116,7 +116,8 @@ public static class ObstacleModel
             {
                 var z = Mathf.Lerp(-1f, 1f, (float)j / across);
                 var bump = i is 0 or along || j is 0 or across ? 0 : (random.NextSingle() - 0.5f) * 0.09f;
-                heights[i, j] = height + 0.05f + 0.4f * Mathf.Pow(Mathf.Cos(z * Mathf.Pi / 2), 0.7f) + bump;
+                // At the edges the cosine comes out a hair below zero, which has no such power.
+                heights[i, j] = height + 0.05f + 0.4f * Mathf.Pow(Mathf.Max(0, Mathf.Cos(z * Mathf.Pi / 2)), 0.7f) + bump;
             }
         Vector3 At(int i, int j) => new(Mathf.Lerp(-0.5f, 0.5f, (float)i / along), heights[i, j], Mathf.Lerp(-half, half, (float)j / across));
         for (var i = 0; i < along; i++)
