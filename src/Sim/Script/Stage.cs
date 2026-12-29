@@ -193,6 +193,16 @@ public sealed class Stage
     /// <summary>Puts up a piece of an obstacle at once.</summary>
     public void Raise(int player, WorkKind kind, Vector2 place) => _simulation.World.Works.Raise(player, kind, place);
 
+    /// <summary>
+    /// Puts down crates of ammunition for a player. His men get magazines within a few metres of them, and squads that run low
+    /// send a runner there by themselves from up to 150 m away.
+    /// </summary>
+    public void PutDownAmmunition(int player, Vector2 place, int magazines) => _simulation.World.Ammunition.PutDown(player, place, magazines);
+
+    /// <summary>Magazines left in the crates nearest to the place.</summary>
+    public int AmmunitionAt(Vector2 place) =>
+        _simulation.World.Ammunition.Dumps.OrderBy(dump => Vector2.Distance(dump.Position, place)).Select(dump => dump.Magazines).FirstOrDefault();
+
     /// <summary>Has the leader say something over the radio.</summary>
     public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
 

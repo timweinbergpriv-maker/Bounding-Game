@@ -400,6 +400,7 @@ public static class Manual
         };
         yield return new(Topic.Refill, "Munition und Ersatz",
             Words.Of($"Jeder Soldat trägt nur ein paar Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem Vorposten bekommt er neue, wenn er höchstens {rules.RefillRange:0} m entfernt ist. Das geht von selbst und kostet Nachschub."),
+            Words.Of($"Hat ein Trupp viel verschossen, schickt er in einer Feuerpause von selbst einen Mann los. Der holt am nächsten Platz mit Munition Magazine für alle, höchstens {Balance.Default.Ammunition.FetchRange:0} m weit. Bei Eigenständigkeit „Gering“ geht niemand."),
             "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück.")
         {
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],

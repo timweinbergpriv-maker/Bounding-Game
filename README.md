@@ -356,6 +356,11 @@ oben stehen Nachschub, Mannstärke und Rückhalt. „Anfordern“ (T) und „Bau
   neben einem fertigen Vorposten darf ein Sanitätszelt stehen. Ist die Straße dorthin gesperrt, kommt nichts mehr
   an, der Vorrat reicht aber weiter. Steht der Gegner 20 Sekunden allein davor, nimmt er den Vorposten samt Vorrat
   ein. Explosionen beschädigen und zerstören ihn wie die anderen Gebäude.
+- Läufer: Hat ein Trupp weniger als 60 % seiner Munition, schickt er in einer Feuerpause von selbst einen Mann zum nächsten
+  Platz, an dem es welche gibt (bis 150 m, auch außerhalb der Operation zu Kisten, die ein Skript mit
+  `Stage.PutDownAmmunition` abstellt). Er trägt bis 25 kg zurück und verteilt sie. Bei Eigenständigkeit „Gering“ geht keiner.
+  Halb leere Magazine wirft niemand weg: Der Rest wird in ruhigen Momenten umgefüllt (`Ammunition.cs`, `Weapon.Loose`). Wohin
+  die Munition geht, misst `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Lab.AmmoLab --logger "console;verbosity=detailed"`.
 - Munition: Jeder Soldat trägt nur eine Handvoll Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem
   Vorposten bekommt er alle 4 Sekunden eines dazu, für einen halben Nachschub. Bezahlt wird über
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten

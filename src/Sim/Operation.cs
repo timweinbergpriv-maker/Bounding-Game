@@ -1150,6 +1150,14 @@ internal sealed class Operation
     /// <summary>True at the own base, in own places with an open road to it, and at own outposts that have something in stock.</summary>
     public bool IsSupplied(int player, Vector2 place) => IsAtHome(player, place) || StockAt(player, place, 0.01f) is not null;
 
+    /// <summary>The middles of all places where the player gets ammunition now.</summary>
+    public IEnumerable<Vector2> Depots(int player)
+    {
+        if (Sides[player].HasBase && Sides[player].Supply >= Rules.MagazineCost) yield return Sides[player].Base.Centre;
+        foreach (var site in Sites.Where(site => site.Owner == player && site.IsLinked && Sides[player].Supply >= Rules.MagazineCost)) yield return site.Position;
+        foreach (var outpost in Structures.Where(place => place.Kind == StructureKind.Outpost && place.Player == player && place.IsDone && place.Stock >= 1)) yield return outpost.Centre;
+    }
+
     private bool IsAtHome(int player, Vector2 place) => (Sides[player].HasBase && Sides[player].Base.DistanceTo(place) <= Rules.RefillRange) || Sites.Exists(site =>
         site.Owner == player && site.IsLinked && Vector2.Distance(site.Position, place) <= site.Radius + Rules.RefillRange);
 
@@ -1195,7 +1203,7 @@ internal sealed class Operation
             if (soldier.Vehicle is null && (_world.Tick + soldier.Id) % magazineTicks == 0 && soldier.Weapon.SpareMagazines < soldier.Weapon.Values.SpareMagazines
                 && Draw(soldier.Squad.Player, soldier.Position, Rules.MagazineCost))
             {
-                soldier.Weapon.SpareMagazines++;
+                soldier.Weapon.Receive();
                 soldier.RefillsUntil = _world.Tick + refillTicks;
             }
             if (soldier.Gear is not { } gear || gear.Left >= gear.Values.Supply || _world.Tick < gear.RefillFrom) continue;

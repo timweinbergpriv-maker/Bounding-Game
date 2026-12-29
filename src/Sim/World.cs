@@ -43,6 +43,7 @@ internal sealed class World
         Missions = new Missions(this);
         Drones = new Drones(this);
         Vehicles = new Vehicles(this);
+        Ammunition = new Ammunition(this);
     }
 
     public GameMap Map { get; }
@@ -65,6 +66,11 @@ internal sealed class World
     public Missions Missions { get; }
     public Drones Drones { get; }
     public Vehicles Vehicles { get; }
+
+    [field: IfMissing(From = nameof(NoAmmunition))]
+    public Ammunition Ammunition { get; }
+
+    private Ammunition NoAmmunition() => new(this);
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

@@ -97,9 +97,16 @@ public sealed record PostureValues(
     float[] EyeHeights, Dictionary<Stance, float> StanceEyeHeights, float CrouchEyeHeight, float Headroom, float BodyRadius,
     Dictionary<Stance, float> Dispersion);
 
+/// <summary>
+/// When a squad sends for ammunition, below which share of its full load, how far the runner goes, and that no enemy may be known
+/// so close to the place. Load in kilograms. FillSeconds is how long a man takes to put loose rounds into a magazine.
+/// </summary>
+public sealed record AmmunitionValues(
+    float FetchBelow, float FetchRange, float EnemyRange, float QuietSeconds, float Load, float Speed, float DumpRange, float FillSeconds);
+
 /// <summary>Dispersion is the standard deviation in thousandths of the distance.</summary>
 public sealed record WeaponValues(
-    int Magazine, int SpareMagazines, float ReloadSeconds, int RoundsPerBurst, float SecondsPerRound,
+    int Magazine, int SpareMagazines, float MagazineWeight, float ReloadSeconds, int RoundsPerBurst, float SecondsPerRound,
     float SecondsBetweenBursts, float Dispersion, float Range, float Suppression, float HalfDistance);
 
 public sealed record PerceptionValues(
@@ -313,7 +320,7 @@ public sealed record DefenceValues(
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>
 public sealed record Balance(
-    MovementValues Movement,
+    MovementValues Movement, AmmunitionValues Ammunition,
     FormationValues Formations,
     Dictionary<SquadType, SquadValues> Squads,
     Dictionary<GearType, GearValues> Gear,
