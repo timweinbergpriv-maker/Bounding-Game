@@ -1,3 +1,4 @@
+using System.Numerics;
 using Bounding.Sim;
 
 namespace Bounding.Net;
@@ -33,13 +34,14 @@ public enum ClientProblem : byte
 }
 
 /// <param name="DelayTicks">How far the picture runs behind the host. 0 picks two snapshots and a tick.</param>
-public sealed record ClientOptions(int DelayTicks = 0);
+/// <param name="Name">What this player calls himself towards the others. May be empty.</param>
+public sealed record ClientOptions(int DelayTicks = 0, string Name = "");
 
 /// <summary>
 /// A client's side of a network match. It has no simulation: it shows what the host reports
 /// and sends the player's commands there.
 /// </summary>
-public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDisposable
+public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTalk, IDisposable
 {
     private readonly ITransport _transport;
     private readonly ClientOptions _options;
@@ -48,6 +50,8 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
     private readonly List<WireSnapshot> _kept = [];
     private readonly List<WireEvent> _events = [];
     private readonly ByteWriter _writer = new();
+    private readonly TalkLog _talk = new();
+    private readonly string _name;
     private Welcome? _welcome;
 
     /// <summary>The match the picture shows. It lags behind <see cref="_welcome"/> until the first snapshot of a new match is in.</summary>
@@ -66,6 +70,7 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
     {
         _transport = transport;
         _options = options ?? new ClientOptions();
+        _name = Member.Clean(_options.Name);
         transport.Connected += Greet;
         transport.Disconnected += Part;
         transport.Received += Receive;
@@ -123,6 +128,32 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
         _writer.Byte((byte)MessageType.ChangeSide);
         Transmit(_writer.Written, Delivery.Reliable);
     }
+
+    public Member Self => new(_welcome?.Player ?? 0, Places?.Seat ?? 0, _name);
+
+    public IReadOnlyList<Member> Members => Places is { Members.Length: > 0 } places ? places.Members : [Self];
+
+    public IReadOnlyList<Talk> Lines => _talk.Lines;
+
+    /// <remarks>The line shows up here once the host has passed it on.</remarks>
+    public void Say(string text, bool toAll)
+    {
+        if (State != ClientState.Joined || Talk.Clean(text) is not { Length: > 0 } line) return;
+        _writer.Clear();
+        TalkLog.WriteSay(_writer, line, toAll);
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
+
+    public void Point(Vector2 place)
+    {
+        if (State != ClientState.Joined || !TalkLog.IsPlace(place)) return;
+        _writer.Clear();
+        TalkLog.WritePoint(_writer, place);
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
+
+    public event Action<Talk>? Said;
+    public event Action<Member, Vector2>? Pointed;
 
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
@@ -246,6 +277,19 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
                 case MessageType.Places when delivery == Delivery.Reliable:
                     Places = Places.Read(ref reader);
                     break;
+                case MessageType.Said when delivery == Delivery.Reliable:
+                    var talk = new Talk(TalkLog.ReadMember(ref reader), reader.Flag(), TalkLog.ReadText(ref reader));
+                    reader.End();
+                    if (talk.Text.Length == 0) break;
+                    _talk.Add(talk);
+                    Said?.Invoke(talk);
+                    break;
+                case MessageType.Pointed when delivery == Delivery.Reliable:
+                    var from = TalkLog.ReadMember(ref reader);
+                    var place = TalkLog.ReadPlace(ref reader);
+                    reader.End();
+                    if (TalkLog.IsPlace(place)) Pointed?.Invoke(from, place);
+                    break;
                 case MessageType.Lead when delivery == Delivery.Reliable:
                     var isShared = reader.Byte() != 0;
                     var led = new HashSet<int>();
@@ -289,6 +333,14 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
         // The host says anew which squads are led from here, if he shares them out at all.
         _led = null;
         State = ClientState.Joined;
+        // A host only knows who has just come in by what he is told on this line.
+        if (_name.Length > 0)
+        {
+            _writer.Clear();
+            _writer.Byte((byte)MessageType.Name);
+            _writer.Text(_name);
+            Transmit(_writer.Written, Delivery.Reliable);
+        }
         if (_welcome is null)
         {
             _welcome = welcome;
@@ -355,7 +407,7 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, IDispos
             _playback.Advance(0, null);
             // Whoever listened did so to the old match. The view is made anew and listens again.
             var restarted = Restarted;
-            (Ticked, Restarted, LeadChanged) = (null, null, null);
+            (Ticked, Restarted, LeadChanged, Said, Pointed) = (null, null, null, null, null);
             restarted?.Invoke();
         }
         else

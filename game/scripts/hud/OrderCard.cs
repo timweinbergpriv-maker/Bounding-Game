@@ -159,7 +159,7 @@ public partial class OrderCard : PanelContainer
 
     public override void _Input(InputEvent input)
     {
-        if (!Visible) return;
+        if (!Visible || Controls.IsTyping) return;
         if (input.IsActionPressed("ui_cancel")) Close();
         else if (Controls.OpenCard.IsPressed(input)) Close();
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();

@@ -174,6 +174,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | T und C in einer Operation | Liste der Trupps zum Anfordern und der Gebäude auf- und zuklappen |
 | H in einer Operation | Artillerie anfordern: Sprenggranaten oder Rauch wählen, dann auf das Ziel klicken. Rechtsklick bricht ab |
 | K, Komma und Punkt auf dem Übungsplatz und in Wiederholungen | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
+| O, Eingabetaste und P im Mehrspieler | Ausgewählte Trupps an den Mitspieler übergeben; eine Nachricht schreiben; dem Mitspieler die Stelle unter der Maus zeigen |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
 | Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
@@ -443,8 +444,8 @@ Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`
 
 ## Mehrspieler
 
-Zwei spielen gegeneinander oder zusammen gegen den Computer. Einer eröffnet das Spiel (der Host, sein
-Rechner rechnet die Partie), der andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+Zwei spielen gegeneinander oder zusammen gegen den Computer, bis zu vier spielen zwei gegen zwei. Einer
+eröffnet das Spiel (der Host, sein Rechner rechnet die Partie), die anderen treten bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
 
 ### Zusammen gegen den Computer
 
@@ -487,6 +488,26 @@ Plätze, bis zu drei Mitspieler treten mit derselben Einladung bei.
 - Geht jemand oder bricht seine Verbindung ab, hält die Partie für alle an. Kommt er von allein zurück, läuft
   sie weiter. Sonst lässt der Host sie mit „Weiterspielen“ ohne ihn weiterlaufen.
 - Neben der Uhr steht, wie viele auf welcher Seite spielen, etwa „2 gegen 1“.
+
+### Namen, Nachrichten und Stellen zeigen
+
+- **Name:** Unter „Mehrspieler“ steht oben das Feld „Dein Name“. Was du dort einträgst, sehen deine Mitspieler:
+  in der Liste vor Beginn, vor deinen Nachrichten und an den Stellen, die du zeigst. Das Spiel nimmt den Namen
+  nirgends anders her, auch nicht aus dem Windows-Konto. Ohne Eintrag heißt du „Host“ oder „Spieler 2“. Der Name
+  hat höchstens 16 Zeichen.
+- **Nachrichten:** Die Eingabetaste öffnet unten rechts eine Zeile. Schreiben, Eingabetaste schickt ab, Esc
+  bricht ab. Die Partie läuft dabei weiter, die Tasten des Spiels ruhen solange. Zwei gegen zwei geht die
+  Nachricht zuerst nur an die eigene Seite, sobald dort jemand mitspielt; Tab wechselt zu „An alle“. In allen
+  anderen Partien lesen alle mit. Neue Nachrichten stehen einige Sekunden über den Knöpfen unten rechts: eigene
+  weiß, die der eigenen Seite hellblau, die der Gegner rötlich, mit „(Seite)“ hinter dem Namen, wenn nur die
+  eigene Seite mitliest. Beim Schreiben erscheinen die letzten Nachrichten wieder. Dort steht auch, wer
+  dazugekommen oder gegangen ist. Eine Nachricht hat höchstens 160 Zeichen.
+- **Stelle zeigen:** Maus auf eine Stelle im Gelände oder auf der Lagekarte halten, Taste P. Bei dem Mitspieler
+  auf deiner Seite leuchtet die Stelle acht Sekunden lang auf, mit deinem Namen, auch auf der kleinen Karte.
+  Liegt sie außerhalb seines Bildes, zeigt ein Pfeil am Bildrand dorthin. Die Gegner sehen nichts davon. Das
+  geht, wenn ihr eine Seite zu zweit führt.
+- Beides ändert nichts an der Partie und steht nicht in der Wiederholung. Wer sehr schnell hintereinander
+  schreibt oder zeigt, wird kurz nicht weitergegeben (sechs auf einmal, danach eine je Sekunde).
 
 ### Online spielen
 
@@ -539,6 +560,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
 | `--host --pairs` | Als Host zwei gegen zwei spielen, mit zwei Plätzen je Seite. Dazu `--mode=operation`. |
 | `--host --together` | Als Host zusammen mit dem Mitspieler gegen den Computer spielen. Dazu `--mode=defence` für die Verteidigung, `--level=hard` für einen stärkeren Computer. |
+| `--name=Ada` | So heißt dieses Programm bei den anderen, statt des Namens aus dem Menü. Praktisch, wenn mehrere Programme auf einem Rechner dieselben Einstellungen teilen. |
 | `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |

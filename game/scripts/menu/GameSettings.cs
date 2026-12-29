@@ -192,6 +192,11 @@ public static class GameSettings
     public static uint MapNumber { get; private set; } = 1;
 
     private const string HostAddressKey = "host_address";
+    private const string PlayerNameKey = "player_name";
+
+    /// <summary>What the player calls himself towards others in a network match. He types it himself; empty until then.</summary>
+    public static string PlayerName { get; private set; } = "";
+
 
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
@@ -215,6 +220,7 @@ public static class GameSettings
             }
             MapNumber = (uint)Mathf.Clamp(file.GetValue(Section, MapNumberKey, 1).AsInt64(), 0, uint.MaxValue);
             HostAddress = file.GetValue(Section, HostAddressKey, "").AsString();
+            PlayerName = Bounding.Net.Member.Clean(file.GetValue(Section, PlayerNameKey, "").AsString());
         }
         Map = _wish = Map.Fitted();
         Controls.Load(file);
@@ -225,6 +231,14 @@ public static class GameSettings
     public static void ChangeHostAddress(string address)
     {
         HostAddress = address;
+        Save();
+    }
+
+    public static void ChangePlayerName(string name)
+    {
+        name = Bounding.Net.Member.Clean(name);
+        if (name == PlayerName) return;
+        PlayerName = name;
         Save();
     }
 
@@ -309,6 +323,7 @@ public static class GameSettings
         foreach (var setting in Stored) file.SetValue(Section, setting.Key, setting.Choice);
         file.SetValue(Section, MapNumberKey, (long)MapNumber);
         file.SetValue(Section, HostAddressKey, HostAddress);
+        file.SetValue(Section, PlayerNameKey, PlayerName);
         Controls.Save(file);
         var error = file.Save(Path);
         if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");
