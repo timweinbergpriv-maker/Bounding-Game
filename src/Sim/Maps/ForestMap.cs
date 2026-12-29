@@ -25,11 +25,14 @@ internal static class ForestMap
 
         plan.Twice(() => LayRoads(plan));
         plan.Twice(() => Build(plan));
+        plan.Gardens(0.4f, 7);
+        // What both sides fight for is the same for both, so chance has no part in it.
+        plan.Twice(() => BuildMill(plan));
         plan.Settle();
         plan.Twice(() => Enclose(plan));
-        plan.Gardens(0.4f, 7);
         plan.Twice(() => Plant(plan));
         plan.Banks();
+        plan.Match();
         plan.Point(200, 200);
         return plan.ToMap();
     }
@@ -47,9 +50,6 @@ internal static class ForestMap
 
     private static void Build(LandPlan plan)
     {
-        // The sawmill: long sheds on either side of the yard.
-        plan.House(174, 168, 22, 10, 5, 0, 1);
-        plan.House(156, 208, 10, 18, 5, 1, 0);
         // A hamlet of foresters in the north, a farm on the southern clearing.
         plan.House(120, 110, 9, 9, 6, 0, -1);
         plan.House(92, 112, 11, 8, 4, 1, 0);
@@ -58,6 +58,14 @@ internal static class ForestMap
         plan.House(110, 278, 10, 11, 6, -1, 0);
         plan.House(80, 284, 9, 16, 5, 1, 0);
         plan.House(106, 312, 15, 8, 4.5f, -1, 0);
+    }
+
+    private static void BuildMill(LandPlan plan)
+    {
+        // Long sheds on either side of the yard.
+        plan.House(174, 168, 22, 10, 5, 0, 1);
+        plan.House(156, 208, 10, 18, 5, 1, 0);
+        plan.Fence(Terrain.LowWall, new(166, 160), new(204, 160), new(206, 176));
     }
 
     private static void Enclose(LandPlan plan)

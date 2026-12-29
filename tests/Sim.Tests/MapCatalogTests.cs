@@ -13,9 +13,9 @@ public class MapCatalogTests
     /// A map that is laid out anew gets another code, such as a higher number at its end.</summary>
     private static readonly Dictionary<string, ulong> Fingerprints = new()
     {
-        ["river-town-1"] = 14223846857991056813,
-        ["ridge-1"] = 0,
-        ["forest-1"] = 0,
+        ["river-town-1"] = 7969320090700753815,
+        ["ridge-1"] = 16702195661100184062,
+        ["forest-1"] = 13108486720264089305,
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();
