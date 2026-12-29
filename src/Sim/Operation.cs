@@ -70,7 +70,7 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     public int ToldOfHit { get; set; } = int.MinValue / 2;
 
     /// <summary>An outpost: the point of the supply roads where its lorries stop, or -1.</summary>
-    public int Point { get; set; } = -1;
+    [field: IfMissing(-1)] public int Point { get; set; } = -1;
 
     /// <summary>An outpost: the supply that is stored in it.</summary>
     public float Stock { get; set; }
@@ -79,7 +79,7 @@ internal sealed class Structure(int id, int player, StructureKind kind, int x, i
     public bool IsLinked { get; set; }
 
     /// <summary>An outpost: for every point of the supply roads the next one on the free way to it, or -1.</summary>
-    public int[] WaysHere { get; set; } = [];
+    [field: IfMissing] public int[] WaysHere { get; set; } = [];
 
     /// <summary>An outpost: for how many seconds an enemy has stood at it with nobody to defend it.</summary>
     public float HeldSeconds { get; set; }
@@ -123,7 +123,7 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
     public float Unloading { get; set; }
 
     /// <summary>The outpost its load is for, by the number of the building, or -1 when it is for the base.</summary>
-    public int Outpost { get; set; } = -1;
+    [field: IfMissing(-1)] public int Outpost { get; set; } = -1;
 
     /// <summary>It has just unloaded at the base and can take a load for an outpost along.</summary>
     public bool IsAtBase { get; set; }
@@ -372,6 +372,7 @@ internal sealed class Operation
         var start = Armies.Start(map, side.Player);
         var middle = new Vector2(map.Width, map.Depth) / 2;
         var anchor = start;
+        var values = Rules.Structures[StructureKind.Base];
         side.ClosedUntil = new int[Roads.Points.Count];
         side.Roads = new byte[Roads.Points.Count];
         if (Roads.Points.Count > 0)
@@ -383,9 +384,22 @@ internal sealed class Operation
             var candidates = Enumerable.Range(0, lengths.Length).Where(point => lengths[point] >= inwards && lengths[point] < inwards + 8).ToList();
             side.BasePoint = candidates.Count > 0 ? Roads.NearestOf(candidates, middle) : side.Entry;
             anchor = Roads.Points[side.BasePoint];
+            if (FindFree(anchor, values.Width, values.Depth) is null)
+            {
+                // Steep land and woods may leave no room there. Then it lies further down the road, on its own half.
+                var others = Enumerable.Range(0, lengths.Length)
+                    .Where(point => lengths[point] < float.MaxValue && Vector2.Distance(Roads.Points[point], start) < Vector2.Distance(Roads.Points[point], Armies.Start(map, 1 - side.Player)))
+                    .OrderBy(point => MathF.Abs(lengths[point] - inwards)).ThenBy(point => point);
+                foreach (var point in others)
+                {
+                    if (FindFree(Roads.Points[point], values.Width, values.Depth) is null) continue;
+                    side.BasePoint = point;
+                    anchor = Roads.Points[point];
+                    break;
+                }
+            }
         }
 
-        var values = Rules.Structures[StructureKind.Base];
         var homes = new List<Home>();
         foreach (var aside in HideSteps)
         {

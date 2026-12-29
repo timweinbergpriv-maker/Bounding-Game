@@ -56,7 +56,7 @@ public partial class OperationPanel : VBoxContainer
         foreach (var (type, values) in Rules.Squads)
         {
             var row = new PanelRow(ArmyView.TypeName(type), () => Recruit(type)).Explain(
-                $"{OperationText.HelpOf(type)} Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“.");
+                Words.Of($"{OperationText.HelpOf(type)} Fordert {Balance.Default.Squads[type].Size} Soldaten an. Sie kommen nach {values.Seconds:0} Sekunden aus dem Gebäude „{OperationText.NameOf(values.From)}“."));
             _recruits[type] = row;
             _recruitList.AddChild(row);
         }
@@ -64,9 +64,9 @@ public partial class OperationPanel : VBoxContainer
         {
             var values = Rules.Structures[kind];
             var row = new PanelRow(OperationText.NameOf(kind), () => Build(kind)).Explain(
-                $"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. {(kind == StructureKind.Outpost
-                    ? Words.Of($"Er steht an einer Straße, mindestens {Rules.Outpost.Spacing:0} Meter vom Stützpunkt und vom nächsten Vorposten entfernt. Mehr als {Rules.Outpost.Most} versorgst du nicht.")
-                    : "Gebaut wird nur in der Nähe des Stützpunkts.")}");
+                kind == StructureKind.Outpost
+                    ? Words.Of($"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Er steht an einer Straße, mindestens {Rules.Outpost.Spacing:0} Meter vom Stützpunkt und vom nächsten Vorposten entfernt. Mehr als {Rules.Outpost.Most} versorgst du nicht.")
+                    : Words.Of($"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. Gebaut wird nur in der Nähe des Stützpunkts."));
             _buildings[kind] = row;
             _buildList.AddChild(row);
         }
@@ -93,10 +93,10 @@ public partial class OperationPanel : VBoxContainer
     public void Refresh()
     {
         if (_session.Current.Operation is not { } operation) return;
-        _supply.Text = $"Nachschub {Mathf.FloorToInt(operation.Supply)} (+{operation.Inflow:0})";
-        _men.Text = $"Mannstärke {operation.Men} von {operation.MenLimit}";
-        _support.Text = $"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}";
-        _warning.Text = operation.BaseFall > 0 ? $"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden."
+        _supply.Text = Words.Of($"Nachschub {Mathf.FloorToInt(operation.Supply)} (+{operation.Inflow:0})");
+        _men.Text = Words.Of($"Mannstärke {operation.Men} von {operation.MenLimit}");
+        _support.Text = Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}, Gegner {Mathf.CeilToInt(operation.EnemySupport)}");
+        _warning.Text = operation.BaseFall > 0 ? Words.Of($"Gegner im Stützpunkt! Er fällt in {(1 - operation.BaseFall) * Rules.BaseFallSeconds:0} Sekunden.")
             : !operation.IsBaseLinked ? "Dein Stützpunkt ist abgeschnitten. Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;
@@ -110,7 +110,7 @@ public partial class OperationPanel : VBoxContainer
             var from = own.Where(structure => structure.Kind == values.From && Serves(structure)).ToList();
             if (from.Count == 0)
             {
-                row.Show(values.Cost, $"{OperationText.NameOf(values.From)} fehlt", isEnabled: false);
+                row.Show(values.Cost, Words.Of($"{OperationText.NameOf(values.From)} fehlt"), isEnabled: false);
                 continue;
             }
             var ordered = from.Sum(structure => structure.Queue.CountOf(type));
@@ -120,12 +120,12 @@ public partial class OperationPanel : VBoxContainer
             var isWaiting = ordered > 0 && (!operation.IsBaseLinked || isNext && next.Trained >= 1);
             var state = ordered == 0 ? ""
                 : !operation.IsBaseLinked ? "Straße gesperrt"
-                : !isNext ? "wartet"
+                : !isNext ? Words.Of("wartet")
                 : next.Trained >= 1 ? "Mannstärke voll"
-                : $"noch {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s";
-            row.Show(values.Cost, ordered > 1 ? $"{ordered} bestellt, {state}" : state,
+                : Words.Of($"noch {Mathf.CeilToInt((1 - next.Trained) * values.Seconds)} s");
+            row.Show(values.Cost, ordered > 1 ? Words.Of($"{ordered} bestellt, {state}") : state,
                 operation.Supply >= values.Cost && from.Any(structure => structure.Queue.Count < Rules.QueueLength), isWaiting);
-            if (ordered > 0) onTheWay.Add($"{ArmyView.TypeName(type)}: {state}");
+            if (ordered > 0) onTheWay.Add(Words.Of($"{ArmyView.TypeName(type)}: {state}"));
             isAnyWaiting |= isWaiting;
         }
 
@@ -135,10 +135,10 @@ public partial class OperationPanel : VBoxContainer
             var values = Rules.Structures[kind];
             var same = own.Where(structure => structure.Kind == kind).ToList();
             var growing = same.Where(structure => structure.Built < 1).ToList();
-            var state = growing.Count == 0 ? same.Count > 0 ? "steht" : ""
-                : $"{(growing.Any(structure => structure.IsDamaged) ? "beschädigt" : "im Bau")}, {growing.Max(structure => structure.Built) * 100:0} %";
+            var state = growing.Count == 0 ? same.Count > 0 ? Words.Of("steht") : ""
+                : Words.Of($"{(growing.Any(structure => structure.IsDamaged) ? "beschädigt" : "im Bau")}, {growing.Max(structure => structure.Built) * 100:0} %");
             row.Show(values.Cost, state, hasEngineers && operation.Supply >= values.Cost);
-            if (growing.Count > 0) onTheWay.Add($"{OperationText.NameOf(kind)}: {state}");
+            if (growing.Count > 0) onTheWay.Add(Words.Of($"{OperationText.NameOf(kind)}: {state}"));
         }
         _builders.Visible = !hasEngineers;
         _onTheWay.Text = string.Join("\n", onTheWay);

@@ -157,6 +157,7 @@ Wer einen Text schreibt oder ändert, fasst diese Datei nicht an. Was dort fehlt
 - Fester Text für Beschriftung, Knopf, `.Explain(…)`, `Setting` oder `Shortcut`: einfach hinschreiben, er wird beim Anzeigen übersetzt.
 - Text mit Lücken: `Words.Of($"{men} von {all} einsatzfähig")`. Ganze Sätze bilden, nicht mit `+` stückeln. Einzahl und Mehrzahl
   sind zwei Texte. Deutsche Wörter in den Lücken werden mit übersetzt.
+- Ein einzelnes kleingeschriebenes Wort sieht für die Prüfung aus wie eine Kennung: `Words.Of("wartet")`.
 - Selbst Gezeichnetes (`DrawString`): den Text vorher durch `Words.Of(text)` schicken, auch vor dem Messen der Breite.
 - Einmal zusammengesetzt und aufgehoben, etwa in einem `static readonly`: `Words.Later($"…")`.
 - `src/Sim` und `src/Net` bleiben deutsch und wissen nichts davon. Übersetzt wird erst die Anzeige, deshalb darf jeder Spieler
@@ -166,6 +167,7 @@ Wer einen Text schreibt oder ändert, fasst diese Datei nicht an. Was dort fehlt
 `TextTests.cs` schlägt fehl, wenn ein Text so geschrieben ist, dass er deutsch bliebe, und nennt Stelle und Abhilfe. `dotnet run --project tools/texts`
 zählt, was übersetzt ist. Mit `-- offen` kommt die Liste der fehlenden Texte zum Ausfüllen, mit `-- pruefsprache x.json` eine Sprache,
 in der jeder Text in eckigen Klammern steht: Das Spiel mit `-- --texts=x.json` starten, dann fällt auf, was noch keine hat.
+Was im Bild keine Übersetzung findet, steht außerdem mit `[text]` in der Ausgabe.
 
 ### Aufträge
 
@@ -193,7 +195,21 @@ Im Einzelspiel speichert und lädt das Menü (Esc), im Hauptmenü steht „Spiel
 angehalten, samt Befehlen, die in der Pause geplant waren. Die Dateien liegen im Benutzerordner von Godot, unter Windows
 `%APPDATA%\Godot\app_userdata\Bounding\saves`.
 
-Ändert sich der Aufbau der Simulation, lassen sich ältere Spielstände nicht mehr laden. Die Liste sagt das dann.
+### Ältere Spielstände laden
+
+Ein Spielstand enthält alle Felder, aus denen eine Partie besteht, und eine Beschreibung ihrer Typen. Spätere Versionen lesen
+ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas in `src/Sim` ändert, muss dafür meistens nichts tun:
+
+- Neues Feld: wird von selbst gespeichert. Gibt der Konstruktor oder ein Anfangswert ihm einen Wert, braucht es
+  `[IfMissing(Wert)]` für ältere Spielstände, oder `[IfMissing(From = nameof(Methode))]`, wenn er sich erst errechnen lässt.
+- Feld, Typ oder Wert einer Aufzählung umbenannt: `[FormerName("AlterName")]` an den neuen Namen.
+- Typ oder Wert einer Aufzählung gelöscht: in `StateSchema.Removed` eintragen.
+- Bei Eigenschaften steht `field:` davor, etwa `[field: IfMissing(100)]`.
+- Reine Zwischenspeicher bekommen `[NotSaved]`. Delegaten lassen sich nicht speichern.
+
+`OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
+Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
+`BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
 
 ## Karten erzeugen
 

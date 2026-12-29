@@ -28,6 +28,9 @@ public static partial class Words
     private static (Regex German, string Translation)[] _patterns = [];
     private static readonly ConcurrentDictionary<string, string?> Remembered = new();
 
+    /// <summary>Hears of every text that has no translation, once each, to find what has been forgotten.</summary>
+    public static Action<string>? Unknown { get; set; }
+
     /// <summary>How numbers and dates are written.</summary>
     public static CultureInfo Culture { get; private set; } = CultureInfo.CurrentCulture;
 
@@ -62,8 +65,9 @@ public static partial class Words
         var values = phrase.Values.Select(value => value.IsText ? Of(value.Text) : value.Text).ToArray();
         var key = phrase.Key;
         var core = key.Trim();
-        var pattern = _texts.TryGetValue(core, out var translation) ? key.Replace(core, translation) : key;
-        return Fill(pattern, values);
+        var isKnown = _texts.TryGetValue(core, out var translation);
+        if (!isKnown && !IsGerman && Remembered.TryAdd(core, null)) Unknown?.Invoke(core);
+        return Fill(isKnown ? key.Replace(core, translation) : key, values);
     }
 
     /// <summary>
@@ -79,7 +83,9 @@ public static partial class Words
         if (_texts.TryGetValue(german, out var translation)) return translation;
         if (Remembered.TryGetValue(german, out var known)) return known;
         if (Remembered.Count >= MostRemembered) Remembered.Clear();
-        return Remembered[german] = Search(german);
+        var found = Search(german);
+        if (found is null) Unknown?.Invoke(german);
+        return Remembered[german] = found;
     }
 
     private static string? Search(string german)
@@ -91,6 +97,8 @@ public static partial class Words
             var start = german.IndexOf(core, StringComparison.Ordinal);
             return Find(core) is { } inner ? german[..start] + inner + german[(start + core.Length)..] : null;
         }
+        // On the radio a single word may be a sentence of its own.
+        if (german[^1] == '.' && _texts.TryGetValue(german[..^1], out var word)) return word + ".";
         // What the simulation puts together arrives as a whole: a radio message is a row of sentences, others have gaps.
         foreach (var (pattern, translation) in _patterns)
             if (pattern.Match(german) is { Success: true } match)

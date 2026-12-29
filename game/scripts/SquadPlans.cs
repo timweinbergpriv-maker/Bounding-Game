@@ -86,7 +86,7 @@ public sealed class SquadPlans(IGameSession session, ArmyView army, Planning pla
         if (sketches.Count(sketch => sketch.Notes.Count > 0) > 1)
             foreach (var sketch in sketches)
                 for (var i = 0; i < sketch.Notes.Count; i++)
-                    if (sketch.Notes[i] is { IsBesideSquad: false } note) sketch.Notes[i] = note with { Text = $"{_callSigns[sketch.SquadId]}: {note.Text}" };
+                    if (sketch.Notes[i] is { IsBesideSquad: false } note) sketch.Notes[i] = note with { Text = Words.Of($"{_callSigns[sketch.SquadId]}: {note.Text}") };
         return sketches;
     }
 

@@ -49,7 +49,7 @@ public static class OperationText
     };
 
     /// <summary>With the article that "zum" and "zur" bring along.</summary>
-    private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : $"zum {NameOf(kind)}";
+    private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : Words.Of($"zum {NameOf(kind)}");
 
     private static string A(SiteKind kind) => kind == SiteKind.Town ? "eine Stadt" : kind == SiteKind.Village ? "ein Dorf" : "einen Hof";
 
@@ -71,27 +71,28 @@ public static class OperationText
         var structure = StructureAt(operation, news.Place);
         return news.News switch
         {
-            News.SiteTaken => $"{NameOf(site ?? SiteKind.Village)} eingenommen.",
-            News.SiteLost => $"Du hast {A(site ?? SiteKind.Village)} verloren.",
-            News.Built => $"{NameOf(structure ?? StructureKind.Barracks)} ist fertig.",
+            News.SiteTaken => Words.Of($"{NameOf(site ?? SiteKind.Village)} eingenommen."),
+            News.SiteLost => Words.Of($"Du hast {A(site ?? SiteKind.Village)} verloren."),
+            News.Built => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist fertig."),
             News.SquadReady => "Ein neuer Trupp ist da.",
-            News.RoadCut when site is { } cut => $"Der Weg {WayTo(cut)} ist gesperrt. Von dort kommt kein Nachschub mehr.",
+            News.RoadCut when site is { } cut => Words.Of($"Der Weg {WayTo(cut)} ist gesperrt. Von dort kommt kein Nachschub mehr."),
             News.RoadCut when structure == StructureKind.Outpost => "Der Weg zu einem Vorposten ist gesperrt. Er bekommt keinen Nachschub mehr.",
             News.RoadFree when structure == StructureKind.Outpost => "Der Weg zu deinem Vorposten ist wieder frei.",
             News.RoadCut => "Dein Stützpunkt ist abgeschnitten. Es kommen kein Nachschub und keine neuen Trupps mehr.",
-            News.RoadFree when site is { } free => $"Der Weg {WayTo(free)} ist wieder frei.",
+            News.RoadFree when site is { } free => Words.Of($"Der Weg {WayTo(free)} ist wieder frei."),
             News.RoadFree => "Der Weg zu deinem Stützpunkt ist wieder frei.",
             News.TruckLost => "Der Gegner hat einen deiner Lastwagen erbeutet.",
             News.TruckTaken => "Du hast einen Lastwagen des Gegners erbeutet.",
             News.TruckWrecked => "Einer deiner Lastwagen ist zerstört. Seine Ladung ist verloren.",
             News.StructureHit when structure == StructureKind.Base => "Dein Hauptstützpunkt ist getroffen. Vorräte sind verbrannt, Pioniere müssen ihn reparieren.",
-            News.StructureHit => $"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen {(structure == StructureKind.AidStation ? "es" : structure == StructureKind.Outpost ? "ihn" : "sie")} reparieren.",
+            News.StructureHit when structure == StructureKind.Outpost => "Dein Vorposten ist getroffen. Pioniere müssen ihn reparieren.",
+            News.StructureHit => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist getroffen. Pioniere müssen {(structure == StructureKind.AidStation ? "es" : "sie")} reparieren."),
             News.OutpostLost => "Du hast einen Vorposten verloren.",
             News.OutpostTaken => "Du hast einen Vorposten des Gegners eingenommen. Sein Vorrat gehört jetzt dir.",
             News.OutpostEmpty => "Ein Vorposten hat keinen Vorrat mehr.",
             News.StructureLost => "Ein Gebäude deines Stützpunkts ist zerstört.",
             News.Healed => "Ein Verwundeter ist behandelt und geht zu seinem Trupp zurück.",
-            News.Repaired => $"{NameOf(structure ?? StructureKind.Barracks)} ist repariert.",
+            News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
             _ => "Der Gegner steht in deinem Stützpunkt!",
         };
     }

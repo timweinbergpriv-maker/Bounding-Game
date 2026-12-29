@@ -124,7 +124,7 @@ public partial class TacticsView(IGameSession session) : Node3D
 
             var fade = Mathf.Clamp((CallSeconds - call.Age) / 0.6f, 0, 1);
             label.Visible = true;
-            label.Text = $"„{call.Text}“";
+            label.Text = Words.Of($"„{call.Text}“");
             label.Position = session.Map.ToWorld(speaker.Position) + Vector3.Up * (speaker.Height + 0.9f + 0.4f * call.Age);
             if (GetViewport().GetCamera3D() is { } eye) label.PixelSize = WorldSpace.SignPixel * SignLayer.Share(eye.GlobalPosition.DistanceTo(label.Position));
             label.Modulate = new Color(WorldSpace.Bright(MenuStyle.Light), fade);

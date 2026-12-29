@@ -110,6 +110,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     public override void _Ready()
     {
         session.Ticked += Remember;
+        // Without the title screen nobody has asked for the language yet.
+        if (Language.IsOnTrial) Language.Apply(GetWindow(), 0);
         int[] own = [.. session.Current.Squads.Where(squad => squad.Player == session.Player).Select(squad => squad.Id)];
         var missionKey = 0;
         foreach (var wish in wishes.GetValueOrDefault("--mission", "").Split(';', StringSplitOptions.RemoveEmptyEntries))

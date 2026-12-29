@@ -58,7 +58,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var place = view.ToScreen(top);
             if (!picture.HasPoint(place)) continue;
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, place, SiteLabel(site) + (isCut ? ", abgeschnitten" : ""), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
+            Write(canvas, place, isCut ? Words.Of($"{SiteLabel(site)}, abgeschnitten") : SiteLabel(site), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
             if (site.Taker < 0 || site.Progress is <= 0.01f or >= 1) continue;
             var bar = new Rect2(place + new Vector2(-36, 6), new Vector2(72, 4));
             canvas.DrawRect(bar.Grow(1), new Color(MenuStyle.Night, 0.6f));
@@ -76,7 +76,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var isAttacked = isOwn && structure.Kind == StructureKind.Base && operation.BaseFall > 0;
             var color = isAttacked ? MenuStyle.Alarm : Tint(structure.Player, isOnPaper: false);
             var note = StructureNote(structure, operation);
-            Write(canvas, place, OperationText.NameOf(structure.Kind) + (note.Length > 0 ? $", {note}" : ""), 13,
+            Write(canvas, place, note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 13,
                 note.Length > 0 || !isOwn || isAttacked ? color : new Color(color, 0.7f), MenuStyle.Night);
         }
 
@@ -135,7 +135,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
             canvas.DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, foot + new Vector2(0, 18), SiteLabel(site) + (isCut ? ", abgeschnitten" : ""), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
+            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site)}, abgeschnitten") : SiteLabel(site), 13, isCut ? MapTroops.Enemy : color, MenuStyle.Paper);
             if (site.Taker >= 0 && site.Progress is > 0.01f and < 1)
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
@@ -160,7 +160,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawPolyline([.. corners, corners[0]], color, 1.6f, true);
             if (scale < 2.2f && structure.Kind != StructureKind.Base) continue;
             var note = StructureNote(structure, operation);
-            Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), OperationText.NameOf(structure.Kind) + (note.Length > 0 ? $", {note}" : ""), 12, color, MenuStyle.Paper);
+            Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 12, color, MenuStyle.Paper);
         }
 
         if (building() is not { } sketch) return;
@@ -178,21 +178,21 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         : owner == session.Player ? isOnPaper ? MenuStyle.Ink : MenuStyle.Light
         : isOnPaper ? MapTroops.Enemy : TacticalSign.Enemy;
 
-    private static string SiteLabel(in SiteState site) => $"{OperationText.NameOf(site.Kind)} +{Rules.SiteInflow[site.Kind]:0}";
+    private static string SiteLabel(in SiteState site) => Words.Of($"{OperationText.NameOf(site.Kind)} +{Rules.SiteInflow[site.Kind]:0}");
 
     /// <summary>What is going on in a building of one's own. Of the enemy's nothing is known.</summary>
     private string StructureNote(in StructureState structure, OperationState operation)
     {
         if (structure.Player != session.Player) return "";
-        if (structure.Built < 1) return structure.IsDamaged ? $"beschädigt, {structure.Built * 100:0} %" : $"{structure.Built * 100:0} %";
+        if (structure.Built < 1) return structure.IsDamaged ? Words.Of($"beschädigt, {structure.Built * 100:0} %") : $"{structure.Built * 100:0} %";
         if (structure.Kind == StructureKind.Outpost)
             return structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
                 : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
-        return !operation.IsBaseLinked ? $"{ArmyView.TypeName(type)} warten auf freien Weg"
-            : structure.Trained >= 1 ? $"{ArmyView.TypeName(type)} warten auf Mannstärke"
-            : $"{ArmyView.TypeName(type)} in {seconds} s";
+        return !operation.IsBaseLinked ? Words.Of($"{ArmyView.TypeName(type)} warten auf freien Weg")
+            : structure.Trained >= 1 ? Words.Of($"{ArmyView.TypeName(type)} warten auf Mannstärke")
+            : Words.Of($"{ArmyView.TypeName(type)} in {seconds} s");
     }
 
     /// <summary>Calls for every stretch of road that the supply takes or would have to take.</summary>
@@ -238,6 +238,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private static void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
     {
         const float width = 420;
+        text = Words.Of(text);
         var corner = place - new Vector2(width / 2, 0);
         canvas.DrawStringOutline(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, 6, new Color(edge, 0.75f));
         canvas.DrawString(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, color);
