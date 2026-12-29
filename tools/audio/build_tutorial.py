@@ -4,7 +4,8 @@
 
 tutorial/texte.json lists every recording with the text on the screen and what is said instead. They
 differ where a key is named, because the player can change the keys. When a text in the game has
-changed since, the script names it: then the recording has to be made anew.
+changed since, the script names it: then the recording has to be made anew. An entry with same_as
+has no recording of its own: the first steps take their texts from the full lessons.
 """
 
 import json
@@ -63,6 +64,8 @@ def main():
         print(f"Text fehlt in texte.json: {name}")
     for text in texts:
         name = text["name"]
+        if "same_as" in text:
+            continue
         if text["shown"] not in code:
             print(f"Text im Spiel geändert, neu aufnehmen: {name}")
         source = HERE / "de" / f"{name}.mp3"
@@ -73,6 +76,13 @@ def main():
             continue
         lessons.add(name.split("/")[0])
         build(source, TARGET / "de" / f"{name}.ogg")
+    # The recordings they share exist by now.
+    for text in texts:
+        if "same_as" in text:
+            lessons.add(text["name"].split("/")[0])
+            copy = TARGET / "de" / f"{text['name']}.ogg"
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(TARGET / "de" / f"{text['same_as']}.ogg", copy)
     lost = HERE / "de" / f"{LOST}.mp3"
     first, *others = [TARGET / "de" / lesson / f"{LOST}.ogg" for lesson in sorted(lessons)]
     build(lost, first)

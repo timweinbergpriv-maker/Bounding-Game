@@ -67,7 +67,7 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
             ? "Eröffnet das Spiel auf dieser Karte und wartet auf deinen Mitspieler. Danach siehst du die Einladung, die du ihm schickst."
             : IsDefence ? "Du beginnst mit einem Stützpunkt in einem Ort und fünf Trupps. Die erste Welle kommt nach drei Minuten. Fällt der Stützpunkt, hast du verloren."
             : IsPractice ? "Öffnet diese Karte. Dort stellst du beide Seiten auf. Was du zuletzt auf dieser Karte aufgestellt hast, steht schon da."
-            : "Du beginnst mit einem Stützpunkt, einem Schützentrupp und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
+            : "Du beginnst mit einem Stützpunkt, Schützen und Pionieren. Baue auf, nimm Orte ein und halte deine Straßen frei.");
         AddChild(start);
         start.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft, margin: 60);
         start.OffsetLeft += 220;

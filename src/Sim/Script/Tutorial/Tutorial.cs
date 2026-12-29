@@ -5,7 +5,7 @@ namespace Bounding.Sim;
 /// <summary>
 /// The tutorial of the main menu: short lessons, each a match of its own, so that the player can
 /// start with any of them. A new part of the game gets a lesson of its own: a file in this folder and a
-/// line in <see cref="Lessons"/>.
+/// line in <see cref="Details"/>.
 /// </summary>
 public static class Tutorial
 {
@@ -21,8 +21,11 @@ public static class Tutorial
     internal const float East = 0;
     internal const float West = MathF.PI;
 
-    /// <summary>In the order in which the menu shows them.</summary>
-    public static IReadOnlyList<Scenario> Lessons { get; } =
+    /// <summary>The way in for somebody new: soon a fight of his own, then what an operation adds to it.</summary>
+    public static IReadOnlyList<Scenario> Path { get; } = [FirstSteps.Create(), PracticeBattle.Create(), OperationLesson.Create()];
+
+    /// <summary>Everything in full, to look at when it is needed. In the order in which the menu shows them.</summary>
+    public static IReadOnlyList<Scenario> Details { get; } =
     [
         CameraLesson.Create(),
         MovementLesson.Create(),
@@ -37,12 +40,13 @@ public static class Tutorial
         ObstaclesLesson.Create(),
         DroneLesson.Create(),
         NightLesson.Create(),
-        OperationLesson.Create(),
-        PracticeBattle.Create(),
     ];
 
+    public static IReadOnlyList<Scenario> Lessons { get; } = [.. Path, .. Details];
+
+    /// <summary>What to suggest after a lesson. Nothing at the end of the way in, where the first real operation follows, and after the last of the others.</summary>
     public static Scenario? After(Scenario lesson) =>
-        Lessons.SkipWhile(other => other != lesson).Skip(1).FirstOrDefault();
+        (Path.Contains(lesson) ? Path : Details).SkipWhile(other => other != lesson).Skip(1).FirstOrDefault();
 
     internal static Scenario Lesson(string id, string title, string summary, string whenWon, Action<Stage> deploy, params Step[] steps) =>
         new($"tutorial_{id}", title, summary, PracticeGround.Create, deploy, steps) { WhenWon = whenWon };
