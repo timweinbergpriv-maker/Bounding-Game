@@ -284,6 +284,9 @@ internal sealed class Works(World world)
         for (var i = 0; i < builders.Count; i++) builders[i].Tactics.Settle(plan, i, builders.Count);
     }
 
+    /// <summary>False as soon as it is finished or given up.</summary>
+    public bool IsPlanned(WorkPlan plan) => _plans.Contains(plan);
+
     /// <summary>The player no longer wants it. What stands so far stays.</summary>
     public void GiveUp(WorkPlan plan) => _plans.Remove(plan);
 

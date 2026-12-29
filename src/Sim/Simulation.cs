@@ -401,20 +401,22 @@ public sealed partial class Simulation
         }
     }
 
+    private const string NothingToBuild = "Hier gibt es nichts mehr zu bauen";
+
     /// <summary>More men for a work that is not finished. Whoever is at it already goes on.</summary>
     private void JoinWork(int player, List<Squad> squads, Vector2 place)
     {
         var plan = _world.Works.PlanAt(player, place);
         foreach (var squad in squads)
         {
-            if ((plan is null ? "Hier gibt es nichts mehr zu bauen" : squad.Reasons.WhyUnable(plan.Kind)) is { } reason)
+            if ((plan is null ? NothingToBuild : squad.Reasons.WhyUnable(plan.Kind)) is { } reason)
             {
                 // Together with others who can, whoever cannot simply stays out of it.
                 if (plan is null || !squads.Exists(other => other.Reasons.WhyUnable(plan.Kind) is null)) squad.Reasons.Refuse(reason);
                 continue;
             }
+            TakeOver(squad);
             if (squad.Tactics.IsAtWorkOn(plan!)) continue;
-            _world.Missions.Release(squad);
             squad.LeaveSites();
             squad.Tactics.Join(plan!, []);
         }

@@ -58,7 +58,7 @@ public sealed record SiteCourse(IReadOnlyList<(WorkRow Row, WorkKind Kind)> Rows
         if (planning is not { IsHolding: true } || session.Waiting.Count == 0) return snapshot.Planned;
         var known = snapshot.Planned.ToList();
         var number = 0;
-        foreach (var command in session.Waiting)
+        foreach (var command in session.Waiting.Select(QueueCommand.Plain))
         {
             if (command is DropWorkCommand drop && known.Count > 0)
             {

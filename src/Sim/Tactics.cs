@@ -521,13 +521,21 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <returns>What is built now, or null.</returns>
     public WorkPlan? Build(WorkKind kind, Vector2[] path, float? wanted, bool hasCoveredWay, (int First, int End, int All) share, WorkPlan? shared = null)
     {
+        if (LayOut(kind, path, wanted, hasCoveredWay, share, shared) is not { } work) return shared;
+        Join(work.Plan, work.Own);
+        return work.Plan;
+    }
+
+    /// <summary>Marks out what the squad is to build along a line, now or later. Null when nothing can be built there.</summary>
+    /// <returns>The work and the pieces of it that are for this squad.</returns>
+    public (WorkPlan Plan, List<int> Own)? LayOut(WorkKind kind, Vector2[] path, float? wanted, bool hasCoveredWay, (int First, int End, int All) share, WorkPlan? shared = null)
+    {
         var fit = squad.Fit.Where(IsAble).ToList();
-        if (fit.Count == 0) return shared;
+        if (fit.Count == 0) return null;
         if (shared is not null)
         {
             var whole = shared.Cells;
-            Join(shared, whole[(whole.Count * share.First / share.All)..(whole.Count * share.End / share.All)]);
-            return shared;
+            return (shared, whole[(whole.Count * share.First / share.All)..(whole.Count * share.End / share.All)]);
         }
         path = WorkLayout.Shorten(path);
         var (men, isPoint) = (share.All, WorkLayout.Length(path) < WorkLayout.ShortestLine);
@@ -567,8 +575,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (line.Count == 0) (cells, line, roofs, kind) = (roofs, roofs, [], WorkKind.Dugout);
         var plan = (roofs.Count == 0 ? world.Works.PlanOfOthers(squad, kind, line) : null)
             ?? world.Works.Plan(squad.Player, kind, line, roofs, null, middle, facing);
-        Join(plan, cells);
-        return plan;
+        return (plan, cells);
     }
 
     /// <summary>Sends the squad to a work, whoever else is at it.</summary>

@@ -196,4 +196,40 @@ public class SharedWorksTests
         }
         Assert.Equal(original.Simulation.StateHash(), loaded.Simulation.StateHash());
     }
+
+    [Fact]
+    public void What_is_to_be_built_later_is_marked_out_at_once()
+    {
+        var simulation = new Simulation(new GameMap(120, 80), 2);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(30, 20), 0);
+        var other = simulation.AddSquad(0, SquadType.Rifle, new(30, 60), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(70, 20))));
+        simulation.Submit(0, QueueCommand.Of(new FortifyCommand([squad.Id], WorkKind.Trench, From, To, 0)));
+        simulation.Submit(0, new MoveCommand([other.Id], new Order(new(30, 40))));
+        simulation.Submit(0, QueueCommand.Of(new FortifyCommand([other.Id], default, Middle, Middle, Joins: true)));
+        Run(simulation, 1);
+        Assert.True(Planned(simulation).Length >= 24);
+        Assert.False(squad.Tactics.HasWork || other.Tactics.HasWork);
+        for (var second = 0; second < 90 && !(squad.Tactics.HasWork && other.Tactics.HasWork); second++) Run(simulation, 1);
+        Assert.True(squad.Tactics.HasWork && other.Tactics.HasWork);
+        Assert.Single(Planned(simulation).Select(work => work.Plan).Distinct());
+        Assert.True(SecondsUntilDone(simulation) < 1200);
+    }
+
+    [Fact]
+    public void Nobody_begins_later_with_what_has_been_given_up()
+    {
+        var simulation = new Simulation(new GameMap(120, 80), 2);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(30, 40), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(45, 40))));
+        simulation.Submit(0, QueueCommand.Of(new FortifyCommand([squad.Id], WorkKind.Trench, From, To, 0)));
+        Run(simulation, 1);
+        simulation.Submit(0, new DropWorkCommand(Middle));
+        for (var second = 0; second < 60; second++)
+        {
+            Run(simulation, 1);
+            Assert.False(squad.Tactics.HasWork);
+        }
+        Assert.True(squad.Queue.IsEmpty);
+    }
 }
