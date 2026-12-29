@@ -161,6 +161,33 @@ internal sealed class Bodies(World world)
         return Vector2.Zero;
     }
 
+    /// <summary>Drags a man who lies there a little to the side. False when there is no room.</summary>
+    public bool Pull(Soldier man, Vector2 way)
+    {
+        if (!CanShift(man, man.Position + way)) return false;
+        man.Position += way;
+        return true;
+    }
+
+    /// <summary>
+    /// Throws a man whom an explosion has killed or knocked out away from it. He comes to lie in front of the first
+    /// wall, and in a trench he only flies along it.
+    /// </summary>
+    public void Throw(Soldier man, Vector2 from, float metres)
+    {
+        const float stride = 0.2f;
+        if (man.Vehicle is not null || man.IsCarried) return;
+        var way = man.Position - from;
+        // Right under him it goes off, and he falls backwards.
+        way = way.LengthSquared() < 0.01f ? -Formations.Direction(man.Facing) : Vector2.Normalize(way);
+        for (var left = metres; left > 0; left -= stride)
+        {
+            var step = way * MathF.Min(left, stride);
+            if (!CanShift(man, man.Position + step)) return;
+            man.Position += step;
+        }
+    }
+
     /// <summary>Nobody is pushed out of his trench or his house, onto a wall, into wire or among mines.</summary>
     private bool CanShift(Soldier man, Vector2 place)
     {

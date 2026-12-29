@@ -211,7 +211,8 @@ public class OperationTests
             foreach (var (truck, place) in last.Where(seen => !operation.Trucks.Contains(seen.Key)).ToList())
             {
                 Assert.True(truck.IsEmpty, "A lorry with its load is gone.");
-                Assert.InRange(Vector2.Distance(place, edge), 0, 1);
+                // It keeps to the right of the road.
+                Assert.InRange(Vector2.Distance(place, edge), 0, 2);
                 last.Remove(truck);
                 left++;
             }
@@ -240,6 +241,26 @@ public class OperationTests
         Assert.Equal(3, near.Left);
         Assert.Equal(0, far.Left);
         Assert.InRange(side.Supply, 0.9f, 1.1f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_lorry_gets_past_a_tank_on_the_road_without_driving_through_it(bool isWreck)
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        Run(simulation, Rules.TruckSeconds + 1);
+        var truck = operation.Trucks.First(truck => truck.Player == 0);
+        // Across the road, right in front of it.
+        var tank = simulation.AddSquad(0, SquadType.Tank, truck.Position + Formations.Direction(truck.Facing) * 20, truck.Facing + MathF.PI / 2).Vehicle!;
+        if (isWreck) while (!tank.IsWreck) simulation.World.Grenades.Burst(tank.Position, Explosive.Rocket, 1);
+        for (var tick = 0; tick < 60 * Simulation.TicksPerSecond && !truck.IsEmpty; tick++)
+        {
+            simulation.Step();
+            Assert.False(Hulls.HullOf(tank).Touches(new Hulls.Hull(truck.Position, Lorries.Half - new Vector2(0.2f), Formations.Direction(truck.Facing))), $"{truck.Position} in {tank.Position}");
+        }
+        Assert.True(truck.IsEmpty, $"It still stands at {truck.Position}.");
     }
 
     [Fact]

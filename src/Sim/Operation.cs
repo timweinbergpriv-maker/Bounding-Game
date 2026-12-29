@@ -141,6 +141,12 @@ internal sealed class Truck(int id, int player, int point, Vector2 position, flo
     public Vector2 Position { get; set; } = position;
     public float Facing { get; set; }
 
+    /// <summary>How far it is from the middle of the road, where it makes way for something.</summary>
+    public Vector2 Offset { get; set; }
+
+    /// <summary>For how long something has blocked its way. Below zero while it squeezes through.</summary>
+    public float WaitSeconds { get; set; }
+
     /// <summary>True while an enemy is close enough to stop it.</summary>
     public bool IsHeld { get; set; }
 
@@ -1114,52 +1120,90 @@ internal sealed class Operation
 
         // It is on its way with a load, or to an outpost where men are waited for. Otherwise it drives home.
         var isBound = !truck.IsEmpty || outpost is not null;
-        var left = Rules.TruckSpeed * Step;
-        while (left > 0)
+        var ways = !isBound ? side.ToEntry : outpost?.WaysHere ?? side.ToBase;
+        var offset = truck.Offset;
+        var left = _world.Lorries.Steer(truck, RoadAhead(truck, roads, ways)) * Step;
+        var swing = truck.Offset - offset;
+        var full = left;
+        // From here on it is the place on the road that counts.
+        truck.Position -= offset;
+        Follow();
+        truck.Position += truck.Offset;
+        // It turns its front to where it goes.
+        if (swing != Vector2.Zero) truck.Facing += MathF.Atan2(Vector2.Dot(swing, Formations.Right(truck.Facing)), full);
+        return;
+
+        void Follow()
         {
-            if (truck.Next < 0)
+            while (left > 0)
             {
-                if (isBound && truck.Point == (outpost?.Point ?? side.BasePoint))
+                if (truck.Next < 0)
                 {
-                    if (outpost is null)
+                    if (isBound && truck.Point == (outpost?.Point ?? side.BasePoint))
                     {
-                        side.Supply += truck.Load;
-                        truck.IsAtBase = true;
+                        if (outpost is null)
+                        {
+                            side.Supply += truck.Load;
+                            truck.IsAtBase = true;
+                        }
+                        else
+                        {
+                            // What does not fit into the outpost any more stays with the side.
+                            var room = MathF.Max(0, Rules.Outpost.Stock - outpost.Stock);
+                            outpost.Stock += MathF.Min(room, truck.Load);
+                            side.Supply += MathF.Max(0, truck.Load - room);
+                        }
+                        (truck.Load, truck.Outpost) = (0, -1);
+                        truck.Unloading = Rules.UnloadSeconds;
+                        truck.Seats -= Reinforce(simulation, side, outpost ?? side.Base, truck.Seats, truck.Position);
+                        return;
                     }
-                    else
+                    if (!isBound && (truck.Point == side.Entry || side.Entry < 0))
                     {
-                        // What does not fit into the outpost any more stays with the side.
-                        var room = MathF.Max(0, Rules.Outpost.Stock - outpost.Stock);
-                        outpost.Stock += MathF.Min(room, truck.Load);
-                        side.Supply += MathF.Max(0, truck.Load - room);
+                        Trucks.Remove(truck);
+                        return;
                     }
-                    (truck.Load, truck.Outpost) = (0, -1);
-                    truck.Unloading = Rules.UnloadSeconds;
-                    truck.Seats -= Reinforce(simulation, side, outpost ?? side.Base, truck.Seats, truck.Position);
+                    // Where the road is closed it waits for it to open again or for another way.
+                    var next = truck.Point < ways.Length ? ways[truck.Point] : -1;
+                    if (next < 0 || next == truck.Point) return;
+                    truck.Next = next;
+                }
+                var goal = roads.Points[truck.Next];
+                var distance = Vector2.Distance(truck.Position, goal);
+                if (distance > 0.01f) truck.Facing = Formations.Facing(goal - truck.Position);
+                if (distance > left)
+                {
+                    truck.Position += (goal - truck.Position) / distance * left;
                     return;
                 }
-                if (!isBound && (truck.Point == side.Entry || side.Entry < 0))
-                {
-                    Trucks.Remove(truck);
-                    return;
-                }
-                // Where the road is closed it waits for it to open again or for another way.
-                var ways = !isBound ? side.ToEntry : outpost?.WaysHere ?? side.ToBase;
-                var next = truck.Point < ways.Length ? ways[truck.Point] : -1;
-                if (next < 0 || next == truck.Point) return;
-                truck.Next = next;
+                (truck.Position, truck.Point, truck.Next) = (goal, truck.Next, -1);
+                left -= distance;
             }
-            var goal = roads.Points[truck.Next];
-            var distance = Vector2.Distance(truck.Position, goal);
-            if (distance > 0.01f) truck.Facing = Formations.Facing(goal - truck.Position);
-            if (distance > left)
-            {
-                truck.Position += (goal - truck.Position) / distance * left;
-                return;
-            }
-            (truck.Position, truck.Point, truck.Next) = (goal, truck.Next, -1);
-            left -= distance;
         }
+    }
+
+    /// <summary>The middle of the road in front of a lorry, as far as its driver looks.</summary>
+    private static List<(Vector2 Place, float Facing)> RoadAhead(Truck truck, SupplyRoads roads, int[] ways)
+    {
+        var place = truck.Position - truck.Offset;
+        var next = truck.Next >= 0 ? truck.Next : After(truck.Point);
+        List<(Vector2 Place, float Facing)> road = [];
+        for (var metres = 0f; metres < Lorries.LookMetres && next >= 0; metres += Lorries.LookStep)
+        {
+            var left = metres == 0 ? 0 : Lorries.LookStep;
+            while (next >= 0 && Vector2.Distance(place, roads.Points[next]) <= left + 0.01f)
+            {
+                left = MathF.Max(0, left - Vector2.Distance(place, roads.Points[next]));
+                (place, next) = (roads.Points[next], After(next));
+            }
+            if (next < 0) break;
+            var facing = Formations.Facing(roads.Points[next] - place);
+            place += Formations.Direction(facing) * left;
+            road.Add((place, facing));
+        }
+        return road;
+
+        int After(int point) => point < ways.Length && ways[point] is var after && after != point ? after : -1;
     }
 
     /// <summary>True at the own base, in own places with an open road to it, and at own outposts that have something in stock.</summary>

@@ -59,6 +59,13 @@ einer Gasse, in der sie nicht wenden können, fahren sie rückwärts hinaus. Nie
 nieder. Das bremst, und die Deckung ist danach weg; wo es einen Weg daran vorbei gibt, nehmen sie ihn (`src/Sim/Hulls.cs`). Auch
 Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite (`src/Sim/Bodies.cs`).
 
+Bewusstlosen weichen Panzer und Lastwagen aus. Geht das nicht, fahren sie im Schritt, und der Mann wird vorher zur Seite gezogen.
+Lastwagen fahren rechts, weichen vor Hindernissen aus und warten, wo kein Platz ist. Ein eigener Panzer, der auf der Straße steht,
+fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/Sim/Lorries.cs`).
+
+Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
+bei Mörser und Panzergranate zwei, bei Artillerie vier (`throw` in balance.json).
+
 Trupps graben sich ein: Auf Befehl heben sie Deckungslöcher oder einen Graben aus oder stapeln
 Sandsäcke, etwa auf einer Straße, wo sich nicht graben lässt. Pioniere sind dabei doppelt so schnell.
 Wer länger an einem Platz ohne Deckung liegt, gräbt sich von selbst ein Loch. Unter Beschuss gräbt

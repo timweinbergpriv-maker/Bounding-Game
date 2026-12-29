@@ -230,7 +230,7 @@ public class ReplacementTests
             if (!left) Assert.False(truck.IsWreck);
         }
         Assert.True(left, "The lorry never left.");
-        Assert.True(Vector2.Distance(truck.Position, SupplyRoads.Of(simulation.Map).Points[side.Entry]) < 1, "The lorry vanished on the way.");
+        Assert.True(Vector2.Distance(truck.Position, SupplyRoads.Of(simulation.Map).Points[side.Entry]) < 2, "The lorry vanished on the way.");
     }
 
     [Fact]

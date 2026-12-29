@@ -52,6 +52,59 @@ public class BodiesTests
         Assert.True(Vector2.Distance(one.Position, other.Position) > 0.45f);
     }
 
+    /// <summary>How far men who stand so far beside it are thrown, over many matches, by those who fall.</summary>
+    private static List<Vector2> Thrown(Explosive explosive, Vector2 beside, Action<GameMap>? build = null, Stance stance = Stance.Standing)
+    {
+        List<Vector2> ways = [];
+        for (var seed = 1u; seed <= 40; seed++)
+        {
+            var map = new GameMap(60, 60);
+            build?.Invoke(map);
+            var simulation = new Simulation(map, seed);
+            var man = simulation.AddSquad(0, SquadType.MachineGun, new(10, 10), 0).Members[0];
+            var place = new Vector2(30.5f, 30.5f);
+            (man.Position, man.Stance) = (place + beside, stance);
+            simulation.World.Grenades.Burst(place, explosive, 1);
+            if (man.Condition.IsConscious) continue;
+            Assert.True(map.IsPassable(man.Position), man.Position.ToString());
+            ways.Add(man.Position - place - beside);
+        }
+        Assert.NotEmpty(ways);
+        return ways;
+    }
+
+    [Theory]
+    [InlineData(Explosive.HandGrenade, 0.8f, 1.2f)]
+    [InlineData(Explosive.DroneCharge, 0.8f, 1.2f)]
+    [InlineData(Explosive.MortarBomb, 1.6f, 2.3f)]
+    [InlineData(Explosive.Shell, 3, 4)]
+    public void Whoever_falls_to_an_explosion_is_thrown_away_from_it(Explosive explosive, float least, float most)
+    {
+        Assert.All(Thrown(explosive, new(1, 0)), way =>
+        {
+            Assert.InRange(way.X, least, most);
+            Assert.Equal(0, way.Y, 2);
+        });
+    }
+
+    [Fact]
+    public void Farther_off_or_lying_flat_nobody_flies_as_far()
+    {
+        var near = Thrown(Explosive.Shell, new(1, 0))[0].X;
+        Assert.InRange(Thrown(Explosive.Shell, new(15, 0))[0].X, 1, near - 1);
+        Assert.InRange(Thrown(Explosive.Shell, new(1, 0), stance: Stance.Prone)[0].X, 1, near - 1);
+    }
+
+    [Theory]
+    [InlineData(Terrain.Building)]
+    [InlineData(Terrain.LowWall)]
+    [InlineData(Terrain.Water)]
+    public void A_wall_or_water_stops_whoever_is_thrown_at_it(Terrain terrain)
+    {
+        // The wall is far enough from the shell to be still there, and on its far side for the man.
+        Assert.All(Thrown(Explosive.MortarBomb, new(1.5f, 0), map => map.Fill(33, 20, 2, 20, terrain)), way => Assert.InRange(way.X, 0, 1.01f));
+    }
+
     [Fact]
     public void In_a_whole_battle_hardly_anybody_stands_in_another()
     {
