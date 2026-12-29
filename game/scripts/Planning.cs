@@ -43,8 +43,10 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
     {
         if (!canHold || !Controls.Pause.IsPressed(input)) return;
         GetViewport().SetInputAsHandled();
-        Hold(!IsHolding);
+        Toggle();
     }
+
+    public void Toggle() => Hold(!IsHolding);
 
     public void Send(Command command) => session.Send(command);
 

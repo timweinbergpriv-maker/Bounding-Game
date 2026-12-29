@@ -111,6 +111,34 @@ public class RecordingTests
     }
 
     [Fact]
+    public void Both_sides_can_be_shown_without_changing_the_match()
+    {
+        var (recording, seen) = Battle(1000);
+        using var reel = new ReplayReel(recording);
+        var replay = reel.Open(500, seesAll: true);
+        replay.RunInBackground();
+        var enemies = replay.Current.Soldiers.Count(soldier => soldier.Player == 1);
+        Assert.Equal(VillageMatch.Create(7).Soldiers.Count(soldier => soldier.Squad.Player == 1), enemies);
+        Run(replay, 100);
+
+        // While it is held, just enough time passes to show the change.
+        replay.SeesAll = false;
+        for (var i = 0; i < 20; i++) replay.Refresh();
+        Assert.InRange(replay.Current.Tick, 601, 602);
+        Assert.True(replay.Current.Soldiers.Count(soldier => soldier.Player == 1) < enemies);
+        Run(replay, 750 - replay.Current.Tick);
+        Assert.Equal(seen[750], Describe(replay.Current));
+
+        // At the end nothing moves on, but the choice still counts.
+        Run(replay, 400);
+        Assert.True(replay.IsOver);
+        replay.SeesAll = true;
+        replay.Refresh();
+        Assert.Equal((1000, enemies), (replay.Current.Tick, replay.Current.Soldiers.Count(soldier => soldier.Player == 1)));
+        Assert.Equal(reel.LastTick, reel.Open(5000).Current.Tick);
+    }
+
+    [Fact]
     public void A_recording_ends_where_the_match_would_take_another_course()
     {
         var (recording, _) = Battle(1500);

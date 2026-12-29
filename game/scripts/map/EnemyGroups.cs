@@ -65,7 +65,7 @@ public sealed class EnemyGroups(IGameSession session)
 
     private void Update(Snapshot snapshot)
     {
-        if (snapshot.Sandbox is { SeesAll: true })
+        if (session.SeesAll)
         {
             ShowSquads(snapshot);
             return;

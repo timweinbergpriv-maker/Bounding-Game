@@ -42,6 +42,9 @@ public partial class Main : Node3D
     private Planning? _planning;
     private Guide? _guide;
     private AutoSave? _autoSave;
+    private RecordingKeeper? _recording;
+    private ReplayBar? _replayBar;
+    private BattleSpeed? _speed;
     private int _errorsBefore;
 
     /// <summary>The map of this match, or null for a loaded one that does not say.</summary>
@@ -80,6 +83,12 @@ public partial class Main : Node3D
         switch (_launch.Kind)
         {
             case MatchKind.Local:
+                if (_launch.Replay is { } replay)
+                {
+                    Open(replay.Session);
+                    Restore(replay.View);
+                    break;
+                }
                 if (_launch.Loaded is { } loaded)
                 {
                     // Beginning anew from the menu then starts a fresh match.
@@ -153,7 +162,13 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        _recording?.WriteAtLast();
         if (_isHandedOn) return;
+        if (_launch.Replay is { } replay)
+        {
+            replay.Session.Reel.Dispose();
+            MatchLaunch.Next = MatchLaunch.Next with { Replay = null };
+        }
         (_session as IDisposable)?.Dispose();
         _joining?.Dispose();
         _line?.Dispose();
@@ -174,13 +189,15 @@ public partial class Main : Node3D
             return;
         }
         if (_session is null) return;
+        _recording?.Update();
         if (_autoSave is not null && RunLog.Failures > _errorsBefore)
         {
             // Once is enough, however many follow.
             _errorsBefore = int.MaxValue;
             _autoSave.Say("Es ist ein Fehler aufgetreten. Im Menü (Esc) kannst du ihn melden.");
         }
-        if (!_stands && _planning is not { IsHolding: true })
+        if (_replayBar is not null && _planning is { IsHolding: true }) ((ReplaySession)_session).Refresh();
+        if (!_stands && _planning is not { IsHolding: true } && _replayBar is not { IsJumping: true })
         {
             try
             {
@@ -239,8 +256,11 @@ public partial class Main : Node3D
     private void Open(IGameSession session)
     {
         _session = session;
+        var replay = session as ReplaySession;
+        if (session is IRecordable && !Inspection.IsWanted && (session as LocalSession)?.Script is null) _recording = new RecordingKeeper(session);
         (session as LocalSession)?.RunInBackground();
         (session as HostSession)?.RunInBackground();
+        replay?.RunInBackground();
         if (session is IRematch rematch) rematch.Restarted += BeginAnew;
         var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
@@ -261,19 +281,24 @@ public partial class Main : Node3D
         var setup = session as SandboxSetup;
         var setupTool = setup is null ? null : new SetupTool(setup, views, _army);
         var practice = session.Current.Sandbox;
+        _replayBar = replay is null ? null : new ReplayBar(replay, JumpTo);
+        _speed = replay is not null ? new BattleSpeed(_launch.Replay?.Speed ?? 1)
+            : practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null;
         _hud = new Hud(session, _army, situation, views)
         {
-            Corner = setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
+            Corner = replay is not null ? null : setup is not null ? new SetupPanel(setup, setupTool!, () => ChangeSandbox(setup.Plan, isSetup: false))
                 : practice is null ? null
                 : new SandboxPanel(session, session.Send, _map is null ? null : isSetup => ChangeSandbox(practice.Plan, isSetup)),
-            BesideClock = practice is not null && setup is null && !Inspection.IsWanted ? new BattleSpeed() : null,
+            BesideClock = _speed,
+            BelowClock = _replayBar,
         };
         signs.Overlay = () => _hud.Areas;
         views.Marks.Overlay = () => _hud.Areas;
         var blasts = new GrenadeEffects(session);
         Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, new BattleSound(session), new Radio(session), new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
-        _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null) { Held = action };
+        _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
+        if (_replayBar is not null) _replayBar.Planning = _planning;
         _input = new CommandInput(session, views, _army, _hud, _planning);
         var plans = new PlanOverlay(session, _camera, views, new SquadPlans(session, _army, _planning), () => _hud.ShowsAllPlans)
         {
@@ -299,7 +324,7 @@ public partial class Main : Node3D
             _guide = new Guide(script, session.Map, _camera, views, _army, _hud, _planning, _input);
         }
         Node? leads = script is { Scenario.Mission: not null } ? new MissionView(script, session, _camera, views) : _guide;
-        var canRestart = !_launch.IsNetwork && setup is null && (_map is not null || script is not null);
+        var canRestart = !_launch.IsNetwork && setup is null && replay is null && (_map is not null || script is not null);
         // In an operation squads, buildings and flags come and change while it runs.
         var isOperation = session.Current.Operation is not null;
         Node[] operation = [];
@@ -313,7 +338,7 @@ public partial class Main : Node3D
             _hud.BuildWanted += placement.Start;
             _input.IsClickTaken = () => placement.IsActive || missions.IsBusy;
             _hud.Send = _planning.Send;
-            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), new EndScreen(session, _hud, canRestart), placement];
+            operation = [new StructureView(session), new SiteView(session), new TruckView(session), new StretcherView(session, earthworks), .. replay is null ? [new EndScreen(session, _hud, canRestart, _recording is null ? null : WatchAgain)] : Array.Empty<Node>(), placement];
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
@@ -323,7 +348,7 @@ public partial class Main : Node3D
         [
             field, new OpenHouses(session, field), new Wreckage(session, field, blasts), earthworks, obstacles, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
-            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
+            inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null)),
             .. _autoSave is null ? Array.Empty<Node>() : [_autoSave],
             .. operation,
@@ -348,6 +373,27 @@ public partial class Main : Node3D
             if (_launch.IsNetwork && part is not PauseMenu) part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }
+    }
+
+    /// <summary>Leaves the match, which is over, for its recording.</summary>
+    private void WatchAgain()
+    {
+        try
+        {
+            if (_recording?.Write() is { } game) ReplayFiles.Watch(GetTree(), game);
+        }
+        catch (Exception problem)
+        {
+            GD.PushWarning($"Wiederholung: {problem}");
+        }
+    }
+
+    /// <summary>Shows a replay from another moment on. Whatever shows the match is made anew for it, as after loading.</summary>
+    private void JumpTo(ReplaySession session)
+    {
+        MatchLaunch.Next = _launch with { Replay = new ReplayLaunch(session, ViewNow(), _speed?.Chosen, _planning is { IsHolding: true }) };
+        _isHandedOn = true;
+        GetTree().ReloadCurrentScene();
     }
 
     private void Save(string name, SavedGame? replaced)

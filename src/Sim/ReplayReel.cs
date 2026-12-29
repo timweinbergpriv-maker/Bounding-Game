@@ -49,7 +49,7 @@ public sealed class ReplayReel : IDisposable
     public bool HasParted => _hasParted;
 
     /// <summary>The match at a moment, ready to go on from there. It takes a while and may be called on any thread.</summary>
-    public ReplaySession Open(int tick, CancellationToken cancel = default)
+    public ReplaySession Open(int tick, bool seesAll = false, CancellationToken cancel = default)
     {
         tick = Math.Clamp(tick, FirstTick, LastTick);
         (int Tick, byte[] State)? frame;
@@ -60,7 +60,7 @@ public sealed class ReplayReel : IDisposable
             cancel.ThrowIfCancellationRequested();
             simulation.Step();
         }
-        return new ReplaySession(this, simulation);
+        return new ReplaySession(this, simulation, seesAll);
     }
 
     public void Dispose()
@@ -135,10 +135,18 @@ public sealed class ReplayReel : IDisposable
 /// <summary>A recorded match for the view. It runs like any other one, but nobody can change it any more.</summary>
 public sealed class ReplaySession : IGameSession
 {
-    private readonly SimulationLoop _loop;
+    /// <summary>One for the step that may already be worked out with the old choice, and one to show the new one.</summary>
+    private const int StepsToChange = 2;
 
-    internal ReplaySession(ReplayReel reel, Simulation simulation)
+    private readonly SimulationLoop _loop;
+    private readonly Simulation _simulation;
+    private bool _seesAll;
+    private int _owed;
+
+    internal ReplaySession(ReplayReel reel, Simulation simulation, bool seesAll)
     {
+        _simulation = simulation;
+        simulation.ShowsAll = _seesAll = seesAll;
         Reel = reel;
         Player = reel.Recording.Info.Player;
         _loop = new SimulationLoop(simulation, [Player]);
@@ -154,6 +162,20 @@ public sealed class ReplaySession : IGameSession
     public Snapshot Current { get; private set; }
     public float Blend => IsOver ? 1 : _loop.Blend;
 
+    public bool CanCommand => false;
+
+    /// <summary>Takes effect with the next steps, for which <see cref="Refresh"/> sees to it in a match that is held.</summary>
+    public bool SeesAll
+    {
+        get => _seesAll;
+        set
+        {
+            if (_seesAll == value) return;
+            _simulation.ShowsAll = _seesAll = value;
+            _owed = StepsToChange;
+        }
+    }
+
     public bool IsOver => Current.Tick >= Reel.LastTick;
 
     public void RunInBackground() => _loop.RunInBackground();
@@ -163,12 +185,27 @@ public sealed class ReplaySession : IGameSession
     {
     }
 
+    /// <summary>To be called instead of <see cref="Advance"/> while the match is held: lets it go just far enough to show a change.</summary>
+    public void Refresh()
+    {
+        if (_owed > 0) Advance(Simulation.TickSeconds);
+    }
+
     public void Advance(double seconds)
     {
-        if (IsOver) return;
+        if (IsOver)
+        {
+            if (_owed == 0) return;
+            // Time stands still at the end, so the same moment is shown again.
+            _owed = 0;
+            _loop.Settle();
+            Previous = Current = _simulation.TakePicture(Player) with { Tick = Current.Tick, Events = [] };
+            return;
+        }
         _loop.Advance(seconds, () =>
         {
             if (IsOver) return;
+            if (_owed > 0) _owed--;
             (Previous, Current) = (Current, _loop.Current(Player));
             Ticked?.Invoke(Current);
         });

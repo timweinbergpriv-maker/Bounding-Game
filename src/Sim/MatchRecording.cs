@@ -121,7 +121,6 @@ internal sealed class Recorder
         _start = SavedMatch.State(simulation, player, [], null);
         _firstTick = simulation.Tick;
         _checks.Add(simulation.StateHash());
-        simulation.Recorder = this;
     }
 
     /// <summary>

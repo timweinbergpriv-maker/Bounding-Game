@@ -20,8 +20,24 @@ public interface IGameSession
     /// <summary>Commands that wait for the next tick, to show them while the match is held.</summary>
     IReadOnlyList<Command> Waiting => [];
 
+    /// <summary>False for a match that can only be watched.</summary>
+    bool CanCommand => true;
+
+    /// <summary>Whether the soldiers of both sides are shown, not only what the own men know.</summary>
+    bool SeesAll => Current.Sandbox is { SeesAll: true };
+
     void Send(Command command);
     void Advance(double seconds);
+}
+
+/// <summary>A session that has the simulation at hand and can write the match down.</summary>
+public interface IRecordable
+{
+    /// <summary>Writes the match down from now on, so that it can be watched again.</summary>
+    void Record();
+
+    /// <summary>The match so far, from the call of <see cref="Record"/> on. Null if it is not being recorded.</summary>
+    MatchRecording? TakeRecording(DateTime now, string view = "");
 }
 
 /// <summary>A computer player. It sees what a player sees and may only send commands.</summary>
@@ -48,7 +64,7 @@ public sealed class CapturedMatch
 }
 
 /// <summary>Runs the simulation on this computer, for single player and later for the host.</summary>
-public sealed class LocalSession : IGameSession
+public sealed class LocalSession : IGameSession, IRecordable
 {
     private readonly Simulation _simulation;
     private readonly IBot[] _bots;
@@ -127,23 +143,13 @@ public sealed class LocalSession : IGameSession
         return new CapturedMatch(info, SavedMatch.State(_simulation, Player, _bots, Script));
     }
 
-    /// <summary>
-    /// Writes the match down from now on, so that it can be watched again. Not for a scripted one: its script steps in
-    /// from outside, which no command tells.
-    /// </summary>
+    /// <summary>Not for a scripted match: its script steps in from outside, which no command tells.</summary>
     public void Record()
     {
-        if (Script is not null || _simulation.Recorder is not null) return;
-        _loop.Settle();
-        _ = new Recorder(_simulation, Player);
+        if (Script is null) _simulation.Record(Player, _loop);
     }
 
-    /// <summary>The match so far, from the call of <see cref="Record"/> on. Null if it is not being recorded.</summary>
-    public MatchRecording? TakeRecording(DateTime now, string view = "")
-    {
-        _loop.Settle();
-        return _simulation.Recorder?.Take(_simulation, Player, now, view);
-    }
+    public MatchRecording? TakeRecording(DateTime now, string view = "") => _simulation.TakeRecording(Player, _loop, now, view);
 
     public void Advance(double seconds)
     {
