@@ -4,22 +4,21 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>One line of the squad list: key, map symbol, name, men and what is wrong or, if all is well, what it is up to. A click selects the squad.</summary>
+/// <summary>One line of the squad list: key, map symbol, name, men and what is wrong or, if all is well, what it is up to. It takes no more room than that needs. A click selects the squad.</summary>
 public partial class SquadEntry : Control
 {
-    private const float SignHeight = 14;
-    private const float NameAt = 62;
-    private const float NameWidth = 72;
-    private const float CountWidth = 20;
-    private const float StateAt = NameAt + NameWidth + CountWidth + 10;
-    private const float LeastWidth = 250;
-    private const float MostWidth = 330;
+    private const float SignHeight = 10;
+    private const float NameAt = 41;
+    private const float NameWidth = 58;
+    private const float CountWidth = 14;
+    private const float StateAt = NameAt + NameWidth + CountWidth + 9;
+    private const float MostWidth = 250;
 
     private readonly SquadType _type;
-    private readonly Label _key = MenuStyle.Text("", 13, MenuStyle.FaintLight);
-    private readonly Label _callSign = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _count = MenuStyle.Text("", 16, MenuStyle.Light);
-    private readonly Label _state = MenuStyle.Text("", 15, MenuStyle.Alarm);
+    private readonly Label _key = MenuStyle.Text("", 11, MenuStyle.FaintLight);
+    private readonly Label _callSign = MenuStyle.Text("", 13, MenuStyle.Light);
+    private readonly Label _count = MenuStyle.Text("", 13, MenuStyle.Light);
+    private readonly Label _state = MenuStyle.Text("", 12, MenuStyle.Alarm);
     private readonly Action<bool> _pick;
     private bool _selected;
     private bool _isPointedAt;
@@ -29,6 +28,7 @@ public partial class SquadEntry : Control
     {
         (_type, _pick) = (type, pick);
         MouseDefaultCursorShape = CursorShape.PointingHand;
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         foreach (var label in new[] { _key, _callSign, _count, _state })
         {
             label.VerticalAlignment = VerticalAlignment.Center;
@@ -43,19 +43,24 @@ public partial class SquadEntry : Control
         MouseExited += () => Point(false);
     }
 
-    /// <summary>How much room the entry needs to say all it has to.</summary>
-    public float WantedWidth => Mathf.Clamp(StateAt + MenuStyle.Regular.GetStringSize(Tr(_state.Text), fontSize: _state.LabelSettings.FontSize).X + 12, LeastWidth, MostWidth);
+    /// <summary>Only the key and the sign, for a folded list.</summary>
+    public const float ShutWidth = 42;
 
-    /// <summary>All entries are as wide as the longest and equally high.</summary>
-    public void Align(float width, float height)
+    /// <summary>For the key, the sign, the name and the number. A line is longer only while there is something to say about the squad.</summary>
+    public const float PlainWidth = StateAt - 3;
+
+    public void Arrange(float height, bool isShut)
     {
+        var width = isShut ? ShutWidth : _state.Text.Length == 0 ? PlainWidth
+            : Mathf.Min(MostWidth, StateAt + MenuStyle.Regular.GetStringSize(_state.Text, fontSize: _state.LabelSettings.FontSize).X + 10);
         CustomMinimumSize = new Vector2(width, height);
-        Put(_key, 10, 20);
+        Put(_key, 7, 12);
+        _callSign.Visible = _count.Visible = _state.Visible = width > ShutWidth;
         Put(_callSign, NameAt, NameWidth);
         Put(_count, NameAt + NameWidth, CountWidth);
         Put(_state, StateAt, width - StateAt - 6);
 
-        void Put(Label label, float x, float room) => (label.Position, label.Size) = (new Vector2(x, 0), new Vector2(room, height - 2));
+        void Put(Label label, float x, float room) => (label.Position, label.Size) = (new Vector2(x, 0), new Vector2(room, height));
     }
 
     /// <param name="shortcut">The key that selects the squad, if there is one.</param>
@@ -66,12 +71,14 @@ public partial class SquadEntry : Control
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         var size = Balance.Default.Squads[_type].Size;
         TooltipText = Hints.Compose(Words.Of($"{ArmyView.TypeName(_type)}, {men} von {size} einsatzfähig.")) + "\n\n"
+            + (trouble is null ? "" : $"{Hints.Compose(trouble)}\n\n")
             + (TacticsView.DrillHelp(drill) is { } doing && trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
             + (isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", shortcut)
                 : Hints.Compose("Diesen Trupp führt dein Mitspieler. Er kann ihn dir übergeben."));
         MouseDefaultCursorShape = isLed ? CursorShape.PointingHand : CursorShape.Arrow;
         _count.Text = $"{men}";
-        _state.Text = trouble ?? TacticsView.DrillName(drill) ?? stock ?? "";
+        // The reason after the comma is too long for the list.
+        _state.Text = Tr(trouble ?? TacticsView.DrillName(drill) ?? stock ?? "").Split(',')[0];
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : isLed ? 1 : 0.6f);
         var share = Mathf.Clamp((float)men / size, 0, 1);
@@ -93,11 +100,13 @@ public partial class SquadEntry : Control
         if (_selected) DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Amber, 0.18f));
         else if (_isPointedAt) DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.08f));
         if (_selected) DrawRect(new Rect2(0, 0, 3, Size.Y), MenuStyle.Amber);
-        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(42, Size.Y / 2), SignHeight);
-        // How many are left of those it should have.
+        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(28, Size.Y / 2), SignHeight);
+        if (!_callSign.Visible) return;
+        // How many are left of those it should have. A squad at full strength needs no bar.
+        if (_share >= 1) return;
         const float width = NameWidth + CountWidth;
-        DrawRect(new Rect2(NameAt, Size.Y - 4, width, 2), new Color(1, 1, 1, 0.14f));
-        DrawRect(new Rect2(NameAt, Size.Y - 4, width * _share, 2), TacticalSign.Own);
+        DrawRect(new Rect2(NameAt, Size.Y - 3, width, 2), new Color(1, 1, 1, 0.14f));
+        DrawRect(new Rect2(NameAt, Size.Y - 3, width * _share, 2), TacticalSign.Own);
     }
 
     private void Point(bool isAt)

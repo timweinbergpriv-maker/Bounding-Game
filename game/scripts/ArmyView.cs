@@ -66,9 +66,6 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     public IReadOnlyCollection<int> Selected => _selected;
 
-    /// <summary>False for a picture without the signs that help to lead a match.</summary>
-    public bool ShowsSigns { get; init; } = true;
-
     /// <summary>Where most of the men of an own squad are who can still act. Its sign and its plans are shown there.</summary>
     public SimVector PlaceOf(int squadId) => _gatherings.TryGetValue(squadId, out var gathering) ? gathering.Place : SimVector.Zero;
 
@@ -179,7 +176,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             _untilOpening = OpeningPause;
         }
         Gather((float)delta);
-        if (ShowsSigns) ShowSuspicions();
+        ShowSuspicions();
     }
 
     /// <summary>Works out what stays the same until the next step of the simulation, which is most of it.</summary>
@@ -498,7 +495,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var isOwn = soldier.Player == session.Player;
         var side = isOwn ? 0 : 1;
         view = new SoldierView(soldier.Id, type, soldier.Weapon, soldier.Gear, _uniforms[side],
-            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { ShowsSigns = ShowsSigns, Selected = _selected.Contains(soldier.SquadId) };
+            isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { Selected = _selected.Contains(soldier.SquadId) };
         if (_soldiers.TryGetValue(soldier.Id, out var before)) view.LiesLike(before);
         _soldiers[soldier.Id] = view;
         AddChild(view);

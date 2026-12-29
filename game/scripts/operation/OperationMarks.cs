@@ -253,18 +253,18 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (structure.Kind == StructureKind.Outpost)
             return !structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten")
                 : structure.Wanted == 0 ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
-                : operation.Men >= operation.MenLimit ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, kein Ersatz ohne freie Mannstärke")
+                : operation.Men >= operation.MenLimit ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, kein Ersatz, mehr Soldaten sind nicht erlaubt")
                 : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, Ersatz für {structure.Wanted} Mann kommt");
         // Squads that have lost men wait at the base for new ones. Why none come is worth more than the queue.
         if (structure.Kind == StructureKind.Base && structure.Wanted > 0)
             return !operation.IsBaseLinked ? "Ersatz wartet auf freien Weg"
-                : operation.Men >= operation.MenLimit ? "Kein Ersatz ohne freie Mannstärke"
+                : operation.Men >= operation.MenLimit ? "Kein Ersatz, mehr Soldaten sind nicht erlaubt"
                 : operation.Supply < Rules.Replacements.Cost ? "Kein Ersatz, zu wenig Nachschub"
                 : Words.Of($"Ersatz für {structure.Wanted} Mann kommt mit dem nächsten Lastwagen");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? Words.Of($"{ArmyView.TypeName(type)} warten auf freien Weg")
-            : structure.Trained >= 1 ? Words.Of($"{ArmyView.TypeName(type)} warten auf Mannstärke")
+            : structure.Trained >= 1 ? Words.Of($"{ArmyView.TypeName(type)} warten, bis mehr Soldaten erlaubt sind")
             : Words.Of($"{ArmyView.TypeName(type)} in {seconds} s");
     }
 

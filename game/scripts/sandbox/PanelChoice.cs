@@ -4,7 +4,7 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>A small button in a panel of the battle display. What is chosen has the colour for that.</summary>
-public sealed partial class PanelChoice(string text, Action pick, Shortcut? shortcut = null, int size = 15) : Button
+public sealed partial class PanelChoice(string text, Action pick, Shortcut? shortcut = null, int size = 13) : Button
 {
     private bool _isMarked;
 
@@ -53,7 +53,7 @@ public sealed partial class PanelChoice(string text, Action pick, Shortcut? shor
         line.AddThemeConstantOverride("separation", 6);
         if (title.Length > 0)
         {
-            var name = MenuStyle.Text(title, 15, MenuStyle.FaintLight);
+            var name = MenuStyle.Text(title, 13, MenuStyle.FaintLight);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             line.AddChild(name);
         }

@@ -247,6 +247,11 @@ internal sealed class MoveAction(
         world.Navigation.Request(soldier, this);
     }
 
+    private const float HastyCrawlSpeed = 0.8f;
+
+    /// <summary>True for a man who crawls for his life, out of a house a tank fires at: he is faster than one who crawls on under fire.</summary>
+    public bool IsHasty { get; init; }
+
     private float TakeStanceAndPace(Soldier soldier)
     {
         var condition = soldier.Condition;
@@ -254,7 +259,7 @@ internal sealed class MoveAction(
         if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
         {
             soldier.Stance = Stance.Prone;
-            return Values.CrawlSpeed * ground;
+            return (IsHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
         }
 
         // In contact nobody strolls: short, fast bounds instead.

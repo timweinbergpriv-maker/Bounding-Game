@@ -7,12 +7,9 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>A whole map as a drawing, with both armies and the points to take, and a line that sums it up.</summary>
+/// <summary>A whole map as a drawing, with both armies and the points to take.</summary>
 public partial class MapSheet : Control
 {
-    private const float LineHeight = 40;
-
-    private readonly Label _summary = MenuStyle.Text("", 16, MenuStyle.FaintLight);
     private readonly Control _frame = new() { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
     private (string Code, bool IsDefence, bool IsShared) _wanted = ("", false, false);
     private (string Code, bool IsDefence, bool IsShared) _making = ("", false, false);
@@ -21,11 +18,21 @@ public partial class MapSheet : Control
     private MapLand? _land;
     private Marks? _marks;
 
+    /// <summary>The map that is drawn, once there is one.</summary>
+    public GameMap? Map => _map;
+
+    /// <summary>What stands right below the drawing.</summary>
+    public Control? Foot { get; set; }
+
+    /// <summary>Raised when another map has been drawn.</summary>
+    public event System.Action<GameMap>? Drawn;
+
+    private const float FootHeight = 64;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_frame);
-        AddChild(_summary);
         Resized += Place;
     }
 
@@ -66,26 +73,17 @@ public partial class MapSheet : Control
         _marks = new Marks(map, made.Position, made.IsShared);
         _frame.AddChild(_land);
         _frame.AddChild(_marks);
-        _summary.Text = string.Join(", ", Facts(map));
         Place();
-    }
-
-    private static IEnumerable<string> Facts(GameMap map)
-    {
-        yield return $"{map.Width} × {map.Depth} m";
-        yield return Words.Of($"{map.Buildings.Count} Häuser");
-        if (map.Bridges.Count > 0) yield return map.Bridges.Count == 1 ? "1 Brücke" : Words.Of($"{map.Bridges.Count} Brücken");
-        yield return Words.Of($"{map.CapturePoints.Count} Punkte zum Einnehmen");
+        Drawn?.Invoke(map);
     }
 
     private void Place()
     {
-        if (_map is null) return;
-        var side = Mathf.Min(Size.X, Size.Y - LineHeight);
-        if (side <= 0) return;
+        var side = Mathf.Min(Size.X, Size.Y - FootHeight);
+        if (Foot is not null) Foot.Position = new Vector2(0, side + 14);
+        if (_map is null || side <= 0) return;
         _frame.Position = Vector2.Zero;
         _frame.Size = new Vector2(side, side);
-        _summary.Position = _frame.Position + new Vector2(0, side + 12);
         _land!.Show(Transform2D.Identity.Scaled(Vector2.One * side / _map.Width));
         _marks!.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _marks.QueueRedraw();

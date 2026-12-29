@@ -267,7 +267,7 @@ public static class ManualFacts
     private static string PerMinute(float inflow)
     {
         float Of(ForceSize force) => inflow * Rules.Operation.Forces[force].Supply;
-        return Words.Of($"{Of(ForceSize.Small):0}, {Of(ForceSize.Medium):0} oder {Of(ForceSize.Large):0} Nachschub je Minute, je nach Mannstärke");
+        return Words.Of($"{Of(ForceSize.Small):0}, {Of(ForceSize.Medium):0} oder {Of(ForceSize.Large):0} Nachschub je Minute, je nach Größe der Armeen");
     }
 
     private static string Metres(float metres) => Words.Of($"{metres:0} m");

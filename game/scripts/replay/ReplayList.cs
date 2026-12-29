@@ -5,31 +5,37 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>The list of recorded matches, to watch one of them again.</summary>
-public partial class ReplayScreen(Action close) : MenuPage("Wiederholungen", close)
+/// <summary>The recorded matches, to watch one of them again.</summary>
+/// <param name="say">Shows the player what has gone wrong.</param>
+public partial class ReplayList(Action<string> say) : VBoxContainer
 {
     private List<RecordedGame> _games = [];
-    private VBoxContainer _rows = null!;
 
-    protected override void Fill()
+    /// <summary>The first one that can be watched.</summary>
+    public Control? First { get; private set; }
+
+    public override void _Ready()
     {
-        AddIntro(Words.Of($"Das Spiel zeichnet jede Partie von selbst auf und behält die letzten {ReplayFiles.Most}. Nach einem Update lassen sich ältere oft nur noch zum Teil oder gar nicht mehr ansehen."));
-        _rows = AddColumn(0, 1, Top + 44, separation: 4, bottom: 90);
+        AddThemeConstantOverride("separation", 4);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _games = ReplayFiles.List();
-        ShowGames()?.GrabFocus();
+        ShowGames();
     }
 
-    private Control? ShowGames()
+    private void ShowGames()
     {
-        foreach (var row in _rows.GetChildren()) row.QueueFree();
-        Control? first = null;
+        foreach (var row in GetChildren()) row.QueueFree();
+        First = null;
         foreach (var game in _games)
         {
             var entry = AddRow(game);
-            if (game.Info is not null) first ??= entry;
+            if (game.Info is not null) First ??= entry;
         }
-        if (_games.Count == 0) _rows.AddChild(MenuStyle.Text("Noch keine Aufzeichnung. Spiel eine Partie, dann findest du sie hier.", 20, MenuStyle.FaintLight));
-        return first;
+        var note = MenuStyle.Text(_games.Count == 0 ? "Noch keine Aufzeichnung. Spiel eine Partie, dann findest du sie hier."
+            : Words.Of($"Das Spiel zeichnet jede Partie von selbst auf und behält die letzten {ReplayFiles.Most}. Nach einem Update lassen sich ältere oft nur noch zum Teil oder gar nicht mehr ansehen."),
+            _games.Count == 0 ? 18 : 15, MenuStyle.FaintLight);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        AddChild(note);
     }
 
     private RowEntry AddRow(RecordedGame game)
@@ -42,7 +48,7 @@ public partial class ReplayScreen(Action close) : MenuPage("Wiederholungen", clo
         var entry = new RowEntry(NameOf(game.Info), game.Info is null ? null : () => Watch(game), titleWidth: 320)
             .With(Describe(game.Info)).With(SavesScreen.When(game.Info?.RecordedAt ?? game.ChangedAt), 170).With(delete)
             .Explain(game.Info is not null ? "Zeigt diese Partie noch einmal von Anfang an." : "Diese Aufzeichnung lässt sich nicht lesen.");
-        _rows.AddChild(entry);
+        AddChild(entry);
         return entry;
     }
 
@@ -50,7 +56,7 @@ public partial class ReplayScreen(Action close) : MenuPage("Wiederholungen", clo
     {
         null => "Beschädigt",
         GameMode.Defence => "Verteidigung",
-        GameMode.Sandbox => "Übungsplatz",
+        GameMode.Sandbox => "Eigenes Gefecht",
         GameMode.Operation => "Operation",
         _ => "Gefecht",
     };
@@ -83,7 +89,7 @@ public partial class ReplayScreen(Action close) : MenuPage("Wiederholungen", clo
         catch (Exception problem)
         {
             GD.PushWarning($"Wiederholung: {problem}");
-            Message.Text = ReplayFiles.Explain(problem);
+            say(ReplayFiles.Explain(problem));
         }
     }
 }

@@ -8,13 +8,13 @@ namespace Bounding.Game;
 
 /// <summary>
 /// The radio to read along: who said what, the latest at the bottom. It goes on when the radio
-/// is muted. The head sets how loud it is. What stands here when much comes in is up to <see cref="RadioDigest"/>.
+/// is muted, which is up to the settings. What stands here when much comes in is up to <see cref="RadioDigest"/>.
 /// </summary>
 public partial class RadioLog : HudPlate
 {
     private const double SecondsUntilFaint = 12;
     private const float FaintShare = 0.55f;
-    private const float Width = 330;
+    private const float Width = 290;
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
@@ -23,31 +23,39 @@ public partial class RadioLog : HudPlate
     private readonly Dictionary<RadioEntry, RadioLine> _lines = [];
     private readonly VBoxContainer _list = new();
     private int _said;
-    private readonly DashRow _volume;
-    private readonly IconButton _mute;
+
+    /// <summary>How high the messages may get. The oldest ones make room.</summary>
+    public float Room { get; set; } = float.MaxValue;
+
+    /// <summary>Where the plate ends, and what it needs without a message.</summary>
+    public float End => GlobalPosition.Y + Size.Y;
+
+    public float HeadHeight => GetCombinedMinimumSize().Y - (_list.Visible ? _list.GetCombinedMinimumSize().Y : 0);
 
     /// <summary>What the people of a mission say. They need not be on the map.</summary>
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
     /// <summary>A click on a message picks the squad that sent it.</summary>
-    public RadioLog(IGameSession session, Action<int> pick) : base(12, 8)
+    public RadioLog(IGameSession session, Action<int> pick) : base(10, 5)
     {
         (_session, _pick) = (session, pick);
         _names = new SquadNames(session);
         _said = Said?.Count ?? 0;
-        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(Width, 0) };
+        var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(MiniMap.Side - 20, 0) };
+        SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         rows.AddThemeConstantOverride("separation", 4);
         AddChild(rows);
 
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        head.AddThemeConstantOverride("separation", 10);
-        var heading = MenuStyle.Caption("Funk", 14);
+        head.AddThemeConstantOverride("separation", 6);
+        var heading = MenuStyle.Caption("Funk", 12);
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(heading);
-        _volume = new DashRow(GameSettings.RadioVolume, ChangeVolume, isSmall: true);
-        head.AddChild(_volume);
-        _mute = new IconButton(Glyph.Sound, ToggleMute, height: 22) { FocusMode = FocusModeEnum.None }.Explain("Schaltet den Funk stumm oder wieder ein. Mitlesen kannst du ihn trotzdem.");
-        head.AddChild(_mute);
+        head.AddChild(new FoldButton(Fold.Radio, isLow: true, () =>
+        {
+            _list.Visible = !Fold.Radio.IsShut;
+            rows.CustomMinimumSize = new Vector2(Fold.Radio.IsShut ? MiniMap.Side - 20 : Width - 20, 0);
+        }));
         rows.AddChild(head);
 
         _list.MouseFilter = MouseFilterEnum.Ignore;
@@ -55,18 +63,9 @@ public partial class RadioLog : HudPlate
         rows.AddChild(_list);
     }
 
-    public override void _Ready()
-    {
-        ShowSettings();
-        GameSettings.Changed += ShowSettings;
-        _session.Ticked += Listen;
-    }
+    public override void _Ready() => _session.Ticked += Listen;
 
-    public override void _ExitTree()
-    {
-        GameSettings.Changed -= ShowSettings;
-        _session.Ticked -= Listen;
-    }
+    public override void _ExitTree() => _session.Ticked -= Listen;
 
     private void Listen(Snapshot snapshot)
     {
@@ -104,23 +103,8 @@ public partial class RadioLog : HudPlate
             line.Update();
             line.Modulate = new Color(1, 1, 1, time - entry.Time > SecondsUntilFaint ? FaintShare : 1);
         }
-    }
-
-    private void ChangeVolume(int volume)
-    {
-        // Whoever turns the volume up wants to hear something.
-        if (volume > 0) GameSettings.RadioSound.Choice = 0;
-        GameSettings.Change(GetWindow(), GameSettings.RadioVolume, volume);
-    }
-
-    private void ToggleMute() => GameSettings.Change(GetWindow(), GameSettings.RadioSound, 1 - GameSettings.RadioSound.Choice);
-
-    private void ShowSettings()
-    {
-        Visible = GameSettings.RadioText.Pick(true, false);
-        var isMuted = GameSettings.RadioSound.Pick(false, true);
-        _mute.Glyph = isMuted ? Glyph.Muted : Glyph.Sound;
-        _volume.Modulate = new Color(1, 1, 1, isMuted ? 0.4f : 1);
-        _volume.QueueRedraw();
+        var lines = _digest.Entries.Select(entry => _lines[entry]).ToList();
+        var fitting = LeftEdge.Fitting([.. lines.Select(line => line.GetCombinedMinimumSize().Y)], Room);
+        for (var i = 0; i < lines.Count; i++) lines[i].Visible = i >= lines.Count - fitting;
     }
 }

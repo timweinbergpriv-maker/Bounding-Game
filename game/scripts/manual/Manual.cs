@@ -42,7 +42,7 @@ public static class Manual
     /// <summary>Topics that are no kind of the simulation.</summary>
     private enum Topic
     {
-        Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
+        Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
         Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine,
     }
@@ -94,7 +94,7 @@ public static class Manual
         ]),
         new("Befehle", "Was du deinen Trupps sagen kannst.", [.. Commands()]),
         new("Gefecht", "Wie deine Leute sehen, schießen, Deckung suchen und durchhalten.", [.. Battle()]),
-        new("Operation", "Nachschub, Orte, Mannstärke und Sieg.", [.. Operation()]),
+        new("Operation", "Nachschub, Orte, Soldaten und Sieg.", [.. Operation()]),
         new("Zeichen", "Was die Zeichen im Gelände und auf der Lagekarte bedeuten.", [.. Signs()]),
         new("Mehrspieler", "Gegeneinander und zusammen über das Internet spielen.", [.. Multiplayer()]),
     ];
@@ -268,10 +268,10 @@ public static class Manual
     private static ManualPage Command(Deed deed, Shortcut shortcut, params object[] links) => new(deed, shortcut.Label, shortcut.Help) { Key = shortcut, Links = links };
 
     private static ManualPage Choice(Setting setting) => new(setting.Key, setting.Label, setting.Help,
-        "Du stellst es auf der Befehlskarte ein. Der Trupp behält es für alle weiteren Befehle.")
+        "Du stellst es auf der Trupptafel unten ein, unter „Verhalten“. Der Trupp behält es für alle weiteren Befehle.")
     {
         Facts = setting.Options.Select((option, i) => new ManualFact(option, setting.HelpFor(i))),
-        Links = [Topic.Card],
+        Links = [Topic.Conduct],
     };
 
     private static IEnumerable<ManualPage> Commands()
@@ -302,12 +302,14 @@ public static class Manual
             ],
             Links = [Topic.Card],
         };
-        yield return new(Topic.Card, Controls.OpenCard.Label, Controls.OpenCard.Help,
-            "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. So gibst du einen direkten Befehl oder stellst ein, wie der Trupp dorthin geht.")
+        yield return new(Topic.Card, "Befehlskarte",
+            "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. Darauf steht alles, was die ausgewählten Trupps dort tun können.",
+            "Was kein Ziel braucht, etwa Bergen oder Zurückziehen, steht auf der Trupptafel unten in der Mitte.")
         {
-            Key = Controls.OpenCard, Links = [Deed.Suppress, Deed.Storm, Deed.BreakAway],
+            Links = [Deed.Suppress, Deed.Storm, Deed.BreakAway],
         };
-        foreach (var setting in new[] { GameSettings.OrderApproach, GameSettings.OrderFreedom, GameSettings.OrderFireRule, Conducts.FormationSetting }) yield return Choice(setting);
+        yield return new(Topic.Conduct, Controls.OpenCard.Label, Controls.OpenCard.Help) { Key = Controls.OpenCard, Links = [Topic.Card] };
+        foreach (var setting in new[] { GameSettings.OrderApproach, GameSettings.OrderFreedom, GameSettings.OrderFireRule, GameSettings.OrderFormation }) yield return Choice(setting);
         yield return Command(Deed.Suppress, Controls.Suppress, SquadType.MachineGun, Topic.Suppression);
         yield return Command(Deed.Smoke, Controls.Smoke, Topic.SmokeGrenade);
         yield return Command(Deed.Storm, Controls.Storm, SquadType.Rifle, Topic.Houses);
@@ -351,14 +353,16 @@ public static class Manual
         };
         yield return new(Topic.Cover, "Deckung",
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",
-            "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
+            "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Das tun sie auch, wenn sie den Schützen noch nicht ausgemacht haben. Ist nichts in der Nähe und das Feuer lässt nach, laufen sie in ein Haus in der Nähe, in dem sie keinen Gegner kennen.",
+            "Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
         {
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };
         yield return new(Topic.Houses, "Häuser",
             "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
             "Häuser mit zwei Stockwerken haben innen eine Treppe. Der Trupp verteilt sich von selbst auf beide Stockwerke, das Maschinengewehr geht nach oben. Von dort reicht der Blick über Mauern und Hecken, dafür wird man leichter gesehen. Beim Stürmen kommt erst das Erdgeschoss dran, dann fliegt eine Handgranate die Treppe hinauf.",
-            "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.")
+            "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.",
+            "Gegen einen Panzer ist ein Haus eine Falle. Trifft seine Kanone das Haus, verlassen es deine Leute von selbst und gehen hinter ihm oder in der Nähe in Deckung. Dein Befehl bleibt bestehen: Ist der Panzer weg, gehen sie zurück an die Fenster.")
         {
             Links = [Deed.Storm, Topic.HandGrenade, GearType.Launcher],
         };
@@ -407,7 +411,7 @@ public static class Manual
         {
             Facts = ManualFacts.OfSites(), Links = [Topic.Supply, Topic.Men, Topic.Victory],
         };
-        yield return new(Topic.Men, "Mannstärke", "So viele Soldaten darfst du höchstens haben. Wie groß die Armeen werden, wählst du vor der Partie. Mehr Orte erlauben mehr Soldaten.",
+        yield return new(Topic.Men, "Soldaten je Seite", "So viele Soldaten darfst du höchstens haben. Wie groß die Armeen werden, wählst du vor der Partie. Mehr Orte erlauben mehr Soldaten.",
             Words.Of($"Über {rules.MostMen} Soldaten kommt keine Seite. Geschwächte Trupps am Stützpunkt füllen Ersatzleute wieder auf, die mit den Lastwagen kommen."))
         {
             Facts = ManualFacts.OfForces(), Links = [Topic.Sites, Topic.Refill],
