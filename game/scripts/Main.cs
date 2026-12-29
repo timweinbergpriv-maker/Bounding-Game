@@ -438,7 +438,7 @@ public partial class Main : Node3D
         {
             // In a network match the fight goes on behind a menu, and so does all that shows it: a picture that stands
             // still looks like a pause, which there is none. Only what takes orders waits for the menu to close.
-            if (_launch.IsNetwork && part is CameraRig or Planning or CommandInput or TargetHint or MissionTool or DeedAim or BuildPlacement or FirePlacement)
+            if (_launch.IsNetwork && part is CameraRig or Planning or CommandInput or TargetHint or MissionTool or DeedAim or WorkPlacement or BuildPlacement or FirePlacement)
                 part.ProcessMode = ProcessModeEnum.Pausable;
             AddChild(part);
         }
