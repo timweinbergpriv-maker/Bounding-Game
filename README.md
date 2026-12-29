@@ -20,6 +20,10 @@ Freiraum „Eng“ läuft er weiter.
 Häuser lassen sich betreten: Ein Trupp, der in ein Haus geschickt wird, geht durch die Tür hinein,
 besetzt die Fenster zur Feindseite und hält dort deutlich länger als auf freiem Feld. Sitzt der Gegner
 im Haus, wirft der Trupp erst eine Handgranate durch Tür oder Fenster und säubert dann Raum für Raum.
+Häuser mit zwei Stockwerken haben eine Treppe. Der Trupp verteilt sich auf beide Stockwerke, das Maschinengewehr geht nach
+oben und schießt von dort über Mauern und Hecken hinweg. Die Decke dazwischen hält Blicke und Kugeln auf. Beim Stürmen kommt
+erst das Erdgeschoss dran, dann fliegt eine Handgranate die Treppe hinauf. Verwundete werden über die Treppe geborgen.
+Dächer sind nicht begehbar, und von außen wirft niemand eine Handgranate in ein oberes Fenster.
 Handgranaten fliegen auch auf Befehl; wer eine neben sich landen sieht, springt weg oder wirft sich hin.
 
 Der Panzerabwehrtrupp trägt ein Rohr mit vier Raketen. Von selbst schießt er auf Gegner in Häusern, hinter Deckung und an
@@ -291,7 +295,7 @@ nie ein Gefecht, das es so nicht gab. Zum Ausprobieren: `-- --replay=Datei`, die
 wählbarer Größe (200 bis 800 m) und Zahl der Städte, Dörfer, Höfe, Flüsse, Bäche und Wälder, dazu Gelände,
 Größe der Wälder, Felder und Hecken. Wie viel höchstens geht, hängt von der Größe ab (`MapLimits`). Rechts steht sie als
 Zeichnung. Gleiche Auswahl und gleiche Kartennummer ergeben überall genau dieselbe Karte. Mit dem
-Startparameter `--map=gen4-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
+Startparameter `--map=gen5-400-hilly-1.0.4-1.2-8.medium-medium-medium-7` spielt auch ein Spiel im Netz auf einer
 erzeugten Karte; nur der Host gibt ihn an. Der Reihe nach: Größe, Gelände, Städte.Dörfer.Höfe, Flüsse.Bäche,
 Wälder.Größe der Wälder, Felder, Hecken, Kartennummer.
 
@@ -604,7 +608,7 @@ echte Spiel zu starten. Wie, steht oben in der Datei.
 | Gelbe Linie | Durchgezogen: Hier will der Trupp stürmen. Gepunktet: Hierhin schießt er |
 | Weiße Punkte | Wohin der Trupp nach einer Umgehung weitergeht; bei Befehlen in der Pause die Plätze der einzelnen Männer |
 | Text in Anführungszeichen | Was ein Mann gerade ruft, etwa „Kontakt, MG!“ oder „Sprung!“ |
-| Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst |
+| Haus ohne Dach | Im Haus ist jemand, den du siehst. Dach und obere Wände sind ausgeblendet, damit du hineinschauen kannst. Sind auf beiden Stockwerken Leute, ist die Decke dazwischen durchsichtig |
 | Dunkle Mulde mit Erdwall, Sandsackreihe | Deckungsloch, Graben oder Sandsäcke. Halb fertige Stücke sind flacher |
 | Erdhaufen auf Baumstämmen über einem Graben | Unterstand. Auf der Lagekarte ist das überdeckte Stück des Grabens schwarz gefüllt |
 | Fähnchen im Boden | Eine Mine, die du kennst: helles Fähnchen eigene, rotes feindliche |
@@ -686,6 +690,7 @@ Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps e
 Sie stehen oben auf der Befehlskarte (`OrderCard.cs`).
 
 Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`
-in `src/Sim`). Das Modell des Hauses in `game/scripts/world/HouseModel.cs` liest Öffnungen und Innenwände von dort, hat aber
+in `src/Sim`). Zum Obergeschoss führt eine Treppe über drei Zellen (`Stairs.cs`, Wege in
+`Navigation.Floors.cs`); wer oben ist, hat `Soldier.Storey` 1. Das Modell des Hauses in `game/scripts/world/HouseModel.cs` liest Öffnungen und Innenwände von dort, hat aber
 keinen Einfluss auf das Gefecht. Gegrabenes ist eine Tiefe je Zelle (`GameMap.DugAt`), sodass sich Stellungen später
 verbinden und ausbauen lassen; die Anzeige bekommt bekannte Stellungen über `Snapshot.Works`.

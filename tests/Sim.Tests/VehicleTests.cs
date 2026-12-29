@@ -36,8 +36,8 @@ public class VehicleTests
     }
 
     [Theory]
-    [InlineData("gen4-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
-    [InlineData("gen4-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen5-400-hilly-1.1.4-1.1-12.medium-medium-medium-5")]
+    [InlineData("gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
     public void Between_trees_and_houses_vehicles_get_wherever_they_are_sent(string code)
     {
         var map = MapGenerator.Create(MapSettings.FromCode(code)!);

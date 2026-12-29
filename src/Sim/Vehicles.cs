@@ -305,7 +305,7 @@ internal sealed class Vehicles(World world)
         if (squad.Ride is not null && vehicle != squad.Ride) squad.Reasons.Refuse("Sitzt schon in einem Fahrzeug");
         if (vehicle is null && squad.Ride is null) squad.Reasons.Refuse("Dort steht kein eigenes Fahrzeug");
         if (vehicle is null || squad.Ride == vehicle) return;
-        if (squad.Ride is null && !world.Map.AreConnected(world.Map.CellOf(squad.Leader!.Position), world.Map.CellOf(vehicle.Position)))
+        if (squad.Ride is null && !world.Map.AreConnected(world.Map.CellOf(squad.Leader!.WayOut), world.Map.CellOf(vehicle.Position)))
         {
             squad.Reasons.Refuse("Findet keinen Weg dorthin");
             return;
@@ -625,7 +625,7 @@ internal sealed class Vehicles(World world)
             .Where(contact => contact.IsVisible || (rule != FireRule.OnSight && contact.Uncertainty <= MostUncertain
                 && world.Tick - contact.Tick <= World.Ticks(FreshSeconds) && !IsNearOwnMen(vehicle, contact.Position)))
             .OrderByDescending(contact => contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + Vector2.Distance(contact.Position, vehicle.Position) + 3 * contact.Uncertainty))
-            .Take(3).FirstOrDefault(contact => CanHit(commander, contact.Position, contact.IsVisible ? contact.Height - 0.12f : 1));
+            .Take(3).FirstOrDefault(contact => CanHit(commander, contact.Position, contact.Lift + (contact.IsVisible ? contact.Height - 0.12f : 1)));
     }
 
     private bool CanHit(Soldier gunner, Vector2 place, float height) => world.Combat.IsLineFree(gunner, place)
@@ -642,7 +642,7 @@ internal sealed class Vehicles(World world)
         // What stands right in front of him counts more than a place he was told to fire at.
         var isSeen = vehicle.Target is { IsVisible: true };
         var place = isSeen || vehicle.FirePlace is null ? vehicle.Target?.Position : vehicle.FirePlace;
-        var height = isSeen ? vehicle.Target!.Height * 0.6f : 1;
+        var height = isSeen ? vehicle.Target!.Lift + vehicle.Target.Height * 0.6f : 1 + (vehicle.FirePlace is null ? vehicle.Target?.Lift ?? 0 : 0);
 
         var wanted = place is { } at ? Formations.Facing(at - vehicle.Position)
             : Mind.MostUrgent(commander.Knowledge.Contacts, vehicle.Position) is { } known ? Formations.Facing(known.Position - vehicle.Position)

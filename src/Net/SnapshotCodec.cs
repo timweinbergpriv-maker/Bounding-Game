@@ -337,11 +337,11 @@ internal static class SnapshotCodec
         if (now.SquadId != before.SquadId || now.Player != before.Player || now.Weapon != before.Weapon || now.Gear != before.Gear || now.IsOwn != before.IsOwn) parts |= SoldierPart.Identity;
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
-        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Depth != before.Depth
+        if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Level != before.Level
             || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
-        if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended) parts |= SoldierPart.Mood;
+        if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended || now.GoesUpstairs != before.GoesUpstairs) parts |= SoldierPart.Mood;
         if (now.Stamina != before.Stamina) parts |= SoldierPart.Stamina;
         if (now.Rounds != before.Rounds || now.SpareMagazines != before.SpareMagazines || now.GearLeft != before.GearLeft) parts |= SoldierPart.Ammunition;
         if (now.Doing != before.Doing || now.Action != before.Action) parts |= SoldierPart.Doing;
@@ -370,7 +370,7 @@ internal static class SnapshotCodec
             writer.Byte(now.Height);
             // How he moves and what his hands do share a byte.
             writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
-            writer.Byte(now.Depth);
+            writer.Byte(now.Level);
         }
         if (parts.HasFlag(SoldierPart.Wound)) writer.Byte(now.Wound);
         if (parts.HasFlag(SoldierPart.Destination))
@@ -384,6 +384,7 @@ internal static class SnapshotCodec
             writer.Byte(now.Spirit);
             writer.Flag(now.IsBleeding);
             writer.Flag(now.IsTended);
+            writer.Flag(now.GoesUpstairs);
         }
         if (parts.HasFlag(SoldierPart.Stamina)) writer.Byte(now.Stamina);
         if (parts.HasFlag(SoldierPart.Ammunition))
@@ -413,14 +414,14 @@ internal static class SnapshotCodec
             byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
             soldier = soldier with
             {
-                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Depth = reader.Byte(),
+                Stance = (byte)(stance & ~AboardBit), IsAboard = (stance & AboardBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
             };
         }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Destination))
             soldier = soldier with { DestinationX = Step(ref reader, before.DestinationX), DestinationY = Step(ref reader, before.DestinationY) };
         if (parts.HasFlag(SoldierPart.Mood))
-            soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag(), IsTended = reader.Flag() };
+            soldier = soldier with { Pressure = reader.Byte(), Spirit = reader.Byte(), IsBleeding = reader.Flag(), IsTended = reader.Flag(), GoesUpstairs = reader.Flag() };
         if (parts.HasFlag(SoldierPart.Stamina)) soldier = soldier with { Stamina = reader.Byte() };
         if (parts.HasFlag(SoldierPart.Ammunition))
             soldier = soldier with { Rounds = Count(ref reader, before.Rounds), SpareMagazines = Count(ref reader, before.SpareMagazines), GearLeft = Count(ref reader, before.GearLeft) };

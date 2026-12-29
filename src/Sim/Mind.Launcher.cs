@@ -21,9 +21,9 @@ internal sealed partial class Mind
         foreach (var (contact, worth) in self.Knowledge.Contacts.Where(contact => contact.IsArmoured || !isUnderWay).Select(contact => (contact, RocketWorth(contact)))
             .Where(pair => pair.Item2 > 0 && Rockets.IsInRange(self, pair.contact.Position)).OrderByDescending(pair => pair.Item2).Take(3))
         {
-            if (IsNearOwnMen(contact.Position, rules.OwnMenClearance) || world.Rockets.FiringHeight(self, contact.Position) is null) continue;
-            var (place, enemy) = (contact.Position, contact.EnemyId);
-            Offer(ActionKind.LaunchRocket, worth, () => new LaunchAction(world, place, enemy), Rules.RoleBonus);
+            if (IsNearOwnMen(contact.Position, rules.OwnMenClearance) || world.Rockets.FiringHeight(self, contact.Position, contact.Lift) is null) continue;
+            var (place, enemy, lift) = (contact.Position, contact.EnemyId, contact.Lift);
+            Offer(ActionKind.LaunchRocket, worth, () => new LaunchAction(world, place, enemy, lift), Rules.RoleBonus);
             return;
         }
         if (isUnderWay || FireRule != FireRule.Free || self.Squad.IsUnderFire(10)) return;

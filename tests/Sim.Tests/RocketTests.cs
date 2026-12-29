@@ -8,10 +8,10 @@ public class RocketTests
 {
     private const int Runs = 60;
 
-    private static (Simulation Simulation, Building House, Squad Rockets) Meadow(uint seed, float distance = 70)
+    private static (Simulation Simulation, Building House, Squad Rockets) Meadow(uint seed, float distance = 70, float height = 6)
     {
         var map = new GameMap(200, 80);
-        var house = Houses.Plan(130, 35, 10, 8, 6, -1, 0);
+        var house = Houses.Plan(130, 35, 10, 8, height, -1, 0);
         map.AddBuilding(house);
         var simulation = new Simulation(map, seed);
         var squad = simulation.AddSquad(0, SquadType.AntiTank, new(130 - distance, 39), 0);
@@ -72,19 +72,21 @@ public class RocketTests
         Assert.Empty(Run(simulation, 10).OfType<RocketEvent>());
     }
 
-    /// <summary>Behind a wall and beside a rifle squad, as a leader would place them.</summary>
-    [Fact]
-    public void Rockets_drive_a_machine_gun_out_of_a_house_when_bullets_do_not()
+    /// <summary>Behind a wall and beside a rifle squad, as a leader would place them. Upstairs a machine gun is easier to hit with bullets, too.</summary>
+    [Theory]
+    [InlineData(4, 0.25f)]
+    [InlineData(6, 0.1f)]
+    public void Rockets_drive_a_machine_gun_out_of_a_house_when_bullets_do_not(float height, float more)
     {
-        var (with, without) = (LossesInside(hasLauncher: true), LossesInside(hasLauncher: false));
-        Assert.True(with > without + 0.25f, $"{with:P0} statt {without:P0} Ausfälle");
+        var (with, without) = (LossesInside(hasLauncher: true, height), LossesInside(hasLauncher: false, height));
+        Assert.True(with > without + more, $"{with:P0} statt {without:P0} Ausfälle");
 
-        static float LossesInside(bool hasLauncher)
+        static float LossesInside(bool hasLauncher, float height)
         {
             var losses = 0;
             Parallel.For(1, Runs + 1, seed =>
             {
-                var (simulation, house, squad) = Meadow((uint)seed);
+                var (simulation, house, squad) = Meadow((uint)seed, height: height);
                 for (var z = 20; z < 62; z++) simulation.Map.Set(62, z, Terrain.LowWall);
                 simulation.AddSquad(0, SquadType.Rifle, new(60, 52), 0);
                 var enemy = simulation.AddSquad(1, SquadType.MachineGun, Middle(house), MathF.PI);

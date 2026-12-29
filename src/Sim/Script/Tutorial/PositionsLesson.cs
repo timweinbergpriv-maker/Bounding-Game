@@ -29,7 +29,7 @@ internal static class PositionsLesson
         },
         [
             new Step("house", "In ein Haus mit Tür können deine Trupps hinein. Schick Alfa mit einem Rechtsklick mitten ins Haus. "
-                + "Der Trupp geht durch die Tür und stellt sich an die Fenster.",
+                + "Der Trupp geht durch die Tür und besetzt die Fenster auf beiden Stockwerken.",
                 new Goal("Alfa ins Haus schicken", stage => stage.HasSentTo(Alfa, Middle(Own), order => IsIn(Own, order.Target))),
                 new Goal("Warten, bis der Trupp im Haus ist", stage => Inside(stage, Alfa, Own) >= 5))
             {
@@ -37,7 +37,8 @@ internal static class PositionsLesson
                 Hint = "Wähl Alfa aus und klick mit rechts ins Haus, nicht daneben. Wer neben ein Haus geschickt wird, bleibt draußen.",
             },
 
-            new Step("inside", "Sind deine Leute drin, siehst du ohne Dach ins Haus. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten "
+            new Step("inside", "Sind deine Leute drin, siehst du ohne Dach ins Haus. Eine Treppe führt ins Obergeschoss. Von oben sehen deine Leute über Mauern und Hecken hinweg, "
+                + "werden aber auch leichter gesehen. Die Wände halten Kugeln ab. An den Fenstern legen die Soldaten "
                 + "das Gewehr auf und ducken sich zwischen den Schüssen weg. Zuerst besetzen sie die Fenster in Blickrichtung. "
                 + "Wohin der Trupp schaut, bestimmst du wie immer: rechts klicken, festhalten und ziehen."),
 
@@ -50,7 +51,7 @@ internal static class PositionsLesson
             },
 
             new Step("clear", "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. "
-                + "Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch.",
+                + "Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch. Hat ein Haus zwei Stockwerke, kommt das obere danach dran.",
                 new Goal("Alfa das Haus stürmen lassen", stage => stage.HasOrdered(Alfa, Deed.Storm)),
                 new Goal("Den Gegner im Haus ausschalten", stage => stage.IsOut(Defenders)))
             {
@@ -92,7 +93,8 @@ internal static class PositionsLesson
                 for (var cx = x; cx <= x + Width; cx++)
                     map.SetVertexHeight(cx, cz, level);
             // Both doors look west, towards the start.
-            map.AddBuilding(Houses.Plan(x, z, Width, Depth, 5, -1, 0));
+            // The own one has an upper floor, the enemy is easier to get at in one without.
+            map.AddBuilding(Houses.Plan(x, z, Width, Depth, corner == Own ? 2 * Building.StoreyHeight : 5, -1, 0));
         }
         return map;
     }

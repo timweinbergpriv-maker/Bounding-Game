@@ -51,11 +51,14 @@ internal sealed class StretcherRun
     private bool _hasStretcher;
     private int _loadTicks;
     private int _lastMoved = -100;
+    [IfMissing(0)] private readonly int _frontStorey;
+    [IfMissing(0)] private readonly int _rearStorey;
 
     public StretcherRun(World world, Medical medical, Soldier patient, Stretcher stretcher, Structure station, Soldier front, Soldier rear)
     {
         (_world, _medical, Patient, Stretcher, _station, Front, Rear) = (world, medical, patient, stretcher, station, front, rear);
         (FrontCameFrom, RearCameFrom) = (front.Position, rear.Position);
+        (_frontStorey, _rearStorey) = (front.Storey, rear.Storey);
         _hasStretcher = stretcher.Keeper is not null || stretcher.Patient == patient;
         stretcher.Run = this;
         patient.Rescuer = front;
@@ -102,6 +105,9 @@ internal sealed class StretcherRun
         IsOver = true;
         Stretcher.Run = null;
         if (Patient.Rescuer == Front) Patient.Rescuer = null;
+        // Put down on the stairs he would be in everybody's way.
+        Patient.LeaveStairs();
+        if (IsLoaded) Stretcher.Position = Patient.Position;
         return status;
     }
 
@@ -112,9 +118,10 @@ internal sealed class StretcherRun
         if (soldier.Condition.IsTired) speed = Balance.Default.Movement.TiredSpeed;
         ref var walk = ref (isFront ? ref _frontWalk : ref _rearWalk);
         var goal = isFront && !_hasStretcher ? Stretcher.Position : Patient.Position;
-        if (Vector2.Distance(soldier.Position, goal) > AtHand)
+        var storey = isFront && !_hasStretcher ? 0 : Patient.Storey;
+        if (Vector2.Distance(soldier.Position, goal) > AtHand || soldier.Storey != storey || soldier.Climbed is not null)
         {
-            walk ??= new Walk(_world, soldier, goal);
+            walk ??= new Walk(_world, soldier, goal, storey);
             if (walk.IsImpossible) return End(ActionStatus.Failed);
             // Arrived, and still not there: he has been pushed aside on the way and looks again.
             if (walk.Step(speed)) walk = null;
@@ -129,7 +136,7 @@ internal sealed class StretcherRun
         }
         soldier.Stance = Stance.Kneeling;
         soldier.WantedFacing = Formations.Facing(Patient.Position - soldier.Position + new Vector2(0.001f, 0));
-        var isReady = isFront && _hasStretcher && Rear.Action is StretcherAction && Vector2.Distance(Rear.Position, Patient.Position) <= AtHand;
+        var isReady = isFront && _hasStretcher && Rear.Action is StretcherAction && Rear.IsBeside(Patient, AtHand);
         if (!isReady || ++_loadTicks < World.Ticks(Balance.Default.Medical.LoadSeconds)) return ActionStatus.Running;
 
         if (_medical.StationFor(Patient) is not { } station) return End(ActionStatus.Failed);
@@ -150,6 +157,13 @@ internal sealed class StretcherRun
         {
             // Behind the other one, wherever he goes. A wall between them is walked around.
             var gap = apart.Length();
+            if (soldier.Lift > 0)
+            {
+                // Down the stairs in file: he comes after as soon as there is room behind the other one.
+                _rearWalk ??= new Walk(_world, soldier, soldier.WayOut);
+                if (_rearWalk.IsImpossible || ((gap > Length * 0.7f || Front.Storey < soldier.Storey) && _rearWalk.Step(speed))) _rearWalk = null;
+                return ActionStatus.Running;
+            }
             if (gap > Torn)
             {
                 _rearWalk ??= new Walk(_world, soldier, Front.Position);
@@ -170,8 +184,8 @@ internal sealed class StretcherRun
         if (_station.DistanceTo(Stretcher.Position) <= Balance.Default.Medical.TentRange - 1)
         {
             // Back to where they were needed before.
-            Front.Receive(FrontCameFrom, Front.Facing);
-            Rear.Receive(RearCameFrom, Rear.Facing);
+            Front.Receive(FrontCameFrom, Front.Facing, _frontStorey);
+            Rear.Receive(RearCameFrom, Rear.Facing, _rearStorey);
             return End(ActionStatus.Done);
         }
         if (Rear.Action is not StretcherAction || Rear.Condition.Pressure >= Pressure.Pinned || apart.Length() > Torn) return ActionStatus.Running;
@@ -188,7 +202,8 @@ internal sealed class StretcherRun
         if (!IsLoaded || !IsMoving) return;
         var way = Front.Position - Rear.Position;
         var middle = (Front.Position + Rear.Position) / 2;
-        Stretcher.Position = _world.Map.IsPassable(middle) ? middle : Rear.Position;
+        Stretcher.Position = Rear.Lift == 0 && Front.Lift == 0 && _world.Map.IsPassable(middle) ? middle : Rear.Position;
+        Patient.Follow(Rear, Stretcher.Position);
         if (way.LengthSquared() > 0.01f) Stretcher.Facing = Formations.Facing(way);
     }
 }

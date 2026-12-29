@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
@@ -33,12 +34,15 @@ public static class HouseInterior
     private readonly record struct Side(Vector3 From, Vector3 Along, Vector3 Inwards, int Cells);
 
     /// <summary>Adds the rooms to the house. They are a node of their own, because nobody sees them from afar while the roof is on.</summary>
-    public static Node3D Furnish(Node3D house, float length, float span, HouseModel.Layout layout, float cutHeight, Color plaster, int seed)
+    /// <param name="boards">Gets the floor instead, where that is shown apart from the rest: upstairs, with a hole for the stairs.</param>
+    public static Node3D Furnish(Node3D house, float length, float span, HouseModel.Layout layout, float cutHeight, Color plaster, int seed,
+        Node3D? boards = null, float height = 0)
     {
-        var inside = new Node3D();
+        var inside = new Node3D { Position = Vector3.Up * height };
         house.AddChild(inside);
         var random = new Random(seed * 31 + 7);
         var things = new MeshSketch();
+        var floor = boards is null ? things : new MeshSketch { Place = new Transform3D(Basis.Identity, Vector3.Up * height) };
         var walls = new MeshSketch { Paint = plaster.Darkened(0.06f) };
         var brick = new MeshSketch { Paint = Brick };
 
@@ -46,8 +50,8 @@ public static class HouseInterior
         for (var i = 0; i + 1 < rooms.Count; i++)
         {
             // The room at one end is the kitchen, if there is more than one.
-            if (rooms.Count > 2 && i == seed % 2 * (rooms.Count - 2)) LaySlabs(things, random, rooms[i], rooms[i + 1], span);
-            else LayPlanks(things, random, rooms[i], rooms[i + 1], span);
+            if (boards is null && rooms.Count > 2 && i == seed % 2 * (rooms.Count - 2)) LaySlabs(things, random, rooms[i], rooms[i + 1], span);
+            else LayPlanks(floor, random, rooms[i], rooms[i + 1], span, boards is null ? null : layout.Stairs);
         }
         AddInnerWalls(things, walls, brick, layout, span, cutHeight);
 
@@ -59,6 +63,12 @@ public static class HouseInterior
             new(new(-length / 2 + OuterWall, 0, -span / 2), Vector3.Back, Vector3.Right, Mathf.RoundToInt(span)),
         }) FurnishSide(things, seed, layout, side);
         things.Place = Transform3D.Identity;
+        if (layout.Stairs is { } stairs)
+        {
+            if (boards is null) AddStairs(things, stairs);
+            else AddRails(things, stairs);
+        }
+        boards?.AddChild(new MeshInstance3D { Mesh = floor.Build(WorldMaterials.Surface(0.35f, 0.6f)) });
 
         Add(things, WorldMaterials.Surface(0.35f, 0.6f));
         Add(walls, WorldMaterials.Plaster(0.1f, seed));
@@ -81,7 +91,53 @@ public static class HouseInterior
         return [.. ends];
     }
 
-    private static void LayPlanks(MeshSketch sketch, Random random, float left, float right, float span)
+    /// <summary>A flight of open steps between two boards.</summary>
+    private static void AddStairs(MeshSketch sketch, HouseModel.Flight stairs)
+    {
+        const int steps = 15;
+        const float width = 0.84f;
+        var way = stairs.Top - stairs.Bottom;
+        var rise = Vector3.Up * Building.StoreyHeight;
+        var side = way.Normalized().Cross(Vector3.Up) * width / 2;
+        sketch.Paint = Wood.Darkened(0.12f);
+        foreach (var hand in new[] { side, -side })
+            sketch.Beam(stairs.Bottom + hand + Vector3.Up * 0.05f, stairs.Top + hand + rise - Vector3.Up * 0.1f, 0.05f, 0.24f);
+        for (var i = 1; i < steps; i++)
+        {
+            sketch.Paint = Wood.Lightened(i % 2 * 0.05f);
+            var middle = stairs.Bottom + (way + rise) * ((i - 0.4f) / steps);
+            middle.Y = Building.StoreyHeight * i / steps + 0.03f;
+            sketch.Beam(middle - side, middle + side, way.Length() / steps + 0.05f, 0.045f);
+        }
+    }
+
+    /// <summary>Rails around the hole of the stairs, waist-high.</summary>
+    private static void AddRails(MeshSketch sketch, HouseModel.Flight stairs)
+    {
+        const float height = 0.92f;
+        sketch.Paint = Wood.Darkened(0.05f);
+        foreach (var (from, to) in stairs.Rails)
+        {
+            sketch.Beam(from + Vector3.Up * height, to + Vector3.Up * height, 0.07f, 0.05f);
+            sketch.Beam(from + Vector3.Up * height * 0.5f, to + Vector3.Up * height * 0.5f, 0.03f, 0.07f);
+            foreach (var foot in new[] { from, to }) sketch.Box(foot + Vector3.Up * height / 2, new Vector3(0.07f, height, 0.07f));
+        }
+    }
+
+    /// <summary>What is left of a stretch of boards beside the hole of the stairs.</summary>
+    private static IEnumerable<(float Left, float Right)> Beside(HouseModel.Flight? stairs, float left, float right, float middle)
+    {
+        if (stairs is null) return [(left, right)];
+        float low = float.MaxValue, high = float.MinValue;
+        foreach (var cell in stairs.Cells)
+        {
+            if (Mathf.Abs(cell.Z - middle) > 0.5f) continue;
+            (low, high) = (Mathf.Min(low, cell.X - 0.5f), Mathf.Max(high, cell.X + 0.5f));
+        }
+        return low > high ? [(left, right)] : [(left, Mathf.Min(right, low)), (Mathf.Max(left, high), right)];
+    }
+
+    private static void LayPlanks(MeshSketch sketch, Random random, float left, float right, float span, HouseModel.Flight? hole)
     {
         const float width = 0.17f;
         var reach = span / 2 - OuterWall;
@@ -93,7 +149,7 @@ public static class HouseInterior
             {
                 var end = x + 1.8f + random.NextSingle() * 1.4f;
                 sketch.Paint = Planks.Darkened(random.NextSingle() * 0.22f);
-                Flat(sketch, Mathf.Max(x, left), Mathf.Min(end - 0.008f, right), z, far, Floor);
+                foreach (var (from, to) in Beside(hole, Mathf.Max(x, left), Mathf.Min(end - 0.008f, right), (z + far) / 2)) Flat(sketch, from, to, z, far, Floor);
                 x = end;
             }
         }
@@ -184,7 +240,7 @@ public static class HouseInterior
         }
 
         Vector3 MiddleOf(int cell) => side.From + side.Along * (cell + 0.5f);
-        bool CanHold(int cell) => HoleAt(layout, MiddleOf(cell)) is null or { IsBreach: true } && !IsAtInnerWall(layout, MiddleOf(cell), side.Along);
+        bool CanHold(int cell) => !IsByStairs(layout, MiddleOf(cell), side) && HoleAt(layout, MiddleOf(cell)) is null or { IsBreach: true } && !IsAtInnerWall(layout, MiddleOf(cell), side.Along);
     }
 
     private static int HashCode(int seed, Side side, int cell) =>
@@ -196,6 +252,17 @@ public static class HouseInterior
             if (!hole.IsInside && !hole.IsUpstairs && Mathf.Abs(hole.Centre.X - place.X) < 0.6f && Mathf.Abs(hole.Centre.Z - place.Z) < 0.6f) return hole;
         }
         return null;
+    }
+
+    /// <summary>True for a stretch of wall with the stairs or their hole right in front of it.</summary>
+    private static bool IsByStairs(HouseModel.Layout layout, Vector3 place, Side side)
+    {
+        foreach (var cell in layout.Stairs?.Cells ?? [])
+        {
+            var way = cell - place;
+            if (Mathf.Abs(way.Dot(side.Along)) < 0.6f && way.Dot(side.Inwards) < 1.6f) return true;
+        }
+        return false;
     }
 
     private static bool IsAtInnerWall(HouseModel.Layout layout, Vector3 place, Vector3 along)

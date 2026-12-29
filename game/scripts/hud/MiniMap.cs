@@ -127,7 +127,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
 
     private static float Brightness(Terrain terrain) => terrain switch
     {
-        Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window or Terrain.Breach => 0.75f,
+        Terrain.Building or Terrain.Floor or Terrain.Door or Terrain.Window or Terrain.Breach or Terrain.Stairs => 0.75f,
         Terrain.Road or Terrain.LowWall or Terrain.Stump => 0.4f,
         Terrain.Hedge or Terrain.Tree or Terrain.Rubble or Terrain.FallenTree => 0.3f,
         Terrain.Water => 0.22f,
