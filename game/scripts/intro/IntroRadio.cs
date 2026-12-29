@@ -46,25 +46,17 @@ public partial class IntroRadio : Control
     public void Say(int from, int? to, string sentence, Mood mood)
     {
         _words.Clear();
-        if (to is { } receiver)
-        {
-            Add(Bounding.Sim.CallSigns.Names[receiver], BetweenWords);
-            Add(RadioVoices.From, BetweenWords);
-        }
-        Add(Bounding.Sim.CallSigns.Names[from], BeforeMessage);
-        Add(sentence, 0);
-        (_caller.Text, _message.Text) = (Bounding.Sim.CallSigns.Names[from], sentence);
+        var name = Bounding.Sim.CallSigns.Names[from];
+        List<string> spoken = to is { } receiver ? [Bounding.Sim.CallSigns.Names[receiver], RadioVoices.From, name, sentence] : [name, sentence];
+        var recordings = RadioVoices.Of(spoken, from, mood);
+        for (var i = 0; i < recordings.Count; i++) _words.Enqueue((recordings[i], i == recordings.Count - 2 ? BeforeMessage : BetweenWords));
+        (_caller.Text, _message.Text) = (name, sentence);
         _textLeft = float.PositiveInfinity;
         _isOnAir = true;
         _wait = KeyToVoice;
         _key.Stream = RadioVoices.KeyDown;
         _key.Play();
         _hiss.Play();
-
-        void Add(string words, float pause)
-        {
-            if (RadioVoices.Of(words, from, mood) is { } recording) _words.Enqueue((recording, pause));
-        }
     }
 
     public void Stop()
