@@ -9,6 +9,8 @@ namespace Bounding.Sim;
 /// </summary>
 internal sealed class Bodies(World world)
 {
+    private static readonly GrenadeValues Rules = Balance.Default.Grenades;
+
     private const float UprightMetres = 0.5f;
     private const float LyingMetres = 0.44f;
 
@@ -170,13 +172,30 @@ internal sealed class Bodies(World world)
     }
 
     /// <summary>
-    /// Throws a man whom an explosion has killed or knocked out away from it. He comes to lie in front of the first
-    /// wall, and in a trench he only flies along it.
+    /// What the blast does to a man it reaches. Whoever is killed or knocked out by it flies away from it. So does
+    /// whoever comes off alive near it, less far, and for some seconds he can do nothing but lie there.
     /// </summary>
-    public void Throw(Soldier man, Vector2 from, float metres)
+    public void Blow(Soldier man, Vector3 blast, float metres, bool isNear)
+    {
+        const float most = 3;
+        if (man.Vehicle is not null || man.IsCarried || man.Condition.IsEvacuated) return;
+        var force = MathF.Min(most, metres * Rules.ForcePerMetre);
+        if (man.Condition.IsConscious)
+        {
+            // Nobody falls off the stairs: there he holds on.
+            if (!isNear || force < Rules.LeastForce || man.Climbed is not null) return;
+            metres *= Rules.SurvivorThrow;
+            man.KnockDown(Rules.DownSeconds + Rules.DownPerForce * force);
+        }
+        var from = man.Above(0);
+        Throw(man, new Vector2(blast.X, blast.Z), metres);
+        world.Events.Add(new ThrownEvent(man.Id, from, man.Above(0), blast, force));
+    }
+
+    /// <summary>Throws a man away from there. He comes to lie in front of the first wall, and in a trench he only flies along it.</summary>
+    private void Throw(Soldier man, Vector2 from, float metres)
     {
         const float stride = 0.2f;
-        if (man.Vehicle is not null || man.IsCarried) return;
         var way = man.Position - from;
         // Right under him it goes off, and he falls backwards.
         way = way.LengthSquared() < 0.01f ? -Formations.Direction(man.Facing) : Vector2.Normalize(way);
