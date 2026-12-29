@@ -172,14 +172,16 @@ public sealed record GrenadeValues(
 /// </summary>
 public sealed record WorkValues(
     float FoxholeDepth, float FoxholeSeconds, float TrenchDepth, float TrenchSeconds, float SandbagSeconds, float EngineerSpeed,
-    float RestSeconds, int LongestLine, float ObstacleLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
-    float PowerThatBlowsMines, float ClearRadius, Dictionary<WorkKind, ObstacleValues> Obstacles);
+    float RestSeconds, int LongestLine, float MineCareSpeed, float MineFoundByEngineers, float MineFoundAfterBlast,
+    float PowerThatBlowsMines, float ClearRadius, float PowerThatBreaksRoofs,
+    float NestReach, float NestStopsBullet, float NestStopsSplinter, float NestSteadiness, float NetRadius, float NetHeight, float NetCatches, float NetTears, float NetView,
+    Dictionary<WorkKind, EngineeringValues> Engineering);
 
 /// <summary>
-/// One piece of an obstacle: metres from one to the next, seconds one man would take without the
+/// One piece of what engineers build: metres of the whole line when a single point is ordered and from one piece to the next, seconds one man would take without the
 /// practice of an engineer to put it up and to take it away, and what it takes from the stores.
 /// </summary>
-public sealed record ObstacleValues(float Spacing, float Seconds, float ClearSeconds, float Cost);
+public sealed record EngineeringValues(float Line, float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at

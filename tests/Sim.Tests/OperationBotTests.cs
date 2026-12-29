@@ -160,7 +160,12 @@ public class OperationBotTests
         }
 
         Assert.Equal(isExpected, calls.Count > 0);
-        Assert.All(calls, call => Assert.InRange(Vector2.Distance(call.Target, place), 0, 15));
+        var men = simulation.TakeSnapshot(1).Soldiers;
+        Assert.All(calls, call =>
+        {
+            Assert.True(men.Count(man => man.Player == 0 && Vector2.Distance(man.Position, call.Target) < 20) >= 5);
+            Assert.DoesNotContain(men, man => man.Player == 1 && Vector2.Distance(man.Position, call.Target) < Balance.Default.Artillery.OwnMenClearance);
+        });
     }
 
     [Fact]
