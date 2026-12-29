@@ -49,7 +49,7 @@ internal sealed partial class Mind
     {
         Contact? target = null;
         var most = 0f;
-        foreach (var contact in self.Knowledge.Contacts)
+        foreach (var contact in self.Knowledge.All)
         {
             if (contact.Uncertainty > UncertainContactLimit) continue;
             if (!contact.IsVisible && (world.Tick - contact.Tick) * Simulation.TickSeconds > SuppressSeconds) continue;

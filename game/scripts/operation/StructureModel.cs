@@ -72,6 +72,10 @@ public partial class StructureModel : Node3D
                 body.Box(new Vector3(length / 2 - 1.6f, 0.5f, span / 2 - 1.3f), new Vector3(1.2f, 1, 1.2f));
                 body.Box(new Vector3(length / 2 - 2.9f, 0.35f, span / 2 - 1.3f), new Vector3(1.1f, 0.7f, 1));
                 break;
+            case StructureKind.Outpost:
+                AddStores(body, canvas, paint, length - 1.6f, span - 1.6f, height);
+                AddMast(body, new Vector3(-length / 2 + 1.1f, 0, -span / 2 + 1.1f));
+                break;
             default:
                 AddContainer(body, paint, new Vector3(0, 0, -span / 2 + 2), length - 1.8f, 2.4f, 2.6f);
                 AddShelter(body, canvas, length - 2.6f, -span / 2 + 3.2f, span / 2 - 0.9f);
@@ -196,6 +200,38 @@ public partial class StructureModel : Node3D
         foreach (var x in new[] { -1, 1 })
             sketch.Rod(new Vector3(x * (length / 2 - 0.1f), 0, front - 0.1f), new Vector3(x * (length / 2 - 0.1f), 2.07f, front - 0.1f), 0.05f, 6);
         sketch.Box(new Vector3(0, 0.45f, (back + front) / 2), new Vector3(1.8f, 0.9f, 0.9f));
+    }
+
+    /// <summary>Crates, drums and cans stacked under a low canvas roof on posts: what the lorries bring to an outpost.</summary>
+    private static void AddStores(MeshSketch sketch, Color canvas, Color paint, float length, float span, float height)
+    {
+        float x = length / 2, z = span / 2;
+        sketch.Paint = Timber;
+        foreach (var side in new[] { -1, 1 })
+            foreach (var end in new[] { -1, 1 })
+                sketch.Rod(new Vector3(end * x, 0, side * z), new Vector3(end * x, side < 0 ? height : height - 0.5f, side * z), 0.05f, 6);
+        sketch.Paint = canvas;
+        Both(sketch, new Vector3(-x - Overhang, height, -z - Overhang), new Vector3(x + Overhang, height, -z - Overhang),
+            new Vector3(x + Overhang, height - 0.5f, z + Overhang), new Vector3(-x - Overhang, height - 0.5f, z + Overhang));
+
+        // Crates in two rows, the back one stacked higher.
+        var random = new System.Random(7);
+        for (var along = -x + 0.9f; along < x - 0.6f; along += 1.15f)
+        {
+            sketch.Paint = Timber.Lightened(random.NextSingle() * 0.12f);
+            var layers = 1 + random.Next(2);
+            for (var layer = 0; layer < layers; layer++)
+                sketch.Box(new Vector3(along + (random.NextSingle() - 0.5f) * 0.1f, 0.25f + layer * 0.5f, -z + 0.75f), new Vector3(1, 0.48f, 0.7f));
+            sketch.Paint = paint.Lightened(random.NextSingle() * 0.1f);
+            sketch.Box(new Vector3(along, 0.2f, -z + 1.75f), new Vector3(0.8f, 0.4f, 0.5f));
+        }
+        // Fuel drums and a row of cans at the front.
+        sketch.Paint = Metal;
+        for (var drum = 0; drum < 3; drum++)
+            sketch.Rod(new Vector3(x - 0.7f - drum * 0.7f, 0, z - 0.7f), new Vector3(x - 0.7f - drum * 0.7f, 0.9f, z - 0.7f), 0.29f, 10);
+        sketch.Paint = paint.Darkened(0.1f);
+        for (var can = 0; can < 5; can++)
+            sketch.Box(new Vector3(-x + 0.6f + can * 0.26f, 0.23f, z - 0.6f), new Vector3(0.18f, 0.46f, 0.34f));
     }
 
     /// <summary>The aerial of the radio that reaches the rear.</summary>

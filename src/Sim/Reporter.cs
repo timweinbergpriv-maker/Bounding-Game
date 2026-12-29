@@ -17,7 +17,7 @@ internal static class Reporter
         foreach (var soldier in world.Soldiers)
         {
             if (soldier.Squad.Player != player || !soldier.Condition.IsConscious) continue;
-            foreach (var contact in soldier.Knowledge.Contacts)
+            foreach (var contact in soldier.Knowledge.All)
             {
                 if (contact.IsVisible) seen.Add(contact.EnemyId);
                 else if (contact.Uncertainty <= VaguestSuspicion

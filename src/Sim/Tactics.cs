@@ -1043,7 +1043,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         // The order comes first: an enemy off the way to where the squad was sent, or beyond it, is fought from here and not gone after.
         // How far it is to where the squad was sent is the same for every enemy: measured once, and only when needed.
         float? toGoal = null;
-        if (Mind.MostUrgent(threats.Where(c => IsInTheWay(c.Position, () => toGoal ??= Walk(squad.Centre, squad.OrderCentre))), squad.Centre) is not { } target) return false;
+        if (Mind.MostUrgent(threats.Where(c => IsInTheWay(c.Position, () => toGoal ??= Walk(squad.Centre, squad.OrderCentre))).ToList(), squad.Centre) is not { } target) return false;
         var helpers = world.Net.Able(squad, Need.CoveringFire, Occasion.Flank, target.Position);
         var able = fit.Where(m => m.Condition is { Wound: < Wound.Severe, Spirit: not Spirit.Broken }).ToList();
         // With help the whole squad goes, alone one fireteam stays behind to fire.

@@ -351,17 +351,16 @@ public sealed class Squad
     /// <summary>True after the leader fell, until the next man has taken over.</summary>
     public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;
 
-    public IEnumerable<Soldier> Fit => _members.Where(member => member.Condition.IsConscious && !member.IsAway);
+    public FitMen Fit => new(_members);
 
     /// <summary>Middle of all who can still act.</summary>
     public Vector2 Centre
     {
         get
         {
-            var fit = Fit.ToList();
-            return fit.Count == 0
-                ? _members[0].Position
-                : fit.Aggregate(Vector2.Zero, (sum, member) => sum + member.Position) / fit.Count;
+            var (sum, count) = (Vector2.Zero, 0);
+            foreach (var member in Fit) (sum, count) = (sum + member.Position, count + 1);
+            return count == 0 ? _members[0].Position : sum / count;
         }
     }
 
@@ -373,8 +372,13 @@ public sealed class Squad
 
     internal bool IsUnderFire(float withinSeconds) => _world.Tick - LastUnderFireTick <= World.Ticks(withinSeconds);
 
-    internal bool HasFired(float withinSeconds) =>
-        _members.Any(member => _world.Tick - member.LastShotTick <= World.Ticks(withinSeconds));
+    internal bool HasFired(float withinSeconds)
+    {
+        var since = _world.Tick - World.Ticks(withinSeconds);
+        foreach (var member in _members)
+            if (member.LastShotTick >= since) return true;
+        return false;
+    }
 
     internal void Add(Soldier soldier)
     {
@@ -618,5 +622,36 @@ public sealed class Squad
             count++;
         }
         AverageRemaining = count == 0 ? 0 : sum / count;
+    }
+}
+
+/// <summary>The men of a squad who can still act. Asked for all the time, so that a loop over them takes no memory.</summary>
+public readonly struct FitMen(List<Soldier> members) : IEnumerable<Soldier>
+{
+    public Enumerator GetEnumerator() => new(members);
+
+    IEnumerator<Soldier> IEnumerable<Soldier>.GetEnumerator() => GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    /// <summary>Goes through the men one after the other.</summary>
+    public struct Enumerator(List<Soldier> members) : IEnumerator<Soldier>
+    {
+        private List<Soldier>.Enumerator _all = members.GetEnumerator();
+
+        public readonly Soldier Current => _all.Current;
+
+        readonly object System.Collections.IEnumerator.Current => Current;
+
+        public bool MoveNext()
+        {
+            while (_all.MoveNext())
+                if (_all.Current.Condition.IsConscious && !_all.Current.IsAway) return true;
+            return false;
+        }
+
+        public readonly void Reset() => throw new NotSupportedException();
+
+        public readonly void Dispose() { }
     }
 }
