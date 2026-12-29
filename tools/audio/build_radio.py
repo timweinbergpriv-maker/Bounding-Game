@@ -47,10 +47,15 @@ MESSAGES = {
     "absage": ["negativ", "liegen_selbst_fest", "haben_feuerverbot", "greifen_selbst_an", "geben_schon_feuerschutz"],
     "munition_panzer": ["erbitten_munition", "munition_kommt", "munition_uebergeben", "munition_kommt_nicht", "bringen_schon_munition",
                         "feindlicher_panzer", "sitzen_auf", "sind_an_bord", "sitzen_ab", "kein_platz_mehr"],
+    "minen_vorposten": ["sind_auf_minen_gestossen", "minen_entdeckt", "einschlag_gesehen", "wir_korrigieren", "einschlag_liegt_gut",
+                        "wirkungsfeuer", "nichts_zu_raeumen", "nachschub_reicht_nicht", "drohne_haengt_im_netz", "vorposten_steht",
+                        "vorposten_repariert"],
     "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
 }
 # Nobody loses his leader calmly, and nobody storms that way.
 CALM = {"mangel": ["umgehen_jetzt", "weichen_aus", "munition_knapp", "kein_rauch_mehr", "rauch_nicht_moeglich"]}
+# The rest of these is never reported from the middle of a fight.
+SHOUTED = {"minen_vorposten": MESSAGES["minen_vorposten"][:6]}
 # Some speakers shouted "Süd" twice.
 SOUTH_TWICE = ["nord", "nordost", "ost", "suedost", "sued", None, "suedwest", "west", "nordwest"]
 
@@ -118,6 +123,8 @@ def build_messages(speaker, groups):
             names = MESSAGES[original.stem]
             if mood.name == "ruhig":
                 names = CALM.get(original.stem, names)
+            elif mood.name == "geschrien":
+                names = SHOUTED.get(original.stem, names)
             sound, rate = soundfile.read(original, always_2d=True)
             step = np.gcd(rate, RATE)
             pieces = split(resample_poly(mono(sound), RATE // step, rate // step))

@@ -52,6 +52,19 @@ public static class Shouts
         ["Keine Raketen mehr!"] = "keine_raketen_mehr",
         ["Keine Granaten mehr!"] = "keine_granaten_mehr",
         ["Da sind eigene Leute!"] = "eigene_leute",
+        ["Draht ziehen!"] = "draht_ziehen",
+        ["Sperren aufstellen!"] = "sperren_aufstellen",
+        ["Minen legen!"] = "minen_legen",
+        ["Hindernis räumen!"] = "hindernis_raeumen",
+        ["Weg ist frei!"] = "weg_ist_frei",
+        ["Sperre steht!"] = "sperre_steht",
+        ["MG-Stellung bauen!"] = "mg_stellung_bauen",
+        ["Netz spannen!"] = "netz_spannen",
+        ["Artillerie!"] = "artillerie",
+        ["Unterstand bauen!"] = "unterstand_bauen",
+        ["In den Unterstand!"] = "in_den_unterstand",
+        ["Raus, an die Plätze!"] = "raus_an_die_plaetze",
+        ["Gegner kommt! Raus, an die Plätze!"] = "gegner_kommt_raus",
     };
 
     private static readonly Dictionary<(int Speaker, string Text), Sound> Known = [];

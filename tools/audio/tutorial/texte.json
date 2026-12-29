@@ -465,6 +465,116 @@
   "spoken": "Der Transportpanzer bringt deine Leute sicher nach vorn, der Kampfpanzer schießt ihnen den Weg frei. Gegen feindliche Panzer hast du außerdem die Panzerabwehr mit ihren Raketen."
  },
  {
+  "name": "tutorial_contact/reach",
+  "shown": "Halt {key:show_reach} gedrückt und zeig mit der Maus auf den Hof. Die helle Linie umrandet, was Charlie von hier aus treffen kann. An der Maus steht, wie weit es ist und ob das Schussfeld frei ist.",
+  "spoken": "Halt die Taste gedrückt, die hier steht, und zeig mit der Maus auf den Hof. Die helle Linie umrandet, was Charlie von hier aus treffen kann. An der Maus steht, wie weit es ist und ob das Schussfeld frei ist."
+ },
+ {
+  "name": "tutorial_night/night_sight",
+  "shown": "Es ist Nacht. Oben im Bild steht, wie weit deine Leute jetzt noch sehen: etwa 100 Meter. Dem Gegner geht es genauso. Dafür hört man nachts weiter, also schleich, wenn du nah heranwillst.",
+  "spoken": "Es ist Nacht. Oben im Bild steht, wie weit deine Leute jetzt noch sehen: etwa hundert Meter. Dem Gegner geht es genauso. Dafür hört man nachts weiter, also schleich, wenn du nah heranwillst."
+ },
+ {
+  "name": "tutorial_night/night_find",
+  "shown": "Alfa sind Scharfschützen mit Wärmebildgerät. Damit sehen sie auch im Dunkeln weit, aber nur, wenn sie stillhalten. Schick Alfa zum Ring auf der Wiese.",
+  "spoken": "Alfa sind Scharfschützen mit Wärmebildgerät. Damit sehen sie auch im Dunkeln weit, aber nur, wenn sie stillhalten. Schick Alfa zum Ring auf der Wiese."
+ },
+ {
+  "name": "tutorial_night/night_fire",
+  "shown": "Was Alfa sieht, wissen über Funk alle. Lass Bravo auf die Stelle schießen: Wähl Bravo aus, halt die rechte Maustaste am Ring gedrückt und nimm {key:suppress} auf der Befehlskarte.",
+  "spoken": "Was Alfa sieht, wissen über Funk alle. Lass Bravo auf die Stelle schießen: Wähl Bravo aus, halt die rechte Maustaste am Ring gedrückt und nimm auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_night/night_flash",
+  "shown": "Mündungsfeuer sieht man nachts, so weit der Blick reicht. Wer schießt, verrät sich also. Schieß im Dunkeln nur, wenn es sich lohnt, und wechsle danach die Stellung.",
+  "spoken": "Mündungsfeuer sieht man nachts, so weit der Blick reicht. Wer schießt, verrät sich also. Schieß im Dunkeln nur, wenn es sich lohnt, und wechsle danach die Stellung."
+ },
+ {
+  "name": "tutorial_night/weather",
+  "shown": "Auch das Wetter zählt. Im Nebel sieht niemand weit, auch kein Wärmebildgerät. Regen und Schnee nehmen Sicht, schlucken Geräusche und machen Schüsse ungenauer. So kommst du leichter unbemerkt heran. Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest.",
+  "spoken": "Auch das Wetter zählt. Im Nebel sieht niemand weit, auch kein Wärmebildgerät. Regen und Schnee nehmen Sicht, schlucken Geräusche und machen Schüsse ungenauer. So kommst du leichter unbemerkt heran. Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest."
+ },
+ {
+  "name": "tutorial_night/won",
+  "shown": "Jetzt findest du dich auch nachts zurecht. Vergiss nicht: Was dir die Sicht nimmt, nimmt sie auch dem Gegner.",
+  "spoken": "Jetzt findest du dich auch nachts zurecht. Vergiss nicht: Was dir die Sicht nimmt, nimmt sie auch dem Gegner."
+ },
+ {
+  "name": "tutorial_obstacles/wire",
+  "shown": "Alfa sind Pioniere. Nur sie bauen Hindernisse. Wähl Alfa aus, halt die rechte Maustaste auf dem Ring gedrückt und drück auf der Befehlskarte {key:pull_wire}.",
+  "spoken": "Alfa sind Pioniere. Nur sie bauen Hindernisse. Wähl Alfa aus, halt die rechte Maustaste auf dem Ring gedrückt und drück auf der Befehlskarte die Taste, die hier steht."
+ },
+ {
+  "name": "tutorial_obstacles/cover",
+  "shown": "Wer durch den Draht will, kommt nur ganz langsam voran und steht dabei im Freien. Kugeln fliegen hindurch, dein Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren mit {key:set_tank_traps}. Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht.",
+  "spoken": "Wer durch den Draht will, kommt nur ganz langsam voran und steht dabei im Freien. Kugeln fliegen hindurch, dein Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren, die Taste dafür steht hier. Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht."
+ },
+ {
+  "name": "tutorial_obstacles/nest",
+  "shown": "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit {key:build_nest} auf der Befehlskarte. Sie hat Sandsäcke und ein Dach gegen Splitter.",
+  "spoken": "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit der Taste, die hier steht. Sie hat Sandsäcke und ein Dach gegen Splitter."
+ },
+ {
+  "name": "tutorial_obstacles/man_nest",
+  "shown": "Jetzt gehört sie Bravo. Wähl Bravo aus und klick mit rechts auf die Stellung. Aus ihr schießt das Maschinengewehr genauer, und viele Kugeln bleiben in den Sandsäcken stecken. Nur schwere Granaten bringen das Dach zum Einsturz.",
+  "spoken": "Jetzt gehört sie Bravo. Wähl Bravo aus und klick mit rechts auf die Stellung. Aus ihr schießt das Maschinengewehr genauer, und viele Kugeln bleiben in den Sandsäcken stecken. Nur schwere Granaten bringen das Dach zum Einsturz."
+ },
+ {
+  "name": "tutorial_obstacles/nets",
+  "shown": "Gegen Drohnen spannen Pioniere mit {key:stretch_nets} Netze über eine Stellung oder einen Weg. Darin bleiben die meisten Angriffsdrohnen hängen. Manche reißen dabei ein Loch hinein, dann braucht es ein neues Netz.",
+  "spoken": "Gegen Drohnen spannen Pioniere Netze über eine Stellung oder einen Weg. Die Taste dafür steht hier. Darin bleiben die meisten Angriffsdrohnen hängen. Manche reißen dabei ein Loch hinein, dann braucht es ein neues Netz."
+ },
+ {
+  "name": "tutorial_obstacles/dugout",
+  "shown": "Gegen Artillerie hilft nur ein Dach über dem Kopf. Mit {key:build_dugout} bauen Pioniere einen Unterstand, am besten als Stück eines Grabens. Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau.",
+  "spoken": "Gegen Artillerie hilft nur ein Dach über dem Kopf. Mit der Taste, die hier steht, bauen Pioniere einen Unterstand, am besten als Stück eines Grabens. Schlagen Granaten in der Nähe ein, laufen deine Trupps von selbst hinein und kommen danach zurück an ihre Plätze. Darunter sehen sie nichts, deshalb bleibt ein Mann im Graben und hält Ausschau."
+ },
+ {
+  "name": "tutorial_obstacles/tank_mines",
+  "shown": "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück {key:lay_tank_mines}. Dann legt Alfa Panzerminen quer über die Straße.",
+  "spoken": "Auf der Straße kommt gleich ein feindlicher Transportpanzer. Öffne die Befehlskarte am Ring und drück die Taste, die hier steht. Dann legt Alfa Panzerminen quer über die Straße."
+ },
+ {
+  "name": "tutorial_obstacles/column",
+  "shown": "Da kommt er. Er weiß nichts von den Minen. Bleib von der Straße weg und schau zu.",
+  "spoken": "Da kommt er. Er weiß nichts von den Minen. Bleib von der Straße weg und schau zu."
+ },
+ {
+  "name": "tutorial_obstacles/mines",
+  "shown": "Das saß. Eine Panzermine zerstört einen Transportpanzer oder beschädigt ihn so schwer, dass er umkehrt. Gegen Soldaten gibt es eigene Minen mit {key:lay_mines}. Deine Leute wissen, wo sie liegen, und gehen darum herum. Der Gegner merkt es erst, wenn eine hochgeht oder seine Pioniere sie finden. In einer Operation kostet jedes Hindernis Nachschub.",
+  "spoken": "Das saß. Eine Panzermine zerstört einen Transportpanzer oder beschädigt ihn so schwer, dass er umkehrt. Gegen Soldaten gibt es eigene Minen, die Taste dafür steht hier. Deine Leute wissen, wo sie liegen, und gehen darum herum. Der Gegner merkt es erst, wenn eine hochgeht oder seine Pioniere sie finden. In einer Operation kostet jedes Hindernis Nachschub."
+ },
+ {
+  "name": "tutorial_obstacles/clear_way",
+  "shown": "Auch der Gegner sperrt Wege. Dort liegt sein Draht, und dahinter hat er Minen versteckt. Pioniere finden sie, wenn sie nah genug sind. Wähl Alfa aus und klick mit rechts auf den Draht.",
+  "spoken": "Auch der Gegner sperrt Wege. Dort liegt sein Draht, und dahinter hat er Minen versteckt. Pioniere finden sie, wenn sie nah genug sind. Wähl Alfa aus und klick mit rechts auf den Draht."
+ },
+ {
+  "name": "tutorial_obstacles/won",
+  "shown": "Hindernisse halten den Gegner auf, aber nur für eine Weile. Stell deshalb immer einen Trupp so hin, dass er darauf schießen kann.",
+  "spoken": "Hindernisse halten den Gegner auf, aber nur für eine Weile. Stell deshalb immer einen Trupp so hin, dass er darauf schießen kann."
+ },
+ {
+  "name": "tutorial_operation/op_outpost",
+  "shown": "Weit vorn hilft dir ein Vorposten. Deine Pioniere bauen ihn an einer Straße, ein gutes Stück vor dem Stützpunkt. Lastwagen füllen ihn auf, und Trupps in der Nähe bekommen dort neue Munition, ohne den langen Weg zurück. Pass auf ihn auf: Steht der Gegner allein davor, gehört er ihm, mit allem, was darin liegt.",
+  "spoken": "Weit vorn hilft dir ein Vorposten. Deine Pioniere bauen ihn an einer Straße, ein gutes Stück vor dem Stützpunkt. Lastwagen füllen ihn auf, und Trupps in der Nähe bekommen dort neue Munition, ohne den langen Weg zurück. Pass auf ihn auf: Steht der Gegner allein davor, gehört er ihm, mit allem, was darin liegt."
+ },
+ {
+  "name": "tutorial_operation/op_artillery",
+  "shown": "Weit hinter der Front steht Artillerie, die du mit {key:artillery} rufst. Wähl Sprenggranaten oder Rauch und klick auf das Ziel. Es dauert, bis die ersten Granaten einschlagen, und sie treffen nur genau, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. Halte deine eigenen Leute weit weg. Hörst du selbst Granaten kommen, bring deine Trupps in ein Haus oder in einen Graben.",
+  "spoken": "Weit hinter der Front steht Artillerie, die du mit der Taste rufst, die hier steht. Wähl Sprenggranaten oder Rauch und klick auf das Ziel. Es dauert, bis die ersten Granaten einschlagen, und sie treffen nur genau, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. Halte deine eigenen Leute weit weg. Hörst du selbst Granaten kommen, bring deine Trupps in ein Haus oder in einen Graben."
+ },
+ {
+  "name": "tutorial_operation/op_replace",
+  "shown": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht.",
+  "spoken": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet zwölf Nachschub. Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht."
+ },
+ {
+  "name": "tutorial_operation/op_defence",
+  "shown": "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}.",
+  "spoken": "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit der Taste, die hier steht."
+ },
+ {
   "name": "lost",
   "shown": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal.",
   "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."
