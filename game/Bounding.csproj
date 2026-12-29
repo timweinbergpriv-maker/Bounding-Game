@@ -4,6 +4,8 @@
     <RootNamespace>Bounding.Game</RootNamespace>
     <Nullable>enable</Nullable>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- Also when started from the editor: without it a step of a large battle takes twice as long. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="text/en.json" LogicalName="text.en.json" />
