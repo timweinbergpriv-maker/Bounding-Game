@@ -13,7 +13,7 @@ public class SnapshotCodecTests
         [
             new SoldierState(3, 1, 1, WeaponType.MachineGun, new Vector2(120.5f, 33.25f), -2.5f, Stance.Kneeling, 1.25f,
                 Activity.Running, Wound.Light,
-                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true, GoesUpstairs: true), Gear: GearType.Launcher),
+                new SoldierDetails(new Vector2(140.75f, 60), Pressure.Pinned, Spirit.Wavering, 62.5f, true, 87, 3, "Hält nieder", ActionKind.SuppressiveFire, GearLeft: 2, IsTended: true, GoesUpstairs: true, Experience: Experience.Veteran), Gear: GearType.Launcher),
             new SoldierState(40, 7, 0, WeaponType.Rifle, new Vector2(60, 199.5f), 3.1f, Stance.Prone, 0.4f,
                 Activity.Climbing, Wound.Severe, null, Lift: -0.75f, Gesture: Gesture.PickingUp, Gear: GearType.Launcher, IsAboard: true),
         ],
@@ -432,7 +432,7 @@ public class SnapshotCodecTests
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard",
             // Worked out from the wound and the gesture, so there is nothing to send.
             "IsFit");
-        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs");
+        AssertFields<SoldierDetails>(hint, "Destination", "Pressure", "Spirit", "Stamina", "IsBleeding", "Rounds", "SpareMagazines", "Doing", "Action", "GearLeft", "IsTended", "GoesUpstairs", "Experience");
         AssertFields<SquadState>(hint, "Id", "Player", "Type", "Formation", "Drill", "Trouble", "Plan", "Conduct");
         AssertFields<Conduct>(hint, "Formation", "Approach", "Freedom", "FireRule");
         AssertFields<SquadPlan>(hint, "Way", "Deed", "Aim", "Goal", "Facing", "Approach");

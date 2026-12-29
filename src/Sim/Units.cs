@@ -56,7 +56,10 @@ public sealed class Soldier
 
     /// <summary>Only known men of the campaign have a name.</summary>
     public string? Name { get; }
-    public Experience Experience { get; }
+    public Experience Experience { get; private set; }
+
+    /// <summary>Seconds he has been in a fight since he last grew more experienced.</summary>
+    public float FightSeconds { get; private set; }
     public Squad Squad { get; }
     public int Fireteam { get; }
     internal World World => _world;
@@ -251,6 +254,22 @@ public sealed class Soldier
         Duty = null;
         WasSeenFalling = _world.Soldiers.Any(other =>
             other.Squad.Player != Squad.Player && other.Knowledge.About(Id) is { IsVisible: true });
+    }
+
+    /// <summary>
+    /// Time in a fight makes a man: after enough of it he counts as one step more experienced, with
+    /// steadier nerves, more courage, sharper eyes and a surer aim. Returns true in the moment he does.
+    /// </summary>
+    internal bool Fight(float seconds)
+    {
+        var needed = Balance.Default.Experience[Experience].FightSeconds;
+        if (needed <= 0 || Experience == Experience.Veteran) return false;
+        FightSeconds += seconds;
+        if (FightSeconds < needed) return false;
+        FightSeconds = 0;
+        Experience++;
+        Condition.Grow(Experience);
+        return true;
     }
 
     /// <summary>He puts his hands up for the given side. The squad goes on without him.</summary>

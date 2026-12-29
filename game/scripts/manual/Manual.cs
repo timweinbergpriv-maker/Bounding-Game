@@ -364,7 +364,7 @@ public static class Manual
         {
             Links = [GameSettings.OrderApproach.Key],
         };
-        yield return new(Topic.Experience, "Erfahrung", "In der Kampagne sammeln deine Leute Erfahrung. Wer schon viele Einsätze hinter sich hat, bleibt unter Feuer ruhiger, sieht Gegner früher und trifft etwas besser. Neue sind nervöser.");
+        yield return new(Topic.Experience, "Erfahrung", "Deine Leute sammeln Erfahrung: im Gefecht mit jeder Minute, die sie unter Feuer stehen oder selbst schießen, und in der Kampagne von Einsatz zu Einsatz. Wer viel hinter sich hat, bleibt unter Feuer ruhiger, sieht Gegner früher und trifft etwas besser. Neue sind nervöser. Wie erfahren ein Mann ist, steht bei ihm, wenn du seinen Trupp auswählst. Ersatzleute fangen als Neue an: Ein Trupp, der seine alten Leute behält, ist mehr wert als ein aufgefüllter.");
         yield return new(Topic.Wounded, "Verwundete", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Mit „Bergen“ oder einem Rechtsklick auf ihn schickst du sofort Hilfe.")
         {
             Facts =

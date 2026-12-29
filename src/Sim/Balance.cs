@@ -141,8 +141,12 @@ public sealed record MoraleValues(
     float RecoveryPerSecond, float RecoveryAfterSeconds, float Rallied, float CapPerDead, float LowestCap,
     float Wavering, float Broken, float Hysteresis);
 
-/// <summary>Factors on what near shots do to a man, on his morale, on how soon he notices something and on his aim.</summary>
-public sealed record ExperienceValues(float Nerves, float Courage, float Attention, float Dispersion);
+/// <summary>
+/// Factors on what near shots do to a man, on his morale, on how soon he notices something and on his aim.
+/// After so many seconds in a fight he counts as one step more experienced; 0 for the last step.
+/// </summary>
+public sealed record ExperienceValues(float Nerves, float Courage, float Attention, float Dispersion,
+    [field: IfMissing(0f)] float FightSeconds = 0);
 
 public sealed record StaminaValues(float Run, float Crawl, float Rest, float Tired, float TiredDispersion);
 

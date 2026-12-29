@@ -35,6 +35,13 @@ public static class ManText
             _ => "",
         };
         var doing = details.Doing is null ? "" : Words.Of($"{details.Doing}. ");
+        name = details.Experience switch
+        {
+            Experience.New => Words.Of($"{name}, neu"),
+            Experience.Settled => Words.Of($"{name}, eingelebt"),
+            Experience.Seasoned => Words.Of($"{name}, erfahren"),
+            _ => Words.Of($"{name}, sehr erfahren"),
+        };
         var gear = man.Gear switch
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),

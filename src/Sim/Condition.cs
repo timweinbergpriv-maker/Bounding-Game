@@ -45,9 +45,9 @@ public sealed class Condition
     private static readonly StaminaValues StaminaRules = Balance.Default.Stamina;
     private static readonly WoundValues WoundRules = Balance.Default.Wounds;
 
-    private readonly ExperienceValues _experience;
-    private readonly float _nerves;
-    private readonly float _courage;
+    private ExperienceValues _experience;
+    private float _nerves;
+    private float _courage;
     private float _moraleCap = MoraleRules.Start;
     private float _secondsSinceFire = 1000;
     private float _secondsSinceFlanked = 1000;
@@ -181,6 +181,15 @@ public sealed class Condition
     internal void Evacuate() => IsEvacuated = true;
 
     internal void GiveUp() => IsCaptive = true;
+
+    /// <summary>He has seen enough to count as more experienced. What makes him himself stays as it is.</summary>
+    internal void Grow(Experience to)
+    {
+        var next = Balance.Default.Experience[to];
+        _nerves *= next.Nerves / _experience.Nerves;
+        _courage *= next.Courage / _experience.Courage;
+        _experience = next;
+    }
 
     /// <summary>Returns true in the moment in which he bleeds to death.</summary>
     internal bool Pass(float seconds, float speed, bool isCrawling, bool isAlone, bool squadFiresBack)
