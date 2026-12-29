@@ -61,3 +61,7 @@ pits={
 "type": "sampler2D",
 "value": ""
 }
+
+[physics]
+
+3d/physics_engine="Jolt Physics"

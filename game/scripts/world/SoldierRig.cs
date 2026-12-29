@@ -109,6 +109,55 @@ public partial class SoldierRig : Node3D
         return flat;
     }
 
+    /// <summary>Where the joints of the body are while it stands with its arms spread, for <see cref="Ragdoll"/>.</summary>
+    public sealed record Build(Vector3[] Joints, Vector3[] FarEnds, Vector3 ChestBone, Vector3 LeftAnkle, Vector3 RightAnkle, Vector3 LeftWrist, Vector3 RightWrist, Vector3 LeftFingers, Vector3 RightFingers)
+    {
+        public Vector3 JointOf(Ragdoll.Part part) => Joints[(int)part];
+
+        public (Vector3 From, Vector3 To) Ends(Ragdoll.Part part) => (Joints[(int)part], FarEnds[(int)part]);
+    }
+
+    private int BoneOf(Ragdoll.Part part) => part switch
+    {
+        Ragdoll.Part.Hips => _hips,
+        Ragdoll.Part.Chest => _spine[^1],
+        Ragdoll.Part.Head => _head,
+        Ragdoll.Part.LeftArm => _leftArm.Upper,
+        Ragdoll.Part.LeftForeArm => _leftArm.Lower,
+        Ragdoll.Part.RightArm => _rightArm.Upper,
+        Ragdoll.Part.RightForeArm => _rightArm.Lower,
+        Ragdoll.Part.LeftLeg => _leftLeg.Upper,
+        Ragdoll.Part.LeftShin => _leftLeg.Lower,
+        Ragdoll.Part.RightLeg => _rightLeg.Upper,
+        _ => _rightLeg.Lower,
+    };
+
+    public Build Measures()
+    {
+        var joints = new Vector3[Ragdoll.Parts];
+        for (var i = 0; i < joints.Length; i++) joints[i] = _rest[BoneOf((Ragdoll.Part)i)].Origin;
+        // He bends in the small of his back and not where the chest begins.
+        joints[(int)Ragdoll.Part.Chest] = _rest[_spine[0]].Origin;
+        Vector3[] ends =
+        [
+            joints[0] + Vector3.Up * 0.08f, _rest[_neck].Origin, joints[2] + Vector3.Up * 0.2f,
+            joints[4], _rest[_leftArm.Tip].Origin, joints[6], _rest[_rightArm.Tip].Origin,
+            joints[8], _rest[_leftLeg.End].Origin, joints[10], _rest[_rightLeg.End].Origin,
+        ];
+        return new Build(joints, ends, _rest[_spine[^1]].Origin, _rest[_leftLeg.End].Origin, _rest[_rightLeg.End].Origin, _rest[_leftArm.End].Origin, _rest[_rightArm.End].Origin,
+            (_rest[_leftArm.Tip].Origin - _rest[_leftArm.End].Origin).Normalized(), (_rest[_rightArm.Tip].Origin - _rest[_rightArm.End].Origin).Normalized());
+    }
+
+    /// <summary>What carries a point of this part from where it is in <see cref="Measures"/> to where it is now, in the world.</summary>
+    public Transform3D PlaceOf(Ragdoll.Part part)
+    {
+        var bone = BoneOf(part);
+        var turn = _now[bone].Basis * _rest[bone].Basis.Inverse();
+        return GlobalTransform * new Transform3D(turn, _now[bone].Origin - turn * _rest[bone].Origin);
+    }
+
+    public Transform3D WeaponPlace => (GlobalTransform * _weapon.Transform).Orthonormalized();
+
     /// <summary>Where the bullets leave the weapon, in the world.</summary>
     public Vector3 Muzzle => _weapon.GlobalTransform * _model3D.Muzzle;
 

@@ -86,11 +86,19 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float LegReach = 0.95f;
 
     private readonly Edges _edges = new(session.Map, earthworks);
+    private Ragdolls _dolls = null!;
+
+    /// <summary>For pictures of the developers.</summary>
+    public Ragdolls Dolls => _dolls;
+
+    /// <summary>Farther from the camera nobody sees how somebody falls.</summary>
+    private const float LimpWithin = 100;
 
     public static string TypeName(SquadType type) => OperationText.NameOf(type);
 
     public override void _Ready()
     {
+        AddChild(_dolls = new Ragdolls(session.Map, earthworks, _edges));
         // The first picture already needs the places.
         Gather(0);
         AddChild(new MultiMeshInstance3D
@@ -149,6 +157,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
             var distance = camera?.GlobalPosition.DistanceTo(place) ?? 0;
             var pause = PauseAt(camera, place, distance, _shown.Count);
+            view.Dolls = distance < LimpWithin ? _dolls : null;
             view.Ground = distance < 80 && pause < OutOfSight ? _ground : null;
             view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
             // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
@@ -220,7 +229,11 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         // Whoever is no longer in sight.
         var seen = _shown.Select(shown => shown.Now.Id).ToHashSet();
         foreach (var (id, view) in _soldiers)
-            if (!seen.Contains(id)) view.Visible = false;
+        {
+            if (seen.Contains(id)) continue;
+            view.Visible = false;
+            view.Settle();
+        }
     }
 
     private bool IsIndoors(SimVector position)
@@ -468,6 +481,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (simEvent is ShotEvent shot && _soldiers.TryGetValue(shot.SoldierId, out var view)) view.Fired(new Vector3(shot.To.X, shot.To.Y, shot.To.Z));
             if (simEvent is ShotEvent { HitSomeone: true } hit) NoticeHit(hit, snapshot);
             if (simEvent is BlastEvent blast) NoticeBlast(blast, snapshot);
+            if (simEvent is ThrownEvent thrown && _soldiers.TryGetValue(thrown.SoldierId, out var flung)) flung.Flung(new Vector3(thrown.BlastPosition.X, thrown.BlastPosition.Y, thrown.BlastPosition.Z), thrown.Force, new Vector3(thrown.To.X, thrown.To.Y, thrown.To.Z));
             if (simEvent is RocketEvent rocket && _soldiers.TryGetValue(rocket.SoldierId, out var gunner)) gunner.FiredRocket();
             if (simEvent is MortarEvent bomb && _soldiers.TryGetValue(bomb.SoldierId, out var mortarman)) mortarman.FiredMortar();
         }
@@ -485,6 +499,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var side = isOwn ? 0 : 1;
         view = new SoldierView(soldier.Id, type, soldier.Weapon, soldier.Gear, _uniforms[side],
             isOwn ? _ownRing : _enemyRing, isOwn ? _selectedRing : _enemyRing) { ShowsSigns = ShowsSigns, Selected = _selected.Contains(soldier.SquadId) };
+        if (_soldiers.TryGetValue(soldier.Id, out var before)) view.LiesLike(before);
         _soldiers[soldier.Id] = view;
         AddChild(view);
         return view;

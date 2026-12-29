@@ -58,6 +58,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private readonly Queue<InputEvent> _steps = new();
     private double _clock;
     private int _frames;
+    private readonly List<(SoldierRig Rig, Ragdoll Doll)> _limp = [];
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
@@ -405,6 +406,18 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 rig.RotationDegrees = new Vector3(0, 240, 0);
             }
             if (name == "all") _actors.Add(rig);
+            if (name == "dolls")
+            {
+                // From standing, kneeling and running, away from the camera, with more and more force.
+                rig.Take(i % 3 == 0 ? BodyPose.Aim : i % 3 == 1 ? BodyPose.KneelingAim : BodyPose.Running(0.2f, 0));
+                var way = rig.Basis * (i % 2 == 0 ? Vector3.Back : Vector3.Forward);
+                var force = i * 0.5f;
+                Callable.From(() =>
+                {
+                    if (army.Dolls.Begin(rig, null, 0, way * (0.6f + 0.9f * force) + Vector3.Up * (1.2f + 1.7f * force), Vector3.Up.Cross(way) * (0.6f + 1.8f * force), rig.GlobalPosition + way * force) is { } doll) _limp.Add((rig, doll));
+                }).CallDeferred();
+                continue;
+            }
             if (name == "stretcher") rig = ShowStretcher(focus, i, rig);
             if (name == "drones")
             {
@@ -484,6 +497,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private void MoveActors(double delta)
     {
+        foreach (var (rig, doll) in _limp) rig.Take(doll.PoseIn(rig.GlobalTransform, (float)Engine.GetPhysicsInterpolationFraction()));
         if (_actors.Count == 0) return;
         _time += delta;
         foreach (var layer in GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).Cast<CanvasLayer>()) layer.Hide();
