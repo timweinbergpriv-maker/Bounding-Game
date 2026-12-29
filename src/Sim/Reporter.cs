@@ -52,6 +52,7 @@ internal static class Reporter
             Air = world.Drones.Report(player, seesAll),
             Vehicles = world.Vehicles.Report(player, seen, seesAll),
             Sandbox = world.Sandbox?.Report(),
+            Dumps = [.. world.Ammunition.Dumps.Where(dump => seesAll || dump.Player == player)],
         };
     }
 
@@ -87,7 +88,7 @@ internal static class Reporter
         if (squad.Reasons.Refusal is { } refusal) return refusal;
         if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
         if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
-        if (fit.All(m => m.Weapon.Rounds + m.Weapon.SpareMagazines == 0)) return "Keine Munition";
+        if (fit.All(m => m.Weapon.Total == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
         if (squad.Tactics.Report is { } report) return report;
         if (squad.Tactics.HasWorkWaiting) return "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";

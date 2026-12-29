@@ -199,6 +199,7 @@ public sealed class Simulation
         foreach (var soldier in _world.Soldiers) soldier.Act();
         foreach (var soldier in _world.Soldiers) Live(soldier);
         _world.Operation?.Update(this);
+        _world.Ammunition.Update();
         _world.Sandbox?.Update();
         _world.Tick++;
         _recorder?.NoteStep(this);

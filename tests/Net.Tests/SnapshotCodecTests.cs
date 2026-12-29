@@ -410,7 +410,7 @@ public class SnapshotCodecTests
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
         AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles",
             // The practice ground is for one player alone, so this never goes over the net.
-            "Sandbox");
+            "Sandbox", "Dumps");
         AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");
         AssertFields<AirState>(hint, "Drones", "Jammers", "Teams");
         AssertFields<DroneState>(hint, "Id", "Player", "Kind", "Phase", "Position", "Facing", "Battery");

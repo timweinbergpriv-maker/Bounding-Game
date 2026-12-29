@@ -394,7 +394,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Everyone who can fires at a place named by the player.</summary>
     public void Suppress(Vector2 target)
     {
-        var shooters = squad.Fit.Where(m => m.Weapon.Rounds + m.Weapon.SpareMagazines > 0
+        var shooters = squad.Fit.Where(m => m.Weapon.Total > 0
             && Reasons.IsInWeaponRange(m, target) && world.Combat.FiringHeight(m, target, 1) is not null).ToList();
         foreach (var man in shooters)
         {
@@ -881,6 +881,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         ReportAmmunition(fit);
+        SendForAmmunition(fit);
 
         if (Drill != Drill.March || !squad.HasDestination || IsOffOrder || _ambush is not null) return;
         var isUnderWay = fit.Any(HasWayToGo);

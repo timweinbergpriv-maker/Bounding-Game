@@ -9,7 +9,7 @@ public class MissionTests
     private static readonly Scenario Oberlauve = Campaign.Missions[0];
 
     /// <summary>Holds the village, goes back when enough trucks are out, and ends it at the sawmill.</summary>
-    private sealed class Commander(uint seed, int trucks, bool usesHouses = false)
+    internal sealed class Commander(uint seed, int trucks, bool usesHouses = false)
     {
         private const float LongestWait = 240;
 
@@ -19,13 +19,14 @@ public class MissionTests
         public LocalSession Session { get; private set; } = ScenarioRun.Start(Oberlauve, seed);
         public ScenarioRun Run => Session.Script!;
 
-        public void Play(float seconds)
+        public void Play(float seconds, Action<Simulation>? watch = null)
         {
             for (var tick = 0; tick < seconds * Simulation.TicksPerSecond && Run.Outcome == Outcome.Open; tick++)
             {
                 if (tick % Simulation.TicksPerSecond == 0) Act();
                 Session.Advance(Simulation.TickSeconds);
                 Run.Update(new PlayerView(), Simulation.TickSeconds);
+                watch?.Invoke(Session.Simulation);
             }
         }
 
