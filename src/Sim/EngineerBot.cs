@@ -1,0 +1,396 @@
+using System.Numerics;
+
+namespace Bounding.Sim;
+
+/// <summary>
+/// The part of the computer player that finds work for its engineers while no building needs
+/// them. They clear what the enemy has put in the way, and they strengthen the places its side
+/// holds: a nest for the machine gun, wire and mines on the side of the enemy, and against
+/// vehicles and drones what helps against those, once it has met any. It knows the snapshot only.
+/// </summary>
+internal sealed class EngineerBot(int player, GameMap map)
+{
+    /// <summary>So many of the own sites are strengthened, those nearest to the enemy.</summary>
+    private const int Strongholds = 2;
+
+    /// <summary>The base is strengthened this far from its middle, so that there is still room for buildings.</summary>
+    private const float BaseRadius = 30;
+
+    /// <summary>What it must have left after a job, so that squads and buildings do not have to wait for long.</summary>
+    private const float Reserve = 70;
+
+    /// <summary>After a finished job the engineers leave the supply to others for so long.</summary>
+    private const int TicksBetweenJobs = 60 * Simulation.TicksPerSecond;
+
+    /// <summary>So long after the order at the latest the squad has to be at work. If it is not, fire or something else has stopped it.</summary>
+    private const int TicksUntilAtWork = 4 * Simulation.TicksPerSecond;
+
+    /// <summary>Where it became too dangerous they do nothing within this range for so long, and look for work elsewhere.</summary>
+    private const float AvoidedMetres = 45;
+    private const int TicksAvoided = 90 * Simulation.TicksPerSecond;
+
+    /// <summary>With an enemy in view this close to the work or to themselves they do not set out, and leave work they have begun. One who is only suspected counts from nearer.</summary>
+    private const float Danger = 60;
+    private const float Doubt = 35;
+
+    /// <summary>Obstacles of the enemy this close to a way it needs or to the next place it wants are cleared.</summary>
+    private const float InTheWay = 8;
+
+    /// <summary>A machine gun this close to an empty nest moves into it.</summary>
+    private const float NestCalls = 40;
+
+    /// <summary>This much of a line has to stand for the job to count as done.</summary>
+    private const float Enough = 0.7f;
+
+    private static readonly WorkValues Rules = Balance.Default.Works;
+
+    /// <summary>One piece of work: a line to build, or a place to clear.</summary>
+    private readonly record struct Job(bool Clears, WorkKind Kind, Vector2 From, Vector2 To)
+    {
+        public Vector2 Middle => (From + To) / 2;
+    }
+
+    /// <summary>Which machine gun has been sent to which nest.</summary>
+    private readonly Dictionary<int, Vector2> _gunners = [];
+
+    /// <summary>Places where a job was broken off, and when.</summary>
+    private readonly List<(Vector2 Place, int Tick)> _avoided = [];
+    private Job? _job;
+    private int _orderedAt;
+    private int _next;
+    [NotSaved] private SupplyRoads? _roads;
+
+    /// <summary>The engineers that nobody else needs right now get something to do. Machine guns are given their nests.</summary>
+    /// <param name="builds">False for an opponent that only clears.</param>
+    /// <param name="commands">What the side does otherwise. Orders to machine guns in it are bent towards a nest close by.</param>
+    public void Think(Snapshot snapshot, OperationState state, bool builds, bool hasMetVehicles, bool hasMetDrones, List<Command> commands)
+    {
+        var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+        var squads = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any()).ToList();
+        Man(snapshot, squads, men, commands);
+
+        var own = state.Structures.Where(structure => structure.Player == player).ToList();
+        var engineers = squads.Where(squad => squad.Type == SquadType.Engineer).ToList();
+        if (engineers.Count == 0 || own.Find(structure => structure.Kind == StructureKind.Base) is not { Width: > 0 } centre) return;
+        // Buildings come first, and the order for them has been given already.
+        if (own.Exists(structure => structure.Built < 1) || commands.Exists(command => command.SquadIds.Contains(engineers[0].Id)))
+        {
+            _job = null;
+            return;
+        }
+
+        var home = Middle(centre);
+        var crew = engineers[0];
+        var here = Centre(men[crew.Id]);
+        _avoided.RemoveAll(avoided => snapshot.Tick - avoided.Tick > TicksAvoided);
+        if (_job is { } job)
+        {
+            if (IsDone(snapshot, job))
+            {
+                _job = null;
+                _next = snapshot.Tick + (job.Clears ? 0 : TicksBetweenJobs);
+            }
+            else if (IsDangerous(snapshot, job.Middle) || IsDangerous(snapshot, here) || (crew.Drill != Drill.Build && snapshot.Tick - _orderedAt >= TicksUntilAtWork))
+            {
+                // They come back to it once it is quiet there.
+                _avoided.Add((job.Middle, snapshot.Tick));
+                _job = null;
+                commands.Add(new MoveCommand([crew.Id], new Order(home)));
+                return;
+            }
+            else return;
+        }
+        if (IsDangerous(snapshot, here)) return;
+
+        var enemyHome = state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
+            .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
+        var next = snapshot.Tick >= _next ? Clearing(snapshot, state, home, here) : null;
+        // Walls and squads come before wire: only a side that has all its buildings spends anything on that.
+        if (next is null && builds && snapshot.Tick >= _next && own.Exists(structure => structure is { Kind: StructureKind.AidStation, Built: >= 1 }))
+            next = Building(snapshot, state, home, enemyHome, hasMetVehicles, hasMetDrones);
+        if (next is { } found)
+        {
+            _job = found;
+            Order(snapshot, crew.Id, found, commands);
+        }
+        // They are worth too much to wait in front.
+        else if (snapshot.Tick >= _next && Vector2.Distance(here, home) > Balance.Default.Operation.BuildRadius && crew.Plan is null or { Way.Length: 0 })
+            commands.Add(new MoveCommand([crew.Id], new Order(home)));
+    }
+
+    private void Order(Snapshot snapshot, int crew, Job job, List<Command> commands)
+    {
+        _orderedAt = snapshot.Tick;
+        commands.Add(job.Clears ? new ActCommand([crew], Deed.Clear, job.From) : new FortifyCommand([crew], job.Kind, job.From, job.To));
+    }
+
+    private bool IsDone(Snapshot snapshot, Job job) => job.Clears
+        ? !snapshot.Works.Any(work => IsHostile(work) && Vector2.Distance(Place(work), job.From) <= Rules.ClearRadius)
+        : IsBuilt(snapshot, job);
+
+    private bool IsHostile(WorkState work) => work.Player != player && work.Kind.IsObstacle() && work.Progress >= 1;
+
+    /// <summary>Whether most of the line stands already. What was there before counts, so nothing is built twice.</summary>
+    private bool IsBuilt(Snapshot snapshot, Job job)
+    {
+        var stands = snapshot.Works.Count(work => work.Player == player && work.Kind == job.Kind && work.Progress >= 1
+            && Vector2.Distance(Place(work), job.Middle) <= Vector2.Distance(job.From, job.To) / 2 + 2);
+        return stands >= Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Enough;
+    }
+
+    private static int Pieces(WorkKind kind, float length) => (int)MathF.Round(length / Rules.Engineering[kind].Spacing) + 1;
+
+    private bool IsDangerous(Snapshot snapshot, Vector2 place) =>
+        snapshot.Soldiers.Any(man => man.Player != player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, place) < Danger)
+        || snapshot.Vehicles.Any(vehicle => vehicle.Player != player && !vehicle.IsWreck && Vector2.Distance(vehicle.Position, place) < Danger)
+        || snapshot.Suspicions.Any(suspicion => Vector2.Distance(suspicion.Position, place) < Doubt);
+
+    private bool IsAvoided(Vector2 place) => _avoided.Exists(avoided => Vector2.Distance(avoided.Place, place) < AvoidedMetres);
+
+    /// <summary>The nearest obstacle of the enemy on a road the side uses, at one of its places or at the next one it wants.</summary>
+    private Job? Clearing(Snapshot snapshot, OperationState state, Vector2 home, Vector2 here)
+    {
+        var hostile = snapshot.Works.Where(IsHostile).Select(Place).ToList();
+        if (hostile.Count == 0) return null;
+        _roads ??= SupplyRoads.Of(map);
+        var roads = state.Roads.Length == _roads.Points.Count ? _roads.Points.Where((_, point) => state.Roads[point] > 0).ToList() : [];
+        var next = state.Sites.Where(site => site.Owner != player).OrderBy(site => Vector2.Distance(site.Position, home)).Take(1);
+        var places = state.Sites.Where(site => site.Owner == player).Concat(next).ToList();
+        foreach (var place in hostile.OrderBy(place => Vector2.DistanceSquared(place, here)))
+        {
+            if (IsAvoided(place) || IsDangerous(snapshot, place)) continue;
+            if (places.Exists(site => Vector2.Distance(site.Position, place) < site.Radius + 3 * InTheWay)
+                || Vector2.Distance(place, home) < Balance.Default.Operation.BuildRadius
+                || roads.Exists(point => Vector2.Distance(point, place) < InTheWay))
+                return new(Clears: true, WorkKind.Wire, place, place);
+        }
+        return null;
+    }
+
+    /// <summary>What the foremost places still lack, the most useful first.</summary>
+    private Job? Building(Snapshot snapshot, OperationState state, Vector2 home, Vector2 enemyHome, bool hasMetVehicles, bool hasMetDrones)
+    {
+        var nests = Nests(snapshot);
+        var guns = snapshot.Squads.Count(squad => squad.Player == player && squad.Type == SquadType.MachineGun);
+        // The base comes last: there it is quiet, and that is where the enemy has to come to in the end.
+        var strongholds = state.Sites.Where(site => site.Owner == player && site.IsLinked && (site.Taker < 0 || site.Taker == player))
+            .OrderBy(site => Vector2.Distance(site.Position, enemyHome)).Take(Strongholds)
+            .Append(new SiteState(home, BaseRadius, SiteKind.Farm, player, -1, 0, IsLinked: true));
+        foreach (var site in strongholds)
+        {
+            if (IsDangerous(snapshot, site.Position) || IsAvoided(site.Position)) continue;
+            var ahead = Vector2.Normalize(enemyHome - site.Position);
+            foreach (var job in Plans(site, ahead, home, nests, nests.Count < guns, hasMetVehicles, hasMetDrones))
+            {
+                if (IsBuilt(snapshot, job) || IsAvoided(job.Middle) || IsDangerous(snapshot, job.Middle)) continue;
+                // Saving up for the first thing it lacks is better than doing whatever is cheap.
+                var cost = Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Rules.Engineering[job.Kind].Cost;
+                return state.Supply >= cost + Reserve ? job : null;
+            }
+        }
+        return null;
+    }
+
+    private IEnumerable<Job> Plans(SiteState site, Vector2 ahead, Vector2 home, List<(Vector2 Middle, float Facing)> nests, bool hasGun, bool hasMetVehicles, bool hasMetDrones)
+    {
+        var nest = Nest(site, ahead, nests);
+        // A nest without a gun is of no use to anybody.
+        if (hasGun && nest is { } pit) yield return pit;
+        if (hasMetVehicles && OnRoad(site, ahead, home) is { } trap) yield return trap;
+        // The wire lies well within the range of the gun, but too far away to throw a grenade across.
+        var wire = Line(WorkKind.Wire, nest?.Middle ?? site.Position + ahead * site.Radius / 2, ahead, 32, 0);
+        if (wire is { } fence) yield return fence;
+        if (hasMetDrones && nest is { } covered && nests.Exists(there => there.Middle == covered.Middle)) yield return new(false, WorkKind.DroneNet, covered.Middle - Side(covered) * 5, covered.Middle + Side(covered) * 5);
+        // Whoever goes around the wire walks into the mines beside it.
+        if (wire is { } middle)
+            foreach (var side in (float[])[-1, 1])
+                if (Line(WorkKind.Mine, middle.Middle, ahead, 0, side * Rules.Engineering[WorkKind.Mine].Line) is { } mines) yield return mines;
+
+        static Vector2 Side(Job job) => Vector2.Normalize(job.To - job.From);
+    }
+
+    /// <summary>A pit at the edge of the place from which the gun sees far towards the enemy.</summary>
+    private Job? Nest(SiteState site, Vector2 ahead, List<(Vector2 Middle, float Facing)> nests)
+    {
+        // One nest for each place: the one that is there stays the one, even if the view from another is better by now.
+        foreach (var (middle, facing) in nests)
+        {
+            var along = Vector2.Abs(Formations.Right(facing));
+            if (Vector2.Distance(middle, site.Position) <= site.Radius + 8) return new(false, WorkKind.GunNest, Cell(middle - along), Cell(middle + along));
+        }
+        var across = MathF.Abs(ahead.X) > MathF.Abs(ahead.Y) ? Vector2.UnitY : Vector2.UnitX;
+        Job? best = null;
+        var farthest = 25f;
+        for (var turn = 0; turn < 7; turn++)
+        {
+            var angle = (turn + 1) / 2 * (turn % 2 == 0 ? 0.3f : -0.3f);
+            var outward = Turned(ahead, angle);
+            for (var metres = site.Radius * 0.4f; metres <= site.Radius + 6; metres += 4)
+            {
+                var place = Cell(site.Position + outward * metres);
+                if (!CanStand(WorkKind.GunNest, place) || !CanStand(WorkKind.GunNest, place + across) || !CanStand(WorkKind.GunNest, place - across)) continue;
+                var view = View(place, ahead);
+                if (view <= farthest + 5) continue;
+                farthest = view;
+                best = new(false, WorkKind.GunNest, place - across, place + across);
+            }
+        }
+        return best;
+    }
+
+    /// <summary>How far one can see from a place before something stands in the way, up to a hundred metres.</summary>
+    private float View(Vector2 place, Vector2 ahead)
+    {
+        for (var metres = 2f; metres < 100; metres++)
+        {
+            var point = place + ahead * metres;
+            if (!map.Contains((int)point.X, (int)point.Y) || map.TerrainAt(point) is Terrain.Building or Terrain.Tree or Terrain.Hedge or Terrain.Window or Terrain.Door) return metres;
+        }
+        return 100;
+    }
+
+    /// <summary>A line across the way of the enemy, moved a little where the ground does not allow it.</summary>
+    private Job? Line(WorkKind kind, Vector2 from, Vector2 ahead, float metres, float aside)
+    {
+        var side = new Vector2(-ahead.Y, ahead.X);
+        var half = side * Rules.Engineering[kind].Line / 2;
+        foreach (var shift in (float[])[0, 9, -9, 18, -18])
+        {
+            for (var step = 0; step < 5; step++)
+            {
+                var middle = from + ahead * (metres + (step + 1) / 2 * (step % 2 == 0 ? -3 : 3)) + side * (aside + shift);
+                if (IsOpen(kind, middle - half, middle + half)) return new(false, kind, middle - half, middle + half);
+            }
+            // Beside a wire the mines have their fixed place.
+            if (aside != 0) return null;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Mines across the road on which vehicles come from the enemy, close enough to the place to
+    /// be covered from there. Never where the own lorries have no other way.
+    /// </summary>
+    private Job? OnRoad(SiteState site, Vector2 ahead, Vector2 home)
+    {
+        _roads ??= SupplyRoads.Of(map);
+        var start = _roads.NearestTo(home);
+        if (start < 0) return null;
+        var usual = _roads.WaysFrom(start);
+        for (var point = 0; point < _roads.Points.Count; point++)
+        {
+            var place = _roads.Points[point];
+            var way = place - site.Position;
+            var metres = way.Length();
+            if (metres < site.Radius || metres > site.Radius + 40 || Vector2.Dot(way / metres, ahead) < 0.6f) continue;
+            var next = _roads.Stretches.Where(stretch => stretch.From == point || stretch.To == point)
+                .Select(stretch => _roads.Points[stretch.From == point ? stretch.To : stretch.From]).FirstOrDefault(place);
+            if (next == place) continue;
+            var course = Vector2.Normalize(next - place);
+            var half = new Vector2(-course.Y, course.X) * Rules.Engineering[WorkKind.TankMine].Line / 2;
+            if (!IsOpen(WorkKind.TankMine, place - half, place + half)) continue;
+            var closed = new bool[_roads.Points.Count];
+            _roads.Near(place, half.Length(), near => closed[near] = true);
+            var left = _roads.WaysFrom(start, closed);
+            var ownPlace = _roads.NearestTo(site.Position);
+            // The lorries come from the borders and from the sites. What they reach today they must still reach.
+            if (closed[start] || left[ownPlace] < 0 || !_roads.Borders.Any(border => usual[border] >= 0 && left[border] >= 0)) continue;
+            return new(false, WorkKind.TankMine, place - half, place + half);
+        }
+        return null;
+    }
+
+    /// <summary>Whether most of a line can be built.</summary>
+    private bool IsOpen(WorkKind kind, Vector2 from, Vector2 to)
+    {
+        var pieces = Pieces(kind, Vector2.Distance(from, to));
+        var open = 0;
+        for (var i = 0; i < pieces; i++)
+            if (CanStand(kind, Vector2.Lerp(from, to, pieces == 1 ? 0 : i / (pieces - 1f)))) open++;
+        return open >= pieces * 0.85f;
+    }
+
+    /// <summary>
+    /// Ground for this kind of work, or the work itself where it stands already: a plan must stay the same once it is carried out.
+    /// Wire leaves the roads free, where the own lorries would only flatten it.
+    /// </summary>
+    private bool CanStand(WorkKind kind, Vector2 place)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        if (!map.Contains(x, z) || map.HouseAt(x, z) is not null) return false;
+        return map[x, z] is Terrain.Grass or Terrain.Field || (map[x, z] == Terrain.Road && kind == WorkKind.TankMine)
+            || (map[x, z] == Terrain.Wire && kind == WorkKind.Wire);
+    }
+
+    /// <summary>
+    /// A machine gun near a finished nest goes into it and stays as long as its side wants it
+    /// thereabouts. An order that leads elsewhere sets it free again.
+    /// </summary>
+    private void Man(Snapshot snapshot, List<SquadState> squads, ILookup<int, SoldierState> men, List<Command> commands)
+    {
+        var nests = Nests(snapshot);
+        foreach (var id in _gunners.Keys.ToList())
+            if (!squads.Exists(squad => squad.Id == id) || !nests.Exists(nest => nest.Middle == _gunners[id])) _gunners.Remove(id);
+
+        foreach (var gun in squads.Where(squad => squad.Type == SquadType.MachineGun))
+        {
+            var index = commands.FindIndex(command => command is MoveCommand && command.SquadIds is [var id] && id == gun.Id);
+            var goal = index >= 0 ? ((MoveCommand)commands[index]).Order.Target : Centre(men[gun.Id]);
+            if (_gunners.TryGetValue(gun.Id, out var taken))
+            {
+                if (index < 0) continue;
+                if (Vector2.Distance(taken, goal) > NestCalls)
+                {
+                    _gunners.Remove(gun.Id);
+                    continue;
+                }
+            }
+            var free = nests.Where(nest => Vector2.Distance(nest.Middle, goal) <= NestCalls && !_gunners.Any(pair => pair.Key != gun.Id && pair.Value == nest.Middle)
+                    // The engineers have to be out of it first.
+                    && !snapshot.Soldiers.Any(man => man.Player == player && man.SquadId != gun.Id && man.Wound < Wound.Critical && Vector2.Distance(man.Position, nest.Middle) < 2))
+                .OrderBy(nest => Vector2.DistanceSquared(nest.Middle, goal)).Take(1).ToList();
+            // Without an order it only gets up for a nest when nobody is shooting at it.
+            if (free.Count == 0 || (index < 0 && (gun.Drill != Drill.March || IsDangerous(snapshot, goal)))) continue;
+            if (index >= 0) commands.RemoveAt(index);
+            _gunners[gun.Id] = free[0].Middle;
+            commands.Add(new MoveCommand([gun.Id], new Order(free[0].Middle, free[0].Facing)));
+        }
+    }
+
+    /// <summary>The own finished nests, with the way out that points most to the middle of the map.</summary>
+    private List<(Vector2 Middle, float Facing)> Nests(Snapshot snapshot)
+    {
+        var cells = snapshot.Works.Where(work => work is { Kind: WorkKind.GunNest, Progress: >= 1 } && work.Player == player).Select(Place).ToHashSet();
+        var nests = new List<(Vector2, float)>();
+        foreach (var cell in cells)
+        {
+            foreach (var along in (Vector2[])[Vector2.UnitX, Vector2.UnitY])
+            {
+                if (!cells.Contains(cell - along) || !cells.Contains(cell + along)) continue;
+                var ahead = new Vector2(along.Y, along.X);
+                if (Vector2.Dot(ahead, new Vector2(map.Width, map.Depth) / 2 - cell) < 0) ahead = -ahead;
+                nests.Add((cell, Formations.Facing(ahead)));
+            }
+        }
+        return nests;
+    }
+
+    private static Vector2 Turned(Vector2 way, float angle)
+    {
+        var (sin, cos) = MathF.SinCos(angle);
+        return new(way.X * cos - way.Y * sin, way.X * sin + way.Y * cos);
+    }
+
+    private static Vector2 Cell(Vector2 place) => new(MathF.Floor(place.X) + 0.5f, MathF.Floor(place.Y) + 0.5f);
+
+    private static Vector2 Place(WorkState work) => new(work.X + 0.5f, work.Z + 0.5f);
+
+    private static Vector2 Middle(StructureState structure) => new(structure.X + structure.Width / 2f, structure.Z + structure.Depth / 2f);
+
+    private static Vector2 Centre(IEnumerable<SoldierState> men)
+    {
+        var (sum, count) = (Vector2.Zero, 0);
+        foreach (var man in men) (sum, count) = (sum + man.Position, count + 1);
+        return sum / count;
+    }
+}
