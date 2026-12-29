@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 
 namespace Bounding.Game;
@@ -11,13 +12,17 @@ public sealed record WeaponGrip(HandHold Right, HandHold Left);
 /// </summary>
 public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mesh? Bare = null, Mesh? Magazine = null)
 {
+    /// <summary>Where the left hand holds the magazine, seen from the weapon.</summary>
+    public Vector3 MagazineAt { get; init; } = new(0, -0.13f, 0.115f);
+
+    /// <summary>The feed cover of a machine gun, built around its hinge, and the gun without it but with its box.</summary>
+    public Mesh? Cover { get; init; }
+    public Mesh? Opened { get; init; }
+
     private static readonly Color Steel = new("2b2d2e");
     private static readonly Color Polymer = new("33352f");
 
     private static readonly HandHold PistolGrip = new(new(-0.03f, -0.045f, -0.1f), new(0.22f, -0.3f, 0.9f), new(0.2f, 1, 0.2f));
-
-    /// <summary>The middle of the magazine, seen from the weapon.</summary>
-    public static readonly Vector3 MagazineAt = new(0, -0.13f, 0.115f);
 
     /// <summary>Where the rocket sits in the launcher. The meshes below are built with it, so it stands before them.</summary>
     public static readonly Vector3 RocketAt = new(0, 0.085f, 0.42f);
@@ -57,6 +62,47 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
 
     /// <summary>A bomb with its tail at the origin and its nose towards +Z.</summary>
     public static Mesh Bomb { get; } = CreateBomb();
+
+    /// <summary>One metre of a small coil of barbed wire along X, around the origin. It is squeezed or pulled apart along that way.</summary>
+    public static Mesh WireCoil { get; } = CreateWireCoil();
+
+    /// <summary>An open box of ammunition that stands on the ground at the origin, its lid towards +Z.</summary>
+    public static Mesh AmmoBox { get; } = CreateAmmoBox();
+
+    /// <summary>Where the cover of the machine gun is hinged, and how it stands when it is open so far.</summary>
+    public static Transform3D CoverAt(float open) => new(new Basis(Vector3.Right, Mathf.DegToRad(78 * open)), CoverHinge);
+
+    private static Vector3 CoverHinge => new(0, 0.093f, 0.175f);
+
+    private static ArrayMesh CreateWireCoil()
+    {
+        const int loops = 7, corners = 12;
+        var sketch = new MeshSketch { Paint = new Color("6f6a63") };
+        var points = Enumerable.Range(0, loops * corners + 1).Select(i =>
+        {
+            var turn = Mathf.Tau * i / corners;
+            return new Vector3((float)i / (loops * corners) - 0.5f, 0.2f * Mathf.Sin(turn), 0.2f * Mathf.Cos(turn));
+        }).ToArray();
+        sketch.Tube(points, [.. points.Select(_ => 0.008f)], 3);
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.5f));
+    }
+
+    private static ArrayMesh CreateAmmoBox()
+    {
+        var sketch = new MeshSketch { Paint = new Color("4b5138") };
+        sketch.Box(new(0, 0.01f, 0), new(0.34f, 0.02f, 0.2f));
+        foreach (var side in new[] { -1, 1 })
+        {
+            sketch.Box(new(side * 0.165f, 0.095f, 0), new(0.012f, 0.19f, 0.2f));
+            sketch.Box(new(0, 0.095f, side * 0.095f), new(0.34f, 0.19f, 0.012f));
+            sketch.Rod(new(side * 0.178f, 0.13f, -0.04f), new(side * 0.178f, 0.13f, 0.04f), 0.008f, 6);
+        }
+        sketch.Beam(new(0, 0.19f, 0.1f), new(0, 0.36f, 0.16f), 0.34f, 0.012f);
+        // What is still in it stands upright side by side.
+        sketch.Paint = Steel;
+        for (var i = 0; i < 6; i++) sketch.Box(new(-0.125f + i * 0.05f, 0.09f, 0), new(0.03f, 0.15f, 0.12f));
+        return sketch.Build(WorldMaterials.Surface(0.2f, 0.4f, 0.3f));
+    }
 
     /// <summary>The legs lie along the tube, from 0, or stand on the ground, up to 1.</summary>
     public static Transform3D LegsAt(float open) => new(new Basis(Vector3.Right, Mathf.DegToRad(-46 * open)) * Basis.FromScale(new Vector3(Mathf.Lerp(0.3f, 1, open), 1, 1)), new Vector3(0, -0.055f, 0.52f));
@@ -262,15 +308,33 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
 
     private static WeaponModel CreateMachineGun()
     {
-        var sketch = new MeshSketch { Paint = Polymer };
+        var material = WorldMaterials.Surface(0.15f, 0.3f, 0.5f);
+        MeshSketch whole = new(), opened = new(), bare = new(), box = new(), cover = new() { Place = new Transform3D(Basis.Identity, -CoverHinge) };
+        foreach (var sketch in new[] { whole, opened, bare }) DrawMachineGun(sketch);
+        foreach (var sketch in new[] { whole, opened, box }) DrawBelt(sketch);
+        foreach (var sketch in new[] { whole, cover }) DrawCover(sketch);
+        return new WeaponModel(whole.Build(material),
+            new WeaponGrip(PistolGrip, new(new(0.06f, -0.03f, 0.23f), new(-0.45f, 0.1f, 0.9f), new(0.35f, 0.9f, 0.1f))),
+            new(0, 0.05f, 0.86f), bare.Build(material), box.Build(material))
+        {
+            MagazineAt = new(0.1f, -0.1f, 0.1f),
+            Opened = opened.Build(material),
+            Cover = cover.Build(material),
+        };
+    }
+
+    private static void DrawMachineGun(MeshSketch sketch)
+    {
+        sketch.Paint = Polymer;
         sketch.Beam(new(0, 0, 0), new(0, -0.105f, -0.045f), 0.032f, 0.05f);
         sketch.Beam(new(0, 0.03f, -0.1f), new(0, 0.005f, -0.33f), 0.042f, 0.1f);
         sketch.Paint = Steel;
         sketch.Box(new(0, 0.045f, 0.08f), new(0.062f, 0.1f, 0.38f));
-        sketch.Box(new(0, 0.105f, 0.05f), new(0.052f, 0.03f, 0.25f));
         sketch.Rod(new(0, 0.05f, 0.26f), new(0, 0.05f, 0.8f), 0.014f);
         sketch.Rod(new(0, 0.05f, 0.76f), new(0, 0.05f, 0.85f), 0.02f);
         sketch.Rod(new(0, 0.015f, 0.26f), new(0, 0.015f, 0.6f), 0.011f);
+        // The handle that draws the bolt back is on the right.
+        sketch.Rod(new(-0.03f, 0.05f, 0.12f), new(-0.07f, 0.05f, 0.12f), 0.008f, 6);
         sketch.Paint = Polymer;
         sketch.Box(new(0, 0.035f, 0.36f), new(0.056f, 0.062f, 0.2f));
         sketch.Paint = Steel;
@@ -281,14 +345,21 @@ public sealed record WeaponModel(Mesh Mesh, WeaponGrip Grip, Vector3 Muzzle, Mes
             sketch.Rod(new(0, 0.03f, 0.58f), new(side * 0.15f, -0.24f, 0.62f), 0.009f, 6);
             sketch.Box(new(side * 0.15f, -0.24f, 0.62f), new(0.045f, 0.012f, 0.06f));
         }
-        // The belt hangs from a box on the left.
+    }
+
+    private static void DrawCover(MeshSketch sketch)
+    {
+        sketch.Paint = Steel;
+        sketch.Box(new(0, 0.105f, 0.05f), new(0.052f, 0.03f, 0.25f));
+    }
+
+    /// <summary>The belt hangs from a box on the left.</summary>
+    private static void DrawBelt(MeshSketch sketch)
+    {
         sketch.Paint = new Color("4b5138");
         sketch.Box(new(0.075f, -0.055f, 0.1f), new(0.09f, 0.12f, 0.17f));
         sketch.Paint = new Color("a5813f");
         for (var i = 0; i < 9; i++)
             sketch.Rod(new(0.04f + i * 0.007f, 0.085f - i * i * 0.0011f, 0.06f), new(0.04f + i * 0.007f, 0.085f - i * i * 0.0011f, 0.125f), 0.0055f, 5);
-        return new WeaponModel(sketch.Build(WorldMaterials.Surface(0.15f, 0.3f, 0.5f)),
-            new WeaponGrip(PistolGrip, new(new(0.06f, -0.03f, 0.23f), new(-0.45f, 0.1f, 0.9f), new(0.35f, 0.9f, 0.1f))),
-            new(0, 0.05f, 0.86f));
     }
 }

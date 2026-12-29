@@ -69,8 +69,9 @@ public partial class Obstacles(IGameSession session) : Node3D
         Fill(_pieces[WorkKind.Dugout], [.. trenches.Where(work => work is { Kind: WorkKind.Dugout, Progress: >= 1 }).Select(work => (Cover(work, trenches), Colors.White))]);
 
         Fill(_pieces[WorkKind.Wire], [.. Coils([.. works.Where(work => work.Kind == WorkKind.Wire)])]);
+        // Before a mine lies there, the hole for it is scooped out.
         foreach (var kind in new[] { WorkKind.TankTrap, WorkKind.Mine, WorkKind.TankMine })
-            Fill(_pieces[kind], [.. works.Where(work => work.Kind == kind).Select(work => (Standing(work, kind == WorkKind.TankTrap ? 0 : 0.03f), Colors.White))]);
+            Fill(_pieces[kind], [.. works.Where(work => work.Kind == kind && (kind == WorkKind.TankTrap || work.Progress >= BodyPose.MineLies)).Select(work => (Standing(work, kind == WorkKind.TankTrap ? 0 : 0.03f), Colors.White))]);
         Fill(_pieces[WorkKind.DroneNet], [.. works.Where(work => work.Kind == WorkKind.DroneNet).Select(work => (Upright(work), Colors.White))]);
         var nests = works.Where(work => work.Kind == WorkKind.GunNest).ToArray();
         // The roof comes last, when the pit is deep enough.

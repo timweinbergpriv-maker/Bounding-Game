@@ -32,6 +32,7 @@ public partial class SoldierRig : Node3D
     private MeshInstance3D? _tool;
     private MeshInstance3D? _rocket;
     private MeshInstance3D? _legs;
+    private MeshInstance3D? _cover;
 
     /// <summary>The bones of an arm or a leg and the two lengths between its joints.</summary>
     private sealed record Limb(int Root, int Upper, int Lower, int End, int Tip, float UpperLength, float LowerLength);
@@ -73,6 +74,9 @@ public partial class SoldierRig : Node3D
         _back.AddChild(worn);
         return worn;
     }
+
+    /// <summary>What he takes out of a box of ammunition, if it is not a magazine for his weapon.</summary>
+    public Mesh? Round { get; set; }
 
     /// <summary>False once somebody has taken the backpack off him.</summary>
     public bool HasPack { set => _body.Mesh = value ? _bodyWithPack : _bodyWithoutPack ??= WithoutPack(_bodyWithPack); }
@@ -130,7 +134,7 @@ public partial class SoldierRig : Node3D
         if (pose.ToolStands > 0) tool = tool.InterpolateWith(pose.ToolGround, pose.ToolStands);
         Hold(_rightArm, weapon, _grip.Right, pose.RightHandFree, pose.RightHandFree is { IsOnTool: true } ? tool : chest, pose.RightElbow);
         Hold(_leftArm, weapon, _grip.Left, pose.LeftHandFree, pose.LeftHandFree is { IsOnTool: true } ? tool : chest, pose.LeftElbow);
-        ShowMagazine(pose.HasMagazineInHand && _model3D.Magazine is not null, weapon.Basis);
+        ShowMagazine(pose.HasMagazineInHand && _model3D.Magazine is not null, weapon.Basis, pose.CoverOpen);
         if (pose.Tool != Tool.None && _tool is null) _skeleton.AddChild(_tool = new MeshInstance3D());
         if (_tool is null) return;
         _tool.Visible = pose.Tool != Tool.None;
@@ -144,27 +148,42 @@ public partial class SoldierRig : Node3D
             Tool.Antenna => WeaponModel.Antenna,
             Tool.Launcher => WeaponModel.Launcher,
             Tool.Mortar => WeaponModel.Mortar,
+            Tool.WireCoil => WeaponModel.WireCoil,
+            Tool.Mine => ObstacleModel.HeldMine,
+            Tool.TankMine => ObstacleModel.HeldTankMine,
+            Tool.Grenade => GrenadeEffects.Held,
+            Tool.AmmoBox => WeaponModel.AmmoBox,
             _ => Sandbags.Full,
         };
-        _tool.Transform = tool;
+        _tool.Transform = pose.Tool == Tool.WireCoil ? tool.ScaledLocal(new Vector3(pose.ToolSpan, 1, 1)) : tool;
         if (pose.Tool == Tool.Mortar && _legs is null) _tool.AddChild(_legs = new MeshInstance3D { Mesh = WeaponModel.MortarLegs });
         if (_legs is not null) (_legs.Visible, _legs.Transform) = (pose.Tool == Tool.Mortar, WeaponModel.LegsAt(pose.ToolLegs));
         if (pose.Rocket is not null && _rocket is null) _tool.AddChild(_rocket = new MeshInstance3D());
         if (_rocket is null) return;
-        _rocket.Visible = pose is { Tool: Tool.Launcher or Tool.Mortar, Rocket: not null };
-        _rocket.Mesh = pose.Tool == Tool.Mortar ? WeaponModel.Bomb : WeaponModel.Rocket;
-        _rocket.Position = (pose.Tool == Tool.Mortar ? WeaponModel.MuzzleAt : WeaponModel.RocketAt) + (pose.Rocket ?? Vector3.Zero);
+        _rocket.Visible = pose is { Tool: Tool.Launcher or Tool.Mortar or Tool.AmmoBox, Rocket: not null };
+        (_rocket.Mesh, var place) = pose.Tool switch
+        {
+            Tool.Mortar => (WeaponModel.Bomb, WeaponModel.MuzzleAt),
+            Tool.AmmoBox => Round is null ? (_model3D.Magazine, -_model3D.MagazineAt) : (Round, Vector3.Zero),
+            _ => (WeaponModel.Rocket, WeaponModel.RocketAt),
+        };
+        _rocket.Position = place + (pose.Rocket ?? Vector3.Zero);
     }
 
-    private void ShowMagazine(bool isInHand, Basis turn)
+    private void ShowMagazine(bool isInHand, Basis turn, float open)
     {
+        if (_model3D.Cover is null) open = 0;
+        if (open > 0 && _cover is null) _weapon.AddChild(_cover = new MeshInstance3D { Mesh = _model3D.Cover });
+        if (_cover is not null) _cover.Visible = open > 0;
+        if (open > 0) _cover!.Transform = WeaponModel.CoverAt(open);
         if (isInHand && _magazine is null) _skeleton.AddChild(_magazine = new MeshInstance3D { Mesh = _model3D.Magazine });
+        if (_magazine is null && _cover is null) return;
+        _weaponMesh.Mesh = isInHand ? _model3D.Bare : open > 0 ? _model3D.Opened : _model3D.Mesh;
         if (_magazine is null) return;
-        _weaponMesh.Mesh = isInHand ? _model3D.Bare : _model3D.Mesh;
         _magazine.Visible = isInHand;
         if (!isInHand) return;
         var palm = _now[_leftArm.End].Origin.Lerp(_now[_leftArm.End] * (_rest[_leftArm.End].AffineInverse() * _rest[_leftArm.Tip].Origin), 0.6f);
-        _magazine.Transform = new Transform3D(turn, palm - turn * WeaponModel.MagazineAt);
+        _magazine.Transform = new Transform3D(turn, palm - turn * _model3D.MagazineAt);
     }
 
     /// <summary>Puts a hand on the weapon, or where the pose wants it when it is free.</summary>

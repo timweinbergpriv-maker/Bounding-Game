@@ -14,6 +14,11 @@ public enum Tool : byte
     Antenna,
     Launcher,
     Mortar,
+    WireCoil,
+    Mine,
+    TankMine,
+    Grenade,
+    AmmoBox,
 }
 
 /// <summary>Where a wrist is and how the hand lies there. A free hand with a share below 1 is still on its way from the weapon or back to it. IsOnTool: seen from what he works with, not from the chest.</summary>
@@ -23,7 +28,7 @@ public readonly record struct HandHold(Vector3 Wrist, Vector3 Fingers, Vector3 T
 /// The posture of a soldier in metres: X to his left, Y up from the ground, Z forward. The weapon
 /// is placed relative to the chest. Knees and elbows are directions in which they point.
 /// </summary>
-public readonly record struct BodyPose
+public readonly partial record struct BodyPose
 {
     public Vector3 HipsAt { get; init; }
     public Quaternion Hips { get; init; }
@@ -47,6 +52,9 @@ public readonly record struct BodyPose
     /// <summary>The magazine is in the left hand and not in the weapon.</summary>
     public bool HasMagazineInHand { get; init; }
 
+    /// <summary>How far the feed cover of a machine gun is open.</summary>
+    public float CoverOpen { get; init; }
+
     /// <summary>What he works with, placed like the weapon.</summary>
     public Tool Tool { get; init; }
     public Vector3 ToolAt { get; init; }
@@ -59,7 +67,10 @@ public readonly record struct BodyPose
     /// <summary>How far the legs of the mortar are folded out.</summary>
     public float ToolLegs { get; init; }
 
-    /// <summary>Set while there is a rocket with the launcher or a bomb with the mortar: how far it is from its place at the muzzle, seen from the tube.</summary>
+    /// <summary>How many metres a coil of wire is pulled apart.</summary>
+    public float ToolSpan { get; init; }
+
+    /// <summary>Set while there is a rocket with the launcher or a bomb with the mortar: how far it is from its place at the muzzle, seen from the tube. With a box of ammunition it is what he takes out of it, seen from the box.</summary>
     public Vector3? Rocket { get; init; }
 
     private const float Ankle = 0.1f;
@@ -774,7 +785,7 @@ public readonly record struct BodyPose
         var swing = Mathf.SmoothStep(0.45f, 0.75f, share);
         var behind = new Vector3(-0.42f, 0.2f, -0.28f);
         var ahead = new Vector3(-0.2f, 0.2f, 0.5f);
-        return KneelingAim with
+        return (KneelingAim with
         {
             Chest = Turned(Mathf.Lerp(-6, 30, swing), Mathf.Lerp(-44, 14, swing)),
             Head = Turned(4),
@@ -783,7 +794,7 @@ public readonly record struct BodyPose
             LeftElbow = new(0.8f, -0.8f, -0.2f),
             RightHandFree = new(behind.Lerp(ahead, swing) + Vector3.Up * 0.3f * Mathf.Sin(swing * Mathf.Pi), new(0, 1, swing - 0.4f), new(1, 0, 0)),
             RightElbow = new(-1, 0.2f, 0.2f - swing),
-        };
+        }).WithGrenade(share);
     }
 
     /// <summary>Where a slung weapon hangs, outside of the backpack.</summary>
@@ -935,6 +946,9 @@ public readonly record struct BodyPose
     /// <summary>Metres covered with two steps.</summary>
     public static float Stride(bool isRunning) => isRunning ? 2.5f : 1.45f;
 
+    /// <summary>He has something to work with, or at least his hands are placed as if he had.</summary>
+    private bool HasPlace => Tool != Tool.None || ToolStands > 0;
+
     public static BodyPose Blend(in BodyPose a, in BodyPose b, float share) => new()
     {
         HipsAt = a.HipsAt.Lerp(b.HipsAt, share),
@@ -955,12 +969,14 @@ public readonly record struct BodyPose
         RightHandFree = Blend(a.RightHandFree, b.RightHandFree, share),
         HasMagazineInHand = share < 0.5f ? a.HasMagazineInHand : b.HasMagazineInHand,
         Tool = share < 0.5f ? a.Tool : b.Tool,
-        ToolAt = a.Tool == Tool.None ? b.ToolAt : b.Tool == Tool.None ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
-        ToolStands = a.Tool == Tool.None ? b.ToolStands : b.Tool == Tool.None ? a.ToolStands : Mathf.Lerp(a.ToolStands, b.ToolStands, share),
-        ToolGround = share < 0.5f && a.Tool != Tool.None || b.Tool == Tool.None ? a.ToolGround : b.ToolGround,
+        ToolAt = !a.HasPlace ? b.ToolAt : !b.HasPlace ? a.ToolAt : a.ToolAt.Lerp(b.ToolAt, share),
+        ToolStands = !a.HasPlace ? b.ToolStands : !b.HasPlace ? a.ToolStands : Mathf.Lerp(a.ToolStands, b.ToolStands, share),
+        ToolGround = a.ToolStands > 0 && (share < 0.5f || b.ToolStands == 0) ? a.ToolGround : b.ToolGround,
+        CoverOpen = Mathf.Lerp(a.CoverOpen, b.CoverOpen, share),
+        ToolSpan = a.Tool != Tool.WireCoil ? b.ToolSpan : b.Tool != Tool.WireCoil ? a.ToolSpan : Mathf.Lerp(a.ToolSpan, b.ToolSpan, share),
         ToolLegs = Mathf.Lerp(a.Tool == Tool.None ? b.ToolLegs : a.ToolLegs, b.Tool == Tool.None ? a.ToolLegs : b.ToolLegs, share),
         Rocket = a.Rocket is { } old && b.Rocket is { } next ? old.Lerp(next, share) : share < 0.5f ? a.Rocket : b.Rocket,
-        ToolTurn = a.Tool == Tool.None ? b.ToolTurn : b.Tool == Tool.None ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
+        ToolTurn = !a.HasPlace ? b.ToolTurn : !b.HasPlace ? a.ToolTurn : a.ToolTurn.Slerp(b.ToolTurn, share),
     };
 
     private static HandHold? Blend(HandHold? a, HandHold? b, float share) => (a, b) switch

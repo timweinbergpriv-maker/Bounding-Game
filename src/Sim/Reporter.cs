@@ -65,8 +65,18 @@ internal static class Reporter
             : null;
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
-            soldier.Lift - soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), condition.IsCaptive ? Gesture.GivenUp : soldier.Action?.Gesture ?? Gesture.None,
+            soldier.Lift - soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), GestureOf(soldier),
             soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null);
+    }
+
+    private static Gesture GestureOf(Soldier soldier)
+    {
+        if (soldier.Condition.IsCaptive) return Gesture.GivenUp;
+        var gesture = soldier.Action?.Gesture ?? Gesture.None;
+        // Ammunition is put away only by a man who has his hands free and his head up.
+        var isFree = gesture is Gesture.None or Gesture.Resting && soldier is { Activity: Activity.Idle, Vehicle: null, IsCarried: false }
+            && soldier.Condition is { IsConscious: true, Pressure: < Pressure.Pinned };
+        return isFree && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
     }
 
     private static string? Trouble(World world, Squad squad)
