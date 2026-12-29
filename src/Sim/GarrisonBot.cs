@@ -15,6 +15,8 @@ public sealed class GarrisonBot(int player, GameMap map) : IBot
 
     public int Player => player;
 
+    public bool IsDue(int tick) => tick % TicksBetweenOrders == 0;
+
     public IEnumerable<Command> Think(Snapshot snapshot)
     {
         var squads = snapshot.Squads.Where(squad => squad.Player == player).ToArray();
