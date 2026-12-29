@@ -558,7 +558,8 @@ internal sealed class Vehicles(World world)
     private void Aim(Vehicle vehicle)
     {
         var commander = vehicle.Commander;
-        if (vehicle.FirePlace is not null && world.Tick >= vehicle.FirePlaceUntil) vehicle.FirePlace = null;
+        // Sent to fire at the spot where it stands itself, it has no direction to fire in.
+        if (vehicle.FirePlace is { } spot && (world.Tick >= vehicle.FirePlaceUntil || Vector2.Distance(spot, vehicle.Position) < 1)) vehicle.FirePlace = null;
         // What stands right in front of him counts more than a place he was told to fire at.
         var isSeen = vehicle.Target is { IsVisible: true };
         var place = isSeen || vehicle.FirePlace is null ? vehicle.Target?.Position : vehicle.FirePlace;

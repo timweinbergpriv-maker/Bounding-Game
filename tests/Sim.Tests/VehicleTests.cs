@@ -151,6 +151,21 @@ public class VehicleTests
         Assert.Contains(simulation.TakeSnapshot(0).Wrecks, wreck => wreck.Kind == WreckKind.House);
     }
 
+    [Theory]
+    [InlineData(SquadType.Tank, Deed.Suppress)]
+    [InlineData(SquadType.Tank, Deed.Bombard)]
+    [InlineData(SquadType.Carrier, Deed.Suppress)]
+    public void Told_to_fire_at_the_spot_where_it_stands_a_vehicle_does_nothing(SquadType type, Deed deed)
+    {
+        var simulation = new Simulation(new GameMap(120, 60), 1);
+        var squad = simulation.AddSquad(0, type, new(30, 30), 0);
+        simulation.Step();
+        var vehicle = simulation.World.Vehicles.All.Single();
+        simulation.Submit(0, new ActCommand([squad.Id], deed, vehicle.Position));
+        Assert.Empty(Run(simulation, 20).OfType<ShotEvent>());
+        Assert.True(float.IsFinite(vehicle.TurretFacing));
+    }
+
     [Fact]
     public void A_tank_fires_no_shell_next_to_its_own_men()
     {
