@@ -228,6 +228,7 @@ public static class Manual
     private static ManualPage Page(StructureKind kind) => new(kind, OperationText.NameOf(kind),
     [
         OperationText.HelpOf(kind),
+        .. kind == StructureKind.Base ? Array.Empty<string>() : ["Setzt du mehrere Gebäude, baut ein Trupp sie der Reihe nach. Ein neues Gebäude holt niemanden von der Arbeit weg. Soll es zuerst drankommen, schick den Trupp mit einem Rechtsklick dorthin."],
         kind == StructureKind.Base
             ? "Treffer verbrennen Vorräte, aber ganz zerstören lässt er sich nicht."
             : "Pioniere bauen, solange sie dort stehen und nicht beschossen werden. Explosionen beschädigen das Gebäude. Dann müssen Pioniere es reparieren, bevor es wieder etwas nützt.",

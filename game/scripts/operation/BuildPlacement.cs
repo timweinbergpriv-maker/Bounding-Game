@@ -91,7 +91,10 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
         }
     }
 
-    /// <summary>The selected engineers, or else the engineers who are nearest to the place.</summary>
+    /// <summary>How much farther away engineers may be who have nothing to put up, and still go rather than wait for those who have.</summary>
+    private const float DetourForFree = 150;
+
+    /// <summary>The selected engineers, or else the engineers who are nearest to the place, rather those who are free.</summary>
     private int[] Builders(SimVector place)
     {
         var fit = session.Current.Soldiers.Where(man => man.Player == session.Player && man.IsFit).ToLookup(man => man.SquadId);
@@ -99,6 +102,15 @@ public partial class BuildPlacement(IGameSession session, BattleViews views, Arm
             .Where(squad => squad.Player == session.Player && squad.Type == SquadType.Engineer && fit.Contains(squad.Id)).Select(squad => squad.Id).ToList();
         var selected = engineers.Where(army.Selected.Contains).ToArray();
         if (selected.Length > 0 || engineers.Count == 0) return selected;
-        return [engineers.MinBy(squad => fit[squad].Min(man => SimVector.Distance(man.Position, place)))];
+        return [engineers.MinBy(squad => fit[squad].Min(man => SimVector.Distance(man.Position, place)) + (IsAtSite(squad) ? DetourForFree : 0))];
+
+        // At a building that is not finished, or on the way there.
+        bool IsAtSite(int id)
+        {
+            var goal = session.Current.Squads.First(squad => squad.Id == id).Plan?.Goal;
+            return session.Current.Operation!.Structures.Any(site => site.Player == session.Player && site is { Built: < 1, IsWaiting: false }
+                && (goal is { } there && site.DistanceTo(there) <= Balance.Default.Operation.WorkRange
+                    || fit[id].Any(man => site.DistanceTo(man.Position) <= Balance.Default.Operation.WorkRange)));
+        }
     }
 }
