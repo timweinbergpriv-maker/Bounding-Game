@@ -31,15 +31,19 @@ public partial class Ragdolls(GameMap map, Earthworks earthworks, Edges edges) :
             for (var dx = -2; dx <= 2; dx += 2) _changed.Add((Mathf.FloorToInt((x + dx) / (float)Tile), Mathf.FloorToInt((z + dz) / (float)Tile)));
     }
 
+    /// <summary>Makes all the bodies ahead, since that takes longer than there is time for in the middle of a fight.</summary>
+    public void Stock(SoldierRig rig)
+    {
+        while (_dolls.Count < Most) _dolls.Add(new Ragdoll(this, rig.Measures(), _dolls.Count));
+        // The very first square takes several times as long as any later one.
+        Prepare(0, 0);
+    }
+
     /// <summary>Lets a man go limp, or returns null when too many are falling already.</summary>
     public Ragdoll? Begin(SoldierRig rig, Transform3D[]? before, float seconds, Vector3 speed, Vector3 spin, Vector3 goal)
     {
         var doll = _dolls.Find(one => !one.IsBusy);
-        if (doll is null)
-        {
-            if (_dolls.Count >= Most) return null;
-            _dolls.Add(doll = new Ragdoll(this, rig.Measures(), _dolls.Count));
-        }
+        if (doll is null) return null;
         var place = rig.GlobalPosition;
         for (var z = -1; z <= 1; z++)
             for (var x = -1; x <= 1; x++) Prepare(Mathf.FloorToInt((place.X + x * 5) / Tile), Mathf.FloorToInt((place.Z + z * 5) / Tile));

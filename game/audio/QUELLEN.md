@@ -175,11 +175,17 @@ genauen Wortlaut: Wird ein Satz im Spiel geändert, bleibt er stumm, bis er neu 
 - Wiebe: Bram, `[native German speaker, young male soldier, wide awake, quick, tense, determined]`
 - Ahlers: Sterling, `[native German speaker, experienced male sergeant around fifty, alert, firm, commanding]`
 - Thaler: Callum, `[native German speaker, male combat engineer, rough, blunt, angry, wide awake]`
+- Reinders: Marcus, `[native German speaker, male platoon leader around forty, alert, driven, firm]`
+- Kolb: Tamsin, `[native German speaker, female combat medic, wide awake, direct, firm]`
 - Wer einen gefallenen Truppführer ersetzt (Ordner `nachfolger`): Gideon, `[native German speaker, male soldier, wide
   awake, tense, firm]`
 
 Kurze Sätze spricht Eleven v4 oft zwei- oder dreimal hintereinander. Bei einzelnen Sätzen nur die letzte Fassung
 behalten, bei den Zahlen nimmt das Skript von selbst die letzte Reihe.
+
+Besser und billiger als einzelne Sätze: vier bis acht Sätze eines Sprechers in einem Auftrag, dazwischen `[long pause]` und
+vor jedem Satz seine Stimmung, etwa `[urgent]`. So entstanden die Missionen 2 und 3, ohne eine einzige Wiederholung. Die
+Pausen sind über eine Sekunde lang, dort lässt sich die Aufnahme sicher in einzelne Sätze schneiden.
 
 ### Funk
 

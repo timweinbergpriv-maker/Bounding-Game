@@ -165,7 +165,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | --- | --- |
 | Linksklick, Rahmen ziehen | Trupps auswählen (Umschalt: dazunehmen) |
 | Rechtsklick ins Gelände | Gehen, so wie es für den Trupp eingestellt ist |
-| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, Baustelle weiterbauen, Stützpunkt einnehmen, in einen Transportpanzer einsteigen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
+| Rechtsklick auf etwas | Was dazu passt: Gegner angreifen, Flagge einnehmen, Haus besetzen, Verwundeten bergen, behandeln oder zum Sanitätszelt bringen, hinter einer Mauer in Deckung gehen, Graben oder Sandsäcke besetzen, an einer geplanten Stellung mitbauen, Baustelle weiterbauen, Stützpunkt einnehmen, in einen Transportpanzer einsteigen. Es steht schon vor dem Klick neben der Maus und gilt auch für die Zeichen und auf der Lagekarte. Nur hingehen: „Vorrücken“ auf der Befehlskarte |
 | Rechte Maustaste halten | Befehlskarte: alles, was an dieser Stelle geht |
 | Tab oder Knopf „Verhalten“ auf der Trupptafel | Vorgehen, Eigenständigkeit, Schießen und Formation der ausgewählten Trupps einstellen. Das gilt sofort und für alle weiteren Befehle |
 | 1 bis 3 auf der Befehlskarte | Niederhalten, Rauch, Stürmen |
@@ -177,6 +177,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | I auf der Befehlskarte | Nur mit Pionieren: eine Grabenstellung ausheben, einen Graben mit einem Unterstand dahinter. Neben einem Vorposten entsteht sie vor ihm |
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | Beim Ziehen einer Stellung | Umschalt beim Loslassen setzt eine Ecke, die Rücktaste nimmt sie zurück, Eingabe beendet die Linie, R dreht die Vorderseite um, Rechtsklick oder Esc bricht ab. Bei der MG-Stellung legt das Ziehen fest, wohin sie schaut |
+| Rechte Maustaste auf einer geplanten Stellung halten | Mitbauen oder den Plan aufgeben. Was noch fehlt, ist im Gelände mit Absperrband markiert und auf der Lagekarte gestrichelt |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |
@@ -760,7 +761,8 @@ der Mehrspieler ist nur eine weitere `IGameSession`: Befehle gehen als dasselbe 
 Neben `MoveCommand` und `StopCommand` gibt es `ActCommand` für direkte Befehle: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen.
 Seit Etappe 4 gehört die Handgranate dazu, und `FortifyCommand` lässt Trupps entlang einer Linie bauen, auch mit
 Ecken (`Bends`) und mit einer Vorderseite (`Facing`). Welche Zellen das ergibt, rechnet `src/Sim/WorkLayout.cs`; die Simulation und die
-Vorschau beim Ziehen (`game/scripts/WorkPlacement.cs`) nehmen dieselbe Rechnung.
+Vorschau beim Ziehen (`game/scripts/WorkPlacement.cs`) nehmen dieselbe Rechnung. Was befohlen und noch nicht fertig ist, steht als
+`WorkPlan` in `Works` und gehört keinem Trupp: Mit `FortifyCommand.Joins` bauen weitere mit, `DropWorkCommand` gibt den Plan auf.
 Was ein Ziel braucht, steht auf der Befehlskarte (`OrderCard.cs`), der Rest auf der Trupptafel (`SquadPlate.cs`).
 
 Häuser sind in der Simulation Zellen: außen ein Ring aus Wand mit Türen und Fenstern, innen Räume (`Building`, `Houses.Plan`

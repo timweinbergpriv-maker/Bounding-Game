@@ -98,14 +98,19 @@ public sealed class Clearings
 
     private readonly int _width, _depth;
     private readonly byte[] _picture;
-    private readonly Dictionary<int, float> _open = [];
-    private readonly HashSet<int> _wanted = [];
+    private readonly float[] _open;
+    private readonly List<int> _notClosed = [];
+    /// <summary>The number of the update in which somebody last stood below a cell.</summary>
+    private readonly int[] _wanted;
+    private int _update;
     private readonly ImageTexture _texture;
 
     public Clearings(int mapWidth, int mapDepth)
     {
         (_width, _depth) = ((mapWidth + CellMetres - 1) / CellMetres, (mapDepth + CellMetres - 1) / CellMetres);
         _picture = new byte[_width * _depth];
+        _open = new float[_width * _depth];
+        _wanted = new int[_width * _depth];
         _texture = ImageTexture.CreateFromImage(Picture());
         WorldMaterials.OpenAbove(_texture);
     }
@@ -113,7 +118,7 @@ public sealed class Clearings
     /// <summary>Opens and closes the crowns step by step for the men at these places.</summary>
     public void Update(IEnumerable<Vector3> men, float seconds)
     {
-        _wanted.Clear();
+        _update++;
         foreach (var man in men)
         {
             int x = (int)(man.X / CellMetres), z = (int)(man.Z / CellMetres);
@@ -122,16 +127,25 @@ public sealed class Clearings
                 {
                     if (x + dx < 0 || z + dz < 0 || x + dx >= _width || z + dz >= _depth) continue;
                     var middle = new Vector2((x + dx + 0.5f) * CellMetres, (z + dz + 0.5f) * CellMetres);
-                    if (middle.DistanceTo(new Vector2(man.X, man.Z)) < Reach) _wanted.Add((z + dz) * _width + x + dx);
+                    if (middle.DistanceTo(new Vector2(man.X, man.Z)) >= Reach) continue;
+                    var cell = (z + dz) * _width + x + dx;
+                    _wanted[cell] = _update;
+                    if (_open[cell] > 0) continue;
+                    _open[cell] = float.Epsilon;
+                    _notClosed.Add(cell);
                 }
         }
         var isChanged = false;
-        foreach (var cell in _wanted) _open.TryAdd(cell, 0);
-        foreach (var (cell, open) in new List<KeyValuePair<int, float>>(_open))
+        for (var i = _notClosed.Count - 1; i >= 0; i--)
         {
-            var next = Mathf.MoveToward(open, _wanted.Contains(cell) ? 1 : 0, seconds * 2);
-            if (next <= 0) _open.Remove(cell);
-            else _open[cell] = next;
+            var cell = _notClosed[i];
+            var next = Mathf.MoveToward(_open[cell], _wanted[cell] == _update ? 1 : 0, seconds * 2);
+            _open[cell] = next;
+            if (next <= 0)
+            {
+                _notClosed[i] = _notClosed[^1];
+                _notClosed.RemoveAt(_notClosed.Count - 1);
+            }
             var value = (byte)(next * 255);
             isChanged |= _picture[cell] != value;
             _picture[cell] = value;

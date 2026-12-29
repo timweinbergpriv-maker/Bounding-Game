@@ -675,6 +675,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         GD.Print($"{_times.Count / Measured:0} pictures per second, typical {_times[_times.Count / 2]:0.0} ms, slowest percent {_times[_times.Count * 99 / 100]:0.0} ms, of it game code {_code / _times.Count:0.00} ms, drawing on the processor {_drawing / _times.Count:0.00} ms and on the graphics card {_card / _times.Count:0.00} ms, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.0} million triangles, "
             + $"{Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame)} draw calls");
+        TellSlowest();
         GetTree().Quit();
     }
 
@@ -698,8 +699,38 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         if (_isWeighing) return;
         _isWeighing = true;
         RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
-        GetTree().ProcessFrame += _watch.Restart;
-        RenderingServer.FramePreDraw += () => _code += _watch.Elapsed.TotalMilliseconds;
+        GetTree().ProcessFrame += NotePicture;
+        RenderingServer.FramePreDraw += () => _code += _codeNow = _watch.Elapsed.TotalMilliseconds;
+    }
+
+    /// <summary>What went on in one picture, to find out what holds up the slow ones.</summary>
+    private readonly record struct Picture(double All, double Code, bool HasStep, int Collections, double Paused);
+
+    private readonly List<Picture> _pictures = [];
+    private double _codeNow;
+    private int _tickBefore;
+    private int _collectionsBefore;
+    private double _pausedBefore;
+
+    private void NotePicture()
+    {
+        var (tick, collections, paused) = (session.Current.Tick, GC.CollectionCount(0), GC.GetTotalPauseDuration().TotalMilliseconds);
+        if (_watch.IsRunning) _pictures.Add(new Picture(_watch.Elapsed.TotalMilliseconds, _codeNow, tick != _tickBefore, collections - _collectionsBefore, paused - _pausedBefore));
+        (_tickBefore, _collectionsBefore, _pausedBefore) = (tick, collections, paused);
+        _watch.Restart();
+    }
+
+    /// <summary>Tells the slowest pictures from all others: how long they took, and how often there was a step of the match or a collection of garbage in them.</summary>
+    private void TellSlowest()
+    {
+        var sorted = _pictures.OrderByDescending(picture => picture.All).ToArray();
+        var some = Math.Max(1, sorted.Length / 50);
+        Tell("slowest fiftieth", sorted[..some]);
+        Tell("all others", sorted[some..]);
+        GD.Print($"garbage: {GC.CollectionCount(0)} collections, {GC.CollectionCount(1)} of the middle and {GC.CollectionCount(2)} of the last generation, server {System.Runtime.GCSettings.IsServerGC}, {System.Runtime.GCSettings.LatencyMode}");
+
+        static void Tell(string name, Picture[] pictures) => GD.Print($"{name}: {pictures.Average(one => one.All):0.0} ms, game code {pictures.Average(one => one.Code):0.0} ms, "
+            + $"with a step {pictures.Count(one => one.HasStep) * 100 / pictures.Length} %, with garbage collected {pictures.Count(one => one.Collections > 0) * 100 / pictures.Length} %, held up by it {pictures.Average(one => one.Paused):0.0} ms");
     }
 
     /// <summary>Lets the match go on, for three minutes at most, until there is what the view asks for.</summary>

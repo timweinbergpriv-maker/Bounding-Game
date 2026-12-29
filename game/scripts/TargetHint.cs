@@ -39,6 +39,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
         TargetKind.House => "Haus besetzen",
         TargetKind.Works => "Stellung beziehen",
         TargetKind.Obstacle => "Hindernis räumen",
+        TargetKind.WorkSite => "Mitbauen",
         TargetKind.Vehicle => "Aufsitzen",
         TargetKind.Mission => "Auftrag übernehmen",
         _ => "In Deckung gehen",

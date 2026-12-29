@@ -118,6 +118,7 @@ public partial class SoldierView : Node3D
     private float _setUp;
     private bool _hadLauncherInHand;
     private float _waiting;
+    private float _turnOfHis;
     private float _since;
     private float _vault;
     private (float Share, float Height) _wall = (0, 1);
@@ -210,7 +211,7 @@ public partial class SoldierView : Node3D
         _gearDepth = type is SquadType.Drone or SquadType.Jammer or SquadType.Medic || gear != GearType.None ? 0.11f : 0;
         _clock = number * 1.7f;
         // Not all men in the same picture.
-        _waiting = Mathf.PosMod(number * 0.618f, 1) * 0.1f;
+        _turnOfHis = Mathf.PosMod(number * 0.618f, 1);
         _rig = new SoldierRig(weapon switch { WeaponType.MachineGun => WeaponModel.MachineGun, WeaponType.Marksman => WeaponModel.Marksman, _ => WeaponModel.Rifle }, uniform);
         if (type == SquadType.Medic) _rig.Wear(MedicBag);
         if (type == SquadType.Drone) _rig.Wear(DroneCase);
@@ -422,7 +423,7 @@ public partial class SoldierView : Node3D
         if (ShowsSigns) ShowAlert(state);
 
         _waiting += seconds;
-        if (_posture is not null && _doll is null && _waiting < Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause)) return;
+        if (!IsHisTurn(_posture is null || _doll is not null ? 0 : Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause), seconds)) return;
         var step = _waiting;
         _waiting = 0;
         var isHasty = state.Activity != Activity.Idle || _sinceShot < 1 || state.Gesture is Gesture.ThrowingGrenade or Gesture.ThrowingSmoke or Gesture.Launching or Gesture.ServingMortar
@@ -437,6 +438,18 @@ public partial class SoldierView : Node3D
         _rig.Basis = new Basis(_slope) * new Basis(Vector3.Up, _yaw);
         BeBlasted();
         if (_untilLimp > 0) GoLimpSoon(step);
+    }
+
+    /// <summary>
+    /// The men take turns, so that no picture has to change the bodies of all of them. After a slow picture they would all be due at
+    /// once and make the next one slow as well, therefore a picture never counts for more than half a pause.
+    /// </summary>
+    private bool IsHisTurn(float pause, float seconds)
+    {
+        _turnOfHis += pause > 0 ? Mathf.Min(seconds, pause / 2) : seconds;
+        if (_turnOfHis < pause) return false;
+        _turnOfHis %= pause > 0 ? pause : 1;
+        return true;
     }
 
     /// <summary>Whoever is pulled along while he is down comes to lie on his back with his head towards his helper.</summary>
@@ -784,6 +797,9 @@ public partial class SoldierView : Node3D
     private const float LimpAfter = 0.24f;
 
     private Transform3D Rig => new(new Basis(Vector3.Up, _lainYaw), GlobalPosition + _rig.Position);
+
+    /// <summary>Has the limp bodies made in his size. All men are of the same.</summary>
+    public void Stock(Ragdolls dolls) => dolls.Stock(_rig);
 
     /// <summary>The blast takes him away as a limp body. False when too many are in the air already.</summary>
     private bool BeThrown(float rise)

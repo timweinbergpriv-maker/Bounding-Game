@@ -46,7 +46,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
         AddChild(_target);
 
         // Until the player saves groups of his own, the keys select the squads in order.
-        var own = session.Current.Squads.Where(squad => squad.Player == session.Player);
+        var own = session.Current.Squads.Where(squad => squad.Player == session.Player && Allies.NameOf(session, squad.Id) is null);
         foreach (var (squad, index) in own.Take(9).Select((squad, index) => (squad, index))) _groups[index + 1] = [squad.Id];
         hud.Groups = _groups;
         hud.HandOverWanted += HandOver;
@@ -281,7 +281,7 @@ public partial class CommandInput(IGameSession session, BattleViews views, ArmyV
     {
         foreach (var squad in session.Current.Squads)
         {
-            if (squad.Player != session.Player || !_knownSquads.Add(squad.Id)) continue;
+            if (squad.Player != session.Player || Allies.NameOf(session, squad.Id) is not null || !_knownSquads.Add(squad.Id)) continue;
             var preset = Conducts.Preset;
             if (preset != Conduct.Standard) planning.Send(new ConductCommand([squad.Id], preset.Formation, preset.Approach, preset.Freedom, preset.FireRule));
             if (_groups.Values.Any(group => group.Contains(squad.Id))) continue;
