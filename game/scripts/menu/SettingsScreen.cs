@@ -5,7 +5,7 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>All settings, opened from the title screen or from the pause menu. Changes apply at once, and the picture beside them shows it.</summary>
+/// <summary>All settings, opened from the title screen or from the pause menu. Changes apply at once, and over a match the picture beside them shows it.</summary>
 /// <param name="isInMatch">Opened over a match, whose own menu offers the way to report an error.</param>
 public partial class SettingsScreen(Action close, bool isInMatch = false) : MenuPage("Einstellungen", close)
 {
@@ -21,8 +21,8 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
     private MenuEntry _resetEntry = null!;
     private Action _reset = () => { };
 
-    /// <summary>What is behind the menu stays in sight there, so that one sees at once what a setting does.</summary>
-    protected override Control Window => _window;
+    /// <summary>The battlefield stays in sight there, so that one sees at once what a setting does. Behind the main menu there is only a map.</summary>
+    protected override Control? Window => isInMatch ? _window : null;
 
     protected override void Fill()
     {
@@ -33,8 +33,8 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         _window.SetAnchorsPreset(LayoutPreset.FullRect);
         (_window.OffsetLeft, _window.OffsetRight, _window.OffsetTop, _window.OffsetBottom) = (Left + RowsWidth + 50, -Right, Top, -Bottom - HelpHeight - 24);
         AddChild(_help);
-        _help.SetAnchorsPreset(LayoutPreset.BottomWide);
-        (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (Left + RowsWidth + 50, -Right, -Bottom - HelpHeight, -Bottom);
+        _help.SetAnchorsPreset(isInMatch ? LayoutPreset.BottomWide : LayoutPreset.FullRect);
+        (_help.OffsetLeft, _help.OffsetRight, _help.OffsetTop, _help.OffsetBottom) = (Left + RowsWidth + 50, -Right, isInMatch ? -Bottom - HelpHeight : Top, -Bottom);
         _wide = AddColumn(0, 1);
 
         AddTab("Spiel", "Sprache, Schrift, Speichern und womit neue Trupps anfangen.",

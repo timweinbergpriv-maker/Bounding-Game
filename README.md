@@ -721,8 +721,8 @@ Hilfe braucht.
 - `game/scripts/operation`: Anzeige der Operation. `OperationPanel.cs` ist die Leiste rechts, `BuildPlacement.cs` wählt den Bauplatz, `OperationMarks.cs` zeichnet Orte, Gebäude, Nachschubwege und Lastwagen im Gelände und auf der Lagekarte, `TruckView.cs` zeigt die Lastwagen. Ob ein Platz taugt, sagt `src/Sim/BuildRules.cs` der Anzeige und der Simulation gleich.
 - `game/scripts/sound`: Ton. `Sounds.cs` nennt alle Klänge mit Lautstärke und Reichweite, die Aufnahmen und ihre Quellen liegen in `game/audio`. `Shouts.cs` ordnet den Zurufen der Soldaten ihre Aufnahmen zu; ein neuer Zuruf in der Simulation braucht dort einen Eintrag.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
-  Seite erbt von `MenuPage` (mit `IsTab` ist sie ein Reiter des Hauptmenüs), Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeigt `Backdrop.cs`
-  zufällige kleine Gefechte in 3D (`src/Sim/Skirmish.cs`).
+  Seite erbt von `MenuPage` (mit `IsTab` ist sie ein Reiter des Hauptmenüs), Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeichnet `MapBackdrop.cs`
+  eine Geländekarte, auf der zufällige kleine Gefechte laufen (`src/Sim/Skirmish.cs`).
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
