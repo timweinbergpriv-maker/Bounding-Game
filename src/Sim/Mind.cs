@@ -162,6 +162,8 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderOrder(Contact? threat)
     {
+        // Badly wounded he lets himself down to their end: halfway up nobody could reach him.
+        if (self is { Climbed: not null, IsCarried: false } && Condition.Wound == Wound.Severe && self.Action is not MoveAction) self.LeaveStairs();
         // Nobody stays on the stairs, where he blocks the way: without anywhere to go he takes a place at their nearer end.
         if (self is { OrderedPlace: null, Climbed: not null, Duty: null } && self.Action is not MoveAction)
             (self.OrderedPlace, self.OrderedStorey) = (self.Position, self.Storey);

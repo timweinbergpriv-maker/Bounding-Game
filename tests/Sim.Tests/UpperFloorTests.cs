@@ -180,6 +180,23 @@ public class UpperFloorTests
     }
 
     [Fact]
+    public void Who_is_badly_hurt_on_the_stairs_is_reached_by_the_others()
+    {
+        var reached = 0;
+        for (var seed = 1u; seed <= 10; seed++)
+        {
+            var (simulation, squad, _) = Occupied(seed, seconds: 0);
+            for (var i = 0; i < 2000 && !squad.Members.Any(man => man != squad.Leader && man.Climbed is > 1 and < 3); i++) simulation.Step();
+            var victim = squad.Members.First(man => man != squad.Leader && man.Climbed is > 1 and < 3);
+            victim.World.Combat.Strike(victim, Wound.Severe);
+            Run(simulation, 60);
+            Assert.True(victim.Climbed is null, $"With seed {seed} he still lies on the stairs.");
+            if (victim.Condition.IsTended || !victim.Condition.IsBleeding) reached++;
+        }
+        Assert.InRange(reached, 9, 10);
+    }
+
+    [Fact]
     public void A_match_saved_while_men_are_on_the_stairs_goes_on_the_same()
     {
         var map = new GameMap(200, 70);
