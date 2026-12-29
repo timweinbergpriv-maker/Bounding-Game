@@ -23,6 +23,11 @@ public partial class Main : Node3D
     /// <summary>How far in front of the own men the camera looks at the start.</summary>
     private const float CameraLead = 18;
 
+    /// <summary>A match that goes on over a line that is already there, on its way from one scene to the next.</summary>
+    private sealed record Handover(IGameSession Session, UdpTransport? Line, RouterPort? Router);
+
+    private static Handover? _carried;
+
     private readonly MatchLaunch _launch = MatchLaunch.Next;
     private readonly NetStatus _status = new();
     private IGameSession? _session;
@@ -53,12 +58,24 @@ public partial class Main : Node3D
     /// <summary>What happened to the answer the host last put in, for the line below the invitation.</summary>
     private string _answerNote = "";
     private bool _hasKnocked;
+    private bool _isHandedOn;
+    private double _runningFor;
 
     public override void _Ready()
     {
         RunLog.Start(GetTree());
         _errorsBefore = RunLog.Failures;
         _map = _launch.Loaded is { } saved ? saved.View?.Map : _launch.Map;
+        if (_carried is { } carried)
+        {
+            // The next match with the same player. Session, line and router go on as they are.
+            _carried = null;
+            GetTree().Paused = false;
+            Prepare(_launch.Kind == MatchKind.Host ? "Bounding – Host" : "Bounding – Mitspieler");
+            (_line, _router) = (carried.Line, carried.Router);
+            Open(carried.Session);
+            return;
+        }
         switch (_launch.Kind)
         {
             case MatchKind.Local:
@@ -72,6 +89,7 @@ public partial class Main : Node3D
                         Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
+                        Level = loaded.Session.Level ?? _launch.Level,
                         Mode = loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves) : null,
                     };
@@ -92,7 +110,7 @@ public partial class Main : Node3D
                 [
                     simulation.Mode switch
                     {
-                        GameMode.Operation => new OperationBot(1, simulation.Map),
+                        GameMode.Operation => new OperationBot(1, simulation.Map, _launch.Level),
                         GameMode.Defence => new WaveBot(1, simulation.Map),
                         _ => new GarrisonBot(1, simulation.Map),
                     },
@@ -128,6 +146,7 @@ public partial class Main : Node3D
 
     public override void _ExitTree()
     {
+        if (_isHandedOn) return;
         (_session as IDisposable)?.Dispose();
         _joining?.Dispose();
         _line?.Dispose();
@@ -194,6 +213,7 @@ public partial class Main : Node3D
         _session = session;
         (session as LocalSession)?.RunInBackground();
         (session as HostSession)?.RunInBackground();
+        if (session is IRematch rematch) rematch.Restarted += BeginAnew;
         var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;
@@ -324,14 +344,20 @@ public partial class Main : Node3D
     {
         var host = _session as HostSession;
         var client = _session as ClientSession;
-        if (host?.State == HostState.WaitingForPlayers && _line is not null)
+        // Once the match is decided nobody waits for anybody. Who is gone then has simply gone home.
+        var isDecided = _session!.Current.Operation is { Winner: >= 0 };
+        if (isDecided)
+        {
+            _status.Say("");
+        }
+        else if (host?.State == HostState.WaitingForPlayers && _line is not null)
         {
             _untilNotice -= delta;
-            if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _line), 1);
+            if (_untilNotice <= 0) (_hostNotice, _untilNotice) = (NetStatus.ExplainHost(_router, _line, host.Missing), 1);
             var note = !_hasKnocked ? _answerNote
                 : _line.IsKnocking ? "Antwort angenommen. Verbinde mit deinem Mitspieler …"
                 : NetStatus.AdviseHost(_launch.Port);
-            _status.Say("Warte auf Mitspieler …", note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
+            _status.Say(NetStatus.Waiting(host.Missing), note.Length == 0 ? _hostNotice.Details : Words.Of($"{_hostNotice.Details}\n\n{note}"), _hostNotice.Invite,
                 _hostNotice.TakesAnswer ? ("Antwort einfügen", TakeAnswer) : null);
         }
         else if (host is not null)
@@ -340,8 +366,21 @@ public partial class Main : Node3D
             (_hasKnocked, _answerNote) = (false, "");
             _status.Say("");
         }
-        else if (client?.State == ClientState.Lost) _status.Say(NetStatus.Explain(client.Problem), Words.Of($"{NetStatus.Advise(client.Problem)}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
-        else _status.Say("");
+        else if (client?.State == ClientState.Rejoining)
+        {
+            _status.Say("Die Verbindung ist abgebrochen.", "Das Spiel versucht, wieder beizutreten. Die Partie hält solange an.\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü.");
+        }
+        else if (client?.State == ClientState.Lost)
+        {
+            var advice = NetStatus.Advise(client.Problem, _launch.Invite is not null);
+            _status.Say(NetStatus.Explain(client.Problem), advice.Length == 0
+                ? "Über das Menü (Esc) kommst du zurück zum Hauptmenü."
+                : Words.Of($"{advice}\nÜber das Menü (Esc) kommst du zurück zum Hauptmenü."));
+        }
+        else
+        {
+            _status.Say("");
+        }
         if (host is not null) _status.Report("Host", host.RoundTripMs, host.Received, host.Sent);
         if (client is not null) _status.Report("Mitspieler", client.RoundTripMs, client.Received, client.Sent);
 
@@ -355,6 +394,9 @@ public partial class Main : Node3D
             session.Send(new MoveCommand(squads, new Order(target, null, Formation.Line, Approach.Fast)));
         }
 
+        if (isRunning) _runningFor += delta;
+        if (_launch.RematchAfter > 0 && _runningFor > _launch.RematchAfter && _session is IRematch { WantsRematch: false } again) again.AskForRematch();
+
         _untilLog -= delta;
         if (!_launch.IsLogged || _untilLog > 0) return;
         _untilLog = 1;
@@ -367,6 +409,14 @@ public partial class Main : Node3D
             + $" in {(host?.Received ?? client!.Received).BytesPerSecond / 1000:0.0} kB/s"
             + $" out {(host?.Sent ?? client!.Sent).BytesPerSecond / 1000:0.0} kB/s"
             + (client is not null ? $" picture {client.PictureDelaySeconds * 1000:0} ms behind" : ""));
+    }
+
+    /// <summary>Both players wanted another match and the session has begun it. Everything that shows a match is made anew for it.</summary>
+    private void BeginAnew()
+    {
+        _carried = new Handover(_session!, _line, _router);
+        _isHandedOn = true;
+        GetTree().ReloadCurrentScene();
     }
 
     private ITransport Line(ITransport transport) =>

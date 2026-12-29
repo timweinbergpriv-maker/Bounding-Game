@@ -91,6 +91,7 @@ public partial class NetStatus : CanvasLayer
         ClientProblem.Unreachable => "Unter dieser Adresse antwortet kein Spiel.",
         ClientProblem.OtherVersion => "Dein Mitspieler hat eine andere Fassung des Spiels.",
         ClientProblem.Full => "Dieses Spiel ist schon voll besetzt.",
+        ClientProblem.HostLeft => "Dein Mitspieler hat das Spiel beendet.",
         _ => "Die Verbindung ist abgebrochen.",
     };
 
@@ -103,7 +104,17 @@ public partial class NetStatus : CanvasLayer
             $"Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort})."),
         ClientProblem.OtherVersion => "Ihr braucht beide dieselbe Fassung. Holt euch beide die neueste.",
         ClientProblem.Full => "Dort spielen schon zwei.",
-        _ => "Dein Mitspieler hat das Spiel beendet, oder die Leitung ist weg.",
+        ClientProblem.HostLeft => "",
+        _ when byInvite => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt mit seiner Einladung neu bei.",
+        _ => "Das Spiel kam nicht von allein wieder hinein. Hat dein Mitspieler das Spiel noch offen, tritt neu bei.",
+    };
+
+    /// <summary>What a host is told in large letters while a place in his match is empty.</summary>
+    public static string Waiting(Absence missing) => missing switch
+    {
+        Absence.Left => "Dein Mitspieler hat das Spiel verlassen.",
+        Absence.LineBroke => "Die Verbindung zu deinem Mitspieler ist abgebrochen.",
+        _ => "Warte auf Mitspieler …",
     };
 
     /// <summary>What someone who joins by invitation is told while the host does not answer yet.</summary>
@@ -120,24 +131,36 @@ public partial class NetStatus : CanvasLayer
     /// What a host who waits has to know: the invitation to pass on, and whether the other player
     /// gets in by himself or has to send an answer back.
     /// </summary>
-    public static (string Details, Offer? Invite, bool TakesAnswer) ExplainHost(RouterPort? router, UdpTransport line)
+    /// <param name="missing">Why the place is empty: someone who was in the match before is told other things than a newcomer.</param>
+    public static (string Details, Offer? Invite, bool TakesAnswer) ExplainHost(RouterPort? router, UdpTransport line, Absence missing = Absence.NotYetThere)
     {
         if (line.Search == AddressSearch.Asking) return ("Suche den Weg ins Internet …", null, false);
         var invite = line.Describe();
         var isOpen = router is { State: RouterState.Open, Address: not null };
         // What the router has promised beats what a server has seen.
         if (isOpen) invite = invite with { Public = new IPEndPoint(router!.Address!, router.PublicPort) };
-        if (invite.IsEmpty) return ("Dieser Rechner hängt an keinem Netzwerk. So kann niemand beitreten.", null, false);
+        if (invite.IsEmpty)
+        {
+            return (missing == Absence.NotYetThere
+                ? "Dieser Rechner hängt an keinem Netzwerk. So kann niemand beitreten."
+                : "Dieser Rechner hängt gerade an keinem Netzwerk. Die Partie hält an, bis dein Mitspieler wieder hereinkommt.", null, false);
+        }
 
         var offer = new Offer("Einladung kopieren", "Einladung kopiert", invite.Code);
-        const string PassOn = "Schick deinem Mitspieler die Einladung. Er fügt sie unter „Mehrspieler“ ein und tritt bei.";
-        if (isOpen) return (Lines(PassOn, "Dein Router lässt ihn durch."), offer, false);
+        var passOn = missing switch
+        {
+            Absence.Left => "Die Partie hält an. Mit deiner Einladung kann er wieder beitreten.",
+            Absence.LineBroke when line.IsKnocking => "Die Partie hält an. Das Spiel versucht, ihn wieder hereinzuholen. Deine Einladung gilt weiter.",
+            Absence.LineBroke => "Die Partie hält an. Er kam nicht von allein zurück. Mit deiner Einladung kann er wieder beitreten.",
+            _ => "Schick deinem Mitspieler die Einladung. Er fügt sie unter „Mehrspieler“ ein und tritt bei.",
+        };
+        if (isOpen) return (Lines(passOn, "Dein Router lässt ihn durch."), offer, false);
         if (invite.Public is null && invite.Global is null)
-            return (Lines("Das Spiel findet keinen Weg ins Internet. Im selben Netzwerk klappt es trotzdem.", PassOn), offer, false);
+            return (Lines("Das Spiel findet keinen Weg ins Internet. Im selben Netzwerk klappt es trotzdem.", passOn), offer, false);
         var hard = !line.KeepsPort && invite.Global is null
             ? "Dein Anschluss macht es Mitspielern schwer hereinzukommen. Klappt es nicht, eröffnet besser er das Spiel."
             : "";
-        return (Lines(PassOn, "Kommt er nicht von allein herein, zeigt ihm sein Spiel eine Antwort für dich. Die fügst du hier ein.", hard), offer, true);
+        return (Lines(passOn, "Kommt er nicht von allein herein, zeigt ihm sein Spiel eine Antwort für dich. Die fügst du hier ein.", hard), offer, true);
     }
 
     /// <summary>What to try when both games called each other and still did not meet.</summary>

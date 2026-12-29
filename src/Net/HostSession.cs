@@ -9,6 +9,19 @@ public enum HostState : byte
     Running,
 }
 
+/// <summary>Why a place in the match is empty.</summary>
+public enum Absence : byte
+{
+    /// <summary>Nobody has been there yet.</summary>
+    NotYetThere,
+
+    /// <summary>The player left, or his game was closed.</summary>
+    Left,
+
+    /// <summary>The line to him broke. His game may still be running and try to come back.</summary>
+    LineBroke,
+}
+
 /// <param name="TicksPerSnapshot">1 sends the state 20 times a second, 2 sends it 10 times.</param>
 /// <param name="MostCommandsPerSecond">More than this from one client is dropped.</param>
 /// <param name="GreetingSeconds">Who has not introduced himself by then is disconnected.</param>
@@ -18,7 +31,7 @@ public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSe
 /// The host's side of a network match. It runs the one and only simulation, takes the commands
 /// of the clients and sends each of them what his own men see, and nothing else.
 /// </summary>
-public sealed class HostSession : IGameSession, IDisposable
+public sealed class HostSession : IGameSession, IRematch, IDisposable
 {
     /// <summary>How far back a snapshot may lie to still serve as a baseline, on both sides.</summary>
     internal const int HistoryTicks = 64;
@@ -26,11 +39,13 @@ public sealed class HostSession : IGameSession, IDisposable
     /// <summary>Events that could not be delivered for this long are given up.</summary>
     internal const int EventTicks = 2 * Simulation.TicksPerSecond;
 
-    private readonly Simulation _simulation;
-    private readonly SimulationLoop _loop;
     private readonly ITransport _transport;
     private readonly HostOptions _options;
-    private readonly MatchSetup _setup;
+    private Simulation _simulation;
+    private SimulationLoop _loop;
+    private MatchSetup _setup;
+    private int _match;
+    private bool _runsInBackground;
     private readonly Dictionary<int, Guest> _guests = [];
     private readonly ByteWriter _writer = new();
     private readonly ByteWriter _scratch = new();
@@ -45,11 +60,16 @@ public sealed class HostSession : IGameSession, IDisposable
         _loop = new SimulationLoop(_simulation, [.. Enumerable.Range(0, setup.Players)]);
         Previous = Current = _loop.Current(player);
         transport.Connected += peer => _guests[peer] = new Guest(peer) { CommandAllowance = _options.MostCommandsPerSecond };
-        transport.Disconnected += (peer, _) => _guests.Remove(peer);
+        transport.Disconnected += (peer, cause) =>
+        {
+            if (_guests.Remove(peer, out var guest) && guest.Player >= 0)
+                Missing = cause == DisconnectCause.TimedOut ? Absence.LineBroke : Absence.Left;
+        };
         transport.Received += Receive;
     }
 
     public event Action<Snapshot>? Ticked;
+    public event Action? Restarted;
 
     public int Player { get; }
     public GameMap Map => _loop.Map;
@@ -61,8 +81,17 @@ public sealed class HostSession : IGameSession, IDisposable
         ? HostState.Running
         : HostState.WaitingForPlayers;
 
+    /// <summary>Why the match waits, while it does.</summary>
+    public Absence Missing { get; private set; }
+
+    public bool WantsRematch { get; private set; }
+    public bool OtherWantsRematch => Players.Any(guest => guest.WantsRematch);
+    public bool CanRematch => State == HostState.Running;
+
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
+
+    private IEnumerable<Guest> Players => _guests.Values.Where(guest => guest.Player >= 0);
 
     /// <summary>For tests, which compare what a client is shown with what really happens.</summary>
     internal Simulation Simulation => _simulation;
@@ -74,7 +103,15 @@ public sealed class HostSession : IGameSession, IDisposable
     public void Send(Command command) => _loop.Submit(Player, command);
 
     /// <summary>Works out the steps on another thread from now on. To be called before the view is made.</summary>
-    public void RunInBackground() => _loop.RunInBackground();
+    public void RunInBackground()
+    {
+        _runsInBackground = true;
+        _loop.RunInBackground();
+    }
+
+    public void AskForRematch() => Wish(true);
+
+    public void TakeBackRematch() => Wish(false);
 
     public void Advance(double seconds)
     {
@@ -93,6 +130,12 @@ public sealed class HostSession : IGameSession, IDisposable
         if (State != HostState.Running)
         {
             _loop.Rest();
+            _transport.Flush();
+            return;
+        }
+        if (WantsRematch && Players.All(guest => guest.WantsRematch))
+        {
+            Restart();
             _transport.Flush();
             return;
         }
@@ -136,7 +179,7 @@ public sealed class HostSession : IGameSession, IDisposable
         guest.Events.RemoveAll(simEvent => simEvent.Tick <= Math.Max(guest.Confirmed, wire.Tick - EventTicks));
 
         _writer.Clear();
-        _writer.Byte((byte)MessageType.Snapshot);
+        _writer.Byte((byte)Welcome.SnapshotTypeOf(_match));
         SnapshotCodec.Write(_writer, wire, baseline, guest.Events);
         Pieces.Send(_transport, guest.Peer, _writer.Written, ref guest.PieceNumber, _scratch, Sent);
         guest.Sent.Add(wire);
@@ -163,6 +206,10 @@ public sealed class HostSession : IGameSession, IDisposable
                     guest.CommandAllowance--;
                     // Whether the squads are his own is checked by the simulation.
                     _loop.Submit(guest.Player, command);
+                    break;
+                case MessageType.Rematch when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    guest.WantsRematch = reader.Byte() != 0;
+                    reader.End();
                     break;
                 case MessageType.Received when guest.Player >= 0:
                     var confirmed = reader.UInt(int.MaxValue) - 1;
@@ -195,9 +242,55 @@ public sealed class HostSession : IGameSession, IDisposable
         else
         {
             guest.Player = free[0];
-            new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot).Write(_writer);
+            Missing = Absence.NotYetThere;
+            WriteWelcome(guest);
         }
         Transmit(guest, _writer.Written, Delivery.Reliable);
+        // Someone who comes back has to hear again what was said while he was away.
+        if (refusal == Refusal.None && WantsRematch) Tell(guest);
+    }
+
+    private void WriteWelcome(Guest guest) =>
+        new Welcome(guest.Player, _setup.Map, _setup.Conditions, Simulation.TicksPerSecond, _options.TicksPerSnapshot, _match).Write(_writer);
+
+    private void Wish(bool wants)
+    {
+        if (WantsRematch == wants) return;
+        WantsRematch = wants;
+        foreach (var guest in Players) Tell(guest);
+    }
+
+    private void Tell(Guest guest)
+    {
+        _writer.Clear();
+        _writer.Byte((byte)MessageType.RematchWish);
+        _writer.Byte((byte)(WantsRematch ? 1 : 0));
+        Transmit(guest, _writer.Written, Delivery.Reliable);
+    }
+
+    /// <summary>The same players and the same map again, with other luck.</summary>
+    private void Restart()
+    {
+        // A step that is still being worked out belongs to the old match and has to be over first.
+        _loop.Settle();
+        _match++;
+        _setup = _setup with { Seed = unchecked(_setup.Seed * 747796405u + 2891336453u) };
+        _simulation = _setup.CreateSimulation();
+        _loop = new SimulationLoop(_simulation, [.. Enumerable.Range(0, _setup.Players)]);
+        if (_runsInBackground) _loop.RunInBackground();
+        Previous = Current = _loop.Current(Player);
+        WantsRematch = false;
+        foreach (var guest in Players)
+        {
+            guest.BeginAnew();
+            _writer.Clear();
+            WriteWelcome(guest);
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+        // Whoever listened did so to the old match. The view is made anew and listens again.
+        var restarted = Restarted;
+        (Ticked, Restarted) = (null, null);
+        restarted?.Invoke();
     }
 
     private static void Confirm(Guest guest, int tick)
@@ -242,9 +335,19 @@ public sealed class HostSession : IGameSession, IDisposable
         public int Confirmed { get; set; } = -1;
 
         public int ConfirmableFrom { get; set; }
+        public bool WantsRematch { get; set; }
         public List<WireSnapshot> Sent { get; } = [];
         public List<WireEvent> Events { get; } = [];
-        public TextTable Texts { get; } = new();
+        public TextTable Texts { get; private set; } = new();
         public uint PieceNumber;
+
+        /// <summary>Forgets everything about the match that is over. The line and its piece numbers stay.</summary>
+        public void BeginAnew()
+        {
+            (IsNew, Confirmed, ConfirmableFrom, WantsRematch) = (true, -1, 0, false);
+            Sent.Clear();
+            Events.Clear();
+            Texts = new TextTable();
+        }
     }
 }
