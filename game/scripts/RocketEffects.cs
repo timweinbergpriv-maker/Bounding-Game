@@ -16,7 +16,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
     private const int MostPuffs = 512;
 
     private static readonly Color SmokeColor = new("a5a196");
-    private static readonly Color DustColor = new("b9a27c");
+    private static Color DustColor => FireEffects.Dimmed(new Color("b9a27c"));
 
     private readonly List<Flight> _flights = [];
     private MultiMesh _rockets = null!;

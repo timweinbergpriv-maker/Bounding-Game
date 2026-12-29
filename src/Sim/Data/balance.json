@@ -19,7 +19,7 @@
     "Drone": { "size": 3, "fireteams": 1, "part": "Rear" },
     "Jammer": { "size": 2, "fireteams": 1, "part": "Rear" },
     "Mortar": { "size": 4, "fireteams": 1, "part": "Rear", "gear": "Mortar" },
-    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6 },
+    "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6, "thermal": true },
     "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" },
     "Tank": { "size": 4, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Tank" }
   },
@@ -96,6 +96,19 @@
     "callRange": 30, "callRangeInCombat": 15, "callSeconds": 1, "signalRange": 50, "radioSeconds": 3,
     "allRoundRange": 8, "behind": 0.05, "smokeSight": 4, "inShadow": 0.3,
     "vehicleRange": 1.8, "vehicleSize": 5
+  },
+  "conditions": {
+    "daylight": {
+      "Day": { "hearing": 1 },
+      "Dusk": { "sight": 260, "hearing": 1.2 },
+      "Night": { "sight": 100, "thermalSight": 500, "hearing": 1.5 }
+    },
+    "weather": {
+      "Clear": { "hearing": 1, "shotError": 1 },
+      "Rain": { "sight": 400, "hearing": 0.5, "shotError": 1.3 },
+      "Fog": { "sight": 120, "hearing": 1, "shotError": 1 },
+      "Snow": { "sight": 200, "hearing": 0.6, "shotError": 1.2 }
+    }
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
   "suppression": {

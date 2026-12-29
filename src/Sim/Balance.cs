@@ -24,7 +24,7 @@ public sealed record FormationValues(float LineSpacing, float ColumnSpacing, flo
 /// keep still, with a scope and binoculars.
 /// </summary>
 public sealed record SquadValues(
-    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null)
+    int Size, int Fireteams, SquadPart Part, WeaponType Weapon = WeaponType.Rifle, GearType Gear = GearType.None, int Carriers = 1, float Sight = 1, VehicleType? Vehicle = null, bool Thermal = false)
 {
     /// <summary>Whether the man with this number has the weapon and the gear. Alone, he has everything.</summary>
     public bool IsCarrier(int number, int size) => number >= Math.Min(1, size - 1) && number <= Carriers;
@@ -106,6 +106,17 @@ public sealed record PerceptionValues(
 /// the uncertainty back down to <see cref="ShotConfirmsWithin"/>.
 /// </summary>
 public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace, float ShotConfirmsWithin);
+
+/// <summary>
+/// What the time of day does. Sight is the distance in metres at which a man can no longer be made out with the naked eye,
+/// thermal sight the same through a thermal sight; without a number the light does not limit it.
+/// </summary>
+public sealed record DaylightValues(float Hearing, float? Sight = null, float? ThermalSight = null);
+
+/// <summary>What rain, fog or snow in the air do. This sight also holds for thermal sights and muzzle flashes.</summary>
+public sealed record WeatherValues(float Hearing, float ShotError, float? Sight = null);
+
+public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
@@ -288,6 +299,7 @@ public sealed record Balance(
     PostureValues Postures,
     Dictionary<WeaponType, WeaponValues> Weapons,
     PerceptionValues Perception,
+    ConditionRules Conditions,
     TrackingValues Tracking,
     SuppressionValues Suppression,
     MoraleValues Morale,
