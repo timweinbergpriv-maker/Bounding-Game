@@ -23,6 +23,12 @@ public partial class Radio(IGameSession session) : Node
     private const float SecondsWorthSending = 9;
     private const float SecondsRoutineIsWorthSending = 3;
 
+    /// <summary>For this long nobody repeats what another squad has just reported. The log counts him in.</summary>
+    private const float SecondsWithoutRepeat = 15;
+
+    /// <summary>Whose call was on the air within this time is still being listened for by those who answer him.</summary>
+    private const float SecondsAwaitingAnswer = 15;
+
     private const float SecondsUnderFire = 5;
     private const float SecondsInFight = 20;
     private const float NearMiss = 14;
@@ -45,6 +51,8 @@ public partial class Radio(IGameSession session) : Node
     private readonly Queue<AudioStream> _sentences = [];
     private readonly Dictionary<int, double> _underFire = [];
     private readonly Dictionary<int, double> _inFight = [];
+    private readonly Dictionary<string, (double Time, int Squad)> _sent = [];
+    private readonly Dictionary<int, double> _heard = [];
     private int? _sender;
     private int _nextPlayer;
     private float _wait;
@@ -52,7 +60,8 @@ public partial class Radio(IGameSession session) : Node
 
     private sealed record Message(int SoldierId, int SquadId, int? To, double Time, List<string> Sentences)
     {
-        public bool IsRoutine => Sentences.All(RadioVoices.IsRoutine);
+        public string Text => string.Join(". ", Sentences);
+        public RadioWeight Weight => Sentences.Max(RadioWeights.OfSentence);
     }
 
     /// <summary>A sound on its way to the microphone.</summary>
@@ -155,8 +164,10 @@ public partial class Radio(IGameSession session) : Node
 
     private void StartNext()
     {
-        _waiting.RemoveAll(message => _time - message.Time > (message.IsRoutine ? SecondsRoutineIsWorthSending : SecondsWorthSending));
-        if (_waiting.Count == 0 || (_waiting.Find(message => !message.IsRoutine) ?? _waiting[0]) is not { } next) return;
+        _waiting.RemoveAll(message => _time - message.Time > (message.Weight == RadioWeight.Routine && !IsAwaited(message) ? SecondsRoutineIsWorthSending : SecondsWorthSending)
+            || IsRepeat(message));
+        // A call and its answer belong together. Otherwise the weightiest comes first, and of those the oldest.
+        if ((_waiting.Find(IsAwaited) ?? _waiting.MaxBy(message => message.Weight)) is not { } next) return;
         _waiting.Remove(next);
         // Whoever went down in the meantime says nothing any more.
         if (Find(session.Current, next.SoldierId) is not { Wound: < Wound.Critical } sender) return;
@@ -176,6 +187,8 @@ public partial class Radio(IGameSession session) : Node
             _sentences.Enqueue(callSign);
         foreach (var recording in recordings) _sentences.Enqueue(recording);
 
+        _sent[next.Text] = (_time, next.SquadId);
+        _heard[next.SquadId] = _time;
         _sender = sender.Id;
         _voice.PitchScale = Shouts.PitchOf(sender.Id);
         _key.Stream = RadioVoices.KeyDown;
@@ -183,6 +196,13 @@ public partial class Radio(IGameSession session) : Node
         _hiss.Play();
         _wait = KeyToVoice;
     }
+
+    /// <summary>True for an answer to a squad that has just been heard.</summary>
+    private bool IsAwaited(Message message) => message.To is { } to && IsWithin(_heard, to, SecondsAwaitingAnswer);
+
+    /// <summary>True when another squad has just said the same. Answers, also those to the player, are meant for somebody and always count.</summary>
+    private bool IsRepeat(Message message) => message.To is null && !message.Sentences.Contains("Verstanden")
+        && _sent.TryGetValue(message.Text, out var last) && last.Squad != message.SquadId && _time - last.Time < SecondsWithoutRepeat;
 
     private Mood MoodOf(in SoldierState sender)
     {

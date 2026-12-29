@@ -151,7 +151,7 @@ Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` dire
 | K, Komma und Punkt auf dem Übungsplatz und in Wiederholungen | Beide Seiten zeigen oder nur, was deine Trupps sehen; langsamer; schneller |
 | R, Entf und Rücktaste beim Aufstellen | Angeklickten Trupp drehen oder wegnehmen; letzte Änderung zurücknehmen |
 | R beim Bauen | Gebäude drehen, für das du in einer Operation gerade einen Platz suchst |
-| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet |
+| Funk unten links | Meldungen mitlesen, Lautstärke einstellen, stumm schalten. Ein Klick auf eine Meldung wählt den Trupp aus. „An Alfa:“ heißt, dass ein Trupp einem anderen antwortet, „Alfa +2“, dass zwei weitere Trupps dasselbe melden |
 | Esc | Menü: Speichern, Laden, Einstellungen, Neustart und Hauptmenü |
 
 Jeder Trupp behält seine Einstellungen, auch wenn du ihn mit anderen zusammen losschickst. Womit neue Trupps anfangen, steht
@@ -565,6 +565,8 @@ Hilfe braucht.
 - `src/Sim/Data/balance.json`: alle Zahlenwerte zum Einstellen.
 - `src/Sim/Tactics.cs`: der Kopf des Truppführers. `Casualties.cs` kümmert sich um Verwundete, `Medical.cs` und `Stretchers.cs` um Sanitätszelt und Tragen, `Detours.cs` sucht Umgehungswege,
   `Exposure.cs` weiß, welcher Boden vom Gegner eingesehen ist.
+- `game/scripts/radio`: welche Funkmeldungen wichtig sind (`RadioWeights`) und was im Protokoll stehen bleibt (`RadioDigest`). Neue
+  wichtige oder nebensächliche Funksätze dort eintragen, alle anderen gelten als normal.
 - `src/Sim/Net.cs`: was Trupps untereinander über Funk absprechen. Ein Trupp bittet (`Net.Ask`), die anderen wägen ab
   (`Tactics.Consider` in `Tactics.Net.cs`), der am besten gestellte sagt zu und hilft (`Tactics.Help`), sonst nennt der nächste
   den Grund. Bisher: Feuerschutz (beim Umgehen, wenn ein Trupp festliegt, nicht weiterkommt oder ausweicht), Sanitäter, Rauch, Verstärkung und Munition.
