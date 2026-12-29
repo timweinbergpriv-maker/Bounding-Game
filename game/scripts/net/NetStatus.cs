@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Net;
 using Bounding.Net;
@@ -15,9 +16,15 @@ public partial class NetStatus : CanvasLayer
     private readonly Label _notice = MenuStyle.BattleText("", 34, MenuStyle.Light, bold: true);
     private readonly Label _details = MenuStyle.BattleText("", 19, MenuStyle.Light);
     private readonly Label _line = MenuStyle.BattleText("", 15, MenuStyle.FaintLight);
+    private readonly HBoxContainer _offers = new() { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
     private ChoiceEntry _copy = null!;
-    private string? _toCopy;
+    private ChoiceEntry _paste = null!;
+    private Offer? _toCopy;
+    private Action? _toPaste;
     private string? _copied;
+
+    /// <summary>A text for the player to pass on, with the name of the button that copies it and what the button says afterwards.</summary>
+    public sealed record Offer(string Label, string Done, string Text);
 
     public override void _Ready()
     {
@@ -40,9 +47,14 @@ public partial class NetStatus : CanvasLayer
         _details.HorizontalAlignment = HorizontalAlignment.Center;
         _details.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _box.AddChild(_details);
-        _copy = new ChoiceEntry("Adresse kopieren", 20, Copy, isLight: true, isAction: true) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Visible = false }
-            .Explain("Legt die Adresse in die Zwischenablage. So kannst du sie deinem Mitspieler in eine Nachricht einfügen.");
-        _box.AddChild(_copy);
+        _offers.AddThemeConstantOverride("separation", 48);
+        _box.AddChild(_offers);
+        _copy = new ChoiceEntry("", 20, Copy, isLight: true, isAction: true) { Visible = false }
+            .Explain("Legt den Text in die Zwischenablage. So kannst du ihn deinem Mitspieler in eine Nachricht einfügen.");
+        _offers.AddChild(_copy);
+        _paste = new ChoiceEntry("", 20, () => _toPaste?.Invoke(), isLight: true, isAction: true) { Visible = false }
+            .Explain("Nimmt den Text, den du zuletzt kopiert hast, aus der Zwischenablage.");
+        _offers.AddChild(_paste);
 
         AddChild(_line);
         // Below the clock: the corners belong to the battle display.
@@ -53,23 +65,29 @@ public partial class NetStatus : CanvasLayer
     }
 
     /// <summary>The large line in the middle, with what to do about it below. An empty text takes both away.</summary>
-    /// <param name="toCopy">An address the player passes on, offered for the clipboard.</param>
-    public void Say(string text, string details = "", string? toCopy = null)
+    /// <param name="copy">A text the player passes on, offered for the clipboard.</param>
+    /// <param name="paste">A button that takes what the other player sent back.</param>
+    public void Say(string text, string details = "", Offer? copy = null, (string Label, Action Pressed)? paste = null)
     {
         _notice.Text = text;
         _details.Text = details;
         _details.Visible = details.Length > 0;
         _shade.Visible = text.Length > 0;
-        _toCopy = toCopy;
-        _copy.Visible = toCopy is not null;
-        _copy.Text = toCopy is not null && toCopy == _copied ? "Adresse kopiert" : "Adresse kopieren";
+        _toCopy = copy;
+        _copy.Visible = copy is not null;
+        if (copy is not null) _copy.Text = copy.Text == _copied ? copy.Done : copy.Label;
+        _toPaste = paste?.Pressed;
+        _paste.Visible = paste is not null;
+        if (paste is not null) _paste.Text = paste.Value.Label;
     }
 
     public void Report(string role, int roundTripMs, Traffic received, Traffic sent) => _line.Text =
         Words.Of($"{role}   {(roundTripMs < 0 ? "–" : roundTripMs.ToString())} ms   ↓ {received.BytesPerSecond / 1000:0.0}  ↑ {sent.BytesPerSecond / 1000:0.0} kB/s");
 
-    public static string Explain(ClientProblem problem) => problem switch
+    /// <param name="byInvite">True if he came with an invitation instead of a bare address.</param>
+    public static string Explain(ClientProblem problem, bool byInvite = false) => problem switch
     {
+        ClientProblem.Unreachable when byInvite => "Es kam keine Verbindung zustande.",
         ClientProblem.Unreachable => "Unter dieser Adresse antwortet kein Spiel.",
         ClientProblem.OtherVersion => "Dein Mitspieler hat eine andere Fassung des Spiels.",
         ClientProblem.Full => "Dieses Spiel ist schon voll besetzt.",
@@ -77,8 +95,10 @@ public partial class NetStatus : CanvasLayer
     };
 
     /// <summary>What the player can do about a problem.</summary>
-    public static string Advise(ClientProblem problem) => problem switch
+    public static string Advise(ClientProblem problem, bool byInvite = false) => problem switch
     {
+        ClientProblem.Unreachable when byInvite =>
+            "Hat dein Mitspieler das Spiel noch offen, und hat er deine Antwort eingefügt? Klappt es so nicht, probiert es andersherum: Du eröffnest das Spiel und schickst ihm deine Einladung.",
         ClientProblem.Unreachable => Words.Of(
             $"Stimmt die Adresse? Hat dein Mitspieler das Spiel schon eröffnet? Über das Internet muss sein Router dich durchlassen (UDP-Port {Protocol.DefaultPort})."),
         ClientProblem.OtherVersion => "Ihr braucht beide dieselbe Fassung. Holt euch beide die neueste.",
@@ -86,32 +106,47 @@ public partial class NetStatus : CanvasLayer
         _ => "Dein Mitspieler hat das Spiel beendet, oder die Leitung ist weg.",
     };
 
-    /// <summary>What a host who waits has to know: which address to pass on, and whether the router lets the other player in.</summary>
-    public static (string Details, string? ToCopy) ExplainHost(RouterPort? router, int port)
+    /// <summary>What someone who joins by invitation is told while the host does not answer yet.</summary>
+    public static (string Details, Offer? Answer) ExplainJoining(UdpTransport line)
+    {
+        if (line.Search == AddressSearch.Asking) return ("", null);
+        var answer = line.Describe(isAnswer: true);
+        if (answer.IsEmpty) return ("Dieser Rechner hängt an keinem Netzwerk.", null);
+        return ("Dein Mitspieler muss dich noch hereinlassen. Schick ihm diese Antwort, er fügt sie in seinem Spiel ein.",
+            new Offer("Antwort kopieren", "Antwort kopiert", answer.Code));
+    }
+
+    /// <summary>
+    /// What a host who waits has to know: the invitation to pass on, and whether the other player
+    /// gets in by himself or has to send an answer back.
+    /// </summary>
+    public static (string Details, Offer? Invite, bool TakesAnswer) ExplainHost(RouterPort? router, UdpTransport line)
+    {
+        if (line.Search == AddressSearch.Asking) return ("Suche den Weg ins Internet …", null, false);
+        var invite = line.Describe();
+        var isOpen = router is { State: RouterState.Open, Address: not null };
+        // What the router has promised beats what a server has seen.
+        if (isOpen) invite = invite with { Public = new IPEndPoint(router!.Address!, router.PublicPort) };
+        if (invite.IsEmpty) return ("Dieser Rechner hängt an keinem Netzwerk. So kann niemand beitreten.", null, false);
+
+        var offer = new Offer("Einladung kopieren", "Einladung kopiert", invite.Code);
+        const string PassOn = "Schick deinem Mitspieler die Einladung. Er fügt sie unter „Mehrspieler“ ein und tritt bei.";
+        if (isOpen) return (Lines(PassOn, "Dein Router lässt ihn durch."), offer, false);
+        if (invite.Public is null && invite.Global is null)
+            return (Lines("Das Spiel findet keinen Weg ins Internet. Im selben Netzwerk klappt es trotzdem.", PassOn), offer, false);
+        var hard = !line.KeepsPort && invite.Global is null
+            ? "Dein Anschluss macht es Mitspielern schwer hereinzukommen. Klappt es nicht, eröffnet besser er das Spiel."
+            : "";
+        return (Lines(PassOn, "Kommt er nicht von allein herein, zeigt ihm sein Spiel eine Antwort für dich. Die fügst du hier ein.", hard), offer, true);
+    }
+
+    /// <summary>What to try when both games called each other and still did not meet.</summary>
+    public static string AdviseHost(int port)
     {
         var home = Addresses.InHomeNetwork();
-        var here = home is null ? "diesen Rechner" : Words.Of($"diesen Rechner ({home})");
-        var nearby = home is null ? "" : Words.Of($"Im selben Netzwerk: {Addresses.ToShare(home, port)}");
-        var byHand = Words.Of($"Richte im Router eine Portfreigabe ein: UDP-Port {port} an {here}.");
-        var state = router?.State ?? RouterState.NotFound;
-        var address = router?.Address;
-        var isShared = state == RouterState.SharedAddress || (address is not null && Addresses.ReachOf(address) != Reach.Internet);
-        if (isShared)
-        {
-            var other = Addresses.OnInternetV6();
-            return (Lines("Dein Anschluss hat keine eigene Adresse im Internet. Von außen kommt hier niemand an. Lass deinen Mitspieler das Spiel eröffnen.",
-                other is null ? "" : Words.Of($"Oder versucht es über IPv6, wenn dein Router {here} dafür freigibt: {Addresses.ToShare(other, port)}"),
-                nearby), other is null ? null : Addresses.ToShare(other, port));
-        }
-        var shared = address is null ? null : Addresses.ToShare(address, state == RouterState.Open ? router!.PublicPort : port);
-        var forPlayer = shared is null ? "Deine Adresse im Internet steht in der Übersicht deines Routers." : Words.Of($"Adresse für deinen Mitspieler: {shared}");
-        return state switch
-        {
-            RouterState.Searching => (Lines("Frage den Router, ob er deinen Mitspieler durchlässt …", nearby), null),
-            RouterState.Open => (Lines(forPlayer, "Dein Router lässt ihn durch.", nearby), shared),
-            RouterState.Refused => (Lines(forPlayer, Words.Of($"Dein Router lässt ihn noch nicht durch. {byHand}"), nearby), shared),
-            _ => (Lines(Words.Of($"Kein Router hat geantwortet. Über das Internet braucht dein Mitspieler eine Portfreigabe bei dir. {byHand}"), forPlayer, nearby), shared),
-        };
+        return home is null
+            ? Words.Of($"Es kam keine Verbindung zustande. Probiert es andersherum: Dein Mitspieler eröffnet, und du trittst bei. Hilft auch das nicht, braucht einer von euch eine Portfreigabe im Router: UDP-Port {port} an den Rechner, der eröffnet.")
+            : Words.Of($"Es kam keine Verbindung zustande. Probiert es andersherum: Dein Mitspieler eröffnet, und du trittst bei. Hilft auch das nicht, braucht einer von euch eine Portfreigabe im Router: UDP-Port {port} an diesen Rechner ({home}).");
     }
 
     private static string Lines(params string[] lines) => string.Join('\n', lines.Where(line => line.Length > 0).Select(Words.Of));
@@ -119,8 +154,8 @@ public partial class NetStatus : CanvasLayer
     private void Copy()
     {
         if (_toCopy is null) return;
-        DisplayServer.ClipboardSet(_toCopy);
-        _copied = _toCopy;
-        _copy.Text = "Adresse kopiert";
+        DisplayServer.ClipboardSet(_toCopy.Text);
+        _copied = _toCopy.Text;
+        _copy.Text = _toCopy.Done;
     }
 }
