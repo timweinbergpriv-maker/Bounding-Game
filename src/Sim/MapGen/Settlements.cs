@@ -10,6 +10,10 @@ internal sealed class Settlements(Draft draft)
 
     private const float StoreyHeight = 3;
     private const float FarmRadius = 24;
+    private const float ShortestLane = 24;
+
+    /// <summary>Metres between a lane and the next street, no more than <see cref="Draft.RoadDistance"/> knows.</summary>
+    private const float LaneRoom = 11;
 
     private readonly Dice _dice = new(draft.Seed, 2);
 
@@ -181,28 +185,58 @@ internal sealed class Settlements(Draft draft)
         bool IsRoad(Vector2 p) => draft[(int)p.X, (int)p.Y] == Terrain.Road;
     }
 
-    /// <summary>A few lanes that turn off the main road and end at the last house.</summary>
+    /// <summary>
+    /// A few lanes that turn off a street. Each keeps so far from the others that houses with their yards
+    /// find room between them, and either leads through to another street or ends at the last house.
+    /// </summary>
     private void LayLanes(Site site, Roads roads)
     {
         if (site.Radius > 45) Square(site.Centre, _dice.Whole(11, 15), _dice.Whole(10, 14), roads);
-        for (var i = _dice.Whole(2, 3); i > 0; i--)
+        var turn = _dice.SlightTurn();
+        for (var wanted = _dice.Whole(2, 4); wanted > 0; wanted--)
         {
-            var turn = _dice.SlightTurn();
-            var direction = _dice.Whole(0, 3) switch
+            foreach (var (x, z) in StreetsOf(site).Take(40))
             {
-                0 => turn,
-                1 => -turn,
-                2 => new Vector2(-turn.Y, turn.X),
-                _ => new Vector2(turn.Y, -turn.X),
-            };
-            var start = site.Centre + new Vector2(_dice.Between(-0.35f, 0.35f), _dice.Between(-0.35f, 0.35f)) * site.Radius;
-            var end = start + direction * site.Radius * _dice.Between(0.6f, 0.95f);
-            if (IsDry(site.Centre, start) && IsDry(start, end))
-            {
-                roads.Pave(site.Centre, start, 3.4f);
-                roads.Pave(start, end, 3.4f);
+                var direction = _dice.Whole(0, 3) switch
+                {
+                    0 => turn,
+                    1 => -turn,
+                    2 => new Vector2(-turn.Y, turn.X),
+                    _ => new Vector2(turn.Y, -turn.X),
+                };
+                var start = new Vector2(x + 0.5f, z + 0.5f);
+                var length = LaneFrom(site, start, direction);
+                if (length < ShortestLane || !IsDry(start, start + direction * length)) continue;
+                roads.Pave(start, start + direction * length, 3.4f);
+                break;
             }
         }
+    }
+
+    /// <summary>How far a lane can go in the direction, 0 when it would run alongside a street.</summary>
+    private float LaneFrom(Site site, Vector2 start, Vector2 direction)
+    {
+        var wish = site.Radius * _dice.Between(0.6f, 1.1f);
+        for (var length = 5f; ; length++)
+        {
+            var place = start + direction * length;
+            if (length >= wish || Vector2.Distance(place, site.Centre) > site.Radius) return length;
+            if (IsApart(place, length)) continue;
+            // Another street comes close. If it lies ahead the lane leads there, otherwise it ends in good time.
+            for (var ahead = 0; ahead < 2 * LaneRoom; ahead++)
+                if (RoadDistanceAt(place + direction * ahead) == 0) return length > LaneRoom ? length + ahead : 0;
+            return length - 5;
+        }
+
+        // To both sides as well, since a street that runs alongside needs room for two rows of houses.
+        bool IsApart(Vector2 place, float length)
+        {
+            var least = MathF.Min(LaneRoom, length * 0.6f - 2);
+            var side = new Vector2(-direction.Y, direction.X) * LaneRoom;
+            return RoadDistanceAt(place) >= least && RoadDistanceAt(place + side) >= least && RoadDistanceAt(place - side) >= least;
+        }
+
+        float RoadDistanceAt(Vector2 p) => draft.Contains((int)p.X, (int)p.Y) ? draft.RoadDistance((int)p.X, (int)p.Y) : float.MaxValue;
     }
 
     private void Square(Vector2 centre, int width, int depth, Roads roads)
@@ -257,6 +291,7 @@ internal sealed class Settlements(Draft draft)
             var top = stepZ switch { 1 => z + near, -1 => z - near - across + 1, _ => z - across / 2 };
             // Closer to the street than to a neighbour is fine, but never on it.
             if (!draft.IsFree(left - Gap, top - Gap, width + 2 * Gap, across + 2 * Gap) && !(setback < Gap && FitsAtStreet(left, top, width, across))) continue;
+            if (HasNeighbour(left, top, width, across, site.Kind == PlaceKind.Town ? 3 : 4)) continue;
             if (draft.WaterDistanceAt(new Vector2(left + width / 2f, top + across / 2f)) < 10 + MathF.Max(width, across) / 2f) continue;
             // The front door looks at the street.
             draft.Put(Houses.Plan(left, top, width, across, height, -stepX, -stepZ));
@@ -274,36 +309,117 @@ internal sealed class Settlements(Draft draft)
         return true;
     }
 
-    /// <summary>Gives many houses a yard or garden with a wall or a hedge around it.</summary>
+    /// <summary>True when another house stands closer than so many metres, or has its yard there.</summary>
+    private bool HasNeighbour(int x, int z, int width, int depth, int apart)
+    {
+        for (var cz = Math.Max(0, z - apart); cz < Math.Min(draft.Size, z + depth + apart); cz++)
+            for (var cx = Math.Max(0, x - apart); cx < Math.Min(draft.Size, x + width + apart); cx++)
+                if (draft[cx, cz] == Terrain.Building || draft.IsYard(cx, cz)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Gives many houses a yard or garden with a wall or a hedge around it. It grows from the house to all
+    /// sides until it comes to a street, to a neighbour or to his fence, which both of them then share.
+    /// </summary>
     private void Enclose(Building house, Site site)
     {
-        if (!_dice.Chance(site.Kind == PlaceKind.Town ? 0.4f : 0.65f)) return;
-        int west = _dice.Whole(3, 9), north = _dice.Whole(3, 9), east = _dice.Whole(3, 9), south = _dice.Whole(3, 9);
-        int left = house.X - west, top = house.Z - north;
-        int right = house.X + house.Width + east - 1, bottom = house.Z + house.Depth + south - 1;
-        var border = _dice.Chance(0.65f) ? Terrain.LowWall : Terrain.Hedge;
-        var gate = _dice.Whole(4, 9);
-        for (var x = left; x <= right; x++)
+        if (!_dice.Chance(site.Kind == PlaceKind.Town ? 0.45f : 0.75f)) return;
+        var most = site.Kind == PlaceKind.Town ? 9 : 13;
+        // West, north, east and south, each with the metres it is to go beyond the least.
+        int[] wishes = [_dice.Whole(1, most - 2), _dice.Whole(1, most - 2), _dice.Whole(1, most - 2), _dice.Whole(1, most - 2)];
+        int[] sides = [house.X - Gap, house.Z - Gap, house.X + house.Width + Gap - 1, house.Z + house.Depth + Gap - 1];
+        var isOpen = new bool[4];
+        for (var side = 0; side < 4; side++) isOpen[side] = !Border(side, sides).Any(cell => IsFence(cell.X, cell.Z));
+        while (isOpen.Contains(true))
         {
-            Fence(x, top, x - left);
-            Fence(x, bottom, x - left + 5);
+            for (var side = 0; side < 4; side++)
+            {
+                if (!isOpen[side]) continue;
+                int[] wider = [.. sides];
+                wider[side] += side < 2 ? -1 : 1;
+                var line = Border(side, wider).ToList();
+                // Rather up to the fence of the neighbour than beside it.
+                isOpen[side] = (--wishes[side] >= 0 || LeadsToFence(side)) && line.TrueForAll(cell => IsFree(cell.X, cell.Z));
+                if (!isOpen[side]) continue;
+                sides = wider;
+                isOpen[side] = !line.Exists(cell => IsFence(cell.X, cell.Z));
+            }
         }
-        for (var z = top + 1; z < bottom; z++)
-        {
-            Fence(left, z, z - top + 3);
-            Fence(right, z, z - top + 8);
-        }
-        if (!_dice.Chance(0.45f)) return;
-        // Fruit trees in the garden.
-        for (var z = top + 2; z < bottom - 1; z += 5)
-            for (var x = left + 2; x < right - 1; x += 5)
-                if (draft.IsOpen(x, z) && !draft.IsNear(x, z, 2, Terrain.Building) && !draft.IsNear(x, z, 1, Terrain.Road) && _dice.Chance(0.6f)) draft[x, z] = Terrain.Tree;
 
-        void Fence(int x, int z, int along)
+        var gates = Gates(house, sides);
+        var border = _dice.Chance(0.65f) ? Terrain.LowWall : Terrain.Hedge;
+        for (var side = 0; side < 4; side++)
         {
-            if (along % 13 == gate || along % 13 == gate + 1) return;
-            if (!draft.Contains(x, z) || draft[x, z] != Terrain.Grass || draft.WaterDistanceAt(new Vector2(x, z)) < 10) return;
-            if (!draft.IsNear(x, z, 1, Terrain.Building) && !draft.IsNear(x, z, 1, Terrain.Road)) draft[x, z] = border;
+            var beside = Border(side, sides).Where(cell => RunsBeside(cell.X, cell.Z, side)).ToHashSet();
+            foreach (var (x, z) in Border(side, sides))
+            {
+                if (beside.Contains((x, z))) continue;
+                if (gates.Contains((x, z)) || !draft.Contains(x, z) || draft[x, z] != Terrain.Grass || draft.WaterDistance(x, z) < 10) continue;
+                if (!draft.IsNear(x, z, 1, Terrain.Building) && !draft.IsNear(x, z, 1, Terrain.Road)) draft[x, z] = border;
+            }
         }
+        var hasTrees = _dice.Chance(0.5f);
+        for (var z = Math.Max(0, sides[1] + 1); z < Math.Min(draft.Size, sides[3]); z++)
+        {
+            for (var x = Math.Max(0, sides[0] + 1); x < Math.Min(draft.Size, sides[2]); x++)
+            {
+                draft.IsYard(x, z) = true;
+                // Fruit trees in rows, with room to walk along the fence.
+                if (!hasTrees || (x - sides[0]) % 5 != 3 || (z - sides[1]) % 5 != 3 || x > sides[2] - 2 || z > sides[3] - 2) continue;
+                if (draft[x, z] == Terrain.Grass && !draft.IsNear(x, z, 3, Terrain.Building) && !draft.IsNear(x, z, 2, Terrain.Road) && _dice.Chance(0.75f)) draft[x, z] = Terrain.Tree;
+            }
+        }
+
+        // One or two steps further out.
+        bool LeadsToFence(int side)
+        {
+            for (var step = 1; step <= 2; step++)
+            {
+                int[] further = [.. sides];
+                further[side] += side < 2 ? -step : step;
+                if (Border(side, further).Count(cell => IsFence(cell.X, cell.Z)) > 2) return true;
+            }
+            return false;
+        }
+
+        // The fence of the neighbour does for both.
+        bool RunsBeside(int x, int z, int side)
+        {
+            for (var step = 1; step <= 2; step++)
+            {
+                var (outX, outZ) = side % 2 == 0 ? (side == 0 ? -step : step, 0) : (0, side == 1 ? -step : step);
+                var (alongX, alongZ) = side % 2 == 0 ? (0, 1) : (1, 0);
+                if (IsFence(x + outX, z + outZ) && (IsFence(x + outX + alongX, z + outZ + alongZ) || IsFence(x + outX - alongX, z + outZ - alongZ))) return true;
+            }
+            return false;
+        }
+
+        bool IsFence(int x, int z) => draft.Contains(x, z) && draft[x, z] is Terrain.LowWall or Terrain.Hedge;
+
+        bool IsFree(int x, int z) => draft.Contains(x, z) && (draft[x, z] == Terrain.Grass || IsFence(x, z)) && !draft.IsYard(x, z)
+            && draft.WaterDistance(x, z) >= 10 && !draft.IsNear(x, z, 1, Terrain.Building) && !draft.IsNear(x, z, 1, Terrain.Road);
+    }
+
+    /// <summary>The cells along one side of a yard, both corners included.</summary>
+    private static IEnumerable<(int X, int Z)> Border(int side, int[] sides) => side % 2 == 0
+        ? Enumerable.Range(sides[1], sides[3] - sides[1] + 1).Select(z => (sides[side], z))
+        : Enumerable.Range(sides[0], sides[2] - sides[0] + 1).Select(x => (x, sides[side]));
+
+    /// <summary>A gap in the fence ahead of every door of the house.</summary>
+    private static HashSet<(int X, int Z)> Gates(Building house, int[] sides)
+    {
+        var gates = new HashSet<(int, int)>();
+        foreach (var door in house.Openings)
+        {
+            if (door is not { Kind: OpeningKind.Door, Storey: 0 }) continue;
+            var (outX, outZ) = house.Outward(door.X, door.Z);
+            for (var aside = -1; aside <= 1; aside++)
+            {
+                if (outX != 0) gates.Add((sides[outX < 0 ? 0 : 2], door.Z + aside));
+                else if (outZ != 0) gates.Add((door.X + aside, sides[outZ < 0 ? 1 : 3]));
+            }
+        }
+        return gates;
     }
 }
