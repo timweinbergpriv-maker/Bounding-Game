@@ -47,7 +47,7 @@ public static class Conducts
 
     /// <summary>All settings in one line, such as "Vorgehen: Vorsichtig".</summary>
     public static string Describe(IReadOnlyList<Conduct> conducts) => string.Join("   ", Choices([], conducts)
-        .Select(choice => $"{choice.Setting.Label}: {(choice.Setting.Choice < 0 ? "gemischt" : choice.Setting.Options[choice.Setting.Choice])}"));
+        .Select(choice => Words.Of($"{choice.Setting.Label}: {(choice.Setting.Choice < 0 ? "gemischt" : choice.Setting.Options[choice.Setting.Choice])}")));
 
     private static Setting Shown<T>(Setting setting, T[] values, IEnumerable<T> chosen)
     {

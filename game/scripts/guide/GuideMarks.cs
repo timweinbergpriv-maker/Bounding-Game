@@ -90,6 +90,7 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
 
     private void DrawName(string name, Vector2 top)
     {
+        name = Words.Of(name);
         var width = MenuStyle.Bold.GetStringSize(name, HorizontalAlignment.Left, -1, FontSize).X;
         var place = new Vector2(top.X - width / 2, top.Y + MenuStyle.Bold.GetAscent(FontSize));
         DrawStringOutline(MenuStyle.Bold, place, name, HorizontalAlignment.Left, -1, FontSize, 7, Edge);

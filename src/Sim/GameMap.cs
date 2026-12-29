@@ -331,10 +331,11 @@ public sealed class GameMap
     public void Set(int x, int z, Terrain terrain, float height)
     {
         if (!Contains(x, z)) return;
+        // A building that only grows or a hedge that is gone closes no way and opens none.
+        if (GroundOf(this[x, z]) != GroundOf(terrain)) _regions = _sides = null;
         _terrain[Index(x, z)] = terrain;
         _obstacleHeights[Index(x, z)] = height;
         MeasureTop(x, z);
-        _regions = _sides = null;
         Changed?.Invoke(x, z);
     }
 
@@ -521,35 +522,61 @@ public sealed class GameMap
         return sides[cellA] == sides[cellB] || sides[cellA] == 0 || sides[cellB] == 0;
     }
 
+    /// <summary>What a cell is to somebody who walks, as far as <see cref="CanStep(int, int, int, int)"/> tells cells apart.</summary>
+    private enum Ground : byte
+    {
+        Closed,
+        Open,
+        Room,
+        Post,
+    }
+
+    private static Ground GroundOf(Terrain terrain) =>
+        !Values(terrain).Passable ? Ground.Closed
+        : terrain == Terrain.Window ? Ground.Post
+        : terrain == Terrain.Floor ? Ground.Room
+        : Ground.Open;
+
+    /// <summary>
+    /// Numbers the parts of the map that belong together. It runs in the middle of a match whenever
+    /// a wall falls or a building is begun, so it has to be quick on the largest map as well.
+    /// </summary>
     private int[] BuildRegions(bool withBridges = true)
     {
-        var regions = new int[_terrain.Length];
-        var open = new Queue<int>();
+        var ground = new Ground[_terrain.Length];
+        for (var cell = 0; cell < ground.Length; cell++) ground[cell] = GroundOf(_terrain[cell]);
+        if (!withBridges)
+            foreach (var bridge in Bridges)
+                for (var z = Math.Max(0, bridge.Z); z < Math.Min(Depth, bridge.Z + bridge.Depth); z++)
+                    for (var x = Math.Max(0, bridge.X); x < Math.Min(Width, bridge.X + bridge.Width); x++)
+                        ground[Index(x, z)] = Ground.Closed;
+
+        var regions = new int[ground.Length];
+        var open = new Stack<int>();
         var next = 0;
         for (var start = 0; start < regions.Length; start++)
         {
-            if (regions[start] != 0 || !IsOpen(start % Width, start / Width)) continue;
+            if (regions[start] != 0 || ground[start] == Ground.Closed) continue;
             regions[start] = ++next;
-            open.Enqueue(start);
-            while (open.TryDequeue(out var cell))
+            open.Push(start);
+            while (open.TryPop(out var cell))
             {
-                int x = cell % Width, z = cell / Width;
-                Visit(x, z, x - 1, z);
-                Visit(x, z, x + 1, z);
-                Visit(x, z, x, z - 1);
-                Visit(x, z, x, z + 1);
+                var x = cell % Width;
+                if (x > 0) Visit(cell, cell - 1);
+                if (x < Width - 1) Visit(cell, cell + 1);
+                if (cell >= Width) Visit(cell, cell - Width);
+                if (cell < regions.Length - Width) Visit(cell, cell + Width);
             }
         }
         return regions;
 
-        bool IsOpen(int x, int z) => IsPassable(x, z) && (withBridges || !Bridges.Exists(bridge =>
-            x >= bridge.X && z >= bridge.Z && x < bridge.X + bridge.Width && z < bridge.Z + bridge.Depth));
-
-        void Visit(int fromX, int fromZ, int x, int z)
+        void Visit(int from, int to)
         {
-            if (!IsOpen(x, z) || !CanStep(fromX, fromZ, x, z) || regions[Index(x, z)] != 0) return;
-            regions[Index(x, z)] = next;
-            open.Enqueue(Index(x, z));
+            if (regions[to] != 0 || ground[to] == Ground.Closed) return;
+            // A window is reached and left through the room behind it.
+            if ((ground[from] == Ground.Post && ground[to] != Ground.Room) || (ground[to] == Ground.Post && ground[from] != Ground.Room)) return;
+            regions[to] = next;
+            open.Push(to);
         }
     }
 }

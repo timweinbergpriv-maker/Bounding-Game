@@ -52,7 +52,7 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
         Clear(_goals);
         Clear(_actions);
         _hint.Visible = false;
-        _place.Text = $"{run.Scenario.Title}, {run.Index + 1} von {run.Scenario.Steps.Count}";
+        _place.Text = Words.Of($"{run.Scenario.Title}, {run.Index + 1} von {run.Scenario.Steps.Count}");
         switch (run.Outcome)
         {
             case Outcome.Open:
@@ -62,9 +62,9 @@ public partial class GuidePanel(ScenarioRun run, BattleViews views, Hud hud) : C
                 else AddAction("Überspringen", "Lässt diesen Schritt aus.", run.GoOn, isFaint: true);
                 break;
             case Outcome.Won:
-                _place.Text = $"{run.Scenario.Title}, geschafft";
+                _place.Text = Words.Of($"{run.Scenario.Title}, geschafft");
                 Say(_text, run.Scenario.WhenWon);
-                if (Tutorial.After(run.Scenario) is { } next) AddAction($"Weiter: {next.Title}", next.Summary, () => Play(next));
+                if (Tutorial.After(run.Scenario) is { } next) AddAction(Words.Of($"Weiter: {next.Title}"), next.Summary, () => Play(next));
                 AddAction("Hauptmenü", "Beendet diesen Abschnitt.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene), isFaint: true);
                 break;
             default:
