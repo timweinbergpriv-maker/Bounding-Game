@@ -37,6 +37,8 @@ internal static class RidgeMap
         plan.Twice(() => Enclose(plan));
         plan.Twice(() => Plant(plan));
         plan.Banks();
+        // On so open a map a hedge or a garden wall more on one side already decides matches.
+        plan.Mirror();
         plan.Point(400, 400);
         return plan.ToMap();
     }
