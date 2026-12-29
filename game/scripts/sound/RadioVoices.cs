@@ -109,8 +109,6 @@ public static class RadioVoices
     /// <summary>The word between the name of the squad that is called and the name of the caller.</summary>
     public const string From = "von";
 
-    private static readonly HashSet<string> Routine = ["Verstanden", "Rücken vor", "Halten Stellung", "Stellung erreicht", "Kein Feind in Sicht"];
-
     static RadioVoices()
     {
         foreach (var name in CallSigns.Names) Names[name] = name.ToLowerInvariant();
@@ -125,9 +123,6 @@ public static class RadioVoices
     public static Sound Crack { get; } = new("funk/knall", 0, pitchSpread: 0.1f);
     public static Sound HitGround { get; } = new("funk/einschlag", 0, pitchSpread: 0.12f);
     public static Sound HitStone { get; } = new("funk/einschlag_stein", 0, pitchSpread: 0.12f);
-
-    /// <summary>True for a sentence that nobody misses when there is more important traffic.</summary>
-    public static bool IsRoutine(string sentence) => Routine.Contains(sentence);
 
     /// <summary>One sentence in the voice of a soldier, or null when nobody has recorded it.</summary>
     /// <param name="isOptional">True for what the message also works without.</param>
