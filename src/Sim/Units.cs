@@ -132,6 +132,9 @@ public sealed class Soldier
     /// </summary>
     public bool IsAway { get; internal set; }
 
+    /// <summary>Until this tick he puts away the ammunition that he was last given.</summary>
+    internal int RefillsUntil { get; set; }
+
     internal float OrderedFacing { get; set; }
 
     /// <summary>What he is doing, or null when he has nothing to do.</summary>
