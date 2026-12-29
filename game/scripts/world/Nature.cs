@@ -73,7 +73,7 @@ public static class Nature
             var foot = new Vector3(Spread(random) * 0.35f, 0, Spread(random) * 0.3f);
             Grow(foot, new Vector3(Spread(random) * 0.8f, 0.9f, Spread(random) * 0.7f).Normalized(), 0.85f + random.NextSingle() * 0.4f, 0.017f * thicker, forks);
         }
-        return sketch.Build(WorldMaterials.Surface(0.3f, 0.5f));
+        return sketch.Build(WorldMaterials.Surface(0.3f, 0.5f, openToSky: 0.75f));
 
         void Grow(Vector3 foot, Vector3 direction, float length, float radius, int levels)
         {

@@ -87,6 +87,7 @@ public partial class Main : Node3D
                     {
                         Loaded = null,
                         Map = _map ?? _launch.Map,
+                        Conditions = loaded.Session.Map.Conditions,
                         Scenario = loaded.Session.Script?.Scenario,
                         Platoon = loaded.Session.Script?.Platoon,
                         Level = loaded.Session.Level ?? _launch.Level,
@@ -211,7 +212,7 @@ public partial class Main : Node3D
         },
     ];
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence);
+        private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions);
 
     private void Open(IGameSession session)
     {

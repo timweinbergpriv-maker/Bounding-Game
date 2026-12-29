@@ -115,6 +115,12 @@ public static class GameSettings
     ]);
 
     public static readonly Setting MapKind = new("map_kind", "Karte", ["Erzeugt", "Dorf am Kreuz"], 0, "Eine zufällig erzeugte Karte oder das feste Dorf am Kreuz.");
+    public static readonly Setting Force = new("force", "Mannstärke", ["Klein", "Mittel", "Groß"], 0, "Wie viele Soldaten jede Seite aufstellen kann.",
+    [
+        "Am Anfang bis zu 24 Soldaten je Seite, für jeden Ort 8 mehr.",
+        "Am Anfang bis zu 45 Soldaten je Seite, für jeden Ort 14 mehr. Es kommt zweieinhalbmal so viel Nachschub.",
+        "Am Anfang bis zu 70 Soldaten je Seite, für jeden Ort 20 mehr, höchstens 150. Es kommt fünfmal so viel Nachschub. Braucht einen schnellen Rechner und am besten eine große Karte.",
+    ]);
     public static readonly Setting MapLength = new("map_length", "Größe", ["200 m", "400 m", "600 m", "800 m"], 1, "Wie lang eine Seite der Karte ist. Auf 200 m liegen die Stützpunkte in Schussweite, es geht sofort los. Auf großen Karten dauert eine Operation länger.");
     public static readonly Setting MapRelief = new("map_relief", "Gelände", ["Flach", "Hügelig", "Steil"], 1, "Wie hoch und steil die Hügel sind.");
     public static readonly Setting MapTowns = Count("map_towns", "Städte", MapSettings.Default.Towns, limits => limits.Towns, "Viele Häuser dicht an dicht. Jede Stadt ist ein Punkt zum Einnehmen.");
@@ -138,6 +144,22 @@ public static class GameSettings
     /// <summary>How the next defence is set up.</summary>
     public static DefenceOptions Defence => new(Waves.Pick(5, 8, 12, 0));
 
+    public static readonly Setting TimeOfDay = new("time_of_day", "Tageszeit", ["Tag", "Dämmerung", "Nacht"], 0, "Wie hell es während der Partie ist.",
+    [
+        "Freie Sicht.",
+        "Man sieht nicht mehr ganz so weit wie am Tag. Schritte und Motoren sind etwas weiter zu hören.",
+        "Ohne Wärmebild erkennt man niemanden, der weiter als 100 Meter weg ist. Wer schießt, verrät sich durch das Mündungsfeuer. Fahrzeuge, Drohnen und Scharfschützen sehen auch im Dunkeln.",
+    ]);
+    public static readonly Setting Weather = new("weather", "Wetter", ["Klar", "Regen", "Nebel", "Schnee"], 0, "Das Wetter bleibt die ganze Partie über gleich.",
+    [
+        "Freie Sicht.",
+        "Regen nimmt etwas Sicht. Vor allem übertönt er Schritte und Motoren, so kommt man näher heran.",
+        "Man sieht kaum 100 Meter weit. Auch Wärmebild hilft nicht.",
+        "Schneefall halbiert die Sicht und schluckt Geräusche.",
+    ]);
+
+    public static Conditions Conditions => new((Daylight)TimeOfDay.Choice, (Bounding.Sim.Weather)Weather.Choice);
+
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =
         [MapLength, MapRelief, MapTowns, MapVillages, MapFarms, MapRivers, MapStreams, MapWoods, MapWoodSize, MapFields, MapHedges];
@@ -155,7 +177,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Waves).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(MissionMenu).Append(MapKind).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Waves).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

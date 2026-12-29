@@ -94,8 +94,18 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
     {
         if (hosts) yield return GameSettings.Rival;
         if (IsTogether) yield return GameSettings.SharedMode;
-        if (IsDefence) yield return GameSettings.Waves;
-        else if (!hosts || IsTogether) yield return GameSettings.Opponent;
+        if (IsDefence)
+        {
+            yield return GameSettings.Waves;
+        }
+        else
+        {
+            // Against each other there is no computer to set.
+            if (!hosts || IsTogether) yield return GameSettings.Opponent;
+            yield return GameSettings.Force;
+        }
+        yield return GameSettings.TimeOfDay;
+        yield return GameSettings.Weather;
         yield return GameSettings.MapKind;
     }
 
@@ -217,7 +227,8 @@ public partial class MatchScreen(Action close, GameMode mode = GameMode.Operatio
         MatchLaunch.Next = MatchLaunch.Next with
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
-            Map = Code, Mode = Mode, IsTogether = IsTogether, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null, Scenario = null, Platoon = null, Loaded = null,
+            Map = Code, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
+            Force = (ForceSize)GameSettings.Force.Choice, Scenario = null, Platoon = null, Loaded = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }

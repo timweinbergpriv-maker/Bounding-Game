@@ -82,6 +82,9 @@ internal sealed record WireOperation(
     public const int MostStructures = 1024;
     public const int MostRoadPoints = 1 << 16;
 
+    /// <summary>The size of the armies shares a byte with the ending.</summary>
+    private const int ForceShift = 4;
+
     private const float SupportSteps = 2;
     private const float ShareSteps = 255;
     private const float HeightSteps = 20;
@@ -136,7 +139,7 @@ internal sealed record WireOperation(
             (ushort)Whole(state.Supply, ushort.MaxValue), (ushort)Whole(state.Inflow, ushort.MaxValue),
             (ushort)Whole(state.Men, ushort.MaxValue), (ushort)Whole(state.MenLimit, ushort.MaxValue),
             (byte)Whole(state.Support * SupportSteps, 255), (byte)Whole(state.EnemySupport * SupportSteps, 255), state.IsBaseLinked,
-            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)state.Ending,
+            Share(state.BaseFall), Share(state.EnemyBaseFall), Player(state.Winner), (byte)((byte)state.Force << ForceShift | (byte)state.Ending),
             state.Result is { } result ? new WireResult(result.Tick, result.Sides) : null, ToWire(state.Defence), sites, structures, state.Roads, trucks, stretchers);
     }
 
@@ -179,8 +182,9 @@ internal sealed record WireOperation(
                 (short)stretcher.Facing / WireForm.AngleSteps, stretcher.Patient - 1, stretcher.IsCarried);
         }
         return new OperationState(Supply, Inflow, Men, MenLimit, Support / SupportSteps, EnemySupport / SupportSteps, IsBaseLinked,
-            BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>(Ending))
+            BaseFall / ShareSteps, EnemyBaseFall / ShareSteps, sites, structures, Roads, Winner - 1, WireForm.Known<Ending>((byte)(Ending & (1 << ForceShift) - 1)))
         {
+            Force = WireForm.Known<ForceSize>((byte)(Ending >> ForceShift)),
             Trucks = trucks,
             Stretchers = stretchers,
             Result = Result is { } result ? new OperationResult(result.Tick, result.Sides) : null,
