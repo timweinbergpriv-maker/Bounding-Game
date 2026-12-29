@@ -59,11 +59,26 @@ public sealed record SoldierDetails(
 /// ground as it lies: below zero in a hole or a trench. Details are null for enemies. Gesture is
 /// what anyone sees him do, so it is there for enemies in view as well. Aboard he sits in a vehicle and is not seen himself.
 /// KnockedDown is true while a blast has him lying on the ground, able to do nothing, although he is still in the fight.
+/// Rest says what he lays his rifle on while he is up at an edge and looks over it, and RestHeight how high that edge
+/// stands above his feet. Ducked behind it, or anywhere else, Rest is None.
 /// </summary>
+/// <summary>What a man lays his rifle on: the sill of a window, the rim of a hole or trench, sandbags or a low wall.</summary>
+public enum Rest
+{
+    None,
+    Sill,
+    Rim,
+    Sandbags,
+    Wall,
+}
+
+/// <summary>An edge to fire over, and how high it stands above the feet of the man behind it.</summary>
+public readonly record struct Edge(Rest Kind, float Height);
+
 public readonly record struct SoldierState(
     int Id, int SquadId, int Player, WeaponType Weapon, Vector2 Position, float Facing, Stance Stance, float Height,
     Activity Activity, Wound Wound, SoldierDetails? Details, float Lift = 0, Gesture Gesture = Gesture.None,
-    GearType Gear = GearType.None, bool IsAboard = false, bool KnockedDown = false)
+    GearType Gear = GearType.None, bool IsAboard = false, bool KnockedDown = false, Rest Rest = Rest.None, float RestHeight = 0)
 {
     /// <summary>True for a man who takes part in the fight: neither out of action nor a prisoner.</summary>
     public bool IsFit => Wound < Wound.Critical && Gesture != Gesture.GivenUp;

@@ -163,6 +163,8 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         {
             soldier.Stance = Stance.Prone;
             soldier.RaisedTo = null;
+            // Right behind sandbags or a wall he squats against them: that is as safe, and he is up again at once.
+            if (soldier.Condition.Wound != Wound.Severe && world.IsBreastwork(soldier.Position, Formations.Direction(soldier.Facing))) soldier.Crouch();
             return ActionStatus.Running;
         }
 
@@ -172,14 +174,15 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         if (contact is not null) soldier.WantedFacing = Formations.Facing(contact.Position - soldier.Position);
         else if (_ticks < SecondsUntilKneeling * Simulation.TicksPerSecond) return ActionStatus.Running;
         // With nothing known of the enemy, a squad at a halt watches all round.
-        else if (soldier.OrderedPlace is null && !soldier.Squad.IsInCombat) soldier.WantedFacing = Security.FacingOf(soldier);
+        else if (soldier.OrderedPlace is null && !soldier.Squad.IsInCombat) soldier.WantedFacing = WatchFacing(soldier);
 
         var isThreatened = contact is not null;
         soldier.Stance = isThreatened || soldier.Weapon.Type == WeaponType.MachineGun ? Stance.Prone : Stance.Kneeling;
         soldier.RaisedTo = null;
-        // Between walls nobody lies down to keep watch: squatting below the sill is as safe.
-        if (world.Map.HouseAt(soldier.Position) is not null) soldier.Crouch();
         var direction = Formations.Direction(soldier.WantedFacing);
+        // Between walls nobody lies down to keep watch: squatting below the sill is as safe. The same
+        // goes right behind sandbags or a low wall, where a man lying flat could not fire over them.
+        if (world.Map.HouseAt(soldier.Position) is not null || (soldier.Stance == Stance.Prone && world.IsBreastwork(soldier.Position, direction))) soldier.Crouch();
         var away = contact is null ? ViewDistance : MathF.Min(ViewDistance, Vector2.Distance(contact.Position, soldier.Position));
         var spot = soldier.Position + direction * away;
         var target = new Vector3(spot.X, world.Map.HeightAt(spot) + (contact?.Lift ?? 0) + 1, spot.Y);
@@ -191,6 +194,23 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
             break;
         }
         return ActionStatus.Running;
+    }
+
+    private const float AcrossTheEdgeDegrees = 45;
+
+    /// <summary>
+    /// Where he watches at a halt. Behind sandbags, a wall or the rim of a trench he looks over the
+    /// edge and not along it or away from it: that is what the position is for.
+    /// </summary>
+    private float WatchFacing(Soldier soldier)
+    {
+        var facing = Security.FacingOf(soldier);
+        var front = soldier.OrderedFacing;
+        if (world.EdgeAt(soldier.Position, Formations.Direction(front)) is null || world.EdgeAt(soldier.Position, Formations.Direction(facing)) is not null) return facing;
+        var most = float.DegreesToRadians(AcrossTheEdgeDegrees);
+        var turn = MathF.IEEERemainder(facing - front, MathF.Tau);
+        // The man who would watch the rear looks to the front like the others.
+        return MathF.Abs(turn) > MathF.PI / 2 ? front : front + Math.Clamp(turn, -most, most);
     }
 
     /// <summary>

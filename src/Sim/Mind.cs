@@ -294,7 +294,9 @@ internal sealed partial class Mind(World world, Soldier self)
         if (wasShotAt && isLull && Condition.Pressure < Pressure.Pinned && (found is null || Vector2.Distance(found.Value, self.Position) > CoverAtHandMetres)
             && FindHouse(threat) is { } room)
             (found, facing) = (room.Place, room.Facing);
-        if (found is not { } place) return;
+        if (found is not { } cover) return;
+        // Behind sandbags or a wall he goes right up to them.
+        var place = world.Snug(cover, threat.Position - cover);
         var floor = Floor;
         Offer(ActionKind.TakeCover, factor, () =>
         {

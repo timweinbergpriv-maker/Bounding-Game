@@ -15,7 +15,7 @@ internal readonly record struct WireSoldier(
     byte Stance, byte Height, byte Activity, byte Wound,
     bool IsOwn, ushort DestinationX, ushort DestinationY, byte Pressure, byte Spirit, byte Stamina,
     bool IsBleeding, int Rounds, int SpareMagazines, int Doing, byte Action, byte Level, byte Gesture,
-    byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs, byte Experience, bool IsDown);
+    byte Gear, int GearLeft, bool IsTended, bool IsAboard, bool GoesUpstairs, byte Experience, bool IsDown, byte Rest, byte RestHeight);
 
 internal readonly record struct WireSquad(int Id, byte Player, byte Type, byte Formation, byte Drill, int Trouble, WirePlan Plan, byte Conduct, WireSteps Next);
 
@@ -175,6 +175,9 @@ internal static class WireForm
     public const float ShotSteps = 32;
 
     public const float HeightSteps = 100;
+
+    /// <summary>The edge a rifle lies on is told to two centimetres.</summary>
+    public const float RestSteps = 50;
     public const float StaminaSteps = 2;
     public const float StrengthSteps = 255;
     private const int OwnerShift = 4;
@@ -422,7 +425,8 @@ internal static class WireForm
             details?.Action is { } action ? (byte)(action + 1) : (byte)0,
             Level(soldier.Lift), (byte)soldier.Gesture,
             (byte)soldier.Gear, Math.Max(0, details?.GearLeft ?? 0),
-            details?.IsTended ?? false, soldier.IsAboard, details?.GoesUpstairs ?? false, (byte)(details?.Experience ?? 0), soldier.KnockedDown);
+            details?.IsTended ?? false, soldier.IsAboard, details?.GoesUpstairs ?? false, (byte)(details?.Experience ?? 0), soldier.KnockedDown,
+            (byte)soldier.Rest, soldier.Rest == Rest.None ? (byte)0 : Small(soldier.RestHeight * RestSteps));
     }
 
     private static SoldierState ToState(in WireSoldier soldier, TextTable texts)
@@ -439,7 +443,8 @@ internal static class WireForm
             soldier.Id, soldier.SquadId, soldier.Player, Known<WeaponType>(soldier.Weapon),
             new Vector2(soldier.X, soldier.Y) / PlaceSteps, (short)soldier.Facing / AngleSteps,
             Known<Stance>(soldier.Stance), soldier.Height / HeightSteps, Known<Activity>(soldier.Activity),
-            Known<Wound>(soldier.Wound), details, LiftOf(soldier.Level), Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard, soldier.IsDown);
+            Known<Wound>(soldier.Wound), details, LiftOf(soldier.Level), Known<Gesture>(soldier.Gesture), Known<GearType>(soldier.Gear), soldier.IsAboard, soldier.IsDown,
+            Known<Rest>(soldier.Rest), soldier.RestHeight / RestSteps);
     }
 
     private static WirePlan ToWire(SquadPlan? plan) => plan is null ? default : new WirePlan(

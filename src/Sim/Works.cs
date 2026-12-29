@@ -211,6 +211,42 @@ internal sealed class Works(World world)
         return posts;
     }
 
+    /// <summary>
+    /// Places right behind sandbags or a low wall around the centre, for men who are to look that
+    /// way: one to a cell, the nearest first. Empty when nothing of the kind is within a few steps.
+    /// </summary>
+    public List<Vector2> BreastworkAt(Vector2 centre, int men, float facing, Squad squad)
+    {
+        const float reach = 2.5f;
+        var map = world.Map;
+        int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
+        if (men == 0 || !map.Contains(cx, cz)) return [];
+        var towards = Formations.Direction(facing);
+        var span = (int)MathF.Ceiling(MathF.Max(6, men * 1.5f));
+        var found = new List<Vector2>();
+        for (var z = cz - span; z <= cz + span; z++)
+        {
+            for (var x = cx - span; x <= cx + span; x++)
+            {
+                if (!map.Contains(x, z) || map.HouseAt(x, z) is not null || map.DugAt(x, z) > 0 || !world.Places.CanStandAt(x, z)) continue;
+                var middle = new Vector2(x + 0.5f, z + 0.5f);
+                var place = world.Snug(middle, towards);
+                if (place == middle) continue;
+                var cell = map.Index(x, z);
+                if (!world.Places.IsTaken(cell) || squad.Members.Any(member => world.Places.IsFreeFor(cell, member) && map.CellOf(member.Destination) == cell)) found.Add(place);
+            }
+        }
+        if (found.Count == 0 || found.Min(post => Vector2.Distance(post, centre)) > reach) return [];
+        // Only what belongs to the stretch the squad was sent to: a wall on the far side of the yard is another place.
+        found = [.. found.OrderBy(post => Vector2.DistanceSquared(post, centre)).ThenBy(post => post.Y).ThenBy(post => post.X)];
+        var posts = new List<Vector2>();
+        foreach (var gap in new[] { 1.9f, 0.9f })
+            foreach (var post in found)
+                if (posts.Count < men && posts.TrueForAll(taken => Vector2.Distance(taken, post) >= gap)
+                    && (posts.Count == 0 || posts.Exists(taken => Vector2.Distance(taken, post) <= 2.9f))) posts.Add(post);
+        return posts;
+    }
+
     /// <summary>The pole of a net over this place, or null under the open sky.</summary>
     public int? NetOver(Vector2 place)
     {

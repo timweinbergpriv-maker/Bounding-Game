@@ -681,11 +681,13 @@ internal sealed partial class Tactics(World world, Squad squad)
         // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle,
         // and a nest is left to the gun it was built for.
         var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
+        // Behind sandbags everybody stands right at them, so that his rifle reaches over.
+        Vector2 Place(int cell) => behind == 1 ? world.Snug(WorkPlace(cell, behind), Formations.Direction(_workFacing)) : WorkPlace(cell, behind);
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
         var sites = (_frontTrench ?? _sites).OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         _frontTrench = null;
         for (var i = 0; i < fit.Count; i++)
-            fit[i].Receive(WorkPlace(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)], behind), _workFacing);
+            fit[i].Receive(Place(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)]), _workFacing);
         if (squad.Leader is { } leader) world.Say(leader, _clears ? "Weg ist frei!" : _workKind.IsObstacle() ? "Sperre steht!" : "Stellung fertig!");
         Report = null;
         (_hasWork, _coverers) = (false, []);
