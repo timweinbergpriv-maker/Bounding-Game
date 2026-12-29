@@ -487,7 +487,13 @@ internal sealed class Vehicles(World world)
             return;
         }
         (riders.Ride, vehicle.Riders, vehicle.Riding) = (null, null, Riding.None);
-        if (vehicle.AfterRide is var (order, centre, facing)) riders.Follow(order, centre, facing);
+        if (vehicle.AfterRide is var (order, centre, facing))
+        {
+            // Engineers who got out to put up a building are still to do that.
+            var (isBuilding, site) = (riders.IsBuilding, riders.Site);
+            riders.Follow(order, centre, facing);
+            if (isBuilding) riders.TakeSite(site);
+        }
         else riders.Tactics.Reset();
         vehicle.AfterRide = null;
     }

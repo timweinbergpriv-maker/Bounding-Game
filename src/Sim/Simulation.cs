@@ -384,6 +384,7 @@ public sealed class Simulation
         {
             var men = squad.Fit.Count();
             _world.Missions.Release(squad);
+            squad.LeaveSites();
             var made = squad.Tactics.Build(build.Kind, path, build.Facing, build.HasCoveredWay, isLine ? (before, before + men, all) : (0, men, men), plan);
             if (isLine) plan = made;
             before += men;
@@ -404,6 +405,7 @@ public sealed class Simulation
             }
             if (squad.Tactics.IsAtWorkOn(plan!)) continue;
             _world.Missions.Release(squad);
+            squad.LeaveSites();
             squad.Tactics.Join(plan!, []);
         }
     }
@@ -465,6 +467,7 @@ public sealed class Simulation
     private void Act(Squad squad, ActCommand command)
     {
         var target = Vector2.Clamp(command.Target, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+        if (command.Deed is Deed.Storm or Deed.BreakAway or Deed.Board or Deed.Clear or Deed.Entrench) squad.LeaveSites();
         if (squad.Vehicle is { } vehicle)
         {
             if (command.Deed is Deed.Storm or Deed.BreakAway) _world.Missions.Release(squad);

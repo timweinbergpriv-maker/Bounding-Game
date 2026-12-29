@@ -67,6 +67,7 @@ public class SnapshotCodecTests
             [
                 new StructureState(0, 1, StructureKind.Base, 12, 96, 8, 6, 3, 1, new SquadQueue(SquadType.Engineer, SquadType.Rifle), 0.6f),
                 new StructureState(700, 0, StructureKind.AidStation, 180, 90, 7, 5, 1.4f, 0.2f, default, 0, IsDamaged: true),
+                new StructureState(702, 0, StructureKind.Armoury, 60, 90, 7, 5, 0.6f, 0, default, 0, IsWaiting: true),
                 new StructureState(701, 0, StructureKind.Outpost, 90, 120, 6, 5, 2.4f, 1, default, 0, Stock: 87, IsLinked: true, Wanted: 3),
             ],
             Roads: [0, 1, 1, 2, 0],
@@ -431,7 +432,7 @@ public class SnapshotCodecTests
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
         AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
-        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted");
+        AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted", "IsWaiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown",
             // Worked out from the wound and the gesture, so there is nothing to send.

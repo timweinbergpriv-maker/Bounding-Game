@@ -611,10 +611,7 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Those who lend a hand with the piece of another man, and where they stand.</summary>
     private readonly Dictionary<int, Vector2> _beside = [];
 
-    /// <summary>True until the work the squad was ordered to do is done, also while a fight keeps it from it.</summary>
-    public bool HasWork => _hasWork;
-
-    public bool IsAtWorkOn(WorkPlan plan) => _hasWork && _plan == plan;
+    public bool IsAtWorkOn(WorkPlan plan) => HasWork && _plan == plan;
 
     private void Set(List<int> cells, WorkKind kind, bool clears, Vector2 middle, float facing, WorkPlan? plan = null)
     {
@@ -916,6 +913,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         if (squad.Leader is { } leader && Certain(leader).Count == 0) world.Say(leader, "Weiterbauen!");
         ContinueWork(fit, Certain(squad.Leader));
     }
+
+    /// <summary>True while the squad has a position to dig or obstacles to put up or to clear, also when a fight keeps it from that.</summary>
+    public bool HasWork => _hasWork && !_hasGivenUp;
 
     /// <summary>True while a fight keeps the squad from the work it was ordered to do.</summary>
     public bool HasWorkWaiting => _hasWork && Drill != Drill.Build;

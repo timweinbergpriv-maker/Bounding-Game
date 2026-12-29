@@ -249,6 +249,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private string StructureNote(in StructureState structure, OperationState operation)
     {
         if (structure.Player != session.Player) return "";
+        if (structure.IsWaiting) return "wartet auf Pioniere";
         if (structure.Built < 1) return structure.IsDamaged ? Words.Of($"beschädigt, {structure.Built * 100:0} %") : $"{structure.Built * 100:0} %";
         if (structure.Kind == StructureKind.Outpost)
             return !structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten")
