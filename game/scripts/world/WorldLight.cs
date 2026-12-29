@@ -19,8 +19,8 @@ public partial class WorldLight(GameMap map) : Node3D
     /// <summary>No sun and hardly a shadow: the light comes from everywhere.</summary>
     private static readonly Look Overcast = new("dfe6ec", 1.0f, 0.5f, "a9b3ba", "bcc3c6", "b9c1c4", 0.8f, 0.92f, 1.1f, 0.9f, 1.45f);
 
-    private static readonly Look ClearDusk = new("ffb78a", 1.1f, 0.85f, "56647e", "b89a86", "8f8480", 0.7f, 0.88f, 1.15f, 0.3f, 1.35f);
-    private static readonly Look OvercastDusk = new("b9b4c4", 0.35f, 0.3f, "5c6478", "7d7f8a", "7d7f8a", 0.8f, 0.8f, 1.2f, 0.28f, 1.35f);
+    private static readonly Look ClearDusk = new("ffb78a", 1.1f, 0.85f, "56647e", "b89a86", "8f8480", 1.5f, 0.88f, 1.7f, 0.3f, 1.35f);
+    private static readonly Look OvercastDusk = new("b9b4c4", 0.35f, 0.3f, "5c6478", "7d7f8a", "7d7f8a", 1.5f, 0.8f, 1.7f, 0.28f, 1.35f);
     private static readonly Look ClearNight = new("a9bfe6", 0.95f, 0.8f, "1c2740", "3c4b69", "27324a", 1.25f, 0.6f, 1.6f, 0.09f, 1.3f);
     private static readonly Look OvercastNight = new("9badcb", 0.8f, 0.4f, "222b3b", "38445a", "2a3344", 1.4f, 0.5f, 1.6f, 0.08f, 1.3f);
 
