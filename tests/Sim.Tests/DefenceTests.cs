@@ -45,10 +45,10 @@ public class DefenceTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("gen5-200-steep-1.2.0-0.1-4.large-little-little-644")]
-    [InlineData("gen5-400-steep-1.6.0-2.3-12.small-little-little-476")]
-    [InlineData("gen5-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
-    [InlineData("gen5-600-hilly-0.3.4-0.2-14.medium-medium-medium-3")]
+    [InlineData("gen6-200-steep-1.2.0-0.1-4.large-little-little-644")]
+    [InlineData("gen6-400-steep-1.6.0-2.3-12.small-little-little-476")]
+    [InlineData("gen6-400-hilly-0.1.4-0.1-8.medium-medium-medium-1")]
+    [InlineData("gen6-600-hilly-0.3.4-0.2-14.medium-medium-medium-3")]
     public void The_defender_starts_with_a_base_that_supply_reaches_and_the_attacker_with_nothing(string? code)
     {
         var simulation = Create(code);
@@ -66,8 +66,8 @@ public class DefenceTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("gen5-200-steep-1.2.0-0.1-4.large-little-little-644")]
-    [InlineData("gen5-600-hilly-0.3.4-0.2-14.medium-medium-medium-3")]
+    [InlineData("gen6-200-steep-1.2.0-0.1-4.large-little-little-644")]
+    [InlineData("gen6-600-hilly-0.3.4-0.2-14.medium-medium-medium-3")]
     public void A_wave_comes_over_the_edge_of_the_map_where_it_is_expected(string? code)
     {
         var simulation = Create(code);
