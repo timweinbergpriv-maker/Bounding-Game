@@ -20,7 +20,9 @@ public enum StepKind : byte
 /// <param name="Place">Where this squad is to go for it, so that several do not end up at one place.</param>
 /// <param name="Share">Which of all the men who build along a line are those of this squad.</param>
 /// <param name="Building">The building to work at.</param>
-internal sealed record QueuedOrder(Command Command, Vector2? Place, float Facing, (int First, int End, int All) Share = default, Structure? Building = null)
+/// <param name="Plan">The work that is marked out for it already, and its own pieces of that.</param>
+internal sealed record QueuedOrder(Command Command, Vector2? Place, float Facing, (int First, int End, int All) Share = default, Structure? Building = null,
+    [field: IfMissing] WorkPlan? Plan = null, [field: IfMissing] List<int>? Own = null)
 {
     public QueuedStep Step => QueuedSteps.Of(Command, Place);
 }

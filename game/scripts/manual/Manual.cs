@@ -80,6 +80,8 @@ public static class Manual
                 "Was deine Trupps bauen, ziehst du selbst: Wähl auf der Befehlskarte aus, was entstehen soll, und zieh dann mit gedrückter linker Maustaste die Linie, im Gelände oder auf der Lagekarte. Ein einfacher Klick baut die übliche Länge.",
                 "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. Die Rücktaste nimmt die letzte Ecke zurück, ein Rechtsklick bricht ab.",
                 "Die kurzen Striche zeigen, wohin die Stellung schaut. Bei der MG-Stellung legt das Ziehen nur die Richtung fest.",
+                "Was noch nicht gebaut ist, bleibt mit Absperrband markiert, auch wenn der Trupp weggeht. Weitere Trupps bauen nach einem Rechtsklick darauf mit, dann geht es schneller. Hindernisse, Netze, Dächer und MG-Stellungen bauen nur Pioniere.",
+                "Halt die rechte Maustaste auf der Baustelle gedrückt, um den Plan aufzugeben. Was schon steht, bleibt.",
                 "Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Rot ist, wo nicht gebaut werden kann. Sind mehrere Trupps ausgewählt, teilen sie sich die Linie.")
                 { Key = Controls.TurnBuilding, Facts = [new("Länge", Words.Of($"Höchstens {Balance.Default.Works.LongestLine:0} m auf einmal"))], Links = [WorkKind.Trench, WorkKind.GunNest, WorkKind.DroneNet, WorkKind.Wire] },
             new(Topic.WorkUnderFire, "Bauen unter Beschuss",
@@ -297,6 +299,7 @@ public static class Manual
                        TargetKind.Mission => "Raute eines Auftrags",
                        TargetKind.Vehicle => "Eigener Transportpanzer",
                        TargetKind.Obstacle => "Hindernis des Gegners",
+                       TargetKind.WorkSite => "Geplante oder halbfertige Stellung",
                        _ => "Mauer",
                    }
                    select new ManualFact(place, TargetHint.NameOf(new OrderTarget(kind, default), 0)),
@@ -386,7 +389,9 @@ public static class Manual
         {
             Links = [Deed.BreakAway, Topic.Suppression],
         };
-        yield return new(Topic.Stamina, "Ausdauer", "Rennen macht müde. Wer erschöpft ist, wird langsamer und trifft schlechter. Im Stehen und Liegen erholt er sich. Den Balken siehst du unten bei den Figuren, wenn genau ein Trupp ausgewählt ist.")
+        var breath = Balance.Default.Stamina;
+        var runMetres = (100 - breath.Tired) / -breath.Run * Balance.Default.Movement.Speeds[Approach.Fast];
+        yield return new(Topic.Stamina, "Ausdauer", Words.Of($"Rennen macht müde. Nach rund {runMetres:0} m ist ein Mann außer Atem: Er geht im Schritt weiter und trifft schlechter, bis er wieder Luft hat. Im Gehen dauert das etwa {(breath.Fresh - breath.Tired) / breath.Walk:0} Sekunden, im Stehen und Liegen nur {(breath.Fresh - breath.Tired) / breath.Rest:0}. Danach rennt er von selbst weiter. Am Trupp steht solange „Außer Atem, rennt gleich weiter“. Den Balken siehst du unten bei den Figuren, wenn genau ein Trupp ausgewählt ist."))
         {
             Links = [GameSettings.OrderApproach.Key],
         };

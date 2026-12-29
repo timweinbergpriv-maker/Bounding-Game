@@ -89,6 +89,7 @@ public class SnapshotCodecTests
             ],
             [new JammerState(7, new Vector2(60, 199.5f), 60)],
             [new DroneTeamState(1, 2, 6)]),
+        Planned = [new PlannedWork(40, 41, WorkKind.Trench, 1), new PlannedWork(41, 41, WorkKind.Dugout, 300)],
         Vehicles =
         [
             new VehicleState(0, 7, 0, VehicleType.Carrier, new Vector2(60, 199.5f), MathF.PI / 2, 0, -3.5f, 0.6f, false, 8, true),
@@ -411,7 +412,7 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles",
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles", "Planned",
             // The practice ground is for one player alone, so this never goes over the net.
             "Sandbox", "Dumps");
         AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");

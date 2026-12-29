@@ -75,6 +75,7 @@ public readonly record struct Conduct(Formation Formation, Approach Approach, Fr
 [JsonDerivedType(typeof(RemoveMissionCommand), "dismiss")]
 [JsonDerivedType(typeof(BuildCommand), "build")]
 [JsonDerivedType(typeof(FortifyCommand), "fortify")]
+[JsonDerivedType(typeof(DropWorkCommand), "dropWork")]
 [JsonDerivedType(typeof(RecruitCommand), "recruit")]
 [JsonDerivedType(typeof(FireSupportCommand), "fireSupport")]
 [JsonDerivedType(typeof(CeaseFireCommand), "ceaseFire")]
@@ -184,8 +185,9 @@ public sealed record ActCommand(int[] SquadIds, Deed Deed, Vector2 Target) : Com
 /// <param name="Facing">Which way the work looks. Left out, it looks to the enemy or away from where the squad comes.</param>
 /// <param name="Bends">Where the line bends between its two ends.</param>
 /// <param name="HasCoveredWay">Behind the middle of a trench goes a way under a roof. Only engineers build that.</param>
+/// <param name="Joins">The squads help with the unfinished work at From, whatever it is, instead of beginning a new one.</param>
 public sealed record FortifyCommand(
-    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false) : Command(SquadIds)
+    int[] SquadIds, WorkKind Kind, Vector2 From, Vector2 To, float? Facing = null, Vector2[]? Bends = null, [field: IfMissing(false)] bool HasCoveredWay = false, [field: IfMissing(false)] bool Joins = false) : Command(SquadIds)
 {
     public const int MostBends = 14;
 
@@ -194,6 +196,12 @@ public sealed record FortifyCommand(
 
     internal bool IsValid => Enum.IsDefined(Kind) && (Bends?.Length ?? 0) <= MostBends && float.IsFinite(Facing ?? 0)
         && Array.TrueForAll(Path, place => float.IsFinite(place.X) && float.IsFinite(place.Y));
+}
+
+/// <summary>Gives up the unfinished work at a place. What stands so far stays.</summary>
+public sealed record DropWorkCommand(Vector2 Place) : Command([])
+{
+    internal bool IsValid => float.IsFinite(Place.X) && float.IsFinite(Place.Y);
 }
 
 /// <summary>

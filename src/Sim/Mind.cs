@@ -422,7 +422,7 @@ internal sealed partial class Mind(World world, Soldier self)
             if (Condition.Pressure >= Pressure.Pinned || Condition.Spirit == Spirit.Broken) return;
             if (Condition.Pressure > Pressure.Calm && !(work.Kind.IsDug() && !work.Clears)) return;
             if (threat is { IsVisible: true } && (IsAtHand(threat) || Vector2.Distance(threat.Position, self.Position) < NoSpadeMetres || !self.Squad.Tactics.IsWorkCovered)) return;
-            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlace(work.Cell)) > self.Squad.Tactics.ReachOf(work.Cell)) return;
+            if (Vector2.Distance(self.Position, self.Squad.Tactics.WorkPlaceOf(self, work.Cell)) > self.Squad.Tactics.ReachOf(self, work.Cell)) return;
             Offer(ActionKind.Dig, 1, () => self.Action is DigAction running && running.Cell == work.Cell
                 ? running
                 : new DigAction(world, work.Cell, work.Kind, work.Clears), Rules.RoleBonus);
@@ -436,7 +436,7 @@ internal sealed partial class Mind(World world, Soldier self)
         var cell = world.Map.CellOf(self.Position);
         if (self.Action is not DigAction && (self.Squad.Order is null || Freedom == Freedom.Tight
             || world.Tick - _restingSince < World.Ticks(rules.RestSeconds))) return;
-        if (world.IsSheltered(self.Position) || !world.Works.IsOpen(cell, WorkKind.Foxhole)) return;
+        if (world.IsSheltered(self.Position) || !world.Works.IsOpen(cell, WorkKind.Foxhole) || world.Works.IsMeantForOther(self.Squad.Player, cell, WorkKind.Foxhole)) return;
         if (world.Cover.Protection(cell, Formations.Direction(self.OrderedFacing), Stance.Kneeling) >= 50) return;
         Offer(ActionKind.Dig, 1, () => self.Action as DigAction ?? new DigAction(world, cell, WorkKind.Foxhole));
     }
