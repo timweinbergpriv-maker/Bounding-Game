@@ -156,6 +156,82 @@ public class OperationBotTests
         Assert.True(men[(int)BotLevel.Easy] < men[(int)BotLevel.Normal] && men[(int)BotLevel.Normal] <= men[(int)BotLevel.Hard], string.Join(", ", men));
     }
 
+    /// <summary>Sends the squads of the computer player's enemy to a site and gives it to them.</summary>
+    private static SiteState Garrisoned(Simulation simulation, params SquadType[] types)
+    {
+        var operation = simulation.World.Operation!;
+        var home = operation.Sides[1].Base.Centre;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ElementAt(1);
+        foreach (var other in operation.Sites) other.Owner = other.KnownOwner[0] = other.KnownOwner[1] = other == site ? 0 : 1;
+        var facing = Formations.Facing(home - site.Position);
+        for (var i = 0; i < types.Length; i++) simulation.AddSquad(0, types[i], site.Position + Formations.Direction(facing + i * 1.2f) * 12, facing);
+        return StateOf(simulation, 0).Sites.Single(state => state.Position == site.Position);
+    }
+
+    [Fact]
+    public void A_hard_one_gathers_out_of_sight_before_it_storms_a_site()
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var site = Garrisoned(simulation, SquadType.Rifle);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        for (var i = 0; i < 3; i++) simulation.AddSquad(1, SquadType.Rifle, home + new Vector2(-20, 12 * i - 12), 0);
+        var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
+
+        SetMissionCommand? attack = null;
+        for (var i = 0; i < 400 * Simulation.TicksPerSecond && attack is null; i++)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
+            {
+                attack ??= command as SetMissionCommand;
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+
+        Assert.NotNull(attack);
+        Assert.Equal(site.Position, attack.Points[0]);
+        var men = attack.SquadIds.SelectMany(id => simulation.Squads[id].Fit).ToList();
+        Assert.True(men.Count >= 11, $"Only {men.Count} men attack.");
+        // They set out together and not from right in front of the site.
+        var middle = men.Aggregate(Vector2.Zero, (sum, man) => sum + man.Position) / men.Count;
+        Assert.True(Vector2.Distance(middle, site.Position) > 45, "They came together too close to the enemy.");
+        Assert.True(men.Average(man => Vector2.Distance(man.Position, middle)) < 35, "They are not together.");
+    }
+
+    [Theory]
+    [InlineData(BotLevel.Easy, false)]
+    [InlineData(BotLevel.Normal, true)]
+    public void A_carrier_takes_a_new_squad_to_the_front(BotLevel level, bool rides)
+    {
+        var simulation = Operation(Generated, 3);
+        simulation.BeginLesson();
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        foreach (var squad in simulation.Squads.Where(squad => squad.Player == 0)) foreach (var man in squad.Members) man.Condition.Evacuate();
+        simulation.AddSquad(1, SquadType.Carrier, simulation.World.Operation.Sides[1].Rally, 0);
+        var bot = new OperationBot(1, simulation.Map, level);
+
+        var hasRidden = false;
+        for (var i = 0; i < 240 * Simulation.TicksPerSecond && !hasRidden; i++)
+        {
+            Step(simulation, bot);
+            hasRidden = simulation.World.Vehicles.All.Any(vehicle => vehicle.Riders is not null && Vector2.Distance(vehicle.Position, home) > 80);
+        }
+        Assert.Equal(rides, hasRidden);
+        if (!rides) return;
+
+        var riders = simulation.World.Vehicles.All.Single().Riders!;
+        for (var i = 0; i < 120 * Simulation.TicksPerSecond && riders.Ride is not null; i++) Step(simulation, bot);
+        Assert.Null(riders.Ride);
+        Assert.Contains(riders.Fit, man => man.Vehicle is null);
+
+        static void Step(Simulation simulation, OperationBot bot)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1))) simulation.Submit(1, command);
+            simulation.Step();
+        }
+    }
+
     [Fact]
     public void A_saved_operation_keeps_how_well_the_computer_plays()
     {
