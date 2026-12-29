@@ -223,7 +223,7 @@ internal static class CarrierShape
             station.Solid([new(-0.2f, 0.2f), new(0.2f, 0.2f), new(0.1f, 0.54f), new(-0.08f, 0.54f)], 0.03f, 0.03f, 0.01f);
         }
         station.Place = Transform3D.Identity;
-        return station.Build(VehiclePaint.Surface());
+        return station.Build(VehiclePaint.Surface(isHigh: true));
     }
 
     /// <summary>What rises and sinks with the gun.</summary>
@@ -244,7 +244,7 @@ internal static class CarrierShape
         cradle.Block(new(-0.05f, 0.02f, -0.4f), new(0.42f, 0.27f, 0.2f), 0.015f);
         cradle.Paint = paint.Metal;
         cradle.Beam(new(-0.05f, 0.1f, -0.3f), new(-0.05f, 0.06f, -0.06f), 0.13f, 0.03f);
-        return cradle.Build(VehiclePaint.Surface());
+        return cradle.Build(VehiclePaint.Surface(isHigh: true));
     }
 
     private static ArrayMesh Tube(VehiclePaint paint)
@@ -253,7 +253,7 @@ internal static class CarrierShape
         tube.Paint = paint.Metal;
         tube.Lathe([new(0.28f, 0), new(0.28f, 0.045f), new(0.62f, 0.042f), new(0.64f, 0.026f), new(1.36f, 0.021f), new(1.36f, 0.033f), new(1.48f, 0.033f), new(1.5f, 0.026f), new(1.5f, 0.01f), new(1.4f, 0)], 12);
         for (var i = 0; i < 5; i++) tube.Lathe([new(0.66f + i * 0.05f, 0.024f), new(0.665f + i * 0.05f, 0.036f), new(0.68f + i * 0.05f, 0.036f), new(0.685f + i * 0.05f, 0.024f)], 10);
-        return tube.Build(VehiclePaint.Surface());
+        return tube.Build(VehiclePaint.Surface(isHigh: true));
     }
     private static ArrayMesh Wheel(VehiclePaint paint)
     {

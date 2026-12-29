@@ -45,6 +45,29 @@ public static class WorldMaterials
 
     public static ShaderMaterial Smoke() => Load("smoke");
 
+    /// <summary>The steel of a vehicle. High up on it there is less mud than close to the road.</summary>
+    public static ShaderMaterial Vehicle(bool isHigh)
+    {
+        var material = Surface("vehicle", 0.3f, 2.2f, 0.78f, openToSky: 0);
+        material.SetShaderParameter("low_part", isHigh ? 0f : 1f);
+        return material;
+    }
+
+    /// <summary>Tiles and the like: under snow they carry one cover.</summary>
+    public static ShaderMaterial Tiles(float grain, float grainMetres, float roughness, float openToSky)
+    {
+        var material = Surface(grain, grainMetres, roughness, openToSky);
+        material.SetShaderParameter("covered", 0.94f);
+        return material;
+    }
+
+    /// <summary>The way towards the sun, and how much it tells the light side of smoke from the dark one, from 0 to 1.</summary>
+    public static void SetSun(Vector3 towards, float share)
+    {
+        RenderingServer.GlobalShaderParameterSet("sunward", towards);
+        RenderingServer.GlobalShaderParameterSet("sunlit", share);
+    }
+
     public static ShaderMaterial Leaves(Texture2D twig)
     {
         var material = Load("leaves");

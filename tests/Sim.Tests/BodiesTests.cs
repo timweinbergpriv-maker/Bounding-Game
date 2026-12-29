@@ -105,6 +105,76 @@ public class BodiesTests
         Assert.All(Thrown(Explosive.MortarBomb, new(1.5f, 0), map => map.Fill(33, 20, 2, 20, terrain)), way => Assert.InRange(way.X, 0, 1.01f));
     }
 
+    /// <summary>The first match in which the man so far beside the burst comes off alive, with what was reported of him.</summary>
+    private static (Simulation Simulation, Soldier Man, ThrownEvent? Event) Survivor(Explosive explosive, Vector2 beside, Action<GameMap>? build = null)
+    {
+        for (var seed = 1u; seed <= 400; seed++)
+        {
+            var map = new GameMap(60, 60);
+            build?.Invoke(map);
+            var simulation = new Simulation(map, seed);
+            var man = simulation.AddSquad(0, SquadType.MachineGun, new(10, 10), 0).Members[0];
+            var place = new Vector2(30.5f, 30.5f);
+            (man.Position, man.Stance) = (place + beside, Stance.Standing);
+            simulation.World.Grenades.Burst(place, explosive, 1);
+            if (man.Condition is { IsConscious: true, Wound: < Wound.Severe }) return (simulation, man, simulation.World.Events.OfType<ThrownEvent>().SingleOrDefault(thrown => thrown.SoldierId == man.Id));
+        }
+        throw new InvalidOperationException("Nobody survives it.");
+    }
+
+    [Theory]
+    [InlineData(Explosive.HandGrenade, 2)]
+    [InlineData(Explosive.MortarBomb, 3)]
+    [InlineData(Explosive.Shell, 8)]
+    public void Whoever_survives_close_by_lies_there_and_then_gets_up(Explosive explosive, float metres)
+    {
+        var (simulation, man, thrown) = Survivor(explosive, new(metres, 0));
+        Assert.NotNull(thrown);
+        Assert.InRange(thrown.Force, 0.4f, 3);
+        Assert.Equal(30.5f + metres, thrown.From.X, 2);
+        Assert.Equal(man.Position.X, thrown.To.X, 2);
+        Assert.True(thrown.To.X > thrown.From.X + 0.3f);
+        man.Receive(new(20, 20), 0);
+
+        var (place, rounds, down) = (man.Position, man.Weapon.Total, 0);
+        while (simulation.TakeSnapshot(0).Soldiers.Single(state => state.Id == man.Id).KnockedDown)
+        {
+            Assert.Equal(Stance.Prone, man.Stance);
+            Assert.True(Vector2.Distance(place, man.Position) < 0.1f);
+            simulation.Step();
+            Assert.True(++down <= 60);
+        }
+        Assert.InRange(down, 30, 60);
+        for (var tick = 0; tick < 18; tick++) simulation.Step();
+        Assert.True(Vector2.Distance(place, man.Position) < 0.1f);
+        Assert.Equal(rounds, man.Weapon.Total);
+        // Then he goes on with what he was told.
+        Run(simulation, 40);
+        Assert.True(Vector2.Distance(man.Position, new(20, 20)) < Vector2.Distance(place, new(20, 20)) - 3, man.Position.ToString());
+    }
+
+    [Fact]
+    public void Farther_off_or_behind_a_wall_nobody_is_knocked_down()
+    {
+        Assert.Null(Survivor(Explosive.Shell, new(14, 0)).Event);
+        var (_, man, thrown) = Survivor(Explosive.MortarBomb, new(4, 0), map => map.Fill(32, 20, 1, 20, Terrain.Building));
+        Assert.Null(thrown);
+        Assert.False(man.IsKnockedDown);
+    }
+
+    [Fact]
+    public void Of_an_enemy_out_of_sight_nobody_hears_that_he_was_thrown()
+    {
+        var (simulation, man, _) = Survivor(Explosive.MortarBomb, new(3, 0));
+        var watcher = simulation.AddSquad(1, SquadType.MachineGun, new(50, 50), 0).Members[0];
+        Assert.Contains(simulation.TakeSnapshot(0).Events, simEvent => simEvent is ThrownEvent);
+        Assert.DoesNotContain(simulation.TakeSnapshot(1).Events, simEvent => simEvent is ThrownEvent);
+        // Once an enemy sees him, he sees that he lies there.
+        (watcher.Position, watcher.Facing, watcher.WantedFacing) = (new(40, 30.5f), MathF.PI, MathF.PI);
+        for (var tick = 0; tick < 30 && simulation.TakeSnapshot(1).Soldiers.All(state => state.Id != man.Id); tick++) simulation.Step();
+        Assert.True(simulation.TakeSnapshot(1).Soldiers.Single(state => state.Id == man.Id).KnockedDown);
+    }
+
     [Fact]
     public void In_a_whole_battle_hardly_anybody_stands_in_another()
     {
