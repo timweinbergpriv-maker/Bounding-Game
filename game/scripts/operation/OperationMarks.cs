@@ -186,7 +186,8 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (structure.Player != session.Player) return "";
         if (structure.Built < 1) return structure.IsDamaged ? $"beschädigt, {structure.Built * 100:0} %" : $"{structure.Built * 100:0} %";
         if (structure.Kind == StructureKind.Outpost)
-            return $"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}" + (structure.IsLinked ? "" : ", abgeschnitten");
+            return structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
+                : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? $"{ArmyView.TypeName(type)} warten auf freien Weg"

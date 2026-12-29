@@ -65,7 +65,7 @@ public partial class OperationPanel : VBoxContainer
             var values = Rules.Structures[kind];
             var row = new PanelRow(OperationText.NameOf(kind), () => Build(kind)).Explain(
                 $"{OperationText.HelpOf(kind)} Deine Pioniere brauchen dafür etwa {values.Seconds:0} Sekunden. {(kind == StructureKind.Outpost
-                    ? $"Er steht an einer Straße, mindestens {Rules.Outpost.Spacing:0} Meter vom Stützpunkt und vom nächsten Vorposten entfernt. Mehr als {Rules.Outpost.Most} versorgst du nicht."
+                    ? Words.Of($"Er steht an einer Straße, mindestens {Rules.Outpost.Spacing:0} Meter vom Stützpunkt und vom nächsten Vorposten entfernt. Mehr als {Rules.Outpost.Most} versorgst du nicht.")
                     : "Gebaut wird nur in der Nähe des Stützpunkts.")}");
             _buildings[kind] = row;
             _buildList.AddChild(row);
