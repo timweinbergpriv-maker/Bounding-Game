@@ -17,7 +17,7 @@ public enum MatchKind
 }
 
 /// <summary>
-/// How matches of this program are started. Until there is a lobby this comes from the command
+/// How matches of this program are started. The menus set it, and so does the command
 /// line: <c>--host</c> or <c>--join=address</c>, each with an optional <c>:port</c>.
 /// </summary>
 /// <param name="Map">Which map is played, as in <see cref="MatchSetup"/>. Who joins gets the map of the host.</param>
@@ -70,11 +70,8 @@ public sealed record MatchLaunch(
     private static MatchLaunch WithAddress(MatchLaunch launch, string value)
     {
         if (value.Length == 0) return launch;
-        // "host:port", but not the colons of a bare IPv6 address.
-        var colon = value.LastIndexOf(':');
-        return colon > 0 && value.IndexOf(':') == colon && int.TryParse(value[(colon + 1)..], out var port)
-            ? launch with { Address = value[..colon], Port = port }
-            : launch with { Address = value };
+        // What cannot be an address is tried as it stands, and the match then says that nobody answers there.
+        return Addresses.Parse(value) is var (host, port) ? launch with { Address = host, Port = port } : launch with { Address = value };
     }
 
     private static int Number(string value, int otherwise) =>

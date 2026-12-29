@@ -233,16 +233,45 @@ Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gespe
 Hauptstützpunkt an, sobald er Trupps übrig hat. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
-## Mehrspieler ausprobieren
+## Mehrspieler
 
-Zwei Programme spielen gegeneinander, auch auf demselben Rechner. Eines ist der Host und rechnet die
-Partie, das andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen. Eine Lobby
-gibt es noch nicht, deshalb entscheiden Startparameter:
+Zwei spielen gegeneinander. Einer eröffnet das Spiel (der Host, sein Rechner rechnet die Partie), der
+andere tritt bei. Jeder bekommt nur übertragen, was seine eigenen Leute sehen.
+
+### Online spielen
+
+1. Beide brauchen dieselbe Fassung des Spiels.
+2. Wer eröffnet: Hauptmenü, „Mehrspieler“, „Spiel eröffnen“, Karte aussuchen, „Spiel eröffnen“. Das Spiel
+   wartet und zeigt die Adresse für den Mitspieler. „Adresse kopieren“ legt sie in die Zwischenablage.
+3. Wer beitritt: Hauptmenü, „Mehrspieler“, Adresse eintragen, „Beitreten“. Die Adresse merkt sich das Spiel.
+4. Fragt Windows beim ersten Mal, ob das Spiel ins Netzwerk darf: erlauben.
+
+Damit der Mitspieler über das Internet ankommt, muss der Router des Hosts ihn durchlassen. Das Spiel
+bittet den Router selbst darum (UPnP) und sagt beim Warten, wie es steht:
+
+| Meldung beim Warten | Was zu tun ist |
+| --- | --- |
+| „Dein Router lässt ihn durch.“ | Nichts. Adresse weitergeben. |
+| „Dein Router lässt ihn noch nicht durch.“ oder „Kein Router hat geantwortet.“ | Im Router eine Portfreigabe einrichten: UDP-Port 24680 an den Rechner, auf dem das Spiel läuft. Bei einer Fritz!Box unter „Internet“, „Freigaben“, „Portfreigaben“. Dort lässt sich für den Rechner auch „Selbstständige Portfreigaben“ erlauben, dann klappt es künftig von allein. |
+| „Dein Anschluss hat keine eigene Adresse im Internet.“ | Der Anbieter teilt die Adresse mit anderen Kunden (DS-Lite, oft bei Kabel und Glasfaser). Eine Portfreigabe hilft dann nicht. Am einfachsten eröffnet der andere das Spiel. Sonst über die angezeigte IPv6-Adresse, wenn der Router den Rechner dafür freigibt und der Mitspieler IPv6 hat. |
+
+Im selben Netzwerk (etwa zwei Rechner am selben Router) braucht es keine Freigabe. Dafür zeigt das
+Spiel die Adresse „Im selben Netzwerk“.
+
+Der Router wird nur gefragt, solange das Spiel eröffnet ist. Beim Verlassen nimmt das Spiel die
+Freigabe wieder zurück. Es fragt keinen Dienst im Internet nach der eigenen Adresse.
+
+Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben unter der Uhr stehen Laufzeit
+zum anderen Rechner und Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
+
+### Zum Testen auf einem Rechner
+
+Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter:
 
 | Startparameter | Wirkung |
 | --- | --- |
 | `--host` | Als Host starten und auf den Mitspieler warten. Die Partie beginnt, sobald er da ist. |
-| `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Im Heimnetz steht hier seine Adresse, etwa `--join=192.168.1.20`. |
+| `--join=127.0.0.1` | Dem Host auf demselben Rechner beitreten. Sonst steht hier seine Adresse, etwa `--join=192.168.1.20`. |
 | `--host=24681`, `--join=127.0.0.1:24681` | Einen anderen Port als 24680 (UDP) benutzen. |
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
@@ -252,9 +281,6 @@ Im Godot-Editor: Menü „Debuggen“, „Ausführungsinstanzen anpassen …“ 
 Instances“), „Mehrere Instanzen aktivieren“ ankreuzen, Anzahl 2, und als Startargumente der ersten
 Instanz `--host`, der zweiten `--join=127.0.0.1` eintragen. F5 startet dann beide Fenster. Für das
 Einzelspiel das Kreuz wieder entfernen.
-
-Im Netzgefecht hält weder die Leertaste noch das Menü die Partie an. Oben rechts stehen Laufzeit zum anderen Rechner und
-Datenmenge. Fällt der Mitspieler aus, wartet der Host, bis wieder jemand beitritt.
 
 ## Anzeige
 
@@ -329,7 +355,8 @@ Hilfe braucht.
   des Hauptmenüs spielt die Simulation zufällige kleine Gefechte (`src/Sim/Skirmish.cs`).
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
-  (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher.
+  (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
+  eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat).
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.

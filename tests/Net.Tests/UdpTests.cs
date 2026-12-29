@@ -22,6 +22,18 @@ public class UdpTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void A_client_gets_in_over_ipv6()
+    {
+        if (!System.Net.Sockets.Socket.OSSupportsIPv6) return;
+        var listening = UdpTransport.Host(port: 0);
+        using var host = new HostSession(new MatchSetup(MatchSetup.Village, 3), listening);
+        var (address, port) = Addresses.Parse($"[::1]:{listening.Port}")!.Value;
+        using var client = new ClientSession(UdpTransport.Join(address, port));
+        Run(host, client, 5, () => client.IsReady);
+        Assert.True(client.IsReady, $"The client did not get in: {client.State}, {client.Problem}.");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(0.075)]
@@ -65,6 +77,20 @@ public class UdpTests(ITestOutputHelper output)
             client.Advance(0.02);
         }
         output.WriteLine($"Given up after {watch.Elapsed.TotalSeconds:0.0} s.");
+        Assert.Equal(ClientState.Lost, client.State);
+        Assert.Equal(ClientProblem.Unreachable, client.Problem);
+    }
+
+    [Fact]
+    public void A_name_nobody_knows_is_reported_as_unreachable()
+    {
+        using var client = new ClientSession(UdpTransport.Join("gibt-es-nicht.invalid"));
+        var watch = Stopwatch.StartNew();
+        while (client.State == ClientState.Connecting && watch.Elapsed.TotalSeconds < 15)
+        {
+            Thread.Sleep(20);
+            client.Advance(0.02);
+        }
         Assert.Equal(ClientState.Lost, client.State);
         Assert.Equal(ClientProblem.Unreachable, client.Problem);
     }

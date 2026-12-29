@@ -10,5 +10,6 @@
   <ItemGroup>
     <ProjectReference Include="../Sim/Sim.csproj" />
     <PackageReference Include="LiteNetLib" Version="2.1.5" />
+    <PackageReference Include="Mono.Nat" Version="3.0.4" />
   </ItemGroup>
 </Project>
