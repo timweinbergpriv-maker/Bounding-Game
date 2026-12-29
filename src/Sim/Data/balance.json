@@ -248,6 +248,7 @@
     "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10, "unloadSeconds": 4,
     "outpost": { "roadRange": 18, "spacing": 60, "most": 3, "stock": 120, "load": 40, "reserve": 60, "range": 30, "fallRange": 12, "fallSeconds": 20 },
     "magazineCost": 0.5, "magazineSeconds": 4,
+    "replacements": { "perLorry": 4, "cost": 12 },
     "baseRadius": 25, "baseFallSeconds": 60, "support": 100, "supportSeconds": 10
   },
   "defence": {
