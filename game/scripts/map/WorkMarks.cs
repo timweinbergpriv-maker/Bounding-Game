@@ -44,8 +44,25 @@ public sealed class WorkMarks
                 canvas.DrawArc(place, Mathf.Max(1.8f, scale * 0.4f), 0, Mathf.Tau, 16, InkFor(IsDone(work)), Mathf.Max(1.2f, scale * 0.12f), true);
             else if (work.Kind == WorkKind.Sandbags)
                 canvas.DrawCircle(place, Mathf.Max(1.6f, scale * 0.42f), InkFor(IsDone(work)), true, -1, true);
+            else if (work.Kind == WorkKind.GunNest)
+                canvas.DrawRect(new Rect2(place - Vector2.One * Mathf.Max(1.6f, scale * 0.5f), Vector2.One * Mathf.Max(3.2f, scale)), InkFor(IsDone(work)));
+            else if (work.Kind == WorkKind.DroneNet)
+                Net(canvas, place, InkFor(IsDone(work)), scale);
             else if (work.Kind.IsObstacle())
                 Obstacle(canvas, place, work, scale);
+        }
+    }
+
+    /// <summary>The square that a net covers, with its meshes.</summary>
+    private static void Net(CanvasItem canvas, Vector2 place, Color ink, float scale)
+    {
+        var half = Mathf.Max(4, scale * Balance.Default.Works.NetRadius * 0.85f);
+        var fine = Mathf.Max(1, scale * 0.06f);
+        for (var i = -2; i <= 2; i++)
+        {
+            var at = half * i / 2;
+            canvas.DrawLine(place + new Vector2(at, -half), place + new Vector2(at, half), ink, fine, true);
+            canvas.DrawLine(place + new Vector2(-half, at), place + new Vector2(half, at), ink, fine, true);
         }
     }
 

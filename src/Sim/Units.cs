@@ -450,6 +450,19 @@ public sealed class Squad
             Occupy(men, house, centre, facing);
             return;
         }
+        // The gun goes into the middle of the nest, and as many others as have room beside it.
+        if (_world.Works.NestAt(centre) is [_, ..] nest)
+        {
+            men = [.. men.OrderBy(man => man.Weapon.Type == WeaponType.MachineGun ? 0 : 1).ThenBy(man => man.Id)];
+            var isTaken = men.Count > 0 && _world.Soldiers.Any(man => man.Squad != this && man.Squad.Player == Player && man.Condition.IsConscious && Vector2.Distance(man.Position, nest[0]) < 0.6f);
+            if (!isTaken)
+            {
+                for (var i = 0; i < Math.Min(nest.Count, men.Count); i++) men[i].Receive(nest[i], facing);
+                men = [.. men.Skip(nest.Count)];
+                if (men.Count == 0) return;
+                centre -= Formations.Direction(facing) * 4;
+            }
+        }
         var right = Formations.Right(facing);
         // Sent to a place beside a house, nobody goes inside.
         var slots = Formations.Slots(formation, men.Count, centre, facing).Select(_world.Map.Outside).OrderBy(slot => Vector2.Dot(slot, right));

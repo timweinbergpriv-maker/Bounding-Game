@@ -457,21 +457,26 @@ internal sealed partial class Tactics(World world, Squad squad)
         var rules = Balance.Default.Works;
         var length = MathF.Min(Vector2.Distance(from, to), rules.LongestLine);
         // An obstacle goes across the way the squad comes, everything else across the way it looks.
-        var facing = kind.IsObstacle() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
+        var facing = kind.NeedsEngineers() && Vector2.Distance(from, squad.Centre) > ComesFromAfar ? Formations.Facing(from - squad.Centre) : squad.OrderFacing;
         var along = length < 0.5f ? Formations.Right(facing) : Vector2.Normalize(to - from);
+        // The logs of a roof lie side by side, so a nest never goes askew.
+        if (kind == WorkKind.GunNest) along = MathF.Abs(along.X) > MathF.Abs(along.Y) ? new Vector2(MathF.Sign(along.X), 0) : new Vector2(0, MathF.Sign(along.Y));
         // A single point stands for a line through it that is as long as the squad needs.
         if (length < 0.5f)
         {
-            length = kind.IsObstacle() ? rules.ObstacleLine : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
+            length = kind.NeedsEngineers() ? rules.Engineering[kind].Line : kind == WorkKind.Foxhole ? (fit.Count - 1) * Balance.Default.Formations.LineSpacing : fit.Count - 1;
             from -= along * length / 2;
         }
 
         var cells = new List<int>();
-        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.IsObstacle() ? rules.Obstacles[kind].Spacing : 1)) + 1;
+        var count = kind == WorkKind.Foxhole ? fit.Count : (int)MathF.Round(length / (kind.NeedsEngineers() ? rules.Engineering[kind].Spacing : 1)) + 1;
         for (var i = 0; i < count; i++)
         {
             var place = from + along * (count == 1 ? 0 : length * i / (count - 1));
             var cell = world.Map.CellOf(place);
+            // The pole of a net stands beside the trench that it covers.
+            if (kind == WorkKind.DroneNet && !world.Works.IsOpen(cell, kind))
+                for (var step = 1; step <= 2 && !world.Works.IsOpen(cell, kind); step++) cell = world.Map.CellOf(place - Formations.Direction(facing) * step);
             if (!cells.Contains(cell) && world.Works.IsOpen(cell, kind) && world.Map.HouseAt(place) is null) cells.Add(cell);
         }
         if (cells.Count == 0)
@@ -497,6 +502,8 @@ internal sealed partial class Tactics(World world, Squad squad)
                 WorkKind.Wire => "Draht ziehen!",
                 WorkKind.TankTrap => "Sperren aufstellen!",
                 WorkKind.Mine or WorkKind.TankMine => "Minen legen!",
+                WorkKind.GunNest => "MG-Stellung bauen!",
+                WorkKind.DroneNet => "Netz spannen!",
                 _ => "Eingraben!",
             });
         }
@@ -543,10 +550,10 @@ internal sealed partial class Tactics(World world, Squad squad)
         Drill == Drill.Build && _work.TryGetValue(soldier.Id, out var cell) ? (cell, _workKind, _clears) : null;
 
     /// <summary>Where a man stands while he works on a cell: in his hole, or behind what he puts up or takes away.</summary>
-    public Vector2 WorkPlace(int cell) => WorkPlace(cell, 1);
+    public Vector2 WorkPlace(int cell) => WorkPlace(cell, _workKind.IsDug() ? 0 : 1);
 
     private Vector2 WorkPlace(int cell, float behind) =>
-        world.Map.Centre(cell) - (_workKind >= WorkKind.Sandbags ? Formations.Direction(_workFacing) * behind : Vector2.Zero);
+        world.Map.Centre(cell) - Formations.Direction(_workFacing) * behind;
 
     private bool IsToDo(int cell) => _clears ? world.Works.IsObstacle(cell) : world.Works.IsOpen(cell, _workKind);
 
@@ -572,8 +579,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
         if (_work.Count > 0) return;
 
-        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle.
-        var behind = _workKind.IsObstacle() ? BehindObstacle : 1;
+        // All done: the squad spreads out along what it has built. Nobody stays right behind an obstacle,
+        // and a nest is left to the gun it was built for.
+        var behind = _workKind.IsObstacle() || _workKind == WorkKind.GunNest ? BehindObstacle : _workKind.IsDug() ? 0 : 1;
         var fit = squad.Fit.Where(IsAble).OrderBy(m => Vector2.Dot(m.Position, Formations.Right(_workFacing))).ToList();
         var sites = _sites.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         for (var i = 0; i < fit.Count; i++)
