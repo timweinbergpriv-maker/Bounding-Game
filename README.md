@@ -149,6 +149,24 @@ bleibt, bekommt ihn erklärt.
 Für neue Tasten und Knöpfe im Code: Tasten stehen nur in `game/scripts/Controls.cs`, dann erscheinen sie von selbst in den
 Einstellungen. Knöpfe und Regler bekommen ihre Erklärung mit `.Explain(…)` aus `game/scripts/menu/Hints.cs`.
 
+### Texte und Sprachen
+
+Alle Texte stehen auf Deutsch im Code, und der deutsche Text ist zugleich der Schlüssel zur Übersetzung in `game/text/en.json`.
+Wer einen Text schreibt oder ändert, fasst diese Datei nicht an. Was dort fehlt, erscheint auf Deutsch.
+
+- Fester Text für Beschriftung, Knopf, `.Explain(…)`, `Setting` oder `Shortcut`: einfach hinschreiben, er wird beim Anzeigen übersetzt.
+- Text mit Lücken: `Words.Of($"{men} von {all} einsatzfähig")`. Ganze Sätze bilden, nicht mit `+` stückeln. Einzahl und Mehrzahl
+  sind zwei Texte. Deutsche Wörter in den Lücken werden mit übersetzt.
+- Selbst Gezeichnetes (`DrawString`): den Text vorher durch `Words.Of(text)` schicken, auch vor dem Messen der Breite.
+- Einmal zusammengesetzt und aufgehoben, etwa in einem `static readonly`: `Words.Later($"…")`.
+- `src/Sim` und `src/Net` bleiben deutsch und wissen nichts davon. Übersetzt wird erst die Anzeige, deshalb darf jeder Spieler
+  im Netz seine eigene Sprache haben und ein Spielstand in jeder Sprache laden.
+- Was der Spieler selbst eintippt (Namen von Spielständen): `AutoTranslateMode = AutoTranslateModeEnum.Disabled`.
+
+`TextTests.cs` schlägt fehl, wenn ein Text so geschrieben ist, dass er deutsch bliebe, und nennt Stelle und Abhilfe. `dotnet run --project tools/texts`
+zählt, was übersetzt ist. Mit `-- offen` kommt die Liste der fehlenden Texte zum Ausfüllen, mit `-- pruefsprache x.json` eine Sprache,
+in der jeder Text in eckigen Klammern steht: Das Spiel mit `-- --texts=x.json` starten, dann fällt auf, was noch keine hat.
+
 ### Aufträge
 
 Ein Auftrag gilt nicht einem einzelnen Trupp, sondern allen freien Trupps in der Nähe. Sie teilen sich selbst ein und melden
