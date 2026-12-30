@@ -102,10 +102,45 @@ public class SaveTests
         // These battles have no base, so nobody is carried to an aid station in them.
         foreach (var kind in ManOnAStretcher()) kinds[kind] = true;
         foreach (var kind in RunnerForAmmunition()) kinds[kind] = true;
+        foreach (var kind in MagazinesAmongComrades()) kinds[kind] = true;
 
         var expected = typeof(Simulation).Assembly.GetTypes()
             .Where(type => !type.IsAbstract && (type.IsSubclassOf(typeof(SoldierAction)) || type.IsSubclassOf(typeof(Duty)))).Select(type => type.Name);
         Assert.Empty(expected.Except(kinds.Keys));
+    }
+
+    /// <summary>
+    /// One man is on his last magazine and gets one from the man next to him, and the squad takes the
+    /// magazines of a man who is down. Saved every half second, and each loaded match has to go on like the original.
+    /// </summary>
+    private static HashSet<string> MagazinesAmongComrades()
+    {
+        var kinds = new HashSet<string>();
+        foreach (var hasFallen in new[] { false, true })
+        {
+            var simulation = new Simulation(new GameMap(120, 60), 3);
+            var squad = simulation.AddSquad(0, SquadType.Rifle, new(30, 30), 0);
+            var rifles = squad.Members.Where(member => member.Weapon.Type == WeaponType.Rifle).ToList();
+            if (hasFallen)
+            {
+                var fallen = rifles[^1];
+                fallen.Position = new(38, 36);
+                simulation.World.Combat.Strike(fallen, Wound.Dead);
+                foreach (var member in rifles.Where(member => member != fallen)) member.Weapon.SpareMagazines = 1;
+            }
+            else rifles.First(member => member != squad.Leader).Weapon.SpareMagazines = 0;
+            var original = new LocalSession(simulation, 0);
+            for (var part = 0; part < (hasFallen ? 120 : 30); part++)
+            {
+                Run(original, Simulation.TicksPerSecond / 2);
+                foreach (var man in simulation.Soldiers) if (man.Action is { } action) kinds.Add(action.GetType().Name);
+                var loaded = Load(Save(original));
+                Run(original, 40);
+                Run(loaded, 40);
+                Assert.True(Describe(original.Current) == Describe(loaded.Current), $"Magazines: different at tick {original.Current.Tick}.");
+            }
+        }
+        return kinds;
     }
 
     /// <summary>A runner brings ammunition. Saved every ten seconds on his way there and back, and each loaded match has to go on like the original.</summary>

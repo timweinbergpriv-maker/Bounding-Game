@@ -195,12 +195,14 @@ internal sealed class Works(World world)
         int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
         if (men == 0 || !map.Contains(cx, cz)) return [];
         var wantsRoof = IsDugout(centre);
+        var promised = PromisedToOthers(squad);
         bool IsPost(int x, int z)
         {
             if (!map.Contains(x, z) || map.DugAt(x, z) < Rules.FoxholeDepth - 0.01f || !world.Places.CanStandAt(x, z)) return false;
             var cell = map.Index(x, z);
             if (IsNest(cell) || IsDugout(cell) != wantsRoof) return false;
-            // A place another squad of the side holds or is on its way to is left to it.
+            // A place another squad of the side holds, is on its way to or has just been sent to is left to it.
+            if (promised.Contains(cell)) return false;
             return !world.Places.IsTaken(cell) || squad.Members.Any(member => world.Places.IsFreeFor(cell, member) && map.CellOf(member.Destination) == cell);
         }
         var span = (int)MathF.Ceiling(MathF.Max(6, men * 1.5f));
@@ -219,6 +221,48 @@ internal sealed class Works(World world)
     }
 
     /// <summary>
+    /// Which way a man looks who stands at the place and has sandbags or a low wall right before
+    /// him: straight over the nearest of them. Null when there are none within two steps.
+    /// </summary>
+    public float? FacingOver(Vector2 place)
+    {
+        var map = world.Map;
+        int cx = (int)MathF.Floor(place.X), cz = (int)MathF.Floor(place.Y);
+        if (!map.Contains(cx, cz) || map[cx, cz] is Terrain.Sandbags or Terrain.LowWall) return null;
+        (float Distance, Vector2 Way)? nearest = null;
+        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        {
+            for (var step = 1; step <= 2; step++)
+            {
+                int x = cx + dx * step, z = cz + dz * step;
+                if (!map.Contains(x, z)) break;
+                if (map[x, z] is not (Terrain.Sandbags or Terrain.LowWall)) continue;
+                var distance = Vector2.Distance(place, new Vector2(x + 0.5f, z + 0.5f));
+                if (nearest is null || distance < nearest.Value.Distance) nearest = (distance, new Vector2(dx, dz));
+                break;
+            }
+        }
+        return nearest is { } found ? Formations.Facing(found.Way) : null;
+    }
+
+    /// <summary>
+    /// The places men of other squads of the player have been sent to. A man takes his place only
+    /// when he next makes up his mind, so two squads placed in the same moment would otherwise be
+    /// given the same ones, and the later man ends up beside the trench.
+    /// </summary>
+    private HashSet<int> PromisedToOthers(Squad squad)
+    {
+        var cells = new HashSet<int>();
+        foreach (var other in world.Squads)
+        {
+            if (other == squad || other.Player != squad.Player) continue;
+            foreach (var man in other.Members)
+                if (man is { OrderedPlace: { } place, OrderedStorey: 0, Condition.IsConscious: true }) cells.Add(world.Map.CellOf(place));
+        }
+        return cells;
+    }
+
+    /// <summary>
     /// Places right behind sandbags or a low wall around the centre, for men who are to look that
     /// way: one to a cell, the nearest first. Empty when nothing of the kind is within a few steps.
     /// </summary>
@@ -229,6 +273,7 @@ internal sealed class Works(World world)
         int cx = (int)MathF.Floor(centre.X), cz = (int)MathF.Floor(centre.Y);
         if (men == 0 || !map.Contains(cx, cz)) return [];
         var towards = Formations.Direction(facing);
+        var promised = PromisedToOthers(squad);
         var span = (int)MathF.Ceiling(MathF.Max(6, men * 1.5f));
         var found = new List<Vector2>();
         for (var z = cz - span; z <= cz + span; z++)
@@ -240,6 +285,7 @@ internal sealed class Works(World world)
                 var place = world.Snug(middle, towards);
                 if (place == middle) continue;
                 var cell = map.Index(x, z);
+                if (promised.Contains(cell)) continue;
                 if (!world.Places.IsTaken(cell) || squad.Members.Any(member => world.Places.IsFreeFor(cell, member) && map.CellOf(member.Destination) == cell)) found.Add(place);
             }
         }
