@@ -934,6 +934,35 @@ public sealed class Squad
         }
     }
 
+    /// <summary>So far from the others a man is on his own.</summary>
+    private const float StrayMetres = 15;
+
+    /// <summary>Whoever has a house or a trench to sit in may be further off: he may well hold a part of the position.</summary>
+    private const float ShelteredStrayMetres = 20;
+
+    /// <summary>
+    /// After a fight nobody stays for good where he ran to for cover or in fear: whoever is far from the others
+    /// and has nothing else to do walks back to them. They gather around the one who is nearest to all the others.
+    /// </summary>
+    /// <returns>False as long as somebody is not yet fit to go.</returns>
+    internal bool CallTogether()
+    {
+        if (Ride is not null) return true;
+        var fit = Fit.Where(man => man is { IsAway: false, Vehicle: null }).ToList();
+        if (fit.Count < 2) return true;
+        var middle = fit.MinBy(man => fit.Sum(other => Vector2.Distance(other.Position, man.Position)))!.Position;
+        var isDone = true;
+        foreach (var man in fit)
+        {
+            if (man.Condition.Wound == Wound.Severe) continue;
+            if (Vector2.Distance(man.Position, middle) <= (_world.IsSheltered(man.Position) ? ShelteredStrayMetres : StrayMetres)) continue;
+            if (man.OrderedPlace is not null || man.Duty is not null) continue;
+            if (man.Condition.Spirit == Spirit.Broken || man.Condition.Pressure > Pressure.Calm || man.Climbed is not null) isDone = false;
+            else man.Receive(_world.Map.Outside(middle), OrderFacing);
+        }
+        return isDone;
+    }
+
     internal void NoteWay(List<Vector2> way) => Way ??= way;
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>
