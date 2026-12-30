@@ -37,6 +37,7 @@ public partial class TitleScreen : Control
     {
         GameSettings.Load(GetWindow());
         RunLog.Start(GetTree());
+        SoundGuard.Start(GetTree());
         MenuSound.Start(GetTree());
 
         AddChild(_backdrop);
