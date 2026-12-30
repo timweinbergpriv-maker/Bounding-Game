@@ -92,25 +92,14 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         foreach (var vehicle in session.Current.Vehicles)
         {
             seen.Add(vehicle.Id);
-            var last = before.GetValueOrDefault(vehicle.Id, vehicle);
-            var position = SimVector.Lerp(last.Position, vehicle.Position, session.Blend);
-            var facing = Mathf.LerpAngle(last.Facing, vehicle.Facing, session.Blend);
-            if (!_vehicles.TryGetValue(vehicle.Id, out var shown)) _vehicles[vehicle.Id] = shown = Add(vehicle, facing);
-            Lay(shown, vehicle, position, facing, (float)delta);
-            // Seen from above the simulation counts angles to the right, the model to the left.
-            var aim = facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend);
-            shown.Model.Aim(aim, 0);
-            if (delta > 0 && shown.Sound is { } sound) sound.TurretSpeed = Mathf.Abs(Mathf.AngleDifference(shown.Aim, aim)) / (float)delta;
-            shown.Aim = aim;
-            shown.Model.Damage = vehicle.Damage;
-            shown.Model.IsOpen = vehicle.IsOpen;
-            shown.Model.Seated = vehicle.Aboard;
-            shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
-            if (!vehicle.IsWreck || shown.Model.IsWreck) continue;
-            // One that only now comes into view has burnt out long ago.
-            var isFresh = before.ContainsKey(vehicle.Id);
-            shown.Model.BurnOut(longAgo: !isFresh);
-            shown.Sound?.BurnOut(isFresh ? VehicleModel.BurnSeconds : 0);
+            try
+            {
+                Show(vehicle, before.GetValueOrDefault(vehicle.Id, vehicle), before.ContainsKey(vehicle.Id), (float)delta);
+            }
+            catch (Exception problem)
+            {
+                Faults.Note(problem);
+            }
         }
         foreach (var id in _vehicles.Keys.Where(id => !seen.Contains(id)).ToList())
         {
@@ -118,6 +107,28 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
             _vehicles[id].Model.QueueFree();
             _vehicles.Remove(id);
         }
+    }
+
+    /// <param name="isFresh">Whether it was already in view a step before.</param>
+    private void Show(in VehicleState vehicle, in VehicleState last, bool isFresh, float delta)
+    {
+        var position = SimVector.Lerp(last.Position, vehicle.Position, session.Blend);
+        var facing = Mathf.LerpAngle(last.Facing, vehicle.Facing, session.Blend);
+        if (!_vehicles.TryGetValue(vehicle.Id, out var shown)) _vehicles[vehicle.Id] = shown = Add(vehicle, facing);
+        Lay(shown, vehicle, position, facing, delta);
+        // Seen from above the simulation counts angles to the right, the model to the left.
+        var aim = facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend);
+        shown.Model.Aim(aim, 0);
+        if (delta > 0 && shown.Sound is { } sound) sound.TurretSpeed = Mathf.Abs(Mathf.AngleDifference(shown.Aim, aim)) / delta;
+        shown.Aim = aim;
+        shown.Model.Damage = vehicle.Damage;
+        shown.Model.IsOpen = vehicle.IsOpen;
+        shown.Model.Seated = vehicle.Aboard;
+        shown.Ring.Visible = !vehicle.IsWreck && vehicle.Player == session.Player && army.Selected.Contains(vehicle.SquadId);
+        if (!vehicle.IsWreck || shown.Model.IsWreck) return;
+        // One that only now comes into view has burnt out long ago.
+        shown.Model.BurnOut(longAgo: !isFresh);
+        shown.Sound?.BurnOut(isFresh ? VehicleModel.BurnSeconds : 0);
     }
 
     private Shown Add(in VehicleState vehicle, float facing)

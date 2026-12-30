@@ -3,8 +3,8 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>
-/// Hunting armour: a squad with a launcher that holds a place and knows of an armoured vehicle it has no
-/// line to sends its gunner to a place nearby from which a rocket gets there and does harm, behind cover.
+/// Hunting armour: a squad with a launcher that holds a place, or attacks towards an armoured vehicle, and has
+/// no line to it sends its gunner to a place nearby from which a rocket gets there and does harm, behind cover.
 /// The others wait. The order of the player stands, and the gunner comes back afterwards.
 /// </summary>
 internal sealed partial class Tactics
@@ -15,10 +15,8 @@ internal sealed partial class Tactics
     private const float LongestHuntSeconds = 180;
     private const float SecondsBetweenAmbushSearches = 5;
     private const float SecondsAfterHunt = 45;
-    private const float AmbushRingMetres = 8;
-    private const int AmbushDirections = 16;
 
-    private static readonly Dictionary<Freedom, float> AmbushRadius = new() { [Freedom.Tight] = 0, [Freedom.Normal] = 50, [Freedom.Free] = 90 };
+    private static readonly Dictionary<Freedom, float> AmbushRadius = new() { [Freedom.Tight] = 0, [Freedom.Normal] = 85, [Freedom.Free] = 120 };
 
     /// <summary>The place the gunner goes to for a shot at armour, while the squad is at that.</summary>
     private Vector2? _ambush;
@@ -40,10 +38,10 @@ internal sealed partial class Tactics
         _nextAmbushSearch = world.Tick + World.Ticks(SecondsBetweenAmbushSearches);
         var rule = squad.Order?.FireRule ?? squad.Conduct.FireRule;
         if (rule is FireRule.Hold or FireRule.ReturnFire || fit.Exists(man => man.Duty is not null)) return false;
-        // On its way the squad goes on, and ordered into a house it stays in it.
+        // Ordered into a house it stays in it.
         var isAtItsPlace = !squad.HasDestination || IsOffOrder || Vector2.Distance(squad.Centre, squad.OrderCentre) < HoldingMetres;
-        if (!isAtItsPlace || (squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is not null)) return false;
-        if (Armour(leader, squad.Centre) is not { } target || world.Rockets.FiringHeight(gunner, target.Position) is not null) return false;
+        if (isAtItsPlace && squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is not null) return false;
+        if (Armour(leader, squad.Centre) is not { } target || (!isAtItsPlace && !IsInTheWay(target)) || world.Rockets.FiringHeight(gunner, target.Position) is not null) return false;
         if (FindAmbush(squad.Centre, target, gunner) is not { } place) return false;
 
         Enter(Drill.March);
@@ -51,6 +49,15 @@ internal sealed partial class Tactics
         TakeAmbush(gunner, place, target);
         return true;
     }
+
+    /// <summary>
+    /// True for armour the order leads the squad towards: it has to be dealt with before the squad gets there.
+    /// Past armour, or away from it, the squad goes on, and so it does when it is told to hurry.
+    /// </summary>
+    private bool IsInTheWay(Contact armour) =>
+        (squad.Order?.Approach ?? squad.Conduct.Approach) != Approach.Fast
+        && Vector2.Distance(squad.Centre, armour.Position) <= Balance.Default.Launcher.Range
+        && Vector2.Distance(squad.OrderCentre, armour.Position) < Vector2.Distance(squad.Centre, armour.Position);
 
     private bool ContinueHunt(List<Soldier> fit)
     {
@@ -113,6 +120,6 @@ internal sealed partial class Tactics
         var others = Certain(squad.Leader).Where(contact => !contact.IsArmoured).Select(contact => contact.Position).ToList();
         var radius = AmbushRadius[Freedom];
         return Ambush.Find(world, gunner, target.Position, world.Soldiers[target.EnemyId].Vehicle,
-            Ambush.Rings(around, AmbushRingMetres, radius, AmbushRingMetres, AmbushDirections), around, radius, others);
+            Ambush.Around(around, radius), around, radius, others);
     }
 }

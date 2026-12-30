@@ -13,9 +13,9 @@ public class MapCatalogTests
     /// A map that is laid out anew gets another code, such as a higher number at its end.</summary>
     private static readonly Dictionary<string, ulong> Fingerprints = new()
     {
-        ["river-town-2"] = 13443819139391450125,
-        ["ridge-2"] = 13244952420290728069,
-        ["forest-2"] = 10873766012814648654,
+        ["river-town-3"] = 10627851854910509133,
+        ["ridge-3"] = 4781607932219614265,
+        ["forest-3"] = 12861474361243662046,
         ["old-town-1"] = 2209983361872537125,
         ["winter-1"] = 3237515231221158268,
         ["desert-1"] = 6000193312783435329,
@@ -50,9 +50,7 @@ public class MapCatalogTests
 
     /// <summary>Houses may stand wall to wall there.</summary>
     [Theory]
-    [InlineData("old-town-1")]
-    [InlineData("winter-1")]
-    [InlineData("desert-1")]
+    [MemberData(nameof(Drawn))]
     public void Nothing_grows_or_runs_where_it_should_not(string code) => Assert.DoesNotContain(MapFaults.Of(Make(code)), fault => !fault.StartsWith("houses"));
 
     [Theory]

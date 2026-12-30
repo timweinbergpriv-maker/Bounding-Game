@@ -30,6 +30,8 @@ public sealed class RampWalk(VehicleModel vehicle, bool goesIn, Vector3 outside)
     /// <summary>Goes on. Outside is where the simulation has him when he gets out. False as soon as he has arrived.</summary>
     public bool Step(float seconds, Vector3 outside)
     {
+        // The vehicle has driven out of sight or off the map. An error here would stop the picture of the whole army.
+        if (!GodotObject.IsInstanceValid(vehicle) || vehicle.IsQueuedForDeletion()) return false;
         // Out of a burning vehicle everybody throws himself at once.
         if (vehicle.IsWreck) return false;
         _age += seconds;

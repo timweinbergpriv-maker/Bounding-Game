@@ -327,6 +327,12 @@ public partial class SoldierView : Node3D
     /// <summary>The height of the ground at a place, for a man near enough that his feet can be seen. Null for all others.</summary>
     public System.Func<Vector3, float>? Ground { get; set; }
 
+    /// <summary>What an actor of a film does beyond what the simulation knows.</summary>
+    public System.Func<BodyPose, BodyPose>? Acting { get; set; }
+
+    /// <summary>False leaves out the ring and the marks above him, for a film.</summary>
+    public bool ShowsSigns { get; init; } = true;
+
     public void FiredRocket() => _sinceRocket = 0;
 
     public void FiredMortar() => _sinceBomb = 0;
@@ -416,8 +422,8 @@ public partial class SoldierView : Node3D
         _covered += Mathf.Min(moved, 0.5f);
         // Whoever stands still costs nothing: all that he wears would be placed anew with him.
         if (_posture is null || moved > 0 || position.Y != Position.Y) Position = position;
-        _ring.Visible = state.IsFit && !IsOnRamp && _doll is null;
-        ShowAlert(state);
+        _ring.Visible = ShowsSigns && state.IsFit && !IsOnRamp && _doll is null;
+        if (ShowsSigns) ShowAlert(state);
 
         _waiting += seconds;
         if (!IsHisTurn(_posture is null || _doll is not null ? 0 : Mathf.Max(pause, IsClose || !IsCalm(state) ? 0 : CalmPause), seconds)) return;
@@ -545,6 +551,7 @@ public partial class SoldierView : Node3D
         if (posture is Posture.Aiming or Posture.Prone && _moving < 1) pose = pose.AimedAt(_aim * (1 - _moving));
         if (posture != Posture.Fallen) pose = Shaken(LookingAround(pose, posture, seconds));
         if (Mathf.Abs(_lean) > 0.2f && !_isProne) pose = pose with { Hips = BodyPose.Turned(_lean * 0.6f) * pose.Hips, Chest = BodyPose.Turned(_lean) * pose.Chest };
+        if (Acting is not null) pose = Acting(pose);
         pose = OnGround(pose, state, posture);
         _rig.Take(pose);
         if (_slung is null) return;

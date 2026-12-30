@@ -28,4 +28,4 @@ func _first_scene() -> String:
 	for argument in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if argument.begins_with("--host") or argument.begins_with("--join"):
 			return "res://scenes/Main.tscn"
-	return "res://scenes/Title.tscn"
+	return "res://scenes/Intro.tscn"

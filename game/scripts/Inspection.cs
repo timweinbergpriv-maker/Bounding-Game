@@ -60,6 +60,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private double _clock;
     private int _frames;
     private readonly List<(SoldierRig Rig, Ragdoll Doll)> _limp = [];
+    private readonly List<(SoldierRig Rig, Vector3 Place)> _scenes = [];
+    private float _sceneTime;
+    private int? _scene;
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
@@ -410,6 +413,19 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 rig.RotationDegrees = new Vector3(0, 240, 0);
             }
             if (name == "all") _actors.Add(rig);
+            if (name.StartsWith("scene", StringComparison.Ordinal))
+            {
+                // "scene3" shows only the fourth of them.
+                if (name != "scenes" && !name.EndsWith((char)(48 + i)))
+                {
+                    rig.Hide();
+                    continue;
+                }
+                _scene = name == "scenes" ? null : i;
+                if (_scene is not null) rig.Position = session.Map.ToWorld(focus.ToSim());
+                _scenes.Add((rig, rig.Position));
+                continue;
+            }
             if (name == "dolls")
             {
                 // From standing, kneeling and running, away from the camera, with more and more force.
@@ -470,6 +486,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "riseback" => BodyPose.Rising(share, onlyToHisKnees: true),
                 "riseknee" => BodyPose.Aim.Struck(share),
                 "creep" => BodyPose.Clearing(share, 0).Stepping(i < 2 ? Moves.Creep : i < 4 ? Moves.CreepAside : Moves.BackAway, i * 0.55f, 1),
+                "march" => BodyPose.Marching(share * 6, i),
+                "cover" => BodyPose.TakingCover(share * BodyPose.CoverSeconds),
+                "signal" => BodyPose.Signalling(share * 2.4f),
+                "nod" => BodyPose.Nodding(share * 0.8f),
+                "setoff" => BodyPose.SettingOff(share * 1.1f),
+                "slide" => BodyPose.SlidingToKnee(0.4f + share * 1.2f),
                 "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.4f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
@@ -499,9 +521,33 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         return rig;
     }
 
+    /// <summary>The movements of the intro, one man for each, over and over.</summary>
+    private void PlayScenes(float seconds)
+    {
+        if (_scenes.Count == 0) return;
+        _sceneTime += seconds;
+        var time = _sceneTime % 4;
+        for (var i = 0; i < _scenes.Count; i++)
+        {
+            var (rig, place) = _scenes[i];
+            var (pose, way) = (_scene ?? i) switch
+            {
+                0 => (BodyPose.Marching(time, 2), BodyPose.MarchWay(time)),
+                1 => (BodyPose.TakingCover(time), BodyPose.CoverWay(time)),
+                2 => (BodyPose.Signalling(time), 0),
+                3 => (BodyPose.Nodding(Mathf.Max(0, time - 1.9f)), 0),
+                4 => (BodyPose.SettingOff(time), BodyPose.SetOffWay(time)),
+                _ => (BodyPose.SlidingToKnee(time), BodyPose.SlideWay(time)),
+            };
+            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 ? 0 : 2.5f));
+            rig.Take(pose);
+        }
+    }
+
     private void MoveActors(double delta)
     {
         foreach (var (rig, doll) in _limp) rig.Take(doll.PoseIn(rig.GlobalTransform, (float)Engine.GetPhysicsInterpolationFraction()));
+        PlayScenes((float)delta);
         if (_actors.Count == 0) return;
         _time += delta;
         foreach (var layer in GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).Cast<CanvasLayer>()) layer.Hide();

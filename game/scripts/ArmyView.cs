@@ -128,48 +128,20 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         LookCloser();
         var camera = GetViewport().GetCamera3D();
         var destinations = 0;
-        foreach (var (now, lastPosition, lastFacing, lastLift, view, bearing, raised) in _shown)
+        foreach (var shown in _shown)
         {
-            var position = SimVector.Lerp(lastPosition, now.Position, session.Blend);
-            var facing = Mathf.LerpAngle(lastFacing, now.Facing, session.Blend);
-            // On the stairs and on the upper floor of a house. Holes are only seen in the pose of the man.
-            var place = session.Map.ToWorld(position) + Vector3.Up * Mathf.Max(0, Mathf.Lerp(lastLift, now.Lift, session.Blend));
-            if (WalkOf(now, place) is { } walk)
+            try
             {
-                if (walk.Step((float)delta, place))
-                {
-                    view.Visible = !walk.IsHidden;
-                    var ducked = now with { IsAboard = false, Stance = Stance.Standing, Height = CrouchedHeight, Activity = walk.IsMoving ? Activity.Running : Activity.Idle, Gesture = Gesture.None };
-                    view.IsOnRamp = walk.IsOnRamp;
-                    view.Show(walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X), ducked, 0, (float)delta, 0);
-                    continue;
-                }
-                _walks.Remove(now.Id);
-                view.IsOnRamp = false;
+                ShowMan(shown, camera, (float)delta, ref destinations);
             }
-            // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
-            view.Visible = !now.IsAboard;
-            if (now.IsAboard)
+            catch (Exception problem)
             {
-                view.Position = place;
-                continue;
+                // The others must not stand still because of him, and he at least stays where he belongs.
+                Faults.Note(problem);
+                _walks.Remove(shown.Now.Id);
+                shown.View.Position = session.Map.ToWorld(shown.Now.Position);
+                (shown.View.IsOnRamp, shown.View.Visible) = (false, !shown.Now.IsAboard);
             }
-            view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
-            var distance = camera?.GlobalPosition.DistanceTo(place) ?? 0;
-            var pause = PauseAt(camera, place, distance, _shown.Count);
-            view.Dolls = distance < LimpWithin ? _dolls : null;
-            view.Ground = distance < 80 && pause < OutOfSight ? _ground : null;
-            view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
-            // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
-            var shown = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
-                ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
-            var lift = earthworks.OffsetAt(place) + raised;
-            view.Show(place, facing, shown, lift, (float)delta, pause, bearing);
-
-            if (now.Details is not { } details || !_selected.Contains(now.SquadId) || !now.IsFit) continue;
-            if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) continue;
-            _destinations.SetInstanceTransform(destinations++,
-                new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * (details.GoesUpstairs ? Building.StoreyHeight + 0.08f : 0.08f)));
         }
         _destinations.VisibleInstanceCount = destinations;
         _untilOpening -= (float)delta;
@@ -180,6 +152,51 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
         Gather((float)delta);
         ShowSuspicions();
+    }
+
+    private void ShowMan(in Shown shown, Camera3D? camera, float seconds, ref int destinations)
+    {
+        var (now, lastPosition, lastFacing, lastLift, view, bearing, raised) = shown;
+        var position = SimVector.Lerp(lastPosition, now.Position, session.Blend);
+        var facing = Mathf.LerpAngle(lastFacing, now.Facing, session.Blend);
+        // On the stairs and on the upper floor of a house. Holes are only seen in the pose of the man.
+        var place = session.Map.ToWorld(position) + Vector3.Up * Mathf.Max(0, Mathf.Lerp(lastLift, now.Lift, session.Blend));
+        if (WalkOf(now, place) is { } walk)
+        {
+            if (walk.Step(seconds, place))
+            {
+                view.Visible = !walk.IsHidden;
+                var ducked = now with { IsAboard = false, Stance = Stance.Standing, Height = CrouchedHeight, Activity = walk.IsMoving ? Activity.Running : Activity.Idle, Gesture = Gesture.None };
+                view.IsOnRamp = walk.IsOnRamp;
+                view.Show(walk.Place, Mathf.Atan2(walk.Ahead.Z, walk.Ahead.X), ducked, 0, seconds, 0);
+                return;
+            }
+            _walks.Remove(now.Id);
+            view.IsOnRamp = false;
+        }
+        // Whoever sits in a vehicle is not seen, but his squad can still be picked there.
+        view.Visible = !now.IsAboard;
+        if (now.IsAboard)
+        {
+            view.Position = place;
+            return;
+        }
+        view.OnWall = now.Activity == Activity.Idle || now.Stance == Stance.Prone ? null : WallAt(now, position, facing, view.OnWall is not null);
+        var distance = camera?.GlobalPosition.DistanceTo(place) ?? 0;
+        var pause = PauseAt(camera, place, distance, _shown.Count);
+        view.Dolls = distance < LimpWithin ? _dolls : null;
+        view.Ground = distance < 80 && pause < OutOfSight ? _ground : null;
+        view.IsClose = pause == 0 && camera is not null && camera.GlobalPosition.DistanceSquaredTo(place) < CloseUp * CloseUp;
+        // A trench is too narrow to lie in: whoever keeps his head down there is shown crouching.
+        var posed = now.Lift <= -DeepAsATrench && now is { Stance: Stance.Prone, IsFit: true }
+            ? now with { Stance = Stance.Kneeling, Height = Mathf.Max(now.Height, CrouchedHeight) } : now;
+        var lift = earthworks.OffsetAt(place) + raised;
+        view.Show(place, facing, posed, lift, seconds, pause, bearing);
+
+        if (now.Details is not { } details || !_selected.Contains(now.SquadId) || !now.IsFit) return;
+        if (SimVector.Distance(position, details.Destination) < 0.8f || destinations == _destinations.InstanceCount) return;
+        _destinations.SetInstanceTransform(destinations++,
+            new Transform3D(Basis.Identity, session.Map.ToWorld(details.Destination) + Vector3.Up * (details.GoesUpstairs ? Building.StoreyHeight + 0.08f : 0.08f)));
     }
 
     /// <summary>Works out what stays the same until the next step of the simulation, which is most of it.</summary>
@@ -196,27 +213,13 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (_selected.Any(squad => !Leads(squad))) Select([.. _selected]);
         foreach (var now in session.Current.Soldiers)
         {
-            // An enemy who comes into view has no earlier place to blend from.
-            var last = _before.GetValueOrDefault(now.Id, now);
-            var isNew = !_soldiers.ContainsKey(now.Id);
-            var type = squads[now.SquadId].Type;
-            var view = ViewOf(now, type);
-            if (now.Player == session.Player) view.RingLook = Leads(now.SquadId) ? _ownRing : _partnerRing;
-            var bearing = bearings.GetValueOrDefault(now.Id);
-            // On a stretcher he is as high as those hold it who carry him.
-            _shown.Add(new Shown(now, last.Position, last.Facing, last.Lift, view, bearing.Bearing,
-                bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
-            if (now.IsAboard) continue;
-            view.HasStretcher = keepers.Contains(now.Id);
-            view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
-            if (isNew) LookCloser(now, view);
-            if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
-            // How much an enemy has left nobody knows, but his hands are seen.
-            if (now is { Details: null, Gesture: Gesture.Refilling }) view.KeepRefilling();
-            if (now.Details is { } known && last.Details is { } earlier)
+            try
             {
-                if (earlier.SpareMagazines < known.SpareMagazines) view.GotRound(null);
-                else if (earlier.GearLeft < known.GearLeft && now.Gear is GearType.Launcher or GearType.Mortar) view.GotRound(now.Gear == GearType.Mortar ? WeaponModel.Bomb : WeaponModel.Rocket);
+                LookAt(now, _before.GetValueOrDefault(now.Id, now), squads[now.SquadId].Type, bearings.GetValueOrDefault(now.Id), keepers);
+            }
+            catch (Exception problem)
+            {
+                Faults.Note(problem);
             }
         }
         // Whoever is no longer in sight.
@@ -226,8 +229,33 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             if (seen.Contains(id)) continue;
             view.Visible = false;
             view.Settle();
+            // Seen again later, he does not go on over a ramp that may be far away or gone by then.
+            if (_walks.Remove(id)) view.IsOnRamp = false;
         }
         _unlooked = _shown.Count;
+    }
+
+    /// <param name="last">What he did a step before. An enemy who comes into view has no earlier place to blend from, so it is the same then.</param>
+    private void LookAt(SoldierState now, SoldierState last, SquadType type, (SoldierView.Bearing Bearing, float Lift) bearing, HashSet<int> keepers)
+    {
+        var isNew = !_soldiers.ContainsKey(now.Id);
+        var view = ViewOf(now, type);
+        if (now.Player == session.Player) view.RingLook = Leads(now.SquadId) ? _ownRing : _partnerRing;
+        // On a stretcher he is as high as those hold it who carry him.
+        _shown.Add(new Shown(now, last.Position, last.Facing, last.Lift, view, bearing.Bearing,
+            bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
+        if (now.IsAboard) return;
+        view.HasStretcher = keepers.Contains(now.Id);
+        view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
+        if (isNew) LookCloser(now, view);
+        if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
+        // How much an enemy has left nobody knows, but his hands are seen.
+        if (now is { Details: null, Gesture: Gesture.Refilling }) view.KeepRefilling();
+        if (now.Details is { } known && last.Details is { } earlier)
+        {
+            if (earlier.SpareMagazines < known.SpareMagazines) view.GotRound(null);
+            else if (earlier.GearLeft < known.GearLeft && now.Gear is GearType.Launcher or GearType.Mortar) view.GotRound(now.Gear == GearType.Mortar ? WeaponModel.Bomb : WeaponModel.Rocket);
+        }
     }
 
     private readonly Dictionary<int, SoldierState> _before = [];
@@ -247,7 +275,15 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         {
             _nextLook = (_nextLook + 1) % _shown.Count;
             var (now, view) = (_shown[_nextLook].Now, _shown[_nextLook].View);
-            if (!now.IsAboard) LookCloser(now, view);
+            if (now.IsAboard) continue;
+            try
+            {
+                LookCloser(now, view);
+            }
+            catch (Exception problem)
+            {
+                Faults.Note(problem);
+            }
         }
     }
 
