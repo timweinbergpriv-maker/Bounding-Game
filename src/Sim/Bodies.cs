@@ -63,7 +63,13 @@ internal sealed class Bodies(World world)
         // Whoever looks after a man or drags him has his hands on him.
         if (man.Rescuer == other || other.Rescuer == man) return;
         float weight = WeightOf(man), otherWeight = WeightOf(other);
-        if (weight + otherWeight <= 0) return;
+        // Whoever takes over the window at which a man fell drags him aside first: he cannot stand in him.
+        if (weight + otherWeight <= 0)
+        {
+            if (IsInTheWayOf(man, other)) Drag(man, other);
+            else if (IsInTheWayOf(other, man)) Drag(other, man);
+            return;
+        }
 
         var (own, his) = (BodyOf(man), BodyOf(other));
         var needed = own.IsLying || his.IsLying ? LyingMetres : UprightMetres;
@@ -82,6 +88,24 @@ internal sealed class Bodies(World world)
         var moved = Shift(other, -(1 - share) * push - (otherWeight > 0 ? rest : Vector2.Zero));
         if (moved == Vector2.Zero && share < 1 && weight > 0) Shift(man, (1 - share) * push);
     }
+
+    /// <summary>Moves the fallen man out from under the one who has his place: away from him, or else back into the room behind him.</summary>
+    private void Drag(Soldier fallen, Soldier holder)
+    {
+        var (from, to) = Closest(BodyOf(fallen), BodyOf(holder));
+        var apart = from - to;
+        var distance = apart.Length();
+        if (distance >= LyingMetres) return;
+        var back = -Formations.Direction(holder.Facing);
+        var aside = Formations.Right(holder.Facing);
+        var first = distance < 0.02f ? back : apart / distance;
+        foreach (var way in new[] { first, back, aside, -aside })
+            if (Shift(fallen, way * (LyingMetres - distance)) != Vector2.Zero) return;
+    }
+
+    /// <summary>True for a man who lies, out of the fight, where another one has his place and stays.</summary>
+    private static bool IsInTheWayOf(Soldier fallen, Soldier holder) =>
+        !fallen.Condition.IsConscious && fallen.Rescuer is null && holder.Condition.IsConscious && !IsWalking(holder);
 
     /// <summary>How readily he is moved: not at all when he is dead or at a window, hardly at work or right behind sandbags or a wall, and before those who stand if he walks.</summary>
     private float WeightOf(Soldier man)
