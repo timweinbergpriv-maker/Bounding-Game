@@ -46,6 +46,13 @@ internal sealed class Mortars(World world)
         world.Perception.HearShot(gunner);
     }
 
+    /// <summary>A bomb from a tube that stands somewhere off the map.</summary>
+    public void Drop(int player, Vector2 place, float seconds)
+    {
+        _live.Add(new Bomb(place, world.Tick + World.Ticks(seconds), player));
+        world.Events.Add(new IncomingEvent(new Vector3(place.X, world.Map.HeightAt(place), place.Y), seconds));
+    }
+
     public void Update()
     {
         for (var i = _live.Count - 1; i >= 0; i--)

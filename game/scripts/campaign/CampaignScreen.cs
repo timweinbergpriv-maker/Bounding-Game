@@ -11,7 +11,7 @@ public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zw�
     /// <summary>They follow in the story but cannot be played yet.</summary>
     private static readonly (string Title, string Summary)[] Coming =
     [
-        ("Höhe 214", "Mai. Der Zug gräbt sich über dem Tal ein. Kommt später."),
+        ("Höhe 214, Juli", "Sommer. Der Kampf um die Gräben auf der Höhe beginnt. Kommt später."),
     ];
 
     protected override void Fill()
