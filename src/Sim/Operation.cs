@@ -171,6 +171,10 @@ internal sealed class Side(int player)
     public int Player { get; } = player;
     public float Supply { get; set; }
 
+    /// <summary>How much of the usual supply he gets, chosen before the match.</summary>
+    [field: IfMissing(1f)]
+    public float Share { get; set; } = 1;
+
     /// <summary>What comes in per minute right now.</summary>
     public float Inflow { get; set; }
 
@@ -303,6 +307,14 @@ internal sealed class Operation
 
     private ForceValues Force => Rules.Forces[Size];
 
+    /// <summary>What both sides usually get of the supply, and the least and the most a player can give the other side, in percent.</summary>
+    public const int UsualSupply = 100;
+    private const int LeastSupply = 25;
+    private const int MostSupply = 400;
+
+    /// <summary>How much of the usual supply the second side gets, in percent.</summary>
+    public int EnemySupply => (int)MathF.Round(Sides[1].Share * 100);
+
     /// <summary>A larger force loses more men in the same time, so more of them come to fill the gaps.</summary>
     private int MenPerLorry => (int)MathF.Round(Rules.Replacements.PerLorry * Force.Supply);
 
@@ -325,9 +337,11 @@ internal sealed class Operation
     /// <param name="isLesson">Then the other side has nothing but its base, and nobody wins: the script says when it is over.</param>
     /// <param name="force">How large the armies become.</param>
     /// <param name="victory">What decides it. Without it the usual rules hold.</param>
-    public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small, VictoryRules? victory = null)
+    /// <param name="enemySupply">How much of the usual supply the second side gets, in percent.</param>
+    public static Operation Begin(Simulation simulation, bool isLesson = false, ForceSize force = ForceSize.Small, VictoryRules? victory = null, int enemySupply = UsualSupply)
     {
         var operation = new Operation(simulation.World, simulation.Seed) { IsLesson = isLesson, Size = force, Victory = (victory ?? new()).Fitted() };
+        operation.Sides[1].Share = Math.Clamp(enemySupply, LeastSupply, MostSupply) / 100f;
         simulation.World.Operation = operation;
         operation.Found(simulation);
         return operation;
@@ -428,7 +442,7 @@ internal sealed class Operation
     private void Found(Simulation simulation)
     {
         FindSites();
-        foreach (var side in Sides) side.Supply = Rules.StartSupply * Force.Supply;
+        foreach (var side in Sides) side.Supply = Rules.StartSupply * Force.Supply * side.Share;
         var (west, east) = Hidden(HomesOf(Sides[0]), HomesOf(Sides[1]));
         Settle(simulation, Sides[0], west);
         Settle(simulation, Sides[1], east);
@@ -1062,7 +1076,7 @@ internal sealed class Operation
     {
         side.Men = _world.Soldiers.Count(soldier => soldier.Squad.Player == side.Player && soldier.Condition.IsAlive && soldier.Captor < 0);
         var linked = Sites.Where(site => site.Owner == side.Player && site.IsLinked).ToList();
-        side.Inflow = Force.Supply * ((side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]));
+        side.Inflow = Force.Supply * side.Share * ((side.IsBaseLinked ? Rules.BaseInflow : 0) + linked.Sum(site => Rules.SiteInflow[site.Kind]));
         side.MenLimit = Math.Min(Rules.MostMen, (Defence is null ? Force.StartMen : Balance.Default.Defence.StartMen) + Force.MenPerSite * linked.Count);
     }
 
@@ -1114,7 +1128,7 @@ internal sealed class Operation
     /// </summary>
     private bool Send(Side side, int from, float perMinute)
     {
-        var load = perMinute * Force.Supply * Rules.TruckSeconds / 60;
+        var load = perMinute * Force.Supply * side.Share * Rules.TruckSeconds / 60;
         if (from < 0 || from == side.BasePoint)
         {
             side.Supply += load;

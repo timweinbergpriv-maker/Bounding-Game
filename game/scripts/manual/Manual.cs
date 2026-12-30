@@ -445,7 +445,8 @@ public static class Manual
         var rules = Balance.Default.Operation;
         yield return new(Topic.Supply, "Nachschub",
             "Mit Nachschub bezahlst du Trupps, Gebäude, Hindernisse, Munition und Artillerie. Lastwagen bringen ihn, und erst am Hauptstützpunkt zählt er.",
-            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten. Ist ein Ort abgeschnitten, steht oben rechts, was dir das kostet. Ein Klick darauf zeigt dir die Sperre.")
+            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten. Ist ein Ort abgeschnitten, steht oben rechts, was dir das kostet. Ein Klick darauf zeigt dir die Sperre.",
+            "Gegen den Computer stellst du vor der Partie ein, wie viel Nachschub er im Vergleich zu dir bekommt.")
         {
             Facts = ManualFacts.OfSupply(), Links = [Topic.Sites, Topic.Lorry, Topic.Refill],
         };

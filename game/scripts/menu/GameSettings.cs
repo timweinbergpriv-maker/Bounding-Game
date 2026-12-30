@@ -99,12 +99,26 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioVolume];
 
     // Whoever has never chosen begins with the easy opponent and few men. A stored choice always stays as it is.
-    public static readonly Setting Opponent = new("opponent", "Können", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er bekommt nie mehr Nachschub als du und sieht nur, was seine Leute sehen.",
+    public static readonly Setting Opponent = new("opponent", "Können", ["Leicht", "Normal", "Schwer"], 0, "Wie gut der Computer spielt. Er sieht nur, was seine Leute sehen. Wie viel Nachschub er bekommt, stellst du darunter ein.",
     [
         "Der Computer lässt sich Zeit, fordert selten neue Trupps an und benutzt keine Panzer.",
         "Der Computer baut zügig auf und kämpft um jeden Ort.",
         "Der Computer ist schnell bei den Orten, bringt früh viele Schützen und lässt dir wenig Zeit.",
     ]);
+
+    /// <summary>How much of the usual supply the computer gets. It plays no better for it, but has more or fewer squads.</summary>
+    public static readonly Setting OpponentSupply = new("opponent_supply", "Nachschub", ["50 %", "75 %", "100 %", "125 %", "150 %", "200 %"], 2, "Wie viel Nachschub der Computer im Vergleich zu dir bekommt, am Anfang und während der Partie.",
+    [
+        "Der Computer bekommt halb so viel Nachschub, wie dir für dieselben Orte zusteht.",
+        "Der Computer bekommt ein Viertel weniger Nachschub, als dir für dieselben Orte zusteht.",
+        "Beide Seiten bekommen für dieselben Orte gleich viel.",
+        "Der Computer bekommt ein Viertel mehr Nachschub, als dir für dieselben Orte zusteht.",
+        "Der Computer bekommt anderthalbmal so viel Nachschub, wie dir für dieselben Orte zusteht.",
+        "Der Computer bekommt doppelt so viel Nachschub, wie dir für dieselben Orte zusteht.",
+    ]);
+
+    /// <summary>In percent.</summary>
+    public static int EnemySupply => OpponentSupply.Pick(50, 75, 100, 125, 150, 200);
 
     /// <summary>Whom two players who meet over the network play against.</summary>
     public static readonly Setting Rival = new("host_rival", "Gegner", ["Mitspieler", "Computer (gemeinsam)", "2 gegen 2"], 0, "Gegen wen ihr spielt.",
@@ -239,7 +253,7 @@ public static class GameSettings
     /// <summary>The address last joined, so that it need not be typed again for the next match.</summary>
     public static string HostAddress { get; private set; } = "";
 
-    private static IEnumerable<Setting> Stored => All.Append(Mode).Append(MapChoice).Append(Rival).Append(SharedMode).Append(Opponent).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
+    private static IEnumerable<Setting> Stored => All.Append(Mode).Append(MapChoice).Append(Rival).Append(SharedMode).Append(Opponent).Append(OpponentSupply).Append(Force).Append(Victory).Append(BaseHold).Append(SupportTime).Append(TimeLimit).Append(Waves).Append(Attackers).Append(TimeOfDay).Append(Weather).Concat(Landscape);
 
     private static IEnumerable<Setting> All => Play.Concat(Camera).Concat(Orders).Concat(Graphics).Concat(Sound).Concat(Radio);
 

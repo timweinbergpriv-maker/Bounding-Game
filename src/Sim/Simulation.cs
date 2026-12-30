@@ -102,7 +102,8 @@ public sealed partial class Simulation
     }
 
     /// <summary>Turns the match into an operation: both sides get a base, riflemen and engineers instead of an army.</summary>
-    public void BeginOperation(ForceSize force = ForceSize.Small, VictoryRules? victory = null) => Operation.Begin(this, force: force, victory: victory);
+    public void BeginOperation(ForceSize force = ForceSize.Small, VictoryRules? victory = null, int enemySupply = Operation.UsualSupply) =>
+        Operation.Begin(this, force: force, victory: victory, enemySupply: enemySupply);
 
     /// <summary>Turns the match into a defence: the first player holds a position, the other one attacks it in waves.</summary>
     public void BeginDefence(DefenceOptions? options = null) => Operation.Begin(this, options ?? new DefenceOptions(), _seed);

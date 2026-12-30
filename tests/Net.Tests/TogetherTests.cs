@@ -147,6 +147,28 @@ public class TogetherTests
     }
 
     [Fact]
+    public void The_supply_of_the_computer_stays_as_chosen_in_a_rematch()
+    {
+        using var table = new Table(mode: GameMode.Operation, together: true, enemySupply: 150);
+        var client = table.Join();
+        table.Run(2);
+        Check();
+        client.AskForRematch();
+        table.Host.AskForRematch();
+        table.Run(2);
+        Assert.InRange(client.Current.Tick, 0, 45);
+        Check();
+
+        void Check()
+        {
+            var enemy = table.Host.Simulation.TakeSnapshot(1).Operation!;
+            var own = table.Host.Simulation.TakeSnapshot(0).Operation!;
+            Assert.Equal(own.Inflow * 1.5f, enemy.Inflow, 2);
+            Assert.Equal(own.Supply * 1.5f, enemy.Supply, 2);
+        }
+    }
+
+    [Fact]
     public void A_defence_is_held_together_and_either_may_call_the_wave()
     {
         using var table = new Table(mode: GameMode.Defence, together: true, opponents: simulation => [new WaveBot(1, simulation.Map)]);

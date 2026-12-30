@@ -91,8 +91,9 @@ public enum Refusal : byte
 /// <param name="Together">Both people lead side 0 together against the computer, instead of one side each against each other.</param>
 /// <param name="Pairs">Two against two: each side has room for two people. A side with one is his alone, a side with nobody is left to the computer.</param>
 /// <param name="Victory">What decides an operation. Without it the usual rules hold.</param>
+/// <param name="EnemySupply">How much of the usual supply the computer gets as side 1 of an operation, in percent. Only the host needs to know.</param>
 public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.Battle, DefenceOptions? Defence = null, ForceSize Force = ForceSize.Small, Conditions Conditions = default, bool Together = false,
-    bool Pairs = false, VictoryRules? Victory = null)
+    bool Pairs = false, VictoryRules? Victory = null, int EnemySupply = 100)
 {
     public const string Village = "village-2";
 
@@ -113,7 +114,7 @@ public sealed record MatchSetup(string Map, uint Seed, GameMode Mode = GameMode.
     public Simulation CreateSimulation()
     {
         var simulation = new Simulation(CreateMap(Map, Conditions), Seed);
-        if (Mode == GameMode.Operation) simulation.BeginOperation(Force, Victory);
+        if (Mode == GameMode.Operation) simulation.BeginOperation(Force, Victory, EnemySupply);
         else if (Mode == GameMode.Defence) simulation.BeginDefence(Defence);
         else Armies.Deploy(simulation);
         return simulation;

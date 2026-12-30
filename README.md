@@ -438,7 +438,9 @@ Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel me
   oder `endless`, dazu `--limit=30` in Minuten. Nach dem Ende geht es gegen den Computer mit „Weiterspielen“ weiter.
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
-`--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Nachschub oder Sicht als ein Spieler hat er nie.
+`--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Sicht als ein Spieler hat er nie.
+Seinen Nachschub stellst du daneben in Prozent ein, von 50 bis 200 (Vorgabe 100, Startparameter `--enemy-supply=150`). Das gilt für den
+Anfang, die Lastwagen und alle Orte, allein und zu zweit gegen den Computer.
 Auf „Leicht“ hat er wenige Trupps, erst wenn ihm alle Orte gehören, fordert er mehr an, damit die Operation zu Ende geht.
 
 Der Computergegner (`src/Sim/OperationBot.cs`) spielt nach denselben Regeln: Er baut Baracke, Waffenkammer und
