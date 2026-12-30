@@ -42,6 +42,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
     private sealed record Shot(Vector3 From, Vector3 To, bool HasFlash, bool IsTracer)
     {
         public float Age { get; set; }
+        public bool HasDust { get; init; } = true;
 
         // No two flashes look alike.
         public float Roll { get; } = GD.Randf() * Mathf.Tau;
@@ -92,7 +93,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
                     * Basis.FromScale(new Vector3(girth, girth, head - tail + 0.01f));
                 Put(_streaks, ref streaks, new Transform3D(basis, shot.From + way.Normalized() * tail), shot.IsTracer ? new Color(2.2f, 1.15f, 0.45f) : new Color(0.5f, 0.42f, 0.3f));
             }
-            else
+            else if (shot.HasDust)
             {
                 var age = (shot.Age - shot.FlightSeconds) / DustSeconds;
                 // It bursts up quickly, spreads and thins out.
@@ -126,6 +127,9 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
 
     /// <summary>One shot that nobody fired, to look at.</summary>
     internal void ShowShot(Vector3 from, Vector3 to) => _shots.Add(new Shot(from, to, true, _fired++ % TracerEvery == 0));
+
+    /// <summary>The same without a flash and without dust, for a shooter who is not to be seen.</summary>
+    internal void ShowRound(Vector3 from, Vector3 to) => _shots.Add(new Shot(from, to, false, IsTracer: true) { HasDust = false });
 
     private static void Put(MultiMesh many, ref int count, Transform3D place, Color color)
     {

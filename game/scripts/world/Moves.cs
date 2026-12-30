@@ -37,6 +37,15 @@ public sealed class Moves
     public static Moves CreepAside { get; }
     public static Moves BackAway { get; }
 
+    /// <summary>A long walk on the spot with looks to both sides.</summary>
+    public static Moves Patrol { get; }
+
+    /// <summary>Out of a run down onto the left side, sliding, and up again into the run.</summary>
+    public static Moves SlideLeft { get; }
+
+    /// <summary>Standing, he ducks and turns his head away.</summary>
+    public static Moves Duck { get; }
+
     /// <summary>How far one cycle leads, before it was laid on the spot.</summary>
     public Vector3 Way { get; }
 
@@ -55,6 +64,9 @@ public sealed class Moves
         Creep = new Moves(moves["Creep"], staysOnSpot: true);
         CreepAside = new Moves(moves["CreepAside"], staysOnSpot: true);
         BackAway = new Moves(moves["BackAway"], staysOnSpot: true);
+        Patrol = new Moves(moves["Patrol"], staysOnSpot: false);
+        SlideLeft = new Moves(moves["SlideLeft"], staysOnSpot: false);
+        Duck = new Moves(moves["Duck"], staysOnSpot: false);
     }
 
     private Moves(JsonElement move, bool staysOnSpot)
@@ -78,6 +90,8 @@ public sealed class Moves
         var first = Mathf.Min((int)at, _frames.Length - 2);
         return BodyPose.Blend(_frames[first], _frames[first + 1], at - first);
     }
+
+    public BodyPose AtSeconds(float seconds) => At(seconds / Seconds);
 
     private static BodyPose PoseOf(JsonElement frame)
     {

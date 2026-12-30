@@ -43,6 +43,7 @@ public static class GameSettings
     public static readonly Setting PauseInBackground = new("pause_in_background", "Pause beim Verlassen des Fensters", ["An", "Aus"], 0, "Hält das Gefecht an, sobald du zu einem anderen Programm wechselst.");
     public static readonly Setting AutoSave = new("auto_save", "Automatisch sichern", ["Aus", "Alle 2 Minuten", "Alle 5 Minuten", "Alle 10 Minuten"], 2,
         "Sichert Operationen und Einsätze von selbst, auch wenn du sie verlässt. Die letzten drei Stände findest du unter „Spielstände“.");
+    public static readonly Setting ShowIntro = new("show_intro", "Intro beim Start", ["An", "Aus"], 0, "Zeigt beim Start des Spiels den kurzen Film. Jede Taste überspringt ihn.");
     public static readonly Setting TextSize = new("text_size", "Schriftgröße", ["Klein", "Normal", "Groß"], 1, "Macht alle Texte und Anzeigen kleiner oder größer.");
 
     public static readonly Setting OrderApproach = new("order_approach", "Vorgehen", ["Schnell", "Vorsichtig", "Schleichend"], 1, "Wie sich die Trupps auf dem Weg verhalten.",
@@ -90,7 +91,7 @@ public static class GameSettings
 
     public static readonly Setting RadioSound = new("radio_sound", "Funk hören", ["An", "Stumm"], 0, "Schaltet den Ton des Funks aus. Mitlesen kannst du ihn trotzdem, im Gefecht unten links.");
 
-    public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground];
+    public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground, ShowIntro];
     public static readonly IReadOnlyList<Setting> Camera = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule, OrderFormation];
     public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
