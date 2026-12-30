@@ -66,6 +66,12 @@ public static class Shouts
         ["In den Unterstand!"] = "in_den_unterstand",
         ["Raus, an die Plätze!"] = "raus_an_die_plaetze",
         ["Gegner kommt! Raus, an die Plätze!"] = "gegner_kommt_raus",
+        ["Weiterbauen!"] = "weiterbauen",
+        ["Feuerschutz! Der Rest baut weiter!"] = "feuerschutz_der_rest_baut_weiter",
+        ["Raus aus dem Haus!"] = "raus_aus_dem_haus",
+        ["Bleib bei mir!"] = "bleib_bei_mir",
+        ["Munition!"] = "munition",
+        ["Magazin kommt!"] = "magazin_kommt",
     };
 
     private static readonly ConcurrentDictionary<(int Speaker, string Text), Sound> Known = [];
