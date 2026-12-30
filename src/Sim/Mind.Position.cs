@@ -19,9 +19,12 @@ internal sealed partial class Mind
     {
         // Whoever waits for his bound while others move is there to cover them, and needs a field of fire for it.
         var isWaiting = self.OrderedPlace is null || self.Squad.Tactics.AdvanceOf(self) is null;
-        // Ordered into a house, the squad fights from its windows. Nobody leaves it for a better view.
+        // Ordered into a house, the squad fights from its windows. Nobody leaves it for a better view,
+        // but whoever watches a side on which nothing happens goes over to where the enemy is.
+        var home = self.Squad.HasDestination ? world.Map.HouseAt(self.Squad.OrderCentre) : null;
+        if (home is not null && (world.Map.HouseAt(self.Position) != home || self.Climbed is not null || Floor > 0)) home = null;
         var isHoused = self.Squad.HasDestination && world.Map.HouseAt(self.Squad.OrderCentre) is not null;
-        var isFree = isWaiting && !isHoused && self.Duty is null && Freedom != Freedom.Tight && FireRule != FireRule.Hold;
+        var isFree = isWaiting && (!isHoused || home is not null) && self.Duty is null && (Freedom != Freedom.Tight || home is not null) && FireRule != FireRule.Hold;
         var isAble = Condition is { Pressure: < Pressure.Pinned, Wound: < Wound.Severe, Spirit: not Spirit.Broken }
             && self.Weapon.Total > 0;
         if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || BlockedTarget() is not { } target)
@@ -33,12 +36,13 @@ internal sealed partial class Mind
         if (_blindSince < 0) _blindSince = world.Tick;
         if (world.Tick - _blindSince < World.Ticks(SecondsOfPatience) || world.Tick < _nextPositionSearch) return;
         _nextPositionSearch = world.Tick + World.Ticks(SecondsBetweenPositionSearches);
-        if (FindFiringPosition(target) is not { } place) return;
+        if (FindFiringPosition(target, home) is not { } place) return;
         var floor = Floor;
 
         Offer(ActionKind.TakeCover, 0.5f, () =>
         {
             _blindSince = -1;
+            if (home is not null) self.Squad.Tactics.NoteShift();
             world.Places.Reserve(self, place, storey: floor);
             return new MoveAction(world, ActionKind.TakeCover, Approach.Fast,
                 Formations.Facing(target.Position - place), "Wechselt die Stellung");
@@ -67,7 +71,8 @@ internal sealed partial class Mind
     /// The best place nearby from which a bullet reaches the enemy: behind cover, or, for a man
     /// who is not under fire, a few steps into the open.
     /// </summary>
-    private Vector2? FindFiringPosition(Contact target)
+    /// <param name="home">The house the squad holds: he stays inside it.</param>
+    private Vector2? FindFiringPosition(Contact target, Building? home = null)
     {
         var radius = Rules.CoverRadius[Freedom];
         if (Condition.Pressure > Pressure.Calm) radius = MathF.Min(radius, Rules.CoverRadiusUnderFire);
@@ -79,7 +84,7 @@ internal sealed partial class Mind
         {
             for (var x = cx - reach; x <= cx + reach; x++)
             {
-                if (!world.Map.Contains(x, z)) continue;
+                if (!world.Map.Contains(x, z) || (home is not null && world.Map.HouseAt(x, z) != home)) continue;
                 var cell = world.Map.Index(x, z);
                 var distance = Vector2.Distance(world.Map.Centre(cell), self.Position);
                 if (distance > radius || distance < 1.5f || ProtectionAt(world.Map.Centre(cell), target) < 50) continue;
@@ -98,7 +103,7 @@ internal sealed partial class Mind
         }
 
         // Without fire on him he may also step into the open: a few places around him stand for all of them.
-        if (Condition.Pressure == Pressure.Calm)
+        if (Condition.Pressure == Pressure.Calm && home is null)
         {
             for (var distance = OpenPositionSpacing; distance <= radius; distance += OpenPositionSpacing)
             {

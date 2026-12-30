@@ -186,6 +186,10 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
         var away = contact is null ? ViewDistance : MathF.Min(ViewDistance, Vector2.Distance(contact.Position, soldier.Position));
         var spot = soldier.Position + direction * away;
         var target = new Vector3(spot.X, world.Map.HeightAt(spot) + (contact?.Lift ?? 0) + 1, spot.Y);
+        // In a room under fire the men at the windows keep watch. The others stay below the sill
+        // and come up to fire: whoever looks out from behind a window is hit through it.
+        if (isThreatened && soldier.Lift == 0 && world.Map.IsIndoors((int)soldier.Position.X, (int)soldier.Position.Y)
+            && soldier.Squad.IsUnderFire(StayDownSeconds)) return ActionStatus.Running;
         foreach (var height in Balance.Default.Postures.EyeHeights)
         {
             if (height < soldier.EyeHeight) continue;
@@ -197,6 +201,9 @@ internal sealed class GuardAction(World world, ActionKind kind, string reason) :
     }
 
     private const float AcrossTheEdgeDegrees = 45;
+
+    /// <summary>So long after the last shots at the squad a man in a room keeps his head below the sill.</summary>
+    private const float StayDownSeconds = 10;
 
     /// <summary>
     /// Where he watches at a halt. Behind sandbags, a wall or the rim of a trench he looks over the

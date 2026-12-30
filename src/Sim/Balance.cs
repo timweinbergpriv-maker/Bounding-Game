@@ -139,7 +139,7 @@ public sealed record WeatherValues(float Hearing, float ShotError, float? Sight 
 public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather);
 
 public sealed record SuppressionValues(
-    float Exponent, float BehindCover, float BehindWalls, float Alone, float NearLeader,
+    float Exponent, float BehindCover, float BehindWalls, float AtOpening, float Alone, float NearLeader,
     float Decay, float FastDecay, float FastDecayAfterSeconds, Dictionary<Pressure, float> Dispersion);
 
 public sealed record MoraleValues(
