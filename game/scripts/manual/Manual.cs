@@ -381,13 +381,15 @@ public static class Manual
         };
         yield return new(Topic.Suppression, "Unter Feuer",
             "Kugeln und Splitter in der Nähe drücken einen Soldaten zu Boden, auch wenn sie ihn nicht treffen. Er zielt schlechter, dann bleibt er liegen, zuletzt ist er starr vor Angst.",
-            "Deckung, Kameraden in der Nähe und der Truppführer helfen. Ist es ruhig, erholt er sich in wenigen Sekunden. Darum gilt: Einer hält den Gegner nieder, der andere geht vor.")
+            "Deckung, Kameraden in der Nähe und der Truppführer helfen. Ist es ruhig, erholt er sich in wenigen Sekunden. Darum gilt: Einer hält den Gegner nieder, der andere geht vor.",
+            "Befehle nimmt ein Trupp auch unter Feuer an. Nach vorn ins Feuer geht keiner, der festliegt. An einen Platz, der nicht näher am Gegner liegt, kriecht er. Zurück geht es fast immer: Schickst du den Trupp nach hinten oder befiehlst „Zurückziehen“, gibt der Truppführer das auch liegend weiter. Der Trupp wirft Rauch, wenn er welchen hat, und weicht in zwei Hälften aus, eine deckt die andere. Aus einem Haus geht er hinter das Haus. Ein paar Schritte aus guter Deckung ins Freie lehnt er ab.",
+            "Am Trupp steht, was er gerade versucht und was ihm helfen würde: Feuerschutz von einem anderen Trupp, Rauch oder „Zurückziehen“.")
         {
             Links = [Deed.Suppress, WeaponType.MachineGun, Topic.Morale],
         };
         yield return new(Topic.Morale, "Mut",
             "Verluste, ein gefallener Truppführer und Beschuss von der Seite nehmen den Leuten den Mut. Ausgeschaltete Gegner und Ruhe geben ihn zurück. Tote Kameraden wirken bis zum Ende nach.",
-            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.",
+            "Wer den Mut verliert, gerät in Panik und flieht. Ein Trupp in Panik hört nur noch auf „Zurückziehen“. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.",
             "Weicht ein Trupp von selbst zurück, behält er sein Ziel. Er sammelt sich und geht wieder los, sobald er sich gefangen hat. Steht der Gegner, der ihn zurückgeworfen hat, noch an seinem Weg und ist ihm zu stark, wartet er auf Unterstützung. Das steht dann am Trupp. Ein Gegner weit abseits des Wegs hält ihn nicht auf. Ein neuer Befehl von dir gilt sofort.")
         {
             Links = [Deed.BreakAway, Topic.Suppression],

@@ -432,6 +432,9 @@ public sealed partial class Simulation
 
     private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
 
+    /// <summary>A squad of which only badly wounded men are left answers no order to go anywhere: it cannot.</summary>
+    private static bool CanWalk(Squad squad) => squad.Vehicle is not null || squad.Ride is not null || squad.Fit.Any(man => man.Condition.Wound < Wound.Severe);
+
     private void Move(List<Squad> squads, Order order, string answer = "Verstanden. Rücken vor.")
     {
         var target = Vector2.Clamp(order.Target, Vector2.Zero, new Vector2(Map.Width - 0.01f, Map.Depth - 0.01f));
@@ -444,7 +447,7 @@ public sealed partial class Simulation
             _world.Operation?.Resume(squad, target);
             _world.Drones.TeamOf(squad)?.Forget();
         }
-        _world.Acknowledge(squads[0], answer);
+        if (squads.Find(CanWalk) is { } able) _world.Acknowledge(able, answer);
     }
 
     /// <param name="beside">How far beside the enemy a squad goes that was told together with others, so that they do not all end up at one place.</param>
@@ -483,7 +486,7 @@ public sealed partial class Simulation
                 if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy);
             }
         }
-        _world.Acknowledge(squads[0], answer);
+        if (squads.Find(CanWalk) is { } able) _world.Acknowledge(able, answer);
     }
 
     private void Stop(List<Squad> squads)
