@@ -270,6 +270,8 @@ internal sealed class Vehicles(World world)
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
         if (vehicle.IsWreck) return;
+        // Sent together with others, one at the end of the row may have got its place beyond the edge.
+        goal = Pursuit.OnMap(world.Map, goal);
         (vehicle.Post, vehicle.IsReturning, vehicle.PushSeconds) = (null, false, 0);
         vehicle.Way = FindWay(vehicle, goal);
         vehicle.FinalFacing = facing;
@@ -1194,6 +1196,35 @@ internal sealed class Vehicles(World world)
             return vehicle.Position + ahead * next.X + new Vector2(-ahead.Y, ahead.X) * next.Y;
         }
         return to;
+    }
+
+    /// <summary>
+    /// Another way for a man whom a standing vehicle keeps from going on, such as one right in front of the door he
+    /// wants to go through. Null when none stands there. When there is no other way, an own one drives a little to the side.
+    /// </summary>
+    internal List<Vector2>? WayPast(Soldier man, Vector2 goal)
+    {
+        const float touching = 2;
+        const int detour = 400;
+        var standing = _all.Where(vehicle => vehicle.Speed == 0 && vehicle.DistanceTo(man.Position) < touching).ToList();
+        if (standing.Count == 0 || world.Navigation.FindNow(man.Squad.Player, man.Position, goal, cell => standing.Exists(vehicle => IsUnder(vehicle, world.Map.Centre(cell))) ? detour : 0)
+            is not { Count: > 0 } way) return null;
+        var from = man.Position;
+        foreach (var point in way)
+        {
+            for (var metres = 0f; metres < Vector2.Distance(from, point); metres += 0.5f)
+            {
+                var place = from + Vector2.Normalize(point - from) * metres;
+                if (Vector2.Distance(place, man.Position) < 1 || standing.Find(vehicle => IsUnder(vehicle, place)) is not { } blocker) continue;
+                ClearRoad(blocker, man.Squad.Player, [(place, 0)], isForGood: true);
+                return way;
+            }
+            from = point;
+        }
+        return way;
+
+        static bool IsUnder(Vehicle vehicle, Vector2 place) =>
+            IsWithin(vehicle.Local(place), new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance));
     }
 
     private static bool IsWithin(Vector2 place, Vector2 half) => MathF.Abs(place.X) < half.X && MathF.Abs(place.Y) < half.Y;

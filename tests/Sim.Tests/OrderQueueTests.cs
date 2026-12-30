@@ -75,6 +75,19 @@ public class OrderQueueTests
     }
 
     [Fact]
+    public void An_attack_beyond_the_edge_goes_to_the_edge()
+    {
+        foreach (var target in new Vector2[] { new(100, -40), new(1e30f, -1e30f) })
+        {
+            var (simulation, squad) = Field();
+            Later(simulation, new AttackCommand([squad.Id], new Order(target)));
+            Run(simulation, 5);
+            var edge = Vector2.Clamp(target, Vector2.One, new Vector2(simulation.Map.Width - 1, simulation.Map.Depth - 1));
+            Assert.True(Vector2.Distance(squad.OrderCentre, edge) < 2, squad.OrderCentre.ToString());
+        }
+    }
+
+    [Fact]
     public void Squads_told_together_do_not_end_up_at_one_place_and_do_not_wait_for_each_other()
     {
         var (simulation, first) = Field();
@@ -156,6 +169,20 @@ public class OrderQueueTests
         RunUntil(simulation, 90, () => Vector2.Distance(carrier.Centre, new(150, 60)) < 5, "there");
         RunUntil(simulation, 30, () => riders.Ride is null, "out");
         Assert.True(Vector2.Distance(riders.Centre, new(150, 60)) < 20);
+    }
+
+    [Fact]
+    public void A_vehicle_that_waits_for_riders_says_so()
+    {
+        var (simulation, carrier) = Field(SquadType.Carrier);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(20, 70), 0);
+        Later(simulation, Go(riders, new(90, 75)));
+        Later(simulation, new ActCommand([riders.Id], Deed.Board, Start));
+        Later(simulation, Go(carrier, new(90, 50)));
+        Run(simulation, 5);
+        Assert.Equal("Wartet auf einen Trupp, der hier noch einsteigen soll", simulation.TakeSnapshot(0).Squads[carrier.Id].Trouble);
+        RunUntil(simulation, 240, () => Vector2.Distance(carrier.Centre, new(90, 50)) < 5, "there");
+        Assert.Null(simulation.TakeSnapshot(0).Squads[carrier.Id].Trouble);
     }
 
     [Fact]

@@ -126,6 +126,7 @@ internal static class Reporter
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (LeftBehind((squad.Vehicle?.Riders ?? squad).Members) is { } left) return left;
         if (squad.Vehicle is { Riding: Riding.GettingIn, Way: not null }) return "Wartet, bis alle eingestiegen sind";
+        if (squad.Queue.WaitsForRiders) return "Wartet auf einen Trupp, der hier noch einsteigen soll";
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
         // Told to run and walking: the player shall see that it is breath they lack, not will.
         if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)

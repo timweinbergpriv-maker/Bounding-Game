@@ -611,6 +611,45 @@ public class VehicleTests
         Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(230, 40)) < 6, carrier.Vehicle.Position.ToString());
     }
 
+    /// <summary>However it stands in front of the door, whoever is inside finds a way out, through another door or because it makes room.</summary>
+    [Fact]
+    public void A_vehicle_in_front_of_the_door_locks_nobody_in()
+    {
+        List<string> lockedIn = [];
+        for (var turn = 0; turn < 8; turn++)
+        {
+            for (var gap = 1.5f; gap <= 4.5f; gap += 1)
+            {
+                var map = new GameMap(120, 80);
+                var house = Houses.Plan(60, 30, 9, 8, 4, -1, 0);
+                map.AddBuilding(house);
+                var simulation = new Simulation(map, 1);
+                var squad = simulation.AddSquad(0, SquadType.Rifle, new(64, 34), 0);
+                var door = house.Openings.First(opening => opening.Kind == OpeningKind.Door && opening.X == house.X);
+                var carrier = simulation.AddSquad(0, SquadType.Carrier, new(20, 20), 0);
+                (carrier.Vehicle!.Position, carrier.Vehicle.Facing) = (new(house.X - gap, door.Z + 0.5f), turn * MathF.PI / 8);
+                if (!simulation.World.Hulls.Fits(carrier.Vehicle, carrier.Vehicle.Position, carrier.Vehicle.Facing)) continue;
+                simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(35, 60))));
+                Run(simulation, 90);
+                var inside = squad.Members.Count(man => map.HouseAt(man.Position) is not null);
+                if (inside > 0) lockedIn.Add($"{inside} with it at {gap}, turned {turn}");
+            }
+        }
+        Assert.Empty(lockedIn);
+    }
+
+    [Fact]
+    public void Nobody_drives_off_the_map()
+    {
+        var simulation = new Simulation(new GameMap(120, 80), 1);
+        int[] tanks = [.. Enumerable.Range(0, 4).Select(i => simulation.AddSquad(0, SquadType.Tank, new(30, 20 + 12 * i), 0).Id)];
+        foreach (var target in new Vector2[] { new(119, 79), new(1, 1), new(60, 1) })
+        {
+            simulation.Submit(0, new MoveCommand(tanks, new Order(target)));
+            Run(simulation, 60, () => Assert.All(simulation.World.Vehicles.All, tank => Assert.True(tank.Position is { X: >= 0 and < 120, Y: >= 0 and < 80 }, tank.Position.ToString())));
+        }
+    }
+
     [Fact]
     public void Told_to_drive_a_second_time_it_leaves_without_those_who_are_not_inside()
     {
