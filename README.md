@@ -756,6 +756,9 @@ Hilfe braucht.
   hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
   `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
+- `game/scripts/checks/PictureCheck.cs`: prüft ohne Fenster, dass ein Fehler bei einem Soldaten oder Fahrzeug das Bild der anderen nicht anhält. Ausführen mit
+  `godot --headless --path game res://scenes/PictureCheck.tscn`, läuft auch auf GitHub. Wer viele Dinge nacheinander zeichnet, fängt Fehler je Ding ab und meldet sie mit `Faults.Note`.
+  Wer sich ein Modell merkt, das eine andere Ansicht entfernt (`QueueFree`), prüft vor jedem Zugriff `GodotObject.IsInstanceValid`.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
   Bekommt der Snapshot in `src/Sim/Snapshot.cs` ein neues Feld, schlägt hier ein Test fehl und nennt die Stellen, die es noch brauchen.
