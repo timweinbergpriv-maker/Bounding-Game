@@ -10,7 +10,7 @@ public static class ManText
         var name = man.Gear switch
         {
             GearType.Launcher => "Panzerabwehrschütze",
-            GearType.Cannon => "Panzerkommandant",
+            GearType.Cannon or GearType.Autocannon => "Panzerkommandant",
             GearType.Mortar => "Mörserschütze",
             _ => man.Weapon switch { WeaponType.MachineGun => "MG-Schütze", WeaponType.Marksman => "Scharfschütze", _ => "Schütze" },
         };
@@ -48,11 +48,21 @@ public static class ManText
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),
             GearType.Cannon => Left(details.GearLeft, "Panzergranate", "Panzergranaten"),
+            GearType.Autocannon => Left(details.GearLeft, "Sprenggranate", "Sprenggranaten"),
             GearType.Mortar => Left(details.GearLeft, "Mörsergranate", "Mörsergranaten"),
             _ => "",
         };
         return Words.Of($"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.");
     }
+
+    /// <summary>The word for a step of experience, as it stands behind a name.</summary>
+    public static string ExperienceName(Experience experience) => experience switch
+    {
+        Experience.New => Words.Of("neu"),
+        Experience.Settled => Words.Of("eingelebt"),
+        Experience.Seasoned => Words.Of("erfahren"),
+        _ => Words.Of("sehr erfahren"),
+    };
 
     private static string Left(int count, string one, string many) => count switch
     {

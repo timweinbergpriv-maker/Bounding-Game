@@ -333,7 +333,7 @@ internal sealed class Grenades(World world)
             if (wasUp) world.Bodies.Blow(soldier, centre, metres, isNear: distance < radius * Rules.KnocksDownWithin);
         }
         // What comes from the guns, the mortars and the drones sends whoever has a dugout close by under its roof.
-        if (explosive is Explosive.Shell or Explosive.MortarBomb or Explosive.DroneCharge or Explosive.TankShell)
+        if (explosive is Explosive.Shell or Explosive.MortarBomb or Explosive.DroneCharge or Explosive.TankShell or Explosive.AutocannonShell)
             foreach (var squad in world.Squads) squad.Tactics.TakeShelter(place);
         world.Destruction.Strike(ground, explosive, isUpstairs: storey > 0);
         world.Operation?.HitLorries(place, explosive);
