@@ -3,6 +3,7 @@
     "speeds": { "Fast": 4.0, "Careful": 1.6, "Stealthy": 0.9 },
     "crawlSpeed": 0.5,
     "tiredSpeed": 2.0,
+    "stoopedSpeed": 2.5,
     "paceSpread": 0.05,
     "acceleration": 8.0,
     "turnRate": 8.0,

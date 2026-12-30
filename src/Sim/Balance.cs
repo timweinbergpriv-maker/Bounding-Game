@@ -14,7 +14,7 @@ public enum ObstacleMaterial : byte
 }
 
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
