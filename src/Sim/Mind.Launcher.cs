@@ -4,6 +4,9 @@ namespace Bounding.Sim;
 
 internal sealed partial class Mind
 {
+    /// <summary>Half a vehicle: known as well as this, a rocket at the place still strikes it.</summary>
+    private const float KnownArmourMetres = 3;
+
     /// <summary>
     /// A rocket is worth it most of all for an armoured vehicle in view, and for an enemy whom bullets do not reach: in a house, behind sandbags or
     /// a wall, or at a machine gun. Never where own men are near. A lorry of the enemy will do when
@@ -39,7 +42,8 @@ internal sealed partial class Mind
     {
         if (contact.Uncertainty > Balance.Default.Launcher.MostUncertain || world.Tick - contact.Tick > World.Ticks(SuppressSeconds)) return 0;
         if (FireRule == FireRule.OnSight && !contact.IsVisible) return 0;
-        if (contact.IsArmoured) return contact.IsVisible ? 1.5f : 0;
+        // Something as big as that he also hits through leaves, as long as he knows well enough where it stands.
+        if (contact.IsArmoured) return contact.IsVisible ? 1.5f : contact.Uncertainty <= KnownArmourMetres ? 1.2f : 0;
         var isGun = contact.Kind == ContactKind.MachineGun;
         if (world.Map.HouseAt(contact.Position) is not null) return isGun ? 1.2f : 1;
         var protection = world.Cover.Protection(world.Map.CellOf(contact.Position), self.Position - contact.Position, Stance.Kneeling);
