@@ -126,6 +126,8 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+Beim Start läuft ein kurzes Intro. Jede Taste und jeder Mausklick überspringt es, unter „Einstellungen“, „Spiel“ lässt es sich abschalten.
+
 ## Tutorial
 
 „Lernen“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
@@ -703,7 +705,7 @@ Hilfe braucht.
   Häuser, Wälder). Was mit `Twice` gezeichnet wird, erscheint um 180 Grad gedreht auch auf der anderen Hälfte, damit beide Seiten gleich
   gut stehen. Zum Schluss macht `Mirror` auch Häuser und Bewuchs gleich. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
   dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
-  ohne Menü: `--map=river-town-2`.
+  ohne Menü: `--map=river-town-3`.
   Wie eine Karte aussieht, sagen `GameMap.Scenery` (gemäßigt, Winter, Wüste), `Building.Look` (Fachwerk, Kirche, Lehmhaus und so weiter)
   und `GameMap.Covers` (Pflaster, Eis). Auf das Gefecht haben sie keinen Einfluss. Gezeichnet wird das in `HouseStyle.cs`,
   `HouseModel.Looks.cs`, `Evergreens.cs` und `ground.gdshader`. `Sceneries.Fit` sorgt dafür, dass es in der Wüste nicht schneit.
@@ -737,6 +739,11 @@ Hilfe braucht.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
   Seite erbt von `MenuPage` (mit `IsTab` ist sie ein Reiter des Hauptmenüs), Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeichnet `MapBackdrop.cs`
   eine Geländekarte, auf der zufällige kleine Gefechte laufen (`src/Sim/Skirmish.cs`).
+- `game/scripts/intro`: der kurze Film beim Start. Er ist kein Video, sondern läuft im Spiel und ist von Hand gestellt: `IntroFilm.cs`
+  enthält jede Einstellung mit Kamera, Wegen, Schüssen und Gesten, `IntroMan.cs` spielt einen Mann nach dieser Vorgabe. Nur der
+  Beschuss des Dorfs ist gerechnet (`src/Sim/OpeningBattle.cs`, geprüft von `OpeningBattleTests`). Der Ton ist eine einzige Aufnahme
+  (`game/audio/intro.ogg`, gemischt von `tools/audio/build_intro.py`), das Bild folgt ihm. Wer eine Zeit im Film ändert, ändert sie auch dort.
+  `IntroTitle.cs` macht aus den Schatten der Kolonne die Striche des Namens und bringt ihn an seinen Platz im Hauptmenü.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
@@ -749,6 +756,9 @@ Hilfe braucht.
   hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
   `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
+- `game/scripts/checks/PictureCheck.cs`: prüft ohne Fenster, dass ein Fehler bei einem Soldaten oder Fahrzeug das Bild der anderen nicht anhält. Ausführen mit
+  `godot --headless --path game res://scenes/PictureCheck.tscn`, läuft auch auf GitHub. Wer viele Dinge nacheinander zeichnet, fängt Fehler je Ding ab und meldet sie mit `Faults.Note`.
+  Wer sich ein Modell merkt, das eine andere Ansicht entfernt (`QueueFree`), prüft vor jedem Zugriff `GodotObject.IsInstanceValid`.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
   Bekommt der Snapshot in `src/Sim/Snapshot.cs` ein neues Feld, schlägt hier ein Test fehl und nennt die Stellen, die es noch brauchen.

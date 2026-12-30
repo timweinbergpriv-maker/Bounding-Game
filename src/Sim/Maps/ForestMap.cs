@@ -33,6 +33,7 @@ internal static class ForestMap
         plan.Twice(() => Plant(plan));
         plan.Banks();
         // In so dense a wood every trunk and every house decides who sees whom first.
+        plan.Tidy();
         plan.Mirror();
         plan.Point(200, 200);
         return plan.ToMap();
