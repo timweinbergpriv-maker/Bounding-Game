@@ -1,3 +1,4 @@
+using Bounding.Sim;
 using Godot;
 
 namespace Bounding.Game;
@@ -95,17 +96,35 @@ public static class WorldMaterials
 
     public static ShaderMaterial Precipitation() => Load("precipitation");
 
-    public static ShaderMaterial Ground(Texture2D cover, Vector2 mapSize)
+    public static ShaderMaterial Ground(Scenery scenery, Texture2D cover, Texture2D? paving, Vector2 mapSize)
     {
         var material = Load("ground");
         material.SetShaderParameter("cover", cover);
         material.SetShaderParameter("map_size", mapSize);
-        foreach (var name in new[] { "grass", "earth" })
-        {
-            material.SetShaderParameter($"{name}_photo", Photo(name));
-            material.SetShaderParameter($"{name}_bumps", Photo($"{name}_normal"));
-        }
+        material.SetShaderParameter("has_paving", paving is not null);
+        if (paving is not null) material.SetShaderParameter("paving", paving);
+        material.SetShaderParameter("has_rock", scenery != Scenery.Temperate);
+        Lay("grass", scenery == Scenery.Desert ? "sand" : "grass");
+        Lay("earth", scenery == Scenery.Desert ? "clay" : "earth");
+        Lay("rock", "rock");
+        Lay("cobbles", "cobbles");
+        if (scenery != Scenery.Desert) return material;
+        // The mean colours of the two photographs, and the colours of the land itself.
+        material.SetShaderParameter("grass_mean", new Vector3(0.381f, 0.305f, 0.161f));
+        material.SetShaderParameter("earth_mean", new Vector3(0.195f, 0.116f, 0.047f));
+        material.SetShaderParameter("grass", new Color("b99a70"));
+        material.SetShaderParameter("dry_grass", new Color("c6aa80"));
+        material.SetShaderParameter("earth", new Color("a98660"));
+        material.SetShaderParameter("track", new Color("9a7b58"));
+        material.SetShaderParameter("stubble", new Color("7f8449"));
+        material.SetShaderParameter("dunes", 1f);
         return material;
+
+        void Lay(string layer, string photo)
+        {
+            material.SetShaderParameter($"{layer}_photo", Photo(photo));
+            material.SetShaderParameter($"{layer}_bumps", Photo($"{photo}_normal"));
+        }
     }
 
     /// <summary>Cloth and gear of a soldier in the colour of his side.</summary>
