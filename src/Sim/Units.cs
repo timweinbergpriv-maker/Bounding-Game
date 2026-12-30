@@ -356,6 +356,20 @@ public sealed class Soldier
         Duty = null;
     }
 
+    /// <summary>
+    /// His own side has got him back. He stays away from his squad until he has walked back to it;
+    /// badly wounded he lies where he is, as one of their wounded again.
+    /// </summary>
+    internal void Free()
+    {
+        Condition.Free();
+        Drop();
+        Captor = -1;
+        WantedVelocity = Velocity = Vector2.Zero;
+        if (Condition.Wound < Wound.Severe) WasSeenFalling = false;
+        Reconsider();
+    }
+
     /// <summary>Whoever goes down on the stairs ends up at their nearer end: nobody could get at him halfway up.</summary>
     internal void LeaveStairs()
     {
