@@ -39,7 +39,7 @@ public static class RadioWeights
 
     private static readonly HashSet<string> Grave =
     [
-        "Ein Mann verwundet", "Mehrere Verwundete", "Ein Mann gefallen", "Truppführer ausgefallen, übernehme",
+        "Ein Mann verwundet", "Mehrere Verwundete", "Ein Mann gefallen", "Truppführer ausgefallen, übernehme", "Trupp aufgerieben",
         "Feindlicher Panzer", "Drohne über uns", "Angriffsdrohne im Anflug!", "Sind auf Minen gestoßen", "Das Haus hält nicht mehr lange",
         "Erbitten Sanitäter", "Munition knapp", "Brauchen neue Stellung",
     ];

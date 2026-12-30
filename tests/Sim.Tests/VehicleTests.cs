@@ -835,4 +835,44 @@ public class VehicleTests
         Assert.All(riders.Members, man => Assert.True(Vector2.Distance(man.Position, carrier.Vehicle!.Position) < 20, $"{man.Id} at {man.Position}, vehicle at {carrier.Vehicle!.Position}"));
         Assert.Null(TroubleOf(simulation, riders));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whoever_ran_far_away_in_a_fight_comes_back_to_the_others_once_it_is_quiet(bool hasDestination)
+    {
+        var simulation = new Simulation(new GameMap(200, 80), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 40), 0);
+        if (hasDestination) Go(simulation, squad, new(105, 40));
+        Run(simulation, 20);
+        var stray = squad.Members[^1];
+        stray.Position = new Vector2(68, 45);
+        stray.OrderedPlace = null;
+        squad.LastUnderFireTick = simulation.Tick;
+        Run(simulation, 15);
+        Assert.True(Vector2.Distance(stray.Position, squad.Leader!.Position) > 25, "came back under fire");
+        Run(simulation, 60);
+        Assert.True(Vector2.Distance(stray.Position, squad.Leader!.Position) < 18, $"still at {stray.Position}");
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(13)]
+    public void A_squad_lying_in_its_holes_before_the_enemy_gets_in_when_told_to(float metres)
+    {
+        var map = new GameMap(200, 80);
+        for (var x = 40; x < 48; x++)
+            for (var z = 36; z < 44; z++) map.Dig(x, z, Balance.Default.Works.FoxholeDepth);
+        var simulation = new Simulation(map, 3);
+        var riders = simulation.AddSquad(0, SquadType.Engineer, new(44, 40), 0);
+        var enemy = simulation.AddSquad(1, SquadType.Rifle, new(110, 40), MathF.PI);
+        foreach (var squad in simulation.Squads) simulation.Submit(squad.Player, new ConductCommand([squad.Id], FireRule: FireRule.Hold));
+        Run(simulation, 20);
+        Assert.Contains(riders.Members, man => man.Knowledge.Contacts.Any());
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(44, 40 + metres), 0);
+        Run(simulation, 1);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, carrier.Vehicle!.Position));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+    }
 }

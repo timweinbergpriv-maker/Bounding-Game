@@ -223,7 +223,7 @@ internal sealed class Medical(World world, List<Structure> structures)
         var isPassing = squad.Ride is { } ride && (ride.Way is not null || ride.Speed != 0);
         if (!squad.Fit.Any() || !isPassing && Vector2.Distance(squad.Gathering, man.Position) <= BackMetres)
         {
-            man.IsAway = false;
+            (man.IsAway, man.IsJoining) = (false, false);
             squad.Regain(man);
             return;
         }

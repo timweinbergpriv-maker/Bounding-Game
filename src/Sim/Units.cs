@@ -60,8 +60,9 @@ public sealed class Soldier
 
     /// <summary>Seconds he has been in a fight since he last grew more experienced.</summary>
     public float FightSeconds { get; private set; }
-    public Squad Squad { get; }
-    public int Fireteam { get; }
+    /// <summary>The squad he belongs to. Only the last man of a squad ever gets another one.</summary>
+    public Squad Squad { get; internal set; }
+    public int Fireteam { get; internal set; }
     internal World World => _world;
 
     /// <summary>Individual pace, so that a squad does not march in lockstep.</summary>
@@ -134,6 +135,9 @@ public sealed class Soldier
 
     /// <summary>A vehicle has driven off with his squad and without him. True until he has caught up with it.</summary>
     internal bool IsLeftBehind { get; set; }
+
+    /// <summary>He was the last of his squad and is on his way to the one that took him in. True until he is there.</summary>
+    internal bool IsJoining { get; set; }
 
     /// <summary>The tick at which he last went down.</summary>
     internal int FellAt { get; private set; }
@@ -517,6 +521,12 @@ public sealed class Squad
 
     private OrderQueue NewQueue() => new(_world, this);
 
+    /// <summary>True for a squad a script knows by its name: its last man does not leave it for another one, and no stranger joins it.</summary>
+    internal bool StaysTogether { get; set; }
+
+    /// <summary>The squad its last man has gone over to, or -1 as long as it has men of its own.</summary>
+    [field: IfMissing(-1)] internal int GoneTo { get; private set; } = -1;
+
     /// <summary>True after the leader fell, until the next man has taken over.</summary>
     public bool IsLeaderless => _world.Tick < Tactics.LeadsFrom;
 
@@ -569,7 +579,30 @@ public sealed class Squad
     {
         _members.Add(soldier);
         _leader ??= soldier;
+        GoneTo = -1;
     }
+
+    /// <summary>
+    /// Takes in the last man of another squad for good. He walks over like a man who comes back
+    /// from the aid station, and the squad does not count on him before he is there. His old
+    /// squad keeps those who lie on the field, and is there again when one of them gets up.
+    /// </summary>
+    internal void TakeIn(Soldier man)
+    {
+        var old = man.Squad;
+        old._members.Remove(man);
+        if (old._leader == man) old._leader = null;
+        old.Halt();
+        old.GoneTo = Id;
+        man.Squad = this;
+        man.Fireteam = Enumerable.Range(0, Balance.Default.Squads[Type].Fireteams)
+            .MinBy(team => _members.Count(member => member.Condition.IsAlive && member.Fireteam == team));
+        (man.Duty, man.OrderedPlace, man.IsAway, man.IsJoining) = (null, null, true, true);
+        _members.Add(man);
+    }
+
+    /// <summary>How many more men the squad has room for: as many as it has lost for good. Replacements are counted the same way.</summary>
+    internal int Room => Balance.Default.Squads[Type].Size - _members.Count(member => member.Condition.IsAlive);
 
     internal void Take(ConductCommand command)
     {
@@ -901,6 +934,35 @@ public sealed class Squad
         }
     }
 
+    /// <summary>So far from the others a man is on his own.</summary>
+    private const float StrayMetres = 15;
+
+    /// <summary>Whoever has a house or a trench to sit in may be further off: he may well hold a part of the position.</summary>
+    private const float ShelteredStrayMetres = 20;
+
+    /// <summary>
+    /// After a fight nobody stays for good where he ran to for cover or in fear: whoever is far from the others
+    /// and has nothing else to do walks back to them. They gather around the one who is nearest to all the others.
+    /// </summary>
+    /// <returns>False as long as somebody is not yet fit to go.</returns>
+    internal bool CallTogether()
+    {
+        if (Ride is not null) return true;
+        var fit = Fit.Where(man => man is { IsAway: false, Vehicle: null }).ToList();
+        if (fit.Count < 2) return true;
+        var middle = fit.MinBy(man => fit.Sum(other => Vector2.Distance(other.Position, man.Position)))!.Position;
+        var isDone = true;
+        foreach (var man in fit)
+        {
+            if (man.Condition.Wound == Wound.Severe) continue;
+            if (Vector2.Distance(man.Position, middle) <= (_world.IsSheltered(man.Position) ? ShelteredStrayMetres : StrayMetres)) continue;
+            if (man.OrderedPlace is not null || man.Duty is not null) continue;
+            if (man.Condition.Spirit == Spirit.Broken || man.Condition.Pressure > Pressure.Calm || man.Climbed is not null) isDone = false;
+            else man.Receive(_world.Map.Outside(middle), OrderFacing);
+        }
+        return isDone;
+    }
+
     internal void NoteWay(List<Vector2> way) => Way ??= way;
 
     /// <summary>Passes the lead on when the fallen man had it.</summary>
@@ -931,6 +993,7 @@ public sealed class Squad
             _leader = man;
             Tactics.LeadsFrom = _world.Tick;
             Halt();
+            GoneTo = -1;
         }
         // On board there is no place for him to go to but the ramp, and least of all the one from before the ride.
         if (Ride is not null) man.OrderedPlace = null;

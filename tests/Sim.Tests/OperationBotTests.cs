@@ -75,7 +75,8 @@ public class OperationBotTests
     {
         var kinds = new System.Collections.Concurrent.ConcurrentDictionary<SquadType, bool>();
         var matches = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
-        Parallel.For(1, 13, seed =>
+        // Three matches out of four bring the same mix, so twelve of them were all alike every now and then.
+        Parallel.For(1, 25, seed =>
         {
             var simulation = Operation(Generated, (uint)seed);
             Play(simulation, 700, 0, 1);

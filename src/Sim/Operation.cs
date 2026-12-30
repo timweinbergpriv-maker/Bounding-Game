@@ -1365,6 +1365,10 @@ internal sealed class Operation
     }
 
     /// <summary>The range around the base or an outpost in which squads get new men.</summary>
+    /// <summary>True where new men come for a squad that waits: at the base and at every outpost that still serves.</summary>
+    internal bool TakesInMenAt(int player, Vector2 place) => Structures.Exists(structure => structure.Player == player
+        && structure is { Kind: StructureKind.Base or StructureKind.Outpost, Serves: true } && structure.DistanceTo(place) <= MusterRange(structure));
+
     private float MusterRange(Structure place) => place.Kind == StructureKind.Outpost ? Rules.Outpost.Range : Rules.RefillRange;
 
     private static int Missing(Squad squad) =>
