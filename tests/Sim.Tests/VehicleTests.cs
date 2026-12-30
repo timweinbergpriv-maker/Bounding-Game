@@ -639,6 +639,23 @@ public class VehicleTests
     }
 
     [Fact]
+    public void A_man_walks_round_a_lorry_that_stands_across_his_way()
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), 3);
+        simulation.BeginLesson();
+        simulation.Step();
+        var world = simulation.World;
+        var lorry = new Truck(99, 0, 0, new(60, 60), 10) { Unloading = 30 };
+        world.Operation!.Trucks.Add(lorry);
+        Vector2 from = lorry.Position - 5 * Formations.Right(lorry.Facing), to = lorry.Position + 5 * Formations.Right(lorry.Facing);
+        var corner = world.Vehicles.Around(from, to);
+        Assert.NotNull(corner);
+        Assert.True(MathF.Abs(Vector2.Dot(corner.Value - lorry.Position, Formations.Direction(lorry.Facing))) > Lorries.Half.X, corner.ToString());
+        lorry.Unloading = 0;
+        Assert.Equal(to, world.Vehicles.Around(from, to));
+    }
+
+    [Fact]
     public void Nobody_drives_off_the_map()
     {
         var simulation = new Simulation(new GameMap(120, 80), 1);

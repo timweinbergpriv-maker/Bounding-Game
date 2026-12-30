@@ -312,6 +312,8 @@ internal sealed class Operation
     /// <summary>The player who has won, or -1 while the operation goes on.</summary>
     public int Winner { get; private set; } = -1;
 
+    public bool IsOver => Winner >= 0;
+
     public Ending Ending { get; private set; }
 
     /// <summary>Null while the operation goes on.</summary>
