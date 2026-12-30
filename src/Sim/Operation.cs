@@ -1251,6 +1251,24 @@ internal sealed class Operation
         int After(int point) => point < ways.Length && ways[point] is var after && after != point ? after : -1;
     }
 
+    /// <summary>The middle of all supply roads around the place, a step apart, and their direction there.</summary>
+    internal List<(Vector2 Place, float Facing)> RoadAround(Vector2 place, float range)
+    {
+        const float longest = 12;
+        List<(Vector2 Place, float Facing)> road = [];
+        var near = new HashSet<int>();
+        Roads.Near(place, range + longest, point => near.Add(point));
+        foreach (var (from, to) in Roads.Stretches)
+        {
+            if (!near.Contains(from) && !near.Contains(to)) continue;
+            Vector2 start = Roads.Points[from], way = Roads.Points[to] - start;
+            var length = way.Length();
+            for (var metres = 0f; metres <= length; metres += Lorries.LookStep)
+                if (start + way / MathF.Max(length, 0.01f) * metres is var spot && Vector2.Distance(spot, place) <= range) road.Add((spot, Formations.Facing(way)));
+        }
+        return road;
+    }
+
     /// <summary>True at the own base, in own places with an open road to it, and at own outposts that have something in stock.</summary>
     public bool IsSupplied(int player, Vector2 place) => IsAtHome(player, place) || StockAt(player, place, 0.01f) is not null;
 

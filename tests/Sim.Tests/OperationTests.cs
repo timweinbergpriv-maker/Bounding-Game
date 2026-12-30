@@ -264,6 +264,28 @@ public class OperationTests
     }
 
     [Fact]
+    public void A_vehicle_on_the_supply_road_goes_off_it_before_the_lorry_is_there_and_stays_beside_it()
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        Run(simulation, Rules.TruckSeconds + 1);
+        var truck = operation.Trucks.First(truck => truck.Player == 0);
+        var place = truck.Position + Formations.Direction(truck.Facing) * 30;
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, place, truck.Facing + MathF.PI / 2).Vehicle!;
+        var stands = 0;
+        for (var tick = 0; tick < 60 * Simulation.TicksPerSecond && !truck.IsEmpty; tick++)
+        {
+            var before = truck.Position;
+            simulation.Step();
+            if (truck.Position == before && truck.Unloading <= 0) stands++;
+        }
+        Assert.True(truck.IsEmpty);
+        Assert.InRange(stands, 0, 2 * Simulation.TicksPerSecond);
+        Run(simulation, 60);
+        Assert.All(operation.RoadAround(carrier.Position, 20), point => Assert.True(carrier.DistanceTo(point.Place) > Lorries.Half.Y, $"{point.Place} {carrier.Position}"));
+    }
+
+    [Fact]
     public void A_rocket_burns_out_a_lorry_and_the_wreck_stays_beside_the_road()
     {
         var simulation = Quiet();

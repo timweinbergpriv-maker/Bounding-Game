@@ -62,6 +62,11 @@ Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite
 Bewusstlosen weichen Panzer und Lastwagen aus. Geht das nicht, fahren sie im Schritt, und der Mann wird vorher zur Seite gezogen.
 Lastwagen fahren rechts, weichen vor Hindernissen aus und warten, wo kein Platz ist. Ein eigener Panzer, der auf der Straße steht,
 fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/Sim/Lorries.cs`).
+Kommt ein Lastwagen näher, verlässt ein stehendes Fahrzeug die Nachschubstraße von selbst und bleibt daneben stehen, außer es hat
+gerade einen Gegner in Sicht.
+Ein Transportpanzer wartet nur auf Männer, die gehen können und näher kommen. Ein zweiter Fahrbefehl beendet das Warten sofort.
+Bei „Angreifen“ schießt ein Fahrzeug von dort, wo es steht, wenn es den Gegner von da treffen kann. Sonst sucht es sich eine Stellung,
+die nicht weiter weg vom Gegner liegt.
 Auch Panzer fahren um stehende herum. Wer dafür Platz machen musste oder weggeschoben wurde, fährt danach an seine Stelle zurück.
 
 Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
