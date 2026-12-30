@@ -121,6 +121,14 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>True from the order to build something until it is finished or the player orders something else.</summary>
     private bool _hasWork;
 
+    /// <summary>Men of the squad have left their windows for a place on the side of the house where the enemy is.</summary>
+    private bool _hasShifted;
+
+    /// <summary>So long after the last shot they go back to them.</summary>
+    private const float BackToPostsSeconds = 20;
+
+    internal void NoteShift() => _hasShifted = true;
+
     /// <summary>The tick at which a man last called the others out of a house under a tank's gun, or zero.</summary>
     private int _houseAlarm;
 
@@ -1218,6 +1226,12 @@ internal sealed partial class Tactics(World world, Squad squad)
         var isItsHouse = squad.HasDestination && !_hasGivenUp && world.Map.HouseAt(squad.OrderCentre) is { } own
             && !threats.Any(c => world.Map.HouseAt(c.Position) == own);
         if (isItsHouse && Drill is Drill.March or Drill.Bounding) squad.CallIn();
+        // The fight is over: whoever went over to the side where the enemy was takes his window again, so that the house is watched all round.
+        if (_hasShifted && Drill == Drill.March && !squad.IsInCombat && !squad.IsUnderFire(BackToPostsSeconds))
+        {
+            _hasShifted = false;
+            if (isItsHouse && !IsOffOrder) squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
+        }
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
         if (squad.HasDestination && !IsOffOrder && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
