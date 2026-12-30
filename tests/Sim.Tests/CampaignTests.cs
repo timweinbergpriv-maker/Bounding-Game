@@ -76,6 +76,66 @@ public class CampaignTests
     }
 
     [Fact]
+    public void What_a_man_learns_under_fire_stays_with_him_in_the_campaign()
+    {
+        var platoon = Platoon.Create();
+        var simulation = new Simulation(Meadow(), seed: 1);
+        var men = simulation.AddSquad(0, SquadType.Rifle, new(30, 30), 0, platoon.Recruits(0)).Members;
+        var (untilSettled, untilSeasoned) = (Balance.Default.Experience[Experience.New].FightSeconds, Balance.Default.Experience[Experience.Settled].FightSeconds);
+        // The leader has served before and comes a part of the way to the next step.
+        men[0].Fight(100);
+        // One new man goes two steps up in this one mission, one a single step, one hardly fights at all.
+        men[1].Fight(untilSettled);
+        men[1].Fight(untilSeasoned);
+        men[1].Fight(50);
+        men[2].Fight(untilSettled);
+        men[2].Fight(70);
+        men[3].Fight(30);
+
+        var after = platoon.After(simulation.Soldiers, _ => true, Place);
+
+        var alfa = after.Squads[0].Members;
+        Assert.Equal((Experience.Settled, 100f), (alfa[0].Experience, alfa[0].FightSeconds));
+        // After one mission he would only be settled: what he went through in it counts for more.
+        Assert.Equal((1, Experience.Seasoned, 50f), (alfa[1].Fights, alfa[1].Experience, alfa[1].FightSeconds));
+        Assert.Equal((Experience.Settled, 70f), (alfa[2].Experience, alfa[2].FightSeconds));
+        // The mission itself has made him settled, so he starts that step from the beginning.
+        Assert.Equal((Experience.Settled, 0f), (alfa[3].Experience, alfa[3].FightSeconds));
+
+        // Into the next mission they go as they came out of this one.
+        var next = new Simulation(Meadow(), seed: 2).AddSquad(0, SquadType.Rifle, new(30, 30), 0, after.Recruits(0)).Members;
+        Assert.Equal((Experience.Seasoned, 50f), (next[1].Experience, next[1].FightSeconds));
+        Assert.True(next[1].Fight(Balance.Default.Experience[Experience.Seasoned].FightSeconds - 50));
+        Assert.Equal(Experience.Veteran, next[1].Experience);
+
+        // Sitting a mission out costs nothing of it, and neither does writing the campaign down.
+        var later = after.After([], _ => true, Place);
+        Assert.Equal(alfa[1], later.Squads[0].Members[1]);
+        var read = Campaign.FromJson(new Campaign([platoon, after]).ToJson())!.Stations[1].Squads[0].Members;
+        Assert.Equal((Experience.Seasoned, 50f), (read[1].Experience, read[1].FightSeconds));
+    }
+
+    [Fact]
+    public void A_campaign_written_down_before_men_kept_their_experience_still_reads()
+    {
+        var json = System.Text.RegularExpressions.Regex.Replace(Campaign.Begin().ToJson(), "\"(Earned|FightSeconds)\":[0-9.]+,?", "");
+        Assert.DoesNotContain("Earned", json);
+        var read = Campaign.FromJson(json.Replace(",}", "}"))!;
+        Assert.Equal(Platoon.Create().Members.Select(member => (member.Name, member.Experience, member.FightSeconds)),
+            read.Stations[0].Members.Select(member => (member.Name, member.Experience, member.FightSeconds)));
+    }
+
+    [Theory]
+    [InlineData(new[] { Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.New, Experience.New, Experience.New }, Experience.Settled)]
+    [InlineData(new[] { Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.Seasoned, Experience.New, Experience.New }, Experience.Seasoned)]
+    [InlineData(new[] { Experience.Veteran, Experience.Veteran, Experience.Seasoned }, Experience.Veteran)]
+    [InlineData(new[] { Experience.New }, Experience.New)]
+    public void A_squad_counts_as_the_average_of_its_men(Experience[] men, Experience expected) => Assert.Equal(expected, Seasoning.Of(men));
+
+    [Fact]
+    public void A_squad_without_anyone_counts_as_nothing() => Assert.Null(Seasoning.Of([]));
+
+    [Fact]
     public void Replacements_come_only_when_the_platoon_is_too_weak()
     {
         var platoon = Platoon.Create();

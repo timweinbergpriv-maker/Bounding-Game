@@ -18,7 +18,17 @@ public sealed record Fighter(string Name, int Fights, int Away = 0, Fate Fate = 
     private const int FightsUntilSeasoned = 3;
     private const int FightsUntilVeteran = 6;
 
-    public Experience Experience => Fights switch
+    /// <summary>The step he has reached under fire. It counts where it is more than his missions alone make of him.</summary>
+    [field: IfMissing(Experience.New)]
+    public Experience Earned { get; init; }
+
+    /// <summary>Seconds in fights since he last grew more experienced. He takes them along into the next mission.</summary>
+    [field: IfMissing(0f)]
+    public float FightSeconds { get; init; }
+
+    public Experience Experience => ByFights > Earned ? ByFights : Earned;
+
+    private Experience ByFights => Fights switch
     {
         < FightsUntilSettled => Experience.New,
         < FightsUntilSeasoned => Experience.Settled,
@@ -84,7 +94,7 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
 
     /// <summary>The men of a squad who go into the next mission, its leader first.</summary>
     public IReadOnlyList<Recruit> Recruits(int squad) =>
-        [.. Squads[squad].Ready.Select(member => new Recruit(member.Name, member.Experience))];
+        [.. Squads[squad].Ready.Select(member => new Recruit(member.Name, member.Experience, member.FightSeconds))];
 
     /// <summary>
     /// The platoon after a mission. Whoever was not in it has had time to recover.
@@ -105,9 +115,11 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
             // Nobody who lies unconscious and bleeding lives until the next morning.
             if (!condition.IsAlive || condition is { IsConscious: false, IsBleeding: true }) return member with { Fate = Fate.Fallen, LastPlace = place };
             if (!condition.IsEvacuated && !isBroughtOut(soldier)) return member with { Fate = Fate.Missing, LastPlace = place };
-            return member with
+            var next = member with
             {
                 Fights = member.Fights + 1,
+                // What the fight has made of him stays, even where his missions alone would not make him that yet.
+                Earned = soldier.Experience > member.Earned ? soldier.Experience : member.Earned,
                 Away = condition.Wound switch
                 {
                     Wound.Light => Supplies.Dressings switch { 0 => AwayWhenLight + 1, >= PlentyOfDressings => 0, _ => AwayWhenLight },
@@ -116,6 +128,8 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
                     _ => 0,
                 },
             };
+            // The time towards the next step goes along, unless the mission itself has just lifted him a step.
+            return next with { FightSeconds = next.Experience == soldier.Experience ? soldier.FightSeconds : 0 };
         }
     }
 
