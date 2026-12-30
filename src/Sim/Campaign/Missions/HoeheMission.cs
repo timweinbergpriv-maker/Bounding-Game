@@ -59,12 +59,16 @@ internal static class HoeheMission
     private const int ShellsWarned = 565;
     private const int ShellsFrom = 600;
     private const int ShellsUntil = 690;
-    private const int SecondsBetweenShells = 2;
+    private const int SecondsBetweenShells = 1;
     private const float ShellScatter = 10;
 
     private const int MenToTake = 4;
     private const int SecondsToTake = 45;
     private const float TakenReach = 30;
+
+    /// <summary>With fewer men than this nobody can hold the hill through the night, even when the attack is over.</summary>
+    private const int LeastToHold = 10;
+    private const string TooFew = "Zu wenige übrig";
     private const string TakenSince = "Kuppe besetzt seit";
     private const string Lost = "Kuppe verloren";
     private const string Held = "Kuppe gehalten";
@@ -92,7 +96,20 @@ internal static class HoeheMission
     ];
 
     /// <summary>The same without a vehicle and later.</summary>
-    private static readonly Assault[] ByBoat = [.. ByBridge.Where(assault => assault.Name != Carrier).Select(assault => assault with { At = assault.At + LaterByBoat })];
+    private static readonly Assault[] ByBoat = Later(ByBridge);
+
+    private static Assault[] Later(Assault[] assaults) =>
+        [.. assaults.Where(assault => assault.Name != Carrier).Select(assault => assault with { At = assault.At + LaterByBoat })];
+
+    /// <summary>With the whole First Platoon in the north the enemy leaves that side alone and comes from the south instead, out of its reach.</summary>
+    private static readonly Dictionary<string, Assault> AroundTheSouth = new()
+    {
+        ["Norden 1"] = new("Süden 4", SquadType.Rifle, 7, 680, new(392, 300), [new(320, 304), new(256, 310), new(204, 290), new(184, 252), HoeheGround.Top]),
+        ["Norden 2"] = new("Süden 5", SquadType.Rifle, 7, LastAttack + 25, new(392, 300), [new(320, 304), new(256, 310), new(204, 290), new(184, 252), HoeheGround.Top]),
+    };
+
+    private static readonly Assault[] ByBridgeAroundTheSouth = [.. ByBridge.Select(assault => AroundTheSouth.GetValueOrDefault(assault.Name, assault))];
+    private static readonly Assault[] ByBoatAroundTheSouth = Later(ByBridgeAroundTheSouth);
 
     public static Scenario Create() => new("mission_hoehe_mai", "Höhe 214", "Auf dem Berg über dem Tal eingraben und den ersten Angriff abwehren.", HoeheGround.Create, Deploy,
     [
@@ -108,7 +125,7 @@ internal static class HoeheMission
         },
         new Step("hold", "Die Torländer kommen von Osten den Hang herauf und wollen auf die Kuppe. Haltet sie dort auf. "
                 + "Fallen Granaten auf die Kuppe, geht an den Hang westlich davon. Hören sie auf, müsst ihr sofort wieder nach vorn.",
-            new Goal("Die Kuppe halten, bis der Gegner aufgibt", stage => stage.Note(Held) != 0) { IsFailed = stage => stage.Note(Lost) != 0 },
+            new Goal($"Die Kuppe halten, bis der Gegner aufgibt, mit mindestens {LeastToHold} Einsatzfähigen", stage => stage.Note(Held) != 0) { IsFailed = stage => stage.Note(Lost) != 0 },
             DigBehind())
         {
             Marks = Places,
@@ -158,7 +175,7 @@ internal static class HoeheMission
     {
         var neighbours = (platoon.FirstPlatoon, platoon.Rescued) switch
         {
-            (Platoon.Groups, _) => "Der Erste Zug liegt nördlich von euch am Wald, mit allen drei Gruppen. Um diese Seite müsst ihr euch nicht kümmern.",
+            (Platoon.Groups, _) => "Der Erste Zug liegt nördlich von euch am Wald, mit allen drei Gruppen. Dort kommt keiner durch, also werden sie es bei euch versuchen, von Osten und Südosten.",
             (2, _) => "Der Erste Zug liegt nördlich von euch am Wald, mit zwei Gruppen. Einen kleinen Angriff hält er dort auf, einen großen nicht.",
             (1, _) => "Vom Ersten Zug ist nur noch eine Gruppe übrig. Sie liegt nördlich von euch am Wald und wird eure Hilfe brauchen.",
             (_, 0) => "Den Ersten Zug gibt es zurzeit nicht mehr. Nördlich von euch am Wald liegt also niemand. Stellt dort selbst einen Trupp hin.",
@@ -216,7 +233,15 @@ internal static class HoeheMission
     private static IEnumerable<Squad> First(Stage stage) => Enumerable.Range(0, Platoon.Groups).Select(GroupOf).Append(Recovered).Where(stage.Has).Select(name => stage[name]);
 
     private static bool IsBridgeUp(Stage stage) => !stage.Platoon!.HasBlownBridge;
-    private static Assault[] Enemies(Stage stage) => IsBridgeUp(stage) ? ByBridge : ByBoat;
+    private static bool IsNorthClosed(Stage stage) => stage.Platoon!.FirstPlatoon == Platoon.Groups;
+
+    private static Assault[] Enemies(Stage stage) => (IsBridgeUp(stage), IsNorthClosed(stage)) switch
+    {
+        (true, false) => ByBridge,
+        (true, true) => ByBridgeAroundTheSouth,
+        (false, false) => ByBoat,
+        _ => ByBoatAroundTheSouth,
+    };
 
     /// <summary>Seconds as the plan of the enemy counts them, the same whether he comes by the bridge or by boat.</summary>
     private static float Time(Stage stage) => stage.Clock - (IsBridgeUp(stage) ? 0 : LaterByBoat);
@@ -284,9 +309,13 @@ internal static class HoeheMission
         var isOver = time > AttackEnds && (enemies < MenToTake || time > AttackEnds + LongestStandoff)
             || time > LastAttack + 60 && stage.Enemies.All(squad => squad.Fit.All(man => man.Condition.Spirit == Spirit.Broken) || Vector2.Distance(squad.Centre, HoeheGround.Top) > 170);
         if (!isOver) return;
-        stage.Note(Held, second);
+        var isEnough = FitMen(stage) >= LeastToHold;
+        stage.Note(isEnough ? Held : Lost, second);
+        if (!isEnough) stage.Note(TooFew, 1);
         foreach (var enemy in Enemies(stage).Where(enemy => enemy.HasCome(stage))) enemy.Withdraw(stage);
     }
+
+    private static int FitMen(Stage stage) => stage.Squads.Sum(squad => squad.Fit.Count());
 
     private static int OnTop(IEnumerable<Squad> squads) =>
         squads.SelectMany(squad => squad.Fit).Count(man => man.Condition.Spirit != Spirit.Broken && Vector2.Distance(man.Position, HoeheGround.Top) < TakenReach);
@@ -297,6 +326,7 @@ internal static class HoeheMission
         {
             if (clock < Decided(stage) + 3) return;
             if (stage.Note(Held) != 0) FromCompany("held", "Sie ziehen sich den Hang hinunter zurück. Die Höhe bleibt bei uns. Kümmert euch um die Verwundeten.");
+            else if (stage.Note(TooFew) != 0) FromCompany("too_few", "Ihr seid zu wenige, um die Höhe über Nacht zu halten. Nehmt eure Verwundeten mit und geht zurück an den Hang westlich davon.");
             else FromCompany("lost", "Der Gegner hat die Kuppe. Geht alle zurück an den Hang westlich davon.");
             return;
         }
@@ -315,10 +345,14 @@ internal static class HoeheMission
         if (time > ShellsWarned) FromCompany("shells", "Gleich fallen Granaten auf die Kuppe. Geht alle an den Hang westlich davon, bis es aufhört.");
         if (time > ShellsUntil + 4) FromSoltau("shells_over", "Der Beschuss ist vorbei. Alle zurück auf die Kuppe, jetzt kommt der nächste Angriff.");
         if (stage.IsInSight("Norden 1") || stage.IsInSight("Norden 2")) SayFrom(stage, Foxtrot, "north", "Gegner im Norden am Waldrand. Sie wollen von links auf die Kuppe.");
+        if (stage.IsInSight("Süden 4") || stage.IsInSight("Süden 5")) SayFrom(stage, Echo, "south", "Gegner im Süden an der Straße. Sie wollen von rechts auf die Kuppe.");
         if (stage.IsInSight(Carrier)) SayFrom(stage, Echo, "carrier", "Ein Transportpanzer kommt auf der Straße von Südosten. Unsere Gewehre richten gegen ihn nichts aus, geht in Deckung.");
         if (stage.Has(Carrier) && stage[Carrier].Vehicle is null or { IsWreck: true }) SayFrom(stage, Engineers, "carrier_out", "Der Transportpanzer ist ausgeschaltet.");
-        if (time > LastAttack + 20) FromCompany("last", "Sie schicken noch einmal drei Gruppen, von Norden, Osten und Südosten. Mehr haben sie heute nicht. Haltet die Kuppe.");
+        if (time > LastAttack + 20) FromCompany("last", IsNorthClosed(stage)
+            ? "Sie schicken noch einmal drei Gruppen, eine von Osten und zwei von Südosten. Mehr haben sie heute nicht. Haltet die Kuppe."
+            : "Sie schicken noch einmal drei Gruppen, von Norden, Osten und Südosten. Mehr haben sie heute nicht. Haltet die Kuppe.");
         if (stage.Note(TakenSince) != 0 && clock > stage.Note(TakenSince) + 3) FromSoltau("close", "Der Gegner ist auf der Kuppe, und von uns ist dort niemand mehr. Geht sofort zurück nach oben, sonst verlieren wir die Höhe.");
+        if (time > ShellsUntil && FitMen(stage) < LeastToHold + 5) FromSoltau("few", "Wir haben kaum noch Leute. Mit weniger als zehn können wir die Höhe nicht halten. Holt alle in den Graben.");
         if (stage.Squads.SelectMany(squad => squad.Members).Any(man => !man.Condition.IsAlive))
             FromSoltau("first_fallen", "Einer von uns ist gefallen. Ich schreibe den Namen auf. Macht weiter.");
         if (stage.Platoon!.FirstPlatoon > 0 && First(stage).Sum(squad => squad.Fit.Count(man => man.Condition.Spirit != Spirit.Broken)) < LeastOfGroup)
@@ -337,6 +371,7 @@ internal static class HoeheMission
     private static string Status(Stage stage)
     {
         if (stage.Note(Held) != 0) return "Der Gegner zieht sich zurück";
+        if (stage.Note(TooFew) != 0) return "Ihr seid zu wenige für die Höhe";
         if (stage.Note(Lost) != 0) return "Der Gegner hat die Kuppe";
         if (stage.Note(TakenSince) != 0) return $"Der Gegner ist auf der Kuppe, noch {Math.Max(0, stage.Note(TakenSince) + SecondsToTake - (int)stage.Clock)} Sekunden";
         var time = (int)Time(stage);
@@ -355,7 +390,7 @@ internal static class HoeheMission
         if (!IsAnyoneLeft(stage)) return new MissionEnding(Success.Failed, "Höhe 214 ist verloren", "Vom Zug ist niemand mehr einsatzfähig.", null, []);
         var isHeld = stage.Note(Held) != 0;
         var men = stage.Squads.SelectMany(squad => squad.Members).ToList();
-        var after = stage.Platoon!.After(men, man => isHeld || man.Position.X < BehindTop, "Höhe 214, 11. Mai");
+        var after = stage.Platoon!.After(men, man => isHeld || stage.Note(TooFew) != 0 || man.Position.X < BehindTop, "Höhe 214, 11. Mai");
         var hasBackTrench = stage.Note(BackTrench) >= BackTrenchWanted;
         var text = (isHeld, hasBackTrench) switch
         {
