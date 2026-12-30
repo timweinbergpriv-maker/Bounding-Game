@@ -29,6 +29,7 @@ namespace Bounding.Game;
 /// "--do=key:L,click:800:400,drag:700:300:900:500,rclick:800:400,rhold:800:400,double:800:400,move:10:10" plays keys and the mouse,
 /// one step per frame before the picture, to try what the player would do by hand. "lhold" pulls the left button and does not let go,
 /// "corner" pulls it and lets go with Shift, as for a bend in what is to be built.
+/// "--card=760,200,80,40" opens the order card for the selected squads at that point of the screen, for that place on the ground.
 /// "--mission=HoldLine,60,60,70,110" sets up a mission instead of the advance: a line through the points, or
 /// "SecureArea,x,z,radius" and "Attack,x,z,radius". Several are separated by a semicolon.
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
@@ -664,6 +665,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             _sinceOrder = 0;
         }
         if (_steps.Count > 0 && _frames >= 2) Input.ParseInputEvent(_steps.Dequeue());
+        // A held right click needs a real mouse, so the card is opened directly: at this point of the screen, for this place on the ground.
+        if (_frames == 3 && wishes.TryGetValue("--card", out var card) && GetTree().Root.FindChildren("*", "", true, false).OfType<Hud>().FirstOrDefault() is { } hud)
+        {
+            var at = card.Split(',').Select(Number).ToArray();
+            hud.OrderCard.OpenAt(new Vector2(at[0], at[1]), new SimVector(at[2], at[3]), [.. army.Selected], army.HasHeavyWeapon, _ => { });
+        }
         if (wishes.TryGetValue("--shot", out var file))
         {
             if (_frames == 1) LandShells();

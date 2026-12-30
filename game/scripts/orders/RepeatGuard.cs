@@ -40,7 +40,7 @@ public sealed class RepeatGuard
         {
             (StopCommand, StopCommand) => true,
             (MoveCommand a, MoveCommand b) => IsSame(a.Order, b.Order),
-            (AttackCommand a, AttackCommand b) => IsSame(a.Order, b.Order),
+            (AttackCommand a, AttackCommand b) => a.Way == b.Way && IsSame(a.Order, b.Order),
             (ActCommand a, ActCommand b) => a.Deed == b.Deed && IsNear(a.Target, b.Target)
                 && a.Deed is Deed.Storm or Deed.Recover or Deed.BreakAway or Deed.Board or Deed.Dismount or Deed.Clear or Deed.Entrench or Deed.Suppress,
             (BuildCommand a, BuildCommand b) => a.Kind == b.Kind && a.IsTurned == b.IsTurned && IsNear(a.Position, b.Position),

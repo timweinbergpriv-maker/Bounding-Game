@@ -24,6 +24,14 @@ public partial class OrderCard : PanelContainer
         (Controls.Bombard, Deed.Bombard),
     ];
 
+    /// <summary>The ways to attack the enemy at the target, the leaders' own way first: that is what a right click on him means.</summary>
+    private static readonly (Shortcut Shortcut, AttackWay Way)[] Attacks =
+    [
+        (Controls.AttackInBounds, AttackWay.Bounds),
+        (Controls.AttackByStorm, AttackWay.Storm),
+        (Controls.AttackByFire, AttackWay.Fire),
+    ];
+
     /// <summary>What only a drone team can do, always at a target.</summary>
     private static readonly (Shortcut Shortcut, Deed Deed)[] Flights =
     [
@@ -119,6 +127,8 @@ public partial class OrderCard : PanelContainer
         _ => Deeds.Concat(Flights).First(entry => entry.Deed == deed).Shortcut.Label,
     };
 
+    public static string NameOf(AttackWay way) => Attacks.First(entry => entry.Way == way).Shortcut.Label;
+
     public static string NameOf(WorkKind kind) => ShortcutOf(kind).Label;
 
     public static Shortcut ShortcutOf(WorkKind kind) => Works.Concat(Shelters).Concat(Obstacles).First(entry => entry.Kind == kind).Shortcut;
@@ -166,6 +176,7 @@ public partial class OrderCard : PanelContainer
         if (!Visible || Controls.AreTaken) return;
         if (input.IsActionPressed("ui_cancel")) Close();
         else if (_target is not null && input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter }) Move();
+        else if (_target is not null && Array.FindIndex(Attacks, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var attack) Attack(Attacks[attack].Way);
         else if (Array.FindIndex(Deeds, entry => IsPossible(entry.Deed) && entry.Shortcut.IsPressed(input)) is >= 0 and var index) Send(Deeds[index].Deed);
         else if (_fliers.Length > 0 && Array.FindIndex(Flights, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var flight) Fly(Flights[flight].Deed);
         else if (Array.FindIndex(Works, entry => entry.Shortcut.IsPressed(input)) is >= 0 and var work) Build(_squads, Works[work].Kind);
@@ -186,6 +197,12 @@ public partial class OrderCard : PanelContainer
     private void Move()
     {
         if (_target is { } target) Send(new MoveCommand(_squads, new Order(target, null, null, null, null, null)));
+    }
+
+    /// <summary>How they go is left to what is set for each squad, as with a right click on the enemy.</summary>
+    private void Attack(AttackWay way)
+    {
+        if (_target is { } target) Send(new AttackCommand(_squads, new Order(target, null, null, null, null, null), way));
     }
 
     /// <summary>Called when squads are to build something. Where and how long the player draws on the ground.</summary>
@@ -213,7 +230,8 @@ public partial class OrderCard : PanelContainer
     {
         _rows.AddChild(new KeyButton(MoveKey, ["Hierhin vorrücken"]) { TextSize = 16, Air = 8, IsMarked = true }
             .Pressing(Move).Explain("Der Trupp geht zu dieser Stelle, so wie es auf seiner Tafel unter „Verhalten“ eingestellt ist. Eingabetaste geht auch."));
-        AddGrid("Angreifen", [.. Deeds.Where(entry => IsPossible(entry.Deed)).Select(entry => Entry(entry.Shortcut, () => Send(entry.Deed)))]);
+        if (_target is not null) AddGrid("Angreifen", [.. Attacks.Select(entry => Entry(entry.Shortcut, () => Attack(entry.Way)))]);
+        AddGrid("Auf diese Stelle", [.. Deeds.Where(entry => IsPossible(entry.Deed)).Select(entry => Entry(entry.Shortcut, () => Send(entry.Deed)))]);
         if (_fliers.Length > 0) AddGrid("Drohnen", [.. Flights.Select(entry => Entry(entry.Shortcut, () => Fly(entry.Deed)))]);
         if (_target is { } at && SiteAt(at) is { } site)
         {

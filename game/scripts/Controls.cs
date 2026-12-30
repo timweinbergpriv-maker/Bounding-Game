@@ -109,6 +109,10 @@ public static class Controls
     public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Feld, solange du noch aufstellst.", Key.Delete);
     public static readonly Shortcut UndoSetup = new("undo_setup", "Aufstellen zurücknehmen", "Nimmt die letzte Änderung an der Aufstellung zurück.", Key.Backspace);
 
+    public static readonly Shortcut AttackInBounds = Deed("attack_bounds", "Vorarbeiten", "Die Trupps greifen den Gegner an dieser Stelle an und folgen ihm. Wie, entscheiden die Truppführer: sprungweise mit Feuerschutz, um die Seite herum oder noch gar nicht. So greifen sie auch nach einem Rechtsklick auf den Gegner an.", Key.Key4);
+    public static readonly Shortcut AttackByStorm = Deed("attack_storm", "Überrennen", "Die Schützen rennen ohne Halt auf den Gegner an dieser Stelle zu, die Maschinengewehre decken sie. Anders als bei „Stürmen“ arbeitet sich dabei niemand in Sprüngen vor. Über freies Feld ist das am schnellsten vorbei, gegen Mauern und Häuser kostet es viele Leute.", Key.Key5);
+    public static readonly Shortcut AttackByFire = Deed("attack_fire", "Feuerkampf", "Die Trupps gehen dorthin, wo sie den Gegner an dieser Stelle sehen und Deckung haben, und beschießen ihn von dort. Näher heran geht niemand. Das kostet kaum Leute, aber viel Munition, und hinter Mauern hält der Gegner lange aus.", Key.F);
+
     public static readonly Shortcut Suppress = Deed("suppress", "Niederhalten", "Der Trupp schießt auf diese Stelle, damit der Gegner dort den Kopf unten behält.", Key.Key1);
     public static readonly Shortcut Smoke = Deed("smoke", "Rauch", "Der Trupp wirft Rauchgranaten auf diese Stelle und nimmt dem Gegner die Sicht.", Key.Key2);
     public static readonly Shortcut Storm = Deed("storm", "Stürmen", "Der Trupp greift diese Stelle an, nimmt sie ein und bleibt dort.", Key.Key3);
@@ -159,7 +163,7 @@ public static class Controls
         ("Operation", [Recruit, Build, TurnBuilding, CallWave, Artillery]),
         ("Mehrspieler", [HandOver, Chat, PointOut]),
         ("Eigenes Gefecht", [WatchBoth, Slower, Faster, RemoveSquad, UndoSetup]),
-        ("Befehlskarte", [Suppress, Smoke, Storm, Grenade, Bombard, DigHoles, DigTrench, StackSandbags, BuildNest, BuildDugout, Entrench, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
+        ("Befehlskarte", [AttackInBounds, AttackByStorm, AttackByFire, Suppress, Smoke, Storm, Grenade, Bombard, DigHoles, DigTrench, StackSandbags, BuildNest, BuildDugout, Entrench, StretchNets, PullWire, SetTankTraps, LayMines, LayTankMines, ClearObstacles, Scout, DroneStrike]),
         ("Speichern", [QuickSave, QuickLoad]),
         ("Trupps", Squads),
     ];

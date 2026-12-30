@@ -36,6 +36,27 @@ public class RepeatGuardTests
     }
 
     [Fact]
+    public void The_same_attack_in_another_way_is_another_order()
+    {
+        var order = new Order(new Vector2(50, 20), null, null, null, null, null);
+
+        Assert.False(_guard.IsRepeat(new AttackCommand([1], order), 0));
+        Assert.True(_guard.IsRepeat(new AttackCommand([1], order), 0.2));
+        Assert.False(_guard.IsRepeat(new AttackCommand([1], order, AttackWay.Storm), 0.4));
+        Assert.False(_guard.IsRepeat(new AttackCommand([1], order, AttackWay.Fire), 0.6));
+        Assert.True(_guard.IsRepeat(new AttackCommand([1], order, AttackWay.Fire), 0.8));
+    }
+
+    [Fact]
+    public void An_attack_that_waits_in_a_row_of_orders_tells_its_way()
+    {
+        var order = new Order(new Vector2(50, 20));
+
+        Assert.All(Enum.GetValues<AttackWay>(), way =>
+            Assert.Equal(new QueuedStep(StepKind.Attack, (byte)way, order.Target), QueuedSteps.Of(new AttackCommand([1], order, way), order.Target)));
+    }
+
+    [Fact]
     public void Another_place_another_squad_and_another_time_are_other_orders()
     {
         Command[] orders = [Move(50), Move(56), Move(56, null, 1, 2), QueueCommand.Of(Move(56, null, 1, 2)), QueueCommand.Of(Move(70, null, 1, 2)), new StopCommand([1, 2])];

@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -305,7 +305,7 @@ public static class Manual
                    }
                    select new ManualFact(place, TargetHint.NameOf(new OrderTarget(kind, default), 0)),
             ],
-            Links = [Topic.Card, Topic.Queue],
+            Links = [Topic.Card, Topic.Queue, Topic.AttackWays],
         };
         yield return new(Topic.Queue, "Befehle aneinanderreihen",
             "Hältst du Umschalt gedrückt, während du einen Befehl gibst, ersetzt er den letzten nicht, sondern kommt danach an die Reihe. So schickst du einen Trupp über mehrere Stellen, lässt ihn erst Rauch werfen und dann stürmen oder Pioniere nacheinander mehrere Dinge bauen.",
@@ -318,7 +318,20 @@ public static class Manual
             "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. Darauf steht alles, was die ausgewählten Trupps dort tun können.",
             "Was kein Ziel braucht, etwa Bergen oder Zurückziehen, steht auf der Trupptafel unten in der Mitte.")
         {
-            Links = [Deed.Suppress, Deed.Storm, Deed.BreakAway],
+            Links = [Topic.AttackWays, Deed.Suppress, Deed.Storm, Deed.BreakAway],
+        };
+        yield return new(Topic.AttackWays, "Angriffsarten",
+            "Einen Gegner greifst du auf drei Arten an. Sie stehen oben auf der Befehlskarte, wenn du sie an seiner Stelle öffnest. In jedem Fall folgen ihm die Trupps, wenn er sich bewegt, und Maschinengewehre gehen dorthin, wo sie ihn sehen.",
+            "Vorarbeiten: Die Truppführer entscheiden selbst. Sie arbeiten sich sprungweise mit Feuerschutz vor, gehen um die Seite herum oder warten auf Hilfe, wenn der Gegner zu stark ist. Das dauert, kostet aber die wenigsten Leute, vor allem gegen Mauern und Häuser. So greifen die Trupps auch nach einem Rechtsklick auf den Gegner an.",
+            "Überrennen: Die Schützen rennen ohne Halt auf ihn zu. Über freies Feld ist das Gefecht so am schnellsten vorbei. Gegen einen Gegner in Deckung kostet es viele Leute. Feuerkampf: Die Trupps suchen sich Plätze mit Sicht und Deckung und beschießen ihn von dort, ohne näher heranzugehen. Das kostet kaum Leute, aber viel Munition, und hinter einer Mauer hält der Gegner lange aus.")
+        {
+            Facts =
+            [
+                new ManualFact("Vorarbeiten", Controls.AttackInBounds.KeyName),
+                new ManualFact("Überrennen", Controls.AttackByStorm.KeyName),
+                new ManualFact("Feuerkampf", Controls.AttackByFire.KeyName),
+            ],
+            Links = [Topic.Card, Topic.RightClick, Deed.Storm, Deed.Suppress, Topic.Cover],
         };
         yield return new(Topic.Conduct, Controls.OpenCard.Label, Controls.OpenCard.Help) { Key = Controls.OpenCard, Links = [Topic.Card] };
         foreach (var setting in new[] { GameSettings.OrderApproach, GameSettings.OrderFreedom, GameSettings.OrderFireRule, GameSettings.OrderFormation }) yield return Choice(setting);

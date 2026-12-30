@@ -136,7 +136,7 @@ public static class QueuedSteps
     public static QueuedStep Of(Command command, Vector2? place) => command switch
     {
         MoveCommand move => new(StepKind.Move, (byte)(move.Order.Approach ?? Approach.Careful), place),
-        AttackCommand => new(StepKind.Attack, 0, place),
+        AttackCommand attack => new(StepKind.Attack, (byte)attack.Way, place),
         ActCommand act => new(StepKind.Act, (byte)act.Deed, act.Deed is Deed.BreakAway or Deed.Dismount ? null : place),
         FortifyCommand build => new(StepKind.Fortify, (byte)build.Kind, place),
         BuildCommand build => new(StepKind.Build, (byte)build.Kind, place),
