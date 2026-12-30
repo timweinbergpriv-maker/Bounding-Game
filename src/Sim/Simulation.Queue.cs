@@ -24,6 +24,13 @@ public sealed partial class Simulation
             squads = [.. squads.Where(squad => squad.Type == SquadType.Engineer)];
             if (squads.Count == 0) return true;
         }
+        // The place of each squad is remembered as its distance from the target, so both have to lie on the map.
+        command = command switch
+        {
+            MoveCommand move => move with { Order = move.Order with { Target = Clamp(move.Order.Target) } },
+            AttackCommand attack => attack with { Order = attack.Order with { Target = Clamp(attack.Order.Target) } },
+            _ => command,
+        };
         WorkPlan? plan = null;
         if (command is FortifyCommand { Joins: true } help)
         {

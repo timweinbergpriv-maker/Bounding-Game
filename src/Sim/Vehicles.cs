@@ -67,6 +67,10 @@ public sealed class Vehicle
     internal int Tries { get; set; }
     internal Vector2 TriedAt { get; set; }
 
+    /// <summary>For so long it has driven to and fro around one place, and that place.</summary>
+    internal float TreadSeconds { get; set; }
+    internal Vector2 TreadAt { get; set; }
+
     /// <summary>For so long it still drives the other way, to have room for turning.</summary>
     internal float MakesRoomSeconds { get; set; }
 
@@ -182,6 +186,9 @@ internal sealed class Vehicles(World world)
     private const float LookAheadMetres = 7;
     private const float RethinkSeconds = 1.5f;
     private const int MostTries = 8;
+
+    /// <summary>Turning round on the spot takes less than this.</summary>
+    private const float TreadsFor = 20;
     private const float MakesRoomFor = 1.6f;
 
     /// <summary>A vehicle that wants to drive and has got no further than this, nor turned by so much, is stuck.</summary>
@@ -270,11 +277,13 @@ internal sealed class Vehicles(World world)
     public void Drive(Vehicle vehicle, Vector2 goal, float facing)
     {
         if (vehicle.IsWreck) return;
+        // Sent together with others, one at the end of the row may have got its place beyond the edge.
+        goal = Pursuit.OnMap(world.Map, goal);
         (vehicle.Post, vehicle.IsReturning, vehicle.PushSeconds) = (null, false, 0);
         vehicle.Way = FindWay(vehicle, goal);
         vehicle.FinalFacing = facing;
-        (vehicle.StuckSeconds, vehicle.Tries, vehicle.MakesRoomSeconds) = (0, 0, 0);
-        vehicle.LastPlace = vehicle.TriedAt = vehicle.Position;
+        (vehicle.StuckSeconds, vehicle.Tries, vehicle.MakesRoomSeconds, vehicle.TreadSeconds) = (0, 0, 0, 0);
+        vehicle.LastPlace = vehicle.TriedAt = vehicle.TreadAt = vehicle.Position;
         vehicle.Goal = goal;
         if (vehicle.Way is not [_, ..])
         {
@@ -860,7 +869,11 @@ internal sealed class Vehicles(World world)
     private void FreeItself(Vehicle vehicle, bool isHeldUp)
     {
         if (vehicle.Tries > 0 && Vector2.Distance(vehicle.Position, vehicle.TriedAt) > FreeMetres) vehicle.Tries = 0;
-        if (isHeldUp || Vector2.Distance(vehicle.Position, vehicle.LastPlace) > ProgressMetres || MathF.Abs(Turn(vehicle.Facing, vehicle.LastFacing)) > ProgressTurn)
+        if (isHeldUp || Vector2.Distance(vehicle.Position, vehicle.TreadAt) > vehicle.Values.Length) (vehicle.TreadAt, vehicle.TreadSeconds) = (vehicle.Position, 0);
+        else vehicle.TreadSeconds += Simulation.TickSeconds;
+        // One that turns to and fro without getting anywhere moves all the time and is stuck just the same.
+        if (vehicle.TreadSeconds >= TreadsFor) (vehicle.TreadSeconds, vehicle.StuckSeconds) = (0, RethinkSeconds);
+        else if (isHeldUp || Vector2.Distance(vehicle.Position, vehicle.LastPlace) > ProgressMetres || MathF.Abs(Turn(vehicle.Facing, vehicle.LastFacing)) > ProgressTurn)
         {
             (vehicle.LastPlace, vehicle.LastFacing, vehicle.StuckSeconds) = (vehicle.Position, vehicle.Facing, 0);
             return;
@@ -1158,11 +1171,27 @@ internal sealed class Vehicles(World world)
     /// </summary>
     internal Vector2? Around(Vector2 from, Vector2 to)
     {
-        foreach (var vehicle in _all)
+        var lorries = world.Operation?.Trucks;
+        for (var index = 0; index < _all.Count + (lorries?.Count ?? 0); index++)
         {
-            var half = new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance);
-            if (Vector2.Distance(from, vehicle.Position) > half.Length() + 4) continue;
-            Vector2 man = vehicle.Local(from), place = vehicle.Local(to);
+            Vector2 middle, size;
+            float facing;
+            if (index < _all.Count)
+            {
+                var vehicle = _all[index];
+                (middle, facing, size) = (vehicle.Position, vehicle.Facing, new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2);
+            }
+            else
+            {
+                // A lorry on its way is past before he is round it.
+                var lorry = lorries![index - _all.Count];
+                if (lorry.IsWreck || !lorry.IsHeld && lorry.Unloading <= 0 && lorry.WaitSeconds <= 0 && !world.Operation!.IsOver) continue;
+                (middle, facing, size) = (lorry.Position, lorry.Facing, Lorries.Half);
+            }
+            var half = size + new Vector2(ManClearance);
+            if (Vector2.Distance(from, middle) > half.Length() + 4) continue;
+            var (ahead, side) = (Formations.Direction(facing), Formations.Right(facing));
+            Vector2 man = Local(from), place = Local(to);
             // A little less than MakeRoom pushes away, or whoever leans on the vehicle would count as inside.
             var solid = half - new Vector2(0.05f);
             if (!Crosses(man, place, solid)) continue;
@@ -1190,10 +1219,41 @@ internal sealed class Vehicles(World world)
                 if (way < least) (best, least) = (corners[i], way);
             }
             if (best is not { } next) continue;
-            var ahead = Formations.Direction(vehicle.Facing);
-            return vehicle.Position + ahead * next.X + new Vector2(-ahead.Y, ahead.X) * next.Y;
+            return middle + ahead * next.X + side * next.Y;
+
+            Vector2 Local(Vector2 point) => new(Vector2.Dot(point - middle, ahead), Vector2.Dot(point - middle, side));
         }
         return to;
+    }
+
+    /// <summary>
+    /// Another way for a man whom a standing vehicle keeps from going on, such as one right in front of the door he
+    /// wants to go through. Null when none stands there. When there is no other way, an own one drives a little to the side.
+    /// </summary>
+    internal List<Vector2>? WayPast(Soldier man, Vector2 goal)
+    {
+        const float touching = 2;
+        // The way it finds leads over the ground only. Whoever goes upstairs keeps his own, so there the vehicle has to go.
+        var detour = man.DestinationStorey == 0 ? 400 : 0;
+        var standing = _all.Where(vehicle => vehicle.Speed == 0 && vehicle.DistanceTo(man.Position) < touching).ToList();
+        if (standing.Count == 0 || world.Navigation.FindNow(man.Squad.Player, man.Position, goal, cell => standing.Exists(vehicle => IsUnder(vehicle, world.Map.Centre(cell))) ? detour : 0)
+            is not { Count: > 0 } way) return null;
+        var from = man.Position;
+        foreach (var point in way)
+        {
+            for (var metres = 0f; metres < Vector2.Distance(from, point); metres += 0.5f)
+            {
+                var place = from + Vector2.Normalize(point - from) * metres;
+                if (Vector2.Distance(place, man.Position) < 1 || standing.Find(vehicle => IsUnder(vehicle, place)) is not { } blocker) continue;
+                ClearRoad(blocker, man.Squad.Player, [(place, 0)], isForGood: true);
+                return way;
+            }
+            from = point;
+        }
+        return way;
+
+        static bool IsUnder(Vehicle vehicle, Vector2 place) =>
+            IsWithin(vehicle.Local(place), new Vector2(vehicle.Values.Length, vehicle.Values.Width) / 2 + new Vector2(ManClearance));
     }
 
     private static bool IsWithin(Vector2 place, Vector2 half) => MathF.Abs(place.X) < half.X && MathF.Abs(place.Y) < half.Y;
