@@ -132,6 +132,9 @@ public sealed class Soldier
     /// </summary>
     public bool IsAway { get; internal set; }
 
+    /// <summary>A vehicle has driven off with his squad and without him. True until he has caught up with it.</summary>
+    internal bool IsLeftBehind { get; set; }
+
     /// <summary>The tick at which he last went down.</summary>
     internal int FellAt { get; private set; }
 
@@ -896,6 +899,12 @@ public sealed class Squad
             : deputy.Condition.Pressure >= Pressure.Pinned ? values.PinnedDeputySeconds : values.DeputySeconds;
         Tactics.LeadsFrom = _world.Tick + World.Ticks(seconds);
         return true;
+    }
+
+    /// <summary>Somebody who is there takes over when the leader was left behind. All of them saw it, so nobody is at a loss.</summary>
+    internal void PassLead()
+    {
+        if (_leader is { IsLeftBehind: true }) _leader = Fit.FirstOrDefault(man => !man.IsLeftBehind) ?? _leader;
     }
 
     /// <summary>A man comes back from the aid station. If nobody else is left, the squad is there again with him.</summary>

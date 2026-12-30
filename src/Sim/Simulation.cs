@@ -193,6 +193,7 @@ public sealed partial class Simulation
         _world.Missions.Update();
         _world.Drones.Update();
         _world.Vehicles.Update();
+        Medical.BringBack(_world);
         Captives.Update(_world);
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
