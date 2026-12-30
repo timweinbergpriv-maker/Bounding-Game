@@ -1233,7 +1233,8 @@ internal sealed class Vehicles(World world)
     internal List<Vector2>? WayPast(Soldier man, Vector2 goal)
     {
         const float touching = 2;
-        const int detour = 400;
+        // The way it finds leads over the ground only. Whoever goes upstairs keeps his own, so there the vehicle has to go.
+        var detour = man.DestinationStorey == 0 ? 400 : 0;
         var standing = _all.Where(vehicle => vehicle.Speed == 0 && vehicle.DistanceTo(man.Position) < touching).ToList();
         if (standing.Count == 0 || world.Navigation.FindNow(man.Squad.Player, man.Position, goal, cell => standing.Exists(vehicle => IsUnder(vehicle, world.Map.Centre(cell))) ? detour : 0)
             is not { Count: > 0 } way) return null;

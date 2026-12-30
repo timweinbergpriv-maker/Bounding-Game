@@ -612,8 +612,10 @@ public class VehicleTests
     }
 
     /// <summary>However it stands in front of the door, whoever is inside finds a way out, through another door or because it makes room.</summary>
-    [Fact]
-    public void A_vehicle_in_front_of_the_door_locks_nobody_in()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_vehicle_in_front_of_the_door_locks_nobody_in(int storey)
     {
         List<string> lockedIn = [];
         for (var turn = 0; turn < 8; turn++)
@@ -623,6 +625,9 @@ public class VehicleTests
                 var map = new GameMap(120, 80);
                 var house = Houses.Plan(60, 30, 9, 8, 4, -1, 0);
                 map.AddBuilding(house);
+                var other = Houses.Plan(60, 60, 9, 8, 6, -1, 0);
+                map.AddBuilding(other);
+                var (x, z) = other.UpperRooms()[0][0];
                 var simulation = new Simulation(map, 1);
                 var squad = simulation.AddSquad(0, SquadType.Rifle, new(64, 34), 0);
                 var door = house.Openings.First(opening => opening.Kind == OpeningKind.Door && opening.X == house.X);
@@ -630,8 +635,10 @@ public class VehicleTests
                 (carrier.Vehicle!.Position, carrier.Vehicle.Facing) = (new(house.X - gap, door.Z + 0.5f), turn * MathF.PI / 8);
                 if (!simulation.World.Hulls.Fits(carrier.Vehicle, carrier.Vehicle.Position, carrier.Vehicle.Facing)) continue;
                 simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(35, 60))));
+                simulation.Step();
+                if (storey > 0) foreach (var man in squad.Members) man.Receive(new(x + 0.5f, z + 0.5f), 0, storey);
                 Run(simulation, 90);
-                var inside = squad.Members.Count(man => map.HouseAt(man.Position) is not null);
+                var inside = squad.Members.Count(man => map.HouseAt(man.Position) == house);
                 if (inside > 0) lockedIn.Add($"{inside} with it at {gap}, turned {turn}");
             }
         }

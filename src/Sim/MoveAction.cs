@@ -260,7 +260,7 @@ internal sealed class MoveAction(
         }
         if (_stuckTicks != Simulation.TicksPerSecond && !isTreading) return;
         _stuckTicks = 0;
-        if (soldier is { Storey: 0, Climbed: null, DestinationStorey: 0 } && world.Vehicles.WayPast(soldier, soldier.Destination) is { } past)
+        if (soldier is { Storey: 0, Climbed: null } && world.Vehicles.WayPast(soldier, soldier.Destination) is { } past && soldier.DestinationStorey == 0)
         {
             SetPath(past);
             return;
