@@ -706,6 +706,10 @@ Hilfe braucht.
   gut stehen. Zum Schluss macht `Mirror` auch Häuser und Bewuchs gleich. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
   dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
   ohne Menü: `--map=river-town-2`.
+  Wie eine Karte aussieht, sagen `GameMap.Scenery` (gemäßigt, Winter, Wüste), `Building.Look` (Fachwerk, Kirche, Lehmhaus und so weiter)
+  und `GameMap.Covers` (Pflaster, Eis). Auf das Gefecht haben sie keinen Einfluss. Gezeichnet wird das in `HouseStyle.cs`,
+  `HouseModel.Looks.cs`, `Evergreens.cs` und `ground.gdshader`. `Sceneries.Fit` sorgt dafür, dass es in der Wüste nicht schneit.
+  Häuserzeilen Wand an Wand baut `LandPlan.Terrace`, sie brauchen völlig ebenen Boden (`Flatten`). `Tidy` räumt Zäune und Bäume aus Feldern.
 - `src/Sim/MapGen`: der Kartengenerator. `MapGenerator.cs` nennt die Schritte: Hügel, Wasser, Orte, Straßen, Häuser, Bewuchs. Er rechnet
   nur mit Grundrechenarten, damit alle Rechner dieselbe Karte bekommen. Wer ihn ändert, erhöht die Version in `MapSettings.cs`.
   Das Land zwischen Straßen, Gewässern und Häusern wird in Parzellen geteilt (`Countryside.cs`); jede ist als Ganzes Wald, Feld, Wiese,

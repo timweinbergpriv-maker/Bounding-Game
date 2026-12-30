@@ -32,9 +32,10 @@ public partial class Undergrowth(GameMap map) : Node3D
     {
         _tufts = new Detail[3][];
         _straw = new Detail[3][];
+        var isDry = map.Scenery != Scenery.Temperate;
         for (var i = 0; i < 3; i++)
         {
-            _tufts[i] = [new Detail(Nature.Tuft(i + 1), 36, false), new Detail(Nature.Tuft(i + 1, 7, thickness: 0.016f), 75, false)];
+            _tufts[i] = [new Detail(Nature.Tuft(i + 1, isStraw: isDry), 36, false), new Detail(Nature.Tuft(i + 1, 7, thickness: 0.016f, isStraw: isDry), 75, false)];
             _straw[i] = [new Detail(Nature.Tuft(i + 11, 16, 0.5f, isStraw: true), 34, false), new Detail(Nature.Tuft(i + 11, 5, 0.5f, 0.022f, isStraw: true), 120, false)];
         }
     }
@@ -85,10 +86,10 @@ public partial class Undergrowth(GameMap map) : Node3D
         {
             for (var x = tile.X * TileSize; x < Math.Min(map.Width, (tile.X + 1) * TileSize); x++)
             {
-                if (map[x, z] == Terrain.Grass)
+                if (map[x, z] == Terrain.Grass && !map.IsCovered(Covering.Cobbles, x, z) && !map.IsCovered(Covering.Ice, x, z))
                 {
                     var isAtFoot = IsBarrier(x - 1, z) || IsBarrier(x + 1, z) || IsBarrier(x, z - 1) || IsBarrier(x, z + 1);
-                    var share = isAtFoot ? 0.7f : Mathf.SmoothStep(0.1f, 0.42f, _meadow.GetNoise2D(x + 0.5f, z + 0.5f)) * 0.6f;
+                    var share = map.Scenery == Scenery.Desert ? isAtFoot ? 0.25f : 0.02f : isAtFoot ? 0.7f : Mathf.SmoothStep(0.1f, 0.42f, _meadow.GetNoise2D(x + 0.5f, z + 0.5f)) * 0.6f;
                     // Low, loose tufts. They hide nobody, so they stay well below the grass of the fields.
                     for (var i = 0; i < 4; i++)
                         if (random.NextSingle() < share) tufts[random.Next(3)].Add(Stand(x, z, 0.55f, 1.2f));
