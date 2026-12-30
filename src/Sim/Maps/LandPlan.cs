@@ -340,7 +340,8 @@ internal sealed class LandPlan
     }
 
     /// <summary>
-    /// Clears away what nobody would leave like that: corn right at a tree, a wall or a hedge, and fences that cross.
+    /// Clears away what nobody would leave like that: corn right at a tree, a wall or a hedge, fences that cross
+    /// and fences that go on behind a house as if it were not there.
     /// To be called when all is drawn, before the halves are made the same.
     /// </summary>
     public void Tidy()
@@ -354,6 +355,32 @@ internal sealed class LandPlan
                 if (_draft[x, z] != Terrain.Field) continue;
                 if (_draft.IsNear(x, z, 2, Terrain.Tree) || _draft.IsNear(x, z, 1, Terrain.Hedge) || _draft.IsNear(x, z, 1, Terrain.LowWall)) _draft[x, z] = Terrain.Grass;
             }
+        }
+
+        foreach (var house in _draft.Buildings)
+        {
+            int right = house.X + house.Width, bottom = house.Z + house.Depth;
+            for (var z = house.Z; z < bottom; z++)
+                if (Runs(house.X - 1, z, -1, 0) && Runs(right, z, 1, 0)) Clear(right, z, 1, 0);
+            for (var x = house.X; x < right; x++)
+                if (Runs(x, house.Z - 1, 0, -1) && Runs(x, bottom, 0, 1)) Clear(x, bottom, 0, 1);
+        }
+
+        // Whether a single fence leads straight away from the wall, a gap of two metres does not count.
+        bool Runs(int x, int z, int stepX, int stepZ)
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                if (i >= 2 && !IsFence(x + stepX * i, z + stepZ * i)) return false;
+                if (i <= 3 && (IsFence(x + stepX * i + stepZ, z + stepZ * i + stepX) || IsFence(x + stepX * i - stepZ, z + stepZ * i - stepX))) return false;
+            }
+            return true;
+        }
+
+        void Clear(int x, int z, int stepX, int stepZ)
+        {
+            for (var i = 0; i < 2 || IsFence(x + stepX * i, z + stepZ * i); i++)
+                if (IsFence(x + stepX * i, z + stepZ * i)) _draft[x + stepX * i, z + stepZ * i] = Terrain.Grass;
         }
 
         int Around(int x, int z) => (IsFence(x - 1, z) ? 1 : 0) + (IsFence(x + 1, z) ? 1 : 0) + (IsFence(x, z - 1) ? 1 : 0) + (IsFence(x, z + 1) ? 1 : 0);

@@ -50,9 +50,9 @@ public class PairsTests
     }
 
     [Theory]
-    [InlineData("river-town-2")]
-    [InlineData("ridge-2")]
-    [InlineData("forest-2")]
+    [InlineData("river-town-3")]
+    [InlineData("ridge-3")]
+    [InlineData("forest-3")]
     public void Four_people_play_on_a_map_made_by_hand(string map)
     {
         using var table = new Table(map: map, mode: GameMode.Operation, pairs: true);
