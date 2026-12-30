@@ -282,7 +282,7 @@ public static class Manual
     {
         yield return new(Topic.RightClick, "Rechtsklick",
             "Ein Rechtsklick schickt die ausgewählten Trupps los. Was sie dort tun, hängt davon ab, worauf du klickst. Es steht schon vorher neben der Maus.",
-            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Kreise zeigen dir kurz, dass der Befehl angekommen ist. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
+            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Im Gefecht ist das Schleichen vorbei: Wer sich unter Feuer vorarbeitet, rennt seine Sprünge. Kreise zeigen dir kurz, dass der Befehl angekommen ist. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
         {
             Facts =
             [

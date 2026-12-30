@@ -272,8 +272,10 @@ internal sealed class MoveAction(
             return (isHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
         }
 
-        // In contact nobody strolls: short, fast bounds instead.
-        var pace = approach == Approach.Careful && soldier.Squad.IsInCombat ? Approach.Fast : approach;
+        // In contact nobody strolls: short, fast bounds instead. Creeping is over as well once the squad
+        // fights its way forward: a bound under fire is run, or it never gets there.
+        var isBound = Kind == ActionKind.FollowOrder && soldier.Squad.Tactics.Drill is Drill.Bounding or Drill.Assault;
+        var pace = soldier.Squad.IsInCombat && (approach == Approach.Careful || (approach == Approach.Stealthy && isBound)) ? Approach.Fast : approach;
         _isRunning = pace == Approach.Fast;
         soldier.Stance = pace == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
         var speed = pace == Approach.Fast && condition.IsTired ? Values.TiredSpeed : Values.Speeds[pace];
