@@ -22,6 +22,8 @@ public partial class IntroMan : Node3D
     private const float FastestWalk = 2.6f;
     private const float SlowestWalk = 0.2f;
 
+    private const float Bow = 0.45f;
+
     /// <summary>
     /// Where he is at a second of the picture and how he stays there until he leaves for the next mark. Turn is in degrees
     /// clockwise from north. While he moves he looks where he goes. Height is for a man who is neither upright nor on his knee.
@@ -57,8 +59,8 @@ public partial class IntroMan : Node3D
     public Func<float, BodyPose, BodyPose>? Acting { get; init; }
 
     /// <summary>
-    /// How far he has come from his first mark towards the second by a second of the picture, when his movement decides that.
-    /// From the time of the second mark on he is in its stance, even while he still slides.
+    /// How far he has come from his first mark by a second of the picture, when his movement decides that. The way leads through all
+    /// marks. From the time of the last one on he is in its stance, even while he still slides.
     /// </summary>
     public Func<float, float>? Way { get; init; }
 
@@ -109,12 +111,26 @@ public partial class IntroMan : Node3D
 
     private (SimVector Place, float Facing, SoldierState State) OnHisWay(Func<float, float> way)
     {
-        var (from, to) = (new SimVector(_marks[0].X, _marks[0].Z), new SimVector(_marks[1].X, _marks[1].Z));
-        var ahead = SimVector.Normalize(to - from);
-        var place = from + ahead * way(_time);
-        var speed = (way(_time) - way(_time - RunUpStep)) / RunUpStep;
+        var gone = way(_time);
+        var last = _marks[^1];
+        var speed = (gone - way(_time - RunUpStep)) / RunUpStep;
+        // He does not turn on the spot at a mark but in a bow around it.
+        var place = (On(gone - Bow) + On(gone) + On(gone + Bow)) / 3;
+        var ahead = On(gone + Bow) - On(gone - Bow);
         var facing = MathF.Atan2(ahead.Y, ahead.X);
-        return (place, facing, State(place, facing, _time >= _marks[1].At ? Activity.Idle : speed > FastestWalk ? Activity.Running : speed > SlowestWalk ? Activity.Walking : Activity.Idle, _marks[1]));
+        var activity = _time >= last.At ? Activity.Idle : speed > FastestWalk ? Activity.Running : speed > SlowestWalk ? Activity.Walking : Activity.Idle;
+        return (place, facing, State(place, facing, activity, gone > 0 ? last : _marks[0]));
+    }
+
+    /// <summary>The place on the line through all marks after so many metres. Before the first and behind the last it goes straight on.</summary>
+    private SimVector On(float metres)
+    {
+        for (var i = 1; ; i++)
+        {
+            SimVector from = new(_marks[i - 1].X, _marks[i - 1].Z), way = new SimVector(_marks[i].X, _marks[i].Z) - from;
+            if (metres <= way.Length() || i == _marks.Length - 1) return from + SimVector.Normalize(way) * metres;
+            metres -= way.Length();
+        }
     }
 
     private SoldierState State(SimVector place, float facing, Activity activity, Mark mark)

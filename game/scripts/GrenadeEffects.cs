@@ -105,6 +105,12 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     /// <summary>Shows a hand grenade that went off so many seconds ago, to look at one moment of it.</summary>
     public void ShowAt(Vector3 place, float age) => Start(place, 1, flashes: true).Age = age;
 
+    /// <summary>One hand grenade that no soldier of the match threw, to look at.</summary>
+    internal void ShowThrow(Vector3 from, Vector3 to, float seconds) => _grenades.Add(new Grenade(from, to, seconds, new Vector3(12, 2, -3)));
+
+    /// <summary>What was thrown is gone.</summary>
+    internal void ForgetThrown() => _grenades.Clear();
+
     public override void _Process(double delta)
     {
         var seconds = (float)delta;

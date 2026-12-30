@@ -3,39 +3,27 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>
-/// What the simulation does in the film before the title: the land at dusk and the shells that bring down a house. The
-/// men are actors of the film and not in here. The map is made for the camera, which looks north into the low sun.
+/// The land of the film before the title at dusk: a road leads north into a village, past pieces of wall that stand by turns on its
+/// left and on its right, to the tall house whose machine gun bars the way. The men are actors of the film and not in here.
+/// The map is made for the camera, which looks north into the low sun.
 /// </summary>
-public sealed class OpeningBattle : IBot
+public static class OpeningBattle
 {
-    /// <summary>Seconds of the match at which the last shell lands. By then the house is down.</summary>
-    public const float LastShellAt = 2.2f;
+    /// <summary>The pieces of wall, by turns left and right. The first is the farthest from the house.</summary>
+    public const int Walls = 8;
 
     private const int Width = 190, Depth = 190;
     private const uint Seed = 11;
+    private const int WallLength = 5, FirstWall = 118, WallsApart = 6;
 
-    private readonly Queue<(float At, Command Command)> _orders = new([
-        (0, new TrialShellCommand(ShelledHouse)),
-        (0.7f, new TrialShellCommand(ShelledHouse + new Vector2(-2, 2))),
-        (0.8f, new TrialShellCommand(ShelledHouse + new Vector2(3, -1))),
-        (LastShellAt, new TrialShellCommand(LastShell)),
-    ]);
+    public static Simulation Create() => new(CreateMap(), Seed);
 
-    public Simulation Simulation { get; } = new(CreateMap(), Seed) { AllowsTrials = true };
+    /// <summary>The middle of a wall.</summary>
+    public static Vector2 WallAt(int number) => new((number % 2 == 0 ? 91 : 103) + WallLength / 2f, FirstWall - number * WallsApart + 0.5f);
 
-    /// <summary>The middle of the house that falls in.</summary>
-    public static Vector2 ShelledHouse => new(111, 66);
-
-    /// <summary>Between the house and the camera. Its earth ends the picture.</summary>
-    private static Vector2 LastShell => new(97, 83);
-
-    int IBot.Player => 0;
-
-    IEnumerable<Command> IBot.Think(Snapshot snapshot)
-    {
-        while (_orders.TryPeek(out var order) && snapshot.Tick >= order.At * Simulation.TicksPerSecond)
-            yield return _orders.Dequeue().Command;
-    }
+    /// <summary>The upper window from which the machine gun fires, on the ground below it, and its height.</summary>
+    public static Vector2 WindowAt => new(105.4f, 68.2f);
+    public const float WindowHeight = 4.3f;
 
     private static GameMap CreateMap()
     {
@@ -46,16 +34,14 @@ public sealed class OpeningBattle : IBot
 
         map.Fill(97, 0, 5, Depth, Terrain.Road);
         map.Fill(56, 90, 36, 26, Terrain.Field);
-        House(map, 82, 56, 10, 8, 6, 0, 1);
-        House(map, 106, 62, 10, 8, 6, -1, 0);
-        House(map, 105, 42, 8, 10, 4.5f, -1, 0);
-        House(map, 84, 38, 9, 7, 4.5f, 1, 0);
-        House(map, 64, 54, 9, 7, 4.5f, 0, 1);
-        House(map, 112, 84, 8, 10, 4.5f, -1, 0);
-
-        Row(map, 60, 119, 34, alongX: true, Terrain.LowWall);
-        Row(map, 72, 81, 24, alongX: true, Terrain.LowWall);
-        Row(map, 104, 92, 24, alongX: false, Terrain.Hedge);
+        House(map, 103, 60, 11, 8, 6, 0, 1);
+        House(map, 82, 52, 10, 8, 4.5f, 0, 1);
+        House(map, 105, 36, 8, 10, 4.5f, -1, 0);
+        House(map, 84, 36, 9, 7, 6, 1, 0);
+        House(map, 66, 58, 9, 7, 4.5f, 0, 1);
+        House(map, 120, 72, 8, 10, 4.5f, -1, 0);
+        for (var wall = 0; wall < Walls; wall++)
+            for (var i = 0; i < WallLength; i++) map.Set((int)WallAt(wall).X - WallLength / 2 + i, (int)WallAt(wall).Y, Terrain.LowWall);
         for (var i = 0; i < 12; i++) Tree(map, 50 + i * 7 % 4, 56 + i * 5);
         for (var i = 0; i < 9; i++) Tree(map, 122 + i * 5 % 4, 60 + i * 6);
         House(map, 146, 96, 11, 8, 6, -1, 0);
@@ -80,12 +66,6 @@ public sealed class OpeningBattle : IBot
             for (var cx = x; cx <= x + width; cx++)
                 map.SetVertexHeight(cx, cz, level);
         map.AddBuilding(Houses.Plan(x, z, width, depth, height, frontX, frontZ));
-    }
-
-    private static void Row(GameMap map, int x, int z, int length, bool alongX, Terrain terrain)
-    {
-        for (var i = 0; i < length; i++)
-            if (i % 16 is not (14 or 15)) map.Set(alongX ? x + i : x, alongX ? z : z + i, terrain);
     }
 
     private static void Tree(GameMap map, int x, int z)

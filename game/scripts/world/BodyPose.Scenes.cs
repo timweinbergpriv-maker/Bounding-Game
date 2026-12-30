@@ -48,6 +48,31 @@ public readonly partial record struct BodyPose
         };
     }
 
+    /// <summary>From the march into a run: the way after so many seconds, of which the first is walked.</summary>
+    public static float BreakingAwayWay(float seconds) => WalkSpeed * Mathf.Min(seconds, 0) + Travelled(seconds, 0.7f, WalkSpeed, RunSpeed);
+
+    /// <summary>At a run from the first moment on.</summary>
+    public static float RunWay(float seconds) => RunSpeed * seconds;
+
+    /// <summary>From one knee he stands up, and at the end he is on his feet with the weapon before his chest.</summary>
+    public static BodyPose RisingFromKnee(float seconds)
+    {
+        var move = Moves.RiseFromKnee.AtSeconds(Mathf.Clamp(seconds, 0, Moves.RiseFromKnee.Seconds));
+        return move.Shifted(move.HipsAt with { Y = 0 } * -1).InRightHand(Turned(20, 40, 10));
+    }
+
+    /// <summary>Behind his cover he makes himself small while something goes off, and looks up again.</summary>
+    public static BodyPose Ducking(in BodyPose pose, float seconds)
+    {
+        var down = Mathf.SmoothStep(0, 0.14f, seconds) * (1 - 0.7f * Mathf.SmoothStep(0.8f, 1.8f, seconds));
+        return pose with
+        {
+            HipsAt = pose.HipsAt + new Vector3(0, -0.07f, 0) * down,
+            Chest = (Turned(30 * down, -10 * down) * pose.Chest).Normalized(),
+            Head = (Turned(26 * down, 12 * down) * pose.Head).Normalized(),
+        };
+    }
+
     public static float MarchWay(float seconds) => WalkSpeed * seconds;
     private const float CoverRunFrom = 0.38f;
     private const float CoverSlideFrom = 1.05f;

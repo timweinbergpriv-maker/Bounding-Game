@@ -29,7 +29,7 @@ public partial class IntroScreen : Node
     private readonly Label _hint = MenuStyle.Text("Beliebige Taste: überspringen", 16, new Color(Colors.White, 0.5f));
     private readonly AudioStreamPlayer _sound = new() { Bus = "Battle" };
     private readonly Queue<Action> _build = [];
-    private Task<OpeningBattle>? _battle;
+    private Task<Simulation>? _battle;
     private IntroFilm? _film;
     private IntroTitle? _title;
     private float _time;
@@ -57,7 +57,7 @@ public partial class IntroScreen : Node
         _hint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight, margin: 30);
         _hint.GrowHorizontal = Control.GrowDirection.Begin;
         _hint.Modulate = Colors.Transparent;
-        _battle = Task.Run(() => new OpeningBattle());
+        _battle = Task.Run(OpeningBattle.Create);
     }
 
     public override void _ExitTree()
@@ -95,9 +95,9 @@ public partial class IntroScreen : Node
         Leave();
     }
 
-    private void Build(OpeningBattle battle)
+    private void Build(Simulation land)
     {
-        _film = new IntroFilm(battle);
+        _film = new IntroFilm(land);
         AddChild(_film);
         // One after the other, so that a key is heard in between.
         foreach (var part in _film.Parts()) _build.Enqueue(part);
