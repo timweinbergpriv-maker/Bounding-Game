@@ -16,6 +16,7 @@ public static class ShortReasons
     {
         ["Kommt allein nicht ans Ziel, wartet auf Unterstützung"] = "Braucht Unterstützung",
         ["Truppführer ausgefallen"] = "Ohne Truppführer",
+        ["Aufgelöst, der letzte Mann ist beim Nachbartrupp"] = "Trupp aufgelöst",
         ["Nur noch Schwerverwundete, brauchen einen Sanitäter"] = "Nur Schwerverwundete",
         ["Liegt unter Feuer, kriecht aus der Schusslinie"] = "Kriecht aus dem Feuer",
         ["Stellungsbau unterbrochen, geht nach dem Gefecht weiter"] = "Bau unterbrochen",

@@ -113,6 +113,7 @@ internal sealed partial class Mind(World world, Soldier self)
         var threat = MostUrgent(self.Knowledge.Contacts, self.Position);
         ConsiderGrenadeNearby();
         ConsiderDrones(threat);
+        ConsiderJoining();
         ConsiderOrder(threat);
         ConsiderWounded();
         SteadyComrade();
@@ -233,7 +234,7 @@ internal sealed partial class Mind(World world, Soldier self)
         if (isDown && (world.Tick < _nextCrawl || !CrawlsTo(place, place)
             || threat is not null && Vector2.Distance(place, threat.Position) < Vector2.Distance(self.Position, threat.Position))) return;
         var isReturning = self.IsAway;
-        var permitted = isReturning ? new Advance("Geht zurück zu seinem Trupp")
+        var permitted = isReturning ? new Advance(self.IsJoining ? "Schließt sich dem Nachbartrupp an" : "Geht zurück zu seinem Trupp")
             : isDown ? self.Squad.Tactics.CrawlOf(self) : self.Squad.Tactics.AdvanceOf(self);
         if (permitted is null && self.Climbed is not null) permitted = new Advance("Macht die Treppe frei");
         if (permitted is not { } advance) return;

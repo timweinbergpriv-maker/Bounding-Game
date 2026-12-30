@@ -355,7 +355,8 @@ public static class Manual
     {
         yield return new(Topic.Alone, "Was Trupps von selbst tun",
             "Jeder Trupp hat einen Führer, der selbst entscheidet, wie er deinen Befehl ausführt. Was der Trupp gerade tut, steht unter seinem Rufnamen.",
-            "Wie viel er allein entscheidet, stellst du mit der Eigenständigkeit ein.")
+            "Wie viel er allein entscheidet, stellst du mit der Eigenständigkeit ein.",
+            "Bleibt von einem Trupp nur ein Mann übrig, der noch kämpfen kann, schließt er sich nach kurzer Zeit dem nächsten Trupp in der Nähe an, dem selbst Leute fehlen. Er meldet das über Funk und gehört von da an zu diesem Trupp. Bei Eigenständigkeit „Gering“ bleibt er, wo er ist. Er bleibt auch, solange neben ihm ein Kamerad verblutet, und am Stützpunkt oder Vorposten, wo Ersatz für seinen Trupp ankommt.")
         {
             Facts = from drill in Enum.GetValues<Drill>()
                     where TacticsView.DrillName(drill) is not null
