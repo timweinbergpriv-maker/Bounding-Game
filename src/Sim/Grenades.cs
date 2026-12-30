@@ -30,6 +30,17 @@ internal sealed class Grenades(World world)
     private const float OverStairs = 0.6f;
     private const float RollsUpTo = 5;
 
+    /// <summary>A window counts for a place on the upper floor when it is this near to it. Up to this distance from the window the throw is at its surest.</summary>
+    private const float NearWindow = 3;
+    private const float WindowNear = 6;
+
+    /// <summary>
+    /// Who throws at an upper window of his own accord stands at least this far from where it comes
+    /// down when it misses. With comrades nearer than the safe distance he leaves it: sent off more
+    /// freely, every second miss wounded one of them.
+    /// </summary>
+    private const float FallBackClearance = 6;
+
     private sealed record Grenade(Soldier Thrower, Vector2 Place, int LandTick, int BurstTick, [field: IfMissing(0)] int Storey = 0)
     {
         public HashSet<int> Alarmed { get; } = [];
@@ -39,13 +50,23 @@ internal sealed class Grenades(World world)
     /// <summary>True when the man can get a grenade to the place from where he is.</summary>
     /// <param name="thrower">The man.</param>
     /// <param name="target">The place.</param>
-    /// <param name="storey">1 for the upper floor of the house there. From outside nobody throws that high.</param>
+    /// <param name="storey">1 for the upper floor of the house there. From outside it gets there only through a window, lobbed from close by.</param>
     public bool CanReach(Soldier thrower, Vector2 target, int storey = 0) => Hand(thrower, target, storey) is not null;
 
     /// <summary>Throws. The grenade lands near the place, or in front of whatever is in its way.</summary>
     public void Throw(Soldier thrower, Vector2 target, int storey = 0)
     {
         if (Hand(thrower, target, storey) is not { } hand) return;
+        if (Lob(thrower, target, storey) is { } lob)
+        {
+            // Up through a window it does not go in every time. What hits the wall comes down in front of the house.
+            var isIn = thrower.Random.Next() <= lob.Chance;
+            var falls = isIn ? lob.Inside : FootOfWall(lob, thrower);
+            var seconds = MathF.Max(0.8f, Vector2.Distance(thrower.Position, falls) / Rules.Speed + (isIn ? 0 : 0.6f));
+            _live.Add(new Grenade(thrower, falls, world.Tick + World.Ticks(seconds), world.Tick + World.Ticks(Rules.FuseSeconds), isIn ? 1 : 0));
+            world.Events.Add(new GrenadeEvent(thrower.Id, hand, At(falls, isIn ? 1 : 0), seconds));
+            return;
+        }
         var distance = Vector2.Distance(thrower.Position, target);
         var error = 0.2f + Rules.Scatter * distance;
         // Thrown flat through an opening it goes where it is aimed, only too short or too far.
@@ -114,9 +135,55 @@ internal sealed class Grenades(World world)
     /// <summary>True when a grenade at the place would get at one of the thrower's own side, him included.</summary>
     public bool EndangersOwnMen(Soldier thrower, Vector2 place, int storey)
     {
+        // A throw up through a window can come back down. Nobody may stand where it would, and he himself not right in front of it.
+        var foot = Lob(thrower, place, storey)?.Below;
         foreach (var other in world.Soldiers)
-            if (other.Squad.Player == thrower.Squad.Player && other.Condition.IsAlive && other.Vehicle is null && GetsAt(place, storey, other)) return true;
+        {
+            if (other.Squad.Player != thrower.Squad.Player || !other.Condition.IsAlive || other.Vehicle is not null) continue;
+            if (GetsAt(place, storey, other)) return true;
+            if (foot is { } below && other.Storey == 0 && Vector2.Distance(other.Position, below) < (other == thrower ? FallBackClearance : Rules.SafeDistance)) return true;
+        }
         return false;
+    }
+
+    /// <summary>
+    /// The throw from the open up through a window of the upper floor, or null when this is none
+    /// or there is no window for it: where it lands inside, where it comes down when it misses,
+    /// and how likely it goes in. The nearer he stands the surer.
+    /// </summary>
+    private (Vector2 Inside, Vector2 Below, Vector2 Outward, float Chance, Vector3 Before)? Lob(Soldier thrower, Vector2 target, int storey)
+    {
+        if (storey == 0 || thrower.Storey > 0 || world.Map.HouseAt(thrower.Position) is not null) return null;
+        if (world.Map.HouseAt(target) is not { Stairs: not null } house) return null;
+        (Vector2 Inside, Vector2 Below, Vector2 Outward, float Chance, Vector3 Before)? best = null;
+        var nearest = NearWindow;
+        foreach (var opening in house.Openings)
+        {
+            if (opening is not { Storey: 1, Kind: OpeningKind.Window } || house.UpstairsAt(opening.X, opening.Z) != Terrain.Window) continue;
+            var middle = new Vector2(opening.X + 0.5f, opening.Z + 0.5f);
+            var (outX, outZ) = house.Outward(opening.X, opening.Z);
+            var outward = new Vector2(outX, outZ);
+            var distance = Vector2.Distance(thrower.Position, middle);
+            var off = Vector2.Distance(middle, target);
+            if (off > nearest || distance > Rules.WindowRange || Vector2.Dot(thrower.Position - middle, outward) < 1) continue;
+            var (bottom, top) = Building.Gap(opening);
+            var before = middle + outward * 0.7f;
+            var inside = IsOpen(middle - outward, 1) ? middle - outward : middle;
+            var share = Math.Clamp((distance - WindowNear) / MathF.Max(Rules.WindowRange - WindowNear, 0.1f), 0, 1);
+            (best, nearest) = ((inside, middle + outward * 2, outward, float.Lerp(Rules.WindowChanceNear, Rules.WindowChanceFar, share),
+                new Vector3(before.X, house.Floor + (bottom + top) / 2, before.Y)), off);
+        }
+        return best;
+    }
+
+    /// <summary>Where a grenade comes down that hit the wall beside the window: a step or three in front of the house.</summary>
+    private Vector2 FootOfWall((Vector2 Inside, Vector2 Below, Vector2 Outward, float Chance, Vector3 Before) lob, Soldier thrower)
+    {
+        var along = new Vector2(-lob.Outward.Y, lob.Outward.X);
+        var wish = lob.Below + lob.Outward * (thrower.Random.Next() - 0.5f) * 2 + along * (thrower.Random.Next() - 0.5f) * 3;
+        foreach (var place in new[] { wish, lob.Below, lob.Below - lob.Outward })
+            if (world.Map.HouseAt(place) is null && world.Places.CanStandAt((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return place;
+        return lob.Below - lob.Outward;
     }
 
     private bool IsInTheOpenTo(Vector2 place, int storey, (Vector3 Middle, Vector3 Top) man)
@@ -146,7 +213,13 @@ internal sealed class Grenades(World world)
     {
         if (Vector2.Distance(thrower.Position, target) > Rules.ThrowRange || !IsOpen(target, storey)) return null;
         var overStairs = ChangesFloor(thrower, target, storey);
-        if (storey > 0 && !overStairs && (thrower.Storey == 0 || world.Map.HouseAt(target) != world.Map.HouseAt(thrower.Position))) return null;
+        if (storey > 0 && !overStairs && (thrower.Storey == 0 || world.Map.HouseAt(target) != world.Map.HouseAt(thrower.Position)))
+        {
+            // From outside only up through a window, and with nothing between him and it.
+            if (Lob(thrower, target, storey) is not { } lob) return null;
+            var arm = new Vector3(thrower.Position.X, world.Map.HeightAt(thrower.Position) + thrower.Lift + HandHeight, thrower.Position.Y);
+            return Trace.Reach(world.Map, arm, lob.Before, () => false) > 0.99f ? arm : null;
+        }
         if (overStairs && (Vector2.Distance(world.Map.HouseAt(target)!.Stairs is { } stairs ? stairs.PointAt(stairs.Length / 2) : target, target) > RollsUpTo
             || Trace.Reach(world.Map, Stairwell(target), At(target, storey), () => false) <= 0.99f)) return null;
         var isFlat = world.Map.HouseAt(target) is not null || world.Map.HouseAt(thrower.Position) is not null;

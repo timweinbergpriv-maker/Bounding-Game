@@ -229,7 +229,7 @@ public class UpperFloorTests
         (thrower.Position, thrower.Destination) = (new(stairs.FootX + 0.5f, stairs.FootZ + 0.5f), thrower.Destination);
         var head = new Vector2(stairs.HeadX + 0.5f, stairs.HeadZ + 0.5f);
         Assert.True(world.Grenades.CanReach(thrower, head, 1));
-        // From outside nobody throws through the ceiling or into a window that high.
+        // From outside nobody throws through the ceiling. Up there it only goes through a window, and the stairs end at none.
         thrower.Position = new(50, 34);
         Assert.False(world.Grenades.CanReach(thrower, head, 1));
         thrower.Position = new(stairs.FootX + 0.5f, stairs.FootZ + 0.5f);

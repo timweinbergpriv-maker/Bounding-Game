@@ -514,15 +514,19 @@ internal sealed partial class Mind(World world, Soldier self)
         if (world.Tick - self.Squad.LastGrenadeTick < World.Ticks(rules.FuseSeconds)) return;
         var target = self.Knowledge.Contacts
             .Where(c => !c.IsArmoured && c.Uncertainty <= 3 && world.Tick - c.Tick < World.Ticks(SuppressSeconds))
-            .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && (distance > rules.SafeDistance || IsOnAnotherFloor(c)))
+            .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange
+                && (distance > rules.SafeDistance || IsOnAnotherFloor(c) || IsAboveInAnotherHouse(c)))
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
-            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey)
+            .FirstOrDefault(c => (IsAboveInAnotherHouse(c) || !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey)) && world.Grenades.CanReach(self, c.Position, c.Storey)
                 && !world.Grenades.EndangersOwnMen(self, c.Position, c.Storey));
         if (target is null || world.Grenades.IsLiveNear(target.Position, rules.HalfRadius)) return;
         var (place, storey) = (target.Position, target.Storey);
         Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey, isCareful: true));
     }
+
+    /// <summary>He stands in the open and the other on an upper floor: the wall below the window is between them.</summary>
+    private bool IsAboveInAnotherHouse(Contact contact) => contact.Storey > 0 && self.Storey == 0 && world.Map.HouseAt(self.Position) is null;
 
     /// <summary>A floor lies between them: what goes off there does nothing to him.</summary>
     private bool IsOnAnotherFloor(Contact contact) =>

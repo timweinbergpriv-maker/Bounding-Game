@@ -191,7 +191,8 @@ public sealed record MovingFireValues(
 public sealed record GrenadeValues(
     int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
     float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance,
-    float KnocksDownWithin, float SurvivorThrow, float LeastForce, float ForcePerMetre, float DownSeconds, float DownPerForce, float RisingSeconds);
+    float KnocksDownWithin, float SurvivorThrow, float LeastForce, float ForcePerMetre, float DownSeconds, float DownPerForce, float RisingSeconds,
+    float WindowRange, float WindowChanceNear, float WindowChanceFar);
 
 /// <summary>
 /// Depths in metres, and the seconds one man works on one metre of each. An obstacle ordered at a
