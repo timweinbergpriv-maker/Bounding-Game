@@ -101,6 +101,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     private static readonly TacticsValues Rules = Balance.Default.Tactics;
 
     private readonly Casualties _casualties = new(world, squad);
+
+    /// <summary>Where a man of the squad who fetches a wounded man on his own drags him to before he bandages him.</summary>
+    internal Vector2 SafePlaceFor(Soldier victim, Soldier rescuer, List<Contact> threats) => _casualties.SafePlace(victim, rescuer, threats);
     private readonly Clearing _clearing = new(world, squad);
     private readonly Pursuit _pursuit = new(world, squad);
 
@@ -798,14 +801,65 @@ internal sealed partial class Tactics(World world, Squad squad)
         var sites = along.OrderBy(cell => Vector2.Dot(world.Map.Centre(cell), Formations.Right(_workFacing))).ToList();
         // They change places, so nobody keeps the one where he has worked from the man who gets it now.
         if (sites.Count > 0) foreach (var man in fit) world.Places.Release(man);
-        for (var i = 0; i < fit.Count && sites.Count > 0; i++)
-            fit[i].Receive(Place(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)]), _workFacing);
+        // Whoever was sent here while it was still being built takes his place in it first: he has the order to hold it.
+        var hasGuests = false;
+        if (call is not null && behind <= 1)
+            foreach (var other in world.Squads)
+                if (other != squad && other.Player == squad.Player && other.Vehicle is null && other.HasDestination
+                    && sites.Exists(cell => Vector2.Distance(world.Map.Centre(cell), other.OrderCentre) < NeighbourMetres)) hasGuests |= other.Tactics.RetakePlaces(_workFacing);
+        if ((hasGuests || fit.Count > sites.Count) && sites.Count > 0 && behind <= 1)
+            TakePosts(fit, [.. new[] { sites.Count / 2, 0, sites.Count - 1 }.Select(at => Place(sites[at]))], behind == 0);
+        else
+            for (var i = 0; i < fit.Count && sites.Count > 0; i++)
+                fit[i].Receive(Place(sites[fit.Count == 1 ? 0 : i * (sites.Count - 1) / (fit.Count - 1)]), _workFacing);
         if (call is not null && squad.Leader is { } leader) world.Say(leader, call);
         _work.Clear();
         _beside.Clear();
         Report = null;
         (_hasWork, _coverers) = (false, []);
         Enter(Drill.March);
+    }
+
+    /// <summary>So close to a finished position a squad stands that was sent to it.</summary>
+    private const float NeighbourMetres = 4;
+
+    /// <summary>So far behind the position those wait for whom it has no room.</summary>
+    internal const float BehindPosition = 4;
+
+    /// <summary>
+    /// More men than the position has room for: one to a place along it, also beyond the stretch
+    /// the squad has built itself, and the others lie down a few steps behind. Nobody stands
+    /// right behind another man's back or beside the trench.
+    /// </summary>
+    private void TakePosts(List<Soldier> men, List<Vector2> around, bool isDug)
+    {
+        // Where another squad holds the middle, the free places are at an end.
+        var (posts, centre) = around
+            .Select(spot => (Posts: isDug ? world.Works.PostsAt(spot, men.Count, squad) : world.Works.BreastworkAt(spot, men.Count, _workFacing, squad), Spot: spot))
+            .MaxBy(found => found.Posts.Count);
+        var right = Formations.Right(_workFacing);
+        var left = men.ToList();
+        foreach (var post in posts.OrderBy(post => Vector2.Dot(post, right)).ThenBy(post => post.Y).ThenBy(post => post.X))
+        {
+            var man = left.OrderBy(one => Vector2.Dot(one.Position, right)).ThenBy(one => one.Id).First();
+            left.Remove(man);
+            man.Receive(post, _workFacing);
+        }
+        // Behind the middle of the position, wherever the free places were.
+        var back = around[0] - Formations.Direction(_workFacing) * BehindPosition;
+        foreach (var (man, slot) in left.Zip(Formations.Slots(Formation.Line, left.Count, back, _workFacing).OrderBy(slot => Vector2.Dot(slot, right))))
+            man.Receive(world.Places.KeepAshore(world.Map.Outside(slot), back), _workFacing);
+    }
+
+    /// <summary>The position it was sent to has just been finished: it takes its places there afresh, unless it is busy with something else.</summary>
+    /// <param name="facing">Which way the position looks. It counts when the player has not said where the squad is to look.</param>
+    internal bool RetakePlaces(float facing)
+    {
+        if (IsOffOrder || _hasWork || Drill is not (Drill.March or Drill.Bounding) || !squad.HasDestination) return false;
+        if (squad.Order is { Facing: null }) squad.Head(squad.OrderCentre, facing);
+        foreach (var man in squad.Fit) world.Places.Release(man);
+        squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
+        return true;
     }
 
     /// <summary>

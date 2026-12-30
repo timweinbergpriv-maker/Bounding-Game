@@ -88,10 +88,12 @@ internal sealed partial class Mind
         }
         // Behind a house most covered places are as blind as his own: only those with a line count.
         var candidates = new List<(float Distance, int Cell)>();
+        var promised = Floor == 0 ? PromisedToComrades() : [];
         covered.Sort();
         foreach (var (distance, cell) in covered.Take(MostCoveredPlacesTried))
         {
             if (candidates.Count >= CoverCandidates) break;
+            if (promised.Contains(cell) || IsBehindTheLine(cell % world.Map.Width, cell / world.Map.Width, target.Position - world.Map.Centre(cell))) continue;
             if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target)) candidates.Add((distance, cell));
         }
 
@@ -105,6 +107,7 @@ internal sealed partial class Mind
                     var place = self.Position + Formations.Direction(step * MathF.Tau / OpenDirections) * distance;
                     if (!world.Map.Contains((int)place.X, (int)place.Y)) continue;
                     var cell = world.Map.CellOf(place);
+                    if (promised.Contains(cell) || IsBehindTheLine((int)place.X, (int)place.Y, target.Position - place)) continue;
                     if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target)) candidates.Add((distance, cell));
                 }
             }

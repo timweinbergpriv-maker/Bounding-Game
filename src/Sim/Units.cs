@@ -147,6 +147,12 @@ public sealed class Soldier
     /// <summary>Until this tick he puts away the ammunition that he was last given.</summary>
     internal int RefillsUntil { get; set; }
 
+    /// <summary>Until then a comrade's word to him still counts, and nobody else needs to talk to him.</summary>
+    internal int SteadiedUntil { get; set; }
+
+    /// <summary>The tick in which he last called for a magazine, or 0 when nobody needs to answer that any more.</summary>
+    internal int CalledForAmmunition { get; set; }
+
     /// <summary>Magazines he is bringing for his squad, counted by the kind of weapon they are for, or null.</summary>
     internal int[]? Carried { get; set; }
 
@@ -640,6 +646,8 @@ public sealed class Squad
             if (men.Count == 0) return;
             centre -= Formations.Direction(facing) * 4;
         }
+        // Sent right behind sandbags or a low wall without being told where to look, the squad looks over them.
+        if (Order is { Facing: null } && centre == OrderCentre && _world.Works.FacingOver(centre) is { } over) (facing, OrderFacing) = (over, over);
         // Sent to sandbags or a low wall, everyone who has room takes a place right behind them.
         if (_world.Works.BreastworkAt(centre, men.Count, facing, this) is [_, ..] breastwork)
         {
