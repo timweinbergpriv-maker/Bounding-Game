@@ -16,7 +16,9 @@ import numpy as np
 import soundfile
 
 # None is a shout that is not used: it only leads the voice to the right stress on the next one, or
-# what it says is now reported over the radio.
+# what it says is now reported over the radio. AND is the second half of the shout before it, when
+# the speakers pause within a shout as long as between two of them.
+AND = "+"
 SHOUTS = {
     "kontakt": [None, "kontakt", "kontakt", "kontakt_mg", "kontakt_mg"],
     "feindkontakt": [None, None, "kontakt", "kontakt_mg"],
@@ -37,6 +39,8 @@ SHOUTS = {
     "hindernisse": ["draht_ziehen", "sperren_aufstellen", "minen_legen", "hindernis_raeumen", "weg_ist_frei", "sperre_steht",
                     "mg_stellung_bauen", "netz_spannen", "artillerie", "unterstand_bauen", "in_den_unterstand", "raus_an_die_plaetze",
                     "gegner_kommt_raus"],
+    "kameraden": ["weiterbauen", "feuerschutz_der_rest_baut_weiter", AND, "raus_aus_dem_haus", "bleib_bei_mir", None, "munition",
+                  "magazin_kommt"],
 }
 
 # Speech has little above this half, so the files can be smaller than those of the shots.
@@ -45,17 +49,36 @@ LOUDNESS = -12
 PAUSE = 0.3
 # After "Kehrt", "Handgranate", "Feuer" and "Gegner kommt" the speakers wait longer than that, although the shout goes on.
 LONGER_PAUSES = {"front": 0.5, "handgranate": 0.5, "feuer": 0.5, "hindernisse": 0.42}
+# The newer takes leave less time between two shouts.
+SHORTER_PAUSES = {"kameraden": 0.2}
 
 
-def split(sound, pause=PAUSE):
-    """The pieces between the pauses. Whatever is 32 dB below the loudest moment counts as silence."""
+def spans(sound, pause=PAUSE):
+    """Where the pieces between the pauses begin and end. Whatever is 32 dB below the loudest moment counts as silence."""
     width = samples(0.02)
     frames = sound[:len(sound) // width * width].reshape(-1, width)
     power = np.sqrt((frames ** 2).mean(axis=1))
     loud = np.flatnonzero(power > power.max() * gain(-32))
     ends = np.flatnonzero(np.diff(loud) * 0.02 > pause)
     firsts, lasts = loud[np.r_[0, ends + 1]], loud[np.r_[ends, len(loud) - 1]]
-    return [sound[max(0, first * width - samples(0.02)):(last + 4) * width] for first, last in zip(firsts, lasts)]
+    return [(max(0, first * width - samples(0.02)), (last + 4) * width) for first, last in zip(firsts, lasts)]
+
+
+def split(sound, pause=PAUSE):
+    """The pieces between the pauses."""
+    return [sound[first:last] for first, last in spans(sound, pause)]
+
+
+def joined(pieces, names):
+    """The pieces and names with every second half of a shout taken into the piece before it, pause and all."""
+    whole, kept = [], []
+    for piece, name in zip(pieces, names):
+        if name == AND:
+            whole[-1] = (whole[-1][0], piece[1])
+        else:
+            whole.append(piece)
+            kept.append(name)
+    return whole, kept
 
 
 def shout(sound):
@@ -70,16 +93,20 @@ def build(speaker):
     for old in target.glob("*.wav"):
         old.unlink()
     takes = Counter()
-    for group, names in SHOUTS.items():
+    for group, shouts in SHOUTS.items():
         for original in sorted(speaker.glob(f"{group}_*.mp3")):
+            names = shouts
             sound, rate = soundfile.read(original, always_2d=True)
             step = np.gcd(rate, RATE)
-            pieces = split(resample_poly(mono(sound), RATE // step, rate // step), LONGER_PAUSES.get(group, PAUSE))
+            sound = resample_poly(mono(sound), RATE // step, rate // step)
+            pieces = spans(sound, SHORTER_PAUSES.get(group, LONGER_PAUSES.get(group, PAUSE)))
             if len(pieces) != len(names):
                 raise SystemExit(f"{original}: {len(pieces)} Rufe gefunden, {len(names)} erwartet")
-            for name, piece in zip(names, pieces):
+            pieces, names = joined(pieces, names)
+            for name, (first, last) in zip(names, pieces):
                 if name is None:
                     continue
+                piece = sound[first:last]
                 takes[name] += 1
                 piece = shout(piece)
                 piece = resample_poly(piece, 2, 3) * min(gain(LOUDNESS) / level(piece, 0.2), 0.9 / np.abs(piece).max())
