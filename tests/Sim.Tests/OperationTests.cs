@@ -48,6 +48,34 @@ public class OperationTests
         throw new InvalidOperationException("No room at the base.");
     }
 
+    [Theory]
+    [InlineData(50)]
+    [InlineData(200)]
+    public void The_player_decides_how_much_supply_the_other_side_gets(int percent)
+    {
+        var usual = new Simulation(VillageMatch.CreateMap(), 1);
+        usual.BeginOperation();
+        var changed = new Simulation(VillageMatch.CreateMap(), 1);
+        changed.BeginOperation(enemySupply: percent);
+        Assert.Equal(StateOf(usual, 0).Supply, StateOf(changed, 0).Supply);
+        Assert.Equal(StateOf(usual, 0).Inflow, StateOf(changed, 0).Inflow);
+        Assert.Equal(StateOf(usual, 1).Supply * percent / 100, StateOf(changed, 1).Supply, 2);
+        Assert.Equal(StateOf(usual, 1).Inflow * percent / 100, StateOf(changed, 1).Inflow, 2);
+
+        // What the lorries bring is what counts in the end, and a saved match goes on with the same rule.
+        var loaded = SavedMatch.Restore(new MemoryStream(SavedMatch.State(changed, 0, [], null)), hasLayout: true).Simulation;
+        Assert.Equal(percent, loaded.World.Operation!.EnemySupply);
+        foreach (var simulation in (Simulation[])[usual, loaded])
+        {
+            foreach (var squad in simulation.Squads)
+                simulation.Submit(squad.Player, new MoveCommand([squad.Id], new Order(squad.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
+            Run(simulation, 120);
+        }
+        var came = StateOf(usual, 1).Supply - Rules.StartSupply;
+        Assert.True(came > 0);
+        Assert.Equal(came * percent / 100, StateOf(loaded, 1).Supply - Rules.StartSupply * percent / 100, 1);
+    }
+
     /// <summary>Steep land leaves no room for the base at its road, and where rivers meet a bridge may lose one of its ends.</summary>
     [Theory]
     [InlineData("gen7-400-steep-1.0.2-2.0-12.large-much-little-932")]

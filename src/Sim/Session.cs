@@ -109,6 +109,9 @@ public sealed class LocalSession : IGameSession, IRecordable
     /// <summary>How well the computer plays, or null when it leads neither an operation nor the attackers of a defence.</summary>
     public BotLevel? Level => _bots.OfType<OperationBot>().FirstOrDefault()?.Level ?? _simulation.World.Operation?.Defence?.Level;
 
+    /// <summary>How much of the usual supply the other side of an operation gets, in percent.</summary>
+    public int? EnemySupply => _simulation.World.Operation?.EnemySupply;
+
     public GameMap Map => _loop.Map;
     public Snapshot Previous { get; private set; }
     public Snapshot Current { get; private set; }

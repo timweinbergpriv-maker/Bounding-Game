@@ -123,6 +123,7 @@ public partial class Main : Node3D
                         Mode = loaded.Session.Current.Sandbox is not null ? GameMode.Sandbox : loaded.Session.Current.Operation switch { null => GameMode.Battle, { Defence: not null } => GameMode.Defence, _ => GameMode.Operation },
                         Force = loaded.Session.Current.Operation?.Force ?? _launch.Force,
                         Victory = loaded.Session.Current.Operation?.Victory ?? _launch.Victory,
+                        EnemySupply = loaded.Session.EnemySupply ?? _launch.EnemySupply,
                         Defence = loaded.Session.Current.Operation?.Defence is { } defence ? new DefenceOptions(defence.Waves, loaded.Session.Level ?? _launch.Level) : null,
                     };
                     Open(loaded.Session);
@@ -280,7 +281,7 @@ public partial class Main : Node3D
         },
     ];
 
-    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions, Victory: _launch.Victory);
+    private MatchSetup NewSetup() => new(_launch.Map, (uint)Random.Shared.Next(), _launch.Mode, _launch.Defence, _launch.Force, _launch.Conditions, Victory: _launch.Victory, EnemySupply: _launch.EnemySupply);
 
     /// <summary>The practice ground: first to be set up, then as a match.</summary>
     private void OpenSandbox()

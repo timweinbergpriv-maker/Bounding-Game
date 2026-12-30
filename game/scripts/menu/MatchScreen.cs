@@ -161,7 +161,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : MenuPage("S
         {
             // Against each other there is no computer to set.
             var isAlone = hosts && !IsTogether && !IsPairs;
-            foreach (var setting in IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : isAlone ? new[] { GameSettings.Force } : [GameSettings.Opponent, GameSettings.Force])
+            foreach (var setting in IsDefence ? [GameSettings.Waves, GameSettings.Attackers] : isAlone ? new[] { GameSettings.Force } : IsPairs ? [GameSettings.Opponent, GameSettings.Force] : [GameSettings.Opponent, GameSettings.OpponentSupply, GameSettings.Force])
                 yield return Of(isAlone ? "Armeen" : "Gegner", setting);
             if (!IsDefence)
                 foreach (var setting in GameSettings.VictoryChoices) yield return Of(Win, setting);
@@ -285,7 +285,7 @@ public partial class MatchScreen(Action close, bool hosts = false) : MenuPage("S
         {
             Kind = hosts ? MatchKind.Host : MatchKind.Local, Port = Protocol.DefaultPort,
             Map = GameSettings.MapCode, Conditions = GameSettings.Conditions, Mode = Mode, IsTogether = IsTogether, IsPairs = IsPairs, Level = GameSettings.Opponent.Pick(BotLevel.Easy, BotLevel.Normal, BotLevel.Hard), Defence = IsDefence ? GameSettings.Defence : null,
-            Force = (ForceSize)GameSettings.Force.Choice, Victory = GameSettings.VictoryRules, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
+            Force = (ForceSize)GameSettings.Force.Choice, Victory = GameSettings.VictoryRules, EnemySupply = Mode == GameMode.Operation && (!hosts || IsTogether) ? GameSettings.EnemySupply : 100, Scenario = null, Platoon = null, Loaded = null, Sandbox = null,
         };
         GetTree().ChangeSceneToFile(Main.Scene);
     }
