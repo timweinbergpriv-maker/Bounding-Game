@@ -1063,7 +1063,8 @@ internal sealed partial class Tactics(World world, Squad squad)
     }
 
     /// <summary>The enemy the order just given is meant for. The squad follows him when he moves.</summary>
-    public void Pursue(Vector2 enemy) => _pursuit.Begin(enemy);
+    /// <param name="keepsOff">True for a squad that is to fight him by fire from where it can see him, and not to close in.</param>
+    public void Pursue(Vector2 enemy, bool keepsOff = false) => _pursuit.Begin(enemy, keepsOff);
 
     /// <summary>Fetches the man of the own side who lies at that place, of whatever squad he is, or else the nearest of the own men.</summary>
     public void Recover(Vector2 target)
@@ -1556,7 +1557,8 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // A covered way round is worth taking unless the enemy is hardly worth the detour.
-        if (mayChoose && enemy * 4 > own && !_awaitsBypass && (world.Tick >= _nextPlan || _awaitsRoute))
+        // Told to fight by fire, nobody goes round the side to close in.
+        if (mayChoose && !_pursuit.KeepsOff && enemy * 4 > own && !_awaitsBypass && (world.Tick >= _nextPlan || _awaitsRoute))
         {
             _nextPlan = world.Tick + World.Ticks(SecondsBetweenPlans);
             if (TryFlank(fit, friends, threats)) return;

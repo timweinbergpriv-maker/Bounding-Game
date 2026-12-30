@@ -336,10 +336,10 @@ public sealed partial class Simulation
                 foreach (var squad in squads) TakeOver(squad);
                 Move(squads, move.Order);
                 break;
-            case AttackCommand { Order.IsValid: true } attack when squads.Count > 0:
+            case AttackCommand { IsValid: true } attack when squads.Count > 0:
                 StayAboard(squads);
                 foreach (var squad in squads) TakeOver(squad);
-                Attack(squads, attack.Order);
+                Attack(squads, attack.Order, way: attack.Way);
                 break;
             case ActCommand act when act.IsValid && squads.Count > 0:
                 // Together with others who can, whoever cannot simply stays out of it.
@@ -451,9 +451,11 @@ public sealed partial class Simulation
     }
 
     /// <param name="beside">How far beside the enemy a squad goes that was told together with others, so that they do not all end up at one place.</param>
-    private void Attack(List<Squad> squads, Order order, Vector2 beside = default, string answer = "Verstanden. Rücken vor.")
+    private void Attack(List<Squad> squads, Order order, Vector2 beside = default, string answer = "Verstanden. Rücken vor.", AttackWay way = AttackWay.Bounds)
     {
         const float metresBehind = 30;
+        // A storm is run and not thought over: whoever is to close in does exactly that.
+        var storm = order with { Approach = Approach.Fast, Freedom = Freedom.Tight };
         var enemy = Clamp(order.Target);
         // The nearest squad goes into the house he is in. There is no room for the others.
         var isInHouse = Map.HouseAt(enemy) is not null;
@@ -467,6 +469,7 @@ public sealed partial class Simulation
             {
                 SquadPart.Armour => enemy,
                 SquadPart.Support => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Assault when way == AttackWay.Fire => Pursuit.FirePlace(_world, kind.First(), enemy),
                 SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind) + beside,
                 _ => enemy + beside,
             };
@@ -482,8 +485,9 @@ public sealed partial class Simulation
                     if (centre == enemy) centre = place.Centre;
                     taken.Add(centre);
                 }
-                squad.Follow(order.FilledWith(squad.Conduct), centre, facing);
-                if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy);
+                var isOnFoot = squad.Type.Part() == SquadPart.Assault && squad.Vehicle is null;
+                squad.Follow((way == AttackWay.Storm && isOnFoot ? storm : order).FilledWith(squad.Conduct), centre, facing);
+                if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy, keepsOff: way == AttackWay.Fire && isOnFoot);
             }
         }
         if (squads.Find(CanWalk) is { } able) _world.Acknowledge(able, answer);

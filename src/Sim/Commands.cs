@@ -19,6 +19,19 @@ public enum Freedom : byte
     Free,
 }
 
+/// <summary>How squads go about an attack.</summary>
+public enum AttackWay : byte
+{
+    /// <summary>They fight their way forward as their leaders see fit: in bounds, round the side or not at all.</summary>
+    Bounds,
+
+    /// <summary>The riflemen run at the enemy at once and do not stop for his fire. The machine guns cover them.</summary>
+    Storm,
+
+    /// <summary>Everybody goes where he can fire at the enemy and fights him from there. Nobody closes in.</summary>
+    Fire,
+}
+
 public enum FireRule : byte
 {
     Free,
@@ -95,7 +108,10 @@ public sealed record StopCommand(int[] SquadIds) : Command(SquadIds);
 /// Go for the enemy at the target and follow him when he moves. Machine guns go where they can
 /// fire at him, medics stay behind the others.
 /// </summary>
-public sealed record AttackCommand(int[] SquadIds, Order Order) : Command(SquadIds);
+public sealed record AttackCommand(int[] SquadIds, Order Order, [field: IfMissing(AttackWay.Bounds)] AttackWay Way = AttackWay.Bounds) : Command(SquadIds)
+{
+    internal bool IsValid => Order is { IsValid: true } && Enum.IsDefined(Way);
+}
 
 /// <summary>
 /// Sets how squads go about this and every later order. What is left out stays as it is. All but the
@@ -132,7 +148,7 @@ public sealed record QueueCommand(int[] SquadIds, Command Next) : Command(SquadI
     internal bool IsValid => Next switch
     {
         MoveCommand move => move.Order is { IsValid: true },
-        AttackCommand attack => attack.Order is { IsValid: true },
+        AttackCommand attack => attack.IsValid,
         ActCommand act => act.IsValid,
         FortifyCommand build => build.IsValid,
         BuildCommand => true,
