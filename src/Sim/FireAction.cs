@@ -52,6 +52,9 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         World.Ticks(soldier.Weapon.Values.SecondsBetweenBursts * (0.85f + 0.3f * soldier.Random.Next())
             * (isAtHand ? Balance.Default.Decisions.CloseFightPause : 1));
 
+    /// <summary>In a room, back from the window: below the sill nothing reaches him, so he goes down between bursts like a man at it.</summary>
+    private bool IsInRoom(Soldier soldier) => soldier.Lift == 0 && world.Map.IsIndoors((int)soldier.Position.X, (int)soldier.Position.Y);
+
     internal override ActionStatus Step(Soldier soldier)
     {
         // A place without an enemy number was named by the player and needs no knowledge.
@@ -66,8 +69,8 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
             // Calm, he stays up. Only in a prepared position does he go down between bursts as
             // soon as fire comes back.
             || (soldier.Condition.Pressure == Pressure.Calm && !(soldier.Squad.IsUnderFire(DuckWhileSeconds)
-                && world.IsPosition(soldier.Position, offset)
-                && world.Cover.Protection(world.Map.CellOf(soldier.Position), offset, Stance.Prone) >= 60));
+                && (IsInRoom(soldier) || (world.IsPosition(soldier.Position, offset)
+                    && world.Cover.Protection(world.Map.CellOf(soldier.Position), offset, Stance.Prone) >= 60))));
         if (isUp) soldier.RaiseTo(eyeHeight);
         else soldier.LowerTo(eyeHeight, world.Map.HouseAt(soldier.Position) is not null || world.IsBreastwork(soldier.Position, offset));
         if (untilBurst > 0) return ActionStatus.Running;

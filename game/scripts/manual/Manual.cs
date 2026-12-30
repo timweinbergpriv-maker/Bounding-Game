@@ -371,7 +371,7 @@ public static class Manual
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };
         yield return new(Topic.Houses, "Häuser",
-            "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
+            "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Was neben einem Fenster in die Mauer schlägt, hält den Mann dahinter kaum nieder. Zeigt sich der Gegner auf einer Seite, wechseln die Leute von den anderen Fenstern dorthin und schießen auch aus dem Raum heraus durch Fenster und Tür. Wer gerade nicht schießt, bleibt unter der Fensterbank. Nach dem Gefecht gehen alle zurück an ihre Fenster. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
             "Häuser mit zwei Stockwerken haben innen eine Treppe. Der Trupp verteilt sich von selbst auf beide Stockwerke, das Maschinengewehr geht nach oben. Von dort reicht der Blick über Mauern und Hecken, dafür wird man leichter gesehen. Beim Stürmen kommt erst das Erdgeschoss dran, dann fliegt eine Handgranate die Treppe hinauf.",
             "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.",
             "Gegen einen Panzer ist ein Haus eine Falle. Trifft seine Kanone das Haus, verlassen es deine Leute von selbst und gehen hinter ihm oder in der Nähe in Deckung. Dein Befehl bleibt bestehen: Ist der Panzer weg, gehen sie zurück an die Fenster.")
