@@ -119,6 +119,65 @@ public class GoalTests(ITestOutputHelper output)
         Assert.True(StateSchema.Match.Problems.Count == 0, string.Join('\n', StateSchema.Match.Problems));
     }
 
+    /// <summary>
+    /// A squad on open ground that its leader has just pulled back, with eight machine guns in his
+    /// mind at the given place: more than it could take on. None of them is really there.
+    /// </summary>
+    private static (Simulation Simulation, Squad Squad) ThrownBackBy(Vector2 enemy, Vector2 goal)
+    {
+        var simulation = new Simulation(new GameMap(300, 300), 7);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 100), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(goal, 0, Formation.Line)));
+        Run(simulation, 1);
+        for (var i = 0; i < 8; i++)
+            squad.Leader!.Knowledge.Learn(900 + i, ContactKind.MachineGun, enemy + new Vector2(i * 3, 0), 0, simulation.World.Tick);
+        squad.Tactics.BreakAway("Zieht sich zurück, der Druck ist zu groß");
+        return (simulation, squad);
+    }
+
+    [Fact]
+    public void An_enemy_far_off_to_one_side_does_not_keep_a_squad_from_its_goal()
+    {
+        // In Tim's match squads waited for minutes a few steps from where they were sent, for enemies 80 to 270 m beside their way.
+        var goal = new Vector2(140, 80);
+        var (simulation, squad) = ThrownBackBy(new(110, 250), goal);
+        var reported = new HashSet<string?>();
+        Run(simulation, 240, () => reported.Add(squad.Tactics.Report));
+        Assert.DoesNotContain("Kommt allein nicht ans Ziel, wartet auf Unterstützung", reported);
+        Assert.True(Vector2.Distance(squad.Centre, goal) < 10, $"The squad is {Vector2.Distance(squad.Centre, goal):0} m from where it was sent.");
+    }
+
+    [Fact]
+    public void An_enemy_where_the_way_leads_keeps_a_squad_waiting_for_support()
+    {
+        var goal = new Vector2(220, 100);
+        var (simulation, squad) = ThrownBackBy(new(230, 100), goal);
+        Run(simulation, 240);
+        Assert.Equal("Kommt allein nicht ans Ziel, wartet auf Unterstützung", squad.Tactics.Report);
+        Assert.True(Vector2.Distance(squad.Centre, goal) > 80, $"The squad went on to {Vector2.Distance(squad.Centre, goal):0} m from where it was sent.");
+    }
+
+    [Fact]
+    public void Beaten_off_three_times_a_squad_tries_again_once_it_has_been_quiet_for_long()
+    {
+        var goal = new Vector2(220, 100);
+        var simulation = new Simulation(new GameMap(300, 300), 7);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 100), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(goal, 0, Formation.Line)));
+        Run(simulation, 1);
+        // Shot at from somewhere, with nobody to be seen: it falls back three times.
+        for (var i = 0; i < 3; i++)
+        {
+            squad.LastUnderFireTick = simulation.World.Tick;
+            squad.Tactics.BreakAway("Zieht sich zurück, der Druck ist zu groß");
+            Run(simulation, 20);
+        }
+        Run(simulation, 150);
+        Assert.Equal("Kommt allein nicht ans Ziel, wartet auf Unterstützung", squad.Tactics.Report);
+        Run(simulation, 240);
+        Assert.True(Vector2.Distance(squad.Centre, goal) < 10, $"The squad is {Vector2.Distance(squad.Centre, goal):0} m from where it was sent.");
+    }
+
     private static readonly Vector2 Behind = new(210, 185);
 
     /// <summary>
@@ -142,13 +201,14 @@ public class GoalTests(ITestOutputHelper output)
     [Fact]
     public void Thrown_back_a_squad_takes_a_way_to_its_goal_that_the_enemy_does_not_see()
     {
-        int round = 0, roundAndThere = 0, fit = 0, fitAndThere = 0, shown = 0;
+        int round = 0, roundAndThere = 0, fit = 0, fitAndThere = 0, shown = 0, back = 0, backAndThere = 0;
         Parallel.For(1, Runs + 1, seed =>
         {
             var (simulation, squad, _) = WithWayRound((uint)seed);
-            bool wentRound = false, isThere = false, isShown = false;
+            bool wentRound = false, isThere = false, isShown = false, wasThrownBack = false;
             Run(simulation, 900, () =>
             {
+                wasThrownBack |= squad.Tactics.Drill == Drill.BreakAway;
                 wentRound |= squad.Tactics.OnBypass;
                 // The plan the player sees leads along the far side of the hedge, like the squad.
                 isShown |= squad.Tactics.OnBypass && squad.Tactics.Plan.Way.Count(corner => corner.Y > 160) >= 2;
@@ -159,17 +219,19 @@ public class GoalTests(ITestOutputHelper output)
             if (wentRound) Interlocked.Increment(ref round);
             if (wentRound && isThere) Interlocked.Increment(ref roundAndThere);
             if (isShown) Interlocked.Increment(ref shown);
+            if (wasThrownBack) Interlocked.Increment(ref back);
+            if (wasThrownBack && isThere) Interlocked.Increment(ref backAndThere);
             // The machine gun is never put out here. Whoever has half his men left could get there round it.
             if (squad.Fit.Count(man => man.Condition.Wound < Wound.Severe) * 2 < squad.Members.Count) return;
             Interlocked.Increment(ref fit);
             if (isThere) Interlocked.Increment(ref fitAndThere);
         });
-        output.WriteLine($"went round {round}, of them arrived {roundAndThere}, half the men left {fit}, of them arrived {fitAndThere}");
-        // Over 1,500 runs about one squad in nine goes round and two in three of those arrive. With
-        // 100 runs that is 11 and 7, give or take 3: the bars leave room for that.
-        Assert.True(round >= 5, $"Only {round} squads looked for a way round.");
+        output.WriteLine($"thrown back {back}, of them arrived {backAndThere}, went round {round}, of them arrived {roundAndThere}, half the men left {fit}, of them arrived {fitAndThere}");
+        // Most squads fall back behind the long hedge. From there the straight way to the flag is
+        // the one the gun does not see, and they take it without having to look for one: 25 of the
+        // 62 that are thrown back arrive. While the gun barred every way, 6 did.
+        Assert.True(backAndThere >= 15, $"Only {backAndThere} of {back} squads that were thrown back got to the flag.");
         Assert.Equal(round, shown);
-        Assert.True(roundAndThere >= 0.4 * round, $"{roundAndThere} of {round} squads that went round arrived.");
         Assert.True(fitAndThere >= 0.7 * fit, $"{fitAndThere} of {fit} squads with half their men left arrived.");
     }
 

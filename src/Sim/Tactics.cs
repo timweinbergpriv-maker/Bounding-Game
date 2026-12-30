@@ -70,6 +70,12 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>An enemy last known this close to where own men stand now is taken for gone.</summary>
     private const float TakenMetres = 12;
+
+    /// <summary>So long without a shot at it, a squad that was beaten off again and again tries once more on its own.</summary>
+    private const float SpentSeconds = 180;
+
+    /// <summary>The way leads towards an enemy when it brings the squad this much nearer to him than it is now.</summary>
+    private const float NearerShare = 0.75f;
     /// <summary>So far beside the straight way to where it was sent a squad goes after an enemy on its own.</summary>
     private const float StrayMetres = 60;
 
@@ -1301,8 +1307,11 @@ internal sealed partial class Tactics(World world, Squad squad)
             || own.Exists(place => Vector2.Distance(place, enemy.Place) < TakenMetres && world.Map.HouseAt(place) == world.Map.HouseAt(enemy.Place)));
         var friends = Partners().ToList();
         var strength = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
-        var isBarred = _barrier.Count > 0 && (isWeak || _barrier.Sum(enemy => enemy.Weight) > strength);
-        var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0;
+        // Only who stands where the way leads bars it: an enemy far off to one side is no nearer at the ordered place than here.
+        var ahead = _barrier.Where(enemy => IsAhead(enemy, fit)).ToList();
+        var isBarred = ahead.Count > 0 && (isWeak || ahead.Sum(enemy => enemy.Weight) > strength);
+        // Beaten off again and again, the squad does not try alone any more, until it has been quiet for a good while.
+        var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0 && squad.IsUnderFire(SpentSeconds);
         var isRested = able.Count > 0
             && (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
             && !squad.IsUnderFire(QuietBeforeGoingOn)
@@ -1317,6 +1326,37 @@ internal sealed partial class Tactics(World world, Squad squad)
         Report = "Sammelt sich und nimmt das Ziel dann wieder auf";
         return isRested;
     }
+
+    /// <summary>
+    /// True when the way to the ordered place leads towards this enemy or across ground he
+    /// overlooks, as far as the squad knows where he is. An enemy far off to one side, who sees
+    /// the squad no better on its way than where it lies now, bars nothing.
+    /// </summary>
+    private bool IsAhead(Barrier enemy, List<Soldier> fit)
+    {
+        Contact? known = null;
+        foreach (var man in fit)
+            if (man.Knowledge.About(enemy.EnemyId) is { } contact && (known is null || contact.Tick > known.Tick)) known = contact;
+        var place = known?.Position ?? enemy.Place;
+        var way = squad.OrderCentre - squad.Centre;
+        var length = way.Length();
+        var along = length < 0.1f ? 0 : Math.Clamp(Vector2.Dot(place - squad.Centre, way) / (length * length), 0, 1);
+        var nearest = Vector2.Distance(place, squad.Centre + way * along);
+        if (nearest >= Rules.ContactRange) return false;
+        if (nearest < NearerShare * Vector2.Distance(place, squad.Centre)) return true;
+        // Where the squad lies in his view already, the way is no worse than staying.
+        if (world.Exposure.AtAnyRange(squad.Centre, place) >= InViewShare) return false;
+        // As with a way round: a short stretch in his view is no reason to stay.
+        var step = MathF.Max(SeenStep, length / MostSeenSteps);
+        var seen = 0f;
+        for (var at = step / 2; at < length && seen <= Rules.SeenMetres; at += step)
+            seen += step * world.Exposure.At(squad.Centre + way * (at / length), place);
+        return seen > Rules.SeenMetres;
+    }
+
+    private const float SeenStep = 4;
+    private const int MostSeenSteps = 24;
+    private const float InViewShare = 0.5f;
 
     /// <summary>
     /// Thrown back and steady again, but the straight way is still barred: the leader looks for
