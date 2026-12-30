@@ -130,6 +130,9 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>Men of the squad have left their windows for a place on the side of the house where the enemy is.</summary>
     private bool _hasShifted;
 
+    /// <summary>True from a fight until everybody is back together.</summary>
+    private bool _hasFought;
+
     /// <summary>So long after the last shot they go back to them.</summary>
     private const float BackToPostsSeconds = 20;
 
@@ -1269,6 +1272,11 @@ internal sealed partial class Tactics(World world, Squad squad)
             _hasShifted = false;
             if (isItsHouse && !IsOffOrder) squad.Assign([.. squad.Fit], squad.OrderCentre, squad.OrderFacing, squad.Formation);
         }
+
+        // Whoever ran far for cover or in fear comes back to the others once it is quiet, once after each fight.
+        if (squad.IsInCombat) _hasFought = true;
+        else if (_hasFought && Drill == Drill.March && !_hasWork && !squad.IsUnderFire(BackToPostsSeconds) && !threats.Any(c => c.IsVisible))
+            _hasFought = !squad.CallTogether();
 
         // Ordered into a house the enemy holds, the squad does not walk in through the door.
         if (squad.HasDestination && !IsOffOrder && world.Map.HouseAt(squad.OrderCentre) is { } house && house != _taken
