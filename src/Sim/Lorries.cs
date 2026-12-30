@@ -71,7 +71,9 @@ internal sealed class Lorries(World world)
         {
             var before = truck.WaitSeconds;
             truck.WaitSeconds += Simulation.TickSeconds;
-            if (blocker is not null && (int)(before / AsksAfter) != (int)(truck.WaitSeconds / AsksAfter)) world.Vehicles.ClearRoad(blocker, truck.Player, ahead);
+            if (blocker is not null && (int)(before / AsksAfter) != (int)(truck.WaitSeconds / AsksAfter)) 
+                _ = world.Vehicles.ClearRoad(blocker, truck.Player, world.Operation!.RoadAround(blocker.Position, LookMetres), isForGood: true)
+                    || world.Vehicles.ClearRoad(blocker, truck.Player, ahead);
             if (blocker is { IsWreck: true }) world.Hulls.PushAside(blocker, ahead[0].Place, ahead[0].Facing);
             if (truck.WaitSeconds > (isHeadOn || vehicles.Exists(vehicle => Hulls.HullOf(vehicle).Touches(own)) ? PassesAfter : SqueezesAfter)) truck.WaitSeconds = -SqueezesFor;
             return 0;

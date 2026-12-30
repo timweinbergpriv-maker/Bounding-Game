@@ -434,7 +434,7 @@ internal sealed class Drones(World world)
         foreach (var enemy in world.Soldiers)
         {
             if (enemy.Squad.Player == drone.Player) continue;
-            var isInView = enemy.Condition.IsConscious && Vector2.Distance(enemy.Position, drone.Place) <= Rules.ViewRadius;
+            var isInView = enemy.Condition.IsConscious && !Perception.IsHidden(enemy) && Vector2.Distance(enemy.Position, drone.Place) <= Rules.ViewRadius;
             var view = isInView ? ViewOf(drone, enemy) : 0;
             var attention = drone.Attention.GetValueOrDefault(enemy.Id);
             attention = view > 0.05f
