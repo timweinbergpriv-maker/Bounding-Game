@@ -40,6 +40,7 @@ namespace Bounding.Game;
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move, Shell or "Dig:Trench" (with a second place for the end of the line), and where. "outpost" instead of the place means the side's first outpost, as soon as it stands.
+/// "--window=60,40" lets the nearest window burst, "--close=3" keeps fine detail three times as far.
 /// "--barrage=100,90,15" lets a heavy shell land within 15 m of the place every second while "--measure" runs.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
@@ -113,6 +114,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
         }
     }
+
+    /// <summary>How many times farther than usual fine detail is wanted.</summary>
+    public static float Closeness => OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith("--close=", StringComparison.Ordinal)) is { } wish ? Number(wish[8..]) : 1;
 
     /// <summary>True when the game was started to take pictures or to measure.</summary>
     public static bool IsWanted => OS.GetCmdlineUserArgs().Any(argument => argument.StartsWith("--shot", StringComparison.Ordinal) || argument.StartsWith("--measure", StringComparison.Ordinal));
@@ -641,6 +645,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         MoveActors(delta);
         DriveVehicles((float)delta);
         BoardVehicle((float)delta);
+        Burst((float)delta);
         if (_followed is { } id && session.Current.Soldiers.Where(man => man.Id == id).ToArray() is [var man])
         {
             var before = session.Previous.Soldiers.Where(other => other.Id == id).Append(man).First();
@@ -680,6 +685,29 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     }
 
     private int _landed;
+    private WindowBlast? _burst;
+    private float _untilBurst = 0.7f;
+
+    /// <summary>The window on the ground floor nearest to a place bursts, again and again.</summary>
+    private void Burst(float seconds)
+    {
+        if (!wishes.TryGetValue("--window", out var wish)) return;
+        _untilBurst -= seconds;
+        if (_untilBurst > 0 || _burst is { Age: < 14 }) return;
+        _burst?.QueueFree();
+        var wished = wish.Split(',').Select(Number).ToArray();
+        var near = new SimVector((float)wished[0], (float)wished[1]);
+        var (house, window) = session.Map.Buildings.SelectMany(house => house.Openings.Where(opening => opening is { Kind: OpeningKind.Window, Storey: 0 }).Select(opening => (house, opening)))
+            .MinBy(found => SimVector.Distance(near, new SimVector(found.opening.X + 0.5f, found.opening.Z + 0.5f)));
+        var (out_, at) = (Vector3.Zero, new SimVector(window.X + 0.5f, window.Z + 0.5f));
+        if (window.X == house.X) (out_, at.X) = (Vector3.Left, house.X);
+        else if (window.X == house.X + house.Width - 1) (out_, at.X) = (Vector3.Right, house.X + house.Width);
+        else if (window.Z == house.Z) (out_, at.Y) = (Vector3.Forward, house.Z);
+        else (out_, at.Y) = (Vector3.Back, house.Z + house.Depth);
+        var foot = session.Map.ToWorld(at + new SimVector(out_.X, out_.Z));
+        GD.Print($"Window at {foot}, outwards {out_}");
+        AddChild(_burst = new WindowBlast(session.Map.ToWorld(at) with { Y = foot.Y + 1.6f }, out_, 0.9f, 1.25f, foot.Y));
+    }
 
     /// <summary>One shell a second, the same ones every time, so that two measurements can be compared.</summary>
     private void Barrage()
