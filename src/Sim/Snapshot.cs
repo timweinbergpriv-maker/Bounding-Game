@@ -28,7 +28,7 @@ public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float 
 public sealed record MortarEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
 /// <summary>The gun of a tank goes off. Seconds is how long the shell flies.</summary>
-public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds, [field: IfMissing(false)] bool IsAutomatic = false) : SimEvent;
 
 /// <summary>Something struck a vehicle: it went through the armour, or did next to nothing to it.</summary>
 public sealed record ArmourEvent(Vector3 Position, bool IsThrough) : SimEvent;

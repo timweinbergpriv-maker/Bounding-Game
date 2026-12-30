@@ -305,7 +305,7 @@ internal static class WireForm
                         Shot(bomb.From.X), Shot(bomb.From.Y), Shot(bomb.From.Z), Shot(bomb.To.X), Shot(bomb.To.Y), Shot(bomb.To.Z)));
                     break;
                 case CannonEvent shell:
-                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Cannon, shell.SoldierId, Small(shell.Seconds * FlightSteps), false,
+                    events.Add(new WireEvent(snapshot.Tick, WireEventKind.Cannon, shell.SoldierId, Small(shell.Seconds * FlightSteps), shell.IsAutomatic,
                         Shot(shell.From.X), Shot(shell.From.Y), Shot(shell.From.Z), Shot(shell.To.X), Shot(shell.To.Y), Shot(shell.To.Z)));
                     break;
                 case ArmourEvent armour:
@@ -510,7 +510,7 @@ internal static class WireForm
         WireEventKind.Mortar => new MortarEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
             new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Cannon => new CannonEvent(wire.Soldier, new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps,
-            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps),
+            new Vector3(wire.ToX, wire.ToY, wire.ToZ) / ShotSteps, wire.Detail / FlightSteps, wire.Hit),
         WireEventKind.Armour => new ArmourEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, wire.Detail != 0),
         WireEventKind.Incoming => new IncomingEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, wire.Detail / FlightSteps),
         WireEventKind.Blast => new BlastEvent(new Vector3(wire.FromX, wire.FromY, wire.FromZ) / ShotSteps, Known<Explosive>(wire.Detail)),

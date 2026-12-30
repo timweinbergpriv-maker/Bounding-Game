@@ -10,6 +10,8 @@ public enum VehicleKind : byte
     Carrier,
     /// <summary>Tracks, heavy armour and a large gun.</summary>
     Tank,
+    /// <summary>Tracks, an automatic gun and room for a squad.</summary>
+    FightingVehicle,
 }
 
 /// <summary>The colours of a vehicle.</summary>
@@ -70,7 +72,12 @@ public sealed record VehicleShape(Mesh Hull, Mesh Turret, Mesh Mantlet, Mesh Tub
     public static VehicleShape Of(VehicleKind kind, VehiclePaint paint)
     {
         if (Known.TryGetValue((kind, paint), out var shape)) return shape;
-        return Known[(kind, paint)] = kind == VehicleKind.Tank ? TankShape.Create(paint) : CarrierShape.Create(paint);
+        return Known[(kind, paint)] = kind switch
+        {
+            VehicleKind.Tank => TankShape.Create(paint),
+            VehicleKind.FightingVehicle => FightingVehicleShape.Create(paint),
+            _ => CarrierShape.Create(paint),
+        };
     }
 
     /// <summary>Four or so tubes that throw smoke, pointing outwards and up.</summary>

@@ -19,7 +19,22 @@ public enum Experience : byte
 }
 
 /// <summary>A certain man to be put into a squad, instead of just anyone. Nobody needs to know the name of an enemy.</summary>
-public sealed record Recruit(string? Name, Experience Experience);
+/// <param name="FightSeconds">Time in fights he brings along towards the next step of experience.</param>
+public sealed record Recruit(string? Name, Experience Experience, float FightSeconds = 0);
+
+public static class Seasoning
+{
+    /// <summary>
+    /// What a squad counts as: the average of the men it still has, rounded. So new people among old
+    /// hands pull it down, and it takes most of them to pull it up. Null without anyone.
+    /// </summary>
+    public static Experience? Of(IEnumerable<Experience> men)
+    {
+        var (sum, count) = (0, 0);
+        foreach (var man in men) (sum, count) = (sum + (int)man, count + 1);
+        return count == 0 ? null : (Experience)((2 * sum + count) / (2 * count));
+    }
+}
 
 public enum Activity : byte
 {
@@ -40,6 +55,7 @@ public sealed class Soldier
         Gear = gear == GearType.None ? null : new Gear(gear);
         Name = recruit?.Name;
         Experience = recruit?.Experience ?? Experience.Settled;
+        FightSeconds = recruit?.FightSeconds ?? 0;
         _world = world;
         Id = world.Soldiers.Count;
         Squad = squad;

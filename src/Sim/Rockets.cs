@@ -97,18 +97,22 @@ internal sealed class Rockets(World world)
         world.Events.Add(new RocketEvent(gunner.Id, from, hit, seconds));
     }
 
-    /// <summary>The same with the gun of the tank that he commands.</summary>
-    public void Fire(Soldier commander, Vector3 aim, float extraDispersion)
+    /// <summary>The same with the gun of the vehicle that he commands.</summary>
+    /// <param name="isFused">It goes off at the distance of the place at the latest, not only where it strikes something.</param>
+    public void Fire(Soldier commander, Vector3 aim, float extraDispersion, bool isFused)
     {
         var values = commander.Vehicle!.Values.Cannon!;
-        commander.Gear!.Left--;
-        commander.Gear.ReadyFrom = world.Tick + World.Ticks(values.ReloadSeconds);
+        var gear = commander.Gear!;
+        gear.Left--;
+        gear.InBurst = (gear.InBurst + 1) % values.Burst;
+        gear.ReadyFrom = world.Tick + World.Ticks(gear.InBurst > 0 ? values.SecondsPerShell : values.ReloadSeconds);
         var from = commander.Eyes;
-        var (hit, seconds) = Fly(commander, from, aim, values.Dispersion * extraDispersion, values.Range * 1.5f, values.Speed, Explosive.TankShell);
-        world.Events.Add(new CannonEvent(commander.Id, from, hit, seconds));
+        var range = isFused ? MathF.Max(1, Vector3.Distance(from, aim) + values.FuseScatter * extraDispersion * Combat.Normal(commander.Random)) : values.Range * 1.5f;
+        var (hit, seconds) = Fly(commander, from, aim, values.Dispersion * extraDispersion, range, values.Speed, values.Shell, isFused);
+        world.Events.Add(new CannonEvent(commander.Id, from, hit, seconds, values.IsAutomatic));
     }
 
-    private (Vector3 Hit, float Seconds) Fly(Soldier gunner, Vector3 from, Vector3 aim, float dispersion, float range, float speed, Explosive explosive)
+    private (Vector3 Hit, float Seconds) Fly(Soldier gunner, Vector3 from, Vector3 aim, float dispersion, float range, float speed, Explosive explosive, bool isFused = false)
     {
         gunner.LastShotTick = world.Tick;
         var spread = dispersion / 1000 * Vector3.Distance(from, aim) * gunner.Condition.Dispersion;
@@ -123,9 +127,9 @@ internal sealed class Rockets(World world)
         var hit = Vector3.Lerp(from, end, reach);
         var seconds = Vector3.Distance(from, hit) / speed;
         world.Perception.HearShot(gunner);
-        if (reach < 1) 
+        if (reach < 1 || isFused)
         {
-            var place = PlaceOfBurst(hit, way);
+            var place = reach < 1 ? PlaceOfBurst(hit, way) : Vector2.Clamp(new(hit.X, hit.Z), Vector2.Zero, new(world.Map.Width - 0.01f, world.Map.Depth - 0.01f));
             var storey = world.Map.HouseAt(place) is { Storeys: > 1 } house && hit.Y >= house.Floor + Building.StoreyHeight ? 1 : 0;
             _live.Add(new Rocket(place, world.Tick + World.Ticks(seconds), gunner.Squad.Player, explosive, storey));
         }

@@ -33,7 +33,7 @@ public sealed partial class OperationBot
     private const float LightUsefulWithin = 130;
 
     private float Reserve(OperationState state, int fighters) =>
-        (fighters >= FightersForReserve || (_gathers && _aim is not null)) && state.Artillery is { ReadyIn: <= 0, Mission: null } ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
+        (fighters >= FightersForReserve || (_gathers && _aim is not null)) && state.Artillery is { Mission: null } guns && guns.ReadyIn <= LongestWaitForGuns ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
 
     /// <summary>True when the guns are called or worth waiting for, so that the supply is not spent on something else.</summary>
     private bool CallArtillery(Snapshot snapshot, OperationState state, List<Unit> units, List<Command> commands)

@@ -49,7 +49,7 @@ public static class ManualFacts
         var values = Rules.Vehicles[vehicle];
         yield return new("Besatzung", Words.Of($"{squad.Size} Soldaten"));
         if (values.Seats > 0) yield return new("Platz für", Words.Of($"{values.Seats} Soldaten"));
-        yield return new("Waffen", values.Cannon is null ? NameOf(values.Weapon) : Words.Of($"{NameOf(GearType.Cannon)} und {NameOf(values.Weapon)}"));
+        yield return new("Waffen", values.Cannon is not { } cannon ? NameOf(values.Weapon) : Words.Of($"{NameOf(cannon.Gear)} und {NameOf(values.Weapon)}"));
         yield return new("Geschwindigkeit", Words.Of($"{Kilometres(values.Speed)} km/h auf der Straße, {Kilometres(values.Speed * values.OffRoad)} km/h im Gelände"));
         yield return new("Zu hören", Words.Of($"bis {values.HeardFrom:0} m, im Stand halb so weit"));
         yield return new("Reparatur", Words.Of($"bis zu {values.RepairCost:0} Nachschub und {values.RepairSeconds:0} Sekunden"));
@@ -75,12 +75,12 @@ public static class ManualFacts
 
     public static IEnumerable<ManualFact> Of(GearType type)
     {
-        var gear = Rules.Gear[type];
+        var (gear, cannon) = (Rules.Gear[type], CannonValues.Of(type));
         var (shortest, range, clearance) = type switch
         {
             GearType.Launcher => (Rules.Launcher.ShortestRange, Rules.Launcher.Range, Rules.Launcher.OwnMenClearance),
             GearType.Mortar => (Rules.Mortar.ShortestRange, Rules.Mortar.Range, Rules.Mortar.OwnMenClearance),
-            GearType.Cannon => (Cannon.ShortestRange, Cannon.Range, Cannon.OwnMenClearance),
+            _ when cannon is not null => (cannon.ShortestRange, cannon.Range, cannon.OwnMenClearance),
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
         };
         yield return new("Schussweite", Words.Of($"{shortest:0} bis {range:0} m"));
@@ -91,8 +91,9 @@ public static class ManualFacts
             yield return new("Flugzeit", Words.Of($"{Rules.Mortar.FlightSeconds:0} bis {Rules.Mortar.FlightSeconds + Rules.Mortar.LongerSeconds:0} Sekunden"));
             yield return new("Auf Befehl", Words.Of($"{Rules.Mortar.BombsOrdered} Granaten"));
         }
-        else yield return new("Nachladen", Seconds(type == GearType.Cannon ? Cannon.ReloadSeconds : Rules.Launcher.ReloadSeconds));
-        if (type == GearType.Cannon) yield return new("Auf Befehl", Words.Of($"{Cannon.ShellsOrdered} Granaten"));
+        else if (cannon is { IsAutomatic: true }) yield return new("Feuer", Words.Of($"{cannon.Burst} Schuss je Feuerstoß, dazwischen {cannon.ReloadSeconds:0.#} Sekunden Pause"));
+        else yield return new("Nachladen", Seconds(cannon?.ReloadSeconds ?? Rules.Launcher.ReloadSeconds));
+        if (cannon is not null) yield return new("Auf Befehl", Words.Of($"{cannon.ShellsOrdered} Granaten"));
         yield return new("Abstand zu eigenen Leuten", Words.Of($"mindestens {clearance:0} m vom Ziel"));
         yield return new("Auffüllen", Words.Of($"{gear.Cost:0.#} Nachschub je Schuss"));
     }
@@ -210,7 +211,7 @@ public static class ManualFacts
     {
         var rules = Rules.Operation;
         yield return new("Magazin", Words.Of($"{rules.MagazineCost:0.#} Nachschub"));
-        foreach (var gear in new[] { GearType.Launcher, GearType.Mortar, GearType.Cannon })
+        foreach (var gear in new[] { GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon })
             yield return new(NameOf(gear), Words.Of($"{Rules.Gear[gear].Cost:0.#} Nachschub je Schuss"));
         foreach (var (kind, drone) in Rules.Drones.Kinds) yield return new(NameOf(kind), Supply(drone.Cost));
         yield return new("Ersatz für einen Soldaten", Words.Of($"{rules.Squads[SquadType.Rifle].Replacement:0.#} Nachschub für einen Schützen, mehr für Trupps mit schweren Waffen"));
@@ -242,6 +243,7 @@ public static class ManualFacts
         GearType.Launcher => "Panzerfaust",
         GearType.Mortar => "Mörser",
         GearType.Cannon => "Kanone",
+        GearType.Autocannon => "Maschinenkanone",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 
@@ -260,14 +262,13 @@ public static class ManualFacts
         Explosive.Rocket => "Panzerfaust",
         Explosive.MortarBomb => "Mörser",
         Explosive.TankShell => "Kanone",
+        Explosive.AutocannonShell => "Maschinenkanone",
         Explosive.Mine => "Mine",
         Explosive.TankMine => "Panzermine",
         _ => throw new ArgumentOutOfRangeException(nameof(explosive), explosive, null),
     };
 
     private static string AmmunitionOf(GearType type) => type == GearType.Launcher ? "Raketen" : "Granaten";
-
-    private static CannonValues Cannon => Rules.Vehicles.Values.First(vehicle => vehicle.Cannon is not null).Cannon!;
 
     /// <summary>Larger armies are supplied with more.</summary>
     private static string PerMinute(float inflow)

@@ -265,35 +265,46 @@ public class OperationBotTests
         Assert.True(men.Average(man => Vector2.Distance(man.Position, middle)) < 35, "They are not together.");
     }
 
-    [Fact]
-    public void A_hard_one_shells_a_site_before_its_squads_go_in()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void A_hard_one_keeps_clear_of_its_own_shells_and_runs_in_behind_them(uint seed)
     {
-        var simulation = Operation(Generated, 3);
+        var simulation = Operation(Generated, seed);
         simulation.BeginLesson();
         for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
-        var site = Garrisoned(simulation, SquadType.Rifle, SquadType.MachineGun);
+        foreach (var man in simulation.Squads.Where(squad => squad.Player == 0).SelectMany(squad => squad.Members)) man.Condition.Evacuate();
+        var site = Garrisoned(simulation, SquadType.Rifle);
         var side = simulation.World.Operation!.Sides[1];
-        for (var i = 0; i < 4; i++) simulation.AddSquad(1, SquadType.Rifle, side.Base.Centre + new Vector2(-20, 12 * i - 18), 0);
+        var way = Vector2.Normalize(side.Base.Centre - site.Position);
+        for (var i = 0; i < 3; i++) simulation.AddSquad(1, SquadType.Rifle, site.Position + way * 105 + new Vector2(-way.Y, way.X) * (14 * i - 14), Formations.Facing(-way));
         var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
 
-        int? shelled = null, attacked = null;
-        var isHeld = false;
-        for (var i = 0; i < 400 * Simulation.TicksPerSecond && attacked is null; i++)
+        int? attacked = null;
+        var left = int.MaxValue;
+        for (var i = 0; i < 400 * Simulation.TicksPerSecond && (attacked is null || simulation.Tick < attacked + 25 * Simulation.TicksPerSecond); i++)
         {
             side.Supply = 500;
             foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
             {
-                if (command is FireSupportCommand fire && Vector2.Distance(fire.Target, site.Position) < 60) shelled ??= simulation.Tick;
-                if (command is SetMissionCommand && attacked is null) (attacked, isHeld) = (simulation.Tick, simulation.TakeSnapshot(1).Operation!.Artillery.Mission is { IsHeld: true });
+                if (command is SetMissionCommand) attacked ??= simulation.Tick;
+                if (command is AttackCommand attack && attacked is null)
+                {
+                    Assert.Equal(AttackWay.Storm, attack.Way);
+                    // They set off while the guns are still firing.
+                    Assert.True(simulation.TakeSnapshot(1).Operation!.Artillery.Mission is { IsHeld: false });
+                    attacked = simulation.Tick;
+                }
                 simulation.Submit(1, command);
             }
             simulation.Step();
+            if (simulation.TakeSnapshot(1).Operation!.Artillery.Mission is { Kind: FireKind.Explosive } mission && Vector2.Distance(mission.Target, site.Position) < 60) left = Math.Min(left, mission.Left);
         }
 
-        Assert.NotNull(shelled);
         Assert.NotNull(attacked);
-        // Men of its own who are in a fight too near the target keep the guns silent. Then there is nothing to wait for.
-        Assert.True(isHeld || attacked - shelled > 20 * Simulation.TicksPerSecond, "The squads did not wait for the shells.");
+        Assert.True(left <= 2, $"Of the shells for the site {left} were not fired.");
     }
 
     [Fact]
@@ -304,7 +315,9 @@ public class OperationBotTests
         var site = Garrisoned(simulation, SquadType.Rifle);
         // One of its two squads has met the enemy, so it knows that the site is held.
         var home = simulation.World.Operation!.Sides[1].Base.Centre;
-        simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        var scouts = simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        // Two full squads would be just enough to gather for an attack.
+        foreach (var man in scouts.Members.Skip(5)) man.Condition.Evacuate();
         for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++) simulation.Step();
         var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
         while (!bot.IsDue(simulation.Tick)) simulation.Step();

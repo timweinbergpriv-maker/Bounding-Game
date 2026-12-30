@@ -451,14 +451,18 @@ gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artil
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer
 Sicht und möglichst seitlich vom direkten Weg. Trupps, die schon nah am Ort sind, gehen von dort aus los. Mit genug Leuten lässt er erst die
-Artillerie auf den Ort schießen, wenn sie bereit und bezahlbar ist, dann gehen alle gemeinsam vor, begleitet von Mörserfeuer. Frische Trupps
+Artillerie auf den Ort schießen, wenn sie innerhalb einer Minute bereit und bezahlbar ist. So lange bleiben seine Trupps am Sammelplatz und auf
+Abstand, und wer dem Ziel zu nahe ist, setzt sich ab, denn sonst schweigen die Geschütze. Noch während die letzten Granaten fallen, rennen alle
+mit „Überrennen“ los. Ohne Feuerschlag gehen sie Sprung für Sprung vor, denn Überrennen allein kostete in der Messung doppelt so viele Leute. Dazu
+schießen die Mörser. Frische Trupps
 schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigenen Ort, bricht er den Angriff auf den Stützpunkt ab. Reichen die
 Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
-Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Am vordersten Ort und am Stützpunkt kommt ein Unterstand dazu. Panzerminen auf der Straße und Netze kommen erst dazu,
+Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Dazu kommt ein Graben, in den der
+nächste Schützentrupp einzieht, am vordersten Ort und am Stützpunkt auch ein Unterstand. Panzerminen auf der Straße mit Panzersperren daneben und Netze baut er erst,
 wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
 die Pioniere ab.
 
@@ -473,6 +477,8 @@ Karte, Zahl der Wellen (5, 8, 12 oder ohne Ende) und Stärke der Angreifer (leic
   „Welle rufen“ (U) lässt sie sofort kommen. Ein Pfeil auf der Karte und im Gelände zeigt, von wo sie erwartet wird. Ab der vierten
   Welle greift ein Teil auch von einer zweiten Seite an, und die verrät niemand.
 - Jede Welle ist stärker als die vorige. Später kommen Mörser, Drohnen, Transportpanzer und Kampfpanzer dazu.
+- Stehen um die Stellung mindestens zehn Hindernisse, bringt die nächste Welle Pioniere mit. Versperren die Hindernisse den ganzen Weg,
+  legen die Schützen dort Nebel, und die Pioniere räumen dahinter eine Lücke. Die anderen warten so lange und geben Feuerschutz.
 - Abgewehrt ist eine Welle, wenn höchstens 30 % der Angreifer noch kämpfen können. Der Rest zieht sich zum Kartenrand zurück und kommt
   mit der nächsten wieder. Hält eine Welle zu lange durch, rückt die nächste nach. Für jede abgewehrte fährt ein Lastwagen mit
   Nachschub los.

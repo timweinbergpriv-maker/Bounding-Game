@@ -207,11 +207,11 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         // Vehicles are dear and need men on foot around them, so a machine gun and a drone team come before them. Which kind comes first differs from match to match.
         SquadType? Vehicle()
         {
-            var vehicles = Count(SquadType.Carrier) + Count(SquadType.Tank);
+            var vehicles = Count(SquadType.Carrier) + Count(SquadType.FightingVehicle) + Count(SquadType.Tank);
             if (Count(SquadType.MachineGun) == 0 || Count(SquadType.Drone) == 0 || snapshot.Tick < _nextVehicle || fighters < FightersForVehicle + vehicles * FightersForSecond) return null;
             // In every other match a mortar, a launcher or marksmen come before the first one.
             if (_taste % 2 == 1 && Count(SquadType.Mortar) + Count(SquadType.AntiTank) + Count(SquadType.Marksman) == 0) return null;
-            return (_taste / 2 + vehicles) % 2 == 0 ? SquadType.Carrier : SquadType.Tank;
+            return ((_taste / 2 + vehicles) % 3) switch { 0 => SquadType.Carrier, 1 => SquadType.FightingVehicle, _ => SquadType.Tank };
         }
 
         // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.
@@ -269,7 +269,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         }
         if (state.BaseFall > 0) targets.Add(new(home, free.Count));
         else if (isNear) targets.Add(new(home, 2));
-        if (ClosedRoad(state, home) is { } closed) targets.Add(new(closed, 1));
+        // Right in front of a place the enemy holds one squad alone does not open it. The road is free again once that place has been taken.
+        if (ClosedRoad(state, home) is { } closed && !state.Sites.Any(site => IsStormed(site) && Vector2.Distance(site.Position, closed) < OwnMenAway)) targets.Add(new(closed, 1));
 
         // An own site that is being taken comes first, then the others from the nearest outwards.
         var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
