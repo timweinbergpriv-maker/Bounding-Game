@@ -166,12 +166,15 @@ public static class Manual
                 "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
             SquadType.Tank => ["Er dreht sich im Stand zu dem, was ihm gefährlich ist, denn vorn ist seine Panzerung am dicksten.",
                 "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
+            SquadType.FightingVehicle => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Nach dem Absitzen bleibt der Panzer am besten hinter dem Trupp und gibt ihm Feuerschutz.",
+                "Vor Kampfpanzern und Panzerabwehr braucht er Abstand oder Deckung. Seine Granaten durchschlagen einen Kampfpanzer nur von der Seite und von hinten, und auch dort braucht er viele Treffer.",
+                "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
             _ => [],
         };
         var values = Balance.Default.Squads[type];
         object[] links = values.Vehicle is not null ? [WeaponType.MachineGun] : [values.Weapon];
         if (values.Gear != GearType.None) links = [values.Gear, .. links];
-        if (values.Vehicle is { } armed && Balance.Default.Vehicles[armed].Cannon is not null) links = [GearType.Cannon, .. links];
+        if (values.Vehicle is { } armed && Balance.Default.Vehicles[armed].Cannon is { } cannon) links = [cannon.Gear, .. links];
         links = type switch
         {
             SquadType.Rifle => [.. links, Topic.HandGrenade, Topic.SmokeGrenade],
@@ -179,7 +182,7 @@ public static class Manual
             SquadType.Medic => [Topic.Wounded, .. links],
             SquadType.Drone => [DroneKind.Scout, DroneKind.Strike, .. links],
             SquadType.Jammer => [Topic.Jammer, .. links],
-            SquadType.Carrier => [Deed.Dismount, .. links],
+            SquadType.Carrier or SquadType.FightingVehicle => [Deed.Dismount, .. links],
             _ => links,
         };
         if (Balance.Default.Operation.Squads.TryGetValue(type, out var recruit)) links = [.. links, recruit.From];
@@ -207,11 +210,12 @@ public static class Manual
     {
         GearType.Launcher => ["Für Panzer, Häuser und Stellungen. Eine Rakete geht durch die Außenwand und im Raum dahinter hoch. Der Schütze muss das Ziel sehen.", "Fällt er, nimmt ein anderer das Rohr."],
         GearType.Mortar => ["Schießt in hohem Bogen über alles hinweg und braucht jemanden, der das Ziel sieht oder gemeldet hat. Wer das Pfeifen hört, wirft sich hin."],
+        GearType.Autocannon => ["Die Waffe des Schützenpanzers. Sie schießt kurze Feuerstöße aus kleinen Sprenggranaten, von selbst auf jeden Gegner, den die Besatzung sieht. Über Soldaten im Freien zündet jede Granate in der Luft.", "Durch Hauswände geht sie hindurch, an der Front eines Kampfpanzers prallt sie ab."],
         _ => ["Die Kanone des Kampfpanzers. Von selbst schießt sie auf Panzer, Maschinengewehre, Gegner in Häusern und Gruppen, auf Befehl auch auf eine Stelle im Gelände."],
     })
     {
         Facts = ManualFacts.Of(type),
-        Links = [type switch { GearType.Launcher => SquadType.AntiTank, GearType.Mortar => SquadType.Mortar, _ => SquadType.Tank }, Deed.Bombard, Topic.Refill],
+        Links = [type switch { GearType.Launcher => SquadType.AntiTank, GearType.Mortar => SquadType.Mortar, GearType.Autocannon => SquadType.FightingVehicle, _ => SquadType.Tank }, Deed.Bombard, Topic.Refill],
     };
 
     private static ManualPage Page(DroneKind kind) => new(kind, ManualFacts.NameOf(kind), kind switch
@@ -265,7 +269,7 @@ public static class Manual
                 WorkKind.GunNest => [SquadType.MachineGun, SquadType.Engineer],
                 WorkKind.Dugout => [WorkKind.Trench, FireKind.Explosive, SquadType.Engineer],
                 WorkKind.DroneNet => [DroneKind.Strike, SquadType.Engineer],
-                WorkKind.TankMine or WorkKind.TankTrap => [SquadType.Tank, SquadType.Carrier, SquadType.Engineer, Deed.Clear],
+                WorkKind.TankMine or WorkKind.TankTrap => [SquadType.Tank, SquadType.FightingVehicle, SquadType.Carrier, SquadType.Engineer, Deed.Clear],
                 _ => [SquadType.Engineer, Deed.Clear],
             },
         };
@@ -343,8 +347,8 @@ public static class Manual
         yield return Command(Deed.Recover, Controls.Recover, Topic.Wounded, SquadType.Medic);
         yield return Command(Deed.BreakAway, Controls.BreakAway, Topic.Morale);
         yield return Command(Deed.Grenade, Controls.Grenade, Topic.HandGrenade) with { Title = "Handgranate werfen" };
-        yield return Command(Deed.Bombard, Controls.Bombard, GearType.Launcher, GearType.Mortar, GearType.Cannon);
-        yield return Command(Deed.Dismount, Controls.Dismount, SquadType.Carrier);
+        yield return Command(Deed.Bombard, Controls.Bombard, GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon);
+        yield return Command(Deed.Dismount, Controls.Dismount, SquadType.Carrier, SquadType.FightingVehicle);
         yield return Command(Deed.Scout, Controls.Scout, DroneKind.Scout, SquadType.Drone);
         yield return Command(Deed.DroneStrike, Controls.DroneStrike, DroneKind.Strike, SquadType.Drone) with { Title = "Angriffsdrohne losschicken" };
         foreach (var (kind, shortcut) in new[] { (MissionKind.HoldLine, Controls.MissionLine), (MissionKind.SecureArea, Controls.MissionArea), (MissionKind.Attack, Controls.MissionAttack) })

@@ -489,7 +489,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
-        _selected.Contains(man.SquadId) && man is { IsFit: true, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon });
+        _selected.Contains(man.SquadId) && man is { IsFit: true, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon or GearType.Autocannon });
 
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>

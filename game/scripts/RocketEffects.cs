@@ -32,6 +32,9 @@ public partial class RocketEffects(IGameSession session) : Node3D
 
         /// <summary>The shell of a tank burns no fuel: only a bright streak is seen of it.</summary>
         public bool IsShell { get; init; }
+
+        /// <summary>How large the streak of a shell is, as a share of that of a tank.</summary>
+        public float Size { get; init; } = 1;
     }
 
     public override void _Ready()
@@ -55,7 +58,8 @@ public partial class RocketEffects(IGameSession session) : Node3D
             var share = Mathf.Min(1, flight.Age / flight.Seconds);
             if (flight.IsShell)
             {
-                if (share < 1) Put(_shells, ref shells, new Transform3D(Basis.LookingAt(way, Mathf.Abs(ahead.Y) > 0.99f ? Vector3.Right : Vector3.Up), flight.From + way * share), Colors.White);
+                if (share < 1) Put(_shells, ref shells, new Transform3D(Basis.LookingAt(way, Mathf.Abs(ahead.Y) > 0.99f ? Vector3.Right : Vector3.Up).ScaledLocal(Vector3.One * flight.Size), flight.From + way * share), Colors.White);
+                if (flight.HasFlash && flight.Age < FlashSeconds) Put(_glow, ref glow, new Transform3D(Basis.FromScale(Vector3.One * 0.9f), flight.From + ahead * 0.3f), new Color(4, 2.8f, 1.4f));
                 continue;
             }
             if (share < 1)
@@ -112,7 +116,7 @@ public partial class RocketEffects(IGameSession session) : Node3D
                 _flights.Add(new Flight(tube, tube + Vector3.Up * 7 + level * 2, 0.08f, true) { HasJet = false });
             }
             if (simEvent is CannonEvent shell && shell.From != shell.To)
-                _flights.Add(new Flight(new(shell.From.X, shell.From.Y, shell.From.Z), new(shell.To.X, shell.To.Y, shell.To.Z), Mathf.Max(0.05f, shell.Seconds), false) { IsShell = true });
+                _flights.Add(new Flight(new(shell.From.X, shell.From.Y, shell.From.Z), new(shell.To.X, shell.To.Y, shell.To.Z), Mathf.Max(0.05f, shell.Seconds), shell is { IsAutomatic: true, SoldierId: >= 0 }) { IsShell = true, Size = shell.IsAutomatic ? 0.5f : 1 });
             if (simEvent is RocketEvent rocket && rocket.From != rocket.To)
                 _flights.Add(new Flight(new(rocket.From.X, rocket.From.Y, rocket.From.Z), new(rocket.To.X, rocket.To.Y, rocket.To.Z), Mathf.Max(0.05f, rocket.Seconds), rocket.SoldierId >= 0));
         }

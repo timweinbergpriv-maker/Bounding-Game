@@ -47,11 +47,20 @@ public sealed record VehicleValues(
     float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits, CannonValues? Cannon = null);
 
 /// <summary>
-/// The gun of a tank. Dispersion is in metres at a thousand metres, the clearance is how far own men
+/// The gun of a vehicle. Dispersion is in metres at a thousand metres, the clearance is how far own men
 /// have to be from the target. A place it is told to bombard gets so many shells.
+/// An automatic gun fires so many at one go before it has to pause for the time of reloading, and at single men as well.
+/// Over men in the open a shell goes off by its fuse, with this scatter in metres.
 /// </summary>
 public sealed record CannonValues(
-    float ShortestRange, float Range, float Speed, float Dispersion, float ReloadSeconds, float OwnMenClearance, float MostUncertain, int ShellsOrdered);
+    float ShortestRange, float Range, float Speed, float Dispersion, float ReloadSeconds, float OwnMenClearance, float MostUncertain, int ShellsOrdered, float FuseScatter,
+    GearType Gear = GearType.Cannon, Explosive Shell = Explosive.TankShell, int Burst = 1, float SecondsPerShell = 0)
+{
+    public bool IsAutomatic => Burst > 1;
+
+    /// <summary>The gun of that kind, whichever vehicle it is built into.</summary>
+    public static CannonValues? Of(GearType gear) => Balance.Default.Vehicles.Values.Select(vehicle => vehicle.Cannon).FirstOrDefault(cannon => cannon?.Gear == gear);
+}
 
 /// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
 public sealed record GearValues(int Supply, float Cost, float RefillSeconds);

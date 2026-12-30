@@ -37,13 +37,26 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     public static string? Describe(Snapshot snapshot, IReadOnlyList<SoldierState> crew)
     {
         if (crew.Count == 0) return null;
-        if (Of(snapshot, crew[0].SquadId) is not { } vehicle) return crew.All(man => man.IsAboard) ? "Fährt im Transportpanzer mit." : null;
+        if (Of(snapshot, crew[0].SquadId) is not { } vehicle) return !crew.All(man => man.IsAboard) ? null
+            : snapshot.Vehicles.Any(ride => ride.Type == VehicleType.FightingVehicle && ride.Aboard > 0 && SimVector.Distance(ride.Position, crew[0].Position) < 1) ? "Fährt im Schützenpanzer mit." : "Fährt im Transportpanzer mit.";
         var doing = MathF.Abs(vehicle.Speed) > 0.3f ? "Fährt" : "Steht";
         var state = vehicle.Damage > 0 ? Words.Of($"zu {Percent(vehicle)} % beschädigt") : "unbeschädigt";
         var riders = vehicle.Aboard > 0 ? Words.Of($", {vehicle.Aboard} fahren mit") : "";
-        var rounds = crew[0].Details is { } gunner ? Words.Of($" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{(crew[0].Gear == GearType.Cannon ? Words.Of($", {gunner.GearLeft} Panzergranaten") : "")}.") : "";
-        return Words.Of($"{ArmyView.TypeName(vehicle.Type == VehicleType.Tank ? SquadType.Tank : SquadType.Carrier)}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}");
+        var rounds = crew[0].Details is { } gunner ? Words.Of($" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{crew[0].Gear switch
+        {
+            GearType.Cannon => Words.Of($", {gunner.GearLeft} Panzergranaten"),
+            GearType.Autocannon => Words.Of($", {gunner.GearLeft} Sprenggranaten"),
+            _ => "",
+        }}.") : "";
+        return Words.Of($"{ArmyView.TypeName(SquadOf(vehicle.Type))}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}");
     }
+
+    private static SquadType SquadOf(VehicleType type) => type switch
+    {
+        VehicleType.Tank => SquadType.Tank,
+        VehicleType.FightingVehicle => SquadType.FightingVehicle,
+        _ => SquadType.Carrier,
+    };
 
     private static int Percent(in VehicleState vehicle) => Mathf.Max(1, Mathf.RoundToInt(vehicle.Damage * 100));
 
@@ -156,6 +169,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     {
         VehicleType.Carrier => VehicleKind.Carrier,
         VehicleType.Tank => VehicleKind.Tank,
+        VehicleType.FightingVehicle => VehicleKind.FightingVehicle,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No model for this vehicle."),
     };
 
