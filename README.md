@@ -62,6 +62,11 @@ Soldaten brauchen Platz: Wer in einem anderen steht oder liegt, rückt zur Seite
 Bewusstlosen weichen Panzer und Lastwagen aus. Geht das nicht, fahren sie im Schritt, und der Mann wird vorher zur Seite gezogen.
 Lastwagen fahren rechts, weichen vor Hindernissen aus und warten, wo kein Platz ist. Ein eigener Panzer, der auf der Straße steht,
 fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/Sim/Lorries.cs`).
+Kommt ein Lastwagen näher, verlässt ein stehendes Fahrzeug die Nachschubstraße von selbst und bleibt daneben stehen, außer es hat
+gerade einen Gegner in Sicht.
+Ein Transportpanzer wartet nur auf Männer, die gehen können und näher kommen. Ein zweiter Fahrbefehl beendet das Warten sofort.
+Bei „Angreifen“ schießt ein Fahrzeug von dort, wo es steht, wenn es den Gegner von da treffen kann. Sonst sucht es sich eine Stellung,
+die nicht weiter weg vom Gegner liegt.
 Auch Panzer fahren um stehende herum. Wer dafür Platz machen musste oder weggeschoben wurde, fährt danach an seine Stelle zurück.
 
 Wer durch eine Explosion fällt, wird davon weggeschleudert, höchstens bis zur nächsten Wand: bei Handgranate und Drohne gut einen Meter,
@@ -178,6 +183,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | Beim Ziehen einer Stellung | Umschalt beim Loslassen setzt eine Ecke, die Rücktaste nimmt sie zurück, Eingabe beendet die Linie, R dreht die Vorderseite um, Rechtsklick oder Esc bricht ab. Bei der MG-Stellung legt das Ziehen fest, wohin sie schaut |
 | Rechte Maustaste auf einer geplanten Stellung halten | Mitbauen oder den Plan aufgeben. Was noch fehlt, ist im Gelände mit Absperrband markiert und auf der Lagekarte gestrichelt |
+| Klick auf „Weiterbauen“ am Schild „Unfertig“ | Die ausgewählten Trupps bauen dort weiter, sonst der nächste freie. Das Schild steht an jeder Stellung und jedem angefangenen Gebäude, woran niemand mehr arbeitet, das Absperrband ist dort rot-weiß |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |

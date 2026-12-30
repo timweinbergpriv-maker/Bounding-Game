@@ -8,7 +8,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Marks out on the ground what is planned and not built yet: white tape between small pegs on both sides
-/// of its course. Piece by piece the tape makes way for the real thing.
+/// of its course. Piece by piece the tape makes way for the real thing. Where nobody works any more the tape is red and white.
 /// </summary>
 public partial class SiteMarks(IGameSession session, Planning planning) : MeshInstance3D
 {
@@ -24,6 +24,7 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
     private const float FillHeight = 0.07f;
 
     private static readonly Color Tape = new(0.95f, 0.93f, 0.85f, 0.95f);
+    private static readonly Color IdleTape = new(0.85f, 0.16f, 0.12f, 0.95f);
     private static readonly Color Edge = new(0.1f, 0.09f, 0.07f, 0.6f);
     private static readonly Color Peg = new(0.62f, 0.45f, 0.26f);
     private static readonly Color Fill = new(0.95f, 0.93f, 0.85f, 0.2f);
@@ -33,6 +34,7 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
     private readonly List<Color> _colors = [];
     private PlannedWork[] _shown = [];
     private WorkState[] _works = [];
+    private bool _isIdle;
 
     public override void _Ready()
     {
@@ -54,15 +56,20 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
         var isSame = planned.AsSpan().SequenceEqual(_shown) && Places(session.Current.Works).SequenceEqual(Places(_works));
         (_shown, _works) = (planned, session.Current.Works);
         if (isSame) return;
-        Build(SiteCourse.Of(planned, _works));
+        _points.Clear();
+        _colors.Clear();
+        foreach (var isIdle in new[] { false, true })
+        {
+            _isIdle = isIdle;
+            Add(SiteCourse.Of([.. planned.Where(work => work.IsIdle == isIdle)], _works));
+        }
+        Finish();
 
         static IEnumerable<(int, int, WorkKind)> Places(WorkState[] works) => works.Select(work => (work.X, work.Z, work.Kind));
     }
 
-    private void Build(SiteCourse course)
+    private void Add(SiteCourse course)
     {
-        _points.Clear();
-        _colors.Clear();
         foreach (var (row, kind) in course.Rows)
         {
             var along = (row.To - row.From).Normalized();
@@ -94,6 +101,10 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
                 PegAt(corners[i]);
             }
         }
+    }
+
+    private void Finish()
+    {
         if (_points.Count == 0)
         {
             Mesh = null;
@@ -113,14 +124,17 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
     /// <summary>Tape from one place to the other, lying so that it can be seen from above, and following the ground.</summary>
     private void Stretch(Vector2 from, Vector2 to)
     {
-        var parts = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to) / 2));
+        var parts = Math.Max(1, Mathf.CeilToInt(from.DistanceTo(to) * (_isIdle ? 2 : 0.5f)));
         var aside = (to - from).Normalized().Orthogonal() * TapeWidth / 2;
         for (var i = 0; i < parts; i++)
         {
             Vector2 a = from.Lerp(to, i / (float)parts), b = from.Lerp(to, (i + 1) / (float)parts);
             // A dark edge, so that it shows on snow and sand as well.
             Quad(a - aside * EdgeShare, b - aside * EdgeShare, b + aside * EdgeShare, a + aside * EdgeShare, TapeHeight - 0.03f, Edge);
-            Quad(a - aside, b - aside, b + aside, a + aside, TapeHeight, Tape);
+            // The colours take turns by the place, so that they also do where one piece meets the next.
+            var middle = (a + b) / 2;
+            var isRed = _isIdle && ((int)Mathf.Floor(middle.X * 2) + (int)Mathf.Floor(middle.Y * 2)) % 2 == 0;
+            Quad(a - aside, b - aside, b + aside, a + aside, TapeHeight, isRed ? IdleTape : Tape);
         }
     }
 

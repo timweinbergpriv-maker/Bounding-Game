@@ -420,7 +420,8 @@ public sealed partial class Simulation
                 continue;
             }
             TakeOver(squad);
-            if (squad.Tactics.IsAtWorkOn(plan!)) continue;
+            // Whom a fight keeps from it, the player tells to begin again now.
+            if (squad.Tactics.IsAtWorkOn(plan!) && !squad.Tactics.HasWorkWaiting) continue;
             squad.LeaveSites();
             squad.Tactics.Join(plan!, []);
         }
@@ -461,14 +462,24 @@ public sealed partial class Simulation
             var facing = order.Facing ?? Formations.TravelFacing(places, enemy, kind.First().Leader!.Facing);
             var target = kind.Key.Type.Part() switch
             {
-                SquadPart.Support or SquadPart.Armour => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Armour => enemy,
+                SquadPart.Support => Pursuit.FirePlace(_world, kind.First(), enemy),
                 SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind) + beside,
                 _ => enemy + beside,
             };
+            List<Vector2> taken = [];
             foreach (var place in Formations.Spread(order.Formation, places, target, facing))
             {
                 var squad = _world.Squads[place.Id];
-                squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
+                var centre = place.Centre;
+                if (squad.Vehicle is { } vehicle)
+                {
+                    centre = _world.Vehicles.FirePlaceFor(vehicle, enemy, taken);
+                    // Those for whom there is no such place still do not all go to the same one.
+                    if (centre == enemy) centre = place.Centre;
+                    taken.Add(centre);
+                }
+                squad.Follow(order.FilledWith(squad.Conduct), centre, facing);
                 if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy);
             }
         }

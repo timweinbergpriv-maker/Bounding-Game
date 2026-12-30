@@ -128,6 +128,7 @@ internal static class SnapshotCodec
                 writer.Fixed16(work.Z);
                 writer.Byte(work.Kind);
                 writer.UInt(work.Plan);
+                writer.Flag(work.IsIdle);
             }
         }
         if (!isSameWrecks)
@@ -225,7 +226,7 @@ internal static class SnapshotCodec
         if ((same & SamePlanned) == 0)
         {
             planned = new WirePlanned[reader.UInt(MostWorks)];
-            for (var i = 0; i < planned.Length; i++) planned[i] = new WirePlanned(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.UInt(HighestNumber));
+            for (var i = 0; i < planned.Length; i++) planned[i] = new WirePlanned(reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.UInt(HighestNumber), reader.Flag());
         }
         var wrecks = baseline?.Wrecks ?? [];
         if ((same & SameWrecks) == 0)
