@@ -64,5 +64,8 @@ internal static class OrderCardLesson
             + "Leg ihn zwischen dich und den Gegner, bevor deine Leute über offenes Gelände müssen.")
         {
             Marks = _ => [new Mark(SmokePlace, 5)],
+            Hint = "Öffnest du die Karte an einem Gegner, stehen ganz oben drei Arten anzugreifen: Vorarbeiten mit {key:attack_bounds}, Überrennen mit {key:attack_storm} "
+                + "und Feuerkampf mit {key:attack_fire}. Was sie bedeuten, steht im Nachschlagewerk unter „Angriffsarten“.",
+            HintAfter = 5,
         });
 }
