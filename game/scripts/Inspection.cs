@@ -466,7 +466,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 "riseback" => BodyPose.Rising(share, onlyToHisKnees: true),
                 "riseknee" => BodyPose.Aim.Struck(share),
                 "creep" => BodyPose.Clearing(share, 0).Stepping(i < 2 ? Moves.Creep : i < 4 ? Moves.CreepAside : Moves.BackAway, i * 0.55f, 1),
-                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.15f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
+                "edge" => i switch { 0 => BodyPose.KneelingAim, 1 => BodyPose.Aim, 2 => BodyPose.Rested(0.9f), 3 => BodyPose.Rested(1.4f), 4 => BodyPose.Squatting, _ => BodyPose.Ready.Tucked(1, isHigh: true) },
                 "throw" => BodyPose.Throwing(share),
                 "fire" => BodyPose.Aim,
                 _ => BodyPose.Resting,
@@ -715,6 +715,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "gunreload" => soldier => soldier is { Weapon: WeaponType.MachineGun, Gesture: Gesture.Reloading, Activity: Activity.Idle },
             "pronethrow" => soldier => soldier is { Stance: Stance.Prone, Gesture: Gesture.ThrowingGrenade or Gesture.ThrowingSmoke },
             "refill" => soldier => soldier is { Stance: Stance.Kneeling, Gesture: Gesture.Refilling } && session.Current.Tick - _firedAt.GetValueOrDefault(soldier.Id, -1000) > 8 * Simulation.TicksPerSecond,
+            // Where somebody has laid his weapon on.
+            "rim" => soldier => soldier.Rest == Rest.Rim,
+            "sill" => soldier => soldier.Rest == Rest.Sill,
+            "sacks" => soldier => soldier.Rest == Rest.Sandbags,
+            "atwall" => soldier => soldier.Rest == Rest.Wall,
             "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
             "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
                 && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)

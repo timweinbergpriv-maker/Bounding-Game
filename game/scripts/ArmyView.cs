@@ -245,6 +245,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var aside = stays ? _edges.Aside(now.Position, now.Lift) : SimVector.Zero;
         view.Aside = new Vector3(aside.X, 0, aside.Y);
         view.Edge = stays ? _edges.Ahead(now.Position + aside, now.Lift, Formations.Direction(now.Facing)) : null;
+        // Where he lays his weapon down the simulation knows best.
+        view.RestsOn = !stays || now.Rest == Rest.None ? null
+            // Thrown up earth lies on the rim of a trench.
+            : now.Rest == Rest.Rim && view.Edge is { } rim ? Mathf.Clamp(rim.Top, now.RestHeight, BodyPose.HighestRest) : now.RestHeight;
         view.HasLaunched = session.Current.Air.Drones.Any(drone => drone.Player == now.Player && drone.Phase == DronePhase.Outbound
             && SimVector.Distance(new(drone.Position.X, drone.Position.Z), now.Position) < LaunchMetres);
         view.HasStretcher = keepers.Contains(now.Id);

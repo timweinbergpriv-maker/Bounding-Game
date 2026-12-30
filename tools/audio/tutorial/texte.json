@@ -31,13 +31,13 @@
  },
  {
   "name": "tutorial_camera/chart",
-  "shown": "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf unten rechts macht dasselbe.",
-  "spoken": "Mit der Taste, die hier steht, wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf unten rechts macht dasselbe."
+  "shown": "Mit {key:toggle_map} wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf über der kleinen Karte macht dasselbe.",
+  "spoken": "Mit der Taste, die hier steht, wechselst du auf die große Lagekarte. Dort hast du alle Trupps im Blick und kannst sie genauso auswählen und losschicken. Der Knopf über der kleinen Karte macht dasselbe."
  },
  {
   "name": "tutorial_camera/squads",
-  "shown": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.",
-  "spoken": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen, dahinter stehen seine Art und wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst."
+  "shown": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen. Das Zeichen davor zeigt seine Art, die Zahl dahinter, wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst.",
+  "spoken": "Oben links stehen deine Trupps. Jeder hat einen Rufnamen. Das Zeichen davor zeigt seine Art, die Zahl dahinter, wie viele Leute noch einsatzfähig sind. Hat ein Trupp Schwierigkeiten, liest du es dort zuerst."
  },
  {
   "name": "tutorial_camera/won",
@@ -95,6 +95,11 @@
   "spoken": "Was ein Rechtsklick bewirkt, hängt davon ab, worauf du zeigst. Neben der Maus steht es schon vor dem Klick. Hinter einer Mauer geht der Trupp in Deckung, ein Haus besetzt er, eine Flagge nimmt er ein, einen Gegner greift er an, und zu einem Verwundeten schickt er Hilfe."
  },
  {
+  "name": "tutorial_movement/queue",
+  "shown": "Du kannst einem Trupp mehrere Befehle auf einmal geben. Halt dabei Umschalt gedrückt, dann hängt sich jeder neue Befehl hinten an, statt den letzten zu ersetzen. Der Trupp führt sie der Reihe nach aus. Das geht mit jedem Rechtsklick und auch mit der Befehlskarte. Ein Befehl ohne Umschalt streicht die ganze Reihe.",
+  "spoken": "Du kannst einem Trupp mehrere Befehle auf einmal geben. Halt dabei Umschalt gedrückt, dann hängt sich jeder neue Befehl hinten an, statt den letzten zu ersetzen. Der Trupp führt sie der Reihe nach aus. Das geht mit jedem Rechtsklick und auch mit der Befehlskarte. Ein Befehl ohne Umschalt streicht die ganze Reihe."
+ },
+ {
   "name": "tutorial_movement/won",
   "shown": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle.",
   "spoken": "Damit kannst du deine Trupps führen. Im nächsten Abschnitt gibst du genauere Befehle."
@@ -106,8 +111,8 @@
  },
  {
   "name": "tutorial_order_card/approach",
-  "shown": "„Vorgehen“ legt fest, wie sich der Trupp auf dem Weg verhält. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Mit „Vorrücken“ unten auf der Karte geht es los.",
-  "spoken": "Vorgehen legt fest, wie sich der Trupp auf dem Weg verhält. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Mit Vorrücken unten auf der Karte geht es los."
+  "shown": "Wie ein Trupp vorgeht, stellst du an ihm selbst ein. Drück {key:order_card} oder klick unten auf „Verhalten“. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Danach genügt ein Rechtsklick, und Alfa schleicht los.",
+  "spoken": "Wie ein Trupp vorgeht, stellst du an ihm selbst ein. Drück die Taste, die hier steht, oder klick unten auf Verhalten. Schleichende Trupps sind langsam, werden aber viel später entdeckt. Danach genügt ein Rechtsklick, und Alfa schleicht los."
  },
  {
   "name": "tutorial_order_card/fire",
@@ -116,18 +121,18 @@
  },
  {
   "name": "tutorial_order_card/freedom",
-  "shown": "Mit „Eigenständigkeit“ bestimmst du, wie viel der Truppführer selbst entscheidet. Bei „Normal“ sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei „Gering“ tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter „Befehle“ ein.",
-  "spoken": "Mit Eigenständigkeit bestimmst du, wie viel der Truppführer selbst entscheidet. Bei Normal sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei Gering tut er nur, was du sagst. Womit die Karte anfängt, stellst du in den Einstellungen unter Befehle ein."
+  "shown": "Mit „Eigenständigkeit“ bestimmst du, wie viel der Truppführer selbst entscheidet. Bei „Normal“ sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei „Gering“ tut er nur, was du sagst. Womit neue Trupps anfangen, stellst du in den Einstellungen unter „Spiel“ ein.",
+  "spoken": "Mit Eigenständigkeit bestimmst du, wie viel der Truppführer selbst entscheidet. Bei Normal sucht er gedeckte Wege, umgeht den Gegner und weicht aus, wenn es zu gefährlich wird. Bei Gering tut er nur, was du sagst. Womit neue Trupps anfangen, stellst du in den Einstellungen unter Spiel ein."
  },
  {
   "name": "tutorial_order_card/keep",
-  "shown": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit {key:order_card} oder mit dem Knopf „Befehlskarte“ unten.",
-  "spoken": "Was du auf der Karte einstellst, behält der Trupp für alle weiteren Befehle. Dafür brauchst du kein Ziel: Wähl den Trupp aus und öffne die Karte mit der Taste, die hier steht, oder mit dem Knopf Befehlskarte unten."
+  "shown": "Was du hier einstellst, behält der Trupp für alle weiteren Befehle, bis du es wieder änderst. Bravo würde also auch später nicht von selbst schießen.",
+  "spoken": "Was du hier einstellst, behält der Trupp für alle weiteren Befehle, bis du es wieder änderst. Bravo würde also auch später nicht von selbst schießen."
  },
  {
   "name": "tutorial_order_card/deeds",
-  "shown": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
-  "spoken": "Ganz oben auf der Karte stehen sechs Befehle, die ein Trupp sofort ausführt: Niederhalten, Rauch, Stürmen, Bergen, Zurückziehen und Handgranate. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
+  "shown": "Auf der Karte steht, was der Trupp an genau dieser Stelle tun kann, etwa Niederhalten, Rauch legen, Stürmen oder eine Handgranate werfen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa 30 Meter weit.",
+  "spoken": "Auf der Karte steht, was der Trupp an genau dieser Stelle tun kann, etwa Niederhalten, Rauch legen, Stürmen oder eine Handgranate werfen. Ist die Karte offen, gehen auch die Tasten davor. Rauchgranaten fliegen etwa dreißig Meter weit."
  },
  {
   "name": "tutorial_order_card/smoke",
@@ -151,8 +156,8 @@
  },
  {
   "name": "tutorial_planning/plans",
-  "shown": "Halt {key:show_plans} gedrückt, dann siehst du die Pläne aller deiner Trupps. Der Knopf unten rechts macht dasselbe.",
-  "spoken": "Halt die Taste gedrückt, die hier steht, dann siehst du die Pläne aller deiner Trupps. Der Knopf unten rechts macht dasselbe."
+  "shown": "Halt {key:show_plans} gedrückt, dann siehst du die Pläne aller deiner Trupps. Der Knopf über der kleinen Karte macht dasselbe.",
+  "spoken": "Halt die Taste gedrückt, die hier steht, dann siehst du die Pläne aller deiner Trupps. Der Knopf über der kleinen Karte macht dasselbe."
  },
  {
   "name": "tutorial_planning/go_on",
@@ -201,8 +206,8 @@
  },
  {
   "name": "tutorial_wounded/radio",
-  "shown": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber.",
-  "spoken": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du gleich darüber."
+  "shown": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du in den Einstellungen unter „Ton“. Die Trupps sprechen auch miteinander: Einer bittet um Feuerschutz oder Sanitäter, ein anderer sagt zu oder nennt den Grund, warum es nicht geht.",
+  "spoken": "Deine Truppführer melden sich über Funk. Unten links kannst du mitlesen: Zeit, Rufname und Meldung. Ein Klick auf eine Zeile wählt den Trupp aus. Lautstärke und Stummschalten findest du in den Einstellungen unter Ton. Die Trupps sprechen auch miteinander: Einer bittet um Feuerschutz oder Sanitäter, ein anderer sagt zu oder nennt den Grund, warum es nicht geht."
  },
  {
   "name": "tutorial_wounded/wounded",
@@ -211,13 +216,13 @@
  },
  {
   "name": "tutorial_wounded/saved",
-  "shown": "Er wird es schaffen. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter.",
-  "spoken": "Er wird es schaffen. Mit Bergen auf der Befehlskarte schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter."
+  "shown": "Er wird es schaffen. Mit {key:recover} oder dem Knopf „Bergen“ unten schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter.",
+  "spoken": "Er wird es schaffen. Mit der Taste, die hier steht, oder dem Knopf Bergen unten schickst du sofort jemanden zu einem Verwundeten, auch wenn der Trupp unter Feuer lieber noch warten würde. Das kann jeder Trupp, nicht nur die Sanitäter."
  },
  {
   "name": "tutorial_wounded/bled",
-  "shown": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit „Bergen“ auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer.",
-  "spoken": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit Bergen auf der Befehlskarte schickst du sofort jemanden los, auch unter Feuer."
+  "shown": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit {key:recover} oder dem Knopf „Bergen“ unten schickst du sofort jemanden los, auch unter Feuer.",
+  "spoken": "Diesmal kam die Hilfe zu spät, er ist verblutet. Schwerverwundete haben nur wenige Minuten. Halte deine Sanitäter deshalb nah hinter den anderen Trupps. Mit der Taste, die hier steht, oder dem Knopf Bergen unten schickst du sofort jemanden los, auch unter Feuer."
  },
  {
   "name": "tutorial_wounded/retreat",
@@ -281,8 +286,8 @@
  },
  {
   "name": "tutorial_positions/clear",
-  "shown": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch.",
-  "spoken": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und die Taste drücken, die hier steht. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch."
+  "shown": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und {key:storm} drücken. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch. Hat ein Haus zwei Stockwerke, kommt das obere danach dran.",
+  "spoken": "Im Haus gegenüber sitzt jetzt ein Gegner. Lass Alfa stürmen: Befehlskarte am Haus öffnen und die Taste drücken, die hier steht. Der Trupp wirft zuerst Handgranaten durch Tür und Fenster und geht dann Raum für Raum durch. Hat ein Haus zwei Stockwerke, kommt das obere danach dran."
  },
  {
   "name": "tutorial_positions/dig",
@@ -295,14 +300,24 @@
   "spoken": "Mit der ersten Taste, die hier steht, hebt der Trupp einen Graben aus. Darin sind deine Leute gedeckt, und Gräben nebeneinander wachsen zusammen. Mit der zweiten stapelt er Sandsäcke. Das geht schneller und klappt auch auf der Straße. Unter Beschuss gräbt niemand, also fang früh genug an. Der Gegner kennt deine Stellungen erst, wenn er sie gesehen hat."
  },
  {
+  "name": "tutorial_positions/draw",
+  "shown": "Wo der Graben verläuft und wie lang er wird, bestimmst du selbst. Wähl Bravo aus, halt im Gelände die rechte Maustaste gedrückt und drück {key:dig_trench}. Zieh dann mit gedrückter linker Maustaste eine Linie am Ring vorbei. Die Striche zeigen, wohin die Stellung schaut, {key:turn_building} dreht sie um. Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter.",
+  "spoken": "Wo der Graben verläuft und wie lang er wird, bestimmst du selbst. Wähl Bravo aus, halt im Gelände die rechte Maustaste gedrückt und drück die erste Taste, die hier steht. Zieh dann mit gedrückter linker Maustaste eine Linie am Ring vorbei. Die Striche zeigen, wohin die Stellung schaut, die zweite Taste dreht sie um. Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter."
+ },
+ {
+  "name": "tutorial_positions/help",
+  "shown": "Was noch nicht gebaut ist, siehst du als Absperrband im Gelände und als gestrichelte Linie auf der Lagekarte. Geht es dir zu langsam, wähl einen anderen Trupp aus und klick mit rechts auf die Baustelle: Er baut mit. Der Plan bleibt auch stehen, wenn der Trupp weg muss, dann baut später jemand weiter. Brauchst du ihn nicht mehr, halt die rechte Maustaste darauf gedrückt und wähl „Plan aufgeben“.",
+  "spoken": "Was noch nicht gebaut ist, siehst du als Absperrband im Gelände und als gestrichelte Linie auf der Lagekarte. Geht es dir zu langsam, wähl einen anderen Trupp aus und klick mit rechts auf die Baustelle: Er baut mit. Der Plan bleibt auch stehen, wenn der Trupp weg muss, dann baut später jemand weiter. Brauchst du ihn nicht mehr, halt die rechte Maustaste darauf gedrückt und wähl Plan aufgeben."
+ },
+ {
   "name": "tutorial_positions/won",
   "shown": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
   "spoken": "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch."
  },
  {
   "name": "tutorial_operation/op_base",
-  "shown": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst.",
-  "spoken": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Die Mannstärke sagt, wie viele Soldaten du höchstens haben kannst."
+  "shown": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Unter „Soldaten“ siehst du, wie viele du hast und wie viele du höchstens haben kannst.",
+  "spoken": "In einer Operation fängst du klein an: mit deinem Hauptstützpunkt, einem Trupp Schützen und einem Trupp Pioniere. Oben rechts steht, was du hast. Mit Nachschub bezahlst du Gebäude und neue Trupps. Unter Soldaten siehst du, wie viele du hast und wie viele du höchstens haben kannst."
  },
  {
   "name": "tutorial_operation/op_build",
@@ -311,8 +326,8 @@
  },
  {
   "name": "tutorial_operation/op_take",
-  "shown": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke.",
-  "spoken": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und mehr Mannstärke."
+  "shown": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und Platz für mehr Soldaten.",
+  "spoken": "Während die Pioniere bauen, holst du dir den Hof an der Straße. Schick deine Schützen in den Ring. Wer allein dort steht, nimmt den Ort nach kurzer Zeit ein. Jeder Ort bringt dir Nachschub und Platz für mehr Soldaten."
  },
  {
   "name": "tutorial_operation/op_recruit",
@@ -356,8 +371,8 @@
  },
  {
   "name": "tutorial_battle/won",
-  "shown": "Der Hof ist genommen, das Tutorial geschafft. Unter „Operation“ im Hauptmenü warten größere Karten.",
-  "spoken": "Der Hof ist genommen, das Tutorial geschafft. Unter Operation im Hauptmenü warten größere Karten."
+  "shown": "Der Hof ist genommen, die Grundlagen sitzen. Größere Karten findest du im Hauptmenü unter „Neues Spiel“.",
+  "spoken": "Der Hof ist genommen, die Grundlagen sitzen. Größere Karten findest du im Hauptmenü unter Neues Spiel."
  },
  {
   "name": "tutorial_drones/above",
@@ -441,8 +456,8 @@
  },
  {
   "name": "tutorial_armour/dismount",
-  "shown": "Ausgestiegen wird hinten. Lass Bravo ausgewählt, öffne mit {key:order_card} die Befehlskarte und drück {key:dismount}.",
-  "spoken": "Ausgestiegen wird hinten. Lass Bravo ausgewählt, öffne die Befehlskarte und drück die Taste für Absitzen. Beide Tasten stehen hier."
+  "shown": "Ausgestiegen wird hinten. Lass Bravo ausgewählt und drück {key:dismount} oder klick unten auf „Absitzen“.",
+  "spoken": "Ausgestiegen wird hinten. Lass Bravo ausgewählt und drück die Taste, die hier steht, oder klick unten auf Absitzen."
  },
  {
   "name": "tutorial_armour/cannon",
@@ -510,6 +525,11 @@
   "spoken": "Wer durch den Draht will, kommt nur ganz langsam voran und steht dabei im Freien. Kugeln fliegen hindurch, dein Maschinengewehr kann also darauf schießen. Panzer fahren einfach darüber. Gegen sie helfen Panzersperren, die Taste dafür steht hier. Daran kommt kein Fahrzeug vorbei, auch deine eigenen nicht."
  },
  {
+  "name": "tutorial_obstacles/draw",
+  "shown": "Wo der Draht verläuft und wie lang er wird, bestimmst du selbst: Zieh nach {key:pull_wire} mit gedrückter linker Maustaste eine Linie. Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. So geht das mit allem, was deine Trupps bauen, auch mit Netzen und Gräben. Bei der MG-Stellung legst du durch das Ziehen fest, wohin sie schaut.",
+  "spoken": "Wo der Draht verläuft und wie lang er wird, bestimmst du selbst: Drück die Taste, die hier steht, und zieh dann mit gedrückter linker Maustaste eine Linie. Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. So geht das mit allem, was deine Trupps bauen, auch mit Netzen und Gräben. Bei der MG-Stellung legst du durch das Ziehen fest, wohin sie schaut."
+ },
+ {
   "name": "tutorial_obstacles/nest",
   "shown": "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit {key:build_nest} auf der Befehlskarte. Sie hat Sandsäcke und ein Dach gegen Splitter.",
   "spoken": "Bravo liegt noch im Freien. Lass Alfa am Ring eine MG-Stellung bauen, mit der Taste, die hier steht. Sie hat Sandsäcke und ein Dach gegen Splitter."
@@ -571,13 +591,13 @@
  },
  {
   "name": "tutorial_operation/op_replace",
-  "shown": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht.",
-  "spoken": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet zwölf Nachschub. Die Neuen sind unerfahren, und mehr Leute, als deine Mannstärke erlaubt, bekommst du nicht."
+  "shown": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt ein paar Ersatzleute mit. Sie kosten Nachschub, Scharfschützen zum Beispiel mehr als einfache Schützen. Die Neuen sind unerfahren, und mehr Soldaten, als du höchstens haben kannst, kommen nicht.",
+  "spoken": "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. Der nächste Lastwagen vom Kartenrand bringt ein paar Ersatzleute mit. Sie kosten Nachschub, Scharfschützen zum Beispiel mehr als einfache Schützen. Die Neuen sind unerfahren, und mehr Soldaten, als du höchstens haben kannst, kommen nicht."
  },
  {
   "name": "tutorial_operation/op_defence",
-  "shown": "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}.",
-  "spoken": "Im Hauptmenü findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben rechts steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit der Taste, die hier steht."
+  "shown": "Unter „Neues Spiel“ findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben in der Mitte steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit {key:call_wave}.",
+  "spoken": "Unter Neues Spiel findest du auch die Verteidigung. Dort hältst du eine Stellung gegen Angriffe in Wellen, jede stärker als die vorige. Oben in der Mitte steht, wann die nächste kommt, und auf der Karte zeigt ein Pfeil, von wo du sie erwarten musst. Nutz die Zeit dazwischen zum Eingraben, für Minen und Draht und für neue Trupps. Bist du früher fertig, rufst du die Welle mit der Taste, die hier steht."
  },
  {
   "name": "lost",
