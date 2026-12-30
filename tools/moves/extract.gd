@@ -1,6 +1,7 @@
 extends Node3D
 # Turns the clips into poses as BodyPose has them: see game/scripts/world/BodyPose.cs.
 const FPS = 20.0
+const LONGEST = 19.0
 func bone(sk, n):
 	for b in range(sk.get_bone_count()):
 		if sk.get_bone_name(b).ends_with(n): return b
@@ -13,13 +14,13 @@ func q(b): var a = b.orthonormalized().get_rotation_quaternion(); return [snappe
 func _ready():
 	var dir = OS.get_cmdline_user_args()[0]
 	var out = {}
-	for c in [["clips/clip2", "FallBack"], ["clips/clip3", "FallForward"], ["clips/clip4", "Charge"], ["clips2/clip0", "BlownAway"], ["clips2/clip1", "Hit"], ["clips2/clip2", "HitLow"], ["clips2/clip3", "ShotInBack"], ["clips2/clip4", "RiseFromBack"], ["clips2/clip5", "RiseFromFace"], ["clips2/clip6", "RiseFromKnee"], ["clips2/clip7", "Creep"], ["clips2/clip8", "CreepAside"], ["clips2/clip9", "BackAway"]]:
+	for c in [["clips/clip2", "FallBack"], ["clips/clip3", "FallForward"], ["clips/clip4", "Charge"], ["clips2/clip0", "BlownAway"], ["clips2/clip1", "Hit"], ["clips2/clip2", "HitLow"], ["clips2/clip3", "ShotInBack"], ["clips2/clip4", "RiseFromBack"], ["clips2/clip5", "RiseFromFace"], ["clips2/clip6", "RiseFromKnee"], ["clips2/clip7", "Creep"], ["clips2/clip8", "CreepAside"], ["clips2/clip9", "BackAway"], ["clips3/clip0", "Patrol"], ["clips3/clip2", "SlideLeft"], ["clips3/clip3", "Duck"]]:
 		var doc = GLTFDocument.new(); var st = GLTFState.new()
 		doc.append_from_file(dir + "/" + c[0] + ".glb", st)
 		var n = doc.generate_scene(st); add_child(n)
 		var sk = n.find_children("*", "Skeleton3D", true, false)[0]
 		var a = n.find_children("*", "AnimationPlayer", true, false)[0]
-		var name = a.get_animation_list()[0]; var length = a.get_animation(name).length
+		var name = a.get_animation_list()[0]; var length = min(a.get_animation(name).length, LONGEST)
 		a.play(name)
 		var frames = []; var size = 1.003 / sk.get_bone_global_rest(bone(sk, "Hips")).origin.y
 		var count = int(ceil(length * FPS)) + 1

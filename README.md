@@ -126,6 +126,8 @@ nehmen Schaden: Sie brennen aus und verschwinden, bis auf den Hauptstützpunkt. 
 3. In Godot auf „Importieren“ klicken und `game/project.godot` auswählen.
 4. Oben rechts auf „Projekt ausführen“ klicken oder F5 drücken.
 
+Beim Start läuft ein kurzes Intro. Jede Taste und jeder Mausklick überspringt es, unter „Einstellungen“, „Spiel“ lässt es sich abschalten.
+
 ## Tutorial
 
 „Lernen“ im Hauptmenü beginnt mit einem kurzen Einstieg: „Erste Schritte“ (zehn Schritte bis zum ersten Angriff), das Übungsgefecht,
@@ -737,6 +739,11 @@ Hilfe braucht.
 - `game/scripts/menu`: Titelbildschirm, Einstellungen und Pausenmenü. Farben, Schriften und Striche stehen in `MenuStyle.cs`. Eine neue
   Seite erbt von `MenuPage` (mit `IsTab` ist sie ein Reiter des Hauptmenüs), Einstellungen stehen als `Stepper` in einer `RowList`. Im Hintergrund des Hauptmenüs zeichnet `MapBackdrop.cs`
   eine Geländekarte, auf der zufällige kleine Gefechte laufen (`src/Sim/Skirmish.cs`).
+- `game/scripts/intro`: der kurze Film beim Start. Er ist kein Video, sondern läuft im Spiel und ist von Hand gestellt: `IntroFilm.cs`
+  enthält jede Einstellung mit Kamera, Wegen, Schüssen und Gesten, `IntroMan.cs` spielt einen Mann nach dieser Vorgabe. Nur der
+  Beschuss des Dorfs ist gerechnet (`src/Sim/OpeningBattle.cs`, geprüft von `OpeningBattleTests`). Der Ton ist eine einzige Aufnahme
+  (`game/audio/intro.ogg`, gemischt von `tools/audio/build_intro.py`), das Bild folgt ihm. Wer eine Zeit im Film ändert, ändert sie auch dort.
+  `IntroTitle.cs` macht aus den Schatten der Kolonne die Striche des Namens und bringt ihn an seinen Platz im Hauptmenü.
 - `src/Net`: der Mehrspieler, ebenfalls ohne Godot. `HostSession` rechnet die Partie und schickt jedem Mitspieler den Zustand aus
   Sicht seiner Leute, `ClientSession` zeigt ihn leicht verzögert und gleichmäßig an. Übertragen wird nur, was sich geändert hat
   (`SnapshotCodec.cs`). Die Leitung ist austauschbar (`ITransport`): UDP über LiteNetLib, im Test der Arbeitsspeicher. `Addresses.cs` liest, was ein Spieler als Adresse
