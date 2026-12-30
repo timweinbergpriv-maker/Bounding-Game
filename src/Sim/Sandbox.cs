@@ -15,13 +15,42 @@ public enum SandboxStance : byte
 /// <summary>A squad as the player has put it on the map. The key stays the same while he moves and turns it.</summary>
 public sealed record SandboxSquad(int Key, int Player, SquadType Type, Vector2 Place, float Facing);
 
+/// <summary>A trench, an obstacle or the like that already stands when the match begins.</summary>
+/// <param name="Path">The line it follows, bends and all.</param>
+/// <param name="HasCoveredWay">A position: behind the trench a covered way leads back.</param>
+public sealed record SandboxWork(int Key, int Player, WorkKind Kind, Vector2[] Path, float Facing, bool HasCoveredWay = false)
+{
+    /// <summary>For how many men the usual length is, as nobody in particular digs here.</summary>
+    public const int UsualMen = 8;
+
+    /// <summary>How many men the holes along a line are for, as far apart as they stand in the field.</summary>
+    public static int MenAlong(IReadOnlyList<Vector2> path) => (int)MathF.Round(WorkLayout.Length(path) / Balance.Default.Formations.LineSpacing) + 1;
+
+    /// <summary>The whole of it that much farther on.</summary>
+    public SandboxWork Move(Vector2 by) => this with { Path = [.. Path.Select(place => place + by)] };
+
+    /// <summary>Turned on the spot.</summary>
+    public SandboxWork Turn(float by)
+    {
+        var middle = WorkLayout.Middle(Path);
+        var (ahead, right) = (Formations.Direction(by), Formations.Right(by));
+        return this with { Path = [.. Path.Select(place => middle + ahead * (place.X - middle.X) + right * (place.Y - middle.Y))], Facing = Facing + by };
+    }
+}
+
 /// <summary>Both sides of a match on the practice ground, before it begins. Every change makes a new one.</summary>
 public sealed record SandboxPlan(SandboxSquad[] Squads, SandboxStance Own = SandboxStance.Attack, SandboxStance Enemy = SandboxStance.Hold)
 {
     /// <summary>More men than this on one side are too much for the computer that has to think for them.</summary>
     public static int MostMen => Balance.Default.Operation.MostMen;
 
+    /// <summary>More trenches and obstacles than this on one side are more than a map has use for.</summary>
+    public const int MostWorks = 60;
+
     public static SandboxPlan Empty { get; } = new([]);
+
+    /// <summary>What stands on the map from the beginning, in the order it was put there.</summary>
+    public SandboxWork[] Works { get; init => field = value ?? []; } = [];
 
     /// <summary>A platoon with everything that belongs to it, and how far each squad stands behind the first ones.</summary>
     private static readonly (SquadType Type, int Row)[] Platoon =
@@ -50,7 +79,22 @@ public sealed record SandboxPlan(SandboxSquad[] Squads, SandboxStance Own = Sand
 
     public SandboxPlan Remove(int key) => this with { Squads = [.. Squads.Where(squad => squad.Key != key)] };
 
-    public SandboxPlan Clear(int player) => this with { Squads = [.. Squads.Where(squad => squad.Player != player)] };
+    public bool HasRoomForWork(int player) => Works.Count(work => work.Player == player) < MostWorks;
+
+    /// <summary>Unchanged if the side has as many as it may.</summary>
+    public SandboxPlan Build(int player, WorkKind kind, Vector2[] path, float facing, bool hasCoveredWay = false) => !HasRoomForWork(player) || path.Length == 0 ? this
+        : this with { Works = [.. Works, new SandboxWork(Works.Select(work => work.Key).DefaultIfEmpty(-1).Max() + 1, player, kind, path, facing, hasCoveredWay)] };
+
+    public SandboxPlan ChangeWork(int key, Func<SandboxWork, SandboxWork> change) => this with { Works = [.. Works.Select(work => work.Key == key ? change(work) : work)] };
+
+    public SandboxPlan RemoveWork(int key) => this with { Works = [.. Works.Where(work => work.Key != key)] };
+
+    /// <summary>Takes away all that belongs to a side.</summary>
+    public SandboxPlan Clear(int player) => this with
+    {
+        Squads = [.. Squads.Where(squad => squad.Player != player)],
+        Works = Works.Any(work => work.Player == player) ? [.. Works.Where(work => work.Player != player)] : Works,
+    };
 
     /// <summary>Adds a platoon to a side, where that side starts in other matches or beside those who stand there already.</summary>
     public SandboxPlan AddPlatoon(GameMap map, int player)
@@ -100,8 +144,33 @@ internal sealed class Sandbox
 
     public static void Begin(Simulation simulation, SandboxPlan plan)
     {
-        foreach (var squad in plan.Squads) simulation.AddSquad(squad.Player, squad.Type, squad.Place, squad.Facing);
+        // Whoever loads the match has to find the same roads, also where something has been put on one.
+        simulation.Map.KeepRoads();
+        foreach (var work in plan.Works) Raise(simulation.World, work);
+        Deploy(simulation, plan);
+    }
+
+    /// <summary>Puts the squads on the map. Whoever is put at a trench, a nest or sandbags stands in it or behind them at once.</summary>
+    public static void Deploy(Simulation simulation, SandboxPlan plan)
+    {
+        foreach (var squad in plan.Squads) simulation.AddSquad(squad.Player, squad.Type, squad.Place, squad.Facing).TakePosts(squad.Place, squad.Facing);
         simulation.World.Sandbox = new Sandbox(simulation.World, plan);
+    }
+
+    /// <summary>Puts up a work, finished, as far as the ground allows it.</summary>
+    /// <returns>The cells it has come to stand on.</returns>
+    public static List<int> Raise(World world, SandboxWork work)
+    {
+        var cells = Lay(work.Kind, work.Path);
+        if (work.HasCoveredWay) cells.AddRange(Lay(WorkKind.Dugout, WorkLayout.CoveredWay(work.Path, work.Facing)));
+        return cells;
+
+        List<int> Lay(WorkKind kind, Vector2[] path)
+        {
+            var open = WorkLayout.Cells(world.Map, kind, path, work.Facing, SandboxWork.MenAlong(path), cell => world.Works.IsOpen(cell, kind)).Open;
+            foreach (var cell in open) world.Works.Raise(work.Player, kind, world.Map.Centre(cell));
+            return open;
+        }
     }
 
     public void Update()

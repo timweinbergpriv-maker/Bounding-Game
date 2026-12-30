@@ -413,6 +413,16 @@ internal sealed class Works(World world)
         if (IsOpen(cell, kind)) Finish(cell, _sites[cell] = new Site(kind, player) { IsPaid = true });
     }
 
+    /// <summary>Takes everything away again, holes and all. Only while a match is being set up.</summary>
+    public void Clear()
+    {
+        foreach (var cell in _sites.Keys.ToList())
+        {
+            Remove(cell);
+            world.Map.FillIn(cell % world.Map.Width, cell / world.Map.Width);
+        }
+    }
+
     private void Finish(int cell, Site site)
     {
         var kind = site.Kind;

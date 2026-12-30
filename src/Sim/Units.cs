@@ -692,6 +692,28 @@ public sealed class Squad
 
     internal void ForgetFight() => IncomingPeak = 0;
 
+    /// <summary>
+    /// Before the match begins: whoever was put at a nest, a trench, sandbags or a low wall stands there already
+    /// as if the squad had been sent there. Elsewhere everyone stays where he is.
+    /// </summary>
+    internal void TakePosts(Vector2 centre, float facing)
+    {
+        if (Vehicle is not null || _world.Map.HouseAt(centre) is not null) return;
+        if (_world.Works.NestAt(centre).Count == 0 && _world.Works.PostsAt(centre, _members.Count, this).Count == 0
+            && _world.Works.BreastworkAt(centre, _members.Count, facing, this).Count == 0) return;
+        Assign([.. _members], centre, facing, Formation);
+        foreach (var man in _members) _world.Places.Release(man);
+        foreach (var man in _members)
+        {
+            var place = man.OrderedPlace!.Value;
+            _world.Places.Deploy(man, place);
+            // Right behind sandbags he stands closer than in the middle of his cell.
+            if (_world.Map.CellOf(man.Position) == _world.Map.CellOf(place) && _world.Map.IsSnug(place)) man.Position = man.Destination = place;
+            man.OrderedPlace = null;
+        }
+        Start = Centre;
+    }
+
     /// <summary>Gives everyone a place. Left men take left ones, so that nobody crosses another.</summary>
     internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)
     {
