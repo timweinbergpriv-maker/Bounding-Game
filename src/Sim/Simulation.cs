@@ -276,10 +276,14 @@ public sealed partial class Simulation
         if (soldier.Condition.IsConscious && (soldier.Condition.SecondsSinceFire < FightSeconds || squad.HasFired(FightSeconds))) soldier.Fight(TickSeconds);
     }
 
-    private static bool HasCompany(Soldier soldier)
+    private bool HasCompany(Soldier soldier)
     {
         foreach (var other in soldier.Squad.Fit)
             if (other != soldier && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance) return true;
+        // A man of another squad beside him is company as well: nobody asks which squad he belongs to.
+        foreach (var other in _world.Soldiers)
+            if (other.Squad != soldier.Squad && other.Squad.Player == soldier.Squad.Player && other.Vehicle is null
+                && other.Condition.IsConscious && !other.IsAway && Vector2.Distance(other.Position, soldier.Position) < LonelyDistance) return true;
         return false;
     }
 

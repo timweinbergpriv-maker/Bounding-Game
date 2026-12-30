@@ -19,6 +19,9 @@ public partial class VoiceTests
         "Bauen danach weiter.",
         "Bauen unter Feuerschutz weiter.",
         "Raus aus dem Haus!",
+        "Bleib bei mir!",
+        "Munition!",
+        "Magazin kommt!",
     ];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>

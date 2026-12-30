@@ -280,7 +280,7 @@ internal sealed class Casualties(World world, Squad squad)
     /// The nearest place where a man lying down is hidden from all known enemies or behind
     /// something solid, or simply further away from them.
     /// </summary>
-    private Vector2 SafePlace(Soldier victim, Soldier rescuer, List<Contact> threats)
+    internal Vector2 SafePlace(Soldier victim, Soldier rescuer, List<Contact> threats)
     {
         var from = victim.Position;
         // Upstairs he is as safe where he lies as anywhere the stairs lead to.
