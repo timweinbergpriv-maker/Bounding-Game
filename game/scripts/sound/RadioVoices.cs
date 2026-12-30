@@ -107,6 +107,8 @@ public static class RadioVoices
         ["Wir korrigieren"] = "wir_korrigieren",
         ["Einschlag liegt gut"] = "einschlag_liegt_gut",
         ["Wirkungsfeuer"] = "wirkungsfeuer",
+        ["Bauen danach weiter"] = "bauen_danach_weiter",
+        ["Bauen unter Feuerschutz weiter"] = "bauen_unter_feuerschutz_weiter",
         ["Nord"] = "nord",
         ["Nordost"] = "nordost",
         ["Ost"] = "ost",
