@@ -289,7 +289,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, Scenery = Scenery, _roads = _roads };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, Scenery = Scenery, Covers = Covers, _roads = _roads };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -319,6 +319,19 @@ public sealed class GameMap
     public Conditions Conditions { get; set; }
 
     public Scenery Scenery { get; init; }
+
+    /// <summary>Where cobbles or ice lie on the ground.</summary>
+    [field: IfMissing(From = nameof(NoCovers))]
+    public CoveredArea[] Covers { get; init; } = [];
+
+    private CoveredArea[] NoCovers() => [];
+
+    public bool IsCovered(Covering covering, float x, float z)
+    {
+        foreach (var area in Covers)
+            if (area.Covering == covering && area.Holds(x, z)) return true;
+        return false;
+    }
 
     /// <summary>Height of the surface wherever there is water.</summary>
     public float WaterLevel { get; init; }

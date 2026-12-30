@@ -16,6 +16,9 @@ public class MapCatalogTests
         ["river-town-2"] = 13443819139391450125,
         ["ridge-2"] = 13244952420290728069,
         ["forest-2"] = 10873766012814648654,
+        ["old-town-1"] = 2209983361872537125,
+        ["winter-1"] = 3237515231221158268,
+        ["desert-1"] = 6000193312783435329,
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();
@@ -35,6 +38,22 @@ public class MapCatalogTests
     [MemberData(nameof(Drawn))]
     public void It_is_the_same_everywhere_and_stays_as_it_is(string code) =>
         Assert.Equal(Fingerprints[code], MapGeneratorTests.Fingerprint(Make(code)));
+
+    [Fact]
+    public void The_weather_suits_the_land()
+    {
+        Assert.Equal(Weather.Clear, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Weather);
+        Assert.Equal(Daylight.Dusk, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Daylight);
+        Assert.Equal(Weather.Snow, Scenery.Winter.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
+        Assert.Equal(Weather.Rain, Scenery.Temperate.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
+    }
+
+    /// <summary>Houses may stand wall to wall there.</summary>
+    [Theory]
+    [InlineData("old-town-1")]
+    [InlineData("winter-1")]
+    [InlineData("desert-1")]
+    public void Nothing_grows_or_runs_where_it_should_not(string code) => Assert.DoesNotContain(MapFaults.Of(Make(code)), fault => !fault.StartsWith("houses"));
 
     [Theory]
     [MemberData(nameof(Drawn))]
