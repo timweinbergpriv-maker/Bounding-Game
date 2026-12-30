@@ -118,12 +118,15 @@ public partial class BattleSound(IGameSession session, ArmyView army) : Node3D
         _ear.GlobalTransform = new Transform3D(camera.GlobalBasis, camera.GlobalPosition + ahead * distance * share);
     }
 
+    private readonly Dictionary<int, SoldierState> _before = [];
+
     private void Listen(Snapshot snapshot)
     {
-        var before = session.Previous.Soldiers.ToDictionary(soldier => soldier.Id);
+        _before.Clear();
+        foreach (var soldier in session.Previous.Soldiers) _before[soldier.Id] = soldier;
         foreach (var soldier in snapshot.Soldiers)
         {
-            if (!before.TryGetValue(soldier.Id, out var last)) continue;
+            if (!_before.TryGetValue(soldier.Id, out var last)) continue;
             if (!soldier.IsAboard) HearSteps(last, soldier);
             if (soldier.Gesture == Gesture.Digging) HearDigging(snapshot, soldier);
             if (soldier.Details?.SpareMagazines < last.Details?.SpareMagazines)

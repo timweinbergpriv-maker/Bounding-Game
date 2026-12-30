@@ -32,12 +32,15 @@ internal sealed class Exposure
     }
 
     /// <summary>0 for hidden from all of the given spots up to 1 for in plain view.</summary>
-    public float At(Vector2 place, IEnumerable<Vector2> enemies)
+    public float At(Vector2 place, IReadOnlyList<Vector2> enemies)
     {
+        // Asked thousands of times in a step, and counting up takes no memory as an enumerator would.
         var worst = 0f;
-        foreach (var enemy in enemies) worst = MathF.Max(worst, FromBlock(place, enemy));
+        for (var i = 0; i < enemies.Count; i++) worst = MathF.Max(worst, FromBlock(place, enemies[i]));
         return worst;
     }
+
+    public float At(Vector2 place, Vector2 enemy) => FromBlock(place, enemy);
 
     private float FromBlock(Vector2 place, Vector2 enemy)
     {
