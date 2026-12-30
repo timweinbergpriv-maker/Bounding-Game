@@ -39,7 +39,8 @@ public partial class HouseModel(
     private const float SameWindow = 0.9f;
 
     /// <summary>Where the openings are, and the cells of the walls between the rooms.</summary>
-    public sealed record Layout(IReadOnlyList<Hole> Holes, IReadOnlyList<Vector3> InnerWalls, Flight? Stairs = null);
+    /// <param name="IsTerrace">The stairs lead onto the flat roof: the walls end as a parapet above it and nothing is over it.</param>
+    public sealed record Layout(IReadOnlyList<Hole> Holes, IReadOnlyList<Vector3> InnerWalls, Flight? Stairs = null, bool IsTerrace = false);
 
     /// <summary>The stairs, as seen from the house on the ground floor: the ends of the flight, the cells it takes up, and the rails around the hole above it.</summary>
     public sealed record Flight(Vector3 Bottom, Vector3 Top, IReadOnlyList<Vector3> Cells, IReadOnlyList<(Vector3 From, Vector3 To)> Rails);
@@ -120,6 +121,7 @@ public partial class HouseModel(
     private float RidgeHeight => style.RidgeOver(span);
     private float Pitch => style.Pitch;
     private bool HasUpperFloor => layout?.Stairs is not null;
+    private bool IsTerrace => layout is { IsTerrace: true, Stairs: not null };
     private float StoreyAbove => HasUpperFloor ? UpperFloor : Storey;
 
     private Slice SliceAt(float height) => height < CutHeight ? _low : !HasUpperFloor ? _top : height < UpperFloor ? _middle : height < UpperCut ? _upper : _top;
@@ -190,7 +192,8 @@ public partial class HouseModel(
         AddWalls();
         if (style.IsFlat)
         {
-            AddFlatRoof();
+            // A roof that men walk on is the floor between the storeys, and the walls are its parapet.
+            if (!IsTerrace) AddFlatRoof();
         }
         else
         {
@@ -228,8 +231,8 @@ public partial class HouseModel(
             if (HasUpperFloor)
             {
                 _upperCutFace = Add(this, _upperCut, cutMaterial);
-                AddFloorBetween(layout.Stairs!, woodMaterial);
-                _insideUpper = HouseInterior.Furnish(_upper.Node, length, span, Upstairs(layout), CutHeight, style.Plaster, seed + 101, _between, UpperFloor);
+                AddFloorBetween(layout.Stairs!, IsTerrace ? plasterMaterial : woodMaterial);
+                if (!IsTerrace) _insideUpper = HouseInterior.Furnish(_upper.Node, length, span, Upstairs(layout), CutHeight, style.Plaster, seed + 101, _between, UpperFloor);
             }
         }
         Uncover(isGradual: false);
@@ -268,7 +271,7 @@ public partial class HouseModel(
     /// <summary>Beams and boards between the storeys, with the hole for the stairs.</summary>
     private void AddFloorBetween(Flight stairs, Material material)
     {
-        var sketch = new MeshSketch { Paint = Boards.Darkened(0.2f) };
+        var sketch = new MeshSketch { Paint = IsTerrace ? style.Plaster.Darkened(0.1f) : Boards.Darkened(0.2f) };
         int columns = Mathf.RoundToInt(length), rows = Mathf.RoundToInt(span);
         for (var row = 0; row < rows; row++)
         {
@@ -323,7 +326,7 @@ public partial class HouseModel(
             AddGable(length / 2, 1);
             AddGable(-length / 2, -1);
         }
-        for (var x = -length / 2 + 0.3f; x < length / 2 - 0.3f; x += 0.23f)
+        for (var x = -length / 2 + 0.3f; x < length / 2 - 0.3f && !IsTerrace; x += 0.23f)
         {
             if (_random.NextSingle() < 0.4f * damage) continue;
             _top.Wood.Paint = OldTimber.Darkened(0.25f + _random.NextSingle() * 0.25f);
@@ -383,7 +386,7 @@ public partial class HouseModel(
             }
             var from = isBreach ? BreachHeight : isDoor ? 2.1f : CutHeight;
             Build(0, HasUpperFloor ? UpperFloor : wallHeight);
-            if (HasUpperFloor) Build(UpperFloor, wallHeight);
+            if (HasUpperFloor && !IsTerrace) Build(UpperFloor, wallHeight);
 
             void Build(float floor, float ceiling)
             {
@@ -411,7 +414,7 @@ public partial class HouseModel(
         var columns = new SortedSet<float> { 0, width };
         var rows = new SortedSet<float> { -Foundation, wallHeight };
         if (layout is not null) rows.Add(CutHeight);
-        if (HasUpperFloor) rows.UnionWith([UpperFloor, UpperCut]);
+        if (HasUpperFloor) rows.UnionWith(IsTerrace ? [UpperFloor] : [UpperFloor, UpperCut]);
         foreach (var opening in openings)
         {
             columns.UnionWith([opening.Left, opening.Right]);
@@ -432,6 +435,8 @@ public partial class HouseModel(
                 // What shows from above when the house is opened.
                 if (layout is not null && high is CutHeight or UpperCut)
                     (high == CutHeight ? _cut : _upperCut).Quad(new(left, high, -Thickness), new(right, high, -Thickness), new(right, high, 0), new(left, high, 0));
+                // The top of a parapet lies open to the sky.
+                if (IsTerrace && high == wallHeight) part.Quad(new(left, high, -Thickness), new(right, high, -Thickness), new(right, high, 0), new(left, high, 0));
             }
         }
         foreach (var opening in openings) AddOpening(opening);

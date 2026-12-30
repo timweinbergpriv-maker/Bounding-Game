@@ -157,9 +157,10 @@ internal sealed class Drones(World world)
     /// How open a place lies to the sky, from 0 under a roof to 1 on a field. Trees spread their
     /// crowns over the ground next to them.
     /// </summary>
-    public float Openness(Vector2 place)
+    /// <param name="storey">The floor of a house he is on: on a roof that men walk on nothing is over him.</param>
+    public float Openness(Vector2 place, int storey = 0)
     {
-        if (world.Map.HouseAt(place) is not null || world.Works.IsDugout(place)) return 0;
+        if (world.Map.HouseAt(place) is { } house && !(house.HasTerrace && storey > 0) || world.Works.IsDugout(place)) return 0;
         var openness = world.Works.NetOver(place) is null ? 1f : Balance.Default.Works.NetView;
         if (world.Works.IsNest(world.Map.CellOf(place))) openness *= NestShare;
         int px = (int)MathF.Floor(place.X), pz = (int)MathF.Floor(place.Y), reach = (int)MathF.Ceiling(CrownReach);
@@ -173,7 +174,7 @@ internal sealed class Drones(World world)
     /// <summary>What a drone can make out of a man, from 0 to 1.</summary>
     public float ViewOf(Drone drone, Soldier man)
     {
-        var openness = Openness(man.Position);
+        var openness = Openness(man.Position, man.Storey);
         if (openness < 0.05f) return 0;
         if (world.Map.DugAt((int)man.Position.X, (int)man.Position.Y) >= 0.5f) openness *= DugInShare;
         return openness * world.Visibility(drone.Position, man.Top, Light.Thermal);
@@ -404,7 +405,7 @@ internal sealed class Drones(World world)
     private void Impact(Drone drone)
     {
         var random = drone.Pilot.Random;
-        var chance = Rules.HitChance * MathF.Min(1, Openness(drone.Aim) + 0.1f)
+        var chance = Rules.HitChance * MathF.Min(1, Openness(drone.Aim, world.Map.HouseAt(drone.Aim) is { HasTerrace: true } ? 1 : 0) + 0.1f)
             * (drone.Victim?.Activity == Activity.Running ? RunningTargetShare : 1);
         if (random.Next() < chance)
         {
