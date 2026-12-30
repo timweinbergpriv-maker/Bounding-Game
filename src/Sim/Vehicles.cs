@@ -508,7 +508,7 @@ internal sealed class Vehicles(World world)
     /// <summary>The way back to where the squad was before the ride is no longer its business.</summary>
     private static void StayHere(Squad riders)
     {
-        if (riders.HasDestination) riders.Head(riders.Centre, riders.OrderFacing);
+        if (riders.HasDestination) riders.Head(riders.Gathering, riders.OrderFacing);
     }
 
     /// <summary>True as long as those who get in still come nearer, or have only just stopped doing so.</summary>
@@ -527,11 +527,17 @@ internal sealed class Vehicles(World world)
     /// <summary>Brings the passengers in or out over the ramp, one after the other.</summary>
     private void Transfer(Vehicle vehicle)
     {
-        if (vehicle.Riders is not { } riders || vehicle.Speed != 0) return;
+        if (vehicle.Riders is not { } riders) return;
+        if (vehicle is { Riding: Riding.Aboard, Way: not null, Post: null }) MarkLeft(vehicle, riders);
+        if (vehicle.Speed != 0) return;
         if (vehicle.Riding == Riding.Aboard)
         {
+            if (vehicle.Way is not null) return;
             // One who was left behind has caught up with it.
-            if (vehicle.Way is not null || !riders.Fit.Any(man => man.Vehicle is null && CanGetIn(man))) return;
+            var outside = riders.Fit.Where(man => man.Vehicle is null && CanGetIn(man)).ToList();
+            foreach (var man in outside)
+                if (man.OrderedPlace is null || Vector2.Distance(man.OrderedPlace.Value, vehicle.Ramp) > RampMetres) man.Receive(vehicle.Ramp, vehicle.Facing);
+            if (!outside.Exists(man => man.Condition.Pressure < Pressure.Pinned && Vector2.Distance(man.Position, vehicle.Ramp) < 2 * RampMetres)) return;
             (vehicle.Riding, vehicle.MissingMetres, vehicle.HurriedAt) = (Riding.GettingIn, float.MaxValue, -1);
         }
         if (vehicle.Riding == Riding.GettingIn)
@@ -542,7 +548,7 @@ internal sealed class Vehicles(World world)
                 // The last man is still on his way to his seat.
                 if (world.Tick < vehicle.OpenUntil) return;
                 DriveOff(vehicle);
-                if (vehicle.Riders is not null) world.Report(riders, "Sind an Bord.");
+                if (vehicle.Riders is not null && !riders.Members.Any(man => man.IsLeftBehind && man.Vehicle is null)) world.Report(riders, "Sind an Bord.");
                 return;
             }
             if (!AreComing(vehicle, missing))
@@ -594,6 +600,9 @@ internal sealed class Vehicles(World world)
         {
             riders.Tactics.Reset();
             StayHere(riders);
+            // Who was just about to get in goes the last steps to the others.
+            foreach (var man in riders.Fit)
+                if (man.IsLeftBehind) man.Receive(world.Map.Outside(riders.Gathering), vehicle.Facing);
         }
         vehicle.AfterRide = null;
     }
@@ -607,16 +616,21 @@ internal sealed class Vehicles(World world)
         if (riders.Members.Any(man => man.Vehicle == vehicle))
         {
             vehicle.Riding = Riding.Aboard;
-            var left = riders.Fit.Where(man => man.Vehicle is null).ToList();
-            if (left.Count == 0) return;
-            foreach (var man in left) (man.IsLeftBehind, man.IsAway) = (true, CanGetIn(man));
-            riders.PassLead();
-            world.Events.Add(new NewsEvent(riders.Player, News.LeftBehind, left[0].Position));
             return;
         }
         (riders.Ride, vehicle.Riders, vehicle.Riding) = (null, null, Riding.None);
         riders.Tactics.Reset();
         StayHere(riders);
+    }
+
+    /// <summary>It is on its way and some are not in it: from now on they follow on foot, and the player hears of it.</summary>
+    private void MarkLeft(Vehicle vehicle, Squad riders)
+    {
+        var left = riders.Fit.Where(man => man.Vehicle is null && !man.IsLeftBehind).ToList();
+        if (left.Count == 0) return;
+        foreach (var man in left) (man.IsLeftBehind, man.IsAway) = (true, CanGetIn(man));
+        riders.PassLead();
+        world.Events.Add(new NewsEvent(riders.Player, News.LeftBehind, left[0].Position));
     }
 
     /// <summary>What an explosion does to the vehicles around it. The side it strikes counts.</summary>
