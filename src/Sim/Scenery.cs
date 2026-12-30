@@ -1,4 +1,32 @@
+using System.Numerics;
+
 namespace Bounding.Sim;
+
+public static class Sceneries
+{
+    /// <summary>The weather as it can be there: in the desert it stays dry, and in winter rain falls as snow.</summary>
+    public static Conditions Fit(this Scenery scenery, Conditions wish) => (scenery, wish.Weather) switch
+    {
+        (Scenery.Desert, Weather.Rain or Weather.Snow) => wish with { Weather = Weather.Clear },
+        (Scenery.Winter, Weather.Rain) => wish with { Weather = Weather.Snow },
+        _ => wish,
+    };
+}
+
+public enum Covering : byte
+{
+    /// <summary>On streets and what lies next to them.</summary>
+    Cobbles,
+
+    /// <summary>A frozen lake. It carries men and vehicles, and it hides nobody.</summary>
+    Ice,
+}
+
+/// <summary>A circle in which the ground is covered. Only for the eye.</summary>
+public readonly record struct CoveredArea(Vector2 Centre, float Radius, Covering Covering)
+{
+    public bool Holds(float x, float z) => Vector2.DistanceSquared(Centre, new Vector2(x, z)) < Radius * Radius;
+}
 
 /// <summary>In what part of the world and in which season a map lies. It decides what the ground, the plants and the houses look like, never how anyone fights.</summary>
 public enum Scenery : byte
@@ -34,4 +62,7 @@ public enum HouseLook : byte
 
     /// <summary>Clay with a flat roof.</summary>
     Adobe,
+
+    /// <summary>Square and massive, as in the wall of an old town.</summary>
+    Tower,
 }

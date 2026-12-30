@@ -47,6 +47,8 @@ public partial class WorldLight(GameMap map) : Node3D
         DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits,
     };
 
+    private static readonly Color Dust = new("cdb189");
+
     private readonly float _sight = map.Sight;
     private Environment _air = null!;
 
@@ -67,7 +69,7 @@ public partial class WorldLight(GameMap map) : Node3D
             (_, true) => Overcast,
             _ => ClearDay,
         };
-        WorldMaterials.SetWeather(weather == Weather.Snow ? 1 : 0, weather == Weather.Rain ? 1 : 0, look.Brightness);
+        WorldMaterials.SetWeather(weather == Weather.Snow || map.Scenery == Scenery.Winter ? 1 : 0, weather == Weather.Rain ? 1 : 0, look.Brightness);
         // Low in the evening, high for the moon, so that its shadows stay short.
         _sun.RotationDegrees = new Vector3(daylight switch { Daylight.Dusk => -14, Daylight.Night => -48, _ => -36 }, -148, 0);
         _sun.LightColor = new Color(look.Sun);
@@ -75,7 +77,9 @@ public partial class WorldLight(GameMap map) : Node3D
         _sun.ShadowOpacity = look.ShadowOpacity;
         AddChild(_sun);
         WorldMaterials.SetSun(_sun.Basis.Z, look.ShadowOpacity * 0.85f);
-        var horizon = new Color(look.Horizon);
+        // Over the desert the wind carries dust, and fog there is nothing but dust.
+        var dust = map.Scenery != Scenery.Desert || daylight == Daylight.Night ? 0 : IsVeiled ? 0.75f : 0.35f;
+        var horizon = new Color(look.Horizon).Lerp(Dust, dust);
         var sky = new ProceduralSkyMaterial
         {
             SkyTopColor = new Color(look.SkyTop),
@@ -99,7 +103,7 @@ public partial class WorldLight(GameMap map) : Node3D
             SsaoRadius = 0.9f,
             SsaoIntensity = CornerShade,
             FogEnabled = true,
-            FogLightColor = new Color(look.Veil),
+            FogLightColor = new Color(look.Veil).Lerp(Dust, dust),
             FogDensity = Haze,
             FogSkyAffect = IsVeiled ? 1 : 0,
         };
