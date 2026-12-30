@@ -31,7 +31,10 @@ public partial class IntroFilm : Node3D
     private const float CloseUp = 3;
 
     /// <summary>The flash of the machine gun is to be seen from the far end of the road.</summary>
-    private const float GunFlash = 2.6f;
+    private const float GunFlash = 2.6f, GunGlow = 0.9f;
+
+    /// <summary>From below the window the same flash would blind and draw the eye away from the thrower.</summary>
+    private const float NearFlash = 1.1f, NearGlow = 0.35f;
 
     private const float WalkSpeed = 1.35f;
     private const int ColumnMen = 8;
@@ -148,7 +151,8 @@ public partial class IntroFilm : Node3D
         foreach (var (at, to) in shot.Incoming)
         {
             if (at <= since - seconds || at > since) continue;
-            _fire.ShowShot(Gun, to, GunFlash, hasDust: false);
+            var isNear = shot.From is Throw or Window;
+            _fire.ShowShot(Gun, to, isNear ? NearFlash : GunFlash, isNear ? NearGlow : GunGlow, hasDust: false);
             _blasts.RaiseDust(to, 0.2f);
         }
         foreach (var (at, happens) in shot.Events)

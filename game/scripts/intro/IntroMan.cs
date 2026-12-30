@@ -27,6 +27,9 @@ public partial class IntroMan : Node3D
     /// <summary>From close by his shots are to be seen going through him.</summary>
     private const float Recoil = 1.4f;
 
+    /// <summary>In the sun a flash hardly lights the wall in front of him.</summary>
+    private const float FlashGlow = 0.16f;
+
     /// <summary>
     /// Where he is at a second of the picture and how he stays there until he leaves for the next mark. Turn is in degrees
     /// clockwise from north. While he moves he looks where he goes. Height is for a man who is neither upright nor on his knee.
@@ -99,7 +102,7 @@ public partial class IntroMan : Node3D
             var target = Target + new Vector3(Mathf.Sin(shot * 91), Mathf.Sin(shot * 57), Mathf.Sin(shot * 73)) * 0.7f;
             _view.Fired(target);
             _living.Shoot(Recoil);
-            effects?.ShowShot(_view.Muzzle, target);
+            effects?.ShowShot(_view.Muzzle, target, glow: FlashGlow);
         }
         var (place, facing, state) = Now();
         _view.Show(_map.ToWorld(place), facing, state, 0, seconds, 0);

@@ -84,10 +84,10 @@ public readonly partial record struct BodyPose
     {
         var way = CoverWay(seconds);
         var walk = Moving(way / Stride(isRunning: false), isRunning: false, crouch: 0.02f);
-        var duck = Moves.Duck.AtSeconds(0.12f + seconds * 1.25f);
-        var shocked = walk with { HipsAt = duck.HipsAt with { Z = walk.HipsAt.Z }, Hips = duck.Hips, Chest = (Turned(16) * duck.Chest).Normalized(), Head = (Turned(12) * duck.Head).Normalized() };
-        var pose = Blend(walk, shocked, Mathf.SmoothStep(0, 0.16f, seconds));
-        pose = Blend(pose, Running(way / Stride(isRunning: true) + 0.1f, 0.24f), Mathf.SmoothStep(0.3f, 0.6f, seconds));
+        // Head and shoulders go down first, and out of that he runs.
+        var shocked = walk with { HipsAt = walk.HipsAt + Vector3.Down * 0.07f, Chest = (Turned(20) * walk.Chest).Normalized(), Head = (Turned(14) * walk.Head).Normalized() };
+        var pose = Blend(walk, shocked, Mathf.SmoothStep(0, 0.28f, seconds));
+        pose = Blend(pose, Running(way / Stride(isRunning: true) + 0.1f, 0.2f), Mathf.SmoothStep(0.15f, 0.6f, seconds));
         if (seconds > CoverSlideFrom - 0.15f)
         {
             var slide = Sliding(Moves.SlideLeft, SlideLeftFrom + Mathf.Clamp(seconds - CoverSlideFrom, -0.05f, SlideLeftUntil - SlideLeftFrom), Turned(16, 48, 6));
@@ -121,7 +121,7 @@ public readonly partial record struct BodyPose
         var taps = 0.05f * Mathf.Max(0, Mathf.Sin((seconds - 0.45f) * 13)) * (seconds is > 0.45f and < 0.94f ? 1 : 0);
         var thrust = Mathf.Max(0, Mathf.Sin((seconds - 1.3f) * 9.5f)) * (seconds is > 1.3f and < 1.97f ? 1 : 0);
         var self = new HandHold(new(0.1f, -0.03f, 0.31f - taps), new(-0.8f, 0.15f, -0.45f), new(0.1f, 1, 0.2f));
-        var there = new HandHold(new(0.24f, 0.13f, 0.47f + 0.09f * thrust), new(0.03f, 0.08f, 1), new(-0.6f, 0.8f, 0));
+        var there = new HandHold(new(0.24f, 0.46f + 0.03f * thrust, 0.42f + 0.09f * thrust), new(0.03f, 0.2f, 1), new(-0.6f, 0.8f, 0));
         var hand = Blend(self, there, ahead)!.Value with { Share = up };
         // On its way from the chest it swings outwards and not straight through the weapon.
         hand = hand with { Wrist = hand.Wrist + new Vector3(0.09f, 0.05f, 0.04f) * Mathf.Sin(ahead * Mathf.Pi) };
@@ -134,7 +134,7 @@ public readonly partial record struct BodyPose
             WeaponAt = sitting.WeaponAt.Lerp(new(-0.18f, -0.22f, 0.22f), up),
             Weapon = sitting.Weapon.Slerp(Turned(34, 44), up),
             LeftHandFree = hand,
-            LeftElbow = new(0.9f, -0.7f, -0.1f),
+            LeftElbow = new(0.9f, -0.35f, -0.1f),
         };
     }
 

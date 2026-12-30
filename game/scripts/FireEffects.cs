@@ -47,6 +47,9 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
         /// <summary>How large the flash is, as so many times that of a rifle.</summary>
         public float Size { get; init; } = 1;
 
+        /// <summary>How brightly the flash lights what is around it.</summary>
+        public float Glow { get; init; } = 1;
+
         // No two flashes look alike.
         public float Roll { get; } = GD.Randf() * Mathf.Tau;
         public float Girth { get; } = 0.16f + 0.12f * GD.Randf();
@@ -84,7 +87,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
                 if (glows < _glows.Length)
                 {
                     var glow = _glows[glows++];
-                    (glow.Visible, glow.Position, glow.LightEnergy) = (true, shot.From + Vector3.Up * 0.2f, 2.2f * fade * shot.Size);
+                    (glow.Visible, glow.Position, glow.LightEnergy) = (true, shot.From + Vector3.Up * 0.2f, 2.2f * fade * shot.Glow);
                 }
             }
             if (shot.Age < shot.FlightSeconds)
@@ -129,7 +132,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
     }
 
     /// <summary>One shot that nobody fired, to look at.</summary>
-    internal void ShowShot(Vector3 from, Vector3 to, float size = 1, bool hasDust = true) => _shots.Add(new Shot(from, to, true, _fired++ % TracerEvery == 0) { Size = size, HasDust = hasDust });
+    internal void ShowShot(Vector3 from, Vector3 to, float size = 1, float glow = 1, bool hasDust = true) => _shots.Add(new Shot(from, to, true, _fired++ % TracerEvery == 0) { Size = size, Glow = glow, HasDust = hasDust });
 
     private static void Put(MultiMesh many, ref int count, Transform3D place, Color color)
     {
