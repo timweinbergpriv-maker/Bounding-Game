@@ -42,6 +42,11 @@ internal sealed class Exposure
 
     public float At(Vector2 place, Vector2 enemy) => FromBlock(place, enemy);
 
+    /// <summary>The same for one place at any distance, looked up afresh: for a question asked once and not for a whole way.</summary>
+    public float AtAnyRange(Vector2 place, Vector2 enemy) => Trace.Visibility(_map,
+        new Vector3(enemy.X, _map.HeightAt(enemy) + EnemyEyes, enemy.Y),
+        new Vector3(place.X, _map.HeightAt(place) + OwnHeight, place.Y));
+
     private float FromBlock(Vector2 place, Vector2 enemy)
     {
         var from = BlockOf(enemy);
