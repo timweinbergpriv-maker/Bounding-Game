@@ -165,7 +165,7 @@ public class OrderQueueTests
         RunUntil(simulation, 300, () => Vector2.Distance(squad.Centre, squad.OrderCentre) < 30, "near");
         foreach (var man in enemy.Members) man.Position = new(195, 5);
         var straggler = squad.Fit.Last();
-        straggler.Condition.Suffer(Wound.Severe, new RandomStream(1));
+        straggler.Condition.Suffer(Wound.Severe, new RandomStream(1, 0));
         for (var tick = 0; tick < 300 * Simulation.TicksPerSecond && squad.OrderCentre != new Vector2(60, 80); tick++)
         {
             straggler.Position = new(3, 3);
