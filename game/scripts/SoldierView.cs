@@ -343,6 +343,9 @@ public partial class SoldierView : Node3D
     /// <summary>What is right in front of him and could be in the way of his weapon: how high it is above his feet, and how far away. Null for nothing.</summary>
     public (float Top, float Distance)? Edge { get; set; }
 
+    /// <summary>He is up at an edge that is so high above his feet, and has his weapon on it. Null for everybody else.</summary>
+    public float? RestsOn { get; set; }
+
     /// <summary>He is at work on a building of the base.</summary>
     public bool Builds { get; set; }
 
@@ -574,8 +577,9 @@ public partial class SoldierView : Node3D
     private void UseEdge(Posture posture, float seconds, bool isFirst)
     {
         var edge = !_isProne && posture is Posture.Relaxed or Posture.Aiming ? Edge : null;
+        if (RestsOn is { } rest && !_isProne && posture is Posture.Relaxed or Posture.Aiming) edge = (rest, edge?.Distance ?? 0);
         var isLow = edge is { } low && low.Top <= BodyPose.HighestRest;
-        var seesOver = edge is { } seen && _height - Headroom >= seen.Top - Slack;
+        var seesOver = RestsOn is not null || edge is { } seen && _height - Headroom >= seen.Top - Slack;
         if (edge is { } now) _edgeTop = isFirst || _rests + _hides == 0 ? now.Top : Mathf.Lerp(_edgeTop, now.Top, 1 - Mathf.Exp(-8 * seconds));
         var step = isFirst ? 1 : seconds * 3.5f;
         _rests = Mathf.MoveToward(_rests, isLow && seesOver ? 1 : 0, step);
