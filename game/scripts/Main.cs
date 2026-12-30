@@ -433,7 +433,7 @@ public partial class Main : Node3D
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =
         [
-            field, new OpenHouses(session, field), new Wreckage(session, field, blasts, debris), new CrateView(session, earthworks), earthworks, obstacles, sites, _camera, _army, vehicles, .. action, new Ambience(session), _planning, plans, views, new OrderEchoes(session, views, _army, _planning), unfinished, _input.Hint, _hud, _input, missions,
+            field, new OpenHouses(session, field), new Wreckage(session, field, blasts, debris), new CrateView(session, earthworks), earthworks, obstacles, sites, _camera, _army, vehicles, .. action, new Ambience(session), new FlareLights(session), _planning, plans, views, new OrderEchoes(session, views, _army, _planning), unfinished, _input.Hint, _hud, _input, missions,
             .. leads is null ? Array.Empty<Node>() : [leads],
             inspection as Node ?? new PauseMenu(matchGoesOn: _launch.IsNetwork, canRestart, save: session is LocalSession ? Save : null, keep: replay is not null ? () => true : setup is not null ? KeepSetup : _autoSave is null ? null : _autoSave.Keep,
                 report: close => new ReportScreen(close, session, session is LocalSession running ? () => SaveFiles.Capture(running, "Fehlerbericht", ViewNow()) : null), session: session),

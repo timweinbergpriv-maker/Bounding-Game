@@ -346,8 +346,9 @@ sehen könnten. Es fällt also kein Schuss von einem Stützpunkt zum anderen, be
 
 `Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit oder neblig ist. Beides bleibt eine Partie lang gleich. Die Werte stehen in `balance.json` unter `conditions`:
 
-- **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung.
+- **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung. Im Licht eines Leuchtgeschosses (`src/Sim/Flares.cs`) zählt die Dunkelheit nur noch zu einem Viertel, und zwar für beide Seiten und nur an der Stelle, auf die jemand schaut.
 - **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
+- **Schnee am Boden:** Auf Winterkarten und bei Schneefall gehen Soldaten auf Wiesen und Feldern ein Viertel langsamer (`snowSpeed`), auf Straßen, Eis und in Gräben nicht. `GameMap.SpeedAt` sagt, wie schnell es an einer Stelle geht, und die Wegsuche rechnet damit. Fahrzeuge betrifft es nicht.
 
 In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts. `Ambience` spielt bei Regen das Prasseln und ab der Dämmerung Grillen statt Vögel.
 
@@ -404,11 +405,14 @@ Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel me
   `Operation.Draw(Spieler, Ort, Kosten)`: am Stützpunkt und in den Orten aus dem Nachschub der Seite, am Vorposten
   aus dessen Vorrat. Die Zahlen stehen in `balance.json` unter `operation.outpost`.
 - Artillerie: „Artillerie“ (H) ruft Geschütze, die weit außerhalb der Karte stehen. Sie sind nach drei Minuten zum ersten
-  Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50. Nach
+  Mal bereit und brauchen nach jedem Einsatz zweieinhalb Minuten. Sprenggranaten kosten 120 Nachschub, Rauch 50, Leuchtgeschosse 30. Nach
   gut 20 Sekunden schlägt die erste Granate ein, meist daneben. Sieht ein eigener Trupp (bis 300 Meter) oder eine
   Aufklärungsdrohne das Ziel, wird das Feuer korrigiert, dann folgen acht Granaten in einem Umkreis von 20 Metern. Sieht
   niemand das Ziel, bleibt der Fehler. Den Blitz der Einschläge sieht man auch nachts, durch dichten Nebel nicht. Eigene Leute müssen 65 Meter weg sein: Vorher wird nicht geschossen, und laufen sie
   später ins Ziel, warten die Geschütze und brechen nach 20 Sekunden ab. Was nicht verschossen ist, kommt als Nachschub zurück.
+  Leuchtgeschosse gibt es nur bei Nacht und Dämmerung. Drei davon sinken am Fallschirm herab, erhellen gut eine Minute lang
+  einen Umkreis von 100 Metern, werden nicht eingeschossen und dürfen auch über eigenen Leuten aufgehen. Danach sind die Geschütze
+  schon nach 25 Sekunden wieder bereit. Die Anzeige dazu ist `FlareLights`.
   Granaten pfeifen kurz vor dem Einschlag, wer es rechtzeitig hört, wirft sich hin. Von acht Schützen fallen im Freien im
   Schnitt fünf aus, in Deckungslöchern drei, im Graben einer. Die Regeln stehen in `src/Sim/Artillery.cs`, die Zahlen in
   `balance.json` unter `artillery`.
@@ -442,7 +446,7 @@ Sanitätszelt, fordert Trupps an, nimmt die Orte vom nächsten aus, räumt gespe
 Hauptstützpunkt an, sobald er Trupps übrig hat. Mit drei kämpfenden Trupps stellt er einen Vorposten an die Straße
 vor dem nächsten fremden Ort, und Trupps ohne Munition schickt er zum nächsten Platz, an dem es welche gibt. Was von einem zerschossenen Trupp
 übrig ist, bleibt am Stützpunkt, bis die Lastwagen ihn wieder aufgefüllt haben. Artillerie ruft er auf Gruppen ab vier Mann, die im Freien stehen und die er sieht oder
-gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
+gemeldet bekommt, wenn keiner seiner Leute in der Nähe ist (`OperationBot.Artillery.cs`), auf der leichten Stufe nie. Nachts schießt er Leuchtgeschosse über Gegner, die er nur hört oder vermutet. Er sieht nur, was ein Spieler sieht. Die Regeln stehen in
 `src/Sim/Operation.cs`, die Zahlen in `balance.json` unter `operation`, die Anzeige in `game/scripts/operation`.
 
 Auf „Schwer“ sammelt er seine Trupps, bevor er einen Ort angreift, an dem er Verteidiger kennt (`OperationBot.Attack.cs`): außer

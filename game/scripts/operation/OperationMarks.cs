@@ -132,11 +132,15 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
     private IEnumerable<(SimVector Middle, float Radius, bool IsAlarm)> FireRings(OperationState operation)
     {
         var rules = Balance.Default.Artillery;
-        if (operation.Artillery.Mission is { } call) yield return (call.Target, rules.Calls[call.Kind].Scatter, call.IsHeld);
+        if (operation.Artillery.Mission is { } call) yield return (call.Target, RadiusOf(call.Kind), call.IsHeld);
         if (aiming() is not { } aim) yield break;
-        yield return (aim.Target, rules.Calls[aim.Kind].Scatter, !aim.IsAllowed);
+        yield return (aim.Target, RadiusOf(aim.Kind), !aim.IsAllowed);
         if (aim.Kind == FireKind.Explosive) yield return (aim.Target, rules.OwnMenClearance, true);
     }
+
+    /// <summary>What a call reaches: where its shells fall, or how far its flares light the ground.</summary>
+    private static float RadiusOf(FireKind kind) =>
+        kind == FireKind.Flare ? Balance.Default.Artillery.Flare.Radius : Balance.Default.Artillery.Calls[kind].Scatter;
 
     /// <summary>
     /// The circles in which a building of the kind may stand: around the base, and for an aid

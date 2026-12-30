@@ -7,6 +7,9 @@ public enum FireKind : byte
 {
     Explosive,
     Smoke,
+
+    /// <summary>Lights up the ground in the dark.</summary>
+    Flare,
 }
 
 /// <summary>How far a call for fire has come.</summary>
@@ -33,6 +36,9 @@ public enum FireProblem : byte
 
     /// <summary>Own men are so near to the place that the shells would hit them as well.</summary>
     OwnMen,
+
+    /// <summary>By day nobody needs a flare.</summary>
+    Daylight,
 }
 
 /// <summary>
@@ -61,6 +67,7 @@ public static class FireRules
     internal static FireProblem CheckPlace(GameMap map, FireKind kind, Vector2 target, IEnumerable<Vector2> ownMen)
     {
         if (target.X < 0 || target.Y < 0 || target.X >= map.Width || target.Y >= map.Depth) return FireProblem.OutsideMap;
+        if (kind == FireKind.Flare && map.Conditions.Daylight == Daylight.Day) return FireProblem.Daylight;
         return kind == FireKind.Explosive && ownMen.Any(man => Vector2.Distance(man, target) < Rules.OwnMenClearance) ? FireProblem.OwnMen : FireProblem.None;
     }
 
@@ -83,7 +90,7 @@ public static class FireRules
 /// Guns that stand far behind the front, off the map, one battery for each side of an operation. They
 /// are called with supply. It takes time until the first shell comes down, and it rarely sits: whoever
 /// sees it corrects the next one, and only then do all guns fire. Without anybody who sees the
-/// place they fire by the map, and miss by as much as the first shell did.
+/// place they fire by the map, and miss by as much as the first shell did. Flares need not sit: they are fired at once.
 /// </summary>
 internal sealed class Artillery(World world, Operation operation, uint seed)
 {
@@ -182,6 +189,7 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
             if (world.Tick < shell.HitTick) continue;
             _shells.RemoveAt(i);
             if (shell.Kind == FireKind.Smoke) world.Smoke.Add(shell.Place);
+            else if (shell.Kind == FireKind.Flare) world.Flares.Add(shell.Place);
             else world.Grenades.Burst(shell.Place, Explosive.Shell, shell.Player);
         }
     }
@@ -210,7 +218,7 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
         // The last shell has come down.
         if (mission.Left == 0)
         {
-            (battery.Mission, battery.ReadyTick, battery.IsAnnounced) = (null, world.Tick + World.Ticks(Rules.ReadySeconds), false);
+            (battery.Mission, battery.ReadyTick, battery.IsAnnounced) = (null, world.Tick + ReadyTicks(mission.Kind), false);
             return;
         }
         if (FireRules.CheckPlace(world.Map, mission.Kind, mission.Target, OwnMen(player)) != FireProblem.None)
@@ -221,6 +229,7 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
         }
         mission.HeldTicks = 0;
 
+        if (mission.Kind == FireKind.Flare && mission.Phase == FirePhase.Preparing) (mission.Phase, mission.Error) = (FirePhase.ForEffect, Vector2.Zero);
         if (mission.Phase == FirePhase.Preparing)
         {
             mission.Phase = FirePhase.Ranging;
@@ -265,13 +274,15 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
         _shells.Add(new Shell(Vector2.Clamp(place, Vector2.Zero, corner), mission.Kind, world.Tick + World.Ticks(Rules.FlightSeconds), player));
     }
 
+    private static int ReadyTicks(FireKind kind) => World.Ticks(Rules.Calls[kind].ReadySeconds ?? Rules.ReadySeconds);
+
     /// <summary>The guns get ready for the next call just as if they had fired everything.</summary>
     private void End(int player, Mission mission)
     {
         var values = Rules.Calls[mission.Kind];
         operation.Sides[player].Supply += values.Cost * mission.Left / values.Shells;
         var battery = _batteries[player];
-        (battery.Mission, battery.ReadyTick, battery.IsAnnounced) = (null, world.Tick + World.Ticks(Rules.ReadySeconds), false);
+        (battery.Mission, battery.ReadyTick, battery.IsAnnounced) = (null, world.Tick + ReadyTicks(mission.Kind), false);
         Tell(player, News.ArtilleryStopped, mission.Target);
     }
 
@@ -280,6 +291,8 @@ internal sealed class Artillery(World world, Operation operation, uint seed)
     {
         var shell = _shells[index];
         shell.IsHeard = true;
+        // A flare goes off high up in the air, with hardly a sound.
+        if (shell.Kind == FireKind.Flare) return;
         world.Events.Add(new IncomingEvent(new Vector3(shell.Place.X, world.Map.HeightAt(shell.Place), shell.Place.Y), (shell.HitTick - world.Tick) * Simulation.TickSeconds));
         if (shell.Kind == FireKind.Smoke) return;
         // Whoever holds a place with a dugout close by runs for it at the whistle, not only at the burst.

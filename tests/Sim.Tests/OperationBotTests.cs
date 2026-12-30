@@ -174,6 +174,34 @@ public class OperationBotTests
         });
     }
 
+    /// <summary>Its men hear the enemy in the dark but do not see him.</summary>
+    [Theory]
+    [InlineData(Daylight.Night, BotLevel.Normal, 100, true)]
+    [InlineData(Daylight.Night, BotLevel.Easy, 100, false)]
+    [InlineData(Daylight.Day, BotLevel.Normal, 100, false)]
+    [InlineData(Daylight.Night, BotLevel.Normal, 30, false)]
+    public void At_night_it_fires_flares_over_enemies_it_only_suspects(Daylight daylight, BotLevel level, float distance, bool isExpected)
+    {
+        var simulation = new Simulation(new GameMap(200, 200) { Conditions = new(daylight) }, 3);
+        simulation.BeginOperation();
+        var own = simulation.AddSquad(1, SquadType.Rifle, new(80, 150), 0);
+        simulation.Submit(1, new MoveCommand([own.Id], new Order(own.Centre, Freedom: Freedom.Tight, FireRule: FireRule.Hold)));
+        for (var i = 0; i < Balance.Default.Artillery.FirstReadySeconds * Simulation.TicksPerSecond + 2; i++) simulation.Step();
+        simulation.World.Operation!.Sides[1].Supply = 500;
+
+        var place = own.Centre - new Vector2(0, distance);
+        Suspicion[] heard = [.. Enumerable.Range(0, 4).Select(i => new Suspicion(ContactKind.Infantry, place + new Vector2(i * 4 - 6, 0), 15))];
+        var bot = new OperationBot(1, simulation.Map, level);
+        var calls = new List<FireSupportCommand>();
+        for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++)
+        {
+            calls.AddRange(bot.Think(simulation.TakeSnapshot(1) with { Suspicions = heard }).OfType<FireSupportCommand>().Where(call => call.Kind == FireKind.Flare));
+            simulation.Step();
+        }
+        Assert.Equal(isExpected, calls.Count > 0);
+        Assert.All(calls, call => Assert.True(Vector2.Distance(call.Target, place) < 5));
+    }
+
     [Fact]
     public void A_harder_one_brings_more_men_and_an_easy_one_takes_its_time()
     {

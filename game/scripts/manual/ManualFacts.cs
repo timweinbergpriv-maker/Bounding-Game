@@ -131,9 +131,12 @@ public static class ManualFacts
         var rules = Rules.Artillery;
         yield return new("Kosten", Supply(rules.Calls[kind].Cost));
         yield return new("Granaten", Words.Of($"{rules.Calls[kind].Shells}"));
-        yield return new("Erster Einschlag", Words.Of($"nach etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden"));
-        yield return new("Bereit", Words.Of($"{rules.FirstReadySeconds:0} Sekunden nach Beginn, danach {rules.ReadySeconds:0} Sekunden nach jedem Einsatz"));
+        yield return new(kind == FireKind.Flare ? "Erstes Licht" : "Erster Einschlag", Words.Of($"nach etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden"));
+        yield return new("Bereit", Words.Of($"{rules.FirstReadySeconds:0} Sekunden nach Beginn, danach {rules.Calls[kind].ReadySeconds ?? rules.ReadySeconds:0} Sekunden nach jedem Einsatz"));
         if (kind == FireKind.Explosive) yield return new("Abstand zu eigenen Leuten", Words.Of($"mindestens {rules.OwnMenClearance:0} m vom Ziel"));
+        if (kind != FireKind.Flare) yield break;
+        yield return new("Brenndauer", Seconds(rules.Flare.Seconds));
+        yield return new("Erhellt", Words.Of($"etwa {rules.Flare.Radius * 2:0} m im Durchmesser"));
     }
 
     public static IEnumerable<ManualFact> Of(StructureKind kind)
@@ -223,6 +226,7 @@ public static class ManualFacts
             var name = weather switch { Weather.Rain => "Regen", Weather.Snow => "Schnee", _ => "Nebel" };
             yield return new(name, values.Hearing < 1 ? Words.Of($"Sicht {sight:0} m, schluckt Geräusche") : Words.Of($"Sicht {sight:0} m"));
         }
+        yield return new("Gehen im Schnee", Words.Of($"{(1 - Rules.Movement.SnowSpeed) * 100:0} % langsamer, außer auf Straßen und Eis"));
     }
 
     public static string NameOf(WeaponType type) => type switch

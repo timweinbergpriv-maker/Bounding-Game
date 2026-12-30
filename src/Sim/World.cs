@@ -47,6 +47,7 @@ internal sealed class World
         Bodies = new Bodies(this);
         Lorries = new Lorries(this);
         Ammunition = new Ammunition(this);
+        Flares = new Flares(this);
     }
 
     public GameMap Map { get; }
@@ -80,6 +81,11 @@ internal sealed class World
     public Ammunition Ammunition { get; }
 
     private Ammunition NoAmmunition() => new(this);
+
+    [field: IfMissing(From = nameof(NoFlares))]
+    public Flares Flares { get; }
+
+    private Flares NoFlares() => new(this);
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }
@@ -119,15 +125,22 @@ internal sealed class World
     public float Visibility(Vector3 from, Vector3 to, Light light = Light.Natural)
     {
         var visibility = Trace.Visibility(Map, from, to);
-        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to), light);
+        return visibility <= 0 ? 0 : visibility * Smoke.Visibility(from, to) * Haze(Vector3.Distance(from, to), light, to);
     }
 
-    /// <summary>What weather and darkness leave of the view over a distance: a twentieth where sight ends, as meteorologists measure it.</summary>
-    private float Haze(float distance, Light light)
+    /// <summary>
+    /// What weather and darkness leave of the view over a distance: a twentieth where sight ends, as meteorologists measure it.
+    /// What counts is how dark it is where one looks at, not where one stands.
+    /// </summary>
+    private float Haze(float distance, Light light, Vector3 to)
     {
-        var veil = _airVeil + light switch { Light.Natural => _darkness, Light.Thermal => _thermalDarkness, _ => 0 };
+        var darkness = light switch { Light.Natural => _darkness, Light.Thermal => _thermalDarkness, _ => 0 };
+        if (darkness > 0) darkness = light == Light.Thermal ? MathF.Min(darkness, LitDarkness(to)) : LitDarkness(to);
+        var veil = _airVeil + darkness;
         return veil == 0 ? 1 : MathF.Exp(-distance * veil);
     }
+
+    private float LitDarkness(Vector3 place) => _darkness * Flares.DarknessAt(new Vector2(place.X, place.Z));
 
     /// <summary>True in a house and in a hole in the ground: places nobody leaves to run across the open.</summary>
     public bool IsSheltered(Vector2 place) =>

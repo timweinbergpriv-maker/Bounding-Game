@@ -106,6 +106,7 @@ public partial class OperationPanel : HudPlate
         _buildList.AddChild(_builders);
         foreach (var kind in Balance.Default.Artillery.Calls.Keys)
         {
+            if (kind == FireKind.Flare && session.Map.Conditions.Daylight == Daylight.Day) continue;
             var row = new PanelRow(OperationText.NameOf(kind), () => Fire(kind)).Explain(OperationText.HelpOf(kind));
             _calls[kind] = row;
             _fireList.AddChild(row);

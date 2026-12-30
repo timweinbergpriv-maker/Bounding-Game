@@ -314,7 +314,7 @@ internal sealed partial class Navigation(GameMap map)
         return length;
     }
 
-    public float SpeedAt(Vector2 position) => GameMap.Values(map.TerrainAt(position)).Speed;
+    public float SpeedAt(Vector2 position) => map.SpeedAt(position);
 
     /// <summary>The same under a man's feet: upstairs that is a floor, whatever stands on the ground below, such as a wall under a roof.</summary>
     public float SpeedUnder(Soldier soldier) => soldier.Storey > 0 ? GameMap.Values(Terrain.Floor).Speed : SpeedAt(soldier.Position);

@@ -183,6 +183,7 @@ public sealed partial class Simulation
         _world.Navigation.Update(_world.Soldiers);
         _world.Perception.Update();
         _world.Smoke.Update();
+        _world.Flares.Update();
         _world.Grenades.Update();
         _world.Rockets.Update();
         _world.Mortars.Update();

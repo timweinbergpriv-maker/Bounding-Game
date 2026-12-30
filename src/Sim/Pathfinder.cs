@@ -38,6 +38,10 @@ public sealed class Pathfinder
     /// <summary>From this cost on a cell is one to go round, and not only slow ground.</summary>
     private const int Snagging = 150;
 
+    /// <summary>In snow a step costs more, but whoever counted on that would never look for the road.</summary>
+    private const int SnowyStep = 11;
+
+    [NotSaved] private readonly int _usualStep;
     private readonly GameMap _map;
     private readonly int _clearance;
     private readonly bool[] _clear;
@@ -75,6 +79,7 @@ public sealed class Pathfinder
     {
         _map = map;
         _clearance = clearance;
+        _usualStep = clearance == 0 && map.HasSnow ? SnowyStep : UsualStep;
         var cells = map.Width * map.Depth;
         _clear = new bool[cells];
         _mines = new byte[cells];
@@ -295,6 +300,7 @@ public sealed class Pathfinder
     private int StepCost(int x, int z)
     {
         var cost = GameMap.Values(_map[x, z]).PathCost;
+        if (_map.IsSnowy(x, z)) cost = (int)(cost / Balance.Default.Movement.SnowSpeed);
         // Leave a little room to walls and trunks when there is space.
         for (var dz = -1; dz <= 1; dz++)
             for (var dx = -1; dx <= 1; dx++)
@@ -350,7 +356,7 @@ public sealed class Pathfinder
     {
         var dx = Math.Abs(cell % _map.Width - goal % _map.Width);
         var dz = Math.Abs(cell / _map.Width - goal / _map.Width);
-        return UsualStep * (10 * Math.Max(dx, dz) + 4 * Math.Min(dx, dz));
+        return _usualStep * (10 * Math.Max(dx, dz) + 4 * Math.Min(dx, dz));
     }
 
     private List<Vector2> Route(Vector2 start, Vector2 goal, int from, int to, bool straighten)
