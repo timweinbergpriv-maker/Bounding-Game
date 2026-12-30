@@ -91,11 +91,13 @@ public class HoeheTests
         Assert.Equal(platoon.HillWorks, Campaign.FromJson(new Campaign([platoon]).ToJson())!.Stations[0].HillWorks);
     }
 
-    [Fact]
-    public void Without_orders_and_without_neighbours_the_hill_is_mostly_lost()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void Without_orders_the_hill_is_mostly_lost_whoever_lies_beside(int neighbours)
     {
-        var played = PlayMany(6, seed => new Commander(seed, With(0, isBlown: false), commands: false));
-        Assert.True(played.Count(commander => commander.Run.Ending?.Success == Success.Full) <= 3);
+        var played = PlayMany(8, seed => new Commander(seed, With(neighbours, isBlown: false), commands: false));
+        Assert.True(played.Count(commander => commander.Run.Ending?.Success == Success.Full) <= 4);
     }
 
     [Fact]

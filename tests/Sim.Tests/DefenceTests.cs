@@ -223,4 +223,60 @@ public class DefenceTests
         Assert.True(nearest < 75, $"{nearest:0} m");
         Assert.Equal(JsonSerializer.Serialize(session.Current with { Events = [] }, Json), JsonSerializer.Serialize(loaded.Current with { Events = [] }, Json));
     }
+
+    /// <summary>A closed ring of wire around the base, except on the roads.</summary>
+    private static void Fence(Simulation simulation, float radius)
+    {
+        var home = simulation.World.Operation!.Sides[0].Base.Centre;
+        for (var angle = 0f; angle < MathF.Tau; angle += 0.5f / radius)
+        {
+            var place = home + Formations.Direction(angle) * radius;
+            var cell = simulation.Map.CellOf(place);
+            if (simulation.Map.TerrainAt(place) != Terrain.Road && !simulation.World.Works.IsObstacle(cell) && simulation.World.Works.IsOpen(cell, WorkKind.Wire))
+                simulation.World.Works.Raise(0, WorkKind.Wire, place);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_wave_brings_engineers_only_against_obstacles(bool hasWire)
+    {
+        var simulation = Create();
+        if (hasWire) Fence(simulation, 40);
+        simulation.Submit(0, new CallWaveCommand());
+        Run(simulation, 1);
+
+        Assert.Equal(WavePhase.Assault, WavesOf(simulation).Phase);
+        Assert.Equal(hasWire ? 1 : 0, simulation.Squads.Count(squad => squad is { Player: 1, Type: SquadType.Engineer }));
+    }
+
+    [Fact]
+    public void Its_engineers_open_a_way_through_wire_that_closes_the_whole_way_in_behind_smoke()
+    {
+        var simulation = Create();
+        Fence(simulation, 40);
+        // Nobody shoots, but somebody is still there.
+        foreach (var man in MenOf(simulation, 0).Where(man => man.Squad.Type != SquadType.Medic)) man.Condition.Evacuate();
+        var bot = new WaveBot(1, simulation.Map);
+        simulation.Submit(0, new CallWaveCommand());
+        Run(simulation, 1);
+
+        Vector2? gap = null;
+        var smokes = 0;
+        for (var i = 0; i < 300 * Simulation.TicksPerSecond && (gap is null || simulation.World.Works.ObstaclesNear(gap.Value, 3, 1).Count > 0); i++)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)).ToList())
+            {
+                if (command is ActCommand { Deed: Deed.Clear } clear) gap ??= clear.Target;
+                if (command is ActCommand { Deed: Deed.Smoke } && gap is null) smokes++;
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+
+        Assert.NotNull(gap);
+        Assert.True(smokes > 0, "They went to work without smoke.");
+        Assert.Empty(simulation.World.Works.ObstaclesNear(gap.Value, 3, 1));
+    }
 }
