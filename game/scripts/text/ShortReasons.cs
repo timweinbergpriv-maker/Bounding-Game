@@ -34,6 +34,7 @@ public static class ShortReasons
         ["Sitzt schon in einem Fahrzeug"] = "Sitzt schon auf",
         ["Dort steht kein eigenes Fahrzeug"] = "Kein Fahrzeug dort",
         ["Kein Platz mehr im Fahrzeug"] = "Fahrzeug ist voll",
+        ["Schwerverletzte können nicht einsteigen"] = "Nur Schwerverletzte",
         ["Geht nicht mit einem Fahrzeug"] = "Nicht mit Fahrzeug",
         ["Zu weit weg zum Schießen"] = "Zu weit weg",
         ["Kein freies Schussfeld dorthin"] = "Kein Schussfeld",
