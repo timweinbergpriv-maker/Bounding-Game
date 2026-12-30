@@ -169,7 +169,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
                 // The victim is pulled along behind the rescuer.
                 var offset = victim.Position - soldier.Position;
                 var pulled = soldier.Position + Vector2.Normalize(offset + new Vector2(0.001f, 0)) * 0.8f;
-                if (soldier.Lift > 0 || victim.Lift > 0) victim.Follow(soldier, offset.Length() > 0.8f ? pulled : victim.Position);
+                if (soldier.Climbed is not null || soldier.Storey > 0 || victim.Climbed is not null || victim.Storey > 0) victim.Follow(soldier, offset.Length() > 0.8f ? pulled : victim.Position);
                 else if (offset.Length() > 0.8f && world.Map.IsPassable(pulled)) victim.Position = pulled;
                 return ActionStatus.Running;
             }

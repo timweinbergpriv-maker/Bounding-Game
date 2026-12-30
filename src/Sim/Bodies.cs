@@ -236,6 +236,8 @@ internal sealed class Bodies(World world)
     private bool CanShift(Soldier man, Vector2 place)
     {
         var map = world.Map;
+        // Beyond the edge the cell is cut off to the last one on the map, so it would look like the same one.
+        if (!map.Contains((int)MathF.Floor(place.X), (int)MathF.Floor(place.Y))) return false;
         int cell = map.CellOf(man.Position), next = map.CellOf(place);
         if (cell == next) return true;
         if (man.Storey > 0) return map.HouseAt(man.Position) is { } house && house.CanStepUpstairs(man.Position, place) && house.UpstairsAt((int)place.X, (int)place.Y) != Terrain.Window;

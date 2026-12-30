@@ -52,6 +52,22 @@ public class BodiesTests
         Assert.True(Vector2.Distance(one.Position, other.Position) > 0.45f);
     }
 
+    [Theory]
+    [InlineData(0.02f, 30)]
+    [InlineData(59.98f, 30)]
+    [InlineData(30, 0.02f)]
+    [InlineData(30, 59.98f)]
+    public void Nobody_is_pushed_off_the_map(float x, float z)
+    {
+        var (simulation, one, other) = TwoMen();
+        var inwards = Vector2.Normalize(new Vector2(30, 30) - new Vector2(x, z));
+        (one.Position, other.Position) = (new(x, z), new Vector2(x, z) + inwards * 0.1f);
+        foreach (var man in new[] { one, other }) simulation.World.Combat.Strike(man, Wound.Critical);
+        Run(simulation, 2);
+        Assert.All(new[] { one, other }, man => Assert.True(man.Position is { X: >= 0 and < 60, Y: >= 0 and < 60 }, man.Position.ToString()));
+        Assert.True(Vector2.Distance(one.Position, other.Position) > 0.2f);
+    }
+
     /// <summary>How far men who stand so far beside it are thrown, over many matches, by those who fall.</summary>
     private static List<Vector2> Thrown(Explosive explosive, Vector2 beside, Action<GameMap>? build = null, Stance stance = Stance.Standing)
     {
