@@ -83,7 +83,7 @@ internal sealed class Bodies(World world)
         if (moved == Vector2.Zero && share < 1 && weight > 0) Shift(man, (1 - share) * push);
     }
 
-    /// <summary>How readily he is moved: not at all when he is dead, or at work, or at a window, and before those who stand if he walks.</summary>
+    /// <summary>How readily he is moved: not at all when he is dead or at a window, hardly at work or right behind sandbags or a wall, and before those who stand if he walks.</summary>
     private float WeightOf(Soldier man)
     {
         // In a doorway there is no room to step aside. Pushed against its jambs, a crowd would never get through.
@@ -91,7 +91,8 @@ internal sealed class Bodies(World world)
         if (!man.Condition.IsConscious) return world.Tick - man.FellAt < World.Ticks(FallSeconds) && man.Rescuer is null ? 1 : 0;
         if (man.Rescuer is not null || world.Map.IsPost((int)man.Position.X, (int)man.Position.Y)) return 0;
         if (IsWalking(man)) return 1;
-        return man.Action is { Gesture: not Gesture.None } ? 0.001f : 0.05f;
+        // His place right behind sandbags or a wall he keeps like a man at work: a step back and his rifle no longer reaches over.
+        return man.Action is { Gesture: not Gesture.None } || world.IsBreastwork(man.Position, Formations.Direction(man.Facing)) ? 0.001f : 0.05f;
     }
 
     private static bool IsWalking(Soldier man) => man.Velocity.LengthSquared() > WalkingSpeed * WalkingSpeed;

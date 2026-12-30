@@ -148,6 +148,42 @@ internal sealed class World
         return Map.Contains(x + stepX, z + stepZ) && Map[x + stepX, z + stepZ] == Terrain.Sandbags;
     }
 
+    /// <summary>
+    /// The edge a man at the place fires over when he looks that way: the sill of his window, the
+    /// rim of his hole or trench, or sandbags or a low wall right in front of him. Null in the open.
+    /// </summary>
+    public Edge? EdgeAt(Vector2 place, Vector2 towards)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        if (!Map.Contains(x, z) || towards.LengthSquared() < 0.0001f) return null;
+        var step = Vector2.Normalize(towards);
+        if (Map.IsPost(x, z))
+        {
+            var (outX, outZ) = Map.OutwardOf(x, z);
+            return step.X * outX + step.Y * outZ > 0.38f ? new Edge(Rest.Sill, Building.WindowSill) : null;
+        }
+        int stepX = MathF.Abs(step.X) > 0.38f ? MathF.Sign(step.X) : 0, stepZ = MathF.Abs(step.Y) > 0.38f ? MathF.Sign(step.Y) : 0;
+        // Looking across a corner he has the edge in front of him when it runs on to either side.
+        ReadOnlySpan<(int X, int Z)> ahead = stepX != 0 && stepZ != 0 ? [(stepX, stepZ), (stepX, 0), (0, stepZ)] : [(stepX, stepZ)];
+        var depth = Map.DugAt(x, z);
+        foreach (var (dx, dz) in ahead)
+        {
+            if (!Map.Contains(x + dx, z + dz)) continue;
+            if (Map[x + dx, z + dz] is Terrain.Sandbags or Terrain.LowWall)
+                return new Edge(Map[x + dx, z + dz] == Terrain.Sandbags ? Rest.Sandbags : Rest.Wall, Map.ObstacleHeight(x + dx, z + dz) + depth);
+            if (depth - Map.DugAt(x + dx, z + dz) >= ShallowestRim) return new Edge(Rest.Rim, depth - Map.DugAt(x + dx, z + dz));
+        }
+        return null;
+    }
+
+    private const float ShallowestRim = 0.3f;
+
+    /// <summary>True right behind sandbags or a low wall. Nobody lies flat there: he could not fire over them, and squatting is as safe.</summary>
+    public bool IsBreastwork(Vector2 place, Vector2 towards) => EdgeAt(place, towards) is { Kind: Rest.Sandbags or Rest.Wall };
+
+    /// <summary>The place in the same cell that is right at the sandbags or the wall on that side, or the place itself.</summary>
+    public Vector2 Snug(Vector2 place, Vector2 towards) => Map.Snug(place, towards);
+
     /// <summary>True when a man of the player is close enough to the place to see what lies there.</summary>
     public bool IsNearAnyOf(int player, Vector2 place) => Soldiers.Any(man => man.Squad.Player == player && man.Condition.IsConscious
         && Vector2.Distance(man.Position, place) <= Balance.Default.Operation.KnowRange);

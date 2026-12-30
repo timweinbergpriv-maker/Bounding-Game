@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 47;
+    public const int Version = 48;
 
     public const int DefaultPort = 24680;
 }

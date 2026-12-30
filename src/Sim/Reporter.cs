@@ -68,7 +68,8 @@ internal static class Reporter
         return new SoldierState(soldier.Id, soldier.Squad.Id, soldier.Squad.Player, soldier.Weapon.Type, soldier.Position,
             soldier.Facing, soldier.Stance, soldier.TopHeight, soldier.Activity, condition.Wound, details,
             soldier.Lift - soldier.World.Map.DugAt((int)soldier.Position.X, (int)soldier.Position.Y), GestureOf(soldier),
-            soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null, soldier.IsKnockedDown);
+            soldier.Gear?.Type ?? GearType.None, soldier.Vehicle is not null, soldier.IsKnockedDown,
+            soldier.Rest?.Kind ?? Rest.None, soldier.Rest?.Height ?? 0);
     }
 
     private static Gesture GestureOf(Soldier soldier)

@@ -46,7 +46,7 @@ internal static class OperationLesson
             {
                 PointsAt = ScreenPart.Operation,
                 HintAfter = 45,
-                Hint = "Hast du die Pioniere weggeschickt? Ein Rechtsklick auf die Baustelle bringt sie wieder an die Arbeit.",
+                Hint = "Hast du die Pioniere weggeschickt? Ein Rechtsklick auf die Baustelle bringt sie wieder an die Arbeit. Mehrere Gebäude bauen sie von selbst nacheinander.",
             },
 
             new Step("op_trucks", "Der Nachschub kommt mit Lastwagen, vom Kartenrand und von jedem Ort, den du hältst. "
@@ -87,7 +87,7 @@ internal static class OperationLesson
             },
 
             new Step("op_replace", "Hat ein Trupp Leute verloren, stell ihn an deinen Stützpunkt oder an einen Vorposten. "
-                + "Der nächste Lastwagen vom Kartenrand bringt bis zu vier Ersatzleute mit, jeder kostet 12 Nachschub. "
+                + "Der nächste Lastwagen vom Kartenrand bringt ein paar Ersatzleute mit. Sie kosten Nachschub, Scharfschützen zum Beispiel mehr als einfache Schützen. "
                 + "Die Neuen sind unerfahren, und mehr Soldaten, als du höchstens haben kannst, kommen nicht.")
             {
                 PointsAt = ScreenPart.Operation,
