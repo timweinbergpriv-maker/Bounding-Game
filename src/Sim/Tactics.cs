@@ -1116,7 +1116,7 @@ internal sealed partial class Tactics(World world, Squad squad)
             return;
         }
 
-        if (Drill == Drill.March && Hunt(fit)) return;
+        if ((Drill is Drill.March or Drill.Bounding || (Drill == Drill.Support && _supported is null)) && Hunt(fit)) return;
 
         switch (Drill)
         {
