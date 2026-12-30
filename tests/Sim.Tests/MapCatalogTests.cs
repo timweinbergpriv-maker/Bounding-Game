@@ -18,7 +18,7 @@ public class MapCatalogTests
         ["forest-3"] = 12861474361243662046,
         ["old-town-1"] = 2209983361872537125,
         ["winter-1"] = 3237515231221158268,
-        ["desert-1"] = 6000193312783435329,
+        ["desert-2"] = 17575127965986854357,
     };
 
     private static GameMap Make(string code) => MapCatalog.Find(code)!.Create();

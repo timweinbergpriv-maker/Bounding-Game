@@ -71,9 +71,9 @@ public sealed record HouseStyle(HouseLook Look, Color Plaster)
 
     /// <summary>
     /// How high the walls are. Bullets stop at the height of the building, which is a little above the eaves.
-    /// Where men walk about upstairs they need a ceiling above their heads.
+    /// Where men walk about upstairs they need a ceiling above their heads, and on a roof a parapet in front of them.
     /// </summary>
-    public float WallHeight(Building building, float span) => building.Stairs is not null
-        ? HouseModel.WallsOverUpperFloor
+    public float WallHeight(Building building, float span) => building.HasTerrace ? Building.StoreyHeight + Building.ParapetHeight
+        : building.Stairs is not null ? HouseModel.WallsOverUpperFloor
         : Mathf.Max(2.7f, building.Height - span / 2 * Math.Min(Pitch, 0.84f) * 0.35f);
 }

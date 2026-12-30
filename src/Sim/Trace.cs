@@ -99,9 +99,12 @@ public static class Trace
         map.HouseAt(crossing.X, crossing.Z) is { Storeys: > 1 } house && map[crossing.X, crossing.Z] != Terrain.Stairs
         && (crossing.EnterHeight < house.Floor + Building.StoreyHeight) != (crossing.ExitHeight < house.Floor + Building.StoreyHeight);
 
-    /// <summary>True for a line that comes down into a room from above the walls: the roof is in its way.</summary>
+    /// <summary>
+    /// True for a line that comes down into a room from above the walls: the roof is in its way.
+    /// A roof that men walk on is the floor of its upper storey, with nothing over it.
+    /// </summary>
     private static bool IsUnderRoof(GameMap map, in Crossing crossing) =>
-        map.HouseAt(crossing.X, crossing.Z) is { } house
+        map.HouseAt(crossing.X, crossing.Z) is { HasTerrace: false } house
         && MathF.Max(crossing.EnterHeight, crossing.ExitHeight) > house.Floor + house.Height;
 
     /// <summary>

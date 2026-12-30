@@ -84,7 +84,7 @@ internal sealed class Walk(World world, Soldier soldier, Vector2 goal, int store
         while (soldier.Climbed is null && _step < _path.Count && Vector2.Distance(soldier.Position, _path[_step]) < Within()) _step++;
         if (_step == _path.Count) return true;
         var ahead = world.Navigation.OnStairs(soldier, _path[_step]) ?? Vector2.Normalize(_path[_step] - soldier.Position);
-        soldier.WantedVelocity = ahead * speed * world.Navigation.SpeedAt(soldier.Position);
+        soldier.WantedVelocity = ahead * speed * world.Navigation.SpeedUnder(soldier);
         soldier.WantedFacing = Formations.Facing(ahead);
         return false;
 
@@ -150,8 +150,11 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         {
             // Up and running while he can, crawling on when the fire forces him down.
             var isDown = soldier.Condition.Pressure >= Pressure.Pinned;
-            soldier.Stance = isDown ? Stance.Prone : Stance.Standing;
-            var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[Approach.Fast];
+            // On a roof he stays below the parapet on his way to the man.
+            var isStooped = !isDown && soldier.IsOnRoof;
+            if (isStooped) soldier.Crouch();
+            else (soldier.Stance, soldier.RaisedTo) = (isDown ? Stance.Prone : Stance.Standing, null);
+            var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[isStooped ? Approach.Stealthy : Approach.Fast];
             if (!_approach.Step(pace) && !soldier.IsBeside(victim, 1)) return ActionStatus.Running;
             if (kind == RescueKind.Haul) victim.TakeAway();
             // Whoever is still conscious is looked after right where he is.

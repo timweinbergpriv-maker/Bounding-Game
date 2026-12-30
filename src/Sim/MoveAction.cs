@@ -247,7 +247,7 @@ internal sealed class MoveAction(
     private void WatchProgress(Soldier soldier)
     {
         // Getting through wire is slow, but it is not being stuck.
-        var slowness = world.Navigation.SpeedAt(soldier.Position);
+        var slowness = world.Navigation.SpeedUnder(soldier);
         _stuckTicks = Vector2.Distance(_lastPosition, soldier.Position) < 0.01f * slowness ? _stuckTicks + 1 : 0;
         _lastPosition = soldier.Position;
         // Pushed to and fro between a wall and a vehicle he moves all the time and still does not get on.
@@ -280,16 +280,27 @@ internal sealed class MoveAction(
     /// <summary>True for a man who crawls for his life, out of a house a tank fires at: he is faster than one who crawls on under fire.</summary>
     public bool IsHasty { get; init; }
 
+    private bool _isStooped;
+
     private float TakeStanceAndPace(Soldier soldier)
     {
         var condition = soldier.Condition;
         var ground = world.Navigation.SpeedFor(soldier) * soldier.Pace;
+        if (_isStooped) (soldier.RaisedTo, _isStooped) = (null, false);
         if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
         {
             soldier.Stance = Stance.Prone;
             // Falling back with the squad he crawls for his life as well.
             var isHasty = IsHasty || (Kind == ActionKind.FollowOrder && soldier.Squad.Tactics.Drill == Drill.BreakAway);
             return (isHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
+        }
+
+        // On a roof the parapet is all the cover there is: with the enemy about he crosses it bent double, below its top.
+        if (soldier.IsOnRoof && soldier.Squad.IsInCombat)
+        {
+            _isStooped = true;
+            soldier.Crouch();
+            return Values.Speeds[Approach.Stealthy] * ground;
         }
 
         // In contact nobody strolls: short, fast bounds instead. Creeping is over as well once the squad
