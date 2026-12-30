@@ -175,7 +175,7 @@ public static class Evergreens
             arrays[(int)Mesh.ArrayType.TexUV] = _pictures.ToArray();
             arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
             arrays[(int)Mesh.ArrayType.Index] = _corners.ToArray();
-            trunk.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            trunk.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
             trunk.SurfaceSetMaterial(trunk.GetSurfaceCount() - 1, material);
             return trunk;
         }
