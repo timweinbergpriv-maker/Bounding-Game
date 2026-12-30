@@ -13,9 +13,9 @@ public class ArtilleryTests
     private static readonly Vector2 Field = new(100, 30);
 
     /// <summary>An operation in which nobody acts by himself, with guns that are ready and one squad of the first player as spotters.</summary>
-    private static (Simulation Simulation, Squad Spotters) Ready(uint seed = 1, float distance = 90)
+    private static (Simulation Simulation, Squad Spotters) Ready(uint seed = 1, float distance = 90, Daylight daylight = Daylight.Day)
     {
-        var simulation = new Simulation(new GameMap(200, 200), seed);
+        var simulation = new Simulation(new GameMap(200, 200) { Conditions = new(daylight) }, seed);
         simulation.BeginOperation();
         var spotters = simulation.AddSquad(0, SquadType.Rifle, Field + new Vector2(0, distance), -MathF.PI / 2);
         foreach (var squad in simulation.Squads)
@@ -204,6 +204,35 @@ public class ArtilleryTests
         var clouds = simulation.TakeSnapshot(0).Smoke;
         Assert.True(clouds.Count(cloud => Vector2.Distance(new(cloud.Centre.X, cloud.Centre.Z), place) < 35) >= Rules.Calls[FireKind.Smoke].Shells);
         Assert.All(spotters.Members, man => Assert.Equal(Wound.None, man.Condition.Wound));
+    }
+
+    [Fact]
+    public void Flares_light_up_the_night_for_a_while_and_hurt_nobody()
+    {
+        var (simulation, spotters) = Ready(daylight: Daylight.Night);
+        // Own men below do not stop them.
+        Call(simulation, spotters.Centre, FireKind.Flare);
+        Assert.Equal(500 - Rules.Calls[FireKind.Flare].Cost, SupplyOf(simulation), 3f);
+        var (blasts, _) = Watch(simulation);
+        Assert.Empty(blasts);
+        // Both sides see them.
+        for (var player = 0; player < 2; player++) Assert.Equal(Rules.Calls[FireKind.Flare].Shells, simulation.TakeSnapshot(player).Flares.Length);
+        Assert.True(StateOf(simulation).ReadyIn <= Rules.Calls[FireKind.Flare].ReadySeconds);
+        Assert.All(spotters.Members, man => Assert.Equal(Wound.None, man.Condition.Wound));
+
+        for (var i = 0; i < Rules.Flare.Seconds * Simulation.TicksPerSecond; i++) simulation.Step();
+        Assert.Empty(simulation.TakeSnapshot(0).Flares);
+    }
+
+    [Theory]
+    [InlineData(Daylight.Day, false)]
+    [InlineData(Daylight.Dusk, true)]
+    public void Nobody_fires_flares_by_day(Daylight daylight, bool isFired)
+    {
+        var (simulation, _) = Ready(daylight: daylight);
+        Assert.Equal(isFired ? FireProblem.None : FireProblem.Daylight, FireRules.Check(simulation.Map, simulation.TakeSnapshot(0), 0, FireKind.Flare, Field));
+        Call(simulation, Field, FireKind.Flare);
+        Assert.Equal(isFired, StateOf(simulation).Mission is not null);
     }
 
     [Fact]

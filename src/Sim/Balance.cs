@@ -13,8 +13,9 @@ public enum ObstacleMaterial : byte
     Earth,
 }
 
+/// <summary>The snow speed is the share of his speed that a man keeps who wades through snow.</summary>
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float SnowSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
@@ -76,8 +77,17 @@ public sealed record MortarValues(
     float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
     float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
-/// <summary>What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.</summary>
-public sealed record FireCallValues(float Cost, int Shells, float Scatter);
+/// <summary>
+/// What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.
+/// The guns take the next call after the ready seconds, or after those of all calls when there are none here.
+/// </summary>
+public sealed record FireCallValues(float Cost, int Shells, float Scatter, float? ReadySeconds = null);
+
+/// <summary>
+/// A flare that sinks on its parachute. It lights the ground up to the radius, all of it within the bright radius. Darkness left
+/// is the share of the darkness that stays there, height where it goes off and where it goes out.
+/// </summary>
+public sealed record FlareValues(float Seconds, float Radius, float BrightRadius, float DarknessLeft, float Height, float LowestHeight);
 
 /// <summary>
 /// The guns off the map. The first shell misses by up to the first error; whoever watches brings the error down to
@@ -87,7 +97,7 @@ public sealed record FireCallValues(float Cost, int Shells, float Scatter);
 public sealed record ArtilleryValues(
     Dictionary<FireKind, FireCallValues> Calls, float FirstReadySeconds, float ReadySeconds, float PrepareSeconds, float FlightSeconds,
     float CorrectSeconds, float SecondsBetweenShells, float FirstError, float RangingScatter, float Correction, float GoodEnough, int MostRangingShells,
-    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange);
+    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange, FlareValues Flare);
 
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is

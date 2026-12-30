@@ -166,7 +166,7 @@ internal sealed class Detours
         {
             var point = Vector2.Lerp(here, there, walked / length);
             if (!map.IsPassable(point)) return kept = Blocked;
-            effort += Sample / GameMap.Values(map.TerrainAt(point)).Speed;
+            effort += Sample / map.SpeedAt(point);
         }
         return kept = effort;
     }
@@ -255,7 +255,7 @@ internal sealed class Detours
                 Count(Vector2.Lerp(from, to, (float)part / parts));
                 (effort, part) = (0, part + 1);
             }
-            effort += Sample / GameMap.Values(map.TerrainAt(point)).Speed;
+            effort += Sample / map.SpeedAt(point);
         }
         Count(to);
         return (weight, seen);

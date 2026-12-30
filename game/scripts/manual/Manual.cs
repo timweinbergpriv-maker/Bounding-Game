@@ -228,10 +228,10 @@ public static class Manual
         Links = [SquadType.Drone, Topic.Jammer, WorkKind.DroneNet, kind == DroneKind.Scout ? Deed.Scout : Deed.DroneStrike],
     };
 
-    private static ManualPage Page(FireKind kind) => new(kind, kind == FireKind.Smoke ? "Artillerie: Rauch" : "Artillerie: Sprenggranaten",
+    private static ManualPage Page(FireKind kind) => new(kind, kind switch { FireKind.Smoke => "Artillerie: Rauch", FireKind.Flare => "Artillerie: Leuchtgeschosse", _ => "Artillerie: Sprenggranaten" },
         "Die Geschütze stehen außerhalb der Karte. Du rufst sie in einer Operation und in der Verteidigung und bezahlst mit Nachschub.", OperationText.HelpOf(kind))
     {
-        Key = Controls.Artillery, Facts = ManualFacts.Of(kind), Links = [WorkKind.Dugout, Topic.Supply],
+        Key = Controls.Artillery, Facts = ManualFacts.Of(kind), Links = kind == FireKind.Flare ? [Topic.Weather, Topic.Supply] : [WorkKind.Dugout, Topic.Supply],
     };
 
     private static ManualPage Page(StructureKind kind) => new(kind, OperationText.NameOf(kind),
@@ -379,9 +379,10 @@ public static class Manual
             Links = [Topic.Weather, Topic.EnemySigns, SquadType.Marksman, DroneKind.Scout],
         };
         yield return new(Topic.Weather, "Nacht und Wetter", "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest. Sie gelten für beide Seiten bis zum Ende. Oben im Bild steht, wie weit deine Leute gerade sehen.",
-            "Wärmebildgeräte sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer ist auch nachts weit zu sehen.")
+            "Wärmebildgeräte sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer ist auch nachts weit zu sehen. Mit Leuchtgeschossen der Artillerie machst du die Nacht für eine Weile hell.",
+            "Liegt Schnee, kommen Soldaten abseits der Straßen langsamer voran. Auf Straßen und auf dem Eis gehen sie so schnell wie sonst, stehen dort aber ohne Deckung.")
         {
-            Facts = ManualFacts.OfConditions(), Links = [Topic.Sight, SquadType.Marksman],
+            Facts = ManualFacts.OfConditions(), Links = [Topic.Sight, SquadType.Marksman, FireKind.Flare],
         };
         yield return new(Topic.Cover, "Deckung",
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",

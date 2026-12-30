@@ -128,7 +128,11 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
         var commands = new List<Command>();
-        if (!CallArtillery(snapshot, state, units, commands)) Provide(snapshot, state, own, units, home, commands);
+        if (!CallArtillery(snapshot, state, units, commands))
+        {
+            LightUp(snapshot, state, units, commands);
+            Provide(snapshot, state, own, units, home, commands);
+        }
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
         _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);

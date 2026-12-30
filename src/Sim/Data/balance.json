@@ -4,6 +4,7 @@
     "crawlSpeed": 0.5,
     "tiredSpeed": 2.0,
     "stoopedSpeed": 2.5,
+    "snowSpeed": 0.75,
     "paceSpread": 0.05,
     "acceleration": 8.0,
     "turnRate": 8.0,
@@ -196,11 +197,13 @@
   "artillery": {
     "calls": {
       "Explosive": { "cost": 120, "shells": 8, "scatter": 20 },
-      "Smoke": { "cost": 50, "shells": 6, "scatter": 15 }
+      "Smoke": { "cost": 50, "shells": 6, "scatter": 15 },
+      "Flare": { "cost": 30, "shells": 3, "scatter": 35, "readySeconds": 25 }
     },
     "firstReadySeconds": 180, "readySeconds": 150, "prepareSeconds": 15, "flightSeconds": 8, "correctSeconds": 5, "secondsBetweenShells": 2,
     "firstError": 40, "rangingScatter": 4, "correction": 0.4, "goodEnough": 14, "mostRangingShells": 2,
-    "spotterRange": 300, "ownMenClearance": 65, "holdSeconds": 20, "whistleSeconds": 1.6, "whistleRange": 70
+    "spotterRange": 300, "ownMenClearance": 65, "holdSeconds": 20, "whistleSeconds": 1.6, "whistleRange": 70,
+    "flare": { "seconds": 70, "radius": 100, "brightRadius": 50, "darknessLeft": 0.25, "height": 70, "lowestHeight": 18 }
   },
   "mortar": {
     "shortestRange": 60, "range": 450, "flightSeconds": 7, "longerSeconds": 7, "setUpSeconds": 7, "secondsBetweenBombs": 3,

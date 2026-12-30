@@ -85,6 +85,7 @@ internal readonly record struct WireMission(int Id, byte Kind, WireRoute Points,
 
 internal readonly record struct WireSuspicion(byte Kind, ushort X, ushort Y, ushort Uncertainty);
 
+internal readonly record struct WireFlare(short X, short Y, short Z, byte Strength);
 internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radius, byte Strength);
 
 /// <summary>A hole, a piece of trench, of sandbags or of an obstacle, by its cell. Kind holds the owner in its upper four bits. Progress runs from 0 to 255.</summary>
@@ -132,6 +133,7 @@ internal sealed record WireSnapshot(
     public WireAir Air { get; init; } = WireAir.Empty;
     public WireVehicle[] Vehicles { get; init; } = [];
     public WirePlanned[] Planned { get; init; } = [];
+    public WireFlare[] Flares { get; init; } = [];
 }
 
 /// <summary>
@@ -252,6 +254,7 @@ internal static class WireForm
         {
             Air = WireAir.ToWire(snapshot.Air),
             Vehicles = [.. snapshot.Vehicles.Select(WireVehicles.ToWire)],
+            Flares = [.. snapshot.Flares.Select(flare => new WireFlare(Shot(flare.Position.X), Shot(flare.Position.Y), Shot(flare.Position.Z), Small(flare.Strength * StrengthSteps)))],
             Planned = [.. snapshot.Planned.Select(work => new WirePlanned((ushort)work.X, (ushort)work.Z, (byte)work.Kind, work.Plan, work.IsIdle))],
         };
     }
@@ -383,6 +386,7 @@ internal static class WireForm
             Operation = wire.Operation?.ToState(),
             Air = wire.Air.ToState(),
             Vehicles = [.. wire.Vehicles.Select(WireVehicles.ToState)],
+            Flares = [.. wire.Flares.Select(flare => new FlareState(new Vector3(flare.X, flare.Y, flare.Z) / ShotSteps, flare.Strength / StrengthSteps))],
             Planned = [.. wire.Planned.Select(work => new PlannedWork(work.X, work.Z, Known<WorkKind>(work.Kind), work.Plan, work.IsIdle))],
         };
     }

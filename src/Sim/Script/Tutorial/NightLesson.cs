@@ -47,9 +47,15 @@ internal static class NightLesson
             new Step("night_flash", "Mündungsfeuer sieht man nachts, so weit der Blick reicht. Wer schießt, verrät sich also. "
                 + "Schieß im Dunkeln nur, wenn es sich lohnt, und wechsle danach die Stellung."),
 
+            new Step("night_flares", "In einer Operation kann die Artillerie nachts Leuchtgeschosse schießen. Sie erhellen eine Stelle für gut eine Minute, "
+                + "und wer darin steht, ist für alle weit zu sehen. Lass sie über dem Gegner aufgehen, nicht über deinen eigenen Leuten."),
+
             new Step("weather", "Auch das Wetter zählt. Im Nebel sieht niemand weit, auch kein Wärmebildgerät. "
                 + "Regen und Schnee nehmen Sicht, schlucken Geräusche und machen Schüsse ungenauer. So kommst du leichter unbemerkt heran. "
                 + "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest."),
+
+            new Step("snow", "Liegt Schnee, kommen deine Leute abseits der Straßen langsamer voran. Plan dafür mehr Zeit ein, vor allem auf freiem Feld. "
+                + "Auf Straßen und auf zugefrorenen Seen geht es so schnell wie sonst, aber dort gibt es kaum Deckung."),
         ])
     {
         WhenWon = "Jetzt findest du dich auch nachts zurecht. Vergiss nicht: Was dir die Sicht nimmt, nimmt sie auch dem Gegner.",
