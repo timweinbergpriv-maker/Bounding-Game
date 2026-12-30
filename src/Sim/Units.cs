@@ -277,6 +277,12 @@ public sealed class Soldier
     /// <summary>Makes him decide anew at once instead of at his next regular turn.</summary>
     internal void Reconsider() => _mind.IsUrgent = true;
 
+    /// <summary>May a man whom fire holds down crawl on to this point of his way?</summary>
+    internal bool CrawlsTo(Vector2 next) => _mind.CrawlsTo(Destination, next);
+
+    /// <summary>His way leads into the fire: he stays down for now and tries again later.</summary>
+    internal void WaitToCrawl() => _mind.WaitToCrawl();
+
     /// <summary>True for a house he will not go into or stay in, because a tank has it under its gun.</summary>
     internal bool Shuns(Building house) => _mind.IsDeathTrap(house);
 
