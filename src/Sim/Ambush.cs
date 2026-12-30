@@ -33,21 +33,27 @@ internal static class Ambush
         {
             if (!map.Contains((int)place.X, (int)place.Y) || !world.Places.CanStandAt((int)place.X, (int)place.Y) || map.IsRoom((int)place.X, (int)place.Y)) continue;
             var cell = map.CellOf(place);
-            if (!map.AreConnected(here, cell) || !world.Rockets.ReachesFrom(place, target)) continue;
             var cover = world.Cover.Protection(cell, target - place, Stance.Kneeling) / 100f;
             var harm = vehicle is null ? 1 : MathF.Min(1, world.Vehicles.Harm(vehicle, place, Explosive.Rocket));
             if (cover < LeastCover || harm < LeastHarm) continue;
-            var points = cover + harm - 0.6f * Vector2.Distance(place, from) / farthest - (others.Count > 0 ? 1.5f * world.Exposure.At(place, others) : 0);
+            // The line and the view of the others cost the most to find out, so only a place that could still be the best is asked for them.
+            var points = cover + harm - 0.6f * Vector2.Distance(place, from) / farthest;
+            if (points <= most || !map.AreConnected(here, cell) || !world.Rockets.ReachesFrom(place, target)) continue;
+            if (others.Count > 0) points -= 1.5f * world.Exposure.At(place, others);
             if (points > most) (best, most) = (place, points);
         }
         return best;
     }
 
-    /// <summary>Places on rings around a point.</summary>
-    public static IEnumerable<Vector2> Rings(Vector2 around, float first, float last, float step, int directions)
+    /// <summary>
+    /// Every place around a point, the middle of each cell. Cover is a matter of one metre: behind a corner
+    /// or a trunk there is one good cell, which a coarser search walks past.
+    /// </summary>
+    public static IEnumerable<Vector2> Around(Vector2 point, float radius)
     {
-        for (var distance = first; distance <= last; distance += step)
-            for (var turn = 0; turn < directions; turn++)
-                yield return around + Formations.Direction(turn * MathF.Tau / directions) * distance;
+        var (middle, reach) = (new Vector2(MathF.Floor(point.X) + 0.5f, MathF.Floor(point.Y) + 0.5f), (int)radius);
+        for (var z = -reach; z <= reach; z++)
+            for (var x = -reach; x <= reach; x++)
+                if (x * x + z * z <= radius * radius) yield return middle + new Vector2(x, z);
     }
 }
