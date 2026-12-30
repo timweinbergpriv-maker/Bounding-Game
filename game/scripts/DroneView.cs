@@ -40,8 +40,15 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         foreach (var now in air.Drones)
         {
             seen.Add(now.Id);
-            // One that has just been launched or noticed has no earlier place to blend from.
-            Place(now, before.GetValueOrDefault(now.Id, now), (float)delta);
+            try
+            {
+                // One that has just been launched or noticed has no earlier place to blend from.
+                Place(now, before.GetValueOrDefault(now.Id, now), (float)delta);
+            }
+            catch (Exception problem)
+            {
+                Faults.Note(problem);
+            }
         }
         foreach (var id in _fliers.Keys.Where(id => !seen.Contains(id)).ToList())
         {
