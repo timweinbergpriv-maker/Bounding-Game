@@ -191,12 +191,15 @@ public sealed class Stage
         _simulation.BeginLesson();
         _names.Add(riflemen, Squads.First(squad => squad.Type == SquadType.Rifle).Id);
         _names.Add(engineers, Squads.First(squad => squad.Type == SquadType.Engineer).Id);
+        foreach (var name in new[] { riflemen, engineers }) this[name].StaysTogether = true;
     }
 
     /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
     public Squad Add(string name, int player, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit>? men = null)
     {
         var squad = _simulation.AddSquad(player, type, place, facing, men);
+        // The script asks for it by this name to the end, so its men stay its men.
+        squad.StaysTogether = true;
         _names.Add(name, squad.Id);
         return squad;
     }
