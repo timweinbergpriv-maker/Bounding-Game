@@ -26,7 +26,9 @@ public partial class IntroFilm : Node3D
     public const float NameAt = TitleAt + 2.6f;
 
     /// <summary>The hand grenade leaves his hand, and it goes off in the house.</summary>
-    private const float LetsGo = 1.75f, GoesOff = 0.35f;
+    private const float LetsGo = 1.8f, GoesOff = 0.35f;
+
+    private const float CloseUp = 3;
 
     /// <summary>The flash of the machine gun is to be seen from the far end of the road.</summary>
     private const float GunFlash = 2.6f;
@@ -61,6 +63,7 @@ public partial class IntroFilm : Node3D
     private GrenadeEffects _blasts = null!;
     private DirectionalLight3D _light = null!;
     private IntroAir _air = null!;
+    private BattlefieldView _field = null!;
     private Shot? _now;
     private float _jolt;
 
@@ -80,7 +83,14 @@ public partial class IntroFilm : Node3D
     public IEnumerable<Action> Parts()
     {
         var field = new BattlefieldView(_session.Map, hasFlags: false);
-        yield return () => AddChild(field);
+        yield return () =>
+        {
+            _field = field;
+            // The camera is close to the ground, so what is far away keeps its details longer.
+            Scatter.Closeness = CloseUp;
+            AddChild(field);
+            Scatter.Closeness = 1;
+        };
         yield return () =>
         {
             AddChild(_camera);
@@ -248,11 +258,11 @@ public partial class IntroFilm : Node3D
     {
         var place = Behind(7);
         return new(Throw, 40, t => Look(On(102.9f, 81.9f - 0.08f * t, 1.45f), On(105.9f, 68, 2.5f)),
-            [Actor(6, (t, _) => BodyPose.Throwing(t / 2.35f), new IntroMan.Mark(-2, place.X - 0.4f, place.Y + 0.1f, 2, Stance.Kneeling)), Kneeling(4, place + new SimVector(1.7f, 0.1f), 0)])
+            [Actor(6, (t, _) => BodyPose.KneelThrowing(t - LetsGo + BodyPose.KneelThrowRelease), new IntroMan.Mark(-2, place.X - 0.4f, place.Y + 0.1f, 2, Stance.Kneeling)), Kneeling(4, place + new SimVector(1.7f, 0.1f), 0)])
         {
             Incoming = [.. Sweep(0.15f, 7, 100, 92, 99, 99), .. Sweep(1.2f, 6, 99, 96, 100.4f, 90)],
             Lens = _ => new(Near: 2, Far: 0, 0.04f),
-            Events = [(LetsGo, () => _blasts.ShowThrow(On(place.X - 0.7f, place.Y - 0.6f, 1.7f), Gun + new Vector3(0, 0, -1), 1.05f))],
+            Events = [(LetsGo, () => _blasts.ShowThrow(On(place.X - 0.6f, place.Y - 0.5f, 1.75f), Gun + new Vector3(0, 0, -1), 1.05f))],
         };
     }
 
@@ -260,7 +270,7 @@ public partial class IntroFilm : Node3D
     private Shot IntoTheWindow() => new(Window, 24, t => Look(On(103.2f, 75.6f, 1.6f), Gun + new Vector3(0.15f, -0.35f, 0)), [])
     {
         Incoming = [.. Sweep(0.05f, 4, 99, 96, 100, 92)],
-        Events = [(0.02f, _blasts.ForgetThrown), (0.04f, () => _blasts.ShowThrow(On(104.6f, 73.4f, 2.7f), Gun + new Vector3(0, -0.1f, -1.2f), 0.8f))],
+        Events = [(0.02f, _blasts.ForgetThrown), (0.04f, () => _blasts.ShowThrow(On(106.7f, 73.4f, 2.5f), Gun + new Vector3(0, -0.1f, -1.2f), 0.8f))],
     };
 
     /// <summary>A dull blow in the house, and the gun is silent.</summary>
@@ -278,7 +288,11 @@ public partial class IntroFilm : Node3D
                 (0.02f, _blasts.ForgetThrown),
                 (GoesOff, () =>
                 {
-                    _blasts.ShowAt(Gun + new Vector3(0, -0.7f, 0.2f), 0);
+                    var foot = On(OpeningBattle.WindowAt.X, OpeningBattle.WindowAt.Y).Y;
+                    AddChild(new WindowBlast(Gun + new Vector3(0, 0, -0.2f), Vector3.Back, 0.9f, 1.25f, foot));
+                    var house = _field.Houses.First(house => house.Building.Contains(OpeningBattle.WindowAt - SimVector.UnitY));
+                    // It is built beside the film and appears a moment later, behind the dust.
+                    _field.ShowBlownWindow(house, Gun);
                     _jolt = 0.6f;
                 }),
             ],
@@ -341,7 +355,7 @@ public partial class IntroFilm : Node3D
     private IntroMan Firing(int number, int wall, float[] shots)
     {
         var place = Behind(wall);
-        return new(_session.Map, number, _uniform, [new(-2, place.X, place.Y, TurnToGun(place), Stance.Kneeling, 1.4f)]) { Shots = shots, Target = Gun };
+        return new(_session.Map, number, _uniform, [new(-2, place.X, place.Y, TurnToGun(place), Stance.Kneeling, 1.4f)]) { Effort = 0.6f, Shots = shots, Target = Gun };
     }
 
     /// <summary>He marches until that second, then runs out of the picture to his cover.</summary>
@@ -364,6 +378,7 @@ public partial class IntroFilm : Node3D
         var (way, back) = (BodyPose.CoverWay(BodyPose.CoverSeconds) - straight, from.Y - straight - cover.Y);
         return new(_session.Map, man, _uniform, [new(-2, from.X, from.Y), new(at, from.X, from.Y - straight), new(20, from.X - MathF.Sqrt(way * way - back * back), cover.Y)])
         {
+            Slides = true,
             Way = t => BodyPose.CoverWay(Mathf.Min(t - at, BodyPose.CoverSeconds)),
             Acting = (t, _) => t < at ? BodyPose.Marching(t + Contact - March, man) : BodyPose.Blend(BodyPose.Marching(t + Contact - March, man), BodyPose.TakingCover(t - at), Mathf.SmoothStep(at, at + 0.2f, t)),
         };
@@ -386,7 +401,7 @@ public partial class IntroFilm : Node3D
         var lane = IsLeft(from) ? 97.2f : 101.8f;
         IntroMan.Mark[] marks = [new(-2, start.X, start.Y, TurnToGun(start), Stance.Kneeling, 1.4f), new(0, lane, start.Y - 1.6f), new(0, lane, end.Y + 1.2f), new(20, end.X, end.Y, TurnToGun(end), Stance.Kneeling)];
         var length = marks.Zip(marks.Skip(1), (a, b) => new SimVector(b.X - a.X, b.Z - a.Z).Length()).Sum();
-        return new(_session.Map, number, _uniform, marks) { Way = t => Mathf.Clamp(BodyPose.SetOffWay(t - at + 0.2f), 0, length), Shots = shots ?? [], Target = Gun };
+        return new(_session.Map, number, _uniform, marks) { Effort = 0.8f, Way = t => Mathf.Clamp(BodyPose.SetOffWay(t - at + 0.2f), 0, length), Shots = shots ?? [], Target = Gun };
     }
 
     /// <summary>He comes out from behind a wall at a walk and turns into his lane. So many metres of the way are behind him when the picture begins.</summary>

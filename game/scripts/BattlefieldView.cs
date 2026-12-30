@@ -117,6 +117,13 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         else _building.Add((house, model, Task.Run(model is RuinModel ruin ? ruin.Build : ((HouseModel)model).Build)));
     }
 
+    /// <summary>Shows a sound house with one window blown out, as soon as that is built. The place is the middle of the window.</summary>
+    public void ShowBlownWindow(House house, Vector3 window)
+    {
+        var model = (HouseModel)ModelOf(house, 0, blownWindow: house.Place.AffineInverse() * window);
+        _building.Add((house, model, Task.Run(model.Build)));
+    }
+
     public bool IsBeingBuilt(House house) => _building.Exists(work => work.House == house);
 
     private readonly List<(House House, Node3D Model, Task Work)> _building = [];
@@ -152,7 +159,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         AddChild(model);
     }
 
-    private Node3D ModelOf(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null)
+    private Node3D ModelOf(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null, Vector3? blownWindow = null)
     {
         var (building, place) = (house.Building, house.Place);
         var style = HouseStyle.Of(building.Look, house.Number);
@@ -161,7 +168,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         var walls = style.WallHeight(building, span);
         var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
         return new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, style,
-            beside => Ground(place * beside) - place.Origin.Y, layout, damage) { Transform = place };
+            beside => Ground(place * beside) - place.Origin.Y, layout, damage) { Transform = place, BlownWindow = blownWindow };
     }
 
     private static float SpanOf(Building building) => Math.Min(building.Width, building.Depth);

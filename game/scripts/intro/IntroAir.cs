@@ -37,7 +37,7 @@ public partial class IntroAir(Camera3D camera, Environment air) : Node3D
             Lifetime = 7,
             Preprocess = 7,
             EmissionShape = CpuParticles3D.EmissionShapeEnum.Box,
-            EmissionBoxExtents = new Vector3(5, 1.8f, 6),
+            EmissionBoxExtents = new Vector3(5, 1.8f, 5),
             Direction = new Vector3(1, 0.2f, 0.3f),
             Spread = 40,
             Gravity = Vector3.Zero,
@@ -45,7 +45,7 @@ public partial class IntroAir(Camera3D camera, Environment air) : Node3D
             InitialVelocityMax = 0.3f,
             ScaleAmountMin = 0.004f,
             ScaleAmountMax = 0.011f,
-            Color = new Color(1.6f, 1.15f, 0.75f, 0.5f),
+            Color = new Color(1.1f, 0.8f, 0.55f, 0.4f),
             Mesh = FireEffects.Puff(isGlowing: true),
         });
     }
@@ -53,7 +53,7 @@ public partial class IntroAir(Camera3D camera, Environment air) : Node3D
     /// <summary>The dust is where the camera is.</summary>
     public override void _Process(double delta)
     {
-        _motes.GlobalPosition = camera.GlobalPosition - camera.GlobalBasis.Z * 6.5f;
+        _motes.GlobalPosition = camera.GlobalPosition - camera.GlobalBasis.Z * 7.5f;
         // From high above the ground is what counts.
         _motes.Visible = camera.GlobalPosition.Y < 12;
     }

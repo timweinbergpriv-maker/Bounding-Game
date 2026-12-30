@@ -24,6 +24,9 @@ public partial class IntroMan : Node3D
 
     private const float Bow = 0.45f;
 
+    /// <summary>From close by his shots are to be seen going through him.</summary>
+    private const float Recoil = 1.4f;
+
     /// <summary>
     /// Where he is at a second of the picture and how he stays there until he leaves for the next mark. Turn is in degrees
     /// clockwise from north. While he moves he looks where he goes. Height is for a man who is neither upright nor on his knee.
@@ -34,7 +37,9 @@ public partial class IntroMan : Node3D
     private readonly Mark[] _marks;
     private readonly SoldierView _view;
     private readonly WeaponType _weapon;
+    private readonly LivingBody _living;
     private float _time = -RunUp;
+    private float _step;
 
     public IntroMan(GameMap map, int number, Material uniform, Mark[] marks, WeaponType weapon = WeaponType.Rifle)
     {
@@ -46,6 +51,7 @@ public partial class IntroMan : Node3D
             Ground = at => _map.ToWorld(new SimVector(at.X, at.Z)).Y,
         };
         AddChild(_view);
+        _living = new LivingBody(number);
         Visible = false;
     }
 
@@ -58,6 +64,12 @@ public partial class IntroMan : Node3D
     /// <summary>What he does with his hands and his head, by the second of the picture.</summary>
     public Func<float, BodyPose, BodyPose>? Acting { get; init; }
 
+    /// <summary>How hard he has been working, from 0 for rested to 1 for out of breath.</summary>
+    public float Effort { get; init; } = 0.35f;
+
+    /// <summary>He slides, so his feet do not stay where they are.</summary>
+    public bool Slides { get; init; }
+
     /// <summary>
     /// How far he has come from his first mark by a second of the picture, when his movement decides that. The way leads through all
     /// marks. From the time of the last one on he is in its stance, even while he still slides.
@@ -69,7 +81,8 @@ public partial class IntroMan : Node3D
     /// <summary>He gets into his stride before anybody sees him.</summary>
     public void Rehearse()
     {
-        if (Acting is { } acting) _view.Acting = pose => acting(_time, pose);
+        _living.Effort = Effort;
+        _view.Acting = pose => _living.Live(Acting is { } acting ? acting(_time, pose) : pose, _view.GlobalTransform, _step, holdsFeet: !Slides);
         while (_time < 0) Play(RunUpStep, null);
         _time = 0;
     }
@@ -78,12 +91,14 @@ public partial class IntroMan : Node3D
     {
         var before = _time;
         _time += seconds;
+        _step = seconds;
         foreach (var shot in Shots)
         {
             if (shot <= before || shot > _time) continue;
             // Nobody holds quite still.
             var target = Target + new Vector3(Mathf.Sin(shot * 91), Mathf.Sin(shot * 57), Mathf.Sin(shot * 73)) * 0.7f;
             _view.Fired(target);
+            _living.Shoot(Recoil);
             effects?.ShowShot(_view.Muzzle, target);
         }
         var (place, facing, state) = Now();

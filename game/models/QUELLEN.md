@@ -36,6 +36,8 @@ Welche Angaben zu KI-Inhalten ein Shop verlangt, ist vor dem Einstellen dort zu 
   Tims Konto bei Higgsfield (bezahlter Tarif) auf das Skelett von soldier.glb gelegt. Auftrag
   `602910d6-6b5a-4f76-9cfb-9385c787108e`, `127dd580-0eaf-412d-875e-3f31ed9ff557` und
   `2634c7b2-d68e-4656-97fd-5e5e0116a874`, Modell „Meshy Multi Animation“.
+- Der Handgranatenwurf in scenes.json stammt ebenso aus der Sammlung (Nr. 239), Auftrag `bae1bbac-e58d-4f8b-88fe-1e9257e9391f`
+  vom 30.12.2026.
 - `tools/moves/extract.gd` hat daraus die Haltungen gelesen. Die Modelldateien selbst sind nicht im Projekt.
 - Es gelten dieselben Bedingungen wie für soldier.glb. Ob Meshy für Bewegungen aus der Sammlung etwas anderes
   verlangt, ist vor einer Veröffentlichung noch zu prüfen.

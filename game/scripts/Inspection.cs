@@ -40,6 +40,7 @@ namespace Bounding.Game;
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move, Shell or "Dig:Trench" (with a second place for the end of the line), and where. "outpost" instead of the place means the side's first outpost, as soon as it stands.
+/// "--window=60,40" lets the nearest window burst, "--close=3" keeps fine detail three times as far,
 /// "--barrage=100,90,15" lets a heavy shell land within 15 m of the place every second while "--measure" runs.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
@@ -62,6 +63,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private readonly List<(SoldierRig Rig, Vector3 Place)> _scenes = [];
     private float _sceneTime;
     private int? _scene;
+    private readonly LivingBody _living = new(3);
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
@@ -113,6 +115,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             simulation.AddSquad((int)Number(0), Enum.Parse<SquadType>(parts[1]), new SimVector(Number(2), Number(3)), Mathf.DegToRad(Number(4)));
         }
     }
+
+    /// <summary>How many times farther than usual fine detail is wanted.</summary>
+    public static float Closeness => OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith("--close=", StringComparison.Ordinal)) is { } wish ? Number(wish[8..]) : 1;
 
     /// <summary>True when the game was started to take pictures or to measure.</summary>
     public static bool IsWanted => OS.GetCmdlineUserArgs().Any(argument => argument.StartsWith("--shot", StringComparison.Ordinal) || argument.StartsWith("--measure", StringComparison.Ordinal));
@@ -412,12 +417,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             if (name.StartsWith("scene", StringComparison.Ordinal))
             {
                 // "scene3" shows only the fourth of them.
-                if (name != "scenes" && !name.EndsWith((char)(48 + i)))
+                if (name != "scenes" && i > 0)
                 {
                     rig.Hide();
                     continue;
                 }
-                _scene = name == "scenes" ? null : i;
+                _scene = name == "scenes" ? null : int.Parse(name[5..], CultureInfo.InvariantCulture);
                 if (_scene is not null) rig.Position = session.Map.ToWorld(focus.ToSim());
                 _scenes.Add((rig, rig.Position));
                 continue;
@@ -533,9 +538,20 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 2 => (BodyPose.Signalling(time), 0),
                 3 => (BodyPose.Nodding(Mathf.Max(0, time - 1.9f)), 0),
                 4 => (BodyPose.SettingOff(time), BodyPose.SetOffWay(time)),
+                6 => (BodyPose.KneelThrowing(_sceneTime % 6), 0),
+                7 => (BodyPose.Rested(0.9f), 0),
+                8 => (BodyPose.Signalling(time), 0),
+                9 => (BodyPose.Ready, 0),
+                10 => (BodyPose.KneelingAim, 0),
                 _ => (BodyPose.SlidingToKnee(time), BodyPose.SlideWay(time)),
             };
-            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 ? 0 : 2.5f));
+            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 or > 5 ? 0 : 2.5f));
+            if (_scene > 5)
+            {
+                // Bursts of three.
+                if (_scene == 7 && (_sceneTime % 1.6f) is var burst && burst < 0.31f && (int)(burst / 0.1f) != (int)((burst - seconds) / 0.1f)) _living.Shoot();
+                if (!wishes.ContainsKey("--still")) pose = _living.Live(pose, rig.GlobalTransform, seconds);
+            }
             rig.Take(pose);
         }
     }
@@ -641,6 +657,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         MoveActors(delta);
         DriveVehicles((float)delta);
         BoardVehicle((float)delta);
+        Burst((float)delta);
         if (_followed is { } id && session.Current.Soldiers.Where(man => man.Id == id).ToArray() is [var man])
         {
             var before = session.Previous.Soldiers.Where(other => other.Id == id).Append(man).First();
@@ -680,6 +697,28 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     }
 
     private int _landed;
+    private WindowBlast? _burst;
+
+    /// <summary>The window on the ground floor nearest to a place bursts, again and again.</summary>
+    private void Burst(float seconds)
+    {
+        if (!wishes.TryGetValue("--window", out var wish)) return;
+        _sceneTime += seconds;
+        if (_sceneTime < 0.7f || _burst is { Age: < 14 }) return;
+        _burst?.QueueFree();
+        var wished = wish.Split(',').Select(Number).ToArray();
+        var near = new SimVector((float)wished[0], (float)wished[1]);
+        var (house, window) = session.Map.Buildings.SelectMany(house => house.Openings.Where(opening => opening is { Kind: OpeningKind.Window, Storey: 0 }).Select(opening => (house, opening)))
+            .MinBy(found => SimVector.Distance(near, new SimVector(found.opening.X + 0.5f, found.opening.Z + 0.5f)));
+        var (out_, at) = (Vector3.Zero, new SimVector(window.X + 0.5f, window.Z + 0.5f));
+        if (window.X == house.X) (out_, at.X) = (Vector3.Left, house.X);
+        else if (window.X == house.X + house.Width - 1) (out_, at.X) = (Vector3.Right, house.X + house.Width);
+        else if (window.Z == house.Z) (out_, at.Y) = (Vector3.Forward, house.Z);
+        else (out_, at.Y) = (Vector3.Back, house.Z + house.Depth);
+        var foot = session.Map.ToWorld(at + new SimVector(out_.X, out_.Z));
+        GD.Print($"Window at {foot}, outwards {out_}");
+        AddChild(_burst = new WindowBlast(session.Map.ToWorld(at) with { Y = foot.Y + 1.6f }, out_, 0.9f, 1.25f, foot.Y));
+    }
 
     /// <summary>One shell a second, the same ones every time, so that two measurements can be compared.</summary>
     private void Barrage()

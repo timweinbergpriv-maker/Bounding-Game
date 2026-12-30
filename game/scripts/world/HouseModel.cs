@@ -32,6 +32,12 @@ public partial class HouseModel(
     /// <summary>A door, a window or a hole blown into the wall, as the simulation has it: the middle of its cell on the floor, as seen from the house.</summary>
     public readonly record struct Hole(Vector3 Centre, bool IsDoor, bool IsUpstairs, bool IsInside, bool IsBreach = false);
 
+    /// <summary>The middle of a window out of which something went off, as seen from the house: its panes, its bars and one shutter are gone, whatever the damage.</summary>
+    public Vector3? BlownWindow { get; init; }
+
+    /// <summary>This near to it a window is the one that is meant.</summary>
+    private const float SameWindow = 0.9f;
+
     /// <summary>Where the openings are, and the cells of the walls between the rooms.</summary>
     public sealed record Layout(IReadOnlyList<Hole> Holes, IReadOnlyList<Vector3> InnerWalls, Flight? Stairs = null);
 
@@ -452,17 +458,23 @@ public partial class HouseModel(
         }
 
         wood.Box(new Vector3(middle, o.Bottom + 0.03f, 0.04f), new Vector3(o.Width + 0.16f, 0.06f, 0.24f));
-        wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
-        wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
+        var isBlown = BlownWindow is { } blown && (wood.Place * new Vector3(middle, o.Bottom + o.Height / 2, 0)).DistanceTo(blown) < SameWindow;
         // Glass breaks long before a wall does.
-        if (_random.NextSingle() >= damage * 4)
+        if (_random.NextSingle() >= damage * 4 && !isBlown)
             above.Glass.Quad(new(o.Left, o.Top, depth), new(o.Right, o.Top, depth), new(o.Right, o.Bottom, depth), new(o.Left, o.Bottom, depth));
         // Every window keeps its own fate, so that a shutter hangs until it is torn off for good.
         var wall = wood.Place.Origin;
-        var fate = new Random(seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10));
+        var number = seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10);
+        var fate = new Random(number);
+        // The thin bars go soon after the glass.
+        if (new Random(number + 1).NextSingle() >= damage * 2 && !isBlown)
+        {
+            wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
+            wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
+        }
         if (style.Shutters is { } shutters && fate.Next(4) < 3)
         {
-            if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Left - 0.27f);
+            if (fate.NextSingle() >= damage * 0.9f && !isBlown) AddShutter(o.Left - 0.27f);
             if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Right + 0.27f);
         }
 

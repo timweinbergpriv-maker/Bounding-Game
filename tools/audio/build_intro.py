@@ -142,13 +142,26 @@ def burst(at, rounds, decibels, side=0.0, layer="close"):
     put(world, game("rifle_tail"), at + rounds * 0.09, decibels - 11, side * 0.5)
 
 
+def glass():
+    """Panes that burst and fall: many small pieces of metal and stone, high and short."""
+    sound = np.zeros(samples(1.6))
+    for i in range(70):
+        at = 0.02 * i / 70 if i < 25 else 0.12 + 1.2 * random.random() ** 1.6
+        piece = high(pitch(game("casing"), random.uniform(1.7, 3.2)), 2500)[:samples(0.25)]
+        piece = fade(piece / level(piece), 0.001, 0.05) * random.uniform(0.2, 1) * (1.4 if i < 25 else np.exp(-at * 1.5))
+        first = samples(at)
+        piece = piece[:len(sound) - first]
+        sound[first:first + len(piece)] += piece
+    return fade(sound, 0.001, 0.2)
+
+
 def gun(at, rounds, decibels, side=0.1, near_by=0.0):
     """A burst of the machine gun: the crack of every round, its impact in the road, and from afar the weapon. Near by the weapon comes first."""
     for i in range(rounds):
         put(world, game("crack"), at + i * 0.075, decibels - 2 - 6 * near_by, side + random.uniform(-0.3, 0.3))
         put(world, game("hit_ground"), at + i * 0.075 + 0.02, decibels - 6 - 4 * near_by, side + random.uniform(-0.3, 0.3))
         put(world, game("mg_close" if near_by > 0.5 else "mg_mid", 0.95), at + i * 0.075 + 0.12 * (1 - near_by), decibels - 5 + 5 * near_by, side * 0.5)
-    put(world, game("rifle_tail", 0.85), at + rounds * 0.075 + 0.1, decibels - 9, 0)
+    put(world, game("mg_tail"), at + rounds * 0.075 + 0.1, decibels - 9, 0)
 
 
 # --- What only the listener feels ------------------------------------------------------------
@@ -270,7 +283,7 @@ def everything():
     # A dull blow: the walls keep the highs, and what comes out of the window is glass and plaster.
     put(world, low(game("grenade_close", 0.75), 1500), GOES_OFF, -5, 0.0)
     put(felt, low(game("shell_close", 0.6), 90), GOES_OFF, -11)
-    put(near, high(game("glass"), 700), GOES_OFF + 0.04, -14, 0.0)
+    put(near, glass(), GOES_OFF + 0.04, -14, 0.0)
     put(near, game("debris", 1.1), GOES_OFF + 0.3, -21, 0.1)
     put(near, game("rustle"), GOES_OFF - 0.1, -26, 0.3)
     put(felt, ringing(), GOES_OFF + 0.1, -35)

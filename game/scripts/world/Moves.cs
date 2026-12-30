@@ -69,6 +69,13 @@ public sealed class Moves
         Duck = new Moves(moves["Duck"], staysOnSpot: false);
     }
 
+    /// <summary>One of the movements that only scenes need, such as the intro. They are read when the first is asked for.</summary>
+    public static Moves OfScene(string name)
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("scenes.json") ?? throw new InvalidOperationException("The movements for scenes are missing.");
+        return new Moves(JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(stream)![name], staysOnSpot: false);
+    }
+
     private Moves(JsonElement move, bool staysOnSpot)
     {
         Seconds = move.GetProperty("seconds").GetSingle();
