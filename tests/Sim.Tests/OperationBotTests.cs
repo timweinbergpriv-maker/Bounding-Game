@@ -287,7 +287,9 @@ public class OperationBotTests
         var site = Garrisoned(simulation, SquadType.Rifle);
         // One of its two squads has met the enemy, so it knows that the site is held.
         var home = simulation.World.Operation!.Sides[1].Base.Centre;
-        simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        var scouts = simulation.AddSquad(1, SquadType.Rifle, site.Position + Vector2.Normalize(home - site.Position) * 70, Formations.Facing(site.Position - home));
+        // Two full squads would be just enough to gather for an attack.
+        foreach (var man in scouts.Members.Skip(5)) man.Condition.Evacuate();
         for (var i = 0; i < 10 * Simulation.TicksPerSecond; i++) simulation.Step();
         var bot = new OperationBot(1, simulation.Map, BotLevel.Hard);
         while (!bot.IsDue(simulation.Tick)) simulation.Step();
