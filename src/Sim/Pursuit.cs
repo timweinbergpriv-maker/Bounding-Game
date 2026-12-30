@@ -50,7 +50,8 @@ internal sealed class Pursuit(World world, Squad squad)
         if (now is null)
         {
             // Nobody there any more: the squad stays where it was sent and does not chase the next one who comes by.
-            if (Vector2.Distance(squad.Centre, squad.OrderCentre) < ArrivedMetres) End();
+            // A badly wounded man who crawls after the others from far away does not keep it from being there.
+            if (Vector2.Distance(DrawnMission.CentreOf(squad), squad.OrderCentre) < ArrivedMetres) End();
             return;
         }
         if (!isFree || Vector2.Distance(now.Position, last) < WorthFollowingMetres) return;
