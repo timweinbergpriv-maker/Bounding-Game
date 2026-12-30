@@ -238,6 +238,8 @@ internal sealed partial class Mind(World world, Soldier self)
             : isDown ? self.Squad.Tactics.CrawlOf(self) : self.Squad.Tactics.AdvanceOf(self);
         if (permitted is null && self.Climbed is not null) permitted = new Advance("Macht die Treppe frei");
         if (permitted is not { } advance) return;
+        // Told to get in nobody stays outside, however good his cover near the vehicle is.
+        if (self.Squad.Ride is not null) advance = advance with { IsExact = true };
         var approach = isReturning ? Approach.Careful : advance.Pace ?? Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
