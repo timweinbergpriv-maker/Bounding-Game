@@ -218,7 +218,8 @@ public class TutorialTests
     {
         var pupil = new Pupil(ScenarioCatalog.Find(id)!, 1);
         var step = "";
-        pupil.Play(420, () =>
+        // Long enough for a storm that only the second squad gets through, and the digging after it.
+        pupil.Play(600, () =>
         {
             if (pupil.Run.Step.Id == step || pupil.Run.Outcome != Outcome.Open) return;
             step = pupil.Run.Step.Id;
