@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
 
@@ -23,6 +24,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     // What lies about is made of a few shapes only, and its materials are shared.
     private readonly Dictionary<int, ArrayMesh> _fallenTrees = [];
+    private readonly List<(Bridge Bridge, Node3D Model, bool IsDown)> _bridges = [];
     private Material? _stone;
     private Material? _wood;
 
@@ -49,7 +51,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         AddTrees();
         AddChild(new Undergrowth(map));
         if (WaterModel.Create(map) is { } water) AddChild(water);
-        foreach (var bridge in map.Bridges) AddChild(BridgeModel.Create(map, bridge));
+        foreach (var bridge in map.Bridges) AddBridge(bridge);
         if (!hasFlags) return;
         foreach (var point in map.CapturePoints)
         {
@@ -57,6 +59,29 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
             flag.Position = map.ToWorld(point);
             AddChild(flag);
         }
+    }
+
+    private void ShowBrokenBridges()
+    {
+        for (var i = 0; i < _bridges.Count; i++)
+        {
+            var (bridge, model, isDown) = _bridges[i];
+            if (isDown || !map.IsDown(bridge)) continue;
+            model.QueueFree();
+            _bridges.RemoveAt(i);
+            for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+                for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                    if (GameMap.IsSpan(bridge, x, z)) _standingWalls.Remove(x, z);
+            AddBridge(bridge);
+            return;
+        }
+    }
+
+    private void AddBridge(Bridge bridge)
+    {
+        var model = BridgeModel.Create(map, bridge);
+        AddChild(model);
+        _bridges.Add((bridge, model, map.IsDown(bridge)));
     }
 
     private void AddBuilding(Building building, int number)
@@ -74,39 +99,69 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         var place = new Transform3D(turn, middle);
         var house = new House(building, number, place, hasRooms ? LayoutOf(building, place) : null);
         _houses.Add(house);
-        Draw(house, 0);
+        Put(house, ModelOf(house, 0));
     }
 
     /// <summary>
     /// Shows a house as it is now: how much it has suffered, from 0 to 1, and the cells of its
     /// walls that have been blown open.
     /// </summary>
-    public void ShowDamage(Building building, float damage, IReadOnlyCollection<(int X, int Z)> breaches)
+    /// <param name="isBeside">
+    /// Building it takes longer than a picture has, so it goes on beside the game and the house changes as soon as it is done.
+    /// Until then <see cref="IsBeingBuilt"/> is true and nothing else can be shown of it.
+    /// </param>
+    public void ShowDamage(House house, float damage, IReadOnlyCollection<(int X, int Z)> breaches, bool isBeside)
     {
-        if (_houses.Find(house => house.Building == building) is { } house) Draw(house, damage, breaches);
+        var model = ModelOf(house, damage, breaches);
+        if (!isBeside) Put(house, model);
+        else _building.Add((house, model, Task.Run(model is RuinModel ruin ? ruin.Build : ((HouseModel)model).Build)));
     }
 
-    private void Draw(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null)
+    public bool IsBeingBuilt(House house) => _building.Exists(work => work.House == house);
+
+    private readonly List<(House House, Node3D Model, Task Work)> _building = [];
+
+    /// <summary>Shows a house that is done, one in a picture.</summary>
+    private void PutNext()
+    {
+        var done = _building.FindIndex(work => work.Work.IsCompleted);
+        if (done < 0) return;
+        var (house, model, work) = _building[done];
+        _building.RemoveAt(done);
+        // An error in there is one of the game like any other.
+        work.GetAwaiter().GetResult();
+        Put(house, model);
+    }
+
+    public override void _ExitTree()
+    {
+        foreach (var (_, model, work) in _building)
+        {
+            ((IAsyncResult)work).AsyncWaitHandle.WaitOne();
+            model.Free();
+        }
+        _building.Clear();
+    }
+
+    private void Put(House house, Node3D model)
+    {
+        if (model is HouseModel next && house.Model is { } last) next.Open = last.Open;
+        house.Drawn?.QueueFree();
+        house.Model = model as HouseModel;
+        house.Drawn = model;
+        AddChild(model);
+    }
+
+    private Node3D ModelOf(House house, float damage, IReadOnlyCollection<(int X, int Z)>? breaches = null)
     {
         var (building, place) = (house.Building, house.Place);
         var style = HouseStyle.Of(building.Look, house.Number);
-        var wasOpen = house.Model?.Open ?? HouseFloors.None;
-        house.Drawn?.QueueFree();
-        if (damage >= 1)
-        {
-            house.Model = null;
-            house.Drawn = new RuinModel(building, house.Number + 1, style.Plaster, Ground);
-        }
-        else
-        {
-            float length = Math.Max(building.Width, building.Depth), span = SpanOf(building);
-            var walls = style.WallHeight(building, span);
-            var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
-            house.Drawn = house.Model = new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, style,
-                beside => Ground(place * beside) - place.Origin.Y, layout, damage)
-            { Transform = place, Open = wasOpen };
-        }
-        AddChild(house.Drawn);
+        if (damage >= 1) return new RuinModel(building, house.Number + 1, style.Plaster, Ground);
+        float length = Math.Max(building.Width, building.Depth), span = SpanOf(building);
+        var walls = style.WallHeight(building, span);
+        var layout = house.Layout is { } sound && breaches is { Count: > 0 } ? WithBreaches(sound, building, place, breaches) : house.Layout;
+        return new HouseModel(length - 0.1f, span - 0.1f, walls, house.Number + 1, style,
+            beside => Ground(place * beside) - place.Origin.Y, layout, damage) { Transform = place };
     }
 
     private static float SpanOf(Building building) => Math.Min(building.Width, building.Depth);
@@ -183,8 +238,10 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     public override void _Process(double delta)
     {
+        PutNext();
         for (var i = _toppling.Count - 1; i >= 0; i--)
             if (!_toppling[i].Step((float)delta)) _toppling.RemoveAt(i);
+        ShowBrokenBridges();
     }
 
     /// <summary>The trunk lies beside its splintered stump.</summary>

@@ -69,7 +69,7 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
                 && world.IsPosition(soldier.Position, offset)
                 && world.Cover.Protection(world.Map.CellOf(soldier.Position), offset, Stance.Prone) >= 60));
         if (isUp) soldier.RaiseTo(eyeHeight);
-        else soldier.LowerTo(eyeHeight, world.Map.HouseAt(soldier.Position) is not null);
+        else soldier.LowerTo(eyeHeight, world.Map.HouseAt(soldier.Position) is not null || world.IsBreastwork(soldier.Position, offset));
         if (untilBurst > 0) return ActionStatus.Running;
 
         var turn = MathF.Abs(MathF.IEEERemainder(soldier.WantedFacing - soldier.Facing, MathF.Tau));

@@ -374,8 +374,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         }
     }
 
-    /// <summary>False for a squad of the own side that the other player leads, where two share a side.</summary>
-    public bool Leads(int squad) => (session as ISharedLead)?.Leads(squad) ?? true;
+    /// <summary>False for a squad of the own side that the other player leads, where two share a side, or that goes its own way in a mission.</summary>
+    public bool Leads(int squad) => (session as ISharedLead)?.Leads(squad) ?? Allies.NameOf(session, squad) is null;
 
     /// <summary>Squads that another player leads cannot be selected: they would not follow.</summary>
     public void Select(IEnumerable<int> squads)
@@ -499,6 +499,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         if (_soldiers.TryGetValue(soldier.Id, out var before)) view.LiesLike(before);
         _soldiers[soldier.Id] = view;
         AddChild(view);
+        if (_soldiers.Count == 1) view.Stock(_dolls);
         return view;
     }
 

@@ -75,11 +75,25 @@ public sealed class ScenarioRun
     /// <summary>What has been said over the radio so far, by whomever.</summary>
     public IReadOnlyList<SpokenLine> Lines => _stage.Lines;
 
+    /// <summary>The squads on the player's side that he does not lead, with their names.</summary>
+    public IReadOnlyDictionary<int, string> Allies => _stage.Allies;
+
     /// <summary>The platoon as it went into this mission.</summary>
     public Platoon? Platoon => _stage.Platoon;
 
     public string Status => Scenario.Mission?.Status?.Invoke(_stage) ?? "";
     public bool CanLeave => Outcome == Outcome.Open && Scenario.Mission?.CanLeave(_stage) == true;
+
+    /// <summary>What the player can have done right now by a button of the mission.</summary>
+    public IReadOnlyList<MissionAction> Actions => Outcome == Outcome.Open ? [.. Scenario.Mission?.Actions.Where(action => action.IsAvailable(_stage)) ?? []] : [];
+
+    /// <summary>Why the player might want to wait with it, to be asked before it is done. Null when there is no reason.</summary>
+    public string? DoubtAbout(MissionAction action) => action.Doubt?.Invoke(_stage);
+
+    public void Do(MissionAction action)
+    {
+        if (Outcome == Outcome.Open && action.IsAvailable(_stage)) action.Do(_stage);
+    }
 
     /// <summary>What has become of a mission, once it is over.</summary>
     public MissionEnding? Ending => Outcome == Outcome.Open ? null : Scenario.Mission?.End(_stage);
