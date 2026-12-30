@@ -75,6 +75,19 @@ public class OrderQueueTests
     }
 
     [Fact]
+    public void An_attack_beyond_the_edge_goes_to_the_edge()
+    {
+        foreach (var target in new Vector2[] { new(100, -40), new(1e30f, -1e30f) })
+        {
+            var (simulation, squad) = Field();
+            Later(simulation, new AttackCommand([squad.Id], new Order(target)));
+            Run(simulation, 5);
+            var edge = Vector2.Clamp(target, Vector2.One, new Vector2(simulation.Map.Width - 1, simulation.Map.Depth - 1));
+            Assert.True(Vector2.Distance(squad.OrderCentre, edge) < 2, squad.OrderCentre.ToString());
+        }
+    }
+
+    [Fact]
     public void Squads_told_together_do_not_end_up_at_one_place_and_do_not_wait_for_each_other()
     {
         var (simulation, first) = Field();
@@ -140,6 +153,27 @@ public class OrderQueueTests
         Assert.True(enemy.Fit.Count() == 0 || enemy.Tactics.HasGivenUp, $"{enemy.Fit.Count()} {simulation.Tick}");
     }
 
+    /// <summary>One who can hardly crawl is far behind: the others have reached the place all the same, and nobody is left there.</summary>
+    [Fact]
+    public void An_attack_is_over_even_if_a_wounded_man_is_far_behind()
+    {
+        var (simulation, squad) = Field();
+        var enemy = simulation.AddSquad(1, SquadType.Rifle, new(110, 50), MathF.PI, [new Recruit(null, Experience.New)]);
+        Later(simulation, new AttackCommand([squad.Id], new Order(new(110, 50))));
+        Later(simulation, Go(squad, new(60, 80)));
+        RunUntil(simulation, 60, () => squad.Tactics.Prey is not null, "attack");
+        RunUntil(simulation, 300, () => Vector2.Distance(squad.Centre, squad.OrderCentre) < 30, "near");
+        foreach (var man in enemy.Members) man.Position = new(195, 5);
+        var straggler = squad.Fit.Last();
+        straggler.Condition.Suffer(Wound.Severe, new RandomStream(1, 0));
+        for (var tick = 0; tick < 300 * Simulation.TicksPerSecond && squad.OrderCentre != new Vector2(60, 80); tick++)
+        {
+            straggler.Position = new(3, 3);
+            simulation.Step();
+        }
+        Assert.Equal(new(60, 80), squad.OrderCentre);
+    }
+
     [Fact]
     public void Riders_get_in_and_the_vehicle_drives_from_place_to_place_with_them()
     {
@@ -156,6 +190,20 @@ public class OrderQueueTests
         RunUntil(simulation, 90, () => Vector2.Distance(carrier.Centre, new(150, 60)) < 5, "there");
         RunUntil(simulation, 30, () => riders.Ride is null, "out");
         Assert.True(Vector2.Distance(riders.Centre, new(150, 60)) < 20);
+    }
+
+    [Fact]
+    public void A_vehicle_that_waits_for_riders_says_so()
+    {
+        var (simulation, carrier) = Field(SquadType.Carrier);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(20, 70), 0);
+        Later(simulation, Go(riders, new(90, 75)));
+        Later(simulation, new ActCommand([riders.Id], Deed.Board, Start));
+        Later(simulation, Go(carrier, new(90, 50)));
+        Run(simulation, 5);
+        Assert.Equal("Wartet auf einen Trupp, der hier noch einsteigen soll", simulation.TakeSnapshot(0).Squads[carrier.Id].Trouble);
+        RunUntil(simulation, 240, () => Vector2.Distance(carrier.Centre, new(90, 50)) < 5, "there");
+        Assert.Null(simulation.TakeSnapshot(0).Squads[carrier.Id].Trouble);
     }
 
     [Fact]

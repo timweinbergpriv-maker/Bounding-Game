@@ -162,7 +162,8 @@
   "grenades": {
     "perMan": 2, "throwRange": 25, "fuseSeconds": 4, "speed": 14, "scatter": 0.06,
     "chanceAtCentre": 0.95, "halfRadius": 4, "radius": 12, "proneShare": 0.5, "indoorsFactor": 2, "suppression": 80, "noticeChance": 0.7, "safeDistance": 10,
-    "knocksDownWithin": 0.3, "survivorThrow": 0.6, "leastForce": 0.4, "forcePerMetre": 0.75, "downSeconds": 1.5, "downPerForce": 0.5, "risingSeconds": 1
+    "knocksDownWithin": 0.3, "survivorThrow": 0.6, "leastForce": 0.4, "forcePerMetre": 0.75, "downSeconds": 1.5, "downPerForce": 0.5, "risingSeconds": 1,
+    "windowRange": 14, "windowChanceNear": 0.8, "windowChanceFar": 0.35
   },
   "launcher": {
     "shortestRange": 20, "range": 220, "speed": 140, "dispersion": 6, "aimSeconds": 2, "reloadSeconds": 10, "aimHeight": 1,

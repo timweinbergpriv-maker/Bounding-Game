@@ -90,7 +90,7 @@ internal static class Reporter
     private static string? Trouble(World world, Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
-        if (fit.Count == 0) return "Alle ausgefallen";
+        if (fit.Count == 0) return squad.GoneTo >= 0 ? "Aufgelöst, der letzte Mann ist beim Nachbartrupp" : "Alle ausgefallen";
         // The player has just asked for something that cannot be done: that is what he wants to know now.
         if (squad.Reasons.Refusal is { } refusal) return refusal;
         // Nobody is left who could walk: no order to go anywhere will do anything.
@@ -126,6 +126,7 @@ internal static class Reporter
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (LeftBehind((squad.Vehicle?.Riders ?? squad).Members) is { } left) return left;
         if (squad.Vehicle is { Riding: Riding.GettingIn, Way: not null }) return "Wartet, bis alle eingestiegen sind";
+        if (squad.Queue.WaitsForRiders) return "Wartet auf einen Trupp, der hier noch einsteigen soll";
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
         // Told to run and walking: the player shall see that it is breath they lack, not will.
         if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)

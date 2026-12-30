@@ -611,6 +611,69 @@ public class VehicleTests
         Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(230, 40)) < 6, carrier.Vehicle.Position.ToString());
     }
 
+    /// <summary>However it stands in front of the door, whoever is inside finds a way out, through another door or because it makes room.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_vehicle_in_front_of_the_door_locks_nobody_in(int storey)
+    {
+        List<string> lockedIn = [];
+        for (var turn = 0; turn < 8; turn++)
+        {
+            for (var gap = 1.5f; gap <= 4.5f; gap += 1)
+            {
+                var map = new GameMap(120, 80);
+                var house = Houses.Plan(60, 30, 9, 8, 4, -1, 0);
+                map.AddBuilding(house);
+                var other = Houses.Plan(60, 60, 9, 8, 6, -1, 0);
+                map.AddBuilding(other);
+                var (x, z) = other.UpperRooms()[0][0];
+                var simulation = new Simulation(map, 1);
+                var squad = simulation.AddSquad(0, SquadType.Rifle, new(64, 34), 0);
+                var door = house.Openings.First(opening => opening.Kind == OpeningKind.Door && opening.X == house.X);
+                var carrier = simulation.AddSquad(0, SquadType.Carrier, new(20, 20), 0);
+                (carrier.Vehicle!.Position, carrier.Vehicle.Facing) = (new(house.X - gap, door.Z + 0.5f), turn * MathF.PI / 8);
+                if (!simulation.World.Hulls.Fits(carrier.Vehicle, carrier.Vehicle.Position, carrier.Vehicle.Facing)) continue;
+                simulation.Submit(0, new MoveCommand([squad.Id], new Order(new(35, 60))));
+                simulation.Step();
+                if (storey > 0) foreach (var man in squad.Members) man.Receive(new(x + 0.5f, z + 0.5f), 0, storey);
+                Run(simulation, 90);
+                var inside = squad.Members.Count(man => map.HouseAt(man.Position) == house);
+                if (inside > 0) lockedIn.Add($"{inside} with it at {gap}, turned {turn}");
+            }
+        }
+        Assert.Empty(lockedIn);
+    }
+
+    [Fact]
+    public void A_man_walks_round_a_lorry_that_stands_across_his_way()
+    {
+        var simulation = new Simulation(VillageMatch.CreateMap(), 3);
+        simulation.BeginLesson();
+        simulation.Step();
+        var world = simulation.World;
+        var lorry = new Truck(99, 0, 0, new(60, 60), 10) { Unloading = 30 };
+        world.Operation!.Trucks.Add(lorry);
+        Vector2 from = lorry.Position - 5 * Formations.Right(lorry.Facing), to = lorry.Position + 5 * Formations.Right(lorry.Facing);
+        var corner = world.Vehicles.Around(from, to);
+        Assert.NotNull(corner);
+        Assert.True(MathF.Abs(Vector2.Dot(corner.Value - lorry.Position, Formations.Direction(lorry.Facing))) > Lorries.Half.X, corner.ToString());
+        lorry.Unloading = 0;
+        Assert.Equal(to, world.Vehicles.Around(from, to));
+    }
+
+    [Fact]
+    public void Nobody_drives_off_the_map()
+    {
+        var simulation = new Simulation(new GameMap(120, 80), 1);
+        int[] tanks = [.. Enumerable.Range(0, 4).Select(i => simulation.AddSquad(0, SquadType.Tank, new(30, 20 + 12 * i), 0).Id)];
+        foreach (var target in new Vector2[] { new(119, 79), new(1, 1), new(60, 1) })
+        {
+            simulation.Submit(0, new MoveCommand(tanks, new Order(target)));
+            Run(simulation, 60, () => Assert.All(simulation.World.Vehicles.All, tank => Assert.True(tank.Position is { X: >= 0 and < 120, Y: >= 0 and < 80 }, tank.Position.ToString())));
+        }
+    }
+
     [Fact]
     public void Told_to_drive_a_second_time_it_leaves_without_those_who_are_not_inside()
     {
@@ -771,5 +834,45 @@ public class VehicleTests
         Assert.Null(riders.Ride);
         Assert.All(riders.Members, man => Assert.True(Vector2.Distance(man.Position, carrier.Vehicle!.Position) < 20, $"{man.Id} at {man.Position}, vehicle at {carrier.Vehicle!.Position}"));
         Assert.Null(TroubleOf(simulation, riders));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whoever_ran_far_away_in_a_fight_comes_back_to_the_others_once_it_is_quiet(bool hasDestination)
+    {
+        var simulation = new Simulation(new GameMap(200, 80), 1);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 40), 0);
+        if (hasDestination) Go(simulation, squad, new(105, 40));
+        Run(simulation, 20);
+        var stray = squad.Members[^1];
+        stray.Position = new Vector2(68, 45);
+        stray.OrderedPlace = null;
+        squad.LastUnderFireTick = simulation.Tick;
+        Run(simulation, 15);
+        Assert.True(Vector2.Distance(stray.Position, squad.Leader!.Position) > 25, "came back under fire");
+        Run(simulation, 60);
+        Assert.True(Vector2.Distance(stray.Position, squad.Leader!.Position) < 18, $"still at {stray.Position}");
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(13)]
+    public void A_squad_lying_in_its_holes_before_the_enemy_gets_in_when_told_to(float metres)
+    {
+        var map = new GameMap(200, 80);
+        for (var x = 40; x < 48; x++)
+            for (var z = 36; z < 44; z++) map.Dig(x, z, Balance.Default.Works.FoxholeDepth);
+        var simulation = new Simulation(map, 3);
+        var riders = simulation.AddSquad(0, SquadType.Engineer, new(44, 40), 0);
+        var enemy = simulation.AddSquad(1, SquadType.Rifle, new(110, 40), MathF.PI);
+        foreach (var squad in simulation.Squads) simulation.Submit(squad.Player, new ConductCommand([squad.Id], FireRule: FireRule.Hold));
+        Run(simulation, 20);
+        Assert.Contains(riders.Members, man => man.Knowledge.Contacts.Any());
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(44, 40 + metres), 0);
+        Run(simulation, 1);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, carrier.Vehicle!.Position));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
     }
 }

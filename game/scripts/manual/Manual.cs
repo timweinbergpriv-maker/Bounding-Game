@@ -61,7 +61,9 @@ public static class Manual
         [
             .. Enum.GetValues<WeaponType>().Select(Page),
             new(Topic.HandGrenade, "Handgranate", "Jeder Soldat hat welche. Von selbst wirft er sie auf Gegner in der Nähe und vor dem Säubern in ein Haus. Mit „Handgranate“ auf der Befehlskarte bestimmst du die Stelle.",
-                "Wer eine neben sich landen sieht, springt weg oder wirft sich hin. In Räumen wirkt sie stärker.") { Facts = ManualFacts.OfHandGrenade(), Links = [Deed.Grenade, Topic.Houses] },
+                "Wer eine neben sich landen sieht, springt weg oder wirft sich hin. In Räumen wirkt sie stärker.",
+                "Ins Obergeschoss kommt sie von draußen nur durch ein Fenster und nur aus der Nähe. Nicht jeder Wurf geht hinein: Was die Wand trifft, fällt vor das Haus zurück. Von selbst wirft ein Soldat deshalb nur so, wenn keiner seiner Kameraden vor dem Haus steht. Auf deinen Befehl wirft er immer, wenn er an das Fenster herankommt.")
+                { Facts = ManualFacts.OfHandGrenade(), Links = [Deed.Grenade, Topic.Houses] },
             new(Topic.SmokeGrenade, "Rauchgranate", "Rauch nimmt beiden Seiten die Sicht. Trupps werfen ihn von selbst, wenn sie sich zurückziehen oder Verwundete holen, und auf Befehl dorthin, wo du ihn brauchst.",
                 "Wer durch Rauch läuft, wird erst auf wenige Schritte gesehen.") { Facts = ManualFacts.OfSmokeGrenade(), Links = [Deed.Smoke, FireKind.Smoke] },
             .. Enum.GetValues<GearType>().Where(type => type != GearType.None).Select(Page),
@@ -355,7 +357,8 @@ public static class Manual
     {
         yield return new(Topic.Alone, "Was Trupps von selbst tun",
             "Jeder Trupp hat einen Führer, der selbst entscheidet, wie er deinen Befehl ausführt. Was der Trupp gerade tut, steht unter seinem Rufnamen.",
-            "Wie viel er allein entscheidet, stellst du mit der Eigenständigkeit ein.")
+            "Wie viel er allein entscheidet, stellst du mit der Eigenständigkeit ein.",
+            "Bleibt von einem Trupp nur ein Mann übrig, der noch kämpfen kann, schließt er sich nach kurzer Zeit dem nächsten Trupp in der Nähe an, dem selbst Leute fehlen. Er meldet das über Funk und gehört von da an zu diesem Trupp. Bei Eigenständigkeit „Gering“ bleibt er, wo er ist. Er bleibt auch, solange neben ihm ein Kamerad verblutet, und am Stützpunkt oder Vorposten, wo Ersatz für seinen Trupp ankommt.")
         {
             Facts = from drill in Enum.GetValues<Drill>()
                     where TacticsView.DrillName(drill) is not null

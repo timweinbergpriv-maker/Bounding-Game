@@ -62,6 +62,16 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     [field: IfMissing(false)]
     public bool HasBlownBridge { get; init; }
 
+    /// <summary>Whether the platoon still holds the top of Höhe 214 after the first attack on it.</summary>
+    [field: IfMissing(false)]
+    public bool HoldsHill { get; init; }
+
+    /// <summary>What the platoon has dug on Höhe 214. It is still there when it comes back to the hill.</summary>
+    [field: IfMissing(From = nameof(NoWorks))]
+    public WorkState[] HillWorks { get; init; } = [];
+
+    private WorkState[] NoWorks() => [];
+
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
 

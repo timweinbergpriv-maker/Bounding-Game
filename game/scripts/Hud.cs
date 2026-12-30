@@ -22,6 +22,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly List<Rect2> _areas = [];
     private readonly List<Control> _top = [];
     private readonly Dictionary<int, SquadEntry> _squads = [];
+    private readonly Dictionary<int, int> _squadOf = [];
     private readonly SquadNames _names = new(session);
     private OperationPanel? _operation;
     private NewsLines? _news;
@@ -300,6 +301,14 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         ListSquads();
         _operation?.Refresh();
         var men = own.ToLookup(man => man.SquadId);
+        // The last man of a squad goes over to another one. Its selection is his from then on.
+        var hasChangedSquad = false;
+        foreach (var man in own)
+        {
+            hasChangedSquad |= _squadOf.TryGetValue(man.Id, out var before) && before != man.SquadId;
+            _squadOf[man.Id] = man.SquadId;
+        }
+        if (hasChangedSquad) army.Select([.. army.Selected]);
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();

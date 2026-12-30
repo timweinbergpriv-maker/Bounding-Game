@@ -112,6 +112,9 @@ public sealed class Stage
     /// <summary>How many finished pieces of this kind stand around a place, whoever put them there.</summary>
     public int Works(WorkKind kind, Vector2 place, float radius) => _simulation.World.Works.Count(kind, place, radius);
 
+    /// <summary>Everything finished that this player has dug or built.</summary>
+    public WorkState[] WorksOf(int player) => [.. _simulation.World.Works.KnownTo(player).Where(work => work.Player == player && work.Progress >= 1)];
+
     /// <summary>How many men of the squad who can still fight are in a nest.</summary>
     public int InNest(string squad) => this[squad].Fit.Count(man => _simulation.World.Works.IsNest(Map.CellOf(man.Position)));
 
@@ -191,12 +194,15 @@ public sealed class Stage
         _simulation.BeginLesson();
         _names.Add(riflemen, Squads.First(squad => squad.Type == SquadType.Rifle).Id);
         _names.Add(engineers, Squads.First(squad => squad.Type == SquadType.Engineer).Id);
+        foreach (var name in new[] { riflemen, engineers }) this[name].StaysTogether = true;
     }
 
     /// <summary>Puts a squad on the map and gives it a name, by which the script finds it again.</summary>
     public Squad Add(string name, int player, SquadType type, Vector2 place, float facing, IReadOnlyList<Recruit>? men = null)
     {
         var squad = _simulation.AddSquad(player, type, place, facing, men);
+        // The script asks for it by this name to the end, so its men stay its men.
+        squad.StaysTogether = true;
         _names.Add(name, squad.Id);
         return squad;
     }
@@ -239,6 +245,9 @@ public sealed class Stage
         for (var i = 1; i <= charges; i++) _simulation.World.Grenades.Burst(start + along * i / (charges + 1), Explosive.Shell, Player);
         Map.BringDown(bridge);
     }
+
+    /// <summary>Has a mortar somewhere off the map fire a bomb that comes down at this place.</summary>
+    public void Shell(int player, Vector2 place) => _simulation.World.Mortars.Drop(player, place, seconds: 1.5f);
 
     /// <summary>Has a wounded man carried off the map.</summary>
     public void Evacuate(Soldier man) => man.Evacuate();
