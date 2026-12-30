@@ -61,7 +61,7 @@ public class SnapshotCodecTests
             BaseFall: 0.2f, EnemyBaseFall: 0.6f,
             Sites:
             [
-                new SiteState(new Vector2(100.5f, 38), 30, SiteKind.Village, 1, 0, 0.2f, true),
+                new SiteState(new Vector2(100.5f, 38), 30, SiteKind.Village, 1, 0, 0.2f, true, true),
                 new SiteState(new Vector2(60, 162.25f), 40, SiteKind.Town, -1, -1, 0, false),
             ],
             Structures:
@@ -432,7 +432,7 @@ public class SnapshotCodecTests
         AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites", "Captured");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
-        AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
+        AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked", "IsWatched");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted", "IsWaiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown", "Rest", "RestHeight",

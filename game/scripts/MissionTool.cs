@@ -52,6 +52,9 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
     /// <summary>Where words about the missions stand on the screen, so that others keep clear of them.</summary>
     public IReadOnlyList<Rect2> Labels => _sheet.Labels;
 
+    /// <summary>For the map: the missions that lie below the signs of the squads there.</summary>
+    public void DrawBelowSigns(CanvasItem map) => _sheet.DrawBelowSigns(map);
+
     public override void _Ready()
     {
         // Above the 3D view and the map, below the overlay with its lists and cards.
@@ -243,6 +246,12 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
         public List<Rect2> Labels { get; } = [];
 
+        /// <summary>What is drawn on: this sheet above everything, or the map below the signs.</summary>
+        private CanvasItem _on = null!;
+        private HashSet<int> _marked = [];
+
+        public override void _Ready() => _on = this;
+
         private bool IsMap => tool.Views.Share >= 0.5f;
         private Color Main => IsMap ? MenuStyle.Ink : MenuStyle.Light;
         private Color Edge => IsMap ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.75f);
@@ -255,14 +264,29 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
             Labels.Clear();
             var mouse = GetViewport().GetMousePosition();
             var hovered = tool.IsBusy ? null : tool.MissionAt(mouse);
-            foreach (var mission in tool._missions)
+            _marked = [.. tool._missions.Where(mission => hovered?.Key == mission.Key || (tool.Overlay.MissionCard.IsOpen && tool.Overlay.MissionCard.Key == mission.Key)).Select(mission => mission.Key)];
+            // On the map the others lie below the signs of the squads, so that no name is crossed out.
+            DrawMissions(tool._missions.Where(mission => !IsMap || _marked.Contains(mission.Key)));
+            DrawDraft(mouse);
+        }
+
+        /// <summary>The missions the map draws itself, before the signs of the squads.</summary>
+        public void DrawBelowSigns(CanvasItem map)
+        {
+            if (!IsMap) return;
+            _on = map;
+            DrawMissions(tool._missions.Where(mission => !_marked.Contains(mission.Key)));
+            _on = this;
+        }
+
+        private void DrawMissions(IEnumerable<MissionSketch> missions)
+        {
+            foreach (var mission in missions)
             {
                 // The one that is being moved or drawn anew steps back behind its new shape.
                 var isChanging = tool._moved?.Key == mission.Key || tool._redrawn == mission.Key;
-                var isMarked = hovered?.Key == mission.Key || (tool.Overlay.MissionCard.IsOpen && tool.Overlay.MissionCard.Key == mission.Key);
-                DrawMission(mission, isChanging ? 0.35f : mission.IsWaiting ? 0.75f : 1, isMarked);
+                DrawMission(mission, isChanging ? 0.35f : mission.IsWaiting ? 0.75f : 1, _marked.Contains(mission.Key));
             }
-            DrawDraft(mouse);
         }
 
         private void DrawMission(MissionSketch mission, float strength, bool isMarked)
@@ -275,8 +299,8 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
 
             var size = isMarked ? 8 : 6;
             Vector2[] diamond = [handle + Vector2.Up * size, handle + Vector2.Right * size, handle + Vector2.Down * size, handle + Vector2.Left * size];
-            DrawColoredPolygon(diamond, new Color(Edge, Edge.A * strength));
-            DrawColoredPolygon([.. diamond.Select(corner => handle + (corner - handle) * 0.68f)], color);
+            _on.DrawColoredPolygon(diamond, new Color(Edge, Edge.A * strength));
+            _on.DrawColoredPolygon([.. diamond.Select(corner => handle + (corner - handle) * 0.68f)], color);
             // On the map the sign itself says what kind of mission it is. The text shows
             // under the mouse, unless the card already tells it.
             if (IsMap && (!isMarked || tool.Overlay.MissionCard.IsOpen)) return;
@@ -293,7 +317,7 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
             var middle = places.Aggregate((sum, place) => sum + place) / places.Length;
             var from = places.MinBy(place => SimVector.DistanceSquared(place, middle));
             if (Project(from) is not { } squad || Project(mission.Points[0]) is not { } centre) return;
-            MissionSigns.DrawAttack(this, squad, centre, PixelsAt(mission.Points[0], mission.Radius), color, Edge, width);
+            MissionSigns.DrawAttack(_on, squad, centre, PixelsAt(mission.Points[0], mission.Radius), color, Edge, width);
         }
 
         /// <summary>The same mission as a control measure of the map.</summary>
@@ -304,13 +328,13 @@ public partial class MissionTool(IGameSession session, BattleViews views, ArmyVi
             {
                 case MissionKind.HoldLine:
                     Vector2? ahead = facing is { } front ? Project(points[0] + Formations.Direction(front)) - first : null;
-                    MissionSigns.DrawFront(this, [.. points.Select(Project).OfType<Vector2>()], ahead, color, Edge, width);
+                    MissionSigns.DrawFront(_on, [.. points.Select(Project).OfType<Vector2>()], ahead, color, Edge, width);
                     break;
                 case MissionKind.SecureArea:
-                    MissionSigns.DrawSecure(this, first, PixelsAt(points[0], radius), color, Edge, width);
+                    MissionSigns.DrawSecure(_on, first, PixelsAt(points[0], radius), color, Edge, width);
                     break;
                 default:
-                    MissionSigns.DrawObjective(this, first, PixelsAt(points[0], radius), color, Edge, width);
+                    MissionSigns.DrawObjective(_on, first, PixelsAt(points[0], radius), color, Edge, width);
                     break;
             }
         }

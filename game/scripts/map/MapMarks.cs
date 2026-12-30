@@ -41,6 +41,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     /// <summary>Places on the screen that the words of the plans keep clear of, besides the signs.</summary>
     public Func<IReadOnlyList<Rect2>> Taken { get; set; } = () => [];
 
+    /// <summary>Draws what else lies on the map below the signs.</summary>
+    public Action<CanvasItem> Below { get; set; } = _ => { };
+
     /// <summary>The target of the order that is being given.</summary>
     public SimVector? Target { get; set; }
 
@@ -93,9 +96,10 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         // On the practice ground there is nothing to take.
         if (Operation is null)
             foreach (var point in session.Current.Sandbox is null ? session.Map.CapturePoints : []) DrawFlag(OnScreen(point));
-        else Operation.DrawOnMap(this, _view);
+        else Operation.DrawOnMap(this, _view, _stack.Areas);
+        Below(this);
         var plans = Plans();
-        _pen.Draw(plans, _stack.Areas.Concat(Taken()), Reach());
+        _pen.Draw(plans, (Operation?.Areas ?? _stack.Areas).Concat(Taken()), Reach());
         DroneView.DrawOn(this, session, army, OnScreen, _scale, 9);
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
@@ -116,7 +120,9 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         DrawScale();
 
         PlacedSign WithPlan(PlacedSign sign) => sign.SquadId is { } id && staying.TryGetValue(id, out var plan)
-            ? sign with { Note = string.Join("\n", new[] { sign.Note, plan }.Where(text => !string.IsNullOrEmpty(text))), IsNoteWanted = true } : sign;
+            ? sign with { Note = Both(sign.Note, plan), ShortNote = Both(sign.ShortNote, plan), IsNoteWanted = true } : sign;
+
+        static string Both(string note, string? plan) => string.Join("\n", new[] { note, plan }.Where(text => !string.IsNullOrEmpty(text)));
     }
 
     private void Collect(Snapshot snapshot)

@@ -59,6 +59,14 @@ public partial class BattleViews(CameraRig camera, SignLayer signs, TacticalMap 
         Move(1);
     }
 
+    /// <summary>Looks at a place in whichever view is open, from as near as before.</summary>
+    public void LookAt(System.Numerics.Vector2 place)
+    {
+        var centre = new Vector2(place.X, place.Y);
+        if (IsMap) map.MoveTo(centre);
+        else camera.MoveTo(centre);
+    }
+
     public bool IsBehind(Vector3 point) => Active.IsBehind(point);
     public Vector2 ToScreen(Vector3 point) => Active.ToScreen(point);
     public Vector3? GroundAt(Vector2 screen) => Active.GroundAt(screen);

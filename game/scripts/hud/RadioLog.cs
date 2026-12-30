@@ -18,6 +18,7 @@ public partial class RadioLog : HudPlate
 
     private readonly IGameSession _session;
     private readonly Action<int> _pick;
+    private readonly Action<NewsEvent> _show;
     private readonly SquadNames _names;
     private readonly RadioDigest _digest = new();
     private readonly Dictionary<RadioEntry, RadioLine> _lines = [];
@@ -35,10 +36,10 @@ public partial class RadioLog : HudPlate
     /// <summary>What the people of a mission say. They need not be on the map.</summary>
     private IReadOnlyList<SpokenLine>? Said => (_session as LocalSession)?.Script?.Lines;
 
-    /// <summary>A click on a message picks the squad that sent it.</summary>
-    public RadioLog(IGameSession session, Action<int> pick) : base(10, 5)
+    /// <summary>A click on a message picks the squad that sent it, or shows the place it is about.</summary>
+    public RadioLog(IGameSession session, Action<int> pick, Action<NewsEvent> show) : base(10, 5)
     {
-        (_session, _pick) = (session, pick);
+        (_session, _pick, _show) = (session, pick, show);
         _names = new SquadNames(session);
         _said = Said?.Count ?? 0;
         var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(MiniMap.Side - 20, 0) };
@@ -73,8 +74,14 @@ public partial class RadioLog : HudPlate
         {
             var sender = snapshot.Soldiers.FirstOrDefault(soldier => soldier.Id == message.SoldierId);
             if (sender.Id != message.SoldierId || !_names.TryGetValue(sender.SquadId, out var name) || Allies.NameOf(_session, sender.SquadId) is not null) continue;
-            _digest.Add(snapshot.Tick * Simulation.TickSeconds, sender.SquadId, name, message.ToSquad, message.Text, RadioWeights.Of(message.Text));
+            var isToSquad = message.ToSquad is not null;
+            if (!RadioWeights.IsWorthReading(message.Text, isToSquad)) continue;
+            var text = RadioWeights.ToRead(message.Text);
+            _digest.Add(snapshot.Tick * Simulation.TickSeconds, sender.SquadId, name, message.ToSquad, text, RadioWeights.Of(text, isToSquad));
         }
+        if (snapshot.Operation is { } operation)
+            foreach (var news in snapshot.Events.OfType<NewsEvent>().Where(news => OperationText.IsUrgent(news.News)))
+                _digest.Add(snapshot.Tick * Simulation.TickSeconds, null, "Lage", null, OperationText.InShort(news, operation), RadioWeight.Urgent, news);
         for (; Said is { } said && _said < said.Count; _said++)
         {
             // A squad goes by its call sign here, whoever speaks for it, so that it is found in the list of squads.
@@ -98,12 +105,15 @@ public partial class RadioLog : HudPlate
             {
                 // What one squad answers another names the squad it is meant for.
                 var text = entry.To is { } to && _names.TryGetValue(to, out var other) ? Words.Of($"An {other}: {entry.Text}") : entry.Text;
-                _list.AddChild(line = _lines[entry] = new RadioLine(entry, text, _pick));
+                _list.AddChild(line = _lines[entry] = new RadioLine(entry, text, _pick, _show));
             }
             line.Update();
-            line.Modulate = new Color(1, 1, 1, time - entry.Time > SecondsUntilFaint ? FaintShare : 1);
+            line.Modulate = new Color(1, 1, 1, time - entry.Time > (entry.Weight == RadioWeight.Urgent ? RadioDigest.SecondsToRead(entry.Weight) : SecondsUntilFaint) ? FaintShare : 1);
         }
         var lines = _digest.Entries.Select(entry => _lines[entry]).ToList();
+        // What is said again after a while comes down to the latest.
+        for (var i = 0; i < lines.Count; i++)
+            if (lines[i].GetIndex() != i) _list.MoveChild(lines[i], i);
         var fitting = LeftEdge.Fitting([.. lines.Select(line => line.GetCombinedMinimumSize().Y)], Room);
         for (var i = 0; i < lines.Count; i++) lines[i].Visible = i >= lines.Count - fitting;
     }

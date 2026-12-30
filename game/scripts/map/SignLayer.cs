@@ -70,7 +70,7 @@ public partial class SignLayer(IGameSession session, ArmyView army, Situation si
 
     public override void _Draw()
     {
-        Operation?.DrawOnBattlefield(this, camera);
+        Operation?.DrawOnBattlefield(this, camera, _stack.Areas);
         var height = SignHeight(camera.Distance);
         _men.Begin();
         DrawMen(height * ManShare);

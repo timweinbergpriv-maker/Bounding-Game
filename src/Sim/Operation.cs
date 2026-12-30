@@ -393,7 +393,7 @@ internal sealed class Operation
             var site = Sites[i];
             var sees = site.IsWatched[player] || site.Owner == player;
             sites[i] = new SiteState(site.Position, site.Radius, site.Kind, site.KnownOwner[player],
-                sees ? site.Taker : -1, sees ? site.Progress : 0, site.Owner == player && site.IsLinked);
+                sees ? site.Taker : -1, sees ? site.Progress : 0, site.Owner == player && site.IsLinked, sees);
         }
         var structures = Structures.Where(structure => structure.Player == player || structure.IsKnownTo[player])
             .Select(structure => Describe(structure, isOwn: structure.Player == player)).ToArray();

@@ -53,7 +53,7 @@ public partial class StandingBar : HudPlate
         TooltipText = session.Current.Operation is not { } operation ? ""
             : operation.Defence is not null ? Hints.Compose("So viele Angriffe musst du abwehren. Eine Welle ist abgewehrt, wenn die meisten Angreifer ausgefallen sind. Wer übrig bleibt, kommt mit der nächsten wieder.")
             : operation.Victory.Goal == VictoryGoal.BaseOrSupport ? Hints.Compose("Links dein Rückhalt, rechts der des Gegners. Wer weniger Orte hält, verliert Rückhalt, wer mehr hält, gewinnt ihn zurück. Fällt er auf null, bricht die Führung die Operation ab.")
-            : Hints.Compose("Links steht, wie viele Orte du hältst, rechts, wie viele der Gegner hält.");
+            : Hints.Compose("Links steht, wie viele Orte du hältst, rechts, wie viele der Gegner hält. Fragezeichen und Plus heißen: Er kann mehr haben, denn nicht jeder Ort ist in Sicht deiner Leute.");
     }
 
     public void Refresh()
@@ -96,17 +96,11 @@ public partial class StandingBar : HudPlate
         if (operation.Victory.Goal == VictoryGoal.BaseOrSupport)
             (_own.Text, _enemy.Text) = (Words.Of($"Rückhalt {Mathf.CeilToInt(operation.Support)}"), Words.Of($"Rückhalt {Mathf.CeilToInt(operation.EnemySupport)}"));
         else
-            (_own.Text, _enemy.Text) = (Sites(operation, _session.Player), Sites(operation, 1 - _session.Player));
+            (_own.Text, _enemy.Text) = (OperationText.SitesOf(operation, isEnemy: false, _session.Player), OperationText.SitesOf(operation, isEnemy: true, _session.Player));
         _goal.Text = VictoryText.Goal(operation.Victory);
         if (operation is not { Winner: < 0, Victory.LimitMinutes: > 0 and var limit }) return;
         var left = Math.Max(0, limit * 60 - (int)(tick * Simulation.TickSeconds));
         _left.Text = left > 0 ? Words.Of($"Noch {left / 60}:{left % 60:00}") : "Verlängerung";
-    }
-
-    private static string Sites(OperationState operation, int player)
-    {
-        var count = operation.Sites.Count(site => site.Owner == player);
-        return count == 1 ? "1 Ort" : Words.Of($"{count} Orte");
     }
 
     private static HBoxContainer Side(string whose, Label figure, BoxContainer.AlignmentMode place)

@@ -652,6 +652,40 @@ public class OperationTests
         }
     }
 
+    /// <summary>What the player does not see he is not told as if it were certain.</summary>
+    [Fact]
+    public void How_many_sites_the_enemy_holds_is_only_sure_when_all_are_in_sight()
+    {
+        var simulation = Quiet();
+        var state = StateOf(simulation, 0);
+        SiteState[] Sites(params (int Owner, bool IsWatched, bool IsLinked)[] sites) =>
+            [.. sites.Select(site => state.Sites[0] with { Owner = site.Owner, IsWatched = site.IsWatched, IsLinked = site.IsLinked, Kind = SiteKind.Village })];
+        string Enemy(params (int, bool, bool)[] sites) => Bounding.Game.OperationText.SitesOf(state with { Sites = Sites(sites) }, isEnemy: true, player: 0);
+
+        Assert.Equal("? Orte", Enemy((-1, false, false), (0, true, true)));
+        Assert.Equal("1+ Orte", Enemy((-1, false, false), (1, false, false)));
+        Assert.Equal("0 Orte", Enemy((-1, true, false), (0, true, true)));
+        Assert.Equal("1 Ort", Enemy((0, true, true), (1, false, false)));
+
+        // An own site without a way is told with what it costs.
+        var cut = state with { Sites = Sites((0, true, false), (0, true, true), (1, false, false)) };
+        var text = Bounding.Game.OperationText.Of(Bounding.Game.OperationText.CutOff(cut, 0), cut);
+        Assert.StartsWith("Dorf abgeschnitten: ", text);
+        Assert.Contains($"{Rules.Forces[state.Force].MenPerSite} Soldaten", text);
+        Assert.Empty(Bounding.Game.OperationText.CutOff(cut with { Sites = Sites((0, true, true)) }, 0));
+    }
+
+    [Fact]
+    public void A_site_is_watched_while_own_men_are_near_it()
+    {
+        var simulation = Quiet();
+        var site = StateOf(simulation, 0).Sites[0];
+        Put(SquadOf(simulation, 0, SquadType.Engineer), site.Position);
+        Run(simulation, 1);
+        Assert.True(StateOf(simulation, 0).Sites[0].IsWatched);
+        Assert.False(StateOf(simulation, 1).Sites[0].IsWatched);
+    }
+
     [Fact]
     public void A_base_cut_off_from_the_edge_gets_neither_supply_nor_squads()
     {
