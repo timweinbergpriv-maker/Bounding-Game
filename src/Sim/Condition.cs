@@ -186,6 +186,15 @@ public sealed class Condition
 
     internal void GiveUp() => IsCaptive = true;
 
+    /// <summary>His own side has him back. The relief is enough to walk back on, no more.</summary>
+    internal void Free()
+    {
+        IsCaptive = false;
+        if (Spirit != Spirit.Broken) return;
+        Morale = MathF.Max(Morale, MathF.Min(_moraleCap, MoraleRules.Broken + MoraleRules.Hysteresis));
+        Spirit = Spirit.Wavering;
+    }
+
     /// <summary>He has seen enough to count as more experienced. What makes him himself stays as it is.</summary>
     internal void Grow(Experience to)
     {

@@ -6,6 +6,8 @@ namespace Bounding.Sim;
 /// Giving up. A man whose nerve is gone, with an enemy a few steps in front of him, or a little further
 /// off if he cannot run, and nobody steady of his own side near, puts his hands up. From then on he takes no part in the fight: nobody shoots at
 /// him, and he walks to the rear of the side that took him, where he leaves the match.
+/// Until he is there his own side can get him back: a steady man of theirs who reaches him while no steady
+/// enemy has him in view frees him. So whoever wants to keep his prisoners keeps a man by them.
 /// </summary>
 internal static class Captives
 {
@@ -20,18 +22,32 @@ internal static class Captives
 
     /// <summary>This near the rear of his captors he is taken off the field.</summary>
     private const float CustodyMetres = 8;
+
+    /// <summary>A steady man of his own side this near who sees him has got to him.</summary>
+    private const float FreeMetres = 12;
+
+    /// <summary>A steady enemy this near who sees him guards him: nobody is freed under his eyes.</summary>
+    private const float GuardMetres = 25;
+
+    /// <summary>How much of him a man has to see for either.</summary>
+    private const float InView = 0.3f;
     private const float SecondsBetweenTries = 10;
     private const string OnHisWay = "Geht in Gefangenschaft";
 
     /// <summary>How many men of other sides the player has taken.</summary>
     public static int TakenBy(World world, int player) => world.Soldiers.Count(soldier => soldier.Captor == player);
 
-    /// <summary>Once a second: who has no way out any more gives himself up.</summary>
+    /// <summary>Once a second: who has no way out any more gives himself up, and whom his own have reached is free again.</summary>
     public static void Update(World world)
     {
         if (world.Tick % Simulation.TicksPerSecond != 0) return;
         foreach (var soldier in world.Soldiers)
         {
+            if (soldier.Condition is { IsCaptive: true, IsAlive: true, IsEvacuated: false })
+            {
+                if (RescuerOf(world, soldier) is { } rescuer) Free(world, soldier, rescuer);
+                continue;
+            }
             if (soldier.Condition is not { IsConscious: true, Spirit: Spirit.Broken } || soldier.Vehicle is not null || soldier.IsCarried) continue;
             if (CaptorOf(world, soldier) is { } captor) GiveUp(world, soldier, captor);
         }
@@ -56,6 +72,39 @@ internal static class Captives
             (captor, nearest) = (other, distance);
         }
         return captor;
+    }
+
+    /// <summary>True for a prisoner who is still on the field, where his own side can get him back.</summary>
+    public static bool IsStillThere(Soldier man) => man.Condition is { IsCaptive: true, IsAlive: true, IsEvacuated: false };
+
+    /// <summary>The nearest steady man of his own side on foot who has got to him, unless a steady enemy watches him.</summary>
+    private static Soldier? RescuerOf(World world, Soldier captive)
+    {
+        Soldier? rescuer = null;
+        var nearest = FreeMetres;
+        foreach (var other in world.Soldiers)
+        {
+            if (other == captive || !IsSteady(other) || Perception.IsHidden(other)) continue;
+            var isOwn = other.Squad.Player == captive.Squad.Player;
+            var distance = Vector2.Distance(other.Position, captive.Position);
+            if (distance > (isOwn ? nearest : GuardMetres) || isOwn && other.Vehicle is not null) continue;
+            if (Trace.Visibility(world.Map, other.Eyes, captive.Above(captive.TopHeight / 2)) < InView) continue;
+            if (!isOwn) return null;
+            (rescuer, nearest) = (other, distance);
+        }
+        return rescuer;
+    }
+
+    private static void Free(World world, Soldier captive, Soldier rescuer)
+    {
+        var captor = captive.Captor;
+        captive.Free();
+        // Whoever cannot walk lies where he is, and from now on his own medics see to him.
+        if (captive.Condition.Wound == Wound.Severe) world.Places.Reserve(captive, captive.Position, storey: captive.Storey);
+        if (captive.Squad != rescuer.Squad) captive.Squad.Tactics.Reconsider();
+        world.Report(rescuer.Squad, "Eigenen Mann befreit.");
+        world.Events.Add(new NewsEvent(captive.Squad.Player, News.Freed, captive.Position));
+        world.Events.Add(new NewsEvent(captor, News.CaptiveLost, captive.Position));
     }
 
     private static bool IsSteady(Soldier man) =>
