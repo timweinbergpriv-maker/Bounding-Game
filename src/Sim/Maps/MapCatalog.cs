@@ -16,7 +16,7 @@ public static class MapCatalog
         new("forest-3", "Finstergrund", "Dichter Wald mit einem Sägewerk in der Mitte, 400 Meter breit. Man sieht kaum weiter als bis zur nächsten Lichtung.", ForestMap.Create),
         new("old-town-1", "Altenwall", "Eine deutsche Altstadt hinter den Resten ihrer Stadtmauer, 600 Meter breit. In den engen Gassen steht Haus an Haus, draußen liegen Vorstädte, Gutshöfe und Fabriken.", OldTownMap.Create),
         new("winter-1", "Kaltenkar", "Ein verschneites Hochtal mit einem zugefrorenen See, 600 Meter breit. Das Eis trägt, aber es bietet keine Deckung.", WinterValleyMap.Create),
-        new("desert-1", "Ain Sahra", "Eine Oasenstadt aus Lehm zwischen Dünen und Tafelbergen, 800 Meter breit. Man sieht weit, gedeckt kommt man nur durch die trockenen Flussbetten heran. Hier regnet und schneit es nie.", DesertMap.Create),
+        new("desert-2", "Ain Sahra", "Eine Oasenstadt aus Lehm zwischen Dünen und Tafelbergen, 800 Meter breit. Man sieht weit, gedeckt kommt man nur durch die trockenen Flussbetten heran. Hier regnet und schneit es nie.", DesertMap.Create),
     ];
 
     public static FixedMap? Find(string code) => All.FirstOrDefault(map => map.Code == code);

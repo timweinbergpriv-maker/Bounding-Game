@@ -60,6 +60,11 @@ internal sealed class OrderQueue(World world, Squad squad)
     /// <summary>True when it is still to get into that vehicle, which then waits for it.</summary>
     private bool BoardsLater(Vehicle vehicle) => _waiting.Exists(order => order.Command is ActCommand { Deed: Deed.Board, Target: var place } && vehicle.DistanceTo(place) <= Vehicles.BoardReach);
 
+    /// <summary>True for a vehicle that only stands there because a squad is still to get in before it goes on.</summary>
+    public bool WaitsForRiders => !IsEmpty && squad.Vehicle is { Way: null, Riding: Riding.None or Riding.Aboard, FirePlace: null } vehicle && HasRidersToCome(vehicle);
+
+    private bool HasRidersToCome(Vehicle vehicle) => world.Squads.Exists(other => other.Player == squad.Player && other.Queue.BoardsLater(vehicle));
+
     /// <summary>True when it is still to work on that.</summary>
     public bool LeadsTo(WorkPlan plan) => _waiting.Exists(order => order.Plan == plan);
 
@@ -123,7 +128,7 @@ internal sealed class OrderQueue(World world, Squad squad)
     private bool IsDone(Vehicle vehicle)
     {
         if (vehicle.Way is not null || vehicle.Riding is Riding.GettingIn or Riding.GettingOut || vehicle.FirePlace is not null) return false;
-        if (world.Squads.Exists(other => other.Player == squad.Player && other.Queue.BoardsLater(vehicle))) return false;
+        if (HasRidersToCome(vehicle)) return false;
         // Told to attack, it stays until nobody is left to fire at around there.
         return squad.Tactics.Prey is not { } enemy || !vehicle.Commander.Knowledge.Contacts.Any(contact =>
             contact.IsVisible && Vector2.Distance(contact.Position, enemy) <= Pursuit.SameEnemyMetres);

@@ -175,7 +175,11 @@ internal sealed class Combat(World world)
             var towardsShooter = shooter.Position - other.Position;
             // In a room, what strikes the wall outside is heard but hardly felt. A round that comes in through a window is.
             var isBehindWalls = world.Map.IsIndoors((int)other.Position.X, (int)other.Position.Y) && !world.Map.IsIndoors((int)to.X, (int)to.Z);
-            if (isBehindWalls) amount *= rules.BehindWalls;
+            // A floor between him and the round does the same: what is meant for the men a storey higher or lower passes him by.
+            var passes = from + way * along;
+            var isOnOtherStorey = world.Map.HouseAt((int)other.Position.X, (int)other.Position.Y) is { Storeys: > 1 } house
+                && passes.Y - house.Floor >= Building.StoreyHeight != other.Lift >= Building.StoreyHeight / 2;
+            if (isBehindWalls || isOnOtherStorey) amount *= rules.BehindWalls;
             // At a window or in a door he has the wall around him: what strikes it beside him counts for less than what comes at his opening.
             else if (IsAtOpening(other) && !world.Map.IsIndoors((int)to.X, (int)to.Z) && Vector2.Distance(new Vector2(to.X, to.Z), other.Position) > OwnOpeningMetres) amount *= rules.AtOpening;
             else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;

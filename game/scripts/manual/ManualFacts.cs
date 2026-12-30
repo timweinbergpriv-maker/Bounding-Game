@@ -100,6 +100,7 @@ public static class ManualFacts
     public static IEnumerable<ManualFact> OfHandGrenade() =>
     [
         new("Wurfweite", Metres(Rules.Grenades.ThrowRange)),
+        new("Durch ein oberes Fenster", Words.Of($"bis {Rules.Grenades.WindowRange:0} m, {Rules.Grenades.WindowChanceNear * 100:0} bis {Rules.Grenades.WindowChanceFar * 100:0} von 100 gehen hinein")),
         new("Vorrat", Words.Of($"{Rules.Grenades.PerMan} je Soldat")),
         new("Zünder", Seconds(Rules.Grenades.FuseSeconds)),
         new("Gefährlich", Words.Of($"bis {Rules.Grenades.Radius:0} m, am meisten auf den ersten {Rules.Grenades.HalfRadius:0} m")),

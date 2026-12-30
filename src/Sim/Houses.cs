@@ -12,11 +12,16 @@ public static class Houses
     /// enough, a wall across the middle.
     /// </summary>
     /// <param name="isInRow">Whether its neighbours stand wall to wall with it, so that there are windows only in front and behind.</param>
-    public static Building Plan(int x, int z, int width, int depth, float height, int frontX, int frontZ, bool isInRow = false)
+    /// <param name="hasFlatRoof">
+    /// Whether its roof is flat. A house of one storey then gets stairs up to it: the roof is its upper
+    /// floor, and its walls end as a parapet above it, whatever height was asked for.
+    /// </param>
+    public static Building Plan(int x, int z, int width, int depth, float height, int frontX, int frontZ, bool isInRow = false, bool hasFlatRoof = false)
     {
         var openings = new List<Opening>();
         var innerWalls = new List<(int X, int Z)>();
-        var storeys = height >= TwoStoreysFrom ? 2 : 1;
+        var hasTerrace = hasFlatRoof && height < TwoStoreysFrom;
+        var storeys = hasTerrace || height >= TwoStoreysFrom ? 2 : 1;
         int right = x + width - 1, bottom = z + depth - 1;
 
         // The inner wall runs across the longer side, a little off the middle.
@@ -48,8 +53,14 @@ public static class Houses
             Window(x, z + i, i);
             Window(right, z + i, i);
         }
-        var house = new Building(x, z, width, depth, height) { Storeys = storeys, Openings = [.. openings], InnerWalls = [.. innerWalls] };
-        return storeys > 1 ? house with { Stairs = Stairs.PlaceIn(house) } : house;
+        var house = new Building(x, z, width, depth, hasTerrace ? Building.StoreyHeight + Building.ParapetHeight : height)
+        {
+            Storeys = storeys, HasTerrace = hasTerrace, Openings = [.. openings], InnerWalls = [.. innerWalls],
+        };
+        if (storeys == 1) return house;
+        var stairs = Stairs.PlaceIn(house);
+        // Too small for stairs, it stays a house with a roof nobody gets onto.
+        return stairs is null && hasTerrace ? Plan(x, z, width, depth, height, frontX, frontZ, isInRow) : house with { Stairs = stairs };
 
         // A door never opens onto the end of the inner wall.
         (int X, int Z) Clear((int X, int Z) door)
@@ -77,6 +88,7 @@ public static class Houses
         new(mapWidth - house.X - house.Width, mapDepth - house.Z - house.Depth, house.Width, house.Depth, house.Height)
         {
             Storeys = house.Storeys,
+            HasTerrace = house.HasTerrace,
             Look = house.Look,
             Stairs = house.Stairs?.Turned(mapWidth, mapDepth),
             Openings = [.. house.Openings.Select(o => o with { X = mapWidth - 1 - o.X, Z = mapDepth - 1 - o.Z })],

@@ -139,7 +139,7 @@ internal sealed class Hulls(World world)
             if (other is not null) struck = other;
             if (out_ == Vector2.Zero)
             {
-                if (Vector2.Distance(hull.Middle, wanted) > MostAside) return false;
+                if (Vector2.Distance(hull.Middle, wanted) > MostAside || !world.Map.Contains((int)MathF.Floor(hull.Middle.X), (int)MathF.Floor(hull.Middle.Y))) return false;
                 (vehicle.Position, vehicle.Facing) = (hull.Middle, MathF.IEEERemainder(facing, MathF.Tau));
                 return true;
             }

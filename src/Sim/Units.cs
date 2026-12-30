@@ -184,6 +184,21 @@ public sealed class Soldier
         && World.EdgeAt(Position, Formations.Direction(Facing)) is { } edge && EyeHeight >= edge.Height - RestSlack ? edge : null;
     public float TopHeight => EyeHeight + Balance.Default.Postures.Headroom;
     internal Vector3 Eyes => Above(EyeHeight);
+
+    /// <summary>
+    /// True in a house, on either storey or on its roof, where the window sills or the parapet hide
+    /// a man who goes bent double from everybody outside.
+    /// </summary>
+    internal bool IsBelowSills
+    {
+        get
+        {
+            int x = (int)MathF.Floor(Position.X), z = (int)MathF.Floor(Position.Y);
+            if (Climbed is not null || World.Map.HouseAt(x, z) is not { } house) return false;
+            // In a door between two rooms as well; in the door to the street it does no harm.
+            return (Storey > 0 ? house.UpstairsAt(x, z) : World.Map[x, z]) is Terrain.Floor or Terrain.Window or Terrain.Stairs or Terrain.Door;
+        }
+    }
     internal Vector3 Top => Above(TopHeight - 0.1f);
 
     internal RandomStream Random { get; }
@@ -354,6 +369,20 @@ public sealed class Soldier
         Activity = Activity.Idle;
         OrderedPlace = null;
         Duty = null;
+    }
+
+    /// <summary>
+    /// His own side has got him back. He stays away from his squad until he has walked back to it;
+    /// badly wounded he lies where he is, as one of their wounded again.
+    /// </summary>
+    internal void Free()
+    {
+        Condition.Free();
+        Drop();
+        Captor = -1;
+        WantedVelocity = Velocity = Vector2.Zero;
+        if (Condition.Wound < Wound.Severe) WasSeenFalling = false;
+        Reconsider();
     }
 
     /// <summary>Whoever goes down on the stairs ends up at their nearer end: nobody could get at him halfway up.</summary>
@@ -855,16 +884,18 @@ public sealed class Squad
         var posts = new List<(Vector2 Place, float Facing, bool IsFront, int Storey)>();
         posts.AddRange(front.Select(o => (o.Place, o.Facing, true, o.Storey)));
         // A second man fires out of the room over the one at the window.
+        // Not on a roof: there the parapet is all there is, and behind the man who kneels at it nothing covers a second one.
         foreach (var o in front)
         {
             var behind = o.Place - o.Out;
-            if (IsRoom(behind, o.Storey)) posts.Add((behind, o.Facing, true, o.Storey));
+            if (!IsRoof(o.Storey) && IsRoom(behind, o.Storey)) posts.Add((behind, o.Facing, true, o.Storey));
         }
         posts.AddRange(flanks.Select(o => (o.Place, o.Facing, false, o.Storey)));
         posts.AddRange(rear.Take(1).Select(o => (o.Place, o.Facing, false, o.Storey)));
         // Against the wall between the windows no bullet finds a man, and the window is one step away.
         foreach (var o in front)
         {
+            if (IsRoof(o.Storey)) continue;
             var along = new Vector2(-o.Out.Y, o.Out.X);
             foreach (var step in new[] { 1, -1 })
             {
@@ -881,6 +912,8 @@ public sealed class Squad
         var taken = TakenByOthers(house);
         if (taken.Count > 0) posts.RemoveAll(post => taken.Contains((map.CellOf(post.Place), post.Storey)));
         return posts;
+
+        bool IsRoof(int storey) => storey > 0 && house.HasTerrace;
 
         bool IsRoom(Vector2 place, int storey) => storey > 0
             ? house.UpstairsAt((int)place.X, (int)place.Y) == Terrain.Floor && Places.CanStandUpstairs(house, (int)place.X, (int)place.Y)

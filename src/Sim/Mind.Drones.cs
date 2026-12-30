@@ -23,7 +23,7 @@ internal sealed partial class Mind
             }
             var isNearest = self.Squad.Fit.All(other => Vector3.Distance(other.Top, coming.Position) >= Vector3.Distance(self.Top, coming.Position));
             var cannotFire = self.Weapon.Rounds == 0 || Condition.Spirit == Spirit.Broken || !world.Drones.CanFireAt(self, coming);
-            if ((isNearest || cannotFire) && world.Drones.Openness(self.Position) > ShelteredFromAbove)
+            if ((isNearest || cannotFire) && world.Drones.Openness(self.Position, self.Storey) > ShelteredFromAbove)
             {
                 Offer(ActionKind.EvadeDrone, 1, () => new EvadeDroneAction(world, coming.Id, ShelterFromAbove()));
                 return;

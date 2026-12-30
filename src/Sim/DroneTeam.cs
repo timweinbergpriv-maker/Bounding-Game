@@ -177,7 +177,7 @@ internal sealed class DroneTeam(World world, Squad squad)
             .Where(contact => contact.Uncertainty <= CertainMetres && world.Tick - contact.Tick <= World.Ticks(FreshSeconds) && contact.Kind != ContactKind.Unknown)
             .Where(contact => Vector2.Distance(contact.Position, squad.Centre) is > LeastStrikeDistance and var distance
                 && distance < Rules.Kinds[DroneKind.Strike].Range * 0.9f)
-            .Where(contact => world.Drones.Openness(contact.Position) > 0.3f && !IsAvoided(contact.Position) && !IsTaken(contact.Position) && !IsNearOwnMen(contact.Position))
+            .Where(contact => world.Drones.Openness(contact.Position, contact.Storey) > 0.3f && !IsAvoided(contact.Position) && !IsTaken(contact.Position) && !IsNearOwnMen(contact.Position))
             .OrderByDescending(contact => contact.Danger).ThenBy(contact => Vector2.Distance(contact.Position, leader.Position)).FirstOrDefault();
         return target?.Position;
     }

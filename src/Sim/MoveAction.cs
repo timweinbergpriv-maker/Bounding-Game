@@ -12,6 +12,10 @@ internal sealed class MoveAction(
     private const float DeadEndMetres = 2;
     private const float BesideMetres = 5;
 
+    /// <summary>Whoever has come no further than this in so many seconds is held up.</summary>
+    private const float WatchedSeconds = 3;
+    private const float LeastProgress = 0.4f;
+
     private static readonly MovementValues Values = Balance.Default.Movement;
 
     private readonly MovingFire _fire = new(world);
@@ -19,6 +23,8 @@ internal sealed class MoveAction(
     private int _step;
     private int _stuckTicks;
     private Vector2 _lastPosition;
+    private int _watchedTicks;
+    private Vector2 _watchedFrom;
     private float _walked;
     private Vector2 _ahead;
     private bool _isRunning;
@@ -219,7 +225,7 @@ internal sealed class MoveAction(
         if (shooting == 0)
         {
             _lastPosition = soldier.Position;
-            _stuckTicks = 0;
+            _stuckTicks = _watchedTicks = 0;
             return ActionStatus.Running;
         }
         WatchProgress(soldier);
@@ -241,10 +247,24 @@ internal sealed class MoveAction(
     private void WatchProgress(Soldier soldier)
     {
         // Getting through wire is slow, but it is not being stuck.
-        _stuckTicks = Vector2.Distance(_lastPosition, soldier.Position) < 0.01f * world.Navigation.SpeedAt(soldier.Position) ? _stuckTicks + 1 : 0;
+        var slowness = world.Navigation.SpeedUnder(soldier);
+        _stuckTicks = Vector2.Distance(_lastPosition, soldier.Position) < 0.01f * slowness ? _stuckTicks + 1 : 0;
         _lastPosition = soldier.Position;
-        if (_stuckTicks != Simulation.TicksPerSecond) return;
+        // Pushed to and fro between a wall and a vehicle he moves all the time and still does not get on.
+        if (_watchedTicks++ == 0) _watchedFrom = soldier.Position;
+        var isTreading = false;
+        if (_watchedTicks > World.Ticks(WatchedSeconds))
+        {
+            isTreading = Vector2.Distance(_watchedFrom, soldier.Position) < LeastProgress * slowness;
+            _watchedTicks = 0;
+        }
+        if (_stuckTicks != Simulation.TicksPerSecond && !isTreading) return;
         _stuckTicks = 0;
+        if (soldier is { Storey: 0, Climbed: null } && world.Vehicles.WayPast(soldier, soldier.Destination) is { } past && soldier.DestinationStorey == 0)
+        {
+            SetPath(past);
+            return;
+        }
         // Held up on the common way he first takes it up again from where he stands.
         if (route is not null && !_hasRejoined)
         {
@@ -260,16 +280,32 @@ internal sealed class MoveAction(
     /// <summary>True for a man who crawls for his life, out of a house a tank fires at: he is faster than one who crawls on under fire.</summary>
     public bool IsHasty { get; init; }
 
+    private bool _isStooped;
+
+    private bool GoesStooped(Soldier soldier) =>
+        !IsHasty && Kind is ActionKind.FollowOrder or ActionKind.TakeCover && soldier.Squad.IsInCombat
+        && soldier.Squad.Tactics.Drill is not (Drill.Assault or Drill.Clear or Drill.BreakAway) && soldier.IsBelowSills;
+
     private float TakeStanceAndPace(Soldier soldier)
     {
         var condition = soldier.Condition;
         var ground = world.Navigation.SpeedFor(soldier) * soldier.Pace;
+        if (_isStooped) (soldier.RaisedTo, _isStooped) = (null, false);
         if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
         {
             soldier.Stance = Stance.Prone;
             // Falling back with the squad he crawls for his life as well.
             var isHasty = IsHasty || (Kind == ActionKind.FollowOrder && soldier.Squad.Tactics.Drill == Drill.BreakAway);
             return (isHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
+        }
+
+        // In a house the sills are all the cover there is on his way from window to window, and on a roof the parapet:
+        // in a fight he goes bent double below them. Not when he has to be quick: storming, clearing, getting out.
+        if (GoesStooped(soldier))
+        {
+            _isStooped = true;
+            soldier.Crouch();
+            return Values.StoopedSpeed * ground;
         }
 
         // In contact nobody strolls: short, fast bounds instead. Creeping is over as well once the squad

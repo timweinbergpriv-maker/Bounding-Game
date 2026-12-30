@@ -476,14 +476,21 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// <summary>True while the squad clears a house and he waits at the door to the next room: he stays behind his piece of wall.</summary>
     public bool HoldsForGrenade(Soldier soldier) => Drill == Drill.Clear && _clearing.HoldsStill(soldier);
 
+    /// <summary>An enemy this near to the place the player named is the one the grenade is meant for.</summary>
+    private const float GrenadeMeantFor = 3;
+
     /// <summary>A hand grenade at a place named by the player, thrown by the nearest man who can get it there.</summary>
     public void ThrowGrenade(Vector2 target)
     {
-        // In a house with two floors the one he is on himself counts, and only then the other.
-        var hasFloors = world.Map.HouseAt(target)?.Stairs is not null;
+        // In a house with two floors the one he is on himself counts, and only then the other. From
+        // outside it is the floor on which the squad knows somebody at that place.
+        var house = world.Map.HouseAt(target);
+        var hasFloors = house?.Stairs is not null;
+        var known = hasFloors ? squad.Fit.SelectMany(man => man.Knowledge.Contacts).Where(contact => Vector2.Distance(contact.Position, target) < GrenadeMeantFor).ToList() : [];
+        var isMeantUpstairs = known.Count > 0 && known.TrueForAll(contact => contact.Storey > 0);
         int? FloorOf(Soldier man)
         {
-            var first = hasFloors ? man.Storey : 0;
+            var first = !hasFloors ? 0 : world.Map.HouseAt(man.Position) == house ? man.Storey : isMeantUpstairs ? 1 : 0;
             return world.Grenades.CanReach(man, target, first) ? first : hasFloors && world.Grenades.CanReach(man, target, 1 - first) ? 1 - first : null;
         }
         var thrower = squad.Fit

@@ -14,7 +14,7 @@ public enum ObstacleMaterial : byte
 }
 
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
@@ -191,7 +191,8 @@ public sealed record MovingFireValues(
 public sealed record GrenadeValues(
     int PerMan, float ThrowRange, float FuseSeconds, float Speed, float Scatter, float ChanceAtCentre, float HalfRadius,
     float Radius, float ProneShare, float IndoorsFactor, float Suppression, float NoticeChance, float SafeDistance,
-    float KnocksDownWithin, float SurvivorThrow, float LeastForce, float ForcePerMetre, float DownSeconds, float DownPerForce, float RisingSeconds);
+    float KnocksDownWithin, float SurvivorThrow, float LeastForce, float ForcePerMetre, float DownSeconds, float DownPerForce, float RisingSeconds,
+    float WindowRange, float WindowChanceNear, float WindowChanceFar);
 
 /// <summary>
 /// Depths in metres, and the seconds one man works on one metre of each. An obstacle ordered at a
