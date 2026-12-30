@@ -309,6 +309,7 @@
     "startSupply": 350, "startMen": 40, "garrison": ["Rifle", "MachineGun", "Rifle", "Engineer", "Medic"],
     "firstLullSeconds": 180, "lullSeconds": 90, "longestSeconds": 300, "brokenShare": 0.3, "supplyPerWave": 150,
     "firstWorth": 16, "worthPerWave": 6, "mostWorth": 130, "secondAxisFrom": 4,
+    "obstaclesForEngineers": 10, "engineerWorth": 4,
     "strengths": { "Easy": 0.7, "Normal": 1, "Hard": 1.35 },
     "attackers": {
       "Rifle": { "from": 1, "worth": 8, "share": 4 },

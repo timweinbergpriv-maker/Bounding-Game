@@ -265,7 +265,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         }
         if (state.BaseFall > 0) targets.Add(new(home, free.Count));
         else if (isNear) targets.Add(new(home, 2));
-        if (ClosedRoad(state, home) is { } closed) targets.Add(new(closed, 1));
+        // Right in front of a place the enemy holds one squad alone does not open it. The road is free again once that place has been taken.
+        if (ClosedRoad(state, home) is { } closed && !state.Sites.Any(site => IsStormed(site) && Vector2.Distance(site.Position, closed) < OwnMenAway)) targets.Add(new(closed, 1));
 
         // An own site that is being taken comes first, then the others from the nearest outwards.
         var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();

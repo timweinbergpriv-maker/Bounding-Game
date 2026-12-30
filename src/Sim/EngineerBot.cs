@@ -5,8 +5,8 @@ namespace Bounding.Sim;
 /// <summary>
 /// The part of the computer player that finds work for its engineers while no building needs
 /// them. They clear what the enemy has put in the way, and they strengthen the places its side
-/// holds: a nest for the machine gun, wire and mines on the side of the enemy, and against
-/// vehicles and drones what helps against those, once it has met any. It knows the snapshot only.
+/// holds: a nest for the machine gun, a trench for the riflemen, wire and mines on the side of the
+/// enemy, and against vehicles and drones what helps against those, once it has met any. It knows the snapshot only.
 /// </summary>
 internal sealed class EngineerBot(int player, GameMap map)
 {
@@ -46,6 +46,13 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <summary>A machine gun this close to an empty nest moves into it.</summary>
     private const float NestCalls = 40;
 
+    /// <summary>A rifle squad this close to an empty trench takes it. The trench lies this far ahead of the middle of the place.</summary>
+    private const float TrenchCalls = 25;
+    private const float TrenchAhead = 10;
+
+    /// <summary>A shorter stretch is no place for a squad.</summary>
+    private const int LeastTrench = 8;
+
     /// <summary>This much of a line has to stand for the job to count as done.</summary>
     private const float Enough = 0.7f;
 
@@ -57,7 +64,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         public Vector2 Middle => (From + To) / 2;
     }
 
-    /// <summary>Which machine gun has been sent to which nest.</summary>
+    /// <summary>Which machine gun has been sent to which nest, and which riflemen to which trench.</summary>
     private readonly Dictionary<int, Vector2> _gunners = [];
 
     /// <summary>Places where a job was broken off, and when.</summary>
@@ -145,7 +152,10 @@ internal sealed class EngineerBot(int player, GameMap map)
         return stands >= Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Enough;
     }
 
-    private static int Pieces(WorkKind kind, float length) => (int)MathF.Round(length / Rules.Engineering[kind].Spacing) + 1;
+    private static int Pieces(WorkKind kind, float length) => (int)MathF.Round(length / (kind == WorkKind.Trench ? 1 : Rules.Engineering[kind].Spacing)) + 1;
+
+    /// <summary>A trench costs nothing but time.</summary>
+    private static float Cost(WorkKind kind) => kind == WorkKind.Trench ? 0 : Rules.Engineering[kind].Cost;
 
     private bool IsDangerous(Snapshot snapshot, Vector2 place) =>
         snapshot.Soldiers.Any(man => man.Player != player && man.Wound < Wound.Critical && Vector2.Distance(man.Position, place) < Danger)
@@ -195,8 +205,8 @@ internal sealed class EngineerBot(int player, GameMap map)
             {
                 if (IsBuilt(snapshot, job) || IsAvoided(job.Middle) || IsDangerous(snapshot, job.Middle)) continue;
                 // Saving up for the first thing it lacks is better than doing whatever is cheap.
-                var cost = Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Rules.Engineering[job.Kind].Cost;
-                return state.Supply >= cost + Reserve ? job : null;
+                var cost = Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Cost(job.Kind);
+                return cost == 0 || state.Supply >= cost + Reserve ? job : null;
             }
         }
         return null;
@@ -212,7 +222,16 @@ internal sealed class EngineerBot(int player, GameMap map)
         var wire = Line(WorkKind.Wire, nest?.Middle ?? site.Position + ahead * site.Radius / 2, ahead, 32, 0);
         if (wire is { } fence) yield return fence;
         if (dugout is { } metres && Line(WorkKind.Dugout, site.Position, ahead, metres, 0) is { } roof) yield return roof;
+        // The riflemen stand at the place itself, from where they are quickly in the dugout.
+        if (Line(WorkKind.Trench, site.Position, ahead, TrenchAhead, 0) is { } trench) yield return trench;
         if (hasMetDrones && nest is { } covered && nests.Exists(there => there.Middle == covered.Middle)) yield return new(false, WorkKind.DroneNet, covered.Middle - Side(covered) * 5, covered.Middle + Side(covered) * 5);
+        // Vehicles do not get past the mines on the road beside it either.
+        if (hasMetVehicles && OnRoad(site, ahead, home) is { } closed)
+            foreach (var side in (float[])[-1, 1])
+            {
+                var (half, middleOfTraps) = ((closed.To - closed.From) / 2, closed.Middle + (closed.To - closed.From) * side);
+                if (IsOpen(WorkKind.TankTrap, middleOfTraps - half, middleOfTraps + half)) yield return new(false, WorkKind.TankTrap, middleOfTraps - half, middleOfTraps + half);
+            }
         // Whoever goes around the wire walks into the mines beside it.
         if (wire is { } middle)
             foreach (var side in (float[])[-1, 1])
@@ -265,7 +284,7 @@ internal sealed class EngineerBot(int player, GameMap map)
     private Job? Line(WorkKind kind, Vector2 from, Vector2 ahead, float metres, float aside)
     {
         var side = new Vector2(-ahead.Y, ahead.X);
-        var half = side * Rules.Engineering[kind].Line / 2;
+        var half = side * (kind == WorkKind.Trench ? Rules.PositionFront : Rules.Engineering[kind].Line) / 2;
         foreach (var shift in (float[])[0, 9, -9, 18, -18])
         {
             for (var step = 0; step < 5; step++)
@@ -331,42 +350,71 @@ internal sealed class EngineerBot(int player, GameMap map)
         int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
         if (!map.Contains(x, z) || map.HouseAt(x, z) is not null) return false;
         return map[x, z] is Terrain.Grass or Terrain.Field || (map[x, z] == Terrain.Road && kind == WorkKind.TankMine)
-            || (map[x, z] == Terrain.Wire && kind == WorkKind.Wire);
+            || (map[x, z] == Terrain.Wire && kind == WorkKind.Wire) || (map[x, z] == Terrain.TankTrap && kind == WorkKind.TankTrap);
     }
 
     /// <summary>
-    /// A machine gun near a finished nest goes into it and stays as long as its side wants it
-    /// thereabouts. An order that leads elsewhere sets it free again.
+    /// A machine gun near a finished nest goes into it, and a rifle squad into a trench, and stays as long as its side
+    /// wants it thereabouts. An order that leads elsewhere sets it free again.
     /// </summary>
     private void Man(Snapshot snapshot, List<SquadState> squads, ILookup<int, SoldierState> men, List<Command> commands)
     {
         var nests = Nests(snapshot);
+        var trenches = Trenches(snapshot);
+        var diggers = squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Id).ToHashSet();
         foreach (var id in _gunners.Keys.ToList())
-            if (!squads.Exists(squad => squad.Id == id) || !nests.Exists(nest => nest.Middle == _gunners[id])) _gunners.Remove(id);
+            if (!squads.Exists(squad => squad.Id == id) || !nests.Concat(trenches).Any(post => post.Middle == _gunners[id])) _gunners.Remove(id);
 
-        foreach (var gun in squads.Where(squad => squad.Type == SquadType.MachineGun))
+        foreach (var squad in squads.Where(squad => squad.Type is SquadType.MachineGun or SquadType.Rifle))
         {
-            var index = commands.FindIndex(command => command is MoveCommand && command.SquadIds is [var id] && id == gun.Id);
-            var goal = index >= 0 ? ((MoveCommand)commands[index]).Order.Target : Centre(men[gun.Id]);
-            if (_gunners.TryGetValue(gun.Id, out var taken))
+            var (posts, calls, room) = squad.Type == SquadType.MachineGun ? (nests, NestCalls, 2) : (trenches, TrenchCalls, 7);
+            if (posts.Count == 0) continue;
+            var index = commands.FindIndex(command => command is MoveCommand && command.SquadIds is [var id] && id == squad.Id);
+            var goal = index >= 0 ? ((MoveCommand)commands[index]).Order.Target : Centre(men[squad.Id]);
+            if (_gunners.TryGetValue(squad.Id, out var taken))
             {
                 if (index < 0) continue;
-                if (Vector2.Distance(taken, goal) > NestCalls)
+                if (Vector2.Distance(taken, goal) > calls)
                 {
-                    _gunners.Remove(gun.Id);
+                    _gunners.Remove(squad.Id);
                     continue;
                 }
             }
-            var free = nests.Where(nest => Vector2.Distance(nest.Middle, goal) <= NestCalls && !_gunners.Any(pair => pair.Key != gun.Id && pair.Value == nest.Middle)
+            var free = posts.Where(post => Vector2.Distance(post.Middle, goal) <= calls && !_gunners.Any(pair => pair.Key != squad.Id && pair.Value == post.Middle)
                     // The engineers have to be out of it first.
-                    && !snapshot.Soldiers.Any(man => man.Player == player && man.SquadId != gun.Id && man.Wound < Wound.Critical && Vector2.Distance(man.Position, nest.Middle) < 2))
-                .OrderBy(nest => Vector2.DistanceSquared(nest.Middle, goal)).Take(1).ToList();
-            // Without an order it only gets up for a nest when nobody is shooting at it.
-            if (free.Count == 0 || (index < 0 && (gun.Drill != Drill.March || IsDangerous(snapshot, goal)))) continue;
+                    && !snapshot.Soldiers.Any(man => man.Player == player && (squad.Type == SquadType.Rifle ? diggers.Contains(man.SquadId) : man.SquadId != squad.Id) && man.Wound < Wound.Critical && Vector2.Distance(man.Position, post.Middle) < room))
+                .OrderBy(post => Vector2.DistanceSquared(post.Middle, goal)).Take(1).ToList();
+            // Without an order it only gets up for it when nobody is shooting at it.
+            if (free.Count == 0 || (index < 0 && (squad.Drill != Drill.March || IsDangerous(snapshot, goal)))) continue;
             if (index >= 0) commands.RemoveAt(index);
-            _gunners[gun.Id] = free[0].Middle;
-            commands.Add(new MoveCommand([gun.Id], new Order(free[0].Middle, free[0].Facing)));
+            _gunners[squad.Id] = free[0].Middle;
+            commands.Add(new MoveCommand([squad.Id], new Order(free[0].Middle, free[0].Facing)));
         }
+    }
+
+    /// <summary>The own finished trenches that are long enough for a squad, with the way out that points most to the middle of the map.</summary>
+    private List<(Vector2 Middle, float Facing)> Trenches(Snapshot snapshot)
+    {
+        var left = snapshot.Works.Where(work => work is { Kind: WorkKind.Trench, Progress: >= 1 } && work.Player == player).Select(Place).ToList();
+        var trenches = new List<(Vector2, float)>();
+        while (left.Count > 0)
+        {
+            var trench = new List<Vector2> { left[0] };
+            left.RemoveAt(0);
+            for (var i = 0; i < trench.Count; i++)
+            {
+                var next = left.Where(cell => Vector2.Distance(cell, trench[i]) < 1.5f).ToList();
+                trench.AddRange(next);
+                left.RemoveAll(next.Contains);
+            }
+            if (trench.Count < LeastTrench) continue;
+            var mean = trench.Aggregate(Vector2.Zero, (sum, cell) => sum + cell) / trench.Count;
+            var end = trench.MaxBy(cell => Vector2.DistanceSquared(cell, mean));
+            var ahead = new Vector2(mean.Y - end.Y, end.X - mean.X);
+            if (Vector2.Dot(ahead, new Vector2(map.Width, map.Depth) / 2 - mean) < 0) ahead = -ahead;
+            trenches.Add((trench.MinBy(cell => Vector2.DistanceSquared(cell, mean)), Formations.Facing(ahead)));
+        }
+        return trenches;
     }
 
     /// <summary>The own finished nests, with the way out that points most to the middle of the map.</summary>

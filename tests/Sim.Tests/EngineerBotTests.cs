@@ -98,6 +98,31 @@ public class EngineerBotTests
     }
 
     [Fact]
+    public void Against_vehicles_it_closes_the_ground_beside_the_mined_road_with_tank_traps()
+    {
+        var yard = new Yard { HasMetVehicles = true };
+        yard.Simulation.AddSquad(0, SquadType.MachineGun, yard.Site, 0);
+        yard.Play(1500);
+        var traps = yard.Works.Where(work => work is { Kind: WorkKind.TankTrap, Player: 0, Progress: >= 1 }).ToList();
+        Assert.True(traps.Count >= 6, $"Traps: {traps.Count}");
+        Assert.All(traps, trap => Assert.Contains(yard.Works, work => work.Kind == WorkKind.TankMine && Vector2.Distance(new(work.X, work.Z), new(trap.X, trap.Z)) < 25));
+        Assert.True(yard.Simulation.TakeSnapshot(0).Operation!.IsBaseLinked);
+    }
+
+    [Fact]
+    public void A_rifle_squad_at_its_place_gets_a_trench_and_stands_in_it()
+    {
+        var yard = new Yard();
+        yard.Simulation.AddSquad(0, SquadType.MachineGun, yard.Site, 0);
+        var riflemen = yard.Simulation.AddSquad(0, SquadType.Rifle, yard.Site + new Vector2(6, 0), 0);
+        yard.Play(700);
+
+        Assert.True(yard.Count(WorkKind.Trench) >= 10, $"Trench: {yard.Count(WorkKind.Trench)}");
+        var dug = riflemen.Members.Count(man => yard.Simulation.Map.DugAt((int)man.Position.X, (int)man.Position.Y) > 1);
+        Assert.True(dug >= riflemen.Members.Count / 2, $"In the trench: {dug}");
+    }
+
+    [Fact]
     public void Against_drones_it_puts_a_net_over_the_nest()
     {
         var yard = new Yard { HasMetDrones = true };
@@ -112,7 +137,7 @@ public class EngineerBotTests
     {
         var yard = new Yard();
         var squad = yard.Simulation.AddSquad(0, SquadType.Rifle, yard.Site, 0);
-        yard.Play(900);
+        yard.Play(1200);
         var roofs = yard.Works.Where(work => work is { Kind: WorkKind.Dugout, Progress: >= 1 }).Select(work => new Vector2(work.X + 0.5f, work.Z + 0.5f)).ToList();
         Assert.True(roofs.Count(roof => Vector2.Distance(roof, yard.Site) < 40) >= 5, "None at the site.");
         Assert.True(roofs.Count(roof => Vector2.Distance(roof, yard.Home) < 40) >= 5, "None at the base.");
