@@ -47,6 +47,7 @@ internal static class RiverTownMap
         plan.Gardens(0.5f, 8);
         plan.Twice(() => Plant(plan));
         plan.Banks(p => p.Y is > 215 and < 385 && (p.X < 262 || p.X > 338));
+        plan.Tidy();
         plan.Mirror(fromWest: true);
         plan.Point(300, 300);
         return plan.ToMap();

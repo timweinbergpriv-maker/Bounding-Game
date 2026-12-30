@@ -366,7 +366,7 @@ public static class Manual
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",
             "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Das tun sie auch, wenn sie den Schützen noch nicht ausgemacht haben. Ist nichts in der Nähe und das Feuer lässt nach, laufen sie in ein Haus in der Nähe, in dem sie keinen Gegner kennen.",
             "Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.",
-            "Hinter Sandsäcken und niedrigen Mauern stellt sich jeder direkt an die Kante und schaut darüber. Zum Schießen kommt er hoch, dazwischen duckt er sich dahinter. Flach hinlegen würde ihm dort nichts nützen, denn im Liegen kann niemand über die Kante schießen. Im Graben steht er am Rand, am Fenster an der Fensterbank.")
+            "Hinter Sandsäcken und niedrigen Mauern stellt sich jeder direkt an die Kante und schaut darüber. Zum Schießen kommt er hoch, dazwischen duckt er sich dahinter. Flach hinlegen würde ihm dort nichts nützen, denn im Liegen kann niemand über die Kante schießen. Im Graben steht er am Rand, am Fenster an der Fensterbank. Jeder Platz gehört einem Mann. Sind mehr Leute da, als die Stellung Plätze hat, warten die übrigen ein paar Schritte dahinter und rücken nach, wenn vorn einer ausfällt. Ein Trupp, den du ohne Blickrichtung hinter Sandsäcke oder eine Mauer schickst, schaut von selbst darüber.")
         {
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };
@@ -386,7 +386,7 @@ public static class Manual
         };
         yield return new(Topic.Morale, "Mut",
             "Verluste, ein gefallener Truppführer und Beschuss von der Seite nehmen den Leuten den Mut. Ausgeschaltete Gegner und Ruhe geben ihn zurück. Tote Kameraden wirken bis zum Ende nach.",
-            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.")
+            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.")
         {
             Links = [Deed.BreakAway, Topic.Suppression],
         };
@@ -397,7 +397,8 @@ public static class Manual
             Links = [GameSettings.OrderApproach.Key],
         };
         yield return new(Topic.Experience, "Erfahrung", "Deine Leute sammeln Erfahrung: im Gefecht mit jeder Minute, die sie unter Feuer stehen oder selbst schießen, und in der Kampagne von Einsatz zu Einsatz. Wer viel hinter sich hat, bleibt unter Feuer ruhiger, sieht Gegner früher und trifft etwas besser. Neue sind nervöser. Wie erfahren ein Mann ist, steht bei ihm, wenn du seinen Trupp auswählst. Ersatzleute fangen als Neue an: Ein Trupp, der seine alten Leute behält, ist mehr wert als ein aufgefüllter.");
-        yield return new(Topic.Wounded, "Verwundete", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Mit „Bergen“ oder einem Rechtsklick auf ihn schickst du sofort Hilfe.")
+        yield return new(Topic.Wounded, "Verwundete", "Was ein Verwundeter braucht, hängt davon ab, wie schlimm es ist. Mit „Bergen“ oder einem Rechtsklick auf ihn schickst du sofort Hilfe.",
+            "Um die eigenen Leute kümmert sich der Truppführer. Liegt ein Bewusstloser aus einem anderen Trupp in der Nähe und blutet, geht der nächste freie Mann von selbst hin, zieht ihn aus der Schusslinie und stillt die Blutung. Er tut das nur, solange kein Gegner, von dem er weiß, die Stelle einsieht. Sonst hilft Rauch oder dein Befehl.")
         {
             Facts =
             [
@@ -433,7 +434,7 @@ public static class Manual
         yield return new(Topic.Refill, "Munition und Ersatz",
             Words.Of($"Jeder Soldat trägt nur ein paar Magazine. Am Hauptstützpunkt, in verbundenen Orten und an einem Vorposten bekommt er neue, wenn er höchstens {rules.RefillRange:0} m entfernt ist. Das geht von selbst und kostet Nachschub."),
             Words.Of($"Hat ein Trupp viel verschossen, schickt er in einer Feuerpause von selbst einen Mann los. Der holt am nächsten Platz mit Munition Magazine für alle, höchstens {Balance.Default.Ammunition.FetchRange:0} m weit. Bei Eigenständigkeit „Gering“ geht niemand."),
-            "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück.")
+            "Ohne Munition nützt der beste Trupp nichts. Ein Vorposten weiter vorn spart den langen Weg zurück. Untereinander helfen sich die Leute selbst: Wer auf dem letzten Magazin ist, ruft „Munition!“, und der Nachbar wirft ihm eins herüber. In einer ruhigen Minute holt sich, wer knapp ist, die Magazine eines Ausgefallenen.")
         {
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],
         };

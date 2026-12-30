@@ -31,37 +31,43 @@ public partial class BattleSound
                 _rounds.Remove(soldier.Id);
                 continue;
             }
-            var place = session.Map.ToWorld(soldier.Position);
-            switch (work.Kind)
-            {
-                case Handwork.Wiring:
-                    if (HasPassed(WirePull)) Send(_men, Sounds.Wire, place);
-                    if (BodyPose.WiringBlows.Any(HasPassed)) Send(_men, Sounds.Hammer, place + Vector3.Up);
-                    break;
-                case Handwork.Hammering:
-                    if (HasPassed(BodyPose.HammeringBlow)) Send(_men, Sounds.Hammer, place + Vector3.Up);
-                    break;
-                case Handwork.LayingMine:
-                    HearMine(work.Share is >= MineSet and < MineArmed, work.Share is < MineDug or >= MineArmed);
-                    break;
-                case Handwork.Disarming:
-                    var isFuse = work.Share is >= FuseFrom and < FuseTo;
-                    HearMine(isFuse, !isFuse);
-                    break;
-            }
-            _rounds[soldier.Id] = work;
+            HearHandwork(soldier, work);
+        }
+    }
 
-            bool HasPassed(float moment)
-            {
-                if (!_rounds.TryGetValue(soldier.Id, out var last) || last.Kind != work.Kind) return false;
-                return work.Share >= last.Share ? last.Share < moment && moment <= work.Share : last.Share < moment || moment <= work.Share;
-            }
+    private void HearHandwork(in SoldierState man, (Handwork Kind, float Share) work)
+    {
+        var id = man.Id;
+        var place = session.Map.ToWorld(man.Position);
+        switch (work.Kind)
+        {
+            case Handwork.Wiring:
+                if (HasPassed(WirePull)) Send(_men, Sounds.Wire, place);
+                if (BodyPose.WiringBlows.Any(HasPassed)) Send(_men, Sounds.Hammer, place + Vector3.Up);
+                break;
+            case Handwork.Hammering:
+                if (HasPassed(BodyPose.HammeringBlow)) Send(_men, Sounds.Hammer, place + Vector3.Up);
+                break;
+            case Handwork.LayingMine:
+                HearMine(work.Share is >= MineSet and < MineArmed, work.Share is < MineDug or >= MineArmed);
+                break;
+            case Handwork.Disarming:
+                var isFuse = work.Share is >= FuseFrom and < FuseTo;
+                HearMine(isFuse, !isFuse);
+                break;
+        }
+        _rounds[id] = work;
 
-            void HearMine(bool isFuse, bool isEarth)
-            {
-                if (isFuse && IsDue(soldier.Id, 2, 0.8f)) Send(_men, Sounds.Fuse, place);
-                if (isEarth && IsDue(soldier.Id, 1.1f, 0.7f)) Send(_men, Sounds.Scoop, place);
-            }
+        bool HasPassed(float moment)
+        {
+            if (!_rounds.TryGetValue(id, out var last) || last.Kind != work.Kind) return false;
+            return work.Share >= last.Share ? last.Share < moment && moment <= work.Share : last.Share < moment || moment <= work.Share;
+        }
+
+        void HearMine(bool isFuse, bool isEarth)
+        {
+            if (isFuse && IsDue(id, 2, 0.8f)) Send(_men, Sounds.Fuse, place);
+            if (isEarth && IsDue(id, 1.1f, 0.7f)) Send(_men, Sounds.Scoop, place);
         }
     }
 

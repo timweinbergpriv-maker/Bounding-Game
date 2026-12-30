@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
@@ -18,18 +19,14 @@ public partial class StructureView(IGameSession session) : Node3D
         if (session.Current.Operation is not { } operation) return;
         foreach (var structure in operation.Structures)
         {
-            if (!_models.TryGetValue(structure.Id, out var model))
+            try
             {
-                model = new StructureModel(structure.Kind, structure.Width, structure.Depth, Balance.Default.Operation.Structures[structure.Kind].Height,
-                    structure.Player == session.Player) { Position = GroundOf(session.Map, structure.X, structure.Z, structure.Width, structure.Depth) };
-                _models[structure.Id] = model;
-                AddChild(model);
-                // Whoever builds there again has cleared the ground.
-                var place = _places[structure.Id] = new Rect2I(structure.X, structure.Z, structure.Width, structure.Depth);
-                foreach (var old in _remains.Where(old => old.Place.Intersects(place))) old.Model.QueueFree();
-                _remains.RemoveAll(old => old.Place.Intersects(place));
+                Show(structure);
             }
-            model.Show(structure.Built, structure.IsDamaged);
+            catch (Exception problem)
+            {
+                Faults.Note(problem);
+            }
         }
         // Of what an explosion has destroyed only the remains lie there.
         foreach (var id in _models.Keys.Where(id => !operation.Structures.Any(structure => structure.Id == id)).ToList())
@@ -54,6 +51,22 @@ public partial class StructureView(IGameSession session) : Node3D
             var (x, z, width, depth) = BuildRules.Footprint(waiting[i].Kind, waiting[i].Position, waiting[i].IsTurned);
             _planned[i].Show(session.Map, x, z, width, depth, Balance.Default.Operation.Structures[waiting[i].Kind].Height, isAllowed: true);
         }
+    }
+
+    private void Show(StructureState structure)
+    {
+        if (!_models.TryGetValue(structure.Id, out var model))
+        {
+            model = new StructureModel(structure.Kind, structure.Width, structure.Depth, Balance.Default.Operation.Structures[structure.Kind].Height,
+                structure.Player == session.Player) { Position = GroundOf(session.Map, structure.X, structure.Z, structure.Width, structure.Depth) };
+            _models[structure.Id] = model;
+            AddChild(model);
+            // Whoever builds there again has cleared the ground.
+            var place = _places[structure.Id] = new Rect2I(structure.X, structure.Z, structure.Width, structure.Depth);
+            foreach (var old in _remains.Where(old => old.Place.Intersects(place))) old.Model.QueueFree();
+            _remains.RemoveAll(old => old.Place.Intersects(place));
+        }
+        model.Show(structure.Built, structure.IsDamaged);
     }
 
     /// <summary>The middle of the cells, as high as the highest ground under them.</summary>

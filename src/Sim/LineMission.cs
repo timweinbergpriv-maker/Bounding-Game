@@ -157,7 +157,7 @@ internal sealed class LineMission(World world, int player, int key) : DrawnMissi
             {
                 var probe = stretch.Place + Formations.Direction(facing + float.DegreesToRadians(degrees)) * distance;
                 if (probe.X < 0 || probe.Y < 0 || probe.X >= World.Map.Width || probe.Y >= World.Map.Depth) continue;
-                sum += World.Exposure.At(probe, [stretch.Place]);
+                sum += World.Exposure.At(probe, stretch.Place);
                 count++;
             }
         }

@@ -38,6 +38,16 @@ public sealed class MeshSketch
         return mesh;
     }
 
+    /// <summary>Takes over all shapes of another sketch as they lie.</summary>
+    public void Append(MeshSketch other)
+    {
+        var first = _vertices.Count;
+        _vertices.AddRange(other._vertices);
+        _normals.AddRange(other._normals);
+        _colors.AddRange(other._colors);
+        foreach (var index in other._indices) _indices.Add(first + index);
+    }
+
     public int Vertex(Vector3 position, Vector3 normal)
     {
         _vertices.Add(Place * position);

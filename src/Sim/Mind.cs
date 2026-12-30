@@ -98,6 +98,8 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderGrenadeNearby();
         ConsiderDrones(threat);
         ConsiderOrder(threat);
+        ConsiderWounded();
+        SteadyComrade();
         ConsiderDuty();
         ConsiderFallingBack(threat);
         ConsiderCover(threat);
@@ -110,6 +112,7 @@ internal sealed partial class Mind(World world, Soldier self)
         ConsiderDigging(threat);
         ConsiderFieldOfFire();
         ConsiderReload(threat);
+        ConsiderAmmunition();
         ConsiderWatching(threat);
         Choose(onlyToFight: isBusy);
     }
@@ -200,9 +203,30 @@ internal sealed partial class Mind(World world, Soldier self)
         {
             if (self.Action is MoveAction { Kind: ActionKind.FollowOrder } running) return running;
             world.Places.Reserve(self, place, storey: self.OrderedStorey);
+            if (self.OrderedStorey == 0) MakeRoom(place);
             return new MoveAction(world, ActionKind.FollowOrder, approach, self.OrderedFacing, advance.Reason, advance.Limit, advance.Route);
         }, Rules.RoleBonus);
     }
+
+    /// <summary>
+    /// His place at the sandbags or in the trench has been taken by somebody else. The next free one
+    /// along it will do; otherwise he waits a few steps behind it, not in the back of the man who
+    /// has his place and not beside the trench.
+    /// </summary>
+    private void MakeRoom(Vector2 place)
+    {
+        var map = world.Map;
+        bool IsDug(Vector2 at) => map.DugAt((int)at.X, (int)at.Y) >= Balance.Default.Works.FoxholeDepth - 0.01f;
+        var got = self.Destination;
+        if (map.CellOf(got) == map.CellOf(place) || (!map.IsSnug(place) && !IsDug(place)) || Vector2.Distance(got, place) > CrowdedOutMetres) return;
+        var towards = Formations.Direction(self.OrderedFacing);
+        if (IsDug(got)) return;
+        if (!IsDug(place) && world.IsBreastwork(got, towards)) world.Places.Reserve(self, world.Snug(got, towards));
+        else world.Places.Reserve(self, place - towards * Tactics.BehindPosition);
+    }
+
+    /// <summary>So near to his place a man stands in the way of those who have theirs.</summary>
+    private const float CrowdedOutMetres = 3;
 
     private void ConsiderDuty()
     {
@@ -325,6 +349,7 @@ internal sealed partial class Mind(World world, Soldier self)
         // Upstairs he looks for it upstairs, and from the stairs he comes down first.
         var floor = Floor;
         var candidates = new List<(float Distance, int Cell)>();
+        var promised = PromisedToComrades();
         int cx = (int)self.Position.X, cz = (int)self.Position.Y, cells = (int)radius;
         for (var z = cz - cells; z <= cz + cells; z++)
         {
@@ -336,6 +361,8 @@ internal sealed partial class Mind(World world, Soldier self)
                 var centre = world.Map.Centre(cell);
                 var distance = Vector2.Distance(centre, self.Position);
                 if (distance > radius || ProtectionAt(centre, threat) < 50) continue;
+                // Not in a second row behind the men at the sandbags: from there he would fire past their heads.
+                if (IsBehindTheLine(x, z, threat.Position - centre) || (floor == 0 && promised.Contains(cell))) continue;
                 if (world.Places.IsFreeFor(cell, self, floor) && (floor > 0 || world.Map.AreOnOneSide(here, cell))) candidates.Add((distance, cell));
             }
         }
@@ -350,6 +377,34 @@ internal sealed partial class Mind(World world, Soldier self)
             if (points > best) rated.Add((points, place));
         }
         return NearestOfTheBest(rated);
+    }
+
+    /// <summary>
+    /// The places comrades of his squad have been sent to and are still on their way to. He leaves
+    /// them alone: whoever finds his place taken ends up right behind the man who took it.
+    /// </summary>
+    private HashSet<int> PromisedToComrades()
+    {
+        var cells = new HashSet<int>();
+        foreach (var man in self.Squad.Members)
+            if (man != self && man is { OrderedPlace: { } place, OrderedStorey: 0, Condition.IsConscious: true }) cells.Add(world.Map.CellOf(place));
+        return cells;
+    }
+
+    /// <summary>
+    /// Whether the place lies in the back of the men at sandbags or a low wall, one or two steps
+    /// behind the place right at them. From there he would fire through their heads.
+    /// </summary>
+    private bool IsBehindTheLine(int x, int z, Vector2 towards)
+    {
+        var (dx, dz) = MathF.Abs(towards.X) >= MathF.Abs(towards.Y) ? (MathF.Sign(towards.X), 0) : (0, MathF.Sign(towards.Y));
+        for (var step = 1; step <= 2; step++)
+        {
+            int ax = x + dx * step, az = z + dz * step;
+            if (!world.Map.Contains(ax, az) || world.Map[ax, az] is Terrain.Sandbags or Terrain.LowWall) return false;
+            if (world.IsBreastwork(new Vector2(ax + 0.5f, az + 0.5f), new Vector2(dx, dz))) return true;
+        }
+        return false;
     }
 
     private float Rate(Vector2 place, float distance, float radius, Contact mainThreat, List<Contact> threats)

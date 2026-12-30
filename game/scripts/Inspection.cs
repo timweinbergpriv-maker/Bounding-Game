@@ -40,7 +40,7 @@ namespace Bounding.Game;
 /// "--follow" keeps the camera on the man that the view has found.
 /// "--add=0,Carrier,60,60,0;1,Rifle,120,60,180" puts more squads on the map: player, kind, place and facing in degrees.
 /// "--script=2,1,3,Board,90,60/12,1,3,Dismount,90,60" gives orders to either side: second, player, place of the squad in the army of that player, a deed, Move, Shell or "Dig:Trench" (with a second place for the end of the line), and where. "outpost" instead of the place means the side's first outpost, as soon as it stands.
-/// "--window=60,40" lets the nearest window burst, "--close=3" keeps fine detail three times as far,
+/// "--window=60,40" lets the nearest window burst, "--close=3" keeps fine detail three times as far.
 /// "--barrage=100,90,15" lets a heavy shell land within 15 m of the place every second while "--measure" runs.
 /// "--alone" leaves the enemy without orders.
 /// "--lesson=tutorial_camera" shows a lesson of the tutorial or a mission, "--step=turn" at that step. Nobody marches off there by himself.
@@ -698,13 +698,14 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
 
     private int _landed;
     private WindowBlast? _burst;
+    private float _untilBurst = 0.7f;
 
     /// <summary>The window on the ground floor nearest to a place bursts, again and again.</summary>
     private void Burst(float seconds)
     {
         if (!wishes.TryGetValue("--window", out var wish)) return;
-        _sceneTime += seconds;
-        if (_sceneTime < 0.7f || _burst is { Age: < 14 }) return;
+        _untilBurst -= seconds;
+        if (_untilBurst > 0 || _burst is { Age: < 14 }) return;
         _burst?.QueueFree();
         var wished = wish.Split(',').Select(Number).ToArray();
         var near = new SimVector((float)wished[0], (float)wished[1]);

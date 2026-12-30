@@ -705,7 +705,7 @@ Hilfe braucht.
   Häuser, Wälder). Was mit `Twice` gezeichnet wird, erscheint um 180 Grad gedreht auch auf der anderen Hälfte, damit beide Seiten gleich
   gut stehen. Zum Schluss macht `Mirror` auch Häuser und Bewuchs gleich. Neue Karte: Klasse mit `Create` anlegen, im Katalog eintragen, Prüfsumme in `MapCatalogTests` ergänzen; die Tests prüfen
   dann Wege, Straßen, Häuser und Fairness. Eine veröffentlichte Karte nicht mehr ändern, sondern unter neuem Kürzel eintragen. Ansehen
-  ohne Menü: `--map=river-town-2`.
+  ohne Menü: `--map=river-town-3`.
   Wie eine Karte aussieht, sagen `GameMap.Scenery` (gemäßigt, Winter, Wüste), `Building.Look` (Fachwerk, Kirche, Lehmhaus und so weiter)
   und `GameMap.Covers` (Pflaster, Eis). Auf das Gefecht haben sie keinen Einfluss. Gezeichnet wird das in `HouseStyle.cs`,
   `HouseModel.Looks.cs`, `Evergreens.cs` und `ground.gdshader`. `Sceneries.Fit` sorgt dafür, dass es in der Wüste nicht schneit.
@@ -756,6 +756,9 @@ Hilfe braucht.
   hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.
   `LicenceTests` meldet, was fehlt. Neue Schriften und Modelle dort bitte von Hand ergänzen.
 - `game/scripts/Inspection.cs`: Bilder und Messung der Bildrate von der Kommandozeile aus, die Angaben stehen am Anfang der Datei.
+- `game/scripts/checks/PictureCheck.cs`: prüft ohne Fenster, dass ein Fehler bei einem Soldaten oder Fahrzeug das Bild der anderen nicht anhält. Ausführen mit
+  `godot --headless --path game res://scenes/PictureCheck.tscn`, läuft auch auf GitHub. Wer viele Dinge nacheinander zeichnet, fängt Fehler je Ding ab und meldet sie mit `Faults.Note`.
+  Wer sich ein Modell merkt, das eine andere Ansicht entfernt (`QueueFree`), prüft vor jedem Zugriff `GodotObject.IsInstanceValid`.
 - `tests/Sim.Tests`: Tests der Simulation. Ausführen mit `dotnet test tests/Sim.Tests -c Release`.
 - `tests/Net.Tests`: Tests des Mehrspielers, auch über eine schlechte Leitung. Ausführen mit `dotnet test tests/Net.Tests -c Release`.
   Bekommt der Snapshot in `src/Sim/Snapshot.cs` ein neues Feld, schlägt hier ein Test fehl und nennt die Stellen, die es noch brauchen.
