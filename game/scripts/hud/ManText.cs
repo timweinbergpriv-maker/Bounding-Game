@@ -54,6 +54,15 @@ public static class ManText
         return Words.Of($"{name}. {doing}{spirit}{wound}. {details.Rounds} Schuss geladen, {details.SpareMagazines} {(details.SpareMagazines == 1 ? "Ersatzmagazin" : "Ersatzmagazine")}{gear}.");
     }
 
+    /// <summary>The word for a step of experience, as it stands behind a name.</summary>
+    public static string ExperienceName(Experience experience) => experience switch
+    {
+        Experience.New => Words.Of("neu"),
+        Experience.Settled => Words.Of("eingelebt"),
+        Experience.Seasoned => Words.Of("erfahren"),
+        _ => Words.Of("sehr erfahren"),
+    };
+
     private static string Left(int count, string one, string many) => count switch
     {
         0 => Words.Of($", keine {many} mehr"),

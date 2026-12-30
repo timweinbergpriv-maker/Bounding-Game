@@ -312,7 +312,8 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         foreach (var squad in session.Current.Squads.Where(squad => _squads.ContainsKey(squad.Id)))
         {
             var key = Groups.Where(group => group.Value.Contains(squad.Id)).Select(group => Controls.Squads[group.Key - 1]).FirstOrDefault();
-            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.IsFit), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id));
+            _squads[squad.Id].Show(key, men[squad.Id].Count(man => man.IsFit), squad.Trouble, squad.Drill, army.Selected.Contains(squad.Id), DroneView.StockOf(session.Current.Air, squad.Id) ?? VehicleView.StateOf(session.Current, squad.Id), army.Leads(squad.Id),
+                Seasoning.Of(men[squad.Id].Where(man => man.IsFit && man.Details is not null).Select(man => man.Details!.Experience)));
         }
         // In an operation new squads keep coming, so those of whom nobody lives make room.
         _listed = _squads.Where(entry => entry.Value.Visible = session.Current.Operation is null || men[entry.Key].Any(man => man.Wound != Wound.Dead)).Select(entry => entry.Value).ToList();
