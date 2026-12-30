@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
@@ -10,7 +11,7 @@ namespace Bounding.Game;
 
 /// <summary>
 /// Tries out what the tests of the simulation cannot see: that nothing which happens to one man or vehicle stops the
-/// picture of the others. Runs without a window, tells what went wrong and ends with 1 then:
+/// picture of the others, and that the sound cannot bring the game down. Runs without a window, tells what went wrong and ends with 1 then:
 /// "godot --headless --path game res://scenes/PictureCheck.tscn".
 /// </summary>
 public partial class PictureCheck : Node3D
@@ -22,6 +23,7 @@ public partial class PictureCheck : Node3D
     public override void _Ready()
     {
         RunLog.Start(GetTree());
+        SoundGuard.Start(GetTree());
         // Not before this node is in the tree, or its children would not become ready.
         Callable.From(Run).CallDeferred();
     }
@@ -33,6 +35,7 @@ public partial class PictureCheck : Node3D
             await VehicleGone(goesIn: true);
             await VehicleGone(goesIn: false);
             await BrokenMan();
+            await BusySound();
         }
         catch (Exception problem)
         {
@@ -80,6 +83,29 @@ public partial class PictureCheck : Node3D
         Compare("Ein fehlerhafter Soldat", stage, stage.Walkers.Id);
         if (stage.Failures is 0 or > 5) _wrong.Add($"Ein fehlerhafter Soldat: {stage.Failures} Fehler im Protokoll, erwartet sind wenige, damit er auffällt und es nicht vollläuft.");
         stage.Close();
+    }
+
+    /// <summary>
+    /// No picture may go by while the sound is being mixed, or Godot frees volumes that are still being read. See
+    /// <see cref="SoundGuard"/>.
+    /// </summary>
+    private async Task BusySound()
+    {
+        using ManualResetEventSlim isMixing = new();
+        var isDone = false;
+        var mix = Task.Run(() =>
+        {
+            AudioServer.Lock();
+            isMixing.Set();
+            Thread.Sleep(300);
+            Volatile.Write(ref isDone, true);
+            AudioServer.Unlock();
+        });
+        isMixing.Wait();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!Volatile.Read(ref isDone)) _wrong.Add("Ton: Ein Bild ist vergangen, während der Ton noch gemischt wurde.");
+        await mix;
     }
 
     /// <summary>The squad has been on the march all the time and must be shown where it is.</summary>
