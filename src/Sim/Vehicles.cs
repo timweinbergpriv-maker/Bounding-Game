@@ -494,13 +494,21 @@ internal sealed class Vehicles(World world)
         else if (world.Tick - vehicle.HurriedAt >= World.Ticks(ImpatientSeconds)) LeaveBehind(vehicle);
     }
 
-    /// <summary>Drives off without those who did not get in, and tells the player so.</summary>
+    /// <summary>
+    /// Drives off without those who did not get in, and tells the player so. They follow their squad on foot,
+    /// which until then does without them.
+    /// </summary>
     private void LeaveBehind(Vehicle vehicle)
     {
         var riders = vehicle.Riders!;
         DriveOff(vehicle);
         if (vehicle.Riders is null) riders.Reasons.Refuse("Nicht eingestiegen, das Fahrzeug wartet nicht länger");
-        else vehicle.Squad.Reasons.Refuse("Fährt ohne die Männer, die nicht einsteigen konnten");
+    }
+
+    /// <summary>The way back to where the squad was before the ride is no longer its business.</summary>
+    private static void StayHere(Squad riders)
+    {
+        if (riders.HasDestination) riders.Head(riders.Centre, riders.OrderFacing);
     }
 
     /// <summary>True as long as those who get in still come nearer, or have only just stopped doing so.</summary>
@@ -519,7 +527,13 @@ internal sealed class Vehicles(World world)
     /// <summary>Brings the passengers in or out over the ramp, one after the other.</summary>
     private void Transfer(Vehicle vehicle)
     {
-        if (vehicle.Riders is not { } riders || vehicle.Riding == Riding.Aboard || vehicle.Speed != 0) return;
+        if (vehicle.Riders is not { } riders || vehicle.Speed != 0) return;
+        if (vehicle.Riding == Riding.Aboard)
+        {
+            // One who was left behind has caught up with it.
+            if (vehicle.Way is not null || !riders.Fit.Any(man => man.Vehicle is null && CanGetIn(man))) return;
+            (vehicle.Riding, vehicle.MissingMetres, vehicle.HurriedAt) = (Riding.GettingIn, float.MaxValue, -1);
+        }
         if (vehicle.Riding == Riding.GettingIn)
         {
             var missing = riders.Fit.Where(man => man.Vehicle is null && CanGetIn(man)).ToList();
@@ -576,7 +590,11 @@ internal sealed class Vehicles(World world)
             riders.Follow(order, centre, facing);
             if (isBuilding) riders.TakeSite(site);
         }
-        else riders.Tactics.Reset();
+        else
+        {
+            riders.Tactics.Reset();
+            StayHere(riders);
+        }
         vehicle.AfterRide = null;
     }
 
@@ -589,10 +607,16 @@ internal sealed class Vehicles(World world)
         if (riders.Members.Any(man => man.Vehicle == vehicle))
         {
             vehicle.Riding = Riding.Aboard;
+            var left = riders.Fit.Where(man => man.Vehicle is null).ToList();
+            if (left.Count == 0) return;
+            foreach (var man in left) (man.IsLeftBehind, man.IsAway) = (true, CanGetIn(man));
+            riders.PassLead();
+            world.Events.Add(new NewsEvent(riders.Player, News.LeftBehind, left[0].Position));
             return;
         }
         (riders.Ride, vehicle.Riders, vehicle.Riding) = (null, null, Riding.None);
         riders.Tactics.Reset();
+        StayHere(riders);
     }
 
     /// <summary>What an explosion does to the vehicles around it. The side it strikes counts.</summary>

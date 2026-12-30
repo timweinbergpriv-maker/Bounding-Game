@@ -133,6 +133,9 @@ public enum News : byte
 
     /// <summary>An enemy has given himself up to the player's men.</summary>
     Captured,
+
+    /// <summary>A vehicle has driven off before all men of a squad were in it. They follow on foot.</summary>
+    LeftBehind,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>

@@ -679,4 +679,58 @@ public class VehicleTests
         Assert.DoesNotContain(simulation.TakeSnapshot(0).Soldiers, man => man.SquadId == riders.Id);
         Assert.All(riders.Members, man => Assert.DoesNotContain(man.Knowledge.Contacts, contact => contact.IsVisible));
     }
+
+    /// <summary>A squad that was sent somewhere before gets into a carrier, which is sent off for good when three of its men are inside.</summary>
+    private static (Simulation Simulation, Squad Carrier, Squad Riders, List<Soldier> Left) SentOffTooEarly()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(60, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(35, 45), 0);
+        Go(simulation, riders, new(30, 45));
+        Run(simulation, 8);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(60, 40)));
+        for (var i = 0; i < 1000 && !riders.Members.Any(man => man.Vehicle is not null); i++) simulation.Step();
+        Go(simulation, carrier, new(230, 40));
+        Run(simulation, 2.1f);
+        Go(simulation, carrier, new(230, 40));
+        var news = Run(simulation, 0.5f).OfType<NewsEvent>();
+        Assert.Equal(News.LeftBehind, Assert.Single(news).News);
+        var left = riders.Members.Where(man => man.Vehicle is null).ToList();
+        Assert.InRange(left.Count, 1, 7);
+        return (simulation, carrier, riders, left);
+    }
+
+    private static string? TroubleOf(Simulation simulation, Squad squad) => simulation.TakeSnapshot(0).Squads.Single(state => state.Id == squad.Id).Trouble;
+
+    [Fact]
+    public void Whoever_is_left_behind_follows_on_foot_and_the_others_stay_where_they_got_out()
+    {
+        const string missing = "Männer zurückgeblieben, kommen zu Fuß nach";
+        var (simulation, carrier, riders, left) = SentOffTooEarly();
+        Assert.Equal((missing, missing), (TroubleOf(simulation, carrier), TroubleOf(simulation, riders)));
+        Assert.DoesNotContain(riders.Leader, left);
+        for (var i = 0; i < 2000 && carrier.Vehicle!.Way is not null; i++) simulation.Step();
+        simulation.Submit(0, new ActCommand([carrier.Id], Deed.Dismount, default));
+        Run(simulation, 15);
+        Assert.Null(riders.Ride);
+        Assert.Equal(missing, TroubleOf(simulation, riders));
+        var there = riders.Members.Except(left).ToList();
+        // A leader who takes up his order again must not lead them back to where they came from.
+        Assert.True(Vector2.Distance(riders.OrderCentre, new(230, 40)) < 25, riders.OrderCentre.ToString());
+        Run(simulation, 200, () => Assert.All(there, man => Assert.True(man.Position.X > 205, $"{man.Id} at {man.Position}")));
+        Assert.All(left, man => Assert.True(!man.IsAway && man.Position.X > 205, $"{man.Id} at {man.Position}"));
+        Assert.Null(TroubleOf(simulation, riders));
+    }
+
+    [Fact]
+    public void Whoever_was_left_behind_gets_in_once_the_vehicle_stands_somewhere()
+    {
+        var (simulation, carrier, riders, left) = SentOffTooEarly();
+        Run(simulation, 240);
+        Assert.All(left, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.Null(TroubleOf(simulation, carrier));
+        Go(simulation, carrier, new(100, 40));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.InRange(man.Position.X, 90, 110));
+    }
 }

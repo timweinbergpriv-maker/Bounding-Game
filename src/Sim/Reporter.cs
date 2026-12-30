@@ -124,12 +124,21 @@ internal static class Reporter
         if (squad.Tactics.HasWorkWaiting) return "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
+        if (LeftBehind((squad.Vehicle?.Riders ?? squad).Members) is { } left) return left;
         if (squad.Vehicle is { Riding: Riding.GettingIn, Way: not null }) return "Wartet, bis alle eingestiegen sind";
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
         // Told to run and walking: the player shall see that it is breath they lack, not will.
         if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)
             return "Außer Atem, rennt gleich weiter";
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
+    }
+
+    private static string? LeftBehind(IReadOnlyList<Soldier> men)
+    {
+        var left = men.Where(man => man.IsLeftBehind).ToList();
+        return left.Count == 0 ? null
+            : left.Exists(man => man.Condition.Wound < Wound.Severe) ? "Männer zurückgeblieben, kommen zu Fuß nach"
+            : "Schwerverletzter zurückgeblieben, braucht einen Sanitäter";
     }
 
     private static SimEvent? Filter(World world, SimEvent simEvent, int player, HashSet<int> seen)

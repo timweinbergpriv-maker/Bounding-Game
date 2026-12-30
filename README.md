@@ -65,6 +65,8 @@ fährt für sie ein Stück beiseite, ein ausgebrannter wird weggeschoben (`src/S
 Kommt ein Lastwagen näher, verlässt ein stehendes Fahrzeug die Nachschubstraße von selbst und bleibt daneben stehen, außer es hat
 gerade einen Gegner in Sicht.
 Ein Transportpanzer wartet nur auf Männer, die gehen können und näher kommen. Ein zweiter Fahrbefehl beendet das Warten sofort.
+Wer dabei zurückbleibt, geht dem Trupp zu Fuß nach und steigt ein, wenn das Fahrzeug irgendwo steht. Der Trupp selbst bleibt, wo er
+abgesessen ist, und die Meldung am Trupp steht so lange, bis alle wieder da sind.
 Bei „Angreifen“ schießt ein Fahrzeug von dort, wo es steht, wenn es den Gegner von da treffen kann. Sonst sucht es sich eine Stellung,
 die nicht weiter weg vom Gegner liegt.
 Auch Panzer fahren um stehende herum. Wer dafür Platz machen musste oder weggeschoben wurde, fährt danach an seine Stelle zurück.
