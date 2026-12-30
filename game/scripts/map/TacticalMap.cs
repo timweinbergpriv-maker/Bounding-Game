@@ -171,7 +171,7 @@ public partial class TacticalMap(IGameSession session, ArmyView army, Situation 
             yield return (_view.AffineInverse() * corner).Clamp(Vector2.Zero, Land);
     }
 
-    private void MoveTo(Vector2 centre)
+    public void MoveTo(Vector2 centre)
     {
         // As long as the land is smaller than the free part of the window it stays in the middle.
         var half = FreePart.Size / (2 * FitScale * _zoom);

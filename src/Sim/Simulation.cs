@@ -193,6 +193,7 @@ public sealed partial class Simulation
         _world.Missions.Update();
         _world.Drones.Update();
         _world.Vehicles.Update();
+        Medical.BringBack(_world);
         Captives.Update(_world);
         foreach (var squad in _world.Squads) squad.Tactics.Update();
         foreach (var squad in _world.Squads) squad.MeasureProgress();
@@ -336,10 +337,10 @@ public sealed partial class Simulation
                 foreach (var squad in squads) TakeOver(squad);
                 Move(squads, move.Order);
                 break;
-            case AttackCommand { Order.IsValid: true } attack when squads.Count > 0:
+            case AttackCommand { IsValid: true } attack when squads.Count > 0:
                 StayAboard(squads);
                 foreach (var squad in squads) TakeOver(squad);
-                Attack(squads, attack.Order);
+                Attack(squads, attack.Order, way: attack.Way);
                 break;
             case ActCommand act when act.IsValid && squads.Count > 0:
                 // Together with others who can, whoever cannot simply stays out of it.
@@ -420,7 +421,8 @@ public sealed partial class Simulation
                 continue;
             }
             TakeOver(squad);
-            if (squad.Tactics.IsAtWorkOn(plan!)) continue;
+            // Whom a fight keeps from it, the player tells to begin again now.
+            if (squad.Tactics.IsAtWorkOn(plan!) && !squad.Tactics.HasWorkWaiting) continue;
             squad.LeaveSites();
             squad.Tactics.Join(plan!, []);
         }
@@ -430,6 +432,9 @@ public sealed partial class Simulation
     private static void StayAboard(List<Squad> squads) => squads.RemoveAll(squad => squad.Ride is { } ride && squads.Contains(ride.Squad));
 
     private Vector2 Clamp(Vector2 place) => Vector2.Clamp(place, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
+
+    /// <summary>A squad of which only badly wounded men are left answers no order to go anywhere: it cannot.</summary>
+    private static bool CanWalk(Squad squad) => squad.Vehicle is not null || squad.Ride is not null || squad.Fit.Any(man => man.Condition.Wound < Wound.Severe);
 
     private void Move(List<Squad> squads, Order order, string answer = "Verstanden. Rücken vor.")
     {
@@ -443,13 +448,15 @@ public sealed partial class Simulation
             _world.Operation?.Resume(squad, target);
             _world.Drones.TeamOf(squad)?.Forget();
         }
-        _world.Acknowledge(squads[0], answer);
+        if (squads.Find(CanWalk) is { } able) _world.Acknowledge(able, answer);
     }
 
     /// <param name="beside">How far beside the enemy a squad goes that was told together with others, so that they do not all end up at one place.</param>
-    private void Attack(List<Squad> squads, Order order, Vector2 beside = default, string answer = "Verstanden. Rücken vor.")
+    private void Attack(List<Squad> squads, Order order, Vector2 beside = default, string answer = "Verstanden. Rücken vor.", AttackWay way = AttackWay.Bounds)
     {
         const float metresBehind = 30;
+        // A storm is run and not thought over: whoever is to close in does exactly that.
+        var storm = order with { Approach = Approach.Fast, Freedom = Freedom.Tight };
         var enemy = Clamp(order.Target);
         // The nearest squad goes into the house he is in. There is no room for the others.
         var isInHouse = Map.HouseAt(enemy) is not null;
@@ -461,18 +468,30 @@ public sealed partial class Simulation
             var facing = order.Facing ?? Formations.TravelFacing(places, enemy, kind.First().Leader!.Facing);
             var target = kind.Key.Type.Part() switch
             {
-                SquadPart.Support or SquadPart.Armour => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Armour => enemy,
+                SquadPart.Support => Pursuit.FirePlace(_world, kind.First(), enemy),
+                SquadPart.Assault when way == AttackWay.Fire => Pursuit.FirePlace(_world, kind.First(), enemy),
                 SquadPart.Rear or SquadPart.Aid => Pursuit.OnMap(Map, enemy - Formations.Direction(facing) * metresBehind) + beside,
                 _ => enemy + beside,
             };
+            List<Vector2> taken = [];
             foreach (var place in Formations.Spread(order.Formation, places, target, facing))
             {
                 var squad = _world.Squads[place.Id];
-                squad.Follow(order.FilledWith(squad.Conduct), place.Centre, facing);
-                if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy);
+                var centre = place.Centre;
+                if (squad.Vehicle is { } vehicle)
+                {
+                    centre = _world.Vehicles.FirePlaceFor(vehicle, enemy, taken);
+                    // Those for whom there is no such place still do not all go to the same one.
+                    if (centre == enemy) centre = place.Centre;
+                    taken.Add(centre);
+                }
+                var isOnFoot = squad.Type.Part() == SquadPart.Assault && squad.Vehicle is null;
+                squad.Follow((way == AttackWay.Storm && isOnFoot ? storm : order).FilledWith(squad.Conduct), centre, facing);
+                if (squad.Type.IsFighting() || squad.Vehicle is not null) squad.Tactics.Pursue(enemy, keepsOff: way == AttackWay.Fire && isOnFoot);
             }
         }
-        _world.Acknowledge(squads[0], answer);
+        if (squads.Find(CanWalk) is { } able) _world.Acknowledge(able, answer);
     }
 
     private void Stop(List<Squad> squads)

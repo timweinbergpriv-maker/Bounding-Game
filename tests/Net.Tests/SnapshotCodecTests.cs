@@ -61,7 +61,7 @@ public class SnapshotCodecTests
             BaseFall: 0.2f, EnemyBaseFall: 0.6f,
             Sites:
             [
-                new SiteState(new Vector2(100.5f, 38), 30, SiteKind.Village, 1, 0, 0.2f, true),
+                new SiteState(new Vector2(100.5f, 38), 30, SiteKind.Village, 1, 0, 0.2f, true, true),
                 new SiteState(new Vector2(60, 162.25f), 40, SiteKind.Town, -1, -1, 0, false),
             ],
             Structures:
@@ -89,7 +89,7 @@ public class SnapshotCodecTests
             ],
             [new JammerState(7, new Vector2(60, 199.5f), 60)],
             [new DroneTeamState(1, 2, 6)]),
-        Planned = [new PlannedWork(40, 41, WorkKind.Trench, 1), new PlannedWork(41, 41, WorkKind.Dugout, 300)],
+        Planned = [new PlannedWork(40, 41, WorkKind.Trench, 1), new PlannedWork(41, 41, WorkKind.Dugout, 300, IsIdle: true)],
         Vehicles =
         [
             new VehicleState(0, 7, 0, VehicleType.Carrier, new Vector2(60, 199.5f), MathF.PI / 2, 0, -3.5f, 0.6f, false, 8, true),
@@ -432,7 +432,7 @@ public class SnapshotCodecTests
         AssertFields<SideResult>(hint, "Squads", "Men", "Out", "Dead", "VehiclesLost", "LorriesLost", "Sites", "Captured");
         AssertFields<StretcherState>(hint, "Id", "Player", "Position", "Facing", "PatientId", "IsCarried");
         AssertFields<TruckState>(hint, "Id", "Player", "Position", "Facing", "Load", "IsHeld", "IsWreck");
-        AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked");
+        AssertFields<SiteState>(hint, "Position", "Radius", "Kind", "Owner", "Taker", "Progress", "IsLinked", "IsWatched");
         AssertFields<StructureState>(hint, "Id", "Player", "Kind", "X", "Z", "Width", "Depth", "Height", "Built", "Queue", "Trained", "IsDamaged", "Stock", "IsLinked", "Wanted", "IsWaiting");
         AssertFields<NewsEvent>(hint, "Player", "News", "Place");
         AssertFields<SoldierState>(hint, "Id", "SquadId", "Player", "Weapon", "Position", "Facing", "Stance", "Height", "Activity", "Wound", "Details", "Lift", "Gesture", "Gear", "IsAboard", "KnockedDown", "Rest", "RestHeight",

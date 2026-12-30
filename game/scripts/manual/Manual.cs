@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -81,12 +81,13 @@ public static class Manual
                 "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. Die Rücktaste nimmt die letzte Ecke zurück, ein Rechtsklick bricht ab.",
                 "Die kurzen Striche zeigen, wohin die Stellung schaut. Bei der MG-Stellung legt das Ziehen nur die Richtung fest.",
                 "Was noch nicht gebaut ist, bleibt mit Absperrband markiert, auch wenn der Trupp weggeht. Weitere Trupps bauen nach einem Rechtsklick darauf mit, dann geht es schneller. Hindernisse, Netze, Dächer und MG-Stellungen bauen nur Pioniere.",
+                "Arbeitet niemand mehr daran, wird das Band rot-weiß und ein Schild zeigt, was unfertig ist. Ein Klick auf „Weiterbauen“ schickt die ausgewählten Trupps hin, sonst den nächsten freien.",
                 "Halt die rechte Maustaste auf der Baustelle gedrückt, um den Plan aufzugeben. Was schon steht, bleibt.",
                 "Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Rot ist, wo nicht gebaut werden kann. Sind mehrere Trupps ausgewählt, teilen sie sich die Linie.")
                 { Key = Controls.TurnBuilding, Facts = [new("Länge", Words.Of($"Höchstens {Balance.Default.Works.LongestLine:0} m auf einmal"))], Links = [WorkKind.Trench, WorkKind.GunNest, WorkKind.DroneNet, WorkKind.Wire] },
             new(Topic.WorkUnderFire, "Bauen unter Beschuss",
                 "Ein Bauauftrag geht nicht verloren. Taucht ein Gegner auf oder wird der Trupp beschossen, legt er die Spaten weg und wehrt sich. Beim Trupp steht dann, dass der Stellungsbau unterbrochen ist.",
-                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle.",
+                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle. Wer die Nerven verloren hat, kommt später dazu und hält die anderen nicht auf.",
                 "Erst ein neuer Befehl von dir beendet die Arbeit.") { Links = [Topic.Cover, Topic.Suppression] },
         ]),
         new("Hindernisse", "Was den Gegner aufhält.",
@@ -281,7 +282,7 @@ public static class Manual
     {
         yield return new(Topic.RightClick, "Rechtsklick",
             "Ein Rechtsklick schickt die ausgewählten Trupps los. Was sie dort tun, hängt davon ab, worauf du klickst. Es steht schon vorher neben der Maus.",
-            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
+            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Im Gefecht ist das Schleichen vorbei: Wer sich unter Feuer vorarbeitet, rennt seine Sprünge. Kreise zeigen dir kurz, dass der Befehl angekommen ist. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
         {
             Facts =
             [
@@ -304,7 +305,7 @@ public static class Manual
                    }
                    select new ManualFact(place, TargetHint.NameOf(new OrderTarget(kind, default), 0)),
             ],
-            Links = [Topic.Card, Topic.Queue],
+            Links = [Topic.Card, Topic.Queue, Topic.AttackWays],
         };
         yield return new(Topic.Queue, "Befehle aneinanderreihen",
             "Hältst du Umschalt gedrückt, während du einen Befehl gibst, ersetzt er den letzten nicht, sondern kommt danach an die Reihe. So schickst du einen Trupp über mehrere Stellen, lässt ihn erst Rauch werfen und dann stürmen oder Pioniere nacheinander mehrere Dinge bauen.",
@@ -317,7 +318,20 @@ public static class Manual
             "Halt im Gelände die rechte Maustaste gedrückt, dann öffnet sie sich an dieser Stelle. Darauf steht alles, was die ausgewählten Trupps dort tun können.",
             "Was kein Ziel braucht, etwa Bergen oder Zurückziehen, steht auf der Trupptafel unten in der Mitte.")
         {
-            Links = [Deed.Suppress, Deed.Storm, Deed.BreakAway],
+            Links = [Topic.AttackWays, Deed.Suppress, Deed.Storm, Deed.BreakAway],
+        };
+        yield return new(Topic.AttackWays, "Angriffsarten",
+            "Einen Gegner greifst du auf drei Arten an. Sie stehen oben auf der Befehlskarte, wenn du sie an seiner Stelle öffnest. In jedem Fall folgen ihm die Trupps, wenn er sich bewegt, und Maschinengewehre gehen dorthin, wo sie ihn sehen.",
+            "Vorarbeiten: Die Truppführer entscheiden selbst. Sie arbeiten sich sprungweise mit Feuerschutz vor, gehen um die Seite herum oder warten auf Hilfe, wenn der Gegner zu stark ist. Das dauert, kostet aber die wenigsten Leute, vor allem gegen Mauern und Häuser. So greifen die Trupps auch nach einem Rechtsklick auf den Gegner an.",
+            "Überrennen: Die Schützen rennen ohne Halt auf ihn zu. Über freies Feld ist das Gefecht so am schnellsten vorbei. Gegen einen Gegner in Deckung kostet es viele Leute. Feuerkampf: Die Trupps suchen sich Plätze mit Sicht und Deckung und beschießen ihn von dort, ohne näher heranzugehen. Das kostet kaum Leute, aber viel Munition, und hinter einer Mauer hält der Gegner lange aus.")
+        {
+            Facts =
+            [
+                new ManualFact("Vorarbeiten", Controls.AttackInBounds.KeyName),
+                new ManualFact("Überrennen", Controls.AttackByStorm.KeyName),
+                new ManualFact("Feuerkampf", Controls.AttackByFire.KeyName),
+            ],
+            Links = [Topic.Card, Topic.RightClick, Deed.Storm, Deed.Suppress, Topic.Cover],
         };
         yield return new(Topic.Conduct, Controls.OpenCard.Label, Controls.OpenCard.Help) { Key = Controls.OpenCard, Links = [Topic.Card] };
         foreach (var setting in new[] { GameSettings.OrderApproach, GameSettings.OrderFreedom, GameSettings.OrderFireRule, GameSettings.OrderFormation }) yield return Choice(setting);
@@ -349,7 +363,7 @@ public static class Manual
             Links = [GameSettings.OrderFreedom.Key, Topic.Radio],
         };
         yield return new(Topic.Radio, "Funk",
-            "Deine Truppführer melden, was sie sehen und was sie brauchen. Unten links kannst du mitlesen. Ein Klick auf eine Meldung wählt den Trupp aus.",
+            "Deine Truppführer melden, was sie sehen und was sie brauchen. Unten links kannst du mitlesen. Ein Klick auf eine Meldung wählt den Trupp aus. Rot steht dort, was dir selbst gemeldet wird, etwa ein gesperrter Weg. Der Klick darauf zeigt dir die Stelle.",
             "Die Trupps helfen sich auch untereinander: Einer bittet um Feuerschutz, Rauch, Munition, Verstärkung oder Sanitäter. Wer am besten steht, sagt zu.");
         yield return new(Topic.Sight, "Sehen und hören",
             "Du siehst nur, was deine Leute sehen. Wer steht oder rennt, fällt schneller auf als jemand, der still am Boden liegt. Schüsse verraten den Schützen.",
@@ -371,7 +385,8 @@ public static class Manual
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };
         yield return new(Topic.Houses, "Häuser",
-            "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum.",
+            "Ein Trupp im Haus besetzt die Fenster und hält dort viel länger durch als auf freiem Feld. Was neben einem Fenster in die Mauer schlägt, hält den Mann dahinter kaum nieder. Zeigt sich der Gegner auf einer Seite, wechseln die Leute von den anderen Fenstern dorthin und schießen auch aus dem Raum heraus durch Fenster und Tür. Wer gerade nicht schießt, bleibt unter der Fensterbank. Nach dem Gefecht gehen alle zurück an ihre Fenster. Sitzt der Gegner im Haus, wirft der Trupp erst eine Handgranate hinein und säubert dann Raum für Raum. Dazu sammelt er sich neben der Tür, wo ihn aus dem Raum nichts trifft. Auf den Ruf „Handgranate!“ bleibt jeder hinter seiner Wand, bis sie explodiert ist. In einen Raum, in dem eigene Leute sind, wirft niemand.",
+            "Schickst du mehrere Trupps in dasselbe Haus, teilen sie sich die Fenster: Der erste nimmt die Seite, in die er schauen soll, die nächsten die übrigen Seiten. Wer kein Fenster bekommt, wartet dort, wo Platz ist, auch im Nebenraum. Fällt ein Mann am Fenster aus, zieht ihn der Nächste beiseite und übernimmt den Platz.",
             "Häuser mit zwei Stockwerken haben innen eine Treppe. Der Trupp verteilt sich von selbst auf beide Stockwerke, das Maschinengewehr geht nach oben. Von dort reicht der Blick über Mauern und Hecken, dafür wird man leichter gesehen. Beim Stürmen kommt erst das Erdgeschoss dran, dann fliegt eine Handgranate die Treppe hinauf.",
             "Häuser lassen sich zerstören. Treffer reißen Löcher in die Wände, und wenn es zu viele werden, stürzt das Haus ein und begräbt, wer darin ist.",
             "Gegen einen Panzer ist ein Haus eine Falle. Trifft seine Kanone das Haus, verlassen es deine Leute von selbst und gehen hinter ihm oder in der Nähe in Deckung. Dein Befehl bleibt bestehen: Ist der Panzer weg, gehen sie zurück an die Fenster.")
@@ -380,13 +395,16 @@ public static class Manual
         };
         yield return new(Topic.Suppression, "Unter Feuer",
             "Kugeln und Splitter in der Nähe drücken einen Soldaten zu Boden, auch wenn sie ihn nicht treffen. Er zielt schlechter, dann bleibt er liegen, zuletzt ist er starr vor Angst.",
-            "Deckung, Kameraden in der Nähe und der Truppführer helfen. Ist es ruhig, erholt er sich in wenigen Sekunden. Darum gilt: Einer hält den Gegner nieder, der andere geht vor.")
+            "Deckung, Kameraden in der Nähe und der Truppführer helfen. Ist es ruhig, erholt er sich in wenigen Sekunden. Darum gilt: Einer hält den Gegner nieder, der andere geht vor.",
+            "Befehle nimmt ein Trupp auch unter Feuer an. Nach vorn ins Feuer geht keiner, der festliegt. An einen Platz, der nicht näher am Gegner liegt, kriecht er. Zurück geht es fast immer: Schickst du den Trupp nach hinten oder befiehlst „Zurückziehen“, gibt der Truppführer das auch liegend weiter. Der Trupp wirft Rauch, wenn er welchen hat, und weicht in zwei Hälften aus, eine deckt die andere. Aus einem Haus geht er hinter das Haus. Ein paar Schritte aus guter Deckung ins Freie lehnt er ab.",
+            "Am Trupp steht, was er gerade versucht und was ihm helfen würde: Feuerschutz von einem anderen Trupp, Rauch oder „Zurückziehen“.")
         {
             Links = [Deed.Suppress, WeaponType.MachineGun, Topic.Morale],
         };
         yield return new(Topic.Morale, "Mut",
             "Verluste, ein gefallener Truppführer und Beschuss von der Seite nehmen den Leuten den Mut. Ausgeschaltete Gegner und Ruhe geben ihn zurück. Tote Kameraden wirken bis zum Ende nach.",
-            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.")
+            "Wer den Mut verliert, gerät in Panik und flieht. Ein Trupp in Panik hört nur noch auf „Zurückziehen“. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.",
+            "Weicht ein Trupp von selbst zurück, behält er sein Ziel. Er sammelt sich und geht wieder los, sobald er sich gefangen hat. Steht der Gegner, der ihn zurückgeworfen hat, noch an seinem Weg und ist ihm zu stark, wartet er auf Unterstützung. Das steht dann am Trupp. Ein Gegner weit abseits des Wegs hält ihn nicht auf. Ein neuer Befehl von dir gilt sofort.")
         {
             Links = [Deed.BreakAway, Topic.Suppression],
         };
@@ -417,7 +435,7 @@ public static class Manual
         var rules = Balance.Default.Operation;
         yield return new(Topic.Supply, "Nachschub",
             "Mit Nachschub bezahlst du Trupps, Gebäude, Hindernisse, Munition und Artillerie. Lastwagen bringen ihn, und erst am Hauptstützpunkt zählt er.",
-            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten.")
+            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten. Ist ein Ort abgeschnitten, steht oben rechts, was dir das kostet. Ein Klick darauf zeigt dir die Sperre.")
         {
             Facts = ManualFacts.OfSupply(), Links = [Topic.Sites, Topic.Lorry, Topic.Refill],
         };

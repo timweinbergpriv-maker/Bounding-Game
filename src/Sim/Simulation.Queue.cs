@@ -127,8 +127,8 @@ public sealed partial class Simulation
                 _world.Drones.TeamOf(squad)?.Forget();
                 _world.Acknowledge(squad, answer);
                 break;
-            case AttackCommand { Order: var order }:
-                Attack(alone, order with { Facing = next.Facing }, (next.Place ?? order.Target) - order.Target, answer);
+            case AttackCommand { Order: var order } attack:
+                Attack(alone, order with { Facing = next.Facing }, (next.Place ?? order.Target) - order.Target, answer, attack.Way);
                 break;
             case ActCommand act:
                 if (squad.Reasons.WhyUnable(act.Deed) is { } reason) squad.Reasons.Refuse(reason);

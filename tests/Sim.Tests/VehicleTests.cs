@@ -586,4 +586,151 @@ public class VehicleTests
         Assert.Equal(0.5f, far.Damage);
         Assert.True(side.Supply < 200);
     }
+
+    /// <summary>A carrier and a rifle squad that gets in while one of its men lies badly wounded beside the way.</summary>
+    private static (Simulation Simulation, Squad Carrier, Squad Riders, Soldier Wounded) WithOneWhoCannotWalk()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(50, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(30, 45), 0);
+        var wounded = riders.Members[^1];
+        simulation.World.Combat.Strike(wounded, Wound.Severe);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(50, 40)));
+        return (simulation, carrier, riders, wounded);
+    }
+
+    [Fact]
+    public void Nobody_waits_for_a_man_who_cannot_walk()
+    {
+        var (simulation, carrier, riders, wounded) = WithOneWhoCannotWalk();
+        Run(simulation, 1);
+        Go(simulation, carrier, new(230, 40));
+        Run(simulation, 70);
+        Assert.Null(wounded.Vehicle);
+        Assert.All(riders.Members.Where(man => man != wounded), man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(230, 40)) < 6, carrier.Vehicle.Position.ToString());
+    }
+
+    [Fact]
+    public void Told_to_drive_a_second_time_it_leaves_without_those_who_are_not_inside()
+    {
+        var simulation = new Simulation(new GameMap(400, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(200, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(30, 40), 0);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(200, 40)));
+        Run(simulation, 3);
+        Go(simulation, carrier, new(350, 40));
+        Run(simulation, 5);
+        Assert.Equal(new Vector2(200, 40), carrier.Vehicle!.Position);
+        Assert.Equal("Wartet, bis alle eingestiegen sind", simulation.TakeSnapshot(0).Squads.Single(squad => squad.Id == carrier.Id).Trouble);
+
+        Go(simulation, carrier, new(350, 40));
+        Run(simulation, 1);
+        Assert.Null(riders.Ride);
+        Assert.Equal("Nicht eingestiegen, das Fahrzeug wartet nicht länger", simulation.TakeSnapshot(0).Squads.Single(squad => squad.Id == riders.Id).Trouble);
+        Run(simulation, 40);
+        Assert.True(Vector2.Distance(carrier.Vehicle!.Position, new(350, 40)) < 6);
+    }
+
+    [Theory]
+    [InlineData(SquadType.Tank)]
+    [InlineData(SquadType.Carrier)]
+    public void Told_to_attack_it_fires_from_where_it_is_or_goes_forward_but_never_back(SquadType type)
+    {
+        foreach (var distance in new[] { 35, 90, 170, 260 })
+        {
+            foreach (var hasWall in new[] { false, true })
+            {
+                var map = new GameMap(400, 160);
+                // A row of houses between them, with the way round it at the side.
+                if (hasWall) for (var z = 60; z < 90; z++) for (var x = 0; x < 4; x++) map.Set(340 - distance / 2 + x, z, Terrain.Building);
+                var simulation = new Simulation(map, 1);
+                var vehicle = simulation.AddSquad(0, type, new(340 - distance, 75), 0).Vehicle!;
+                var enemy = simulation.AddSquad(1, SquadType.Rifle, new(340, 75), MathF.PI);
+                simulation.Submit(1, new ConductCommand([enemy.Id], FireRule: FireRule.Hold));
+                var start = vehicle.Position;
+                var from = Vector2.Distance(start, enemy.Centre);
+                simulation.Submit(0, new AttackCommand([vehicle.Squad.Id], new Order(enemy.Centre)));
+                Run(simulation, 0.5f);
+                var goal = vehicle.Way is [.., var end] ? end : vehicle.Position;
+                if (!hasWall && distance <= 170) Assert.InRange(Vector2.Distance(goal, start), 0, 1);
+                else Assert.InRange(Vector2.Distance(goal, start), 5, 200);
+                Assert.True(Vector2.Distance(goal, enemy.Centre) <= from + 6, $"{distance} {hasWall}: from {start} to {goal}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Whoever_gets_into_a_vehicle_is_no_longer_in_view_and_no_longer_sees()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var watcher = simulation.AddSquad(0, SquadType.Rifle, new(30, 40), 0);
+        var carrier = simulation.AddSquad(1, SquadType.Carrier, new(130, 40), 0);
+        var riders = simulation.AddSquad(1, SquadType.Rifle, new(115, 45), MathF.PI);
+        simulation.Submit(0, new ConductCommand([watcher.Id], FireRule: FireRule.Hold));
+        simulation.Submit(1, new ConductCommand([carrier.Id, riders.Id], FireRule: FireRule.Hold));
+        Run(simulation, 10);
+        Assert.Contains(simulation.TakeSnapshot(0).Soldiers, man => man.SquadId == riders.Id);
+        Assert.Contains(riders.Members, man => man.Knowledge.Contacts.Any(contact => contact.IsVisible));
+
+        simulation.Submit(1, new ActCommand([riders.Id], Deed.Board, new(130, 40)));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.DoesNotContain(simulation.TakeSnapshot(0).Soldiers, man => man.SquadId == riders.Id);
+        Assert.All(riders.Members, man => Assert.DoesNotContain(man.Knowledge.Contacts, contact => contact.IsVisible));
+    }
+
+    /// <summary>A squad that was sent somewhere before gets into a carrier, which is sent off for good when three of its men are inside.</summary>
+    private static (Simulation Simulation, Squad Carrier, Squad Riders, List<Soldier> Left) SentOffTooEarly()
+    {
+        var simulation = new Simulation(new GameMap(300, 80), 1);
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, new(60, 40), 0);
+        var riders = simulation.AddSquad(0, SquadType.Rifle, new(35, 45), 0);
+        Go(simulation, riders, new(30, 45));
+        Run(simulation, 8);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, new(60, 40)));
+        for (var i = 0; i < 1000 && !riders.Members.Any(man => man.Vehicle is not null); i++) simulation.Step();
+        Go(simulation, carrier, new(230, 40));
+        Run(simulation, 2.1f);
+        Go(simulation, carrier, new(230, 40));
+        var news = Run(simulation, 0.5f).OfType<NewsEvent>();
+        Assert.Equal(News.LeftBehind, Assert.Single(news).News);
+        var left = riders.Members.Where(man => man.Vehicle is null).ToList();
+        Assert.InRange(left.Count, 1, 7);
+        return (simulation, carrier, riders, left);
+    }
+
+    private static string? TroubleOf(Simulation simulation, Squad squad) => simulation.TakeSnapshot(0).Squads.Single(state => state.Id == squad.Id).Trouble;
+
+    [Fact]
+    public void Whoever_is_left_behind_follows_on_foot_and_the_others_stay_where_they_got_out()
+    {
+        const string missing = "Männer zurückgeblieben, kommen zu Fuß nach";
+        var (simulation, carrier, riders, left) = SentOffTooEarly();
+        Assert.Equal((missing, missing), (TroubleOf(simulation, carrier), TroubleOf(simulation, riders)));
+        Assert.DoesNotContain(riders.Leader, left);
+        for (var i = 0; i < 2000 && carrier.Vehicle!.Way is not null; i++) simulation.Step();
+        simulation.Submit(0, new ActCommand([carrier.Id], Deed.Dismount, default));
+        Run(simulation, 15);
+        Assert.Null(riders.Ride);
+        Assert.Equal(missing, TroubleOf(simulation, riders));
+        var there = riders.Members.Except(left).ToList();
+        // A leader who takes up his order again must not lead them back to where they came from.
+        Assert.True(Vector2.Distance(riders.OrderCentre, new(230, 40)) < 25, riders.OrderCentre.ToString());
+        Run(simulation, 200, () => Assert.All(there, man => Assert.True(man.Position.X > 205, $"{man.Id} at {man.Position}")));
+        Assert.All(left, man => Assert.True(!man.IsAway && man.Position.X > 205, $"{man.Id} at {man.Position}"));
+        Assert.Null(TroubleOf(simulation, riders));
+    }
+
+    [Fact]
+    public void Whoever_was_left_behind_gets_in_once_the_vehicle_stands_somewhere()
+    {
+        var (simulation, carrier, riders, left) = SentOffTooEarly();
+        Run(simulation, 240);
+        Assert.All(left, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        Assert.Null(TroubleOf(simulation, carrier));
+        Go(simulation, carrier, new(100, 40));
+        Run(simulation, 40);
+        Assert.All(riders.Members, man => Assert.InRange(man.Position.X, 90, 110));
+    }
 }

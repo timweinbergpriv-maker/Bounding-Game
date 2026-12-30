@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bounding.Sim;
 
 namespace Bounding.Game;
 
@@ -14,8 +15,14 @@ public sealed class RadioDigest
 {
     public const int MostLines = 6;
 
-    /// <summary>The same words within this time after the first go into the line that already has them.</summary>
-    public const double SecondsToJoin = 15;
+    /// <summary>The same words within this time after the last go into the line that already has them.</summary>
+    public const double SecondsToJoin = 30;
+
+    /// <summary>A line that is said again after this time comes down to the latest ones. Before that it stays where it is being read.</summary>
+    public const double SecondsBeforeMoving = 10;
+
+    /// <summary>With so many unread lines of more weight nothing is added that nobody would miss.</summary>
+    private const int LinesThatMatter = 2;
 
     private const double SecondsAtLeast = 3;
 
@@ -26,14 +33,22 @@ public sealed class RadioDigest
 
     /// <param name="squad">Whose words these are; null for somebody who is not on the map.</param>
     /// <param name="to">The squad that is spoken to; null for everyone.</param>
-    public void Add(double time, int? squad, string sender, int? to, string text, RadioWeight weight)
+    /// <param name="news">What of the operation it tells, if it comes from there.</param>
+    public void Add(double time, int? squad, string sender, int? to, string text, RadioWeight weight, NewsEvent? news = null)
     {
-        if (weight != RadioWeight.Story && _entries.Find(entry => entry.Text == text && entry.To == to && time - entry.Time < SecondsToJoin) is { } same)
+        if (weight != RadioWeight.Story && _entries.Find(entry => entry.Text == text && entry.To == to && entry.News?.Place == news?.Place
+                && time - entry.Latest < SecondsToJoin) is { } same)
         {
-            same.Join(squad, sender);
+            same.Join(time, squad, sender);
+            if (time - same.Time < SecondsBeforeMoving) return;
+            same.Time = time;
+            _entries.Remove(same);
+            _entries.Add(same);
             return;
         }
 
+        // While there is enough to read that matters more, the rest is only in the way.
+        if (weight == RadioWeight.Routine && _entries.Count(entry => RankOf(entry, time) > (int)RadioWeight.Routine) >= LinesThatMatter) return;
         if (_entries.Count >= MostLines)
         {
             // Whoever has been read makes room first, then whoever matters least, then the oldest.
@@ -41,7 +56,7 @@ public sealed class RadioDigest
             if (RankOf(least, time) > (int)weight) return;
             _entries.Remove(least);
         }
-        _entries.Add(new RadioEntry(time, to, text, weight, squad, sender));
+        _entries.Add(new RadioEntry(time, to, text, weight, squad, sender, news));
     }
 
     /// <summary>How long a line keeps its place against others that matter as much or less.</summary>
@@ -49,6 +64,7 @@ public sealed class RadioDigest
     {
         RadioWeight.Routine => 4,
         RadioWeight.Normal => 7,
+        RadioWeight.Urgent => 40,
         _ => 12,
     };
 
@@ -62,11 +78,17 @@ public sealed class RadioDigest
 }
 
 /// <summary>A line of the radio log: words, and everyone who said them.</summary>
-public sealed class RadioEntry(double time, int? to, string text, RadioWeight weight, int? squad, string sender)
+public sealed class RadioEntry(double time, int? to, string text, RadioWeight weight, int? squad, string sender, NewsEvent? news = null)
 {
     private readonly List<(int? Squad, string Name)> _senders = [(squad, sender)];
 
-    public double Time => time;
+    /// <summary>When it was said, or said again after a while.</summary>
+    public double Time { get; internal set; } = time;
+
+    /// <summary>When somebody said it last.</summary>
+    public double Latest { get; private set; } = time;
+
+    public NewsEvent? News => news;
     public int? To => to;
     public string Text => text;
     public RadioWeight Weight => weight;
@@ -77,8 +99,9 @@ public sealed class RadioEntry(double time, int? to, string text, RadioWeight we
     /// <summary>How often it was said. More than there are senders when one of them lost two men, for instance.</summary>
     public int Times { get; private set; } = 1;
 
-    internal void Join(int? squad, string sender)
+    internal void Join(double now, int? squad, string sender)
     {
+        Latest = now;
         Times++;
         if (!_senders.Contains((squad, sender))) _senders.Add((squad, sender));
     }

@@ -9,6 +9,12 @@ internal sealed class Grenades(World world)
     private const float HandHeight = 1.4f;
     private const float RestHeight = 0.15f;
 
+    /// <summary>How high a man on his feet is, for the question whether a wall hides him.</summary>
+    private const float StandingHeight = 1.7f;
+
+    /// <summary>The same question is asked a little to each side of him.</summary>
+    private static readonly Vector2[] Shoulders = [new(0.2f, 0), new(-0.2f, 0), new(0, 0.2f), new(0, -0.2f)];
+
     /// <summary>A man can reach this far round a door frame or a corner to throw.</summary>
     private const float ArmLength = 0.7f;
 
@@ -79,6 +85,45 @@ internal sealed class Grenades(World world)
     /// <summary>True while a grenade is on its way to or lying near the place.</summary>
     public bool IsLiveNear(Vector2 place, float within) =>
         _live.Any(grenade => Vector2.Distance(grenade.Place, place) < within);
+
+    /// <summary>
+    /// True when what goes off at the place gets at a man who stands in the cell: splinters fly
+    /// straight, and a wall between stops them. A line that only just grazes a corner on its way
+    /// to the middle of the cell does not count: a man there has most of himself behind the wall.
+    /// </summary>
+    public bool GetsAt(Vector2 place, int storey, (int X, int Z) cell, int cellStorey)
+    {
+        var at = new Vector2(cell.X + 0.5f, cell.Z + 0.5f);
+        if (Vector2.Distance(at, place) > Rules.Radius || !IsInTheOpenTo(place, storey, Standing(at, cellStorey))) return false;
+        var open = 0;
+        foreach (var aside in Shoulders)
+            if (IsInTheOpenTo(place, storey, Standing(at + aside, cellStorey))) open++;
+        return open >= Shoulders.Length / 2;
+    }
+
+    private (Vector3 Middle, Vector3 Top) Standing(Vector2 at, int storey)
+    {
+        var ground = world.Map.HeightAt(at) + storey * Building.StoreyHeight;
+        return (new Vector3(at.X, ground + StandingHeight / 2, at.Y), new Vector3(at.X, ground + StandingHeight, at.Y));
+    }
+
+    /// <summary>True when what goes off at the place gets at the man where he is now.</summary>
+    public bool GetsAt(Vector2 place, int storey, Soldier man) => Vector2.Distance(man.Position, place) <= Rules.Radius
+        && IsInTheOpenTo(place, storey, (man.Above(man.TopHeight / 2), man.Top));
+
+    /// <summary>True when a grenade at the place would get at one of the thrower's own side, him included.</summary>
+    public bool EndangersOwnMen(Soldier thrower, Vector2 place, int storey)
+    {
+        foreach (var other in world.Soldiers)
+            if (other.Squad.Player == thrower.Squad.Player && other.Condition.IsAlive && other.Vehicle is null && GetsAt(place, storey, other)) return true;
+        return false;
+    }
+
+    private bool IsInTheOpenTo(Vector2 place, int storey, (Vector3 Middle, Vector3 Top) man)
+    {
+        var centre = At(place, storey) + Vector3.UnitY * 0.2f;
+        return Trace.Reach(world.Map, centre, man.Middle, () => false) > 0.98f || Trace.Reach(world.Map, centre, man.Top, () => false) > 0.98f;
+    }
 
     /// <summary>True when it has to go up or down the stairs of the house both are in.</summary>
     private bool ChangesFloor(Soldier thrower, Vector2 target, int storey) => storey != thrower.Storey
@@ -223,8 +268,11 @@ internal sealed class Grenades(World world)
 }
 
 /// <summary>Throws a hand grenade at a place.</summary>
-internal sealed class ThrowGrenadeAction(World world, Vector2 target, int storey = 0) : SoldierAction(ActionKind.ThrowGrenade, "Wirft eine Handgranate")
+/// <param name="isCareful">He looks once more before it leaves his hand: not when one of his own has got in its way since.</param>
+internal sealed class ThrowGrenadeAction(World world, Vector2 target, int storey = 0, bool isCareful = false) : SoldierAction(ActionKind.ThrowGrenade, "Wirft eine Handgranate")
 {
+    [IfMissing(false)] private readonly bool _isCareful = isCareful;
+
     private const float ThrowSeconds = 1.2f;
 
     private int _ticksLeft = World.Ticks(ThrowSeconds);
@@ -239,6 +287,7 @@ internal sealed class ThrowGrenadeAction(World world, Vector2 target, int storey
         soldier.WantedFacing = Formations.Facing(target - soldier.Position);
         if (--_ticksLeft > 0) return ActionStatus.Running;
         if (soldier.Grenades == 0 || !world.Grenades.CanReach(soldier, target, _storey)) return ActionStatus.Failed;
+        if (_isCareful && world.Grenades.EndangersOwnMen(soldier, target, _storey)) return ActionStatus.Failed;
         // Up for the throw, and down again at once.
         if (soldier.Stance == Stance.Prone) soldier.Stance = Stance.Kneeling;
         soldier.Grenades--;
@@ -284,5 +333,5 @@ internal sealed class ThrowGrenadeDuty(World world, Vector2 target, int storey =
 {
     [IfMissing(0)] private readonly int _storey = storey;
 
-    protected override SoldierAction Create() => new ThrowGrenadeAction(world, target, _storey);
+    protected override SoldierAction Create() => new ThrowGrenadeAction(world, target, _storey, isCareful: !IsDirect);
 }

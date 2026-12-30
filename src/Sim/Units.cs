@@ -132,6 +132,9 @@ public sealed class Soldier
     /// </summary>
     public bool IsAway { get; internal set; }
 
+    /// <summary>A vehicle has driven off with his squad and without him. True until he has caught up with it.</summary>
+    internal bool IsLeftBehind { get; set; }
+
     /// <summary>The tick at which he last went down.</summary>
     internal int FellAt { get; private set; }
 
@@ -276,6 +279,12 @@ public sealed class Soldier
 
     /// <summary>Makes him decide anew at once instead of at his next regular turn.</summary>
     internal void Reconsider() => _mind.IsUrgent = true;
+
+    /// <summary>May a man whom fire holds down crawl on to this point of his way?</summary>
+    internal bool CrawlsTo(Vector2 next) => _mind.CrawlsTo(Destination, next);
+
+    /// <summary>His way leads into the fire: he stays down for now and tries again later.</summary>
+    internal void WaitToCrawl() => _mind.WaitToCrawl();
 
     /// <summary>True for a house he will not go into or stay in, because a tank has it under its gun.</summary>
     internal bool Shuns(Building house) => _mind.IsDeathTrap(house);
@@ -562,6 +571,7 @@ public sealed class Squad
             _world.Vehicles.LetOut(this, order, centre, facing);
             return;
         }
+        if (Vehicle is not null) _world.Vehicles.Hurry(Vehicle);
         Order = order;
         Formation = order.Formation ?? Conduct.Formation;
         Start = Centre;
@@ -678,18 +688,83 @@ public sealed class Squad
     {
         var posts = HousePosts(house, centre, facing);
         var order = men.OrderBy(man => man.Weapon.Type == WeaponType.MachineGun ? 0 : 1).ThenBy(man => man.Id).ToList();
+        var held = TakenByOthers(house);
+        var waiting = new List<Soldier>();
         var next = 0;
         foreach (var man in order)
         {
             if ((man == _leader && order.Count > 1) || next >= posts.Count)
             {
-                var inside = new Vector2(house.X + 1.5f, house.Z + 1.5f);
-                man.Receive(Vector2.Clamp(centre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3)), facing);
+                waiting.Add(man);
                 continue;
             }
             man.Receive(posts[next].Place, posts[next].Facing, posts[next].Storey);
+            held.Add((_world.Map.CellOf(posts[next].Place), posts[next].Storey));
             next++;
         }
+
+        var inside = new Vector2(house.X + 1.5f, house.Z + 1.5f);
+        var middle = Vector2.Clamp(centre, inside, inside + new Vector2(house.Width - 3, house.Depth - 3));
+        // The leader stays in the room he was sent to. Whoever else has no window waits where
+        // there is room, in the next room if this one is full: nobody lies on top of anybody.
+        foreach (var man in waiting.OrderBy(man => man == _leader ? 0 : 1))
+        {
+            var place = WaitingPlace(house, middle, facing, held, man == _leader) ?? middle;
+            held.Add((_world.Map.CellOf(place), 0));
+            man.Receive(place, facing);
+        }
+    }
+
+    /// <summary>How far from the next man somebody without a window waits if the house has the room for it.</summary>
+    private const float RoomToWait = 2;
+
+    /// <summary>
+    /// A free place on the ground floor for a man who has no window: for the leader the nearest to
+    /// the middle, for the others one with room around it and out of the line of the windows and
+    /// doors that look the ordered way. Null when the house is full.
+    /// </summary>
+    private Vector2? WaitingPlace(Building house, Vector2 middle, float facing, HashSet<(int Cell, int Storey)> held, bool isLeader)
+    {
+        var map = _world.Map;
+        var ahead = Formations.Direction(facing);
+        var lines = house.Openings.Where(opening => opening.Storey == 0 && house.Outward(opening.X, opening.Z) is var (x, z) && (x, z) != (0, 0)
+            && Vector2.Dot(new Vector2(x, z), ahead) > 0.5f).Select(opening => (opening.X, opening.Z, IsAlongX: house.Outward(opening.X, opening.Z).X != 0)).ToList();
+        var others = held.Where(one => one.Storey == 0).Select(one => map.Centre(one.Cell)).ToList();
+        (Vector2? Place, float Worth) best = (null, float.MinValue);
+        for (var z = house.Z; z < house.Z + house.Depth; z++)
+        {
+            for (var x = house.X; x < house.X + house.Width; x++)
+            {
+                var cell = map.Index(x, z);
+                if (!map.IsRoom(x, z) || !_world.Places.CanStandAt(x, z) || house.Stairs?.Covers(x, z) == true || held.Contains((cell, 0)) || _world.Places.IsTaken(cell)) continue;
+                var place = map.Centre(cell);
+                var room = others.Count == 0 ? RoomToWait : MathF.Min(RoomToWait, others.Min(other => Vector2.Distance(other, place)));
+                var isInLine = lines.Exists(line => line.IsAlongX ? line.Z == z : line.X == x);
+                // Room around him counts for most, then cover from what comes in at the front, then a short way.
+                var worth = (isLeader ? 0 : room * 100 - (isInLine ? 50 : 0)) - Vector2.Distance(place, middle);
+                if (worth > best.Worth) best = (place, worth);
+            }
+        }
+        return best.Place;
+    }
+
+    /// <summary>The places in a house that men of other squads of the same side have or are on their way to.</summary>
+    private HashSet<(int Cell, int Storey)> TakenByOthers(Building house)
+    {
+        var map = _world.Map;
+        var cells = new HashSet<(int, int)>();
+        foreach (var other in _world.Squads)
+        {
+            if (other == this || other.Player != Player) continue;
+            foreach (var man in other.Members)
+            {
+                if (!man.Condition.IsConscious || man.Vehicle is not null) continue;
+                // Until he has made up his mind the order is all that tells where he will stand.
+                var (place, storey) = man.OrderedPlace is { } ordered ? (ordered, man.OrderedStorey) : (man.Destination, man.DestinationStorey);
+                if (map.HouseAt(place) == house) cells.Add((map.CellOf(place), storey));
+            }
+        }
+        return cells;
     }
 
     /// <summary>The house it was in or bound for is gone: whoever is left lies down in the rubble.</summary>
@@ -753,6 +828,9 @@ public sealed class Squad
         }
         posts.AddRange(sides.Except(flanks).Select(o => (o.Place, o.Facing, false, o.Storey)));
         posts.AddRange(rear.Skip(1).Select(o => (o.Place, o.Facing, false, o.Storey)));
+        // Two squads in one house share its windows: what the other one has is not handed out again.
+        var taken = TakenByOthers(house);
+        if (taken.Count > 0) posts.RemoveAll(post => taken.Contains((map.CellOf(post.Place), post.Storey)));
         return posts;
 
         bool IsRoom(Vector2 place, int storey) => storey > 0
@@ -821,6 +899,12 @@ public sealed class Squad
             : deputy.Condition.Pressure >= Pressure.Pinned ? values.PinnedDeputySeconds : values.DeputySeconds;
         Tactics.LeadsFrom = _world.Tick + World.Ticks(seconds);
         return true;
+    }
+
+    /// <summary>Somebody who is there takes over when the leader was left behind. All of them saw it, so nobody is at a loss.</summary>
+    internal void PassLead()
+    {
+        if (_leader is { IsLeftBehind: true }) _leader = Fit.FirstOrDefault(man => !man.IsLeftBehind) ?? _leader;
     }
 
     /// <summary>A man comes back from the aid station. If nobody else is left, the squad is there again with him.</summary>

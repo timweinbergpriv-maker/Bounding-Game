@@ -45,6 +45,7 @@ internal sealed partial class Mind(World world, Soldier self)
     [NotSaved] private Contact? _inSight;
     private int _nextSearch;
     private int _restingSince;
+    private int _nextCrawl;
 
     private readonly record struct Option(ActionKind Kind, float Score, Func<SoldierAction> Begin);
 
@@ -84,7 +85,22 @@ internal sealed partial class Mind(World world, Soldier self)
         var isParalysed = Condition.Pressure == Pressure.Paralysed;
         if (isParalysed)
         {
-            if (self.Action is not HugGroundAction) self.Begin(new HugGroundAction());
+            // He is past fighting, but not past getting out of the fire when he is told to: a smoke
+            // grenade over the wall, and crawling to where the squad goes.
+            if (self.Duty is { Kind: ActionKind.ThrowSmoke } smoke && Condition.Spirit != Spirit.Broken)
+            {
+                var toThrow = smoke.Action ?? smoke.Begin();
+                if (toThrow != self.Action) self.Begin(toThrow);
+                return;
+            }
+            _options.Clear();
+            ConsiderOrder(MostUrgent(self.Knowledge.Contacts, self.Position));
+            if (_options.Count > 0)
+            {
+                var crawl = _options[0].Begin();
+                if (crawl != self.Action) self.Begin(crawl);
+            }
+            else if (self.Action is not HugGroundAction) self.Begin(new HugGroundAction());
             return;
         }
         // What cannot wait is finished first, except a run when an enemy stands a few steps away:
@@ -167,6 +183,36 @@ internal sealed partial class Mind(World world, Soldier self)
         _options.Add(new Option(kind, score, begin));
     }
 
+    private const float SecondsBetweenCrawls = 6;
+
+    /// <summary>The cosine of the angle to the enemy up to which a man in the open crawls on, and the one a man behind cover needs to leave it.</summary>
+    private const float CrawlAcross = 0.5f;
+    private const float CrawlAway = -0.3f;
+
+    /// <summary>
+    /// Held down by fire, a man crawls, but never towards it. Out of good cover he only crawls
+    /// away from it: aside he would only leave what keeps him alive.
+    /// </summary>
+    internal bool CrawlsTo(Vector2 place, Vector2 next)
+    {
+        if (MostUrgent(self.Knowledge.Contacts, self.Position) is not { } threat) return true;
+        var enemy = threat.Position - self.Position;
+        if (enemy.Length() < 1) return true;
+        var isCovered = world.IsSheltered(self.Position) || ProtectionAt(self.Position, threat) >= 60;
+        // What keeps him alive he only gives up for a way that leads back, not for one along the front.
+        var way = Vector2.Distance(self.Position, place);
+        if (isCovered && Vector2.Distance(place, threat.Position) - enemy.Length() < BackShare * way) return false;
+        var step = next - self.Position;
+        if (step.Length() < 0.5f) return true;
+        var towards = Vector2.Dot(Vector2.Normalize(step), Vector2.Normalize(enemy));
+        // Inside a house the walls go with him. Its door towards the enemy he does not take, though.
+        return towards <= (isCovered && world.Map.HouseAt(self.Position) is null ? CrawlAway : CrawlAcross);
+    }
+
+    private const float BackShare = 0.5f;
+
+    internal void WaitToCrawl() => _nextCrawl = world.Tick + World.Ticks(SecondsBetweenCrawls);
+
     private void ConsiderOrder(Contact? threat)
     {
         // Badly wounded he lets himself down to their end: halfway up nobody could reach him.
@@ -181,20 +227,32 @@ internal sealed partial class Mind(World world, Soldier self)
         if (self.Rescuer is not null) return;
         // Whoever has lost his nerve only follows when the squad falls back anyway.
         if (Condition.Spirit == Spirit.Broken && self.Squad.Tactics.Drill != Drill.BreakAway && self.Climbed is null) return;
-        if (Condition.Wound == Wound.Severe || Condition.Pressure >= Pressure.Pinned) return;
+        if (Condition.Wound == Wound.Severe) return;
+        // Held down by fire, nobody goes towards it. To a place that is no nearer to the enemy he crawls.
+        var isDown = Condition.Pressure >= Pressure.Pinned;
+        if (isDown && (world.Tick < _nextCrawl || !CrawlsTo(place, place)
+            || threat is not null && Vector2.Distance(place, threat.Position) < Vector2.Distance(self.Position, threat.Position))) return;
         var isReturning = self.IsAway;
-        var permitted = isReturning ? new Advance("Geht zurück zu seinem Trupp") : self.Squad.Tactics.AdvanceOf(self);
+        var permitted = isReturning ? new Advance("Geht zurück zu seinem Trupp")
+            : isDown ? self.Squad.Tactics.CrawlOf(self) : self.Squad.Tactics.AdvanceOf(self);
         if (permitted is null && self.Climbed is not null) permitted = new Advance("Macht die Treppe frei");
         if (permitted is not { } advance) return;
         var approach = isReturning ? Approach.Careful : advance.Pace ?? Order?.Approach ?? self.Squad.Conduct.Approach;
         // Good cover close to the ordered place is as good as the place itself. No wall outside
         // is as good as a place in a house or in a trench, though: there he goes all the way.
+        // That holds for the end of a way. A few steps the player asks for he wants taken, and they
+        // are, unless they lead out of cover into the fire: then the squad says why it stays.
         if (!advance.IsExact && !world.IsSheltered(place) && approach != Approach.Fast && threat is { Uncertainty: <= UncertainContactLimit }
             && self.Lift == 0 && Vector2.Distance(self.Position, place) < Rules.CoverRadius[Freedom]
             && (ProtectionAt(self.Position, threat) >= 60 || world.Map.HouseAt(self.Position) is not null))
         {
-            self.OrderedPlace = null;
-            return;
+            var isShort = self.Squad.Tactics.IsShortWay;
+            if (!isShort || ProtectionAt(place, threat) < 60)
+            {
+                if (isShort) self.Squad.Reasons.Refuse("Bleibt in Deckung, der befohlene Platz liegt im Feuer");
+                self.OrderedPlace = null;
+                return;
+            }
         }
 
         var factor = Condition.Pressure == Pressure.Pressed ? 0.8f : 1f;
@@ -205,7 +263,7 @@ internal sealed partial class Mind(World world, Soldier self)
             world.Places.Reserve(self, place, storey: self.OrderedStorey);
             if (self.OrderedStorey == 0) MakeRoom(place);
             return new MoveAction(world, ActionKind.FollowOrder, approach, self.OrderedFacing, advance.Reason, advance.Limit, advance.Route);
-        }, Rules.RoleBonus);
+        }, isDown ? Rules.DirectBonus : Rules.RoleBonus);
     }
 
     /// <summary>
@@ -230,7 +288,13 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderDuty()
     {
-        if (self.Duty is not { } duty || Condition.Spirit == Spirit.Broken) return;
+        if (self.Duty is not { } duty) return;
+        if (Condition.Spirit == Spirit.Broken)
+        {
+            // In panic he throws no smoke any more. Somebody else has to, and can only once the task is free.
+            if (duty is { Kind: ActionKind.ThrowSmoke, Action: null }) self.Duty = null;
+            return;
+        }
         // Under heavy fire nobody sets out to fetch a man. Whoever is out there already crawls on.
         if (duty.Kind is ActionKind.Rescue or ActionKind.CarryStretcher && duty.Action is null && Condition.Pressure >= Pressure.Pinned) return;
         Offer(duty.Kind, 1, () => duty.Action ?? duty.Begin(),
@@ -297,7 +361,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderCover(Contact? threat)
     {
-        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch) return;
+        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch || self.Squad.Tactics.HoldsForGrenade(self)) return;
         var danger = MathF.Max(Condition.Suppression / 60, threat.IsVisible ? 0.6f : threat.Uncertainty <= UncertainContactLimit ? 0.35f : 0);
         // Bullets close by are danger enough, also from someone he has not made out. Whoever is out
         // to fetch a man or carries one has other things on his mind, and in a house or a trench he
@@ -450,10 +514,11 @@ internal sealed partial class Mind(World world, Soldier self)
             .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && (distance > rules.SafeDistance || IsOnAnotherFloor(c)))
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
-            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey));
+            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey)
+                && !world.Grenades.EndangersOwnMen(self, c.Position, c.Storey));
         if (target is null || world.Grenades.IsLiveNear(target.Position, rules.HalfRadius)) return;
         var (place, storey) = (target.Position, target.Storey);
-        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey));
+        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey, isCareful: true));
     }
 
     /// <summary>A floor lies between them: what goes off there does nothing to him.</summary>

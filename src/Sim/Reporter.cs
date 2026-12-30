@@ -84,28 +84,61 @@ internal static class Reporter
 
     private const float OnTheWayMetres = 10;
 
+    /// <summary>How long after the last shot at it a squad still counts as under fire for what is said about it.</summary>
+    private const float QuietSeconds = 10;
+
     private static string? Trouble(World world, Squad squad)
     {
         var fit = squad.Members.Where(m => m.Condition.IsConscious).ToList();
         if (fit.Count == 0) return "Alle ausgefallen";
         // The player has just asked for something that cannot be done: that is what he wants to know now.
         if (squad.Reasons.Refusal is { } refusal) return refusal;
-        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count) return "Flieht";
+        // Nobody is left who could walk: no order to go anywhere will do anything.
+        if (fit.TrueForAll(m => m.Condition.Wound == Wound.Severe)) return "Nur noch Schwerverwundete, brauchen einen Sanitäter";
+        // What is said of men who have lost their nerve is what the player sees them do: only those who run flee.
+        if (fit.Count(m => m.Condition.Spirit == Spirit.Broken) * 2 > fit.Count)
+        {
+            if (fit.Count(m => m.Velocity.LengthSquared() > 0.05f) * 2 >= fit.Count) return "Flieht";
+            return squad.IsUnderFire(QuietSeconds)
+                ? squad.Tactics.Drill == Drill.BreakAway ? "In Panik, kommt nicht weg: Feuerschutz oder Rauch hilft"
+                    : "In Panik, hört nur noch auf „Zurückziehen“: Feuerschutz oder Rauch hilft"
+                : "In Panik, fängt sich in Ruhe wieder: ein Trupp daneben hilft";
+        }
         // Ordered into a house and not in it: the player wants to know why before anything else.
         if (squad.HasDestination && world.Map.HouseAt(squad.OrderCentre) is { } house && fit.Exists(man => man.Shuns(house)))
             return "Weicht dem Panzer aus, geht danach zurück ins Haus";
-        if (fit.Count(m => m.Condition.Pressure >= Pressure.Pinned) * 2 >= fit.Count) return "Liegt unter Feuer fest";
+        // Held down, the squad says what it is doing about it, or what would get it out.
+        var down = fit.Where(m => m.Condition.Pressure >= Pressure.Pinned).ToList();
+        if (down.Count * 2 >= fit.Count)
+        {
+            if (down.Exists(m => m.Action is MoveAction { Kind: ActionKind.FollowOrder })) return "Liegt unter Feuer, kriecht aus der Schusslinie";
+            // At a wall or a window they kneel behind it: nobody lies there.
+            var isLying = down.Count(m => m.Stance == Stance.Prone) * 2 >= down.Count;
+            if (squad.Tactics.Drill == Drill.BreakAway)
+                return isLying ? "Liegt unter Feuer fest: Feuerschutz oder Rauch hilft" : "Wird niedergehalten: Feuerschutz oder Rauch hilft";
+            return isLying ? "Liegt unter Feuer fest: Feuerschutz, Rauch oder „Zurückziehen“ hilft" : "Wird niedergehalten: Feuerschutz, Rauch oder „Zurückziehen“ hilft";
+        }
         if (fit.All(m => m.Weapon.Total == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
         if (squad.Tactics.Report is { } report) return report;
         if (squad.Tactics.HasWorkWaiting) return "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
+        if (LeftBehind((squad.Vehicle?.Riders ?? squad).Members) is { } left) return left;
+        if (squad.Vehicle is { Riding: Riding.GettingIn, Way: not null }) return "Wartet, bis alle eingestiegen sind";
         if (squad.IsUnderFire(5)) return "Unter Beschuss";
         // Told to run and walking: the player shall see that it is breath they lack, not will.
         if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)
             return "Außer Atem, rennt gleich weiter";
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
+    }
+
+    private static string? LeftBehind(IReadOnlyList<Soldier> men)
+    {
+        var left = men.Where(man => man.IsLeftBehind).ToList();
+        return left.Count == 0 ? null
+            : left.Exists(man => man.Condition.Wound < Wound.Severe) ? "Männer zurückgeblieben, kommen zu Fuß nach"
+            : "Schwerverletzter zurückgeblieben, braucht einen Sanitäter";
     }
 
     private static SimEvent? Filter(World world, SimEvent simEvent, int player, HashSet<int> seen)

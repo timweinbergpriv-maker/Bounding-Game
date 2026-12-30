@@ -117,6 +117,28 @@ public static class TargetOrders
     }
 
     /// <summary>
+    /// Has a work or a building that lies unfinished gone on with: by those of the chosen squads who can, or
+    /// else by the nearest one that can and has the least to do. Empty when the player has nobody for it.
+    /// </summary>
+    /// <param name="own">The squads the player may command.</param>
+    public static Command[] GoOn(GameMap map, Snapshot snapshot, int player, IReadOnlyCollection<int> chosen, IReadOnlyCollection<int> own, OrderTarget target)
+    {
+        var order = new Order(target.Place, null);
+        if (Work([.. chosen.Where(own.Contains)]) is { Length: > 0 } meant) return meant;
+        var men = snapshot.Soldiers.Where(man => man.Player == player && man is { Wound: < Wound.Severe, IsAboard: false } && man.Details?.Spirit != Spirit.Broken).ToLookup(man => man.SquadId);
+        return snapshot.Squads.Where(squad => own.Contains(squad.Id) && men.Contains(squad.Id))
+            .OrderBy(Burden).ThenBy(squad => men[squad.Id].Min(man => Vector2.Distance(man.Position, target.Place))).ThenBy(squad => squad.Id)
+            .Select(squad => Work([squad.Id])).FirstOrDefault(work => work.Length > 0) ?? [];
+
+        // Only what means work there. Whoever cannot do it would merely go there.
+        Command[] Work(int[] squads) => [.. For(map, snapshot, player, squads, target, order).Where(command => target.Kind == TargetKind.WorkSite ? command is FortifyCommand : command is MoveCommand)];
+
+        // Medics and the crews of heavy weapons dig only when nobody else is free.
+        static int Burden(SquadState squad) => (squad.Type is SquadType.Rifle or SquadType.Engineer ? 0 : 2) + (squad.Drill is Drill.Build or Drill.Assault or Drill.Clear or Drill.Flank or Drill.BreakAway ? 2
+            : squad.Plan is { Goal: not null } or { Deed: not null } || squad.Next is not null || squad.Drill != Drill.March ? 1 : 0);
+    }
+
+    /// <summary>
     /// What these squads are to do with the target, in the manner of the given order. Empty when it
     /// means nothing special to them: then they simply go there.
     /// </summary>

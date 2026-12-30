@@ -4,7 +4,7 @@ using Bounding.Sim;
 namespace Bounding.Net;
 
 /// <summary>Owner and taker are one more than the player, 0 stands for nobody.</summary>
-internal readonly record struct WireSite(ushort X, ushort Y, ushort Radius, byte Kind, byte Owner, byte Taker, byte Progress, bool IsLinked);
+internal readonly record struct WireSite(ushort X, ushort Y, ushort Radius, byte Kind, byte Owner, byte Taker, byte Progress, bool IsLinked, bool IsWatched);
 
 internal readonly record struct WireStructure(
     int Id, byte Player, byte Kind, ushort X, ushort Z, byte Width, byte Depth, byte Height, byte Built,
@@ -149,7 +149,7 @@ internal sealed record WireOperation(
         {
             var site = state.Sites[i];
             sites[i] = new WireSite(Place(site.Position.X), Place(site.Position.Y), Place(site.Radius), (byte)site.Kind,
-                Player(site.Owner), Player(site.Taker), Share(site.Progress), site.IsLinked);
+                Player(site.Owner), Player(site.Taker), Share(site.Progress), site.IsLinked, site.IsWatched);
         }
         var structures = new WireStructure[state.Structures.Length];
         for (var i = 0; i < structures.Length; i++)
@@ -197,7 +197,7 @@ internal sealed record WireOperation(
         {
             var site = Sites[i];
             sites[i] = new SiteState(new Vector2(site.X, site.Y) / WireForm.PlaceSteps, site.Radius / WireForm.PlaceSteps,
-                WireForm.Known<SiteKind>(site.Kind), site.Owner - 1, site.Taker - 1, site.Progress / ShareSteps, site.IsLinked);
+                WireForm.Known<SiteKind>(site.Kind), site.Owner - 1, site.Taker - 1, site.Progress / ShareSteps, site.IsLinked, site.IsWatched);
         }
         var structures = new StructureState[Structures.Length];
         for (var i = 0; i < structures.Length; i++)
@@ -312,6 +312,7 @@ internal sealed record WireOperation(
                 writer.Byte(site.Taker);
                 writer.Byte(site.Progress);
                 writer.Flag(site.IsLinked);
+                writer.Flag(site.IsWatched);
             }
         }
 
@@ -381,7 +382,7 @@ internal sealed record WireOperation(
         {
             sites = new WireSite[reader.UInt(MostSites)];
             for (var i = 0; i < sites.Length; i++)
-                sites[i] = new WireSite(reader.Fixed16(), reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Flag());
+                sites[i] = new WireSite(reader.Fixed16(), reader.Fixed16(), reader.Fixed16(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Byte(), reader.Flag(), reader.Flag());
         }
 
         var structures = before?.Structures;

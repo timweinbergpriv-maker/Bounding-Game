@@ -5,8 +5,8 @@ using Godot;
 
 namespace Bounding.Game;
 
-/// <summary>A sign with its place in the world. Own squads have their name on the radio beside it. Uncertainty is how far around enemies who are only suspected may be. A wanted note is written at any scale.</summary>
-public readonly record struct PlacedSign(int? SquadId, TacticalSign Sign, Vector3 Place, float Uncertainty = 0, string Name = "", string Note = "", bool IsTrouble = false, bool IsNoteWanted = false);
+/// <summary>A sign with its place in the world. Own squads have their name on the radio beside it. Uncertainty is how far around enemies who are only suspected may be. The short note is for squads that are not selected. A wanted note is written at any scale.</summary>
+public readonly record struct PlacedSign(int? SquadId, TacticalSign Sign, Vector3 Place, float Uncertainty = 0, string Name = "", string Note = "", string ShortNote = "", bool IsTrouble = false, bool IsNoteWanted = false);
 
 /// <summary>What a commander would draw on his map: one sign for every own squad and for every group of enemies. It knows no more than the snapshot.</summary>
 public sealed class Situation(IGameSession session, ArmyView army)
@@ -40,7 +40,8 @@ public sealed class Situation(IGameSession session, ArmyView army)
             var strength = (float)men / Balance.Default.Squads[squad.Type].Size;
             var drill = TacticsView.DrillName(squad.Drill);
             signs.Add(new PlacedSign(squad.Id, TacticalSign.OfSquad(squad.Type, strength < 1 ? strength : null), session.Map.ToWorld(army.PlaceOf(squad.Id)),
-                Name: names[squad.Id], Note: string.Join("\n", new[] { squad.Trouble, drill }.OfType<string>()), IsTrouble: squad.Trouble is not null));
+                Name: names[squad.Id], Note: string.Join("\n", new[] { squad.Trouble, drill }.OfType<string>()),
+                ShortNote: squad.Trouble is { } trouble ? ShortReasons.Of(trouble) : drill ?? "", IsTrouble: squad.Trouble is not null));
         }
         return signs;
     }

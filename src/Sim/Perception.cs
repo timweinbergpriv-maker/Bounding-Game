@@ -37,9 +37,15 @@ internal sealed class Perception(World world)
         foreach (var soldier in world.Soldiers)
         {
             // Of the men in a vehicle the commander looks out for all of them.
-            if (!soldier.Condition.IsConscious || IsHidden(soldier)) continue;
+            if (!soldier.Condition.IsConscious) continue;
+            var isLooking = (world.Tick + soldier.Id) % LookInterval == 0;
+            if (IsHidden(soldier))
+            {
+                if (isLooking) LookAway(soldier);
+                continue;
+            }
             Follow(soldier);
-            if ((world.Tick + soldier.Id) % LookInterval == 0) LookAround(soldier);
+            if (isLooking) LookAround(soldier);
         }
     }
 
@@ -88,8 +94,15 @@ internal sealed class Perception(World world)
         }
     }
 
+    /// <summary>From inside a vehicle he no longer sees whom he had in view, and only remembers where they were.</summary>
+    private void LookAway(Soldier soldier)
+    {
+        soldier.Knowledge.Age(world.Tick, LookSeconds);
+        foreach (var contact in soldier.Knowledge.All) contact.IsVisible = false;
+    }
+
     /// <summary>True for men in a vehicle, except for the one it is known by.</summary>
-    private static bool IsHidden(Soldier soldier) => soldier.Vehicle is { } vehicle && vehicle.Commander != soldier;
+    internal static bool IsHidden(Soldier soldier) => soldier.Vehicle is { } vehicle && vehicle.Commander != soldier;
 
     private static ContactKind KindOf(Soldier enemy) => enemy.Vehicle is not null ? ContactKind.Vehicle
         : enemy.Weapon.Type == WeaponType.MachineGun ? ContactKind.MachineGun : ContactKind.Infantry;
@@ -99,8 +112,14 @@ internal sealed class Perception(World world)
         soldier.Knowledge.Age(world.Tick, LookSeconds);
         foreach (var enemy in world.Soldiers)
         {
-            if (enemy.Squad.Player == soldier.Squad.Player || IsHidden(enemy)) continue;
+            if (enemy.Squad.Player == soldier.Squad.Player) continue;
             var known = soldier.Knowledge.About(enemy.Id);
+            if (IsHidden(enemy))
+            {
+                // Whoever saw him get in knows that he is gone. From now on there is only the vehicle to be seen.
+                if (known is { IsVisible: true }) soldier.Knowledge.Forget(enemy.Id);
+                continue;
+            }
             if (!enemy.Condition.IsConscious && known is null) continue;
 
             var distance = Vector2.Distance(soldier.Position, enemy.Position);

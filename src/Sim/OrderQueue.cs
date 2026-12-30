@@ -60,6 +60,9 @@ internal sealed class OrderQueue(World world, Squad squad)
     /// <summary>True when it is still to get into that vehicle, which then waits for it.</summary>
     private bool BoardsLater(Vehicle vehicle) => _waiting.Exists(order => order.Command is ActCommand { Deed: Deed.Board, Target: var place } && vehicle.DistanceTo(place) <= Vehicles.BoardReach);
 
+    /// <summary>True when it is still to work on that.</summary>
+    public bool LeadsTo(WorkPlan plan) => _waiting.Exists(order => order.Plan == plan);
+
     public void Clear() => _waiting.Clear();
 
     /// <summary>Puts an order at the end.</summary>
@@ -133,7 +136,7 @@ public static class QueuedSteps
     public static QueuedStep Of(Command command, Vector2? place) => command switch
     {
         MoveCommand move => new(StepKind.Move, (byte)(move.Order.Approach ?? Approach.Careful), place),
-        AttackCommand => new(StepKind.Attack, 0, place),
+        AttackCommand attack => new(StepKind.Attack, (byte)attack.Way, place),
         ActCommand act => new(StepKind.Act, (byte)act.Deed, act.Deed is Deed.BreakAway or Deed.Dismount ? null : place),
         FortifyCommand build => new(StepKind.Fortify, (byte)build.Kind, place),
         BuildCommand build => new(StepKind.Build, (byte)build.Kind, place),

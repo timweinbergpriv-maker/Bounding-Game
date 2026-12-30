@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Bounding.Sim;
 
 /// <summary>A piece that is planned and not finished yet. Pieces with the same number of the plan belong together.</summary>
-public readonly record struct PlannedWork(int X, int Z, WorkKind Kind, int Plan);
+/// <param name="IsIdle">Nobody is at it, and nobody has been told to come to it later.</param>
+public readonly record struct PlannedWork(int X, int Z, WorkKind Kind, int Plan, bool IsIdle = false);
 
 /// <summary>
 /// A work as it was ordered. It does not belong to a squad: whoever is sent to it takes a piece after

@@ -202,6 +202,14 @@ internal sealed class MoveAction(
         var offset = (world.Vehicles.Around(soldier.Position, _path[_step]) ?? _path[_step]) - soldier.Position;
         var distance = offset.Length();
         if (distance < 0.001f) return ActionStatus.Running;
+        // Held down on the way to his place, he crawls on unless the next stretch leads into the fire: there he stays down.
+        // In a storm there is no staying down: whoever is on his way to the house crawls on to it.
+        if (Kind == ActionKind.FollowOrder && soldier.Condition.Pressure >= Pressure.Pinned && soldier.Climbed is null
+            && soldier.Squad.Tactics.CrawlOf(soldier) is not null && !soldier.CrawlsTo(_path[_step]))
+        {
+            soldier.WaitToCrawl();
+            return ActionStatus.Done;
+        }
 
         var speed = TakeStanceAndPace(soldier);
         var ahead = world.Navigation.OnStairs(soldier, _path[_step]) ?? offset / distance;
@@ -259,11 +267,15 @@ internal sealed class MoveAction(
         if (condition.Pressure >= Pressure.Pinned || condition.Wound == Wound.Severe)
         {
             soldier.Stance = Stance.Prone;
-            return (IsHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
+            // Falling back with the squad he crawls for his life as well.
+            var isHasty = IsHasty || (Kind == ActionKind.FollowOrder && soldier.Squad.Tactics.Drill == Drill.BreakAway);
+            return (isHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
         }
 
-        // In contact nobody strolls: short, fast bounds instead.
-        var pace = approach == Approach.Careful && soldier.Squad.IsInCombat ? Approach.Fast : approach;
+        // In contact nobody strolls: short, fast bounds instead. Creeping is over as well once the squad
+        // fights its way forward: a bound under fire is run, or it never gets there.
+        var isBound = Kind == ActionKind.FollowOrder && soldier.Squad.Tactics.Drill is Drill.Bounding or Drill.Assault;
+        var pace = soldier.Squad.IsInCombat && (approach == Approach.Careful || (approach == Approach.Stealthy && isBound)) ? Approach.Fast : approach;
         _isRunning = pace == Approach.Fast;
         soldier.Stance = pace == Approach.Stealthy ? Stance.Kneeling : Stance.Standing;
         var speed = pace == Approach.Fast && condition.IsTired ? Values.TiredSpeed : Values.Speeds[pace];

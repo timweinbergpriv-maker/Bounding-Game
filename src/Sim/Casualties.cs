@@ -32,7 +32,7 @@ internal sealed class Casualties(World world, Squad squad)
     public bool HasSmoke => squad.Fit.Any(m => m.SmokeGrenades > 0);
 
     /// <summary>Whether somebody of the squad could throw smoke between the place and the enemy right now.</summary>
-    public bool CanLay(Vector2 place, Vector2 enemy) => Thrower(Target(place, enemy)) is not null;
+    public bool CanLay(Vector2 place, Vector2 enemy) => Thrower(Target(place, enemy), evenFlat: false) is not null;
 
     /// <summary>True while one of the squad is out fetching a man, or two are carrying one.</summary>
     public bool IsBusy => _rescues.Count > 0 || _run is { IsOver: false };
@@ -163,18 +163,19 @@ internal sealed class Casualties(World world, Squad squad)
     /// Has smoke thrown between the enemy and a place: one grenade where the player points, a
     /// screen of three when the squad hides something that takes time. False when nobody can throw that far.
     /// </summary>
-    public bool LaySmoke(Vector2 place, Vector2 enemy, bool isDirect = false)
+    /// <param name="evenFlat">True to get out of the fire: for that even a man who lies flat with fear gets a grenade away.</param>
+    public bool LaySmoke(Vector2 place, Vector2 enemy, bool isDirect = false, bool evenFlat = false)
     {
         if (!isDirect && world.Tick - _lastSmoke < World.Ticks(SecondsBetweenSmoke)) return true;
         var way = enemy - place;
-        if (way.Length() < 1) return Throw(place, isDirect);
+        if (way.Length() < 1) return Throw(place, isDirect, evenFlat);
         var ahead = Vector2.Normalize(way);
         var target = Target(place, enemy);
-        if (!Throw(target, isDirect)) return false;
+        if (!Throw(target, isDirect, evenFlat)) return false;
         // One cloud hides one man. The others beside him would keep the firefight going right there.
         var aside = new Vector2(-ahead.Y, ahead.X) * ScreenSpacing;
-        Throw(target + aside, isDirect);
-        Throw(target - aside, isDirect);
+        Throw(target + aside, isDirect, evenFlat);
+        Throw(target - aside, isDirect, evenFlat);
         return true;
     }
 
@@ -185,14 +186,15 @@ internal sealed class Casualties(World world, Squad squad)
         return way.Length() < 1 ? place : place + Vector2.Normalize(way) * MathF.Min(SmokeAhead, way.Length() / 2);
     }
 
-    private Soldier? Thrower(Vector2 target) => squad.Fit
-        .Where(m => m.SmokeGrenades > 0 && m.Duty is null && m.Condition.Pressure < Pressure.Paralysed)
+    // A man in panic throws nothing: he would keep the grenade and the task, and the squad would wait for smoke that never comes.
+    private Soldier? Thrower(Vector2 target, bool evenFlat) => squad.Fit
+        .Where(m => m.SmokeGrenades > 0 && m.Duty is null && m.Condition.Spirit != Spirit.Broken && (evenFlat || m.Condition.Pressure < Pressure.Paralysed))
         .Where(m => Vector2.Distance(m.Position, target) < Balance.Default.Smoke.ThrowRange)
         .MinBy(m => m.Condition.Suppression);
 
-    private bool Throw(Vector2 target, bool isDirect)
+    private bool Throw(Vector2 target, bool isDirect, bool evenFlat = false)
     {
-        var thrower = Thrower(target);
+        var thrower = Thrower(target, evenFlat);
         if (thrower is null) return false;
         thrower.Duty = new ThrowSmokeDuty(world, target, isDirect);
         thrower.Reconsider();

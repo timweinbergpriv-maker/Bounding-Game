@@ -114,9 +114,8 @@ public class HouseTests
                 if (Fit(simulation, 1) > 0 && Fit(simulation, 0) <= 5) Interlocked.Increment(ref held[hasHouse ? 1 : 0]);
             });
         }
-        // Over 240 fights the house holds in 27 of 100 and the open line in 21. These forty happen to
-        // show more than that, so the bar is no measure of the house: it only says that it helps.
-        Assert.True(held[1] >= held[0] + Runs / 10, $"Held in the open {held[0]}, in the house {held[1]} of {Runs}.");
+        // Over 240 fights the house holds in 61 of 100 and the open line in 20.
+        Assert.True(held[1] >= held[0] + Runs / 4, $"Held in the open {held[0]}, in the house {held[1]} of {Runs}.");
     }
 
     [Fact]
@@ -242,5 +241,86 @@ public class HouseTests
         });
         Assert.True(taken >= Runs / 2, $"The house was taken in {taken} of {Runs} attacks.");
         Assert.True(grenades >= Runs / 2, $"Only {grenades} grenades in {Runs} attacks.");
+    }
+
+    [Fact]
+    public void The_grenade_that_goes_in_first_does_not_hit_the_squad_that_threw_it()
+    {
+        // The squad gathers beside the door and not in front of it, waits for whoever is still on his way,
+        // and nobody leaves his piece of wall between the call and the blast.
+        var own = 0;
+        var grenades = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            var (simulation, _) = Storming((uint)seed + 1);
+            var wounds = simulation.Soldiers.ToDictionary(man => man.Id, man => man.Condition.Wound);
+            var thrown = new List<(Vector2 Place, int Player)>();
+            Run(simulation, 180, () =>
+            {
+                foreach (var grenade in simulation.Events.OfType<GrenadeEvent>())
+                    thrown.Add((new Vector2(grenade.To.X, grenade.To.Z), simulation.Soldiers.First(man => man.Id == grenade.SoldierId).Squad.Player));
+                var blasts = simulation.Events.OfType<BlastEvent>().Where(blast => blast.Explosive == Explosive.HandGrenade)
+                    .Select(blast => new Vector2(blast.Position.X, blast.Position.Z)).ToList();
+                foreach (var blast in blasts)
+                    if (thrown.MinBy(grenade => Vector2.Distance(grenade.Place, blast)).Player == 0) Interlocked.Increment(ref grenades);
+                foreach (var man in simulation.Soldiers.Where(man => man.Condition.Wound > wounds[man.Id]))
+                {
+                    wounds[man.Id] = man.Condition.Wound;
+                    if (man.Squad.Player != 0) continue;
+                    if (blasts.Any(blast => Vector2.Distance(blast, man.Position) <= Balance.Default.Grenades.Radius
+                        && thrown.MinBy(grenade => Vector2.Distance(grenade.Place, blast)).Player == 0)) Interlocked.Increment(ref own);
+                }
+            });
+        });
+        Assert.True(grenades >= Runs / 2, $"Only {grenades} grenades of the attackers in {Runs} attacks.");
+        Assert.True(own <= Runs / 8, $"{own} attackers were hit by a grenade of their own squad in {Runs} attacks.");
+    }
+
+    [Fact]
+    public void Beside_the_door_a_man_is_out_of_the_way_of_what_goes_off_in_the_room()
+    {
+        var map = new GameMap(120, 70);
+        var house = House();
+        map.AddBuilding(house);
+        var simulation = new Simulation(map, 1);
+        var grenades = simulation.World.Grenades;
+        // The east room, with its door at (68, 32) and a window at (68, 34).
+        var room = house.Rooms.Single(cells => cells.Contains((66, 33))).Select(cell => new Vector2(cell.X + 0.5f, cell.Z + 0.5f)).ToList();
+        bool IsInView((int X, int Z) cell) => room.Any(place => grenades.GetsAt(place, 0, cell, 0));
+
+        Assert.True(IsInView((69, 32)), "A man in front of the door is in the way.");
+        Assert.True(IsInView((70, 32)), "A man two steps in front of the door is in the way.");
+        Assert.True(IsInView((69, 34)), "A man in front of the window is in the way.");
+        Assert.False(IsInView((69, 31)), "A man beside the door is behind the wall.");
+        Assert.False(IsInView((69, 33)), "A man beside the door is behind the wall.");
+    }
+
+    [Fact]
+    public void Nobody_throws_a_grenade_into_a_room_in_which_his_own_men_are()
+    {
+        var into = 0;
+        Parallel.For(0, Runs, seed =>
+        {
+            var map = new GameMap(120, 70);
+            var house = House();
+            map.AddBuilding(house);
+            var simulation = new Simulation(map, (uint)seed + 1);
+            // Their own men hold the east room already, the enemy sits in the west one.
+            var inside = simulation.AddSquad(0, SquadType.Rifle, new(80, 34), MathF.PI);
+            var east = house.Rooms.Single(cells => cells.Contains((66, 33)));
+            for (var i = 0; i < inside.Members.Count; i++)
+            {
+                var place = new Vector2(east[i * 2].X + 0.5f, east[i * 2].Z + 0.5f);
+                (inside.Members[i].Position, inside.Members[i].Destination) = (place, place);
+            }
+            simulation.Submit(0, new MoveCommand([inside.Id], new Order(new(66.5f, 33.5f), MathF.PI, Formation.Line, Approach.Fast)));
+            var attackers = simulation.AddSquad(0, SquadType.Rifle, new(92, 30), MathF.PI);
+            simulation.Submit(0, new ActCommand([attackers.Id], Deed.Storm, new(64, 34)));
+            var hasThrown = false;
+            Run(simulation, 60, () => hasThrown |= simulation.Events.OfType<GrenadeEvent>()
+                .Any(grenade => attackers.Members.Any(man => man.Id == grenade.SoldierId) && east.Contains(((int)MathF.Floor(grenade.To.X), (int)MathF.Floor(grenade.To.Z)))));
+            if (hasThrown) Interlocked.Increment(ref into);
+        });
+        Assert.True(into == 0, $"A grenade went into the room with their own men in {into} of {Runs} attacks.");
     }
 }

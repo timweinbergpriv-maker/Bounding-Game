@@ -107,6 +107,16 @@ public sealed class Vehicle
     /// <summary>What the squad is to do once everybody is out.</summary>
     internal (Order Order, Vector2 Centre, float Facing)? AfterRide { get; set; }
 
+    /// <summary>
+    /// How far those it waits for still have to come, all together, and the tick until which they have to get on
+    /// with it. Whoever is not inside by then stays behind.
+    /// </summary>
+    [field: IfMissing(float.MaxValue)] internal float MissingMetres { get; set; } = float.MaxValue;
+    internal int WaitsUntil { get; set; }
+
+    /// <summary>The tick in which it was told to drive while men still got in, or -1.</summary>
+    [field: IfMissing(-1)] internal int HurriedAt { get; set; } = -1;
+
     /// <summary>The tick from which the next man can pass the ramp.</summary>
     internal int NextMan { get; set; }
 
@@ -191,6 +201,13 @@ internal sealed class Vehicles(World world)
     internal const float BoardReach = 6;
     private const float SecondsPerMan = 0.75f;
 
+    /// <summary>For so long it waits for men who come no nearer, and for less when it is to drive.</summary>
+    private const float WaitsSeconds = 20;
+    private const float WaitsWhenHurriedSeconds = 6;
+
+    /// <summary>Told to drive once more after so long, it leaves at once.</summary>
+    private const float ImpatientSeconds = 2;
+
     /// <summary>The ramp stays down for so long after the last man.</summary>
     private const float OpenSeconds = 2.5f;
     private const float SpreadMetres = 5;
@@ -201,6 +218,18 @@ internal sealed class Vehicles(World world)
     /// <summary>One that was pushed further than this drives back, once nobody drives so near to it or to its place.</summary>
     private const float OffPostMetres = 2.5f;
     private const float BusyMetres = 16;
+
+    /// <summary>A lorry this near has one of its side that stands on the road go off it.</summary>
+    private const float LorryComesMetres = 45;
+    private const float RoadAroundMetres = 26;
+
+    /// <summary>From the middle of the road to the side of a vehicle beside it a lorry needs this much.</summary>
+    private const float RoadsideMetres = 2.6f;
+
+    /// <summary>A tank fires at an enemy from no further away than this when it can choose, and does not go nearer of its own accord.</summary>
+    private const float FarthestFire = 180;
+    private const float NearestFire = 25;
+    private const float ApartMetres = 10;
 
     /// <summary>So much of the way ahead is kept free by those who are asked to.</summary>
     private const float AsksForMetres = 20;
@@ -332,6 +361,7 @@ internal sealed class Vehicles(World world)
                 world.Acknowledge(vehicle.Squad, "Verstanden.");
                 break;
             case Deed.Storm:
+                Hurry(vehicle);
                 vehicle.Squad.Head(target, Formations.Facing(target - vehicle.Position + new Vector2(0.01f, 0)));
                 Drive(vehicle, target, vehicle.Squad.OrderFacing);
                 world.Acknowledge(vehicle.Squad, "Verstanden. Rücken vor.");
@@ -401,16 +431,22 @@ internal sealed class Vehicles(World world)
             squad.Reasons.Refuse("Findet keinen Weg dorthin");
             return;
         }
-        if (vehicle.Riders is not null || squad.Fit.Count() > vehicle.Values.Seats)
+        if (vehicle.Riders is not null || squad.Fit.Count(CanGetIn) > vehicle.Values.Seats)
         {
             squad.Reasons.Refuse("Kein Platz mehr im Fahrzeug");
             world.Report(vehicle.Squad, "Kein Platz mehr.");
             return;
         }
         if (squad.Ride is not null) return;
+        if (!squad.Fit.Any(CanGetIn))
+        {
+            squad.Reasons.Refuse("Schwerverletzte können nicht einsteigen");
+            return;
+        }
         Halt(vehicle);
         squad.Tactics.Reset();
         (squad.Ride, vehicle.Riders, vehicle.Riding) = (vehicle, squad, Riding.GettingIn);
+        (vehicle.MissingMetres, vehicle.HurriedAt) = (float.MaxValue, -1);
         foreach (var man in squad.Fit) man.Duty = null;
         world.Acknowledge(squad, "Verstanden. Sitzen auf.");
     }
@@ -440,13 +476,67 @@ internal sealed class Vehicles(World world)
         return true;
     }
 
+    /// <summary>Whoever cannot walk does not get in, and nobody waits for him.</summary>
+    private static bool CanGetIn(Soldier man) => man.Condition.Wound < Wound.Severe && !man.IsCarried;
+
+    /// <summary>
+    /// The player sends it off while men still get in. The first time it takes along whoever is on his way without
+    /// delay; told so again it leaves at once with those who are inside.
+    /// </summary>
+    public void Hurry(Vehicle vehicle)
+    {
+        if (vehicle.Riding != Riding.GettingIn) return;
+        if (vehicle.HurriedAt < 0)
+        {
+            vehicle.HurriedAt = world.Tick;
+            vehicle.WaitsUntil = Math.Min(vehicle.WaitsUntil, world.Tick + World.Ticks(WaitsWhenHurriedSeconds));
+        }
+        else if (world.Tick - vehicle.HurriedAt >= World.Ticks(ImpatientSeconds)) LeaveBehind(vehicle);
+    }
+
+    /// <summary>
+    /// Drives off without those who did not get in, and tells the player so. They follow their squad on foot,
+    /// which until then does without them.
+    /// </summary>
+    private void LeaveBehind(Vehicle vehicle)
+    {
+        var riders = vehicle.Riders!;
+        DriveOff(vehicle);
+        if (vehicle.Riders is null) riders.Reasons.Refuse("Nicht eingestiegen, das Fahrzeug wartet nicht länger");
+    }
+
+    /// <summary>The way back to where the squad was before the ride is no longer its business.</summary>
+    private static void StayHere(Squad riders)
+    {
+        if (riders.HasDestination) riders.Head(riders.Centre, riders.OrderFacing);
+    }
+
+    /// <summary>True as long as those who get in still come nearer, or have only just stopped doing so.</summary>
+    private bool AreComing(Vehicle vehicle, List<Soldier> missing)
+    {
+        const float step = 1;
+        var metres = missing.Sum(man => 1 + Vector2.Distance(man.Position, vehicle.Ramp));
+        if (metres < vehicle.MissingMetres - step)
+        {
+            vehicle.MissingMetres = metres;
+            vehicle.WaitsUntil = world.Tick + World.Ticks(vehicle.HurriedAt >= 0 ? WaitsWhenHurriedSeconds : WaitsSeconds);
+        }
+        return world.Tick < vehicle.WaitsUntil;
+    }
+
     /// <summary>Brings the passengers in or out over the ramp, one after the other.</summary>
     private void Transfer(Vehicle vehicle)
     {
-        if (vehicle.Riders is not { } riders || vehicle.Riding == Riding.Aboard || vehicle.Speed != 0) return;
+        if (vehicle.Riders is not { } riders || vehicle.Speed != 0) return;
+        if (vehicle.Riding == Riding.Aboard)
+        {
+            // One who was left behind has caught up with it.
+            if (vehicle.Way is not null || !riders.Fit.Any(man => man.Vehicle is null && CanGetIn(man))) return;
+            (vehicle.Riding, vehicle.MissingMetres, vehicle.HurriedAt) = (Riding.GettingIn, float.MaxValue, -1);
+        }
         if (vehicle.Riding == Riding.GettingIn)
         {
-            var missing = riders.Fit.Where(man => man.Vehicle is null).ToList();
+            var missing = riders.Fit.Where(man => man.Vehicle is null && CanGetIn(man)).ToList();
             if (missing.Count == 0)
             {
                 // The last man is still on his way to his seat.
@@ -455,11 +545,16 @@ internal sealed class Vehicles(World world)
                 if (vehicle.Riders is not null) world.Report(riders, "Sind an Bord.");
                 return;
             }
+            if (!AreComing(vehicle, missing))
+            {
+                LeaveBehind(vehicle);
+                return;
+            }
             foreach (var man in missing)
             {
                 if (man.OrderedPlace is null || Vector2.Distance(man.OrderedPlace.Value, vehicle.Ramp) > RampMetres) man.Receive(vehicle.Ramp, vehicle.Facing);
             }
-            var nearest = missing.Where(man => !man.IsCarried && Vector2.Distance(man.Position, vehicle.Ramp) < RampMetres).MinBy(man => Vector2.Distance(man.Position, vehicle.Ramp));
+            var nearest = missing.Where(man => Vector2.Distance(man.Position, vehicle.Ramp) < RampMetres).MinBy(man => Vector2.Distance(man.Position, vehicle.Ramp));
             if (nearest is null) return;
             Open(vehicle);
             if (world.Tick < vehicle.NextMan) return;
@@ -495,7 +590,11 @@ internal sealed class Vehicles(World world)
             riders.Follow(order, centre, facing);
             if (isBuilding) riders.TakeSite(site);
         }
-        else riders.Tactics.Reset();
+        else
+        {
+            riders.Tactics.Reset();
+            StayHere(riders);
+        }
         vehicle.AfterRide = null;
     }
 
@@ -508,10 +607,16 @@ internal sealed class Vehicles(World world)
         if (riders.Members.Any(man => man.Vehicle == vehicle))
         {
             vehicle.Riding = Riding.Aboard;
+            var left = riders.Fit.Where(man => man.Vehicle is null).ToList();
+            if (left.Count == 0) return;
+            foreach (var man in left) (man.IsLeftBehind, man.IsAway) = (true, CanGetIn(man));
+            riders.PassLead();
+            world.Events.Add(new NewsEvent(riders.Player, News.LeftBehind, left[0].Position));
             return;
         }
         (riders.Ride, vehicle.Riders, vehicle.Riding) = (null, null, Riding.None);
         riders.Tactics.Reset();
+        StayHere(riders);
     }
 
     /// <summary>What an explosion does to the vehicles around it. The side it strikes counts.</summary>
@@ -709,7 +814,9 @@ internal sealed class Vehicles(World world)
             vehicle.Post = vehicle.Position;
             return;
         }
-        if ((world.Tick + vehicle.Id) % Simulation.TicksPerSecond != 0 || Vector2.Distance(vehicle.Position, post) < OffPostMetres
+        if ((world.Tick + vehicle.Id) % Simulation.TicksPerSecond != 0) return;
+        if (LeaveRoad(vehicle)) return;
+        if (Vector2.Distance(vehicle.Position, post) < OffPostMetres
             || vehicle.Riding is Riding.GettingIn or Riding.GettingOut) return;
         foreach (var other in _all)
             if (other != vehicle && (other is { IsWreck: false, Way: not null } && (IsNear(other.Position, vehicle.Position) || IsNear(other.Position, post))
@@ -720,6 +827,16 @@ internal sealed class Vehicles(World world)
         (vehicle.Post, vehicle.IsReturning) = (post, vehicle.Way is not null);
 
         static bool IsNear(Vector2 one, Vector2 other) => Vector2.Distance(one, other) < BusyMetres;
+    }
+
+    /// <summary>One that stands on a supply road goes to the side of it before a lorry gets there, unless it has an enemy in view.</summary>
+    private bool LeaveRoad(Vehicle vehicle)
+    {
+        if (vehicle.Target is { IsVisible: true } || world.Operation is not { } operation) return false;
+        if (!operation.Trucks.Exists(lorry => !lorry.IsWreck && lorry.Player == vehicle.Squad.Player && Vector2.Distance(lorry.Position, vehicle.Position) < LorryComesMetres)) return false;
+        var road = operation.RoadAround(vehicle.Position, RoadAroundMetres);
+        var isInTheWay = road.Exists(point => vehicle.DistanceTo(point.Place) < RoadsideMetres);
+        return isInTheWay && ClearRoad(vehicle, vehicle.Squad.Player, road, isForGood: true);
     }
 
     /// <summary>
@@ -838,24 +955,61 @@ internal sealed class Vehicles(World world)
         return false;
     }
 
-    /// <summary>Has a vehicle that stands on the road drive a little to the side, so that a lorry of its own side gets past.</summary>
-    public void ClearRoad(Vehicle vehicle, int player, List<(Vector2 Place, float Facing)> road)
+    /// <summary>Has a vehicle that stands on the road drive a little to the side, so that one of its own side gets past.</summary>
+    /// <param name="isForGood">It stays where it goes. Back on the road it would be in the way of the next one.</param>
+    public bool ClearRoad(Vehicle vehicle, int player, List<(Vector2 Place, float Facing)> road, bool isForGood = false)
     {
         const float clearance = 4;
-        if (vehicle.IsWreck || vehicle.Way is not null || vehicle.Squad.Player != player || vehicle.Riding is Riding.GettingIn or Riding.GettingOut) return;
-        foreach (var metres in (float[])[6, 9, 12])
+        if (vehicle.IsWreck || vehicle.Way is not null || vehicle.Squad.Player != player || vehicle.Riding is Riding.GettingIn or Riding.GettingOut) return false;
+        foreach (var metres in (float[])[6, 9, 12, 16])
         {
             foreach (var turn in (float[])[0, MathF.PI, 0.6f, -0.6f, MathF.PI - 0.6f, 0.6f - MathF.PI, 1.2f, -1.2f, MathF.PI - 1.2f, 1.2f - MathF.PI])
             {
                 var place = vehicle.Position + Formations.Direction(vehicle.Facing + turn) * metres;
                 if (road.Exists(point => Vector2.Distance(point.Place, place) < clearance + Lorries.Half.Y) || !world.Hulls.Fits(vehicle, place, vehicle.Facing)
                     || !world.Navigation.CanDriveStraight(vehicle.Position, place)) continue;
-                var post = vehicle.Post ?? vehicle.Position;
+                var post = isForGood ? place : vehicle.Post ?? vehicle.Position;
                 Drive(vehicle, place, vehicle.Facing);
                 vehicle.Post = post;
-                return;
+                return true;
             }
         }
+        return false;
+    }
+
+    /// <summary>
+    /// Where it goes to fire at the enemy: nowhere when it can do so from here, and otherwise to a place not much
+    /// further away from him than it is now, with as little driving as possible.
+    /// </summary>
+    /// <param name="taken">Places others were given already.</param>
+    public Vector2 FirePlaceFor(Vehicle vehicle, Vector2 enemy, List<Vector2> taken)
+    {
+        var from = vehicle.Position;
+        var now = Vector2.Distance(from, enemy);
+        var known = vehicle.Commander.Knowledge.Contacts.Where(contact => Vector2.Distance(contact.Position, enemy) <= Pursuit.SameEnemyMetres)
+            .MinBy(contact => Vector2.Distance(contact.Position, enemy));
+        var height = known is { IsVisible: true } ? known.Lift + known.Height - 0.12f : 1 + (known?.Lift ?? 0);
+        if (now <= FarthestFire && CanHit(vehicle.Commander, enemy, height)) return from;
+        var back = Formations.Facing(from - enemy + new Vector2(0.01f, 0));
+        List<(Vector2 Place, float Points)> places = [];
+        foreach (var share in (ReadOnlySpan<float>)[1, 0.85f, 0.7f, 0.55f, 0.4f, 0.25f])
+        {
+            var distance = MathF.Max(NearestFire, MathF.Min(now, FarthestFire) * share);
+            foreach (var degrees in (ReadOnlySpan<int>)[0, -10, 10, -20, 20, -35, 35, -50, 50])
+            {
+                var facing = back + float.DegreesToRadians(degrees);
+                var place = enemy + Formations.Direction(facing) * distance;
+                if (Pursuit.OnMap(world.Map, place) != place || taken.Exists(other => Vector2.Distance(other, place) < ApartMetres)
+                    || !world.Hulls.Fits(vehicle, place, facing + MathF.PI)) continue;
+                var eyes = new Vector3(place.X, world.Map.HeightAt(place) + vehicle.Values.Height, place.Y);
+                if (Trace.Reach(world.Map, eyes, new Vector3(enemy.X, world.Map.HeightAt(enemy) + height, enemy.Y), () => true) <= 0.97f) continue;
+                places.Add((place, world.Exposure.At(place, enemy) - Vector2.Distance(place, from) / 50));
+            }
+        }
+        foreach (var (place, _) in places.OrderByDescending(place => place.Points).Take(6))
+            if (world.Navigation.FindForVehicle(vehicle.Squad.Player, from, place) is [.., var end] && Vector2.Distance(end, place) < OffPostMetres) return place;
+        // Without such a place it goes towards the enemy and opens fire as soon as it sees him.
+        return enemy;
     }
 
     /// <summary>The enemy the guns are worth firing at. Only a cannon does something to armour.</summary>

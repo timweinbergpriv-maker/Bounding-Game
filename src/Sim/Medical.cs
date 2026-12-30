@@ -101,8 +101,16 @@ internal sealed class Medical(World world, List<Structure> structures)
         Stock();
         foreach (var stretcher in Stretchers) Move(stretcher);
         Treat();
+    }
+
+    /// <summary>Everyone who is on his way back to his squad, from a station or because a vehicle has left without him. Also where there is no station.</summary>
+    public static void BringBack(World world)
+    {
         foreach (var man in world.Soldiers)
-            if (man is { IsAway: true, IsCarried: false, Condition: { IsConscious: true, Wound: < Wound.Severe } }) Return(man);
+        {
+            if (man.IsLeftBehind) CatchUp(man);
+            if (man is { IsAway: true, IsCarried: false, Condition: { IsConscious: true, Wound: < Wound.Severe } }) Return(world, man);
+        }
     }
 
     /// <summary>Every station has its stretchers, and gets new ones for those that were lost.</summary>
@@ -197,11 +205,21 @@ internal sealed class Medical(World world, List<Structure> structures)
         }
     }
 
+    /// <summary>Whoever was left behind too badly hurt to walk goes after his squad once he can.</summary>
+    private static void CatchUp(Soldier man)
+    {
+        var isWithThem = man.Vehicle is not null || !man.IsAway && Vector2.Distance(man.Squad.Centre, man.Position) <= BackMetres;
+        if (isWithThem || man.IsCarried || !man.Condition.IsConscious) man.IsLeftBehind = false;
+        else if (man.Condition.Wound < Wound.Severe) man.IsAway = true;
+    }
+
     /// <summary>Walks a treated man back to his squad, wherever that is by now.</summary>
-    private void Return(Soldier man)
+    private static void Return(World world, Soldier man)
     {
         var squad = man.Squad;
-        if (!squad.Fit.Any() || Vector2.Distance(squad.Centre, man.Position) <= BackMetres)
+        // He cannot get into a vehicle that drives past him.
+        var isPassing = squad.Ride is { } ride && (ride.Way is not null || ride.Speed != 0);
+        if (!squad.Fit.Any() || !isPassing && Vector2.Distance(squad.Centre, man.Position) <= BackMetres)
         {
             man.IsAway = false;
             squad.Regain(man);
