@@ -16,7 +16,7 @@ public sealed class DugGround(GameMap map)
     private const float Reach = 1.5f;
     private const float HalfWidth = 0.5f;
     private const float Slope = 0.17f;
-    private const float BankHeight = 0.2f;
+    private const float BankHeight = 0.1f;
     private const int CutsPerMetre = 8;
 
     private static readonly Color Floor = new("4a4033");

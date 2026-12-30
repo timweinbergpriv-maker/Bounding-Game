@@ -31,7 +31,7 @@ public static class GroundModel
         WorldMaterials.LeaveOut(ImageTexture.CreateFromImage(Image.CreateEmpty(4, 4, false, Image.Format.R8)));
         return new MeshInstance3D
         {
-            Mesh = sketch.Build(WorldMaterials.Ground(PaintCover(map), new Vector2(map.Width, map.Depth))),
+            Mesh = sketch.Build(WorldMaterials.Ground(map.Scenery, PaintCover(map), PaintPaving(map), new Vector2(map.Width, map.Depth))),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
     }
@@ -71,6 +71,33 @@ public static class GroundModel
             lines.Insert(0, -beyond);
         }
         return lines;
+    }
+
+    /// <summary>Red where cobbles lie, on the streets of a paved town and in front of its houses. Green where there is ice.</summary>
+    private static ImageTexture? PaintPaving(GameMap map)
+    {
+        if (map.Covers.Length == 0) return null;
+        var pixels = new byte[map.Width * map.Depth * 2];
+        for (var z = 0; z < map.Depth; z++)
+        {
+            for (var x = 0; x < map.Width; x++)
+            {
+                var i = (z * map.Width + x) * 2;
+                if (map.IsCovered(Covering.Cobbles, x, z) && map[x, z] is not (Terrain.Field or Terrain.Tree or Terrain.Hedge) && IsStreet(x, z)) pixels[i] = 255;
+                if (map.IsCovered(Covering.Ice, x, z) && map[x, z] == Terrain.Grass) pixels[i + 1] = 255;
+            }
+        }
+        var image = Image.CreateFromData(map.Width, map.Depth, false, Image.Format.Rg8, pixels);
+        return ImageTexture.CreateFromImage(image);
+
+        bool IsStreet(int x, int z)
+        {
+            const int kerb = 4;
+            for (var dz = -kerb; dz <= kerb; dz++)
+                for (var dx = -kerb; dx <= kerb; dx++)
+                    if (dx * dx + dz * dz <= kerb * kerb && map.Contains(x + dx, z + dz) && map[x + dx, z + dz] == Terrain.Road) return true;
+            return false;
+        }
     }
 
     /// <summary>What the ground is made of, for its shader: earth, track, ruts and field.</summary>
