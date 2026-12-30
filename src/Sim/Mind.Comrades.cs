@@ -194,6 +194,84 @@ internal sealed partial class Mind
             if (contact.Tick >= since && world.IsSeenByAny(victim.Position, [contact], lift: victim.Lift)) return true;
         return false;
     }
+
+    /// <summary>So long a man has to be the last of his squad before he looks for another one.</summary>
+    private const float AloneSeconds = 15;
+
+    /// <summary>So far he goes to another squad out of a fight, and so far when nothing is going on around him.</summary>
+    private const float JoinMetresInFight = 100;
+    private const float JoinMetresAtRest = 40;
+
+    /// <summary>So long after the last shot from or at his squad he still counts as in a fight for this.</summary>
+    private const float JoinFightSeconds = 60;
+
+    private int _aloneSince;
+    private int _nextLookForSquad;
+    private bool _hasSaidGoodbye;
+
+    /// <summary>
+    /// A squad of one man is none. When everybody else of his squad is out of the fight, the last
+    /// man goes over to the nearest squad of his side that has lost men itself, and belongs to
+    /// it from then on. He stays where he is told to hold his place exactly, where new men come
+    /// for his squad, while a comrade next to him still bleeds, and, with no fight around him, on
+    /// his way to where the player has sent him.
+    /// </summary>
+    private void ConsiderJoining()
+    {
+        if (world.Tick < _nextLookForSquad) return;
+        _nextLookForSquad = world.Tick + World.Ticks(1);
+        var squad = self.Squad;
+        if (!IsLastOfSquad())
+        {
+            (_aloneSince, _hasSaidGoodbye) = (0, false);
+            return;
+        }
+        if (_aloneSince == 0) _aloneSince = world.Tick;
+        if (world.Tick - _aloneSince < World.Ticks(AloneSeconds)) return;
+        if (squad.StaysTogether || Freedom == Freedom.Tight) return;
+        if (self.Duty is not null || self.Rescuer is not null || self.IsLeftBehind) return;
+        // Who has lost his nerve or lies pinned down decides nothing. Sent off like that, more of them fell on the way.
+        if (Condition is not { Spirit: not Spirit.Broken, Wound: < Wound.Severe, Pressure: < Pressure.Pinned }) return;
+        foreach (var comrade in squad.Members)
+            if (comrade.Condition is { IsAlive: true, IsConscious: false, IsBleeding: true, IsEvacuated: false, IsCaptive: false }
+                && Vector2.Distance(comrade.Position, self.Position) <= TendMetres) return;
+        if (world.Operation?.TakesInMenAt(squad.Player, self.Position) == true) return;
+        var isInFight = squad.IsUnderFire(JoinFightSeconds) || squad.HasFired(JoinFightSeconds);
+        if (!isInFight && self.OrderedPlace is not null) return;
+
+        var reach = isInFight ? JoinMetresInFight : JoinMetresAtRest;
+        Squad? found = null;
+        foreach (var other in world.Squads)
+        {
+            if (other == squad || other.Player != squad.Player || other.Vehicle is not null || other.Ride is not null) continue;
+            if (!other.Type.IsFighting() || other.StaysTogether || other.Room <= 0) continue;
+            var distance = float.MaxValue;
+            foreach (var man in other.Fit)
+                if (man.Vehicle is null) distance = MathF.Min(distance, Vector2.Distance(man.Position, self.Position));
+            if (distance > reach || !world.Map.AreConnected(world.Map.CellOf(self.WayOut), world.Map.CellOf(other.Gathering))) continue;
+            (found, reach) = (other, distance);
+        }
+        if (found is null) return;
+        // He says it under the name of his old squad, and goes the moment after.
+        if (!_hasSaidGoodbye)
+        {
+            _hasSaidGoodbye = true;
+            world.Report(squad, "Trupp aufgerieben. Schließe mich an.");
+            return;
+        }
+        found.TakeIn(self);
+        (_aloneSince, _hasSaidGoodbye) = (0, false);
+    }
+
+    /// <summary>True for the only man of a fighting squad on foot who is still on his feet, with nobody on his way back to it.</summary>
+    private bool IsLastOfSquad()
+    {
+        var squad = self.Squad;
+        if (self.Vehicle is not null || squad.Vehicle is not null || squad.Ride is not null || !squad.Type.IsFighting() || self.IsAway) return false;
+        foreach (var member in squad.Members)
+            if (member != self && member.Condition.IsConscious) return false;
+        return squad.Members.Count > 1;
+    }
 }
 
 /// <summary>Throws a magazine over to a comrade who called for one.</summary>
