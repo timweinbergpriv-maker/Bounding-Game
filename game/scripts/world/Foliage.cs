@@ -51,7 +51,7 @@ public static class Foliage
         arrays[(int)Mesh.ArrayType.TexUV] = pictures.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = corners.ToArray();
-        plant.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        plant.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
         plant.SurfaceSetMaterial(plant.GetSurfaceCount() - 1, WorldMaterials.Leaves(_twig ??= DrawTwig()));
         return plant;
     }

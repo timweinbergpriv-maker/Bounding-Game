@@ -115,7 +115,7 @@ public partial class SiteMarks(IGameSession session, Planning planning) : MeshIn
         arrays[(int)Mesh.ArrayType.Vertex] = _points.ToArray();
         arrays[(int)Mesh.ArrayType.Color] = _colors.ToArray();
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
         Mesh = mesh;
     }
 
