@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Bounding.Sim;
 using Godot;
@@ -65,8 +66,18 @@ public partial class Planning(IGameSession session, Hud hud, bool canHold, bool 
 
     public void Send(Command command) => Send(command, IsQueueing);
 
+    /// <summary>Raised with every order the player gives, at once and also when it says nothing new, so that he sees that it was taken.</summary>
+    public event Action<Command>? Ordered;
+
     /// <param name="isLater">The squads are to do it after everything they have been told before.</param>
-    public void Send(Command command, bool isLater) => session.Send(isLater ? QueueCommand.Of(command) : command);
+    public void Send(Command command, bool isLater)
+    {
+        if (isLater) command = QueueCommand.Of(command);
+        if (!_repeats.IsRepeat(command, Time.GetTicksMsec() / 1000.0)) session.Send(command);
+        Ordered?.Invoke(command);
+    }
+
+    private readonly RepeatGuard _repeats = new();
 
     private void Hold(bool isHolding)
     {

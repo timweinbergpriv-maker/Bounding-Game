@@ -141,9 +141,10 @@ public sealed record NewsEvent(int Player, News News, Vector2 Place) : SimEvent;
 /// <summary>
 /// A site as the player knows it. The owner is the last one his men saw there, -1 for nobody.
 /// Taker and progress show who is taking it right now, as far as he can know; IsLinked is true
-/// when a road to his base is free, which is what makes an own site count.
+/// when a road to his base is free, which is what makes an own site count. IsWatched tells that his
+/// men are near enough to know whose it is; otherwise the enemy may have taken it since.
 /// </summary>
-public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind Kind, int Owner, int Taker, float Progress, bool IsLinked);
+public readonly record struct SiteState(Vector2 Position, float Radius, SiteKind Kind, int Owner, int Taker, float Progress, bool IsLinked, bool IsWatched = false);
 
 /// <summary>
 /// A building of a base, in cells. Built runs from 0 to 1, and IsDamaged tells a building that

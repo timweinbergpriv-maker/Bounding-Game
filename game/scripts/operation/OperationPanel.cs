@@ -25,6 +25,7 @@ public partial class OperationPanel : HudPlate
     private readonly Label _men = MenuStyle.Text("", 19, MenuStyle.Light);
     private readonly Label _limit = MenuStyle.Text("", TextSize, MenuStyle.FaintLight);
     private readonly Label _warning = MenuStyle.Text("", TextSize, MenuStyle.Alarm);
+    private readonly Label _cut = MenuStyle.Text("", TextSize, MenuStyle.Alarm);
     private readonly Label _onTheWay = MenuStyle.Text("", SmallText, MenuStyle.FaintLight);
     private readonly Label _builders = MenuStyle.Text("Zum Bauen brauchst du Pioniere. Hol welche unter „Trupps“.", SmallText, MenuStyle.Alarm);
     private readonly KeyButton _recruitButton = Tool(Controls.Recruit, "Trupps");
@@ -42,7 +43,11 @@ public partial class OperationPanel : HudPlate
     private readonly Dictionary<FireKind, PanelRow> _calls = [];
     private readonly PanelRow _ceaseFire;
 
-    public OperationPanel(IGameSession session)
+    private SiteState[] _cutOff = [];
+    private int _shownCut;
+
+    /// <param name="showSite">Takes the player to where the way to a site is closed.</param>
+    public OperationPanel(IGameSession session, Action<System.Numerics.Vector2> showSite)
     {
         _session = session;
         CustomMinimumSize = new Vector2(Width, 0);
@@ -68,9 +73,14 @@ public partial class OperationPanel : HudPlate
 
         var notes = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         notes.AddThemeConstantOverride("separation", 2);
-        _warning.LabelSettings.Font = MenuStyle.Bold;
-        foreach (var label in new[] { _wave, _warning, _onTheWay, _builders }) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        foreach (var label in new[] { _wave, _warning, _onTheWay }) notes.AddChild(label);
+        _warning.LabelSettings.Font = _cut.LabelSettings.Font = MenuStyle.Bold;
+        // With several of them every click shows the next.
+        _cut.OnClick(() =>
+        {
+            if (_cutOff.Length > 0) showSite(_cutOff[_shownCut++ % _cutOff.Length].Position);
+        });
+        foreach (var label in new[] { _wave, _warning, _cut, _onTheWay, _builders }) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        foreach (var label in new[] { _wave, _warning, _cut, _onTheWay }) notes.AddChild(label);
         if (session.CanCommand) notes.AddChild(_waveButton);
         _notes = Inset(notes, 10, 6);
         rows.AddChild(_notes);
@@ -149,6 +159,10 @@ public partial class OperationPanel : HudPlate
             : !operation.IsBaseLinked ? "Abgeschnitten! Mach die Straße zum Kartenrand frei."
             : "";
         _warning.Visible = _warning.Text.Length > 0;
+        // Without the road to the edge of the map nothing comes from anywhere, and that is said already.
+        _cutOff = operation.Winner >= 0 || !operation.IsBaseLinked ? [] : OperationText.CutOff(operation, _session.Player);
+        _cut.Text = OperationText.Of(_cutOff, operation);
+        _cut.Visible = _cutOff.Length > 0;
 
         var onTheWay = new List<string>();
         var isAnyWaiting = false;
@@ -196,7 +210,7 @@ public partial class OperationPanel : HudPlate
         _onTheWay.LabelSettings.FontColor = isAnyWaiting ? MenuStyle.Alarm : MenuStyle.FaintLight;
         // An open list says the same beside its lines.
         _onTheWay.Visible = onTheWay.Count > 0 && !IsOpen && !Fold.Supply.IsShut;
-        _notes.Visible = _wave.Visible || _warning.Visible || _onTheWay.Visible || _waveButton.Visible;
+        _notes.Visible = _wave.Visible || _warning.Visible || _cut.Visible || _onTheWay.Visible || _waveButton.Visible;
     }
 
     private void ShowArtillery(OperationState operation, List<string> onTheWay)

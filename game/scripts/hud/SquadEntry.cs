@@ -83,8 +83,7 @@ public partial class SquadEntry : Control
         (_shortcut, _men, _trouble, _drill, _isLed) = (shortcut, men, trouble, drill, isLed);
         MouseDefaultCursorShape = isLed ? CursorShape.PointingHand : CursorShape.Arrow;
         _count.Text = $"{men}";
-        // The reason after the comma is too long for the list.
-        _state.Text = Tr(trouble ?? TacticsView.DrillName(drill) ?? stock ?? "").Split(',')[0];
+        _state.Text = trouble is not null ? ShortReasons.Of(trouble) : Tr(TacticsView.DrillName(drill) ?? stock ?? "");
         _state.LabelSettings.FontColor = trouble is null ? MenuStyle.FaintLight : MenuStyle.Alarm;
         Modulate = new Color(1, 1, 1, men == 0 ? 0.5f : isLed ? 1 : 0.6f);
         var share = Mathf.Clamp((float)men / size, 0, 1);

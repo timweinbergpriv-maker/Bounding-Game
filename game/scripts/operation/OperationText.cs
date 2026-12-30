@@ -146,6 +146,39 @@ public static class OperationText
         _ => "",
     };
 
+    /// <summary>
+    /// How many sites a side holds. Nobody tells the player what the enemy takes out of his sight, so with sites he does
+    /// not see the number is only the least there can be, and none at all is not known.
+    /// </summary>
+    public static string SitesOf(OperationState operation, bool isEnemy, int player)
+    {
+        var owner = isEnemy ? 1 - player : player;
+        var count = operation.Sites.Count(site => site.Owner == owner);
+        var isSure = !isEnemy || !operation.Sites.Any(site => site is { Owner: < 0, IsWatched: false });
+        return !isSure ? count == 0 ? "? Orte" : Words.Of($"{count}+ Orte") : count == 1 ? "1 Ort" : Words.Of($"{count} Orte");
+    }
+
+    /// <summary>The own sites that no supply gets through from.</summary>
+    public static SiteState[] CutOff(OperationState operation, int player) => [.. operation.Sites.Where(site => site.Owner == player && !site.IsLinked)];
+
+    /// <summary>What sites without a way to the base cost, or nothing when there are none.</summary>
+    public static string Of(SiteState[] cut, OperationState operation)
+    {
+        if (cut.Length == 0) return "";
+        var supply = cut.Sum(site => operation.InflowOf(site.Kind));
+        var men = cut.Length * Balance.Default.Operation.Forces[operation.Force].MenPerSite;
+        return cut.Length == 1 ? Words.Of($"{NameOf(cut[0].Kind)} abgeschnitten: {supply:0} Nachschub je Minute und {men} Soldaten weniger")
+            : Words.Of($"{cut.Length} Orte abgeschnitten: {supply:0} Nachschub je Minute und {men} Soldaten weniger");
+    }
+
+    /// <summary>Only the first sentence, for the narrow list of messages. What follows from it stands in the middle of the screen.</summary>
+    public static string InShort(NewsEvent news, OperationState operation)
+    {
+        var text = Of(news, operation);
+        var end = text.IndexOf(' ', Math.Max(0, text.IndexOfAny(['.', '!'])));
+        return end < 0 ? text : text[..end];
+    }
+
     /// <summary>One line for something that has happened, in the words of the player's staff.</summary>
     public static string Of(NewsEvent news, OperationState operation)
     {
@@ -157,7 +190,7 @@ public static class OperationText
             News.SiteLost => Words.Of($"Du hast {A(site ?? SiteKind.Village)} verloren."),
             News.Built => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist fertig."),
             News.SquadReady => "Ein neuer Trupp ist da.",
-            News.RoadCut when site is { } cut => Words.Of($"Der Weg {WayTo(cut)} ist gesperrt. Von dort kommt kein Nachschub mehr."),
+            News.RoadCut when site is { } cut => Words.Of($"Der Weg {WayTo(cut)} ist gesperrt! Du bekommst weniger Nachschub und kannst weniger Soldaten haben."),
             News.RoadCut when structure == StructureKind.Outpost => "Der Weg zu einem Vorposten ist gesperrt. Er bekommt keinen Nachschub mehr.",
             News.RoadFree when structure == StructureKind.Outpost => "Der Weg zu deinem Vorposten ist wieder frei.",
             News.RoadCut => "Dein Stützpunkt ist abgeschnitten. Es kommen kein Nachschub und keine neuen Trupps mehr.",
@@ -192,6 +225,9 @@ public static class OperationText
     /// <summary>Bad news stand out.</summary>
     public static bool IsAlarm(News news) => news is News.SiteLost or News.RoadCut or News.TruckLost or News.TruckWrecked or News.StructureHit or News.StructureLost or News.BaseAttacked
         or News.OutpostLost or News.OutpostEmpty or News.GaveUp or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes;
+
+    /// <summary>What the player has to do something about soon. It stays longer, goes into the radio log as well and shows the place when it is clicked.</summary>
+    public static bool IsUrgent(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked or News.OutpostLost or News.StructureLost;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

@@ -282,7 +282,7 @@ public static class Manual
     {
         yield return new(Topic.RightClick, "Rechtsklick",
             "Ein Rechtsklick schickt die ausgewählten Trupps los. Was sie dort tun, hängt davon ab, worauf du klickst. Es steht schon vorher neben der Maus.",
-            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
+            "Doppelklick mit rechts: Die Trupps rennen. Mit Alt schleichen sie. Kreise zeigen dir kurz, dass der Befehl angekommen ist. Rechts klicken und ziehen legt fest, wohin sie am Ziel schauen.")
         {
             Facts =
             [
@@ -350,7 +350,7 @@ public static class Manual
             Links = [GameSettings.OrderFreedom.Key, Topic.Radio],
         };
         yield return new(Topic.Radio, "Funk",
-            "Deine Truppführer melden, was sie sehen und was sie brauchen. Unten links kannst du mitlesen. Ein Klick auf eine Meldung wählt den Trupp aus.",
+            "Deine Truppführer melden, was sie sehen und was sie brauchen. Unten links kannst du mitlesen. Ein Klick auf eine Meldung wählt den Trupp aus. Rot steht dort, was dir selbst gemeldet wird, etwa ein gesperrter Weg. Der Klick darauf zeigt dir die Stelle.",
             "Die Trupps helfen sich auch untereinander: Einer bittet um Feuerschutz, Rauch, Munition, Verstärkung oder Sanitäter. Wer am besten steht, sagt zu.");
         yield return new(Topic.Sight, "Sehen und hören",
             "Du siehst nur, was deine Leute sehen. Wer steht oder rennt, fällt schneller auf als jemand, der still am Boden liegt. Schüsse verraten den Schützen.",
@@ -419,7 +419,7 @@ public static class Manual
         var rules = Balance.Default.Operation;
         yield return new(Topic.Supply, "Nachschub",
             "Mit Nachschub bezahlst du Trupps, Gebäude, Hindernisse, Munition und Artillerie. Lastwagen bringen ihn, und erst am Hauptstützpunkt zählt er.",
-            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten.")
+            "Steht der Gegner an einer Straße, ist sie gesperrt. Von dort kommt dann nichts mehr an. Achte auch auf die Straße zum Kartenrand, sonst ist dein Stützpunkt abgeschnitten. Ist ein Ort abgeschnitten, steht oben rechts, was dir das kostet. Ein Klick darauf zeigt dir die Sperre.")
         {
             Facts = ManualFacts.OfSupply(), Links = [Topic.Sites, Topic.Lorry, Topic.Refill],
         };

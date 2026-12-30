@@ -22,5 +22,7 @@
     <Compile Include="../../game/scripts/manual/ManualFacts.cs" Link="ManualFacts.cs" />
     <Compile Include="../../game/scripts/Controls.cs" Link="Controls.cs" />
     <Compile Include="../../game/scripts/radio/*.cs" />
+    <Compile Include="../../game/scripts/orders/RepeatGuard.cs" Link="RepeatGuard.cs" />
+    <Compile Include="../../game/scripts/text/ShortReasons.cs" Link="ShortReasons.cs" />
   </ItemGroup>
 </Project>

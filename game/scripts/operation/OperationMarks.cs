@@ -27,8 +27,10 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
 
     private Vector3[] RoadPoints => _roadPoints ??= [.. _roads.Points.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.3f)];
 
-    public void DrawOnBattlefield(CanvasItem canvas, IGroundView view)
+    /// <param name="signs">What the signs of the squads cover. The words here make room for them.</param>
+    public void DrawOnBattlefield(CanvasItem canvas, IGroundView view, IReadOnlyList<Rect2> signs)
     {
+        Begin(signs);
         if (session.Current.Operation is not { } operation) return;
         var picture = canvas.GetViewportRect().Grow(60);
         DrawWays(operation, (from, to, isClosed) =>
@@ -41,7 +43,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         foreach (var block in Blocks(operation))
         {
             var place = session.Map.ToWorld(block) + Vector3.Up * 2.2f;
-            if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), "Weg gesperrt", 14, MenuStyle.Alarm, MenuStyle.Night);
+            if (!view.IsBehind(place)) Write(canvas, block, view.ToScreen(place), "Weg gesperrt", 14, MenuStyle.Alarm, MenuStyle.Night, true);
         }
 
         foreach (var truck in operation.Trucks.Where(truck => !truck.IsWreck))
@@ -50,8 +52,8 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var top = session.Map.ToWorld(truck.Position) + Vector3.Up * (TruckModel.Height + 0.8f);
             if (view.IsBehind(top)) continue;
             var isOwn = truck.Player == session.Player;
-            Write(canvas, view.ToScreen(top), isOwn ? "Lastwagen wird aufgehalten" : "Lastwagen gestoppt", 13,
-                isOwn ? MenuStyle.Alarm : Tint(truck.Player, isOnPaper: false), MenuStyle.Night);
+            Write(canvas, truck.Position, view.ToScreen(top), isOwn ? "Lastwagen wird aufgehalten" : "Lastwagen gestoppt", 13,
+                isOwn ? MenuStyle.Alarm : Tint(truck.Player, isOnPaper: false), MenuStyle.Night, isOwn);
         }
 
         foreach (var site in operation.Sites)
@@ -61,7 +63,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var place = view.ToScreen(top);
             if (!picture.HasPoint(place)) continue;
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, place, isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night);
+            Write(canvas, site.Position, place, isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 15, isCut ? MenuStyle.Alarm : Tint(site.Owner, isOnPaper: false), MenuStyle.Night, isCut);
             if (site.Taker < 0 || site.Progress is <= 0.01f or >= 1) continue;
             var bar = new Rect2(place + new Vector2(-36, 6), new Vector2(72, 4));
             canvas.DrawRect(bar.Grow(1), new Color(MenuStyle.Night, 0.6f));
@@ -79,7 +81,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var isAttacked = isOwn && structure.Kind == StructureKind.Base && operation.BaseFall > 0;
             var color = isAttacked ? MenuStyle.Alarm : Tint(structure.Player, isOnPaper: false);
             var note = StructureNote(structure, operation);
-            Write(canvas, place, note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 13,
+            Write(canvas, OperationText.Middle(structure), place, note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 13,
                 note.Length > 0 || !isOwn || isAttacked ? color : new Color(color, 0.7f), MenuStyle.Night);
         }
 
@@ -93,7 +95,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var corners = outline.Select(point => session.Map.ToWorld(point) + Vector3.Up * 0.4f).ToArray();
             if (corners.Any(view.IsBehind)) continue;
             canvas.DrawPolyline([.. corners.Append(corners[0]).Select(view.ToScreen)], new Color(MenuStyle.Alarm, 0.8f), 2.2f, true);
-            Write(canvas, view.ToScreen(session.Map.ToWorld((tail + tip) / 2) + Vector3.Up * 4), "Angriff erwartet", 14, MenuStyle.Alarm, MenuStyle.Night);
+            Write(canvas, tail, view.ToScreen(session.Map.ToWorld((tail + tip) / 2) + Vector3.Up * 4), "Angriff erwartet", 14, MenuStyle.Alarm, MenuStyle.Night, true);
         }
 
         foreach (var ring in FireRings(operation))
@@ -101,7 +103,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (operation.Artillery.Mission is { } call)
         {
             var place = session.Map.ToWorld(call.Target) + Vector3.Up * 2.5f;
-            if (!view.IsBehind(place)) Write(canvas, view.ToScreen(place), Words.Of($"Artillerie: {OperationText.Of(call)}"), 14, call.IsHeld ? MenuStyle.Alarm : MenuStyle.Light, MenuStyle.Night);
+            if (!view.IsBehind(place)) Write(canvas, call.Target, view.ToScreen(place), Words.Of($"Artillerie: {OperationText.Of(call)}"), 14, call.IsHeld ? MenuStyle.Alarm : MenuStyle.Light, MenuStyle.Night, call.IsHeld);
         }
 
         if (building() is not { } sketch) return;
@@ -151,8 +153,10 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         }
     }
 
-    public void DrawOnMap(CanvasItem canvas, Transform2D view)
+    /// <param name="signs">As on the battlefield.</param>
+    public void DrawOnMap(CanvasItem canvas, Transform2D view, IReadOnlyList<Rect2> signs)
     {
+        Begin(signs);
         if (session.Current.Operation is not { } operation) return;
         var scale = view.Scale.X;
         DrawWays(operation, (from, to, isClosed) =>
@@ -163,7 +167,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var middle = OnMap(view, block);
             foreach (var turn in new[] { -1, 1 })
                 canvas.DrawLine(middle + new Vector2(-7, -7 * turn), middle + new Vector2(7, 7 * turn), MenuStyle.EnemyInk, 3, true);
-            Write(canvas, middle + new Vector2(0, -12), "Weg gesperrt", 13, MenuStyle.EnemyInk, MenuStyle.Paper);
+            Write(canvas, block, middle + new Vector2(0, -12), "Weg gesperrt", 13, MenuStyle.EnemyInk, MenuStyle.Paper, true);
         }
 
         foreach (var site in operation.Sites)
@@ -175,7 +179,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawLine(foot, top, MenuStyle.Ink, 1.6f, true);
             canvas.DrawArc(foot, 3, 0, Mathf.Tau, 14, MenuStyle.Ink, 1.4f, true);
             var isCut = site.Owner == session.Player && !site.IsLinked;
-            Write(canvas, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 13, isCut ? MenuStyle.EnemyInk : color, MenuStyle.Paper);
+            Write(canvas, site.Position, foot + new Vector2(0, 18), isCut ? Words.Of($"{SiteLabel(site, operation)}, abgeschnitten") : SiteLabel(site, operation), 13, isCut ? MenuStyle.EnemyInk : color, MenuStyle.Paper, isCut);
             if (site.Taker >= 0 && site.Progress is > 0.01f and < 1)
                 canvas.DrawArc(foot, 9, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * site.Progress, 32, Tint(site.Taker, isOnPaper: true), 3, true);
         }
@@ -185,7 +189,7 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             var isOwn = truck.Player == session.Player;
             var color = truck.IsHeld && isOwn ? MenuStyle.EnemyInk : Tint(truck.Player, isOnPaper: true);
             DrawLorry(canvas, OnMap(view, truck.Position), truck.Facing, Mathf.Clamp(scale * TruckModel.Length, 14, 30), MenuStyle.Paper.Lerp(color, 0.2f), color);
-            if (truck.IsHeld && isOwn) Write(canvas, OnMap(view, truck.Position) + new Vector2(0, -9), "Lastwagen wird aufgehalten", 12, color, MenuStyle.Paper);
+            if (truck.IsHeld && isOwn) Write(canvas, truck.Position, OnMap(view, truck.Position) + new Vector2(0, -9), "Lastwagen wird aufgehalten", 12, color, MenuStyle.Paper, true);
         }
 
         foreach (var structure in operation.Structures)
@@ -200,19 +204,19 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
             canvas.DrawPolyline([.. corners, corners[0]], color, 1.6f, true);
             if (scale < 2.2f && structure.Kind != StructureKind.Base) continue;
             var note = StructureNote(structure, operation);
-            Write(canvas, (corners[0] + corners[1]) / 2 + new Vector2(0, -6), note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 12, color, MenuStyle.Paper);
+            Write(canvas, OperationText.Middle(structure), (corners[0] + corners[1]) / 2 + new Vector2(0, -6), note.Length > 0 ? Words.Of($"{OperationText.NameOf(structure.Kind)}, {note}") : OperationText.NameOf(structure.Kind), 12, color, MenuStyle.Paper);
         }
 
         foreach (var ring in FireRings(operation))
             canvas.DrawArc(OnMap(view, ring.Middle), ring.Radius * scale, 0, Mathf.Tau, 64, ring.IsAlarm ? MenuStyle.EnemyInk : MenuStyle.Ink, 1.8f, true);
         if (operation.Artillery.Mission is { } call)
-            Write(canvas, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MenuStyle.EnemyInk : MenuStyle.Ink, MenuStyle.Paper);
+            Write(canvas, call.Target, OnMap(view, call.Target) + new Vector2(0, 5), Words.Of($"Artillerie: {OperationText.Of(call)}"), 13, call.IsHeld ? MenuStyle.EnemyInk : MenuStyle.Ink, MenuStyle.Paper, call.IsHeld);
         foreach (var (tail, tip) in Threats(operation))
         {
             Vector2 from = OnMap(view, tail), to = OnMap(view, tip), way = (to - from).Normalized(), along = way * 14, across = along.Orthogonal() * 0.6f;
             canvas.DrawLine(from, to - along, MenuStyle.EnemyInk, 4, true);
             canvas.DrawColoredPolygon([to, to - along + across, to - along - across], MenuStyle.EnemyInk);
-            Write(canvas, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MenuStyle.EnemyInk, MenuStyle.Paper);
+            Write(canvas, tail, to + way * (12 + 48 * Mathf.Abs(way.X)) + new Vector2(0, 5), "Angriff erwartet", 13, MenuStyle.EnemyInk, MenuStyle.Paper, true);
         }
 
         if (building() is not { } sketch) return;
@@ -254,18 +258,18 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         if (structure.Kind == StructureKind.Outpost)
             return !structure.IsLinked ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, abgeschnitten")
                 : structure.Wanted == 0 ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}")
-                : operation.Men >= operation.MenLimit ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, kein Ersatz, mehr Soldaten sind nicht erlaubt")
+                : operation.Men >= operation.MenLimit ? Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, kein Ersatz, Höchstzahl erreicht")
                 : Words.Of($"Vorrat {structure.Stock:0} von {Rules.Outpost.Stock:0}, Ersatz für {structure.Wanted} Mann kommt");
         // Squads that have lost men wait at the base for new ones. Why none come is worth more than the queue.
         if (structure.Kind == StructureKind.Base && structure.Wanted > 0)
             return !operation.IsBaseLinked ? "Ersatz wartet auf freien Weg"
-                : operation.Men >= operation.MenLimit ? "Kein Ersatz, mehr Soldaten sind nicht erlaubt"
+                : operation.Men >= operation.MenLimit ? "Kein Ersatz, Höchstzahl erreicht"
                 : operation.Supply < Rules.Squads[SquadType.Rifle].Replacement ? "Kein Ersatz, zu wenig Nachschub"
                 : Words.Of($"Ersatz für {structure.Wanted} Mann kommt mit dem nächsten Lastwagen");
         if (structure.Queue.First is not { } type) return "";
         var seconds = Mathf.CeilToInt((1 - structure.Trained) * Rules.Squads[type].Seconds);
         return !operation.IsBaseLinked ? Words.Of($"{ArmyView.TypeName(type)} warten auf freien Weg")
-            : structure.Trained >= 1 ? Words.Of($"{ArmyView.TypeName(type)} warten, bis mehr Soldaten erlaubt sind")
+            : structure.Trained >= 1 ? Words.Of($"{ArmyView.TypeName(type)}: Höchstzahl erreicht")
             : Words.Of($"{ArmyView.TypeName(type)} in {seconds} s");
     }
 
@@ -295,6 +299,10 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
         return [.. blocks.Select(block => block.Sum / block.Count)];
     }
 
+    /// <summary>The nearest closed part of a road, or the place itself when there is none.</summary>
+    public SimVector ClosedRoadNear(SimVector place) =>
+        session.Current.Operation is { } operation ? Blocks(operation).OrderBy(block => SimVector.Distance(block, place)).FirstOrDefault(place) : place;
+
     /// <summary>A lorry seen from above: a long box with the cab set off at the front.</summary>
     public static void DrawLorry(CanvasItem canvas, Vector2 middle, float facing, float length, Color color, Color edge)
     {
@@ -308,16 +316,42 @@ public sealed class OperationMarks(IGameSession session, Func<BuildSketch?> buil
 
     private static Vector2 OnMap(Transform2D view, SimVector place) => view * new Vector2(place.X, place.Y);
 
-    /// <summary>Text centred above a place, with an edge that keeps it readable on any ground.</summary>
-    private void Write(CanvasItem canvas, Vector2 place, string text, int size, Color color, Color edge)
+    private readonly List<Rect2> _taken = [];
+
+    /// <summary>What the signs and the texts of the operation cover together, after it was drawn.</summary>
+    public IReadOnlyList<Rect2> Areas => _taken;
+
+    private readonly Dictionary<SimVector, int> _rows = [];
+
+    private void Begin(IReadOnlyList<Rect2> signs)
+    {
+        _taken.Clear();
+        _taken.AddRange(signs);
+        if (_rows.Count > 300) _rows.Clear();
+    }
+
+    /// <summary>
+    /// Text centred above a place, with an edge that keeps it readable on any ground. Where a sign or another text is in
+    /// the way it moves up or down by some rows. Without a free row only an alarm is written all the same.
+    /// </summary>
+    /// <param name="about">The place in the world it belongs to, so that it keeps to its row while that is free.</param>
+    private void Write(CanvasItem canvas, SimVector about, Vector2 place, string text, int size, Color color, Color edge, bool isUrgent = false)
     {
         const float width = 420;
         text = Words.Of(text);
         var room = MenuStyle.Bold.GetStringSize(text, fontSize: size);
-        var covered = new Rect2(place.X - room.X / 2, place.Y - size, room.X, size);
+        var covered = new Rect2(place.X - room.X / 2, place.Y - size, room.X, size + 3);
         if (Overlay().Any(part => part.Intersects(covered))) return;
-        var corner = place - new Vector2(width / 2, 0);
+        int[] rows = [_rows.GetValueOrDefault(about), 0, -1, 1, -2, 2, -3, 3];
+        var free = Array.FindIndex(rows, row => !_taken.Exists(part => part.Intersects(Moved(row))));
+        if (free < 0 && !isUrgent) return;
+        var chosen = free < 0 ? 0 : rows[free];
+        _rows[about] = chosen;
+        _taken.Add(Moved(chosen));
+        var corner = place + Vector2.Down * chosen * (size + 4) - new Vector2(width / 2, 0);
         canvas.DrawStringOutline(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, 6, new Color(edge, 0.75f));
         canvas.DrawString(MenuStyle.Bold, corner, text, HorizontalAlignment.Center, width, size, color);
+
+        Rect2 Moved(int row) => covered with { Position = covered.Position + Vector2.Down * row * (size + 4) };
     }
 }

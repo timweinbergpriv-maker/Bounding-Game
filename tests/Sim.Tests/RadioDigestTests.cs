@@ -38,6 +38,55 @@ public class RadioDigestTests
         Assert.Equal(2, _digest.Entries.Count);
     }
 
+    /// <summary>A squad that calls for the same thing all the time takes one line, not all of them.</summary>
+    [Fact]
+    public void Words_that_are_said_again_and_again_stay_one_line_and_come_down_to_the_latest()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            Say(20 * i, 1, "Erbitten Verstärkung.");
+            if (i % 3 == 0) Say(20 * i + 1, 2, $"Feindkontakt. {i}.");
+        }
+
+        var entry = Assert.Single(_digest.Entries, entry => entry.Text == "Erbitten Verstärkung.");
+        Assert.Equal((10, 180), (entry.Times, entry.Time));
+        Say(200, 1, "Erbitten Verstärkung.");
+        Assert.Same(entry, _digest.Entries[^1]);
+    }
+
+    [Fact]
+    public void A_lost_place_stands_through_a_flood_of_losses()
+    {
+        _digest.Add(0, null, "Lage", null, "Du hast ein Dorf verloren.", RadioWeight.Urgent, new NewsEvent(0, News.SiteLost, new(5, 5)));
+        for (var i = 0; i < 100; i++) Say(0.25 * i, i, $"Ein Mann gefallen. {i}.");
+
+        Assert.Contains(_digest.Entries, entry => entry.Weight == RadioWeight.Urgent);
+    }
+
+    [Fact]
+    public void News_from_two_places_are_two_lines()
+    {
+        foreach (var x in new[] { 5, 90 })
+            _digest.Add(0, null, "Lage", null, "Du hast ein Dorf verloren.", RadioWeight.Urgent, new NewsEvent(0, News.SiteLost, new(x, 5)));
+
+        Assert.Equal(2, _digest.Entries.Count);
+    }
+
+    [Fact]
+    public void What_squads_settle_among_themselves_is_quiet()
+    {
+        Assert.False(RadioWeights.IsWorthReading("Negativ. Eigener Auftrag geht vor.", isToSquad: true));
+        Assert.True(RadioWeights.IsWorthReading("Rauch kommt.", isToSquad: true));
+        Assert.Equal(RadioWeight.Routine, RadioWeights.Of("Verstärkung kommt.", isToSquad: true));
+    }
+
+    [Theory]
+    [InlineData("Liegen fest. Erbitten Feuerschutz.", "Liegen fest.")]
+    [InlineData("Erbitten Verstärkung.", "Erbitten Verstärkung.")]
+    [InlineData("Ein Mann verwundet. Erbitten Sanitäter.", "Ein Mann verwundet. Erbitten Sanitäter.")]
+    [InlineData("Angriffsdrohne im Anflug!", "Angriffsdrohne im Anflug!")]
+    public void What_a_squad_asks_the_others_for_is_left_out_beside_what_matters(string said, string read) => Assert.Equal(read, RadioWeights.ToRead(said));
+
     [Fact]
     public void Answers_to_different_squads_stay_apart()
     {
@@ -84,7 +133,8 @@ public class RadioDigestTests
 
     [Theory]
     [InlineData("Weichen aus.", RadioWeight.Normal)]
-    [InlineData("Weichen aus. Erbitten Feuerschutz.", RadioWeight.Grave)]
+    [InlineData("Weichen aus. Erbitten Feuerschutz.", RadioWeight.Normal)]
+    [InlineData("Ein Mann verwundet. Erbitten Sanitäter.", RadioWeight.Grave)]
     [InlineData("Negativ. Kein Schussfeld.", RadioWeight.Routine)]
     [InlineData("Kein Schussfeld. Brauchen neue Stellung.", RadioWeight.Grave)]
     [InlineData("Feindlicher Panzer. Ost.", RadioWeight.Grave)]

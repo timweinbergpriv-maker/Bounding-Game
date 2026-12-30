@@ -77,6 +77,20 @@ public static class MenuStyle
         return label;
     }
 
+    /// <summary>A line of text that shows a place when it is clicked.</summary>
+    public static void OnClick(this Label label, Action act)
+    {
+        label.MouseFilter = Control.MouseFilterEnum.Stop;
+        label.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+        label.TooltipText = Hints.Compose("Klicken zeigt dir die Stelle.");
+        label.GuiInput += input =>
+        {
+            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            label.AcceptEvent();
+            act();
+        };
+    }
+
     /// <summary>
     /// A colour that fades away and keeps text readable without a box. The direction runs
     /// between two corners of the rectangle, given as 0 to 1.

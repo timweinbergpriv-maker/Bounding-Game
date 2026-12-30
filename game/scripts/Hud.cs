@@ -64,6 +64,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Raised in an operation when the player wants to choose a target for the artillery.</summary>
     public event Action<FireKind>? FireWanted;
 
+    /// <summary>The nearest place at which a road of the player is closed, seen from a site it leads to.</summary>
+    public Func<System.Numerics.Vector2, System.Numerics.Vector2> ClosedRoadNear { get; set; } = site => site;
+
     /// <summary>What stands in the upper right corner instead of the supply of an operation.</summary>
     public Control? Corner { get; init; }
 
@@ -131,7 +134,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
             _top.Add(corner);
         }
 
-        var radio = _radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false));
+        var radio = _radio = new RadioLog(session, squad => SquadPicked?.Invoke(squad, false), Show);
         var (land, view) = CreateMap();
         var corners = new HudStack(6);
         corners.AddChild(radio);
@@ -333,16 +336,19 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     /// <summary>Supply, new squads and buildings in the upper right corner, and news below the clock.</summary>
     private void AddOperation()
     {
-        _operation = new OperationPanel(session) { Send = command => Send(command) };
+        _operation = new OperationPanel(session, site => views.LookAt(ClosedRoadNear(site))) { Send = command => Send(command) };
         _operation.BuildWanted += kind => BuildWanted?.Invoke(kind);
         _operation.FireWanted += kind => FireWanted?.Invoke(kind);
         Add(_operation, Control.LayoutPreset.TopRight, Control.GrowDirection.Begin, Control.GrowDirection.End);
 
-        _news = new NewsLines(session);
+        _news = new NewsLines(session, Show);
         _news.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         _middle.AddChild(_news);
         _top.Add(_news);
     }
+
+    /// <summary>Takes the player to where something has happened. A road is shown where it is closed, for that is where something can be done.</summary>
+    private void Show(NewsEvent news) => views.LookAt(news.News == News.RoadCut ? ClosedRoadNear(news.Place) : news.Place);
 
     private void Add(Control content, Control.LayoutPreset place, Control.GrowDirection horizontal, Control.GrowDirection vertical)
     {
