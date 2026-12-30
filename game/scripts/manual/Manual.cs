@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays, Practice,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -480,6 +480,14 @@ public static class Manual
             "Verloren hast du, wenn der Gegner deinen Hauptstützpunkt einnimmt.")
         {
             Key = Controls.CallWave, Links = [WorkKind.Trench, WorkKind.Wire, FireKind.Explosive],
+        };
+        yield return new(Topic.Practice, "Eigenes Gefecht",
+            "Hier stellst du beide Seiten selbst auf und siehst zu, wie das Gefecht ausgeht, oder führst deine Trupps selbst. Bis du „Übung beginnen“ drückst, steht alles still.",
+            "Unter „Trupps“ wählst du, wen du aufstellst, unter „Stellungen“ Gräben, Sandsäcke, Draht, Minen und alles andere, was schon fertig dastehen soll. Die Linien ziehst du wie im Gefecht. Das kostet nichts und dauert nicht.",
+            "Ein Trupp, den du auf einen Graben oder direkt hinter Sandsäcke stellst, ist von Anfang an dort in Stellung.",
+            "Was schon steht, klickst du an und verschiebst es, drehst es oder nimmst es weg. Das Spiel merkt sich deine letzte Aufstellung.")
+        {
+            Key = Controls.RemoveSquad, Links = [Topic.DrawnLine, WorkKind.Trench, WorkKind.GunNest, WorkKind.Mine],
         };
     }
 

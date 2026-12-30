@@ -423,6 +423,14 @@ public sealed class GameMap
         Changed?.Invoke(x, z);
     }
 
+    /// <summary>The ground is as if nobody had ever dug here.</summary>
+    internal void FillIn(int x, int z)
+    {
+        if (DugAt(x, z) == 0) return;
+        _dug[Index(x, z)] = 0;
+        Changed?.Invoke(x, z);
+    }
+
     /// <summary>
     /// From now on <see cref="Roads"/> stays as it is, whatever is put on a road. To be called as the match begins: who loads
     /// it or joins later has to find the same roads as the others, also where an obstacle stands on one.

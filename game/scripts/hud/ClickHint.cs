@@ -26,9 +26,12 @@ public partial class ClickHint : CanvasLayer
         plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
         plate.GrowHorizontal = Control.GrowDirection.Both;
         plate.GrowVertical = Control.GrowDirection.Begin;
-        plate.OffsetBottom = plate.OffsetTop = -190;
         Plate = plate;
+        Lift = 190;
     }
+
+    /// <summary>How far above the lower edge it stands. Below it there is room for the plate of the selected squads.</summary>
+    public float Lift { set => Plate.OffsetBottom = Plate.OffsetTop = -value; }
 
     private HudPlate Plate { get; }
 
