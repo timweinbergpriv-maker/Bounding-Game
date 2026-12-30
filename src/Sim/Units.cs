@@ -533,6 +533,22 @@ public sealed class Squad
         }
     }
 
+    /// <summary>
+    /// Where whoever was left behind goes to: the vehicle that has some of them on board, otherwise the middle of
+    /// those who are together. Several who are missing would else draw the middle to themselves and stay there.
+    /// </summary>
+    internal Vector2 Gathering
+    {
+        get
+        {
+            if (Ride is { } ride && _members.Exists(man => man.Vehicle == ride)) return ride.Position;
+            var (sum, count) = (Vector2.Zero, 0);
+            foreach (var member in Fit)
+                if (!member.IsLeftBehind) (sum, count) = (sum + member.Position, count + 1);
+            return count == 0 ? Centre : sum / count;
+        }
+    }
+
     public bool IsInCombat => IsUnderFire(CombatSeconds) || HasFired(CombatSeconds);
 
     internal float AverageRemaining { get; private set; }
@@ -916,7 +932,11 @@ public sealed class Squad
             Tactics.LeadsFrom = _world.Tick;
             Halt();
         }
-        if (HasDestination) man.Receive(Vector2.Distance(OrderCentre, Centre) < RejoinMetres ? OrderCentre : Centre, OrderFacing);
+        // On board there is no place for him to go to but the ramp, and least of all the one from before the ride.
+        if (Ride is not null) man.OrderedPlace = null;
+        // All the way to the others, and not only until he can see them.
+        else if (man.IsLeftBehind) man.Receive(_world.Map.Outside(Gathering), OrderFacing);
+        else if (HasDestination) man.Receive(Vector2.Distance(OrderCentre, Centre) < RejoinMetres ? OrderCentre : Centre, OrderFacing);
         else man.OrderedPlace = null;
     }
 
