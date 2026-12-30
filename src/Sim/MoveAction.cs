@@ -282,6 +282,10 @@ internal sealed class MoveAction(
 
     private bool _isStooped;
 
+    private bool GoesStooped(Soldier soldier) =>
+        !IsHasty && Kind is ActionKind.FollowOrder or ActionKind.TakeCover && soldier.Squad.IsInCombat
+        && soldier.Squad.Tactics.Drill is not (Drill.Assault or Drill.Clear or Drill.BreakAway) && soldier.IsBelowSills;
+
     private float TakeStanceAndPace(Soldier soldier)
     {
         var condition = soldier.Condition;
@@ -295,12 +299,13 @@ internal sealed class MoveAction(
             return (isHasty ? MathF.Max(Values.CrawlSpeed, HastyCrawlSpeed) : Values.CrawlSpeed) * ground;
         }
 
-        // On a roof the parapet is all the cover there is: with the enemy about he crosses it bent double, below its top.
-        if (soldier.IsOnRoof && soldier.Squad.IsInCombat)
+        // In a house the sills are all the cover there is on his way from window to window, and on a roof the parapet:
+        // in a fight he goes bent double below them. Not when he has to be quick: storming, clearing, getting out.
+        if (GoesStooped(soldier))
         {
             _isStooped = true;
             soldier.Crouch();
-            return Values.Speeds[Approach.Stealthy] * ground;
+            return Values.StoopedSpeed * ground;
         }
 
         // In contact nobody strolls: short, fast bounds instead. Creeping is over as well once the squad

@@ -150,11 +150,11 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         {
             // Up and running while he can, crawling on when the fire forces him down.
             var isDown = soldier.Condition.Pressure >= Pressure.Pinned;
-            // On a roof he stays below the parapet on his way to the man.
-            var isStooped = !isDown && soldier.IsOnRoof;
+            // In a house and on its roof he stays below the sills and the parapet on his way to the man.
+            var isStooped = !isDown && soldier.IsBelowSills;
             if (isStooped) soldier.Crouch();
             else (soldier.Stance, soldier.RaisedTo) = (isDown ? Stance.Prone : Stance.Standing, null);
-            var pace = isDown ? Balance.Default.Movement.CrawlSpeed : Balance.Default.Movement.Speeds[isStooped ? Approach.Stealthy : Approach.Fast];
+            var pace = isDown ? Balance.Default.Movement.CrawlSpeed : isStooped ? Balance.Default.Movement.StoopedSpeed : Balance.Default.Movement.Speeds[Approach.Fast];
             if (!_approach.Step(pace) && !soldier.IsBeside(victim, 1)) return ActionStatus.Running;
             if (kind == RescueKind.Haul) victim.TakeAway();
             // Whoever is still conscious is looked after right where he is.

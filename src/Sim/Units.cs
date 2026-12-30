@@ -185,8 +185,20 @@ public sealed class Soldier
     public float TopHeight => EyeHeight + Balance.Default.Postures.Headroom;
     internal Vector3 Eyes => Above(EyeHeight);
 
-    /// <summary>True on a flat roof that men walk on: nothing is over him, and only its parapet around him.</summary>
-    internal bool IsOnRoof => Storey > 0 && Climbed is null && World.Map.HouseAt(Position) is { HasTerrace: true };
+    /// <summary>
+    /// True in a house, on either storey or on its roof, where the window sills or the parapet hide
+    /// a man who goes bent double from everybody outside.
+    /// </summary>
+    internal bool IsBelowSills
+    {
+        get
+        {
+            int x = (int)MathF.Floor(Position.X), z = (int)MathF.Floor(Position.Y);
+            if (Climbed is not null || World.Map.HouseAt(x, z) is not { } house) return false;
+            // In a door between two rooms as well; in the door to the street it does no harm.
+            return (Storey > 0 ? house.UpstairsAt(x, z) : World.Map[x, z]) is Terrain.Floor or Terrain.Window or Terrain.Stairs or Terrain.Door;
+        }
+    }
     internal Vector3 Top => Above(TopHeight - 0.1f);
 
     internal RandomStream Random { get; }

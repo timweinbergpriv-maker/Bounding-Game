@@ -52,8 +52,13 @@ internal sealed class FireAction(World world, Contact target, float eyeHeight, A
         World.Ticks(soldier.Weapon.Values.SecondsBetweenBursts * (0.85f + 0.3f * soldier.Random.Next())
             * (isAtHand ? Balance.Default.Decisions.CloseFightPause : 1));
 
-    /// <summary>In a room, back from the window: below the sill nothing reaches him, so he goes down between bursts like a man at it.</summary>
-    private bool IsInRoom(Soldier soldier) => soldier.Lift == 0 && world.Map.IsIndoors((int)soldier.Position.X, (int)soldier.Position.Y);
+    /// <summary>In a room on either storey, back from the window: below the sill nothing reaches him, so he goes down between bursts like a man at it.</summary>
+    private bool IsInRoom(Soldier soldier)
+    {
+        int x = (int)soldier.Position.X, z = (int)soldier.Position.Y;
+        if (soldier.Storey == 0) return soldier.Lift == 0 && world.Map.IsIndoors(x, z);
+        return soldier.Climbed is null && world.Map.HouseAt(x, z)?.UpstairsAt(x, z) == Terrain.Floor;
+    }
 
     internal override ActionStatus Step(Soldier soldier)
     {
