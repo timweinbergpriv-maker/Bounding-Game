@@ -16,11 +16,12 @@ public partial class BriefingScreen(Scenario mission, Platoon platoon, Action cl
         var text = AddColumn(0, TextShare, separation: 18);
         text.AddChild(Paragraph(briefing.Date, 18, MenuStyle.FaintLight));
         text.AddChild(Paragraph(briefing.BriefedBy, 18, MenuStyle.Light, isBold: true));
-        foreach (var paragraph in briefing.Briefing) text.AddChild(Paragraph(paragraph, 21, MenuStyle.Light));
+        var paragraphs = briefing.BriefingFor(platoon);
+        foreach (var paragraph in paragraphs) text.AddChild(Paragraph(paragraph, 21, MenuStyle.Light));
 
-        AddChild(new Conversation(briefing.Briefing.Select(paragraph => (briefing.BriefedBy, paragraph))));
+        AddChild(new Conversation(paragraphs.Select(paragraph => (briefing.BriefedBy, paragraph))));
 
-        var map = new BriefingMap(mission.CreateMap(), briefing.Notes);
+        var map = new BriefingMap(mission.CreateMap(), briefing.NotesFor(platoon));
         AddChild(map);
         map.SetAnchorsPreset(LayoutPreset.FullRect);
         map.AnchorLeft = TextShare;

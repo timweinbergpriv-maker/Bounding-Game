@@ -86,6 +86,7 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         RunLog.Start(GetTree());
+        SoundGuard.Start(GetTree());
         _errorsBefore = RunLog.Failures;
         _map = _launch.Loaded is { } saved ? saved.View?.Map : _launch.Map;
         if (_carried is { } carried)
