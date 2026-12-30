@@ -176,6 +176,8 @@ internal sealed class Combat(World world)
             // In a room, what strikes the wall outside is heard but hardly felt. A round that comes in through a window is.
             var isBehindWalls = world.Map.IsIndoors((int)other.Position.X, (int)other.Position.Y) && !world.Map.IsIndoors((int)to.X, (int)to.Z);
             if (isBehindWalls) amount *= rules.BehindWalls;
+            // At a window or in a door he has the wall around him: what strikes it beside him counts for less than what comes at his opening.
+            else if (IsAtOpening(other) && !world.Map.IsIndoors((int)to.X, (int)to.Z) && Vector2.Distance(new Vector2(to.X, to.Z), other.Position) > OwnOpeningMetres) amount *= rules.AtOpening;
             else if (world.Cover.Protection(world.Map.CellOf(other.Position), towardsShooter, other.Stance) >= 60) amount *= rules.BehindCover;
             if (!HasComradeNearby(other)) amount *= rules.Alone;
             var leader = other.Squad.Leader;
@@ -187,6 +189,17 @@ internal sealed class Combat(World world)
             other.Squad.NoteIncoming();
             if (wasCalm && other.Stance == Stance.Standing) other.Startle();
         }
+    }
+
+    /// <summary>A round that ends this close to a man at a window was meant for his window.</summary>
+    private const float OwnOpeningMetres = 1;
+
+    private bool IsAtOpening(Soldier soldier)
+    {
+        int x = (int)soldier.Position.X, z = (int)soldier.Position.Y;
+        if (world.Map.HouseAt(x, z) is null) return false;
+        // Upstairs everybody stands at a window: the rooms there have no places away from them.
+        return soldier.Lift > 0 || world.Map.GapsAt(x, z) is not null;
     }
 
     private static bool HasComradeNearby(Soldier soldier)
