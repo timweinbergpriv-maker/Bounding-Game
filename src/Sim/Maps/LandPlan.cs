@@ -35,6 +35,9 @@ internal sealed class LandPlan
     /// <summary>The houses that are drawn from now on look like one of these.</summary>
     public HouseLook[] Looks { get; set; } = [HouseLook.Farmhouse];
 
+    /// <summary>Lays cobbles on the streets around this place, or ice on a lake.</summary>
+    public void Cover(Covering covering, float x, float z, float radius) => _draft.Covers.Add(new CoveredArea(At(new(x, z)), radius, covering));
+
     private Roads Roads => _roads ??= new Roads(_draft, _crossings);
 
     /// <summary>Draws on both halves.</summary>
@@ -92,6 +95,15 @@ internal sealed class LandPlan
         var middle = At(new Vector2(x + width / 2, z + depth / 2));
         for (var line = -depth / 2 + 2; line <= depth / 2 - 2; line += 2)
             Roads.Pave(middle + new Vector2(-width / 2 + 2, line), middle + new Vector2(width / 2 - 2, line), 4);
+    }
+
+    /// <summary>Makes the ground in a circle perfectly level, as rows of houses need it. To be called after the roads.</summary>
+    public void Flatten(float x, float z, float radius, float height)
+    {
+        var middle = At(new Vector2(x, z));
+        for (var cz = 0; cz <= _draft.Size; cz++)
+            for (var cx = 0; cx <= _draft.Size; cx++)
+                if (Vector2.Distance(middle, new Vector2(cx, cz)) <= radius) _draft.Height(cx, cz) = height;
     }
 
     /// <summary>A place to capture. It lies on a road.</summary>
@@ -228,6 +240,14 @@ internal sealed class LandPlan
         }
     }
 
+    /// <summary>A low wall around a basin, also in the middle of a market. It is as good a cover as any.</summary>
+    public void Basin(int x, int z, int size)
+    {
+        for (var row = 0; row < size; row++)
+            for (var column = 0; column < size; column++)
+                if ((row == 0 || column == 0 || row == size - 1 || column == size - 1) && Cell(new Vector2(x + column, z + row)) is var (cx, cz)) _draft[cx, cz] = Terrain.LowWall;
+    }
+
     /// <summary>Gives some of the houses that stand so far a yard or garden, up to so many metres deep.</summary>
     public void Gardens(float share, int deepest)
     {
@@ -317,6 +337,27 @@ internal sealed class LandPlan
                 else if (_dice.Chance(0.1f)) _draft.Plant(x, z, Terrain.Hedge);
             }
         }
+    }
+
+    /// <summary>
+    /// Clears away what nobody would leave like that: corn right at a tree, a wall or a hedge, and fences that cross.
+    /// To be called when all is drawn, before the halves are made the same.
+    /// </summary>
+    public void Tidy()
+    {
+        for (var z = 0; z < _draft.Size; z++)
+        {
+            for (var x = 0; x < _draft.Size; x++)
+            {
+                if (IsFence(x, z) && (IsFence(x - 1, z) || IsFence(x + 1, z)) && (IsFence(x, z - 1) || IsFence(x, z + 1))
+                    && Around(x, z) > 2) _draft[x, z] = Terrain.Grass;
+                if (_draft[x, z] != Terrain.Field) continue;
+                if (_draft.IsNear(x, z, 2, Terrain.Tree) || _draft.IsNear(x, z, 1, Terrain.Hedge) || _draft.IsNear(x, z, 1, Terrain.LowWall)) _draft[x, z] = Terrain.Grass;
+            }
+        }
+
+        int Around(int x, int z) => (IsFence(x - 1, z) ? 1 : 0) + (IsFence(x + 1, z) ? 1 : 0) + (IsFence(x, z - 1) ? 1 : 0) + (IsFence(x, z + 1) ? 1 : 0);
+        bool IsFence(int x, int z) => _draft.Contains(x, z) && _draft[x, z] is Terrain.LowWall or Terrain.Hedge;
     }
 
     /// <summary>
