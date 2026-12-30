@@ -27,7 +27,26 @@ public sealed partial class OperationBot
     private const float LateShare = 0.7f;
 
     /// <summary>Guns that are ready this soon are worth waiting for before the squads go in.</summary>
-    private const float LongestWaitForGuns = 20;
+    private const float LongestWaitForGuns = 60;
+
+    /// <summary>What may still be missing for the shells. The lorries bring it while the squads wait.</summary>
+    private const float SupplyOnItsWay = 60;
+
+    /// <summary>Own men who are too close to the target get so long to come away from it before the squads go in without the guns.</summary>
+    private const float LongestToClear = 25;
+
+    /// <summary>How far it moves the target away from its own men, so that the guns may fire at all.</summary>
+    private const float MostAside = 15;
+
+    /// <summary>Whoever is too close to the target is told so often to come back.</summary>
+    private const float SecondsBetweenCalls = 20;
+
+    /// <summary>What a squad runs in a second. It sets off so that it is there when the last shells come down.</summary>
+    private const float RunSpeed = 3;
+
+    /// <summary>Behind its own shells every squad runs in at once, and is told again so often, since one that was thrown back would stay where it is.</summary>
+    private const float SecondsBetweenRushes = 45;
+    private const float BesideGoal = 0.5f;
     private const float SecondsBetweenBombs = 25;
     private const float OwnMenFromBombs = 40;
 
@@ -55,6 +74,17 @@ public sealed partial class OperationBot
     private int _stageStart;
     private int _joinedAt;
     private int _bombedAt;
+
+    /// <summary>Whether the attack under way runs in behind its own shells instead of working its way forward.</summary>
+    private bool _rushes;
+    private int _rushedAt;
+
+    /// <summary>Squads that have been told to stay at the meeting place whatever they see, and when.</summary>
+    [IfMissing(From = nameof(NobodyHeld))] private readonly Dictionary<int, int> _heldBack = [];
+    private Dictionary<int, int> NobodyHeld() => [];
+
+    /// <summary>Since when own men have kept the guns from firing.</summary>
+    private int? _blockedSince;
     private int _failures;
     private float _strength;
     [NotSaved] private Exposure? _exposure;
@@ -88,6 +118,8 @@ public sealed partial class OperationBot
             else if (aim != _aim)
             {
                 (_aim, _stageStart) = (aim, snapshot.Tick);
+                _blockedSince = null;
+                _heldBack.Clear();
                 _meeting = Meeting(aim.Value, front, enemies);
             }
             if (_aim is { } goal)
@@ -99,21 +131,24 @@ public sealed partial class OperationBot
                 // Whoever got into the fight for the place on his way there goes in with the others, or he would lie in front of it for minutes.
                 var here = ready.Where(unit => Vector2.Distance(unit.Centre, _meeting) < GatheredMetres || Vector2.Distance(unit.Centre, goal) < InTheFight).ToList();
                 var isLate = snapshot.Tick - _stageStart > World.Ticks(LongestGatherSeconds);
-                var isShelled = isStrong && IsShelled(snapshot, state, goal, enemies, commands);
+                var isGathered = isStrong && here.Sum(Strength) >= needed * (isLate ? LateShare : 1) && (here.Count == ready.Count || isLate);
                 if (isStrong) Bombard(snapshot, mortars, enemies, commands);
-                if (isStrong && !isShelled && here.Sum(Strength) >= needed * (isLate ? LateShare : 1) && (here.Count == ready.Count || isLate))
+                if (isGathered && !WaitsForGuns(snapshot, state, goal, here, enemies, commands))
                 {
                     _force.Clear();
                     foreach (var unit in here) _force.Add(unit.Id);
+                    _heldBack.Clear();
                     (_isUnderWay, _stageStart, _joinedAt, _strength) = (true, snapshot.Tick, snapshot.Tick, here.Sum(Strength));
+                    (_rushes, _blockedSince) = (state.Artillery.Mission is { IsHeld: false } mission && Vector2.Distance(mission.Target, goal) < HoldMetres, null);
                     int[] ids = [.. _force];
-                    commands.Add(new SetMissionCommand(ids, AttackKey, MissionKind.Attack, [goal], 15));
+                    if (_rushes) Rush(snapshot, here, commands);
+                    else commands.Add(new SetMissionCommand(ids, AttackKey, MissionKind.Attack, [goal], 15));
                     foreach (var id in ids) _goals.Remove(id);
                     ready.RemoveAll(here.Contains);
                 }
                 else if (isStrong)
                 {
-                    foreach (var unit in ready) Send(snapshot, unit, new Order(Place(unit, _meeting)), commands);
+                    foreach (var unit in ready) GoToMeeting(snapshot, unit, goal, commands);
                     ready.Clear();
                 }
             }
@@ -126,11 +161,17 @@ public sealed partial class OperationBot
                 var fresh = ready.Where(unit => unit.Fit * 2 > Balance.Default.Squads[unit.Type].Size).ToList();
                 if (fresh.Count > 0 && fresh.Sum(Strength) >= LeastToJoin)
                 {
-                    commands.Add(new JoinMissionCommand([.. fresh.Select(unit => unit.Id)], AttackKey));
+                    int[] ids = [.. fresh.Select(unit => unit.Id)];
+                    if (_rushes) Rush(snapshot, fresh, commands);
+                    else commands.Add(new JoinMissionCommand(ids, AttackKey));
                     foreach (var unit in fresh) { _force.Add(unit.Id); _goals.Remove(unit.Id); }
                     (_strength, _joinedAt) = (_strength + fresh.Sum(Strength), snapshot.Tick);
                     ready.RemoveAll(fresh.Contains);
                 }
+            }
+            if (_rushes && snapshot.Tick - _rushedAt > World.Ticks(SecondsBetweenRushes))
+            {
+                Rush(snapshot, [.. attackers.Where(IsAttacking)], commands);
             }
             Bombard(snapshot, mortars, enemies, commands);
         }
@@ -138,18 +179,72 @@ public sealed partial class OperationBot
         return _isUnderWay ? _aim : null;
     }
 
-    /// <summary>Has the guns fire at the place before the squads go in. True as long as the shells are worth waiting for.</summary>
-    private bool IsShelled(Snapshot snapshot, OperationState state, Vector2 goal, List<(Vector2 Place, float Strength)> enemies, List<Command> commands)
+    /// <summary>Has the guns fire at the place once the squads are together. True as long as it is too early to set off.</summary>
+    private bool WaitsForGuns(Snapshot snapshot, OperationState state, Vector2 goal, List<Unit> force, List<(Vector2 Place, float Strength)> enemies, List<Command> commands)
     {
         var guns = state.Artillery;
-        if (guns.Mission is { } mission) return Vector2.Distance(mission.Target, goal) < HoldMetres && !mission.IsHeld;
-        var cost = Balance.Default.Artillery.Calls[FireKind.Explosive].Cost;
-        if (guns.ReadyIn > LongestWaitForGuns || state.Supply < cost - 20) return false;
+        var values = Balance.Default.Artillery;
+        if (guns.Mission is { } mission)
+        {
+            if (Vector2.Distance(mission.Target, goal) >= HoldMetres || mission.Kind != FireKind.Explosive) return false;
+            if (mission.IsHeld) return !IsBlockedTooLong(snapshot);
+            // They run through the clearance the guns ask for while the last shells are in the air.
+            var way = force.Min(unit => Vector2.Distance(unit.Centre, mission.Target)) - values.OwnMenClearance;
+            return SecondsOfFire(mission) > way / RunSpeed;
+        }
+        var cost = values.Calls[FireKind.Explosive].Cost;
+        if (guns.ReadyIn > LongestWaitForGuns || state.Supply < cost - SupplyOnItsWay) return false;
         var there = enemies.Where(enemy => Vector2.Distance(enemy.Place, goal) < HoldMetres / 2).Select(enemy => enemy.Place).ToList();
         var target = there.Count == 0 ? goal : there.Aggregate(Vector2.Zero, (sum, place) => sum + place) / there.Count;
-        if (FireRules.Check(map, snapshot, player, FireKind.Explosive, target) == FireProblem.OwnMen) return false;
+        var own = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Dead).Select(man => man.Position).ToList();
+        if (own.Count > 0)
+        {
+            var nearest = own.MinBy(man => Vector2.Distance(man, target));
+            var missing = OwnMenAway - Vector2.Distance(nearest, target);
+            if (missing > MostAside) return !IsBlockedTooLong(snapshot);
+            if (missing > 0) target += Formations.Direction(Formations.Facing(target - nearest)) * missing;
+        }
+        if (FireRules.Check(map, snapshot, player, FireKind.Explosive, target) == FireProblem.OwnMen) return !IsBlockedTooLong(snapshot);
         if (guns.ReadyIn <= 0 && state.Supply >= cost) commands.Add(new FireSupportCommand(FireKind.Explosive, target));
         return true;
+
+        float SecondsOfFire(FireMissionState fire) => fire.Phase == FirePhase.ForEffect
+            ? fire.Left * values.SecondsBetweenShells
+            : fire.Seconds + values.CorrectSeconds + fire.Left * values.SecondsBetweenShells;
+    }
+
+    /// <summary>
+    /// Up to the meeting place a squad does as it sees fit. There it stays put, also when it sees the enemy, and whoever has got
+    /// too near the place comes back: nobody fires shells at his own men.
+    /// </summary>
+    private void GoToMeeting(Snapshot snapshot, Unit unit, Vector2 goal, List<Command> commands)
+    {
+        if (Vector2.Distance(unit.Centre, goal) > InTheFight)
+        {
+            Send(snapshot, unit, new Order(Place(unit, _meeting)), commands);
+            return;
+        }
+        // From here the way to the meeting place could lead right past the enemy.
+        var isTooNear = unit.Men.Min(man => Vector2.Distance(man.Position, goal)) < OwnMenAway;
+        if (_heldBack.TryGetValue(unit.Id, out var told) && (!isTooNear || snapshot.Tick - told < World.Ticks(SecondsBetweenCalls))) return;
+        _heldBack[unit.Id] = snapshot.Tick;
+        _goals.Remove(unit.Id);
+        // Under fire a squad comes away in bounds and behind smoke. Simply told to go it would only lie there.
+        if (isTooNear) commands.Add(new ActCommand([unit.Id], Deed.BreakAway, unit.Centre));
+        else commands.Add(new MoveCommand([unit.Id], new Order(unit.Centre, Formations.Facing(goal - unit.Centre), Freedom: Freedom.Tight)));
+    }
+
+    private bool IsBlockedTooLong(Snapshot snapshot)
+    {
+        _blockedSince ??= snapshot.Tick;
+        return snapshot.Tick - _blockedSince > World.Ticks(LongestToClear);
+    }
+
+    /// <summary>Every squad runs for its own side of the place, and the machine guns cover them from where they see it.</summary>
+    private void Rush(Snapshot snapshot, List<Unit> squads, List<Command> commands)
+    {
+        _rushedAt = snapshot.Tick;
+        foreach (var unit in squads) commands.Add(new AttackCommand([unit.Id], new Order(Vector2.Lerp(_aim!.Value, Place(unit, _aim.Value), BesideGoal)), AttackWay.Storm));
     }
 
     /// <summary>The mortars drop their bombs on whoever is known to be there, as long as no own men are near.</summary>
