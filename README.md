@@ -178,6 +178,7 @@ Zeichen, mit Suche und Verweisen zwischen den Seiten. Der Code liegt in `game/sc
 | Z, P, M und N auf der Befehlskarte | Nur mit Pionieren: Stacheldraht ziehen, Panzersperren aufstellen, Minen oder Panzerminen legen |
 | Beim Ziehen einer Stellung | Umschalt beim Loslassen setzt eine Ecke, die Rücktaste nimmt sie zurück, Eingabe beendet die Linie, R dreht die Vorderseite um, Rechtsklick oder Esc bricht ab. Bei der MG-Stellung legt das Ziehen fest, wohin sie schaut |
 | Rechte Maustaste auf einer geplanten Stellung halten | Mitbauen oder den Plan aufgeben. Was noch fehlt, ist im Gelände mit Absperrband markiert und auf der Lagekarte gestrichelt |
+| Klick auf „Weiterbauen“ am Schild „Unfertig“ | Die ausgewählten Trupps bauen dort weiter, sonst der nächste freie. Das Schild steht an jeder Stellung und jedem angefangenen Gebäude, woran niemand mehr arbeitet, das Absperrband ist dort rot-weiß |
 | X auf der Befehlskarte | Nur mit Pionieren: bekannte Hindernisse im Umkreis räumen. Bei feindlichen reicht ein Rechtsklick darauf |
 | R und T auf der Befehlskarte | Nur mit Drohnentrupps: eine Stelle aufklären oder dort mit einer Angriffsdrohne angreifen. Rechtsklick auf einen Gegner schickt ebenfalls eine Angriffsdrohne |
 | Rechts-Doppelklick | Schnell vorrücken |

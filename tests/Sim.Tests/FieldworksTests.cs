@@ -154,6 +154,41 @@ public class FieldworksTests
     }
 
     [Fact]
+    public void One_man_who_has_lost_his_nerve_does_not_keep_the_others_from_the_work()
+    {
+        var simulation = new Simulation(new GameMap(200, 60), 3);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+        Run(simulation, 10);
+        // Shots from nowhere, then quiet.
+        squad.NoteIncoming();
+        Run(simulation, 2);
+        Assert.True(squad.Tactics.HasWorkWaiting);
+        var coward = squad.Members[^1];
+        Run(simulation, 60, () => { coward.Condition.ChangeMorale(-100); });
+        Assert.Equal(Spirit.Broken, coward.Condition.Spirit);
+        Assert.False(squad.Tactics.HasWorkWaiting);
+        Assert.Contains(squad.Members, man => man != coward && man.Action is DigAction);
+        Assert.Null(squad.Tactics.WorkOf(coward));
+    }
+
+    [Fact]
+    public void Shots_that_hit_nobody_and_come_from_nowhere_do_not_stop_the_work_for_good()
+    {
+        var simulation = new Simulation(new GameMap(200, 60), 3);
+        var squad = simulation.AddSquad(0, SquadType.Mortar, new(40, 30), 0);
+        simulation.Submit(0, new FortifyCommand([squad.Id], WorkKind.Trench, new(40, 24), new(40, 36)));
+        Run(simulation, 5);
+        var working = 0;
+        Run(simulation, 120, () =>
+        {
+            if (simulation.Tick % (5 * Simulation.TicksPerSecond) == 0) squad.NoteIncoming();
+            if (!squad.Tactics.HasWorkWaiting) working++;
+        });
+        Assert.True(working > 80 * Simulation.TicksPerSecond, $"At work for only {working / Simulation.TicksPerSecond} s of 120.");
+    }
+
+    [Fact]
     public void Driven_from_its_work_the_squad_goes_back_to_it_when_the_fight_is_over()
     {
         var done = 0;

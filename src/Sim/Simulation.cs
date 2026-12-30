@@ -420,7 +420,8 @@ public sealed partial class Simulation
                 continue;
             }
             TakeOver(squad);
-            if (squad.Tactics.IsAtWorkOn(plan!)) continue;
+            // Whom a fight keeps from it, the player tells to begin again now.
+            if (squad.Tactics.IsAtWorkOn(plan!) && !squad.Tactics.HasWorkWaiting) continue;
             squad.LeaveSites();
             squad.Tactics.Join(plan!, []);
         }

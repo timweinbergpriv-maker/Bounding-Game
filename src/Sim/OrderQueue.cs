@@ -60,6 +60,9 @@ internal sealed class OrderQueue(World world, Squad squad)
     /// <summary>True when it is still to get into that vehicle, which then waits for it.</summary>
     private bool BoardsLater(Vehicle vehicle) => _waiting.Exists(order => order.Command is ActCommand { Deed: Deed.Board, Target: var place } && vehicle.DistanceTo(place) <= Vehicles.BoardReach);
 
+    /// <summary>True when it is still to work on that.</summary>
+    public bool LeadsTo(WorkPlan plan) => _waiting.Exists(order => order.Plan == plan);
+
     public void Clear() => _waiting.Clear();
 
     /// <summary>Puts an order at the end.</summary>

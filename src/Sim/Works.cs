@@ -374,7 +374,10 @@ internal sealed class Works(World world)
 
     /// <summary>What the player has planned and what is not finished yet.</summary>
     public PlannedWork[] PlannedBy(int player, bool all = false) => _plans.Count == 0 ? [] : [.. _plans.Where(plan => all || plan.Player == player)
-        .SelectMany(plan => Left(plan).Select(piece => new PlannedWork(piece.Cell % world.Map.Width, piece.Cell / world.Map.Width, piece.Kind, plan.Id)))];
+        .SelectMany(plan => IsIdle(plan) is var isIdle ? Left(plan).Select(piece => new PlannedWork(piece.Cell % world.Map.Width, piece.Cell / world.Map.Width, piece.Kind, plan.Id, isIdle)) : [])];
+
+    /// <summary>Left lying: nobody who could still work is at it, not even one whom a fight keeps from it, and nobody comes to it later.</summary>
+    private bool IsIdle(WorkPlan plan) => !world.Squads.Exists(squad => (squad.Tactics.IsAtWorkOn(plan) || squad.Queue.LeadsTo(plan)) && squad.Leader is not null);
 
     /// <summary>Whether men of the player are building something else in this cell, so that a hole dug there would only undo their work.</summary>
     public bool IsMeantForOther(int player, int cell, WorkKind kind) => _plans.Exists(plan => plan.Player == player
