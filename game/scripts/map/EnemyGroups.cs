@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bounding.Sim;
@@ -27,7 +28,7 @@ public sealed class EnemyGroup
 
     public float Reach { get; set; }
 
-    public void Gather(IReadOnlyList<SimVector> enemies) => _gathering.Update(enemies, Simulation.TickSeconds);
+    public void Gather(ReadOnlySpan<SimVector> enemies) => _gathering.Update(enemies, Simulation.TickSeconds);
 }
 
 /// <summary>
@@ -55,9 +56,25 @@ public sealed class EnemyGroups(IGameSession session)
     {
         get
         {
-            if (!ReferenceEquals(_snapshot, session.Current)) Update(_snapshot = session.Current);
+            if (!ReferenceEquals(_snapshot, session.Current) && !IsTooSoon()) Update(_snapshot = session.Current);
             return _groups;
         }
+    }
+
+    private Snapshot? _next;
+    private ulong _nextSince;
+
+    /// <summary>
+    /// The picture that shows a new step has enough to do already, so the groups follow in the next one. When every picture shows
+    /// another step there is no such next one, and they wait no longer.
+    /// </summary>
+    private bool IsTooSoon()
+    {
+        if (_snapshot is null) return false;
+        if (ReferenceEquals(_next, session.Current)) return _nextSince == Engine.GetProcessFrames();
+        var hasWaited = _next is not null && !ReferenceEquals(_next, _snapshot);
+        (_next, _nextSince) = (session.Current, Engine.GetProcessFrames());
+        return !hasWaited;
     }
 
     /// <summary>Somebody who watches both sides sees which men belong together.</summary>
@@ -119,6 +136,8 @@ public sealed class EnemyGroups(IGameSession session)
         {
             for (var j = i + 1; j < groups.Count; j++)
             {
+                // Everybody within reach of a common middle also means that the two middles are no farther apart than this.
+                if (SimVector.Distance(groups[i].Middle, groups[j].Middle) > 2 * GroupMetres) continue;
                 List<Known> all = [.. groups[i].Enemies, .. groups[j].Enemies];
                 var middle = MiddleOf(all);
                 if (all.Exists(enemy => SimVector.Distance(enemy.Position, middle) > GroupMetres)) continue;

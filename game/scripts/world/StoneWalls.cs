@@ -32,11 +32,11 @@ public sealed class StoneWalls(Func<Vector3, float> ground)
                 {
                     // Here and there the top has crumbled.
                     if (isTop && _random.NextSingle() < 0.12f) continue;
-                    var place = from + way * (at + stone / 2) + across * (isTop ? 0 : side * Thickness * 0.27f);
-                    var size = new Vector3(stone * 1.06f, Course * (isTop ? 0.9f + _random.NextSingle() * 0.7f : 1.05f + _random.NextSingle() * 0.4f), Thickness * (isTop ? 1.05f : 0.62f));
+                    var place = from + way * (at + stone / 2) + across * (isTop ? 0 : side * (Thickness * 0.27f + Spread() * 0.035f));
+                    var size = new Vector3(stone * 0.99f, Course * (isTop ? 0.9f + _random.NextSingle() * 0.7f : 0.93f + _random.NextSingle() * 0.3f), Thickness * (isTop ? 1.05f : 0.62f));
                     var turn = Basis.FromEuler(new Vector3(Spread() * 0.16f, Spread() * (isTop ? 0.3f : 0.12f), Spread() * 0.13f));
                     place.Y = ground(place) + (level + 0.5f) * Course - 0.05f + Spread() * 0.02f;
-                    var tint = new Color("b5ae9d").Lerp(new Color("877f6f"), _random.NextSingle()).Darkened(level == 0 ? 0.15f : 0);
+                    var tint = new Color("b5ae9d").Lerp(new Color("7d7566"), _random.NextSingle()).Darkened(level == 0 ? 0.15f : 0);
                     Put(new Transform3D(new Basis(way, Vector3.Up, across) * turn * Basis.FromScale(size), place), tint);
                 }
                 at += stone;
@@ -56,12 +56,12 @@ public sealed class StoneWalls(Func<Vector3, float> ground)
     {
         var material = WorldMaterials.Surface(0.4f, 0.8f, openToSky: 1);
         for (var i = 0; i < Shapes; i++)
-            standing.Add(Scatter.InTiles(parent, _stones[i], _tints[i], standing.TileSize, new Detail(Stone(i, 3), 32), new Detail(Stone(i, 1), float.PositiveInfinity)));
+            standing.Add(Scatter.InTiles(parent, _stones[i], _tints[i], standing.TileSize, new Detail(Stone(i, 8), 45), new Detail(Stone(i, 0), float.PositiveInfinity)));
 
-        Mesh Stone(int shape, int cuts)
+        Mesh Stone(int shape, int corners)
         {
             var sketch = new MeshSketch();
-            sketch.Stone(new Random(shape + 1), cuts);
+            sketch.Rock(new Random(shape + 1), corners);
             return sketch.Build(material);
         }
     }

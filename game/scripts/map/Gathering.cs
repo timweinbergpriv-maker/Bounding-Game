@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using SimVector = System.Numerics.Vector2;
 
@@ -28,10 +26,17 @@ public sealed class Gathering
     /// <summary>Where it is shown. It glides when the men gather somewhere else.</summary>
     public SimVector Place { get; private set; }
 
-    public void Update(IReadOnlyList<SimVector> men, float seconds)
+    /// <summary>This happens for every squad in every picture, so it takes no memory.</summary>
+    public void Update(ReadOnlySpan<SimVector> men, float seconds)
     {
-        if (men.Count == 0) return;
-        var best = men.Select(man => Climb(man, men)).MaxBy(place => Density(place, men));
+        if (men.Length == 0) return;
+        var (best, most) = (SimVector.Zero, -1f);
+        foreach (var man in men)
+        {
+            var place = Climb(man, men);
+            var density = Density(place, men);
+            if (density > most) (best, most) = (place, density);
+        }
         // The place from before moves along with the men around it.
         if (_middle is { } before && Climb(before, men) is var present && Density(present, men) * ClearlyBetter >= Density(best, men)) best = present;
         Place = _middle is null ? best : SimVector.Lerp(Place, best, 1 - Mathf.Exp(-Follow * seconds));
@@ -41,10 +46,15 @@ public sealed class Gathering
     private static float Weight(SimVector place, SimVector man) =>
         MathF.Exp(-SimVector.DistanceSquared(place, man) / (2 * NearMetres * NearMetres));
 
-    private static float Density(SimVector place, IReadOnlyList<SimVector> men) => men.Sum(man => Weight(place, man));
+    private static float Density(SimVector place, ReadOnlySpan<SimVector> men)
+    {
+        var sum = 0f;
+        foreach (var man in men) sum += Weight(place, man);
+        return sum;
+    }
 
     /// <summary>Goes from a place to where the men around it are closest together.</summary>
-    private static SimVector Climb(SimVector place, IReadOnlyList<SimVector> men)
+    private static SimVector Climb(SimVector place, ReadOnlySpan<SimVector> men)
     {
         for (var step = 0; step < Steps; step++)
         {

@@ -78,7 +78,7 @@ internal sealed class Pursuit(World world, Squad squad)
                 var cell = world.Map.CellOf(place);
                 if (!world.Map.AreConnected(here, cell) || !Overlooks(world, place, enemy)) continue;
                 var cover = world.Cover.Protection(cell, enemy - place, Stance.Kneeling) / 100f;
-                var points = 2 * world.Exposure.At(place, [enemy]) + 0.6f * cover - Vector2.Distance(place, from) / 100;
+                var points = 2 * world.Exposure.At(place, enemy) + 0.6f * cover - Vector2.Distance(place, from) / 100;
                 if (points > most) (best, most) = (place, points);
             }
         }
@@ -87,7 +87,7 @@ internal sealed class Pursuit(World world, Squad squad)
     }
 
     private static bool Overlooks(World world, Vector2 place, Vector2 enemy) =>
-        Vector2.Distance(place, enemy) is >= ClosestFire and <= FarthestFire && world.Exposure.At(place, [enemy]) >= ClearView;
+        Vector2.Distance(place, enemy) is >= ClosestFire and <= FarthestFire && world.Exposure.At(place, enemy) >= ClearView;
 
     public static Vector2 OnMap(GameMap map, Vector2 place) =>
         Vector2.Clamp(place, new Vector2(3, 3), new Vector2(map.Width - 3, map.Depth - 3));

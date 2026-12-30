@@ -26,7 +26,7 @@ public sealed class Situation(IGameSession session, ArmyView army)
 
     private List<PlacedSign> WorkOut()
     {
-        var signs = new List<PlacedSign>();
+        var signs = new List<PlacedSign>(_signs.Count);
         foreach (var group in _enemies.Current)
             signs.Add(new PlacedSign(null, TacticalSign.OfEnemies(group), session.Map.ToWorld(group.Place), group.IsSeen ? 0 : Mathf.Max(1, group.Reach)));
 

@@ -60,6 +60,12 @@ public sealed class Standing(float tileSize)
 public static class Scatter
 {
     /// <summary>
+    /// So many times farther than usual everything keeps its fine detail. For scenes whose camera is close to the ground, set before
+    /// the landscape is built. In a battle it stays at one.
+    /// </summary>
+    public static float Closeness { get; set; } = 1;
+
+    /// <summary>
     /// Splits the places into square tiles. What is out of the picture is then skipped, and tiles far
     /// away take a simpler mesh or none. The details run from near to far. Returns what has been drawn, for <see cref="Standing"/>.
     /// </summary>
@@ -94,10 +100,10 @@ public static class Scatter
                 {
                     Multimesh = many,
                     VisibilityRangeBegin = from,
-                    VisibilityRangeEnd = float.IsFinite(detail.Until) ? detail.Until : 0,
+                    VisibilityRangeEnd = float.IsFinite(detail.Until) ? detail.Until * Closeness : 0,
                     CastShadow = detail.CastsShadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
                 });
-                from = detail.Until;
+                from = detail.Until * Closeness;
             }
             drawn.Add(new Tile(square, buffer, [.. shown]));
         }

@@ -86,6 +86,9 @@ public partial class HouseModel(
     private readonly Slice _middle = new();
     private readonly Slice _upper = new();
     private readonly Slice _top = new();
+    // A closed house is drawn in one piece, or a whole town would take thousands of draw calls. The parts of the slices then rest.
+    private readonly Slice _whole = new();
+    private readonly List<MeshInstance3D> _parts = [];
     // The floor and the ceiling between the storeys.
     private readonly Node3D _between = new();
     private readonly MeshSketch _cut = new();
@@ -159,6 +162,14 @@ public partial class HouseModel(
             }
             if (clear >= 1) _fading?.TweenCallback(Callable.From(() => node.Visible = false)).SetDelay(seconds);
         }
+        ShowWhole(_open == HouseFloors.None && !isGradual);
+        if (_open == HouseFloors.None) _fading?.TweenCallback(Callable.From(() => ShowWhole(true))).SetDelay(seconds);
+    }
+
+    private void ShowWhole(bool isWhole)
+    {
+        _whole.Node.Visible = isWhole;
+        foreach (var part in _parts) part.Visible = !isWhole;
     }
 
     private bool _isBuilt;
@@ -189,12 +200,18 @@ public partial class HouseModel(
         foreach (var slice in new[] { _low, _middle, _upper, _top })
         {
             AddChild(slice.Node);
-            Add(slice.Node, slice.Walls, plasterMaterial);
-            Add(slice.Node, slice.Wood, woodMaterial);
-            if (Add(slice.Node, slice.Trifles, woodMaterial) is { } trifles) trifles.VisibilityRangeEnd = 60;
-            Add(slice.Node, slice.Glass, glassMaterial);
-            Add(slice.Node, slice.Brick, brickMaterial);
+            Part(slice, slice.Walls, _whole.Walls, plasterMaterial);
+            // Each of them would be drawn again for every shadow map. Under a sound roof the walls and the tiles cast all that is seen.
+            Part(slice, slice.Wood, _whole.Wood, woodMaterial, damage > 0);
+            if (Add(slice.Node, slice.Trifles, woodMaterial) is { } trifles) (trifles.VisibilityRangeEnd, trifles.CastShadow) = (60, GeometryInstance3D.ShadowCastingSetting.Off);
+            Part(slice, slice.Glass, _whole.Glass, glassMaterial, castsShadow: false);
+            Part(slice, slice.Brick, _whole.Brick, brickMaterial);
         }
+        AddChild(_whole.Node);
+        Join(_whole.Walls, plasterMaterial);
+        Join(_whole.Wood, woodMaterial, damage > 0);
+        Join(_whole.Glass, glassMaterial, castsShadow: false);
+        Join(_whole.Brick, brickMaterial);
         AddChild(_between);
         if (layout is not null)
         {
@@ -210,6 +227,19 @@ public partial class HouseModel(
             }
         }
         Uncover(isGradual: false);
+
+        void Part(Slice slice, MeshSketch sketch, MeshSketch whole, Material material, bool castsShadow = true)
+        {
+            if (Add(slice.Node, sketch, material) is not { } part) return;
+            if (!castsShadow) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _parts.Add(part);
+            whole.Append(sketch);
+        }
+
+        void Join(MeshSketch sketch, Material material, bool castsShadow = true)
+        {
+            if (Add(_whole.Node, sketch, material) is { } part && !castsShadow) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
 
         static MeshInstance3D? Add(Node3D parent, MeshSketch sketch, Material material)
         {
@@ -452,14 +482,19 @@ public partial class HouseModel(
         }
 
         wood.Box(new Vector3(middle, o.Bottom + 0.03f, 0.04f), new Vector3(o.Width + 0.16f, 0.06f, 0.24f));
-        wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
-        wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
         // Glass breaks long before a wall does.
         if (_random.NextSingle() >= damage * 4)
             above.Glass.Quad(new(o.Left, o.Top, depth), new(o.Right, o.Top, depth), new(o.Right, o.Bottom, depth), new(o.Left, o.Bottom, depth));
         // Every window keeps its own fate, so that a shutter hangs until it is torn off for good.
         var wall = wood.Place.Origin;
-        var fate = new Random(seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10));
+        var number = seed * 7919 + (int)(o.Left * 10) * 389 + (int)(o.Bottom * 10) * 97 + (int)(wall.X * 10) * 31 + (int)(wall.Z * 10);
+        var fate = new Random(number);
+        // The thin bars go soon after the glass.
+        if (new Random(number + 1).NextSingle() >= damage * 2)
+        {
+            wood.Box(new Vector3(middle, o.Bottom + o.Height / 2, depth), new Vector3(0.05f, o.Height, 0.06f));
+            wood.Box(new Vector3(middle, o.Bottom + o.Height * 0.62f, depth), new Vector3(o.Width, 0.045f, 0.06f));
+        }
         if (style.Shutters is { } shutters && fate.Next(4) < 3)
         {
             if (fate.NextSingle() >= damage * 0.9f) AddShutter(o.Left - 0.27f);

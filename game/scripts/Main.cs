@@ -424,6 +424,7 @@ public partial class Main : Node3D
         }
         var vehicles = new VehicleView(session, _army);
         _army.Vehicles = vehicles;
+        if (Inspection.IsWanted) Scatter.Closeness = Inspection.Closeness;
         var field = new BattlefieldView(session.Map, hasFlags: !isOperation && practice is null);
         if (session is LocalSession local && inspection is null) _autoSave = new AutoSave(local, ViewNow, () => _guide?.NoteSave());
         Node[] parts =

@@ -256,7 +256,7 @@ internal sealed class AttackPlan(DrawnMission mission, Vector2 objective, float 
         {
             var distance = Vector2.Distance(place, objective);
             if (distance < ClosestSupport || !IsUsable(place, here)) return;
-            var view = World.Exposure.At(place, [objective]);
+            var view = World.Exposure.At(place, objective);
             if (view < 0.3f) return;
             var cover = World.Cover.Protection(World.Map.CellOf(place), objective - place, Stance.Kneeling) / 100f;
             var points = 2 * view + 0.6f * cover - Vector2.Distance(place, from) / 150 - MathF.Abs(distance - 90) / 300 + bonus;
