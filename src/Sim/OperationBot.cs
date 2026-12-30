@@ -43,6 +43,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>A jammer has to cover the squads in front, so it keeps close to them.</summary>
     private const float JammerMetres = 12;
 
+    /// <summary>The mortar that goes with its gathered attacks comes after so many fighting squads.</summary>
+    private const int FightersForMortar = 5;
+
     /// <summary>With this many fighting squads it can afford a vehicle, with so many more a second one.</summary>
     private const int FightersForVehicle = 3;
     private const int FightersForSecond = 4;
@@ -162,7 +165,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             (Has(StructureKind.Armoury) ? null : StructureKind.Armoury, null),
             (null, _hasMetDrones && Stands(StructureKind.Armoury) && Count(SquadType.Jammer) == 0 ? SquadType.Jammer : null),
             (null, _hasMetVehicles && Stands(StructureKind.Armoury) && Count(SquadType.AntiTank) == 0 ? SquadType.AntiTank : null),
-            (null, Skill.Storms && Stands(StructureKind.Armoury) && Count(SquadType.Mortar) == 0 ? SquadType.Mortar : null),
+            // A machine gun is worth more than anything else that comes from the armoury. Without it the sites are lost again on small maps, where there are few men.
+            (null, Skill.Storms && Stands(StructureKind.Armoury) && Count(SquadType.MachineGun) == 0 ? SquadType.MachineGun : null),
+            (null, Skill.Storms && fighters >= FightersForMortar && Stands(StructureKind.Armoury) && Count(SquadType.Mortar) == 0 ? SquadType.Mortar : null),
             (null, fighters < Math.Min(3, most) ? Fighter() : null),
             // Drones go on costing supply, so the aid station must not wait until they are there.
             (Has(StructureKind.AidStation) ? null : StructureKind.AidStation, null),
