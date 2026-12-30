@@ -61,7 +61,9 @@ public static class Manual
         [
             .. Enum.GetValues<WeaponType>().Select(Page),
             new(Topic.HandGrenade, "Handgranate", "Jeder Soldat hat welche. Von selbst wirft er sie auf Gegner in der Nähe und vor dem Säubern in ein Haus. Mit „Handgranate“ auf der Befehlskarte bestimmst du die Stelle.",
-                "Wer eine neben sich landen sieht, springt weg oder wirft sich hin. In Räumen wirkt sie stärker.") { Facts = ManualFacts.OfHandGrenade(), Links = [Deed.Grenade, Topic.Houses] },
+                "Wer eine neben sich landen sieht, springt weg oder wirft sich hin. In Räumen wirkt sie stärker.",
+                "Ins Obergeschoss kommt sie von draußen nur durch ein Fenster und nur aus der Nähe. Nicht jeder Wurf geht hinein: Was die Wand trifft, fällt vor das Haus zurück. Von selbst wirft ein Soldat deshalb nur so, wenn keiner seiner Kameraden vor dem Haus steht. Auf deinen Befehl wirft er immer, wenn er an das Fenster herankommt.")
+                { Facts = ManualFacts.OfHandGrenade(), Links = [Deed.Grenade, Topic.Houses] },
             new(Topic.SmokeGrenade, "Rauchgranate", "Rauch nimmt beiden Seiten die Sicht. Trupps werfen ihn von selbst, wenn sie sich zurückziehen oder Verwundete holen, und auf Befehl dorthin, wo du ihn brauchst.",
                 "Wer durch Rauch läuft, wird erst auf wenige Schritte gesehen.") { Facts = ManualFacts.OfSmokeGrenade(), Links = [Deed.Smoke, FireKind.Smoke] },
             .. Enum.GetValues<GearType>().Where(type => type != GearType.None).Select(Page),
