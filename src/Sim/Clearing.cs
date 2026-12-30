@@ -29,6 +29,22 @@ internal sealed class Clearing(World world, Squad squad)
     /// <summary>The stack reaches this far back from the door.</summary>
     private const float StackMetres = 7;
 
+    /// <summary>The cells looked at for it: this many back from the door and to each side of it.</summary>
+    private const int StackDepth = 5;
+    private const int StackWidth = 4;
+
+    /// <summary>With one of their own still in the way of the grenade or on his way to the door, the thrower waits this long.</summary>
+    private const float LongestWaitSeconds = 6;
+
+    /// <summary>At one door a grenade is called this often at most.</summary>
+    private const int MostCalls = 2;
+
+    /// <summary>A man this far beyond the reach of the grenade stays where he is when it is called.</summary>
+    private const float FarMetres = 3;
+
+    /// <summary>Slower than this a man counts as standing still, in metres a second.</summary>
+    private const float StillSpeed = 0.3f;
+
     private enum Phase : byte
     {
         Stack,
@@ -54,6 +70,10 @@ internal sealed class Clearing(World world, Squad squad)
     private Phase _phase;
     private int _phaseStart;
     private int _lastEnemy;
+    private int _waitsSince;
+    private Soldier? _thrower;
+    private int _grenadesLeft;
+    private int _calls;
     private float _wayToDoor;
 
     public Building House => _house;
@@ -103,6 +123,13 @@ internal sealed class Clearing(World world, Squad squad)
         ApproachStairs(storey);
     }
 
+    /// <summary>
+    /// True for a man of the team who has come up to the door, until the team goes in: he stays behind
+    /// his piece of wall, and looks for no better cover in the room that is still to be taken.
+    /// </summary>
+    public bool HoldsStill(Soldier soldier) => _phase != Phase.Enter && _team.Contains(soldier)
+        && (_phase == Phase.Grenade || Vector2.Distance(soldier.Position, Centre(_door)) < StackMetres);
+
     public Advance? AdvanceOf(Soldier soldier) =>
         _team.Contains(soldier) ? new Advance(_phase == Phase.Enter ? "Dringt ein" : _toStorey != _fromStorey ? "Sammelt an der Treppe" : "Sammelt an der Tür", IsExact: true) : null;
 
@@ -122,12 +149,30 @@ internal sealed class Clearing(World world, Squad squad)
             case Phase.Stack:
                 if (atDoor.Count < Math.Min(2, able.Count) && PhaseSeconds < LongestStackSeconds + _wayToDoor * SecondsForEachMetre) break;
                 if (atDoor.Count == 0) return Fail(_toStorey != _fromStorey ? "niemand kam bis an die Treppe" : "niemand kam bis an die Tür");
-                if (!ThrowIn(atDoor)) Enter(atDoor, able);
+                var goesIn = ThrowIn(atDoor);
+                if (goesIn is null)
+                {
+                    if (_waitsSince == 0) _waitsSince = world.Tick;
+                    if (world.Tick - _waitsSince < World.Ticks(LongestWaitSeconds)) break;
+                }
+                if (goesIn != true) Enter(atDoor, able);
                 break;
             case Phase.Grenade:
-                var isThrown = PhaseSeconds > 2 && !_team.Any(m => m.Duty?.Kind == ActionKind.ThrowGrenade)
-                    && !world.Grenades.IsLiveNear(Centre(_door), Balance.Default.Grenades.Radius);
-                if (isThrown || PhaseSeconds > LongestGrenadeSeconds) Enter(atDoor, able);
+                // Nobody goes in while it lies there with its fuse burning.
+                if (world.Grenades.IsLiveNear(Centre(_door), Balance.Default.Grenades.Radius)) break;
+                var isThrown = PhaseSeconds > 2 && !_team.Any(m => m.Duty?.Kind == ActionKind.ThrowGrenade);
+                if (!isThrown && PhaseSeconds <= LongestGrenadeSeconds) break;
+                // Whoever has not got round to throwing by now keeps his grenade.
+                foreach (var man in _team.Where(m => m.Duty is { Kind: ActionKind.ThrowGrenade, Action: null })) man.Duty = null;
+                if (_team.Any(m => m.Duty?.Kind == ActionKind.ThrowGrenade)) break;
+                // He held it back because one of his own had got in its way: once more, when the man is out of it.
+                if (_thrower is { } thrower && thrower.Grenades == _grenadesLeft && _calls < MostCalls)
+                {
+                    _phase = Phase.Stack;
+                    _waitsSince = 0;
+                    break;
+                }
+                Enter(atDoor, able);
                 break;
             case Phase.Enter:
                 var inside = able.Where(m => m.Climbed is null && RoomAt(m.Position, m.Storey) == _room).ToList();
@@ -168,6 +213,8 @@ internal sealed class Clearing(World world, Squad squad)
         (_fromStorey, _toStorey) = (1 - storey, storey);
         _phase = Phase.Stack;
         _phaseStart = world.Tick;
+        _waitsSince = 0;
+        (_thrower, _calls) = (null, 0);
         _wayToDoor = 0;
 
         var room = CellsOf(RoomAt(near, _fromStorey)).Where(cell => cell != near && (_fromStorey == 0 ? world.Places.CanStandAt(cell.X, cell.Z) : Places.CanStandUpstairs(_house, cell.X, cell.Z)))
@@ -185,47 +232,92 @@ internal sealed class Clearing(World world, Squad squad)
         _room = RoomAt((door.X + into.X, door.Z + into.Z), storey);
         _phase = Phase.Stack;
         _phaseStart = world.Tick;
+        _waitsSince = 0;
+        (_thrower, _calls) = (null, 0);
 
         var front = (X: door.X - into.X, Z: door.Z - into.Z);
         var side = (X: -into.Z, Z: into.X);
+        var fromRoom = RoomAt(front, storey);
+        var isInside = storey > 0 || world.Map.HouseAt(front.X, front.Z) is not null;
+        var room = CellsOf(_room).Select(Centre).ToList();
         var places = new List<(int X, int Z)>();
-        for (var back = 0; back < 4; back++)
+        var inView = new List<(int X, int Z)>();
+        for (var back = 0; back <= StackDepth; back++)
         {
-            for (var step = back == 0 ? 1 : 0; step <= 2; step++)
+            for (var step = back == 0 ? 1 : 0; step <= StackWidth; step++)
             {
                 foreach (var sign in step == 0 ? (ReadOnlySpan<int>)[1] : [1, -1])
                 {
                     var cell = (X: front.X - into.X * back + side.X * step * sign, Z: front.Z - into.Z * back + side.Z * step * sign);
+                    if (Vector2.Distance(Centre(cell), Centre(door)) > StackMetres - 1) continue;
                     var isFree = storey > 0 ? _house.Contains(cell.X, cell.Z) && Places.CanStandUpstairs(_house, cell.X, cell.Z) : world.Places.CanStandAt(cell.X, cell.Z) && world.Map.HouseAt(cell.X, cell.Z) == world.Map.HouseAt(front.X, front.Z);
-                    if (isFree) places.Add(cell);
+                    if (!isFree || (isInside && RoomAt(cell, storey) != fromRoom)) continue;
+                    // Beside the door means out of the way of what comes through it: of the enemy's bullets and of their own grenade.
+                    (room.Any(place => world.Grenades.GetsAt(place, storey, cell, storey)) ? inView : places).Add(cell);
                 }
             }
         }
+        places = [.. places.OrderBy(cell => Vector2.DistanceSquared(Centre(cell), Centre(door)))];
+        // In a room too small for that the rest stand as far to the side as there is room.
+        places.AddRange(inView.OrderByDescending(cell => MathF.Abs(Vector2.Dot(Centre(cell) - Centre(door), new Vector2(side.X, side.Z)))));
         var facing = Formations.Facing(new Vector2(into.X, into.Z));
         var men = _team.Where(IsAble).OrderBy(m => Vector2.Distance(m.Position, Centre(door))).ToList();
         for (var i = 0; i < men.Count; i++) men[i].Receive(Centre(places.Count == 0 ? front : places[Math.Min(i, places.Count - 1)]), facing, storey);
     }
 
-    /// <summary>A grenade through the door, where the enemy is believed to be or into the middle of the room.</summary>
-    private bool ThrowIn(List<Soldier> atDoor)
+    /// <summary>
+    /// A grenade through the door, where the enemy is believed to be or into the middle of the room.
+    /// Never into a room in which their own men are, and not while it would get at one of them
+    /// through the door: then the answer is null, and the thrower waits a moment.
+    /// </summary>
+    private bool? ThrowIn(List<Soldier> atDoor)
     {
         var room = CellsOf(_room);
+        if (_room >= 0 && world.Soldiers.Any(m => m.Squad.Player == squad.Player && m.Condition.IsAlive && m.Vehicle is null && RoomAt(m.Position, m.Storey) == _room
+            && m.Storey == _toStorey && world.Map.HouseAt(m.Position) == _house)) return false;
         var known = squad.Leader?.Knowledge.Contacts.Where(c => RoomAt(c.Position, c.Storey) == _room)
             .Select(c => c.Position).OrderBy(p => Vector2.Distance(p, Centre(_door))).ToList() ?? [];
-        var targets = known.Concat(room.Select(Centre).OrderBy(p => MathF.Abs(Vector2.Distance(p, Centre(_door)) - 3)));
+        var targets = known.Concat(room.Select(Centre).OrderBy(p => MathF.Abs(Vector2.Distance(p, Centre(_door)) - 3))).Take(6).ToList();
+        var isInTheWay = false;
+        (Soldier Man, Vector2 Target)? found = null;
         foreach (var thrower in atDoor.Where(m => m.Grenades > 0 && m.Duty is null && m.Condition.Pressure < Pressure.Paralysed))
         {
-            foreach (var target in targets.Take(6))
+            foreach (var target in targets)
             {
                 if (!world.Grenades.CanReach(thrower, target, _toStorey)) continue;
-                thrower.Duty = new ThrowGrenadeDuty(world, target, _toStorey);
-                thrower.Reconsider();
-                _phase = Phase.Grenade;
-                _phaseStart = world.Tick;
-                return true;
+                if (world.Grenades.EndangersOwnMen(thrower, target, _toStorey))
+                {
+                    isInTheWay = true;
+                    continue;
+                }
+                found = (thrower, target);
+                break;
             }
+            if (found is not null) break;
         }
-        return false;
+        if (found is not var (man, place)) return isInTheWay ? null : false;
+
+        // "Handgranate!": it flies when everybody near the door has reached his piece of wall and stands still.
+        // Whoever is still far off stays there.
+        var reach = Balance.Default.Grenades.Radius + FarMetres;
+        var isSettled = true;
+        foreach (var other in _team.Where(m => IsAble(m) && m.Climbed is null))
+        {
+            if (Vector2.Distance(other.Position, place) > reach)
+            {
+                if (other.OrderedPlace is not null) other.Receive(other.Position, other.OrderedFacing, other.Storey);
+            }
+            else if (other.OrderedPlace is not null || other.Velocity.Length() > StillSpeed) isSettled = false;
+        }
+        if (!isSettled && (_waitsSince == 0 || world.Tick - _waitsSince < World.Ticks(LongestWaitSeconds))) return null;
+
+        man.Duty = new ThrowGrenadeDuty(world, place, _toStorey);
+        man.Reconsider();
+        (_thrower, _grenadesLeft) = (man, man.Grenades);
+        _calls++;
+        _phase = Phase.Grenade;
+        _phaseStart = world.Tick;
+        return true;
     }
 
     /// <summary>The first two take the corners beside the door, the next two those across the room.</summary>

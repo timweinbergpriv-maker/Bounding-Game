@@ -27,7 +27,7 @@ internal sealed partial class Mind
         var isFree = isWaiting && (!isHoused || home is not null) && self.Duty is null && (Freedom != Freedom.Tight || home is not null) && FireRule != FireRule.Hold;
         var isAble = Condition is { Pressure: < Pressure.Pinned, Wound: < Wound.Severe, Spirit: not Spirit.Broken }
             && self.Weapon.Total > 0;
-        if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || BlockedTarget() is not { } target)
+        if (!isFree || !isAble || _inSight is not null || !self.Squad.IsInCombat || self.Squad.Tactics.HoldsForGrenade(self) || BlockedTarget() is not { } target)
         {
             _blindSince = -1;
             return;
