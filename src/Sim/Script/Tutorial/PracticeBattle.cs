@@ -12,7 +12,7 @@ internal static class PracticeBattle
 
     public static Scenario Create() => Lesson("battle", "Übungsgefecht",
         "Den Bauernhof einnehmen, mit allem, was du gelernt hast.",
-        "Der Hof ist genommen, das Tutorial geschafft. Unter „Operation“ im Hauptmenü warten größere Karten.",
+        "Der Hof ist genommen, die Grundlagen sitzen. Größere Karten findest du im Hauptmenü unter „Neues Spiel“.",
         stage =>
         {
             DeployThree(stage);

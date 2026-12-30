@@ -66,7 +66,8 @@ def main():
         name = text["name"]
         if "same_as" in text:
             continue
-        if text["shown"] not in code:
+        # With its quotes, or a sentence added at the end would go unnoticed.
+        if f'"{text["shown"]}"' not in code:
             print(f"Text im Spiel geändert, neu aufnehmen: {name}")
             # Better no voice than one that says something else than the screen.
             for old in (TARGET / "de" / f"{name}.ogg", TARGET / "de" / f"{name}.ogg.import"):

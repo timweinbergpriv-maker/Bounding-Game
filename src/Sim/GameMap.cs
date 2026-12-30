@@ -488,6 +488,34 @@ public sealed class GameMap
     /// <summary>Height of what stands on the cell, above the ground.</summary>
     public float ObstacleHeight(int x, int z) => _obstacleHeights[Index(x, z)];
 
+    /// <summary>How far from the middle of his cell a man stands who is right behind sandbags or a low wall.</summary>
+    public const float SnugMetres = 0.25f;
+
+    /// <summary>
+    /// The place in the same cell that is right at the sandbags or the wall on that side, or the
+    /// place itself when there is none straight ahead. A man in the middle of his cell is too far off to lay his rifle on them.
+    /// </summary>
+    public Vector2 Snug(Vector2 place, Vector2 towards)
+    {
+        int x = (int)MathF.Floor(place.X), z = (int)MathF.Floor(place.Y);
+        if (!Contains(x, z) || towards.LengthSquared() < 0.0001f || DugAt(x, z) > 0) return place;
+        var step = Vector2.Normalize(towards);
+        bool IsLow(int cx, int cz) => Contains(cx, cz) && this[cx, cz] is Terrain.Sandbags or Terrain.LowWall;
+        int stepX = MathF.Abs(step.X) > 0.38f ? MathF.Sign(step.X) : 0, stepZ = MathF.Abs(step.Y) > 0.38f ? MathF.Sign(step.Y) : 0;
+        var shift = new Vector2(stepX != 0 && IsLow(x + stepX, z) ? stepX : 0, stepZ != 0 && IsLow(x, z + stepZ) ? stepZ : 0);
+        return shift == Vector2.Zero ? place : new Vector2(x + 0.5f, z + 0.5f) + shift * SnugMetres;
+    }
+
+    /// <summary>True for a place right at sandbags or a wall, as <see cref="Snug"/> gives it.</summary>
+    public bool IsSnug(Vector2 place)
+    {
+        var middle = new Vector2(MathF.Floor(place.X) + 0.5f, MathF.Floor(place.Y) + 0.5f);
+        var off = place - middle;
+        if (off.LengthSquared() < 0.0001f) return false;
+        var snug = Snug(middle, off);
+        return snug != middle && Vector2.DistanceSquared(snug, place) < 0.0001f;
+    }
+
     /// <summary>Nothing in the cell reaches higher than this: its highest corner plus what stands on it.</summary>
     public float TopOf(int x, int z) => _tops[Index(x, z)];
 

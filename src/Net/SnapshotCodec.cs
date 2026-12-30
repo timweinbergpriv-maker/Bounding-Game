@@ -29,6 +29,9 @@ internal static class SnapshotCodec
     /// <summary>Whether he sits in a vehicle shares a byte with the stance.</summary>
     private const byte AboardBit = 128;
     private const byte DownBit = 64;
+    private const byte StanceMask = 3;
+    private const int RestShift = 2;
+    private const byte RestMask = 7;
 
     [Flags]
     private enum SoldierPart : uint
@@ -367,7 +370,8 @@ internal static class SnapshotCodec
         if (now.X != before.X || now.Y != before.Y) parts |= SoldierPart.Place;
         if (now.Facing != before.Facing) parts |= SoldierPart.Facing;
         if (now.Stance != before.Stance || now.Height != before.Height || now.Activity != before.Activity || now.Level != before.Level
-            || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard || now.IsDown != before.IsDown) parts |= SoldierPart.Posture;
+            || now.Gesture != before.Gesture || now.IsAboard != before.IsAboard || now.IsDown != before.IsDown
+            || now.Rest != before.Rest || now.RestHeight != before.RestHeight) parts |= SoldierPart.Posture;
         if (now.Wound != before.Wound) parts |= SoldierPart.Wound;
         if (now.DestinationX != before.DestinationX || now.DestinationY != before.DestinationY) parts |= SoldierPart.Destination;
         if (now.Pressure != before.Pressure || now.Spirit != before.Spirit || now.IsBleeding != before.IsBleeding || now.IsTended != before.IsTended || now.GoesUpstairs != before.GoesUpstairs || now.Experience != before.Experience) parts |= SoldierPart.Mood;
@@ -395,7 +399,9 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Facing)) writer.Int((short)(now.Facing - before.Facing));
         if (parts.HasFlag(SoldierPart.Posture))
         {
-            writer.Byte((byte)(now.Stance | (now.IsAboard ? AboardBit : 0) | (now.IsDown ? DownBit : 0)));
+            // His stance, what his rifle lies on and two flags share a byte. Only a rifle laid on something has a height to tell.
+            writer.Byte((byte)(now.Stance | now.Rest << RestShift | (now.IsAboard ? AboardBit : 0) | (now.IsDown ? DownBit : 0)));
+            if (now.Rest != 0) writer.Byte(now.RestHeight);
             writer.Byte(now.Height);
             // How he moves and what his hands do share a byte.
             writer.Byte((byte)(now.Activity | now.Gesture << ActivityBits));
@@ -441,10 +447,13 @@ internal static class SnapshotCodec
         if (parts.HasFlag(SoldierPart.Facing)) soldier = soldier with { Facing = (ushort)(before.Facing + reader.Int()) };
         if (parts.HasFlag(SoldierPart.Posture))
         {
-            byte stance = reader.Byte(), height = reader.Byte(), doing = reader.Byte();
+            var stance = reader.Byte();
+            var rest = (byte)(stance >> RestShift & RestMask);
+            var restHeight = rest != 0 ? reader.Byte() : (byte)0;
+            byte height = reader.Byte(), doing = reader.Byte();
             soldier = soldier with
             {
-                Stance = (byte)(stance & ~(AboardBit | DownBit)), IsAboard = (stance & AboardBit) != 0, IsDown = (stance & DownBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
+                Stance = (byte)(stance & StanceMask), Rest = rest, RestHeight = restHeight, IsAboard = (stance & AboardBit) != 0, IsDown = (stance & DownBit) != 0, Height = height, Activity = (byte)(doing & ((1 << ActivityBits) - 1)), Gesture = (byte)(doing >> ActivityBits), Level = reader.Byte(),
             };
         }
         if (parts.HasFlag(SoldierPart.Wound)) soldier = soldier with { Wound = reader.Byte() };

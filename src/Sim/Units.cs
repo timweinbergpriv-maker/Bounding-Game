@@ -159,6 +159,16 @@ public sealed class Soldier
     internal float? RaisedTo { get; set; }
 
     public float EyeHeight => RaisedTo ?? Balance.Default.Postures.StanceEyeHeights[Stance];
+
+    /// <summary>How far below an edge his eyes may be while his rifle still lies on it.</summary>
+    private const float RestSlack = 0.05f;
+
+    /// <summary>
+    /// The edge his rifle lies on: he stands still at it, looks over it and is up, not ducked behind
+    /// it. Null for a man anywhere else, on his way, lying flat or out of the fight.
+    /// </summary>
+    public Edge? Rest => Condition.IsConscious && Vehicle is null && Stance != Stance.Prone && !IsKnockedDown && Velocity.LengthSquared() < 0.01f
+        && World.EdgeAt(Position, Formations.Direction(Facing)) is { } edge && EyeHeight >= edge.Height - RestSlack ? edge : null;
     public float TopHeight => EyeHeight + Balance.Default.Postures.Headroom;
     internal Vector3 Eyes => Above(EyeHeight);
     internal Vector3 Top => Above(TopHeight - 0.1f);
@@ -186,8 +196,9 @@ public sealed class Soldier
     }
 
     /// <summary>
-    /// Ducks from a firing position. Whoever fired over a sill or a low wall goes down behind it
-    /// altogether; whoever had to stand up for it kneels.
+    /// Ducks from a firing position. Whoever fired over something low goes down behind it
+    /// altogether; whoever had to stand up for it kneels. Under a sill, behind sandbags or a wall
+    /// he squats instead of lying flat.
     /// </summary>
     internal void LowerTo(float eyeHeight, bool isIndoors = false)
     {
@@ -623,6 +634,19 @@ public sealed class Squad
             foreach (var post in posts.OrderByDescending(post => Vector2.DistanceSquared(post, from)).ThenBy(post => post.Y).ThenBy(post => post.X))
             {
                 var man = men.OrderBy(one => Vector2.DistanceSquared(one.Position, post)).ThenBy(one => one.Id).First();
+                men.Remove(man);
+                man.Receive(post, facing);
+            }
+            if (men.Count == 0) return;
+            centre -= Formations.Direction(facing) * 4;
+        }
+        // Sent to sandbags or a low wall, everyone who has room takes a place right behind them.
+        if (_world.Works.BreastworkAt(centre, men.Count, facing, this) is [_, ..] breastwork)
+        {
+            men = [.. men];
+            foreach (var post in breastwork.OrderBy(post => Vector2.Dot(post, Formations.Right(facing))).ThenBy(post => post.Y).ThenBy(post => post.X))
+            {
+                var man = men.OrderBy(one => Vector2.Dot(one.Position, Formations.Right(facing))).ThenBy(one => one.Id).First();
                 men.Remove(man);
                 man.Receive(post, facing);
             }
