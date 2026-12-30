@@ -470,6 +470,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         world.Report(squad, "Kein Schussfeld. Brauchen neue Stellung.");
     }
 
+    /// <summary>True while the squad clears a house and he waits at the door to the next room: he stays behind his piece of wall.</summary>
+    public bool HoldsForGrenade(Soldier soldier) => Drill == Drill.Clear && _clearing.HoldsStill(soldier);
+
     /// <summary>A hand grenade at a place named by the player, thrown by the nearest man who can get it there.</summary>
     public void ThrowGrenade(Vector2 target)
     {

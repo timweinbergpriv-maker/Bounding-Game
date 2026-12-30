@@ -361,7 +361,7 @@ internal sealed partial class Mind(World world, Soldier self)
 
     private void ConsiderCover(Contact? threat)
     {
-        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch) return;
+        if (threat is null || Condition.Wound == Wound.Severe || world.Tick < _nextSearch || self.Squad.Tactics.HoldsForGrenade(self)) return;
         var danger = MathF.Max(Condition.Suppression / 60, threat.IsVisible ? 0.6f : threat.Uncertainty <= UncertainContactLimit ? 0.35f : 0);
         // Bullets close by are danger enough, also from someone he has not made out. Whoever is out
         // to fetch a man or carries one has other things on his mind, and in a house or a trench he
@@ -514,10 +514,11 @@ internal sealed partial class Mind(World world, Soldier self)
             .Where(c => Vector2.Distance(c.Position, self.Position) is var distance && distance < rules.ThrowRange && (distance > rules.SafeDistance || IsOnAnotherFloor(c)))
             .Where(c => world.IsSheltered(c.Position) || world.Cover.Protection(world.Map.CellOf(c.Position), self.Position - c.Position, Stance.Kneeling) >= 50)
             .OrderBy(c => Vector2.Distance(c.Position, self.Position))
-            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey));
+            .FirstOrDefault(c => !IsNearOwnMen(c.Position, rules.SafeDistance, c.Storey) && world.Grenades.CanReach(self, c.Position, c.Storey)
+                && !world.Grenades.EndangersOwnMen(self, c.Position, c.Storey));
         if (target is null || world.Grenades.IsLiveNear(target.Position, rules.HalfRadius)) return;
         var (place, storey) = (target.Position, target.Storey);
-        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey));
+        Offer(ActionKind.ThrowGrenade, Condition.Pressure >= Pressure.Pinned ? 0.5f : 1, () => new ThrowGrenadeAction(world, place, storey, isCareful: true));
     }
 
     /// <summary>A floor lies between them: what goes off there does nothing to him.</summary>
