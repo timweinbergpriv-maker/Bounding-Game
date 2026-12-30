@@ -316,8 +316,11 @@ internal sealed partial class Navigation(GameMap map)
 
     public float SpeedAt(Vector2 position) => GameMap.Values(map.TerrainAt(position)).Speed;
 
+    /// <summary>The same under a man's feet: upstairs that is a floor, whatever stands on the ground below, such as a wall under a roof.</summary>
+    public float SpeedUnder(Soldier soldier) => soldier.Storey > 0 ? GameMap.Values(Terrain.Floor).Speed : SpeedAt(soldier.Position);
+
     /// <summary>The same for one man: where he knows of a mine he sets his feet with care.</summary>
-    public float SpeedFor(Soldier soldier) => SpeedAt(soldier.Position)
+    public float SpeedFor(Soldier soldier) => SpeedUnder(soldier)
         * (map.IsMineKnown(map.CellOf(soldier.Position), MineKind.Men, soldier.Squad.Player) ? Balance.Default.Works.MineCareSpeed : 1);
 
     /// <summary>Gives way to others. Always weaker than the wish to move on, so nobody blocks a gap.</summary>

@@ -213,7 +213,8 @@ internal sealed class LandPlan
                 if (_draft.IsNear(cx, cz, 1, Terrain.Water)) return false;
             }
         }
-        _draft.Put(Sim.Houses.Plan(x, z, width, depth, height, frontX, frontZ, isInRow) with { Look = Looks.Length == 1 ? Looks[0] : Looks[_dice.Whole(0, Looks.Length - 1)] });
+        var look = Looks.Length == 1 ? Looks[0] : Looks[_dice.Whole(0, Looks.Length - 1)];
+        _draft.Put(Sim.Houses.Plan(x, z, width, depth, height, frontX, frontZ, isInRow, hasFlatRoof: look == HouseLook.Adobe) with { Look = look });
         return true;
     }
 

@@ -85,6 +85,9 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     public const float WindowTop = 2.1f;
     public const float BreachTop = 2.4f;
 
+    /// <summary>How far the walls of a house with a roof to walk on stand above that roof.</summary>
+    public const float ParapetHeight = 0.9f;
+
     private const float DamagedFrom = 0.08f;
     private const float ShatteredFrom = 0.5f;
 
@@ -97,12 +100,22 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
     /// <summary>The way to the upper floor. Null in a house without one, and in those of matches saved before there were any.</summary>
     public Stairs? Stairs { get; init; }
 
+    /// <summary>
+    /// True where the upper floor is the flat roof itself. Nothing is over it, the outer walls go on
+    /// as a parapet, with a place to fire from over every window below, and the walls between the rooms end under it.
+    /// </summary>
+    [field: IfMissing(false)]
+    public bool HasTerrace { get; init; }
+
+    /// <summary>How high the wall in a cell stands above the ground floor.</summary>
+    internal float WallTopAt(int x, int z) => HasTerrace && Outward(x, z) == (0, 0) ? StoreyHeight : Height;
+
     /// <summary>What a cell of the upper floor is to somebody who walks there: a floor, a doorway, a window to stand at, or closed.</summary>
     public Terrain UpstairsAt(int x, int z)
     {
         if (Stairs is not { } stairs || !Contains(x, z)) return Terrain.Building;
-        if (!IsWall(x, z)) return stairs.Covers(x, z) ? Terrain.Stairs : Terrain.Floor;
         var (outX, outZ) = Outward(x, z);
+        if (!IsWall(x, z) || HasTerrace && (outX, outZ) == (0, 0)) return stairs.Covers(x, z) ? Terrain.Stairs : Terrain.Floor;
         foreach (var opening in Openings)
         {
             if ((opening.X, opening.Z) != (x, z)) continue;
@@ -196,6 +209,10 @@ public sealed record Building(int X, int Z, int Width, int Depth, float Height)
         var isCorner = (x == X || x == X + Width - 1) && (z == Z || z == Z + Depth - 1);
         return isCorner || (uint)(x / 2 * 73856093 ^ z / 2 * 19349663) % 100 < 45 ? Terrain.Stump : Terrain.Rubble;
     }
+
+    /// <summary>Lower and upper edge of an opening of this house above its ground floor. Over the parapet of a roof nothing is in the way.</summary>
+    public (float Bottom, float Top) GapOf(Opening opening) =>
+        HasTerrace && opening.Storey > 0 ? (StoreyHeight + ParapetHeight, StoreyHeight + 100) : Gap(opening);
 
     /// <summary>Lower and upper edge of an opening above the ground floor.</summary>
     public static (float Bottom, float Top) Gap(Opening opening)
@@ -571,7 +588,7 @@ public sealed class GameMap
             {
                 if (!Contains(x, z)) continue;
                 _houses[Index(x, z)] = building;
-                if (building.IsWall(x, z)) Set(x, z, Terrain.Building, building.Height);
+                if (building.IsWall(x, z)) Set(x, z, Terrain.Building, building.WallTopAt(x, z));
                 else Set(x, z, building.Stairs?.Covers(x, z) == true ? Terrain.Stairs : Terrain.Floor);
             }
         }
@@ -579,12 +596,12 @@ public sealed class GameMap
         {
             var (x, z) = group.Key;
             if (!Contains(x, z) || !building.IsWall(x, z)) continue;
-            _gaps[Index(x, z)] = [.. group.Select(Building.Gap)];
+            _gaps[Index(x, z)] = [.. group.Select(building.GapOf)];
             var below = group.Where(opening => opening.Storey == 0).Select(opening => (OpeningKind?)opening.Kind).FirstOrDefault();
             // Nobody gets to a window behind the stairs. Eyes and bullets still pass.
             var (outX, outZ) = building.Outward(x, z);
             if (below == OpeningKind.Window && building.Stairs?.Covers(x - outX, z - outZ) == true) continue;
-            if (below is { } kind) Set(x, z, kind == OpeningKind.Door ? Terrain.Door : Terrain.Window, building.Height);
+            if (below is { } kind) Set(x, z, kind == OpeningKind.Door ? Terrain.Door : Terrain.Window, building.WallTopAt(x, z));
         }
         building.Rooms = FindRooms(building);
     }
@@ -626,8 +643,8 @@ public sealed class GameMap
     private void Breach(Building house, int x, int z)
     {
         house.Openings = [.. house.Openings.Where(o => (o.X, o.Z) != (x, z) || o.Storey > 0), new Opening(x, z, OpeningKind.Breach)];
-        _gaps[Index(x, z)] = [.. house.Openings.Where(o => (o.X, o.Z) == (x, z)).Select(Building.Gap)];
-        Set(x, z, Terrain.Breach, house.Height);
+        _gaps[Index(x, z)] = [.. house.Openings.Where(o => (o.X, o.Z) == (x, z)).Select(house.GapOf)];
+        Set(x, z, Terrain.Breach, house.WallTopAt(x, z));
     }
 
     /// <summary>The house falls in: from now on its place is open ground full of rubble.</summary>

@@ -184,6 +184,9 @@ public sealed class Soldier
         && World.EdgeAt(Position, Formations.Direction(Facing)) is { } edge && EyeHeight >= edge.Height - RestSlack ? edge : null;
     public float TopHeight => EyeHeight + Balance.Default.Postures.Headroom;
     internal Vector3 Eyes => Above(EyeHeight);
+
+    /// <summary>True on a flat roof that men walk on: nothing is over him, and only its parapet around him.</summary>
+    internal bool IsOnRoof => Storey > 0 && Climbed is null && World.Map.HouseAt(Position) is { HasTerrace: true };
     internal Vector3 Top => Above(TopHeight - 0.1f);
 
     internal RandomStream Random { get; }
@@ -869,16 +872,18 @@ public sealed class Squad
         var posts = new List<(Vector2 Place, float Facing, bool IsFront, int Storey)>();
         posts.AddRange(front.Select(o => (o.Place, o.Facing, true, o.Storey)));
         // A second man fires out of the room over the one at the window.
+        // Not on a roof: there the parapet is all there is, and behind the man who kneels at it nothing covers a second one.
         foreach (var o in front)
         {
             var behind = o.Place - o.Out;
-            if (IsRoom(behind, o.Storey)) posts.Add((behind, o.Facing, true, o.Storey));
+            if (!IsRoof(o.Storey) && IsRoom(behind, o.Storey)) posts.Add((behind, o.Facing, true, o.Storey));
         }
         posts.AddRange(flanks.Select(o => (o.Place, o.Facing, false, o.Storey)));
         posts.AddRange(rear.Take(1).Select(o => (o.Place, o.Facing, false, o.Storey)));
         // Against the wall between the windows no bullet finds a man, and the window is one step away.
         foreach (var o in front)
         {
+            if (IsRoof(o.Storey)) continue;
             var along = new Vector2(-o.Out.Y, o.Out.X);
             foreach (var step in new[] { 1, -1 })
             {
@@ -895,6 +900,8 @@ public sealed class Squad
         var taken = TakenByOthers(house);
         if (taken.Count > 0) posts.RemoveAll(post => taken.Contains((map.CellOf(post.Place), post.Storey)));
         return posts;
+
+        bool IsRoof(int storey) => storey > 0 && house.HasTerrace;
 
         bool IsRoom(Vector2 place, int storey) => storey > 0
             ? house.UpstairsAt((int)place.X, (int)place.Y) == Terrain.Floor && Places.CanStandUpstairs(house, (int)place.X, (int)place.Y)

@@ -166,12 +166,13 @@ internal sealed class Grenades(World world)
             var distance = Vector2.Distance(thrower.Position, middle);
             var off = Vector2.Distance(middle, target);
             if (off > nearest || distance > Rules.WindowRange || Vector2.Dot(thrower.Position - middle, outward) < 1) continue;
-            var (bottom, top) = Building.Gap(opening);
+            var (bottom, top) = house.GapOf(opening);
             var before = middle + outward * 0.7f;
             var inside = IsOpen(middle - outward, 1) ? middle - outward : middle;
-            var share = Math.Clamp((distance - WindowNear) / MathF.Max(Rules.WindowRange - WindowNear, 0.1f), 0, 1);
+            // A whole roof is easier to hit than a window: over the parapet it goes from any distance he can throw that high.
+            var share = house.HasTerrace ? 0 : Math.Clamp((distance - WindowNear) / MathF.Max(Rules.WindowRange - WindowNear, 0.1f), 0, 1);
             (best, nearest) = ((inside, middle + outward * 2, outward, float.Lerp(Rules.WindowChanceNear, Rules.WindowChanceFar, share),
-                new Vector3(before.X, house.Floor + (bottom + top) / 2, before.Y)), off);
+                new Vector3(before.X, house.Floor + (house.HasTerrace ? bottom + 0.4f : (bottom + top) / 2), before.Y)), off);
         }
         return best;
     }
@@ -395,7 +396,7 @@ internal sealed class DodgeAction(World world, Vector2 grenade) : SoldierAction(
         }
         var ahead = away.Length() < 0.1f ? Formations.Direction(soldier.Facing + MathF.PI) : Vector2.Normalize(away);
         soldier.Stance = Stance.Standing;
-        soldier.WantedVelocity = ahead * Balance.Default.Movement.Speeds[Approach.Fast] * world.Navigation.SpeedAt(soldier.Position);
+        soldier.WantedVelocity = ahead * Balance.Default.Movement.Speeds[Approach.Fast] * world.Navigation.SpeedUnder(soldier);
         soldier.WantedFacing = Formations.Facing(ahead);
         return ActionStatus.Running;
     }

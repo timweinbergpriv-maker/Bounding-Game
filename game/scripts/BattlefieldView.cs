@@ -284,12 +284,14 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         {
             // Holes are only shown once the player knows of them.
             if (opening.Kind == OpeningKind.Breach) continue;
+            // Over the parapet of a roof men look out anywhere: there is no window in it.
+            if (building.HasTerrace && opening.Storey > 0) continue;
             var isInside = Array.IndexOf(building.InnerWalls, (opening.X, opening.Z)) >= 0;
             holes.Add(new HouseModel.Hole(LocalTo(place, opening.X, opening.Z), opening.Kind == OpeningKind.Door, opening.Storey > 0, isInside));
         }
         var innerWalls = new List<Vector3>();
         foreach (var (x, z) in building.InnerWalls) innerWalls.Add(LocalTo(place, x, z));
-        return new HouseModel.Layout(holes, innerWalls, building.Stairs is { } stairs ? FlightOf(building, stairs, place) : null);
+        return new HouseModel.Layout(holes, innerWalls, building.Stairs is { } stairs ? FlightOf(building, stairs, place) : null, building.HasTerrace);
     }
 
     private static HouseModel.Flight FlightOf(Building building, Stairs stairs, Transform3D place)
