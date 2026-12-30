@@ -365,7 +365,8 @@ public static class Manual
         yield return new(Topic.Cover, "Deckung",
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",
             "Deine Leute suchen sich Deckung von selbst, sobald geschossen wird. Das tun sie auch, wenn sie den Schützen noch nicht ausgemacht haben. Ist nichts in der Nähe und das Feuer lässt nach, laufen sie in ein Haus in der Nähe, in dem sie keinen Gegner kennen.",
-            "Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.")
+            "Mit einem Rechtsklick auf eine Mauer, ein Haus oder einen Graben schickst du sie gezielt dorthin.",
+            "Hinter Sandsäcken und niedrigen Mauern stellt sich jeder direkt an die Kante und schaut darüber. Zum Schießen kommt er hoch, dazwischen duckt er sich dahinter. Flach hinlegen würde ihm dort nichts nützen, denn im Liegen kann niemand über die Kante schießen. Im Graben steht er am Rand, am Fenster an der Fensterbank.")
         {
             Links = [WorkKind.Trench, WorkKind.Sandbags, Topic.Houses],
         };

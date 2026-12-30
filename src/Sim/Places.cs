@@ -36,6 +36,8 @@ internal sealed class Places(GameMap map)
         }
         soldier.DestinationStorey = 0;
         soldier.Destination = Take(soldier, wish, cell => staysAshore ? map.AreOnOneSide(here, cell) : map.AreConnected(here, cell));
+        // Right behind sandbags or a wall the wish stands: from the middle of the cell his rifle would not reach over.
+        if (map.CellOf(soldier.Destination) == map.CellOf(wish) && map.IsSnug(wish)) soldier.Destination = wish;
     }
 
     /// <summary>
