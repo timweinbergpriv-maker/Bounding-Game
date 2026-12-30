@@ -21,9 +21,14 @@ internal sealed class Pursuit(World world, Squad squad)
 
     private Vector2? _enemy;
     private Vector2 _beside;
+    [IfMissing(false)] private bool _keepsOff;
 
     /// <summary>Begins after the squad was given its order. It then stays as far beside the enemy as it was sent.</summary>
-    public void Begin(Vector2 enemy) => (_enemy, _beside) = (enemy, squad.OrderCentre - enemy);
+    /// <param name="keepsOff">True for riflemen who are to do as the machine guns do: fire from where they see him.</param>
+    public void Begin(Vector2 enemy, bool keepsOff = false) => (_enemy, _beside, _keepsOff) = (enemy, squad.OrderCentre - enemy, keepsOff);
+
+    /// <summary>True for riflemen who were told to fight the enemy they are after by fire and to stay where they can see him.</summary>
+    public bool KeepsOff => _enemy is not null && _keepsOff;
 
     /// <summary>The place of the enemy it is after, or null.</summary>
     public Vector2? Enemy => _enemy;
@@ -51,7 +56,7 @@ internal sealed class Pursuit(World world, Squad squad)
         if (!isFree || Vector2.Distance(now.Position, last) < WorthFollowingMetres) return;
 
         _enemy = now.Position;
-        var isGun = squad.Type.Part() == SquadPart.Support;
+        var isGun = _keepsOff || squad.Type.Part() == SquadPart.Support;
         if (isGun && Overlooks(world, squad.Centre, now.Position)) return;
         var centre = isGun ? FirePlace(world, squad, now.Position)
             : world.Map.HouseAt(now.Position) is not null ? now.Position : OnMap(world.Map, now.Position + _beside);
