@@ -129,6 +129,10 @@ internal sealed class Works(World world)
             && Vector2.Distance(world.Map.Centre(pair.Key), place) <= within)
         .Select(pair => pair.Key).OrderBy(cell => Vector2.DistanceSquared(world.Map.Centre(cell), place))];
 
+    /// <summary>How many obstacles of a player stand around a place.</summary>
+    public int CountObstacles(int player, Vector2 place, float within) => _sites
+        .Count(pair => pair.Value.IsDone && pair.Value.Player == player && pair.Value.Kind.IsObstacle() && Vector2.Distance(world.Map.Centre(pair.Key), place) <= within);
+
     /// <summary>Whether a finished nest is in this cell.</summary>
     public bool IsNest(int cell) => _nests > 0 && _sites.TryGetValue(cell, out var site) && site is { IsDone: true, Kind: WorkKind.GunNest };
 

@@ -326,6 +326,7 @@ public sealed record DefenceValues(
     float BaseFallSeconds,
     float StartSupply, int StartMen, SquadType[] Garrison, float FirstLullSeconds, float LullSeconds, float LongestSeconds, float BrokenShare,
     float SupplyPerWave, float FirstWorth, float WorthPerWave, float MostWorth, int SecondAxisFrom,
+    int ObstaclesForEngineers, float EngineerWorth,
     Dictionary<BotLevel, float> Strengths, Dictionary<SquadType, AttackerValues> Attackers);
 
 /// <summary>All tunable numbers, read from Data/balance.json.</summary>

@@ -60,6 +60,9 @@ internal sealed class Defence
     private readonly Vector2 _position;
     private readonly Vector2[] _entries;
 
+    /// <summary>Obstacles of the defender within this distance of the position count.</summary>
+    private const float ObstacleMetres = 90;
+
     private Vector2[] _axes = [];
     private int _until;
     private int _strengthAtStart;
@@ -177,6 +180,13 @@ internal sealed class Defence
         var kinds = Rules.Attackers.Where(kind => kind.Value.From <= Wave).ToList();
         var squads = new List<SquadType> { SquadType.Rifle };
         worth -= Rules.Attackers[SquadType.Rifle].Worth;
+        // Against a position behind wire and traps engineers come along to open a way.
+        if (_world.Works.CountObstacles(Defender, _position, ObstacleMetres) >= Rules.ObstaclesForEngineers
+            && !_world.Squads.Any(squad => squad.Player == Attacker && squad.Type == SquadType.Engineer && squad.Fit.Any()))
+        {
+            squads.Add(SquadType.Engineer);
+            worth -= Rules.EngineerWorth;
+        }
         while (true)
         {
             var next = kinds.Where(kind => kind.Value.Worth <= worth && squads.Count(type => type == kind.Key) < kind.Value.Most)

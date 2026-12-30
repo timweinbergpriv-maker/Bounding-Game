@@ -466,6 +466,7 @@ public static class Manual
         };
         yield return new(Topic.Waves, "Verteidigung",
             "In dieser Spielart hältst du eine Stellung, und der Computer greift in Wellen an. Jede ist stärker als die vorige. Später kommen Mörser, Drohnen und Panzer dazu.",
+            "Baust du Hindernisse, bringt der Gegner Pioniere mit. Sie räumen im Nebel eine Lücke, wenn der ganze Weg versperrt ist. Behalte deine Hindernisse also im Schussfeld.",
             Words.Of($"Eine Welle ist abgewehrt, wenn höchstens {Balance.Default.Defence.BrokenShare * 100:0} % der Angreifer noch kämpfen können. Danach hast du {Balance.Default.Defence.LullSeconds:0} Sekunden Zeit, oder du rufst die nächste sofort."),
             "Verloren hast du, wenn der Gegner deinen Hauptstützpunkt einnimmt.")
         {
