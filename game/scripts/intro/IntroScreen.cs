@@ -39,6 +39,7 @@ public partial class IntroScreen : Node
     {
         GameSettings.Load(GetWindow());
         RunLog.Start(GetTree());
+        SoundGuard.Start(GetTree());
         if (GameSettings.ShowIntro.Pick(false, true))
         {
             GoOn();
