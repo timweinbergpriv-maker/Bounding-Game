@@ -38,6 +38,16 @@ public sealed class MeshSketch
         return mesh;
     }
 
+    /// <summary>Takes over all shapes of another sketch as they lie.</summary>
+    public void Append(MeshSketch other)
+    {
+        var first = _vertices.Count;
+        _vertices.AddRange(other._vertices);
+        _normals.AddRange(other._normals);
+        _colors.AddRange(other._colors);
+        foreach (var index in other._indices) _indices.Add(first + index);
+    }
+
     public int Vertex(Vector3 position, Vector3 normal)
     {
         _vertices.Add(Place * position);
@@ -248,6 +258,52 @@ public sealed class MeshSketch
     {
         Tube([from, to], [radius, radius], sides);
         Tube([to, from], [radius, radius], sides);
+    }
+
+    /// <summary>
+    /// A broken stone with flat sides and sharp edges, about one metre in each direction. Of the corners of the block so many have
+    /// come off. The same random numbers give the same block, however many corners are missing.
+    /// </summary>
+    public void Rock(System.Random random, int corners)
+    {
+        var sides = new System.Collections.Generic.List<(Vector3 Out, float Far)>();
+        foreach (var way in new[] { Vector3.Up, Vector3.Down, Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back })
+            sides.Add(((way + new Vector3(Some(), Some(), Some()) * 0.13f).Normalized(), 0.49f + Some() * 0.05f));
+        for (var i = 0; i < corners; i++)
+        {
+            var corner = new Vector3(i % 2 * 2 - 1, i / 2 % 2 * 2 - 1, i / 4 % 2 * 2 - 1);
+            // Some have lost only an edge, others a whole corner.
+            var way = (corner * new Vector3(0.35f + random.NextSingle(), 0.35f + random.NextSingle(), 0.35f + random.NextSingle())).Normalized();
+            sides.Add((way, 0.5f * (Mathf.Abs(way.X) + Mathf.Abs(way.Y) + Mathf.Abs(way.Z)) * (0.78f + 0.14f * random.NextSingle())));
+        }
+        foreach (var (way, far) in sides)
+        {
+            var right = way.Cross(Mathf.Abs(way.Y) > 0.7f ? Vector3.Right : Vector3.Up).Normalized();
+            var down = right.Cross(way);
+            var middle = way * far;
+            System.Collections.Generic.List<Vector3> face = [middle - right * 2 - down * 2, middle + right * 2 - down * 2, middle + right * 2 + down * 2, middle - right * 2 + down * 2];
+            foreach (var other in sides)
+            {
+                if (other.Out == way) continue;
+                var left = new System.Collections.Generic.List<Vector3>();
+                for (var i = 0; i < face.Count; i++)
+                {
+                    var (from, to) = (face[i], face[(i + 1) % face.Count]);
+                    var (before, after) = (from.Dot(other.Out) - other.Far, to.Dot(other.Out) - other.Far);
+                    if (before <= 0) left.Add(from);
+                    if (before <= 0 != after <= 0) left.Add(from.Lerp(to, before / (before - after)));
+                }
+                face = left;
+                if (face.Count < 3) break;
+            }
+            if (face.Count < 3) continue;
+            var first = _vertices.Count;
+            // A little weathered: towards the edges the light turns.
+            foreach (var point in face) Vertex(point, (way + point.Normalized() * 0.22f).Normalized());
+            for (var i = 1; i < face.Count - 1; i++) _indices.AddRange([first, first + i, first + i + 1]);
+        }
+
+        float Some() => random.NextSingle() * 2 - 1;
     }
 
     /// <summary>A rounded lump, such as a field stone.</summary>
