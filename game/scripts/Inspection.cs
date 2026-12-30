@@ -166,7 +166,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             if (script is { Scenario.Mission: not null }) script.Update(new PlayerView(), Simulation.TickSeconds);
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view, "
-            + $"the first own one at {session.Current.Soldiers.First(soldier => soldier.Player == session.Player).Position}");
+            + $"the first own one at {session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position.ToString()).FirstOrDefault("nowhere")}");
         if (wishes.TryGetValue("--slow", out var slow)) Engine.TimeScale = double.Parse(slow, CultureInfo.InvariantCulture);
         if (wishes.ContainsKey("--measure"))
         {

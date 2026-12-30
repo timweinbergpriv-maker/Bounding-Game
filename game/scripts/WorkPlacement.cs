@@ -9,7 +9,14 @@ namespace Bounding.Game;
 
 /// <summary>What squads are to build along the line that is being drawn.</summary>
 /// <param name="IsPosition">A trench with a covered way behind it.</param>
-public sealed record WorkWish(int[] Squads, WorkKind Kind, bool IsPosition = false);
+/// <param name="Ground">For a practice ground that is being set up: nobody builds there, it simply stands.</param>
+public sealed record WorkWish(int[] Squads, WorkKind Kind, bool IsPosition = false, WorkGround? Ground = null);
+
+/// <summary>What drawing asks of the practice ground while it is set up, and where it hands in the line.</summary>
+/// <param name="EnemyOf">Where the enemy is, seen from a place.</param>
+/// <param name="Problem">Why nothing can be put there just now, or nothing.</param>
+/// <param name="Put">Takes the line and the way the work looks.</param>
+public sealed record WorkGround(Func<SimVector, SimVector> EnemyOf, Func<string> Problem, Action<SimVector[], float> Put);
 
 /// <summary>
 /// Lets the player draw what his squads are to build: a click puts down the usual length, pulling
@@ -42,6 +49,8 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
 
     public bool IsActive => _wish is not null;
 
+    public WorkWish? Wish => _wish;
+
     /// <summary>True as soon as the player has begun something else that waits for a click.</summary>
     public Func<bool> IsInterrupted { get; set; } = () => false;
 
@@ -66,7 +75,8 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     {
         Cancel();
         Began();
-        (_wish, _mouse, _isLater) = (wish, GetViewport().GetMousePosition(), Planning.IsQueueing);
+        (_wish, _mouse, _isLater) = (wish, GetViewport().GetMousePosition(), wish.Ground is null && Planning.IsQueueing);
+        _hint.Lift = wish.Ground is null ? 190 : 28;
     }
 
     public void Cancel()
@@ -77,16 +87,34 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         _sheet.QueueRedraw();
     }
 
+    /// <summary>Shows a work of the practice ground the way a line looks that is being drawn, or nothing. Not while drawing.</summary>
+    /// <param name="own">The cells it takes up now: it may lie there again.</param>
+    /// <returns>Whether any of it can stand there.</returns>
+    public bool Preview(SandboxWork? work, IReadOnlyList<int> own)
+    {
+        if (IsActive || (work is null && _draft is null)) return true;
+        _sheet.QueueRedraw();
+        _draft = null;
+        if (work is null) return true;
+        var done = Done();
+        var men = SandboxWork.MenAlong(work.Path);
+        var (open, blocked) = WorkLayout.Cells(session.Map, work.Kind, work.Path, work.Facing, men, cell => own.Contains(cell) || IsOpen(cell, work.Kind, done));
+        var roofs = work.HasCoveredWay ? WorkLayout.Cells(session.Map, WorkKind.Dugout, WorkLayout.CoveredWay(work.Path, work.Facing), work.Facing, men,
+            cell => own.Contains(cell) || IsOpen(cell, WorkKind.Dugout, done)) : ([], []);
+        _draft = new WorkDraft(work.Path, work.Facing, work.Kind, open, [.. blocked, .. roofs.Blocked], roofs.Open, "", null);
+        return open.Count + roofs.Open.Count > 0;
+    }
+
     public override void _Process(double delta)
     {
         if (_wish is not { } wish) return;
-        if (IsInterrupted() || !session.CanCommand || Builders(wish).Length == 0)
+        if (IsInterrupted() || !session.CanCommand || (wish.Ground is null && Builders(wish).Length == 0))
         {
             Cancel();
             return;
         }
         _draft = Draft(wish, _mouse);
-        _hint.Say(HintFor(wish), _draft is { } draft ? ProblemOf(draft) : "");
+        _hint.Say(HintFor(wish), wish.Ground?.Problem() is { Length: > 0 } problem ? problem : _draft is { } draft ? ProblemOf(draft) : "");
         _sheet.QueueRedraw();
     }
 
@@ -142,6 +170,15 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
     private void Finish()
     {
         if (_wish is not { } wish || _draft is not { } draft) return;
+        if (wish.Ground is { } ground)
+        {
+            if (draft.Open.Count + draft.Roofs.Count == 0 || ground.Problem().Length > 0) return;
+            ground.Put(draft.Path, draft.Facing);
+            // Ready for the next one, until the player has had enough.
+            _corners.Clear();
+            (_draft, _isTurnedAround) = (null, false);
+            return;
+        }
         var squads = Builders(wish);
         var isLater = _isLater || Planning.IsQueueing;
         if (draft.Outpost is { } outpost)
@@ -187,10 +224,11 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         var line = Line(mouse);
         if (line is null && (_pressedGround ?? views.GroundAt(mouse)?.ToSim()) is null) return null;
         var place = _pressedGround ?? _corners.Cast<SimVector?>().FirstOrDefault() ?? views.GroundAt(mouse)?.ToSim() ?? line![0];
-        var men = session.Current.Soldiers.Where(man => wish.Squads.Contains(man.SquadId) && man.IsFit).ToList();
-        if (men.Count == 0) return null;
-        var centre = men.Aggregate(SimVector.Zero, (sum, man) => sum + man.Position) / men.Count;
-        var threat = session.Current.Soldiers.Where(man => man.Player != session.Player && man.IsFit && SimVector.Distance(man.Position, place) < ThreatMetres)
+        var builders = wish.Ground is null ? session.Current.Soldiers.Where(man => wish.Squads.Contains(man.SquadId) && man.IsFit).ToList() : [];
+        if (wish.Ground is null && builders.Count == 0) return null;
+        var men = wish.Ground is null ? builders.Count : line is not null && CanBend(wish) ? SandboxWork.MenAlong(WorkLayout.Shorten(line)) : SandboxWork.UsualMen;
+        var centre = builders.Count == 0 ? place : builders.Aggregate(SimVector.Zero, (sum, man) => sum + man.Position) / builders.Count;
+        var threat = wish.Ground is { } ground ? ground.EnemyOf(place) : session.Current.Soldiers.Where(man => man.Player != session.Player && man.IsFit && SimVector.Distance(man.Position, place) < ThreatMetres)
             .Select(man => (SimVector?)man.Position).MinBy(position => SimVector.Distance(position!.Value, place));
 
         SimVector[] path;
@@ -205,19 +243,23 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         {
             var ahead = line is not null ? line[^1] - line[0] : (threat ?? 2 * place - centre) - place;
             facing = Formations.Facing(ahead.Length() < 0.1f ? SimVector.UnitX : ahead);
-            path = Usual(wish, place, facing, men.Count);
+            path = Usual(wish, place, facing, men);
         }
         if (_isTurnedAround) facing += Mathf.Pi;
 
         var outpost = wish.IsPosition && line is null ? OutpostAt(place) : null;
-        var done = session.Current.Works.Where(work => work.Progress >= 1).ToDictionary(work => session.Map.Index(work.X, work.Z), work => work.Kind);
-        var (open, blocked) = WorkLayout.Cells(session.Map, wish.Kind, path, facing, men.Count, cell => IsOpen(cell, wish.Kind, done));
+        var done = Done();
+        var (open, blocked) = WorkLayout.Cells(session.Map, wish.Kind, path, facing, men, cell => IsOpen(cell, wish.Kind, done));
         var roofs = wish.IsPosition
-            ? WorkLayout.Cells(session.Map, WorkKind.Dugout, WorkLayout.CoveredWay(path, facing), facing, men.Count, cell => IsOpen(cell, WorkKind.Dugout, done)) : ([], []);
+            ? WorkLayout.Cells(session.Map, WorkKind.Dugout, WorkLayout.CoveredWay(path, facing), facing, men, cell => IsOpen(cell, WorkKind.Dugout, done)) : ([], []);
         if (outpost is not null) return new WorkDraft([place], facing, wish.Kind, [], [], [], "", outpost);
-        var text = Describe(wish, path, open.Count, roofs.Open.Count, men.Count, done, open, roofs.Open);
+        var text = Describe(wish, path, open.Count, roofs.Open.Count, men, done, open, roofs.Open);
         return new WorkDraft(path, facing, wish.Kind, open, [.. blocked, .. roofs.Blocked], roofs.Open, text, null);
     }
+
+    /// <summary>What stands finished in which cell, as far as the player knows.</summary>
+    private Dictionary<int, WorkKind> Done() =>
+        session.Current.Works.Where(work => work.Progress >= 1).ToDictionary(work => session.Map.Index(work.X, work.Z), work => work.Kind);
 
     private static SimVector[] Usual(WorkWish wish, SimVector place, float facing, int men)
     {
@@ -249,6 +291,7 @@ public partial class WorkPlacement(IGameSession session, BattleViews views, Plan
         var facts = new List<string>();
         if (wish.Kind == WorkKind.Foxhole) facts.Add(pieces == 1 ? "1 Loch" : Words.Of($"{pieces} Löcher"));
         else if (wish.Kind != WorkKind.GunNest) facts.Add(Words.Of($"{WorkLayout.Length(path):0} m"));
+        if (wish.Ground is not null) return string.Join(", ", facts);
         var cost = CostOf(wish.Kind, pieces) + CostOf(WorkKind.Dugout, roofs);
         if (session.Current.Operation is not null && cost > 0) facts.Add(Words.Of($"{cost:0} Nachschub"));
 

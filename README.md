@@ -495,7 +495,11 @@ Karte steht alles still, bis du „Übung beginnen“ drückst.
 
 - Aufstellen: Rechts oben die Seite und einen Trupp wählen, dann auf das Gelände klicken. Ziehen beim Klicken legt die Blickrichtung fest.
   Rechtsklick hört auf. Das geht auch auf der Lagekarte. „Zug dazustellen“ stellt einen ganzen Zug an den Rand dieser Seite.
-- Ändern: Einen Trupp anklicken und ziehen verschiebt ihn, R dreht ihn, Entf nimmt ihn weg, die Rücktaste nimmt die letzte Änderung zurück.
+- Stellungen und Hindernisse: Unter „Stellungen“ stehen Gräben, Sandsäcke, Grabenstellung, MG-Stellung, Unterstand, Drohnennetz, Draht,
+  Panzersperren und Minen. Die Linie ziehst du wie im Gefecht, sie steht sofort fertig da. Ein Trupp, den du auf einen Graben, in eine
+  MG-Stellung oder direkt hinter Sandsäcke stellst, ist von Anfang an dort in Stellung.
+- Ändern: Einen Trupp oder eine Stellung anklicken und ziehen verschiebt sie, R dreht sie, Entf nimmt sie weg, die Rücktaste nimmt die letzte
+  Änderung zurück.
 - Aufgabe: Jede Seite greift an oder hält. Wer angreift, sucht den Gegner auf der ganzen Karte. Trupps, denen du selbst einen Befehl gibst,
   folgen dir.
 - Zusehen: Oben stehen die Stärke beider Seiten und das Tempo, von halb bis viermal so schnell. K wechselt zwischen allen Soldaten
@@ -504,7 +508,7 @@ Karte steht alles still, bis du „Übung beginnen“ drückst.
 - „Noch einmal“ beginnt mit derselben Aufstellung von vorn, „Aufstellung ändern“ geht zurück zum Aufstellen. Das Spiel merkt sich
   die letzte Aufstellung.
 
-Höchstens 150 Soldaten passen auf eine Seite. Aufstellung und Auswertung stehen in `Sandbox.cs`, das Aufstellen in `SandboxSetup.cs`, die
+Höchstens 150 Soldaten und 60 Stellungen oder Hindernisse passen auf eine Seite. Aufstellung und Auswertung stehen in `Sandbox.cs`, das Aufstellen in `SandboxSetup.cs`, die
 Führung der Angreifer in `SandboxBot.cs`, die Anzeige in `game/scripts/sandbox`. Direkt starten lässt er sich mit `-- --mode=sandbox`.
 
 ## Mehrspieler

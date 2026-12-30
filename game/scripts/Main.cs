@@ -366,6 +366,7 @@ public partial class Main : Node3D
         };
         var missions = new MissionTool(session, views, _army, _hud, _planning);
         var works = new WorkPlacement(session, views, _planning) { IsInterrupted = () => missions.IsBusy };
+        setupTool?.DrawWith(works);
         var sites = new SiteMarks(session, _planning);
         var unfinished = new SiteSigns(session, views, _army, _planning) { Overlay = () => _hud.Areas, IsClickTaken = () => _input.IsClickTaken() };
         _hud.OrderCard.SiteAt = place => TargetOrders.At(session.Map, session.Current, place) is { Kind: TargetKind.WorkSite } site ? site : null;
