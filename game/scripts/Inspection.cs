@@ -64,6 +64,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
     private readonly List<(SoldierRig Rig, Vector3 Place)> _scenes = [];
     private float _sceneTime;
     private int? _scene;
+    private readonly LivingBody _living = new(3);
 
     /// <summary>Nobody leads the enemy, so that what is to be seen can go on undisturbed.</summary>
     public static bool IsAlone => OS.GetCmdlineUserArgs().Contains("--alone");
@@ -417,12 +418,12 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             if (name.StartsWith("scene", StringComparison.Ordinal))
             {
                 // "scene3" shows only the fourth of them.
-                if (name != "scenes" && !name.EndsWith((char)(48 + i)))
+                if (name != "scenes" && i > 0)
                 {
                     rig.Hide();
                     continue;
                 }
-                _scene = name == "scenes" ? null : i;
+                _scene = name == "scenes" ? null : int.Parse(name[5..], CultureInfo.InvariantCulture);
                 if (_scene is not null) rig.Position = session.Map.ToWorld(focus.ToSim());
                 _scenes.Add((rig, rig.Position));
                 continue;
@@ -538,9 +539,20 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
                 2 => (BodyPose.Signalling(time), 0),
                 3 => (BodyPose.Nodding(Mathf.Max(0, time - 1.9f)), 0),
                 4 => (BodyPose.SettingOff(time), BodyPose.SetOffWay(time)),
+                6 => (BodyPose.KneelThrowing(_sceneTime % 6), 0),
+                7 => (BodyPose.Rested(0.9f), 0),
+                8 => (BodyPose.Signalling(time), 0),
+                9 => (BodyPose.Ready, 0),
+                10 => (BodyPose.KneelingAim, 0),
                 _ => (BodyPose.SlidingToKnee(time), BodyPose.SlideWay(time)),
             };
-            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 ? 0 : 2.5f));
+            rig.Position = place + rig.Basis.Z.Normalized() * (way - ((_scene ?? i) is 2 or 3 or > 5 ? 0 : 2.5f));
+            if (_scene > 5)
+            {
+                // Bursts of three.
+                if (_scene == 7 && (_sceneTime % 1.6f) is var burst && burst < 0.31f && (int)(burst / 0.1f) != (int)((burst - seconds) / 0.1f)) _living.Shoot();
+                if (!wishes.ContainsKey("--still")) pose = _living.Live(pose, rig.GlobalTransform, seconds);
+            }
             rig.Take(pose);
         }
     }

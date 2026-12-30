@@ -12,6 +12,7 @@
     <EmbeddedResource Include="licenses/*.txt" LogicalName="license.%(Filename)" />
     <EmbeddedResource Include="audio/QUELLEN.md" LogicalName="recordings.md" />
     <EmbeddedResource Include="models/moves.json" LogicalName="moves.json" />
+    <EmbeddedResource Include="models/scenes.json" LogicalName="scenes.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Sim/Sim.csproj" />

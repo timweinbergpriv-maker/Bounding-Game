@@ -5,11 +5,11 @@
 
 The film is staged by hand (game/scripts/intro/IntroFilm.cs) and follows this recording, so all times
 here are the seconds of the film: whoever moves a round or a cut there has to move it here as well.
-Shots, impacts and shells are those of the game from game/audio. Steps, breath, wind, the calls and the
+Shots, impacts and the hand grenade are those of the game from game/audio. Steps, breath, wind, the calls and the
 last blow are recordings of their own; game/audio/QUELLEN.md names them. The calls lie next to this script.
 
 There is no music. A low pulse begins when the two men agree, beats faster with the squad and is gone
-after the shells. What is left are the steps of the column, and every dash of the name is one more step.
+after the hand grenade. What is left are the steps of the column, and every dash of the name is one more step.
 """
 
 import subprocess
@@ -22,11 +22,12 @@ import soundfile
 from build_sounds import RATE, TARGET, bell, drive, fade, gain, high, level, load, low, mono, pitch, resample_poly, samples
 from build_voices import split
 
-LENGTH = 41.0
-MARCH, CONTACT, GLANCE, COVER, BOUND, HALT, SWAP, SQUAD, SQUAD_BACK, STRIKE, ONWARD = 0, 6, 9, 12, 14, 17, 19, 22, 23.5, 25, 28
-DASHES = [33.25 + i * 0.17 for i in range(8)]
-NAME = 35.6
-SHELLS = [(25.4, -0.1), (26.1, 0.35), (26.2, -0.3), (27.6, 0.0)]
+LENGTH = 43.0
+MARCH, CONTACT, SIGN, COVER, SWAP, SQUAD, THROW, WINDOW, BLAST, CLEAR, ONWARD = 0, 5, 8, 10.5, 14, 17.5, 22, 24, 25, 27.5, 31
+TITLE = ONWARD + 4.4
+DASHES = [TITLE + 0.25 + i * 0.17 for i in range(8)]
+NAME = TITLE + 2.6
+GOES_OFF = BLAST + 0.35
 
 LOUDNESS = -16.0
 PEAK = -1.0
@@ -141,11 +142,26 @@ def burst(at, rounds, decibels, side=0.0, layer="close"):
     put(world, game("rifle_tail"), at + rounds * 0.09, decibels - 11, side * 0.5)
 
 
-def incoming(at, decibels, side, into="hit_stone"):
-    """First the crack over the head and the impact, then from afar the shot itself."""
-    put(world, game("crack"), at, decibels, side)
-    put(world, game(into), at + 0.02, decibels - 3, side)
-    put(world, game("rifle_far"), at + 0.16, decibels - 9, side * 0.4)
+def glass():
+    """Panes that burst and fall: many small pieces of metal and stone, high and short."""
+    sound = np.zeros(samples(1.6))
+    for i in range(70):
+        at = 0.02 * i / 70 if i < 25 else 0.12 + 1.2 * random.random() ** 1.6
+        piece = high(pitch(game("casing"), random.uniform(1.7, 3.2)), 2500)[:samples(0.25)]
+        piece = fade(piece / level(piece), 0.001, 0.05) * random.uniform(0.2, 1) * (1.4 if i < 25 else np.exp(-at * 1.5))
+        first = samples(at)
+        piece = piece[:len(sound) - first]
+        sound[first:first + len(piece)] += piece
+    return fade(sound, 0.001, 0.2)
+
+
+def gun(at, rounds, decibels, side=0.1, near_by=0.0):
+    """A burst of the machine gun: the crack of every round, its impact in the road, and from afar the weapon. Near by the weapon comes first."""
+    for i in range(rounds):
+        put(world, game("crack"), at + i * 0.075, decibels - 2 - 6 * near_by, side + random.uniform(-0.3, 0.3))
+        put(world, game("hit_ground"), at + i * 0.075 + 0.02, decibels - 6 - 4 * near_by, side + random.uniform(-0.3, 0.3))
+        put(world, game("mg_close" if near_by > 0.5 else "mg_mid", 0.95), at + i * 0.075 + 0.12 * (1 - near_by), decibels - 5 + 5 * near_by, side * 0.5)
+    put(world, game("mg_tail"), at + rounds * 0.075 + 0.1, decibels - 9, 0)
 
 
 # --- What only the listener feels ------------------------------------------------------------
@@ -167,7 +183,7 @@ def ringing():
 
 
 def tension(start, end):
-    """A low tone below the squad that opens until the shells cut it off."""
+    """A low tone below the squad that opens until the throw cuts it off."""
     time = np.arange(samples(end - start)) / RATE
     share = time / time[-1]
     tone = sum(np.sin(2 * np.pi * 55 * n * time * (1 + 0.0015 * n) + n) / n for n in range(1, 9))
@@ -181,106 +197,106 @@ def tension(start, end):
 def everything():
     wind = load("freesound/240914.ogg")[samples(20):samples(20 + LENGTH)]
     wind = high(wind, 90) / level(wind, 1)
-    air = curve((0, -60), (1.2, -33), (6, -32), (6.4, -40), (14, -37), (17, -40), (25, -42), (28, -60), (29.5, -42), (32, -36), (33.5, -38), (35, -70), (41, -70))
+    air = curve((0, -60), (1.2, -33), (5.4, -32), (5.8, -40), (14, -38), (22, -40), (25.3, -42), (26, -55), (28, -36), (31, -33), (34, -36), (TITLE + 2, -70), (LENGTH, -70))
     near[:len(wind)] += wind * gain(air[:len(wind)])[:, None]
     birds, _ = soundfile.read(next(TARGET.glob("birds*.*g")), always_2d=True)
-    put(near, fade(birds[samples(3):samples(9.3)], 1.5, 0.05), 0, -39)
+    put(near, fade(birds[samples(3):samples(8.4)], 1.5, 0.05), 0, -39)
 
     # The column. One man is next to the ear, the others go before him on both sides.
-    walk(MARCH, 7, 0, 6.3, lambda t: -23 + min(t, 3), -0.35)
-    walk(MARCH, 6, 0, 6.3, lambda t: -27 + min(t, 3) - t * 0.4, 0.55)
-    walk(MARCH, 5, 0.3, 6.3, lambda t: -35, -0.7)
-    for at in (0.6, 1.65, 2.68, 3.7, 4.75, 5.75):
-        put(near, high(game("rustle", 0.8), 300), at, -34, -0.3)
+    walk(MARCH, 6, 0, 5.8, lambda t: -23 + min(t, 3), 0.45)
+    walk(MARCH, 7, 0, 5.8, lambda t: -27 + min(t, 3), -0.55)
+    walk(MARCH, 5, 0.3, 5.8, lambda t: -34, -0.3)
+    for at in (0.6, 1.65, 2.68, 3.7, 4.75):
+        put(near, high(game("rustle", 0.8), 300), at, -34, 0.3)
 
-    # A round out of nowhere. The breath before it is the only warning.
-    for at, side, into, loud in ((0.4, 0.5, "hit_ground", -11), (0.95, 0.2, "hit_stone", -15), (1.4, 0.7, "hit_ground", -17), (1.9, 0.0, "hit_stone", -14), (2.02, 0.15, "hit_stone", -15), (2.6, -0.4, "hit_stone", -14)):
-        incoming(CONTACT + at, loud, side, into)
-    put(near, call("kontakt_holden"), CONTACT + 0.98, -14, 0.25)
-    for at, side, loud in ((0.42, 0.4, -20), (0.62, 0.6, -23)):
-        put(near, game("rustle", 0.9), CONTACT + at + 0.05, loud - 4, side)
-        run(CONTACT + at, 3.6, 0.42, 1.1, loud, side - 0.1, "step_dirt")
-        put(near, slide(0.6), CONTACT + at + 1.02, loud - 1, side - 0.2)
-        put(near, game("fall"), CONTACT + at + 1.42, loud + 3, side - 0.3)
-    put(near, breath("freesound/163383.ogg", 0.0, 3.9), CONTACT + 2.25, -29, 0.1)
+    # The gun, out of nowhere, and all break away.
+    gun(CONTACT + 0.45, 7, -12, 0.1)
+    gun(CONTACT + 1.35, 8, -13, -0.1)
+    gun(CONTACT + 2.3, 8, -13, 0.1)
+    put(near, call("kontakt_holden"), CONTACT + 1.02, -13, 0.25)
+    for at, side, loud in ((0.95, -0.5, -23), (0.88, 0.5, -24), (1.15, 0.3, -19)):
+        put(near, game("rustle", 0.9), CONTACT + at, loud - 3, side)
+        run(CONTACT + at + 0.1, 4.6, 0, 1.75, loud, side - (0.7 if at > 1.1 else 0), "step_dirt")
+    put(near, game("rustle", 0.9), CONTACT + 1.05, -22, -0.4)
+    run(CONTACT + 1, 3.6, 0.42, 1.1, -20, -0.4, "step_dirt")
+    put(near, slide(0.6), CONTACT + 2.02, -19, -0.6)
+    put(near, game("fall"), CONTACT + 2.42, -18, -0.6)
+    put(near, breath("freesound/163383.ogg", 0.0, 3.2), CONTACT + 2.75, -29, 0.1)
 
     # Behind the wall the world is far away.
-    for at, loud in ((0.2, -12), (2.2, -11)):
-        incoming(GLANCE + at, loud, -0.1)
-    for at in (0.15, 1.2, 1.35, 1.9, 2.6):
-        put(world, game("rifle_mid"), GLANCE + at, -18, random.uniform(-0.6, 0.6))
-    put(near, game("rustle"), GLANCE + 0.3, -29, -0.3)
-    put(near, call("decke_callum", 1), GLANCE + 0.62, -16, 0.2)
-    put(near, game("rustle"), GLANCE + 1.3, -29, 0.2)
-    for at in (10, 11, 11.5):
+    gun(SIGN + 0.2, 6, -10, 0.2)
+    gun(SIGN + 1.6, 6, -10, 0.1)
+    for at in (1.0, 2.2):
+        put(world, game("hit_stone"), SIGN + at, -14, -0.2)
+    put(near, game("rustle"), SIGN + 0.2, -29, 0.1)
+    put(near, call("decke_callum", 1), SIGN + 0.7, -16, 0.0)
+    put(near, game("rustle"), SIGN + 1.5, -29, 0.1)
+    for at in (8.5, 9.5, 10):
         put(felt, beat(1.2), at, -22)
 
     # He covers, the other runs: fire and steps by turns, and the cuts fall on the beat.
-    put(near, game("rustle"), COVER + 0.05, -24)
-    for at in np.arange(12, 22, 0.5):
-        put(felt, beat(), at, -16 if at in (COVER, BOUND, HALT, SWAP) else -21)
-    for at in (0.6, 1.2, 1.7):
-        burst(COVER + at, 3, -9, 0.05)
-    put(near, game("rustle", 0.8), BOUND, -22)
-    for step in (0.3, 0.72, 1.06, 1.36):
-        put(near, game("step_dirt", 0.88), BOUND + step, -20 + step, 0.1)
-    run(BOUND + 1.36, 4.6, 0.2, 1.64, -19, 0.0)
-    corn = load("freesound/611146.ogg")
-    put(near, fade(high(corn[samples(25.0):samples(27.2)], 250), 0.5, 0.15), BOUND + 0.8, -26)
-    put(near, breath("freesound/456037.ogg", 24.4, 3.6), BOUND + 0.05, -23, 0.05)
-    for at in (0.15, 0.75, 1.35, 1.95, 2.55):
-        burst(BOUND + at, 3, -17, -0.35, "mid")
-    for at, side in ((0.5, -0.5), (1.1, 0.6), (1.7, -0.4), (2.4, 0.5)):
-        incoming(BOUND + at, -15, side, "hit_ground")
+    for at in np.arange(COVER, SQUAD, 0.5):
+        put(felt, beat(), at, -16 if at in (COVER, SWAP) else -21)
+    put(near, game("rustle"), COVER + 0.02, -24)
+    gun(COVER + 0.05, 5, -14, 0.4)
+    for at in (0.45, 1.05, 1.6, 2.2, 2.8):
+        burst(COVER + at, 3, -9, -0.1)
+    run(COVER, 4.6, 0, 2.6, -21, 0.5, "step_dirt")
+    put(near, breath("freesound/456037.ogg", 24.4, 3.4), COVER + 0.1, -26, 0.35)
+    put(near, slide(0.75), COVER + 2.6, -25, 0.4)
+    put(near, call("vor_bram"), SWAP - 0.62, -9, 0.3)
 
-    run(HALT, 4.6, 0, 0.25, -19, -0.2)
-    put(near, slide(0.75), HALT + 0.3, -17, 0.0)
-    put(near, game("fall"), HALT + 0.42, -18, 0.0)
-    for at in (1.05, 1.6):
-        burst(HALT + at, 3, -9, 0.1)
-    put(near, call("vor_bram"), HALT + 1.82, -8, 0.1)
-    for at in (0.1, 0.65, 1.2, 1.75):
-        burst(SWAP + at, 3, -10, 0.45)
-    run(SWAP, 4.6, 0.1, 1.4, -20, -0.4)
-    put(near, slide(0.75), SWAP + 1.45, -20, -0.4)
-    put(near, game("fall"), SWAP + 1.57, -20, -0.4)
-    for at, side in ((0.8, 0.1), (1.5, -0.6)):
-        incoming(SWAP + at, -15, side, "hit_ground")
-    for at in (2.45, 2.8):
-        burst(SWAP + at, 3, -10, -0.45)
+    gun(SWAP + 0.02, 4, -15, -0.5)
+    for at in (0.35, 0.9, 1.4, 1.95, 2.45, 3):
+        burst(SWAP + at, 3, -9, 0.1)
+    run(SWAP, 4.6, 0, 2.3, -21, -0.6, "step_dirt")
+    put(near, breath("freesound/456037.ogg", 24.4, 3.0), SWAP + 0.1, -27, -0.4)
+    put(near, slide(0.75), SWAP + 2.3, -26, -0.6)
 
-    # The squad: the same twice as fast, once from the right and once from the left.
-    for i, at in enumerate(np.arange(22, 25, 0.25)):
-        put(felt, beat(0.8), at, -15 if at in (SQUAD, SQUAD_BACK) else -20 + i * 0.25)
-    put(felt, tension(SQUAD, STRIKE + 0.35), SQUAD, -20)
-    for at in (0.1, 0.5, 0.9, 1.3):
-        burst(SQUAD + at, 2, -11, 0.45)
-    for at in (0.3, 0.7, 1.1):
-        burst(SQUAD + at, 2, -12, 0.75)
-    run(SQUAD, 4.8, 0, 1.4, -20, -0.4)
-    run(SQUAD, 5.0, 0, 1.4, -21, -0.1)
-    for at in (0.05, 0.4, 0.75, 1.1):
-        burst(SQUAD_BACK + at, 2, -11, -0.45)
-    for at in (0.22, 0.57, 0.92, 1.27):
-        burst(SQUAD_BACK + at, 2, -12, -0.75)
-    run(SQUAD_BACK, 4.8, 0, 1.5, -20, 0.4)
-    run(SQUAD_BACK, 4.9, 0, 1.5, -21, 0.1)
+    # The squad: twice as fast, left and right answer each other.
+    for i, at in enumerate(np.arange(SQUAD, THROW, 0.25)):
+        put(felt, beat(0.8), at, -15 if i % 8 == 0 else -21 + i * 0.12)
+    put(felt, tension(SQUAD, THROW + 1.75), SQUAD, -20)
+    for at, side in ((0.1, 0.5), (0.2, 0.7), (0.35, 0.3), (0.6, 0.5), (0.75, 0.7), (0.85, 0.3), (1.2, 0.5), (1.3, 0.7), (1.45, 0.3), (1.7, 0.5), (1.8, 0.7)):
+        burst(SQUAD + at, 2, -13, side, "close" if side == 0.5 else "mid")
+    for at, side in ((2.5, -0.5), (2.65, -0.7), (3.0, -0.5), (3.2, -0.3), (3.5, -0.5), (3.9, -0.7), (4.1, -0.5)):
+        burst(SQUAD + at, 2, -14, side, "mid")
+    for at, side in ((0.3, -0.3), (1.3, -0.4), (2.5, 0.3), (3.5, 0.3)):
+        gun(SQUAD + at, 7 if at < 3 else 6, -14, side)
+    for start, side in ((0, -0.5), (0.15, -0.3), (2.15, 0.5), (2.3, 0.3)):
+        run(SQUAD + start + 0.2, 4.6, 0, 2.2, -21, side)
 
-    # The shells. The first whistles into the last bursts.
-    for i, (at, side) in enumerate(SHELLS):
-        whistle = game("incoming")
-        put(world, whistle, at - len(whistle) / RATE + 0.05, -17 + (4 if i in (0, 3) else 0), side)
-        put(world, game("shell_close", 0.9), at, -6 if i in (0, 3) else -8, side)
-        put(felt, low(game("shell_close", 0.6), 90), at, -13)
-        put(world, game("debris", 0.9), at + 0.25, -17, side)
-    put(world, game("collapse", 0.9), 26.3, -11, 0.1)
-    put(near, game("fall"), STRIKE + 0.7, -19, -0.2)
-    put(near, game("fall"), STRIKE + 1.0, -20, 0.3)
-    put(felt, ringing(), 27.68, -30)
+    # Below the window. The gun is right above him, and he breathes out before he throws.
+    gun(THROW + 0.15, 7, -11, -0.1, near_by=1)
+    gun(THROW + 1.2, 6, -11, -0.1, near_by=1)
+    gun(WINDOW + 0.05, 4, -11, 0.0, near_by=1)
+    put(near, high(game("casing", 1.5), 1800), THROW + 0.3, -20, 0.2)
+    put(near, breath("freesound/163383.ogg", 0.0, 1.3), THROW + 0.4, -23, 0.2)
+    put(near, game("rustle", 0.8), THROW + 1.3, -19, 0.2)
+    put(near, game("rustle", 1.2), THROW + 1.62, -18, 0.2)
+    for i, at in enumerate((THROW, THROW + 0.5, THROW + 1, THROW + 1.5)):
+        put(felt, beat(1.2), at, -17)
+    # It falls on the boards of the room, twice.
+    put(world, low(game("hit_stone", 0.55), 1800), WINDOW + 0.84, -23, 0.0)
+    put(world, low(game("hit_stone", 0.6), 1800), WINDOW + 1.12, -28, 0.05)
 
-    # Steps again, and nothing else.
-    walk(ONWARD, 7, 0.3, 5.1, lambda t: -24 + 0.6 * t, -0.45)
-    walk(ONWARD, 6, 0.8, 5.1, lambda t: -26 + 0.6 * t, 0.45)
+    # A dull blow: the walls keep the highs, and what comes out of the window is glass and plaster.
+    put(world, low(game("grenade_close", 0.75), 1500), GOES_OFF, -5, 0.0)
+    put(felt, low(game("shell_close", 0.6), 90), GOES_OFF, -11)
+    put(near, glass(), GOES_OFF + 0.04, -14, 0.0)
+    put(near, game("debris", 1.1), GOES_OFF + 0.3, -21, 0.1)
+    put(near, game("rustle"), GOES_OFF - 0.1, -26, 0.3)
+    put(felt, ringing(), GOES_OFF + 0.1, -35)
+
+    # Quiet. One stands up, the others are on the road again.
+    put(near, game("rustle", 0.85), CLEAR + 0.35, -25, 0.5)
+    put(near, game("rustle", 0.95), CLEAR + 1.1, -28, 0.5)
+    put(near, breath("freesound/163383.ogg", 0.0, 2.2, 0.92), CLEAR + 0.3, -30, 0.3)
+    walk(CLEAR, 3, 0.3, 3.7, lambda t: -31 + 0.8 * t, -0.35)
+    walk(CLEAR, 4, 0.9, 3.7, lambda t: -31 + 0.6 * t, 0.2)
+    walk(CLEAR, 5, 1.6, 3.7, lambda t: -34, -0.15)
+    walk(ONWARD, 7, 0.1, 4.5, lambda t: -26 + 0.8 * t, -0.45)
+    walk(ONWARD, 6, 0.2, 4.5, lambda t: -26 + 0.7 * t, 0.45)
     for i, at in enumerate(DASHES):
         side = -0.4 if i % 2 == 0 else 0.4
         put(near, gravel(), at, -19 + i * 0.4, side)
@@ -309,16 +325,15 @@ def muffled(sound, share):
 
 def main():
     everything()
-    wall = curve((8.9, 0), (9.05, 0.93), (11.9, 0.93), (12, 0), (27.62, 0), (27.75, 1), (30, 0.9), (32.5, 0), (41, 0))
-    deaf = curve((27.62, 0), (27.75, 1), (28.6, 0.95), (31.5, 0), (41, 0))
-    # A call goes through the noise, and after the last shell there is hardly anything but the ringing.
+    wall = curve((SIGN - 0.1, 0), (SIGN + 0.05, 0.93), (COVER - 0.1, 0.93), (COVER, 0), (GOES_OFF + 0.05, 0), (GOES_OFF + 0.5, 0.8), (29, 0), (LENGTH, 0))
+    deaf = curve((GOES_OFF + 0.5, 0), (GOES_OFF + 0.6, 0.7), (26.6, 0.6), (28, 0), (LENGTH, 0))
+    # A call goes through the noise, and in front of the window everything else steps back.
     room = np.ones(samples(LENGTH))
-    for start, end in ((6.95, 7.6), (9.58, 10.3), (18.8, 19.65)):
+    for start, end in ((CONTACT + 0.99, CONTACT + 1.65), (SIGN + 0.66, SIGN + 1.4), (SWAP - 0.6, SWAP + 0.25)):
         room *= curve((start - 0.06, 1), (start, 0.35), (end, 0.35), (end + 0.15, 1))
-    room *= curve((27.7, 1), (28, 0.5), (28.6, 0.1), (29.6, 0.03), (31, 0))
     film = muffled(world * room[:, None], wall) + muffled(near, deaf) + felt
     film = high(film, 28)
-    film *= curve((0, 1), (39, 1), (40.6, 0), (41, 0))[:, None]
+    film *= curve((0, 1), (NAME + 3.4, 1), (LENGTH - 0.4, 0), (LENGTH, 0))[:, None]
     with tempfile.TemporaryDirectory() as folder:
         raw = Path(folder) / "film.wav"
         soundfile.write(raw, film, RATE, subtype="FLOAT")

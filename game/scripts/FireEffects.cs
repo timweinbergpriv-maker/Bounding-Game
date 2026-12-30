@@ -44,6 +44,12 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
         public float Age { get; set; }
         public bool HasDust { get; init; } = true;
 
+        /// <summary>How large the flash is, as so many times that of a rifle.</summary>
+        public float Size { get; init; } = 1;
+
+        /// <summary>How brightly the flash lights what is around it.</summary>
+        public float Glow { get; init; } = 1;
+
         // No two flashes look alike.
         public float Roll { get; } = GD.Randf() * Mathf.Tau;
         public float Girth { get; } = 0.16f + 0.12f * GD.Randf();
@@ -76,12 +82,12 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
             {
                 var along = Basis.LookingAt(-way, Mathf.Abs(way.Normalized().Y) > 0.99f ? Vector3.Right : Vector3.Up);
                 var fade = 1 - 0.6f * shot.Age / FlashSeconds;
-                Put(_flashes, ref flashes, new Transform3D(along * new Basis(Vector3.Back, shot.Roll) * Basis.FromScale(new Vector3(shot.Girth, shot.Girth, shot.Reach)),
+                Put(_flashes, ref flashes, new Transform3D(along * new Basis(Vector3.Back, shot.Roll) * Basis.FromScale(new Vector3(shot.Girth, shot.Girth, shot.Reach) * shot.Size),
                     shot.From), new Color(2.4f, 1.5f, 0.7f) * fade);
                 if (glows < _glows.Length)
                 {
                     var glow = _glows[glows++];
-                    (glow.Visible, glow.Position, glow.LightEnergy) = (true, shot.From + Vector3.Up * 0.2f, 2.2f * fade);
+                    (glow.Visible, glow.Position, glow.LightEnergy) = (true, shot.From + Vector3.Up * 0.2f, 2.2f * fade * shot.Glow);
                 }
             }
             if (shot.Age < shot.FlightSeconds)
@@ -126,10 +132,7 @@ public partial class FireEffects(IGameSession session, ArmyView army) : Node3D
     }
 
     /// <summary>One shot that nobody fired, to look at.</summary>
-    internal void ShowShot(Vector3 from, Vector3 to) => _shots.Add(new Shot(from, to, true, _fired++ % TracerEvery == 0));
-
-    /// <summary>The same without a flash and without dust, for a shooter who is not to be seen.</summary>
-    internal void ShowRound(Vector3 from, Vector3 to) => _shots.Add(new Shot(from, to, false, IsTracer: true) { HasDust = false });
+    internal void ShowShot(Vector3 from, Vector3 to, float size = 1, float glow = 1, bool hasDust = true) => _shots.Add(new Shot(from, to, true, _fired++ % TracerEvery == 0) { Size = size, Glow = glow, HasDust = hasDust });
 
     private static void Put(MultiMesh many, ref int count, Transform3D place, Color color)
     {

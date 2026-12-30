@@ -60,7 +60,7 @@ public partial class WindowBlast(Vector3 window, Vector3 outwards, float width, 
         for (var i = 0; i < Wisps; i++)
         {
             var after = 0.4f + SmokeSeconds * Mathf.Pow((float)i / Wisps, 1.35f);
-            _wisps[i] = new(InWindow(0.7f) + Vector3.Up * height * 0.22f - _out * 0.25f, _out * Some(0.8f, 1.4f) + _side * Some(-0.18f, 0.18f) + Vector3.Up * Some(0.5f, 0.85f), Vector3.Zero, Vector3.One * Some(0.8f, 1.3f), after, 0.9f);
+            _wisps[i] = new(InWindow(0.7f) + Vector3.Up * height * 0.22f + _out * 0.5f, _out * Some(0.8f, 1.4f) + _side * Some(-0.18f, 0.18f) + Vector3.Up * Some(0.5f, 0.85f), Vector3.Zero, Vector3.One * Some(1.1f, 1.8f), after, 0.9f);
         }
 
         _glass = AddMany(Shard(), Shards, castsShadow: false);
@@ -157,9 +157,9 @@ public partial class WindowBlast(Vector3 window, Vector3 outwards, float width, 
         }
         var place = piece.From + piece.Way * ((1 - Mathf.Exp(-piece.Drag * age)) / piece.Drag) + _wind * age * 0.6f + Vector3.Down * 0.12f * age * age;
         var heat = piece.Drag > 3 ? Mathf.Exp(-age * 15) : 0;
-        var color = new Color("a39780").Lerp(new Color("bdb29b"), share);
+        var color = new Color("b0957a").Lerp(new Color("c8af92"), share);
         if (heat > 0.02f) color = color with { R = 1 + 2.2f * heat };
-        ShowPuff(index, place, piece.Size.X * (0.35f + 1.5f * Mathf.Sqrt(share)), new Color(color, 0.85f * Mathf.Min(1, age * 30) * Mathf.Pow(1 - share, 1.4f)));
+        ShowPuff(index, place, piece.Size.X * (0.35f + 1.5f * Mathf.Sqrt(share)), new Color(color, 0.95f * Mathf.Min(1, age * 30) * Mathf.Pow(1 - share, 1.15f)));
     }
 
     private void ShowWisp(int index, in Piece piece)
@@ -174,7 +174,7 @@ public partial class WindowBlast(Vector3 window, Vector3 outwards, float width, 
         // It comes out under the lintel and climbs up the wall.
         var place = piece.From + piece.Way with { Y = 0 } * ((1 - Mathf.Exp(-piece.Drag * age)) / piece.Drag) + Vector3.Up * piece.Way.Y * age * Mathf.Min(1, 0.35f + age) + _wind * age * share;
         var thin = 1 - piece.After / (SmokeSeconds + 1);
-        ShowPuff(index, place, piece.Size.X * (0.7f + 2.1f * share), new Color(new Color("5d5850").Lerp(new Color("8b867c"), share), 0.75f * thin * Mathf.Min(1, age * 2.5f) * Mathf.Pow(1 - share, 1.2f)));
+        ShowPuff(index, place, piece.Size.X * (0.7f + 2.1f * share), new Color(new Color("6e6055").Lerp(new Color("94877a"), share), 0.42f * thin * Mathf.Min(1, age * 2.5f) * Mathf.Pow(1 - share, 1.2f)));
     }
 
     private void ShowPuff(int index, Vector3 place, float size, Color color)
