@@ -215,7 +215,7 @@ public partial class WindowBlast(Vector3 window, Vector3 outwards, float width, 
         arrays[(int)Mesh.ArrayType.Normal] = new Vector3[] { Vector3.Back, Vector3.Back, Vector3.Back, Vector3.Back };
         arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 1, 2, 0, 2, 3 };
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, new StandardMaterial3D
         {
             AlbedoColor = new Color(0.72f, 0.8f, 0.8f, 0.5f),

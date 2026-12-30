@@ -733,4 +733,43 @@ public class VehicleTests
         Run(simulation, 40);
         Assert.All(riders.Members, man => Assert.InRange(man.Position.X, 90, 110));
     }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(60, 0)]
+    [InlineData(120, 0)]
+    [InlineData(0, 12)]
+    public void After_a_short_ride_with_one_man_the_others_come_to_him_and_not_back_to_their_old_place(uint seed, float seconds)
+    {
+        var map = VillageMatch.CreateMap();
+        var simulation = new Simulation(map, seed);
+        simulation.BeginOperation(ForceSize.Medium);
+        foreach (var enemy in simulation.Soldiers.Where(man => man.Squad.Player == 1).ToList()) simulation.World.Combat.Strike(enemy, Wound.Dead);
+        var riders = simulation.Squads.First(squad => squad.Player == 0 && squad.Type == SquadType.Engineer);
+        var home = riders.Centre;
+        var carrier = simulation.AddSquad(0, SquadType.Carrier, home + new Vector2(18, 0), 0);
+        var goal = home + Vector2.Normalize(new Vector2(map.Width, map.Depth) / 2 - home) * 25;
+        Run(simulation, 3);
+        Go(simulation, riders, home + new Vector2(-10, 5));
+        Run(simulation, 10);
+        simulation.Submit(0, new ActCommand([riders.Id], Deed.Board, carrier.Vehicle!.Position));
+        Run(simulation, 1);
+        Go(simulation, carrier, goal);
+        for (var i = 0; i < 1500 && !riders.Members.Any(man => man.Vehicle is not null); i++) simulation.Step();
+        Go(simulation, carrier, goal);
+        Run(simulation, 1);
+        Assert.Equal(3, riders.Members.Count(man => man.Vehicle is null));
+        void Listen()
+        {
+            if (simulation.Events.OfType<RadioEvent>().Any(call => call.Text == "Sind an Bord."))
+                Assert.All(riders.Members, man => Assert.Same(carrier.Vehicle, man.Vehicle));
+        }
+        for (var i = 0; i < 3000 && carrier.Vehicle!.Way is not null; i++) Run(simulation, 0.05f, Listen);
+        Run(simulation, seconds, Listen);
+        simulation.Submit(0, new ActCommand([carrier.Id], Deed.Dismount, default));
+        Run(simulation, 90, Listen);
+        Assert.Null(riders.Ride);
+        Assert.All(riders.Members, man => Assert.True(Vector2.Distance(man.Position, carrier.Vehicle!.Position) < 20, $"{man.Id} at {man.Position}, vehicle at {carrier.Vehicle!.Position}"));
+        Assert.Null(TroubleOf(simulation, riders));
+    }
 }

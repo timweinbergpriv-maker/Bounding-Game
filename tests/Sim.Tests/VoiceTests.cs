@@ -12,17 +12,7 @@ namespace Bounding.Sim.Tests;
 public partial class VoiceTests
 {
     /// <summary>What still has to be recorded. Take a line out as soon as its recordings are there.</summary>
-    private static readonly string[] Missing =
-    [
-        "Weiterbauen!",
-        "Feuerschutz! Der Rest baut weiter!",
-        "Bauen danach weiter.",
-        "Bauen unter Feuerschutz weiter.",
-        "Raus aus dem Haus!",
-        "Bleib bei mir!",
-        "Munition!",
-        "Magazin kommt!",
-    ];
+    private static readonly string[] Missing = [];
 
     /// <summary>Texts that are put together in the game, with everything that can come out of them.</summary>
     private static readonly Dictionary<string, string[]> Composed = new()

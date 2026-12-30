@@ -208,9 +208,11 @@ internal sealed class Medical(World world, List<Structure> structures)
     /// <summary>Whoever was left behind too badly hurt to walk goes after his squad once he can.</summary>
     private static void CatchUp(Soldier man)
     {
-        var isWithThem = man.Vehicle is not null || !man.IsAway && Vector2.Distance(man.Squad.Centre, man.Position) <= BackMetres;
+        var isNear = Vector2.Distance(man.Squad.Gathering, man.Position) <= BackMetres;
+        // As long as the others sit in the vehicle he is not with them before he does, too.
+        var isWithThem = man.Vehicle is not null || !man.IsAway && isNear && man.Squad.Ride is null;
         if (isWithThem || man.IsCarried || !man.Condition.IsConscious) man.IsLeftBehind = false;
-        else if (man.Condition.Wound < Wound.Severe) man.IsAway = true;
+        else if (!isNear && man.Condition.Wound < Wound.Severe) man.IsAway = true;
     }
 
     /// <summary>Walks a treated man back to his squad, wherever that is by now.</summary>
@@ -219,14 +221,14 @@ internal sealed class Medical(World world, List<Structure> structures)
         var squad = man.Squad;
         // He cannot get into a vehicle that drives past him.
         var isPassing = squad.Ride is { } ride && (ride.Way is not null || ride.Speed != 0);
-        if (!squad.Fit.Any() || !isPassing && Vector2.Distance(squad.Centre, man.Position) <= BackMetres)
+        if (!squad.Fit.Any() || !isPassing && Vector2.Distance(squad.Gathering, man.Position) <= BackMetres)
         {
             man.IsAway = false;
             squad.Regain(man);
             return;
         }
         if (world.Tick % Simulation.TicksPerSecond != 0) return;
-        if (man.OrderedPlace is { } place && Vector2.Distance(place, squad.Centre) < FollowMetres) return;
-        man.Receive(world.Map.Outside(squad.Centre), man.Facing);
+        if (man.OrderedPlace is { } place && Vector2.Distance(place, squad.Gathering) < FollowMetres) return;
+        man.Receive(world.Map.Outside(squad.Gathering), man.Facing);
     }
 }

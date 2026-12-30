@@ -135,7 +135,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.TriangleStrip, arrays);
+        mesh.AddSurface(Mesh.PrimitiveType.TriangleStrip, arrays);
         return mesh;
     }
 

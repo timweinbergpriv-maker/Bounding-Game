@@ -104,7 +104,7 @@ public partial class SoldierRig : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = places;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var flat = new ArrayMesh();
-        flat.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        flat.AddSurface(Mesh.PrimitiveType.Triangles, arrays);
         flat.SurfaceSetMaterial(0, body.SurfaceGetMaterial(0));
         return flat;
     }

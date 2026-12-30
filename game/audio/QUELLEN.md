@@ -123,10 +123,10 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 
 | Sprecher | Erzeugt mit | Stimme | Am |
 | --- | --- | --- | --- |
-| `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28. und 29.12.2026 |
-| `de/2` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Grady | 28. und 29.12.2026 |
-| `de/3` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Desmond | 28. und 29.12.2026 |
-| `de/4` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Landon | 28. und 29.12.2026 |
+| `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28. bis 30.12.2026 |
+| `de/2` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Grady | 28. bis 30.12.2026 |
+| `de/3` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Desmond | 28. bis 30.12.2026 |
+| `de/4` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Landon | 28. bis 30.12.2026 |
 
 - Verwendung im verkauften Spiel ist erlaubt: [Higgsfield-Bedingungen](https://higgsfield.ai/terms-of-use-agreement),
   Punkt 4.4, Stand 16.12.2026.
@@ -141,7 +141,9 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 `tools/audio/build_voices.py` schneidet die Zurufe aus den Originalen in `tools/audio/stimmen/`. Der Text für die Stimme
 enthält „MG“ genau so. Ausgeschrieben als „Emm-Geh“ wird die Aussprache undeutlicher.
 Allein gerufen wird „Kontakt“ englisch auf der ersten Silbe betont. Richtig wird es mit dem Zusatz `[German accent]` und
-dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet.
+dem Satz „Wir haben Kontakt!“ davor, den das Skript wegschneidet. Ebenso „Munition“: davor steht „Ich brauche Munition!“.
+In den Aufnahmen vom 30.12.2026 sind die Pausen zwischen zwei Rufen so kurz wie die in einem Ruf („Feuerschutz! Der Rest
+baut weiter!“). Das Skript schneidet dort an jeder Pause und fügt die beiden Hälften wieder zusammen (`AND`).
 
 ### Intro
 
