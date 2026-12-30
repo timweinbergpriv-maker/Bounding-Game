@@ -562,6 +562,7 @@ public sealed class Squad
             _world.Vehicles.LetOut(this, order, centre, facing);
             return;
         }
+        if (Vehicle is not null) _world.Vehicles.Hurry(Vehicle);
         Order = order;
         Formation = order.Formation ?? Conduct.Formation;
         Start = Centre;
