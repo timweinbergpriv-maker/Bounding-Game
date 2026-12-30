@@ -97,6 +97,10 @@ internal static class PositionsLesson
                 + "Geht es dir zu langsam, wähl einen anderen Trupp aus und klick mit rechts auf die Baustelle: Er baut mit. "
                 + "Der Plan bleibt auch stehen, wenn der Trupp weg muss, dann baut später jemand weiter. "
                 + "Brauchst du ihn nicht mehr, halt die rechte Maustaste darauf gedrückt und wähl „Plan aufgeben“."),
+
+            new Step("resume", "Baut niemand mehr an einer Stellung, wird das Absperrband rot-weiß und ein Schild sagt, was unfertig ist. "
+                + "Ein Klick auf „Weiterbauen“ genügt: Die ausgewählten Trupps machen weiter, sonst der nächste freie. "
+                + "Nach einem Beschuss brauchst du das nicht. Da nimmt der Trupp die Spaten von selbst wieder auf, solange du ihm nichts anderes befiehlst."),
         ])
     {
         WhenWon = "Jetzt kennst du Häuser, Handgranaten und Stellungen. Wer rechtzeitig gräbt oder ein Haus besetzt, hält auch gegen mehr Gegner durch.",
