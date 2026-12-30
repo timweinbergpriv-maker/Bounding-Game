@@ -107,7 +107,7 @@ public static class GameSettings
     ]);
 
     /// <summary>How much of the usual supply the computer gets. It plays no better for it, but has more or fewer squads.</summary>
-    public static readonly Setting OpponentSupply = new("opponent_supply", "Nachschub des Gegners", ["50 %", "75 %", "100 %", "125 %", "150 %", "200 %"], 2, "Wie viel Nachschub der Computer im Vergleich zu dir bekommt, am Anfang und während der Partie.",
+    public static readonly Setting OpponentSupply = new("opponent_supply", "Nachschub", ["50 %", "75 %", "100 %", "125 %", "150 %", "200 %"], 2, "Wie viel Nachschub der Computer im Vergleich zu dir bekommt, am Anfang und während der Partie.",
     [
         "Der Computer bekommt halb so viel Nachschub, wie dir für dieselben Orte zusteht.",
         "Der Computer bekommt ein Viertel weniger Nachschub, als dir für dieselben Orte zusteht.",
