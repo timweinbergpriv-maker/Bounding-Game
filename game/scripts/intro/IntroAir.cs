@@ -28,9 +28,6 @@ public partial class IntroAir(Camera3D camera, Environment air) : Node3D
         air.VolumetricFogDetailSpread = 1.4f;
         air.VolumetricFogAmbientInject = 0.15f;
         air.VolumetricFogSkyAffect = 0.35f;
-        air.GlowEnabled = true;
-        air.GlowIntensity = 0.5f;
-        air.GlowBloom = 0.04f;
         AddChild(_motes = new CpuParticles3D
         {
             Amount = Motes,
