@@ -19,7 +19,7 @@ public sealed partial class SourceTexts
     private static readonly string[] Silent =
     [
         "game/scripts/Inspection.cs", "game/scripts/checks/", "game/scripts/report/ErrorReport.cs", "game/scripts/report/RunLog.cs", "game/scripts/text/", "game/scripts/sound/",
-        "game/scripts/world/", "game/scripts/vehicles/TankShape.cs", "game/scripts/vehicles/CarrierShape.cs", "game/scripts/vehicles/VehicleModel.cs",
+        "game/scripts/world/", "game/scripts/vehicles/TankShape.cs", "game/scripts/vehicles/CarrierShape.cs", "game/scripts/vehicles/FightingVehicleShape.cs", "game/scripts/vehicles/VehicleModel.cs",
         "game/scripts/operation/StructureModel.cs", "game/scripts/DroneModel.cs", "src/Sim/StateSchema.cs", "src/Sim/StateLayout.cs", "src/Sim/StateStream.cs", "src/Sim/Balance.cs",
         "src/Sim/Trace.cs", "src/Net/",
     ];

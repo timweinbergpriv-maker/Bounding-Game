@@ -18,10 +18,11 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const float CloudSeconds = 6;
     private const float ShellSize = 3;
     private const float MiddleSize = 1.5f;
+    private const float SmallSize = 0.45f;
 
     // Every blast keeps its own places in the lists of what is drawn. If they moved, each puff
     // would change its shape whenever another blast is over.
-    private const int MostBlasts = 16;
+    private const int MostBlasts = 32;
     private const int Jets = 14;
     private const int Skirts = 10;
     private const int Drifts = 7;
@@ -97,7 +98,7 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     }
 
     /// <summary>How large a blast is, as so many times that of a hand grenade.</summary>
-    public static float SizeOf(Explosive explosive) => explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket or Explosive.MortarBomb or Explosive.TankMine or Explosive.TankShell => MiddleSize, _ => 1 };
+    public static float SizeOf(Explosive explosive) => explosive switch { Explosive.Shell => ShellSize, Explosive.Rocket or Explosive.MortarBomb or Explosive.TankMine or Explosive.TankShell => MiddleSize, Explosive.AutocannonShell => SmallSize, _ => 1 };
 
     /// <summary>A cloud of dust without fire, such as where a house falls in.</summary>
     public void RaiseDust(Vector3 place, float size) => Start(place, size, flashes: false);

@@ -141,7 +141,7 @@ public partial class VehicleModel : Node3D
         _shape = VehicleShape.Of(_kind, VehiclePaint.Burnt);
         Dress();
         var turn = _turret.Rotation.Y;
-        if (_kind == VehicleKind.Tank)
+        if (_kind != VehicleKind.Carrier)
         {
             _turret.Position += new Vector3(-0.25f, 0.16f, 0.3f);
             _turret.Rotation = new Vector3(Mathf.DegToRad(9), turn + 0.5f, Mathf.DegToRad(-5));
@@ -199,8 +199,13 @@ public partial class VehicleModel : Node3D
         }
         else
         {
-            // The engine of the carrier sits in front, that of the tank at the back.
-            var engine = _kind == VehicleKind.Tank ? new Vector3(-2.7f, 1.5f, 0) : new Vector3(1.25f, 2.1f, 0.55f);
+            // The engine of those with a room at the back sits in front, that of the tank at the back.
+            var engine = _kind switch
+            {
+                VehicleKind.Tank => new Vector3(-2.7f, 1.5f, 0),
+                VehicleKind.FightingVehicle => new Vector3(1.6f, 2, 0.6f),
+                _ => new Vector3(1.25f, 2.1f, 0.55f),
+            };
             _smoke.Smoke(ToGlobal(engine), (Damage - SmokesFrom) * 0.8f);
         }
     }

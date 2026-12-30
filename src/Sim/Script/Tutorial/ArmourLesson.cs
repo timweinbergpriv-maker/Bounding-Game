@@ -65,6 +65,9 @@ internal static class ArmourLesson
 
             new Step("repair", "In einer Operation kommen beide Panzer aus der Waffenkammer. Stell sie am Stützpunkt oder in einem deiner Orte ab, "
                 + "dann werden sie gegen Nachschub repariert und bekommen neue Munition."),
+
+            new Step("between", "Zwischen den beiden steht der Schützenpanzer. Er nimmt wie der Transportpanzer einen Trupp mit und schießt mit seiner Maschinenkanone auf Soldaten, Häuser und leichte Panzer. "
+                + "Gegen die dicke Front eines Kampfpanzers richtet er nichts aus. Lass ihn deshalb hinter seinem Trupp stehen und ihm Feuerschutz geben."),
         ])
         {
             WhenWon = "Der Transportpanzer bringt deine Leute sicher nach vorn, der Kampfpanzer schießt ihnen den Weg frei. Gegen feindliche Panzer hast du außerdem die Panzerabwehr mit ihren Raketen.",

@@ -349,7 +349,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             model.Fire();
             GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault()?.ShowShot(model.Muzzle.GlobalPosition, model.Muzzle.GlobalPosition + model.Muzzle.GlobalBasis.X.Normalized() * 90);
         }
-        model.IsOpen = kind == VehicleKind.Carrier && _driveTime is > 6 and < 11.5f;
+        if (kind == VehicleKind.FightingVehicle && _driveTime is > 8.2f and < 11.2f && Mathf.PosMod(_driveTime, 1.6f) < 1.2f && Mathf.PosMod(_driveTime, 0.3f) < seconds) model.Fire();
+        model.IsOpen = kind != VehicleKind.Tank && _driveTime is > 6 and < 11.5f;
         if (Passes(11.5f)) model.Damage = 0.8f;
         if (Passes(11.5f) || Passes(14.5f)) GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(model.Position + Vector3.Up, 0);
         if (Passes(14.55f)) model.BurnOut();

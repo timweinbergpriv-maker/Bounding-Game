@@ -8,13 +8,16 @@ namespace Bounding.Game;
 /// One kind of sound with all its recordings. Reach is the distance in metres at which it is
 /// as loud as its volume says; twice as far away it is half as loud.
 /// </summary>
-public sealed class Sound(string name, float volume, float reach = 10, float pitchSpread = 0.05f)
+public sealed class Sound(string name, float volume, float reach = 10, float pitchSpread = 0.05f, float pitch = 1)
 {
     private readonly Lazy<AudioStream> _stream = new(() => LoadAll(name, pitchSpread));
 
     public AudioStream Stream => _stream.Value;
     public float Volume => volume;
     public float Reach => reach;
+
+    /// <summary>So many times as fast as recorded.</summary>
+    public float Pitch => pitch;
 
     /// <summary>Beyond this distance nobody would notice the sound any more.</summary>
     public float Range => reach * 14;
@@ -79,6 +82,12 @@ public static class Sounds
         new("cannon_far", 5, reach: 160, pitchSpread: 0.05f),
         new("debris", -2, reach: 9, pitchSpread: 0.15f), From: 70, To: 240);
 
+    /// <summary>One shot of an automatic gun: the crack of a small charge, higher and drier than that of the tank.</summary>
+    public static readonly BlastSound Autocannon = new(
+        new("grenade_close", 1, reach: 34, pitch: 1.45f, pitchSpread: 0.03f),
+        new("grenade_far", -3, reach: 110, pitch: 1.3f, pitchSpread: 0.03f),
+        new("debris", -12, reach: 6, pitchSpread: 0.15f), From: 55, To: 170);
+
     public static readonly Sound Collapse = new("collapse", 9, reach: 38, pitchSpread: 0.06f);
 
     /// <summary>A shell from far away in the last second and a half before it strikes.</summary>
@@ -126,7 +135,7 @@ public static class Sounds
         Sound[] all =
         [
             .. new[] { Rifle, MachineGun }.SelectMany(shot => new[] { shot.Close, shot.Mid, shot.Far, shot.Tail }),
-            .. new[] { Shell, Grenade, Cannon }.SelectMany(blast => new[] { blast.Close, blast.Far, blast.Debris }),
+            .. new[] { Shell, Grenade, Cannon, Autocannon }.SelectMany(blast => new[] { blast.Close, blast.Far, blast.Debris }),
             Incoming, Collapse, Casing, Reload, MachineGunReload, Crack, HitGround, HitStone, HitWood, HitBody, Ricochet,
             ArmourPing, ArmourHit, ArmourBounce, Smoke, StepGrass, StepDirt, StepRoad, Rustle, Fall, Dig, Sandbag,
             Hammer, Wire, Scoop, Fuse,

@@ -20,7 +20,7 @@ public partial class VehicleSound(VehicleKind kind) : Node3D
     private const float TurretStarts = 0.06f;
     private const float TurretFull = 0.8f;
 
-    private readonly Kit _kit = kind == VehicleKind.Tank ? Tank : Carrier;
+    private readonly Kit _kit = kind switch { VehicleKind.Tank => Tank, VehicleKind.FightingVehicle => FightingVehicle, _ => Carrier };
     private AudioStreamPlayer3D[] _all = [];
     private AudioStreamPlayer3D _idle = null!, _drive = null!, _ground = null!, _turret = null!, _fire = null!;
     private float _effort, _pace, _traverse, _burning, _running = 1;
@@ -31,6 +31,9 @@ public partial class VehicleSound(VehicleKind kind) : Node3D
 
     private static readonly Kit Carrier = new("carrier_idle", "carrier_drive", "carrier_wheels", 11, 11, 0, (0.95f, 1.35f), (0.8f, 1.25f), (0.65f, 1.05f));
     private static readonly Kit Tank = new("tank_idle", "tank_drive", "tank_tracks", 12, 17, -3, (0.95f, 1.25f), (0.85f, 1.2f), (0.6f, 1.15f));
+
+    /// <summary>The sounds of the tank, but its engine is smaller and turns faster.</summary>
+    private static readonly Kit FightingVehicle = new("tank_idle", "tank_drive", "tank_tracks", 12, 14, -5, (1.15f, 1.5f), (1.05f, 1.45f), (0.75f, 1.35f));
 
     /// <summary>In metres a second.</summary>
     public float Speed { get; set; }

@@ -8,8 +8,8 @@ internal static class TankShape
 {
     private const float Deck = 1.42f;
     private const float WheelsAt = 1.35f;
-    private const float Radius = 0.34f;
-    private const float Belt = 0.05f;
+    internal const float Radius = 0.34f;
+    internal const float Belt = 0.05f;
 
     private static readonly Vector2 Sprocket = new(-3.02f, 0.72f);
     private static readonly Vector2 Idler = new(3.0f, 0.74f);
@@ -195,7 +195,7 @@ internal static class TankShape
         return tube.Build(VehiclePaint.Surface(isHigh: true));
     }
 
-    private static ArrayMesh Wheel(VehiclePaint paint)
+    internal static ArrayMesh Wheel(VehiclePaint paint)
     {
         var wheel = new MeshSketch { Paint = paint.Rubber.Lerp(new Color("6f6450"), 0.25f), Place = new Transform3D(new Basis(Vector3.Up, -Mathf.Pi / 2), Vector3.Zero) };
         // Two discs, between which the teeth of the track run.
@@ -213,7 +213,7 @@ internal static class TankShape
     }
 
     /// <summary>One link of the track. Its outer side is up.</summary>
-    private static ArrayMesh Link(VehiclePaint paint)
+    internal static ArrayMesh Link(VehiclePaint paint)
     {
         var link = new MeshSketch { Paint = paint.Metal.Lerp(new Color("7a6c52"), paint.IsBurnt ? 0.1f : 0.32f) };
         link.Box(new(0, 0, 0), new(0.13f, 0.035f, 0.56f));

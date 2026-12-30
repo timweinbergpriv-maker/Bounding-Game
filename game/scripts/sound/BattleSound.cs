@@ -146,7 +146,7 @@ public partial class BattleSound(IGameSession session, ArmyView army) : Node3D
             if (simEvent is ArmourEvent hit) Send(_blasts, hit.IsThrough ? Sounds.ArmourHit : Sounds.ArmourBounce, new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z));
             if (simEvent is RocketEvent { SoldierId: >= 0 } rocket) HearLaunch(rocket.From);
             if (simEvent is MortarEvent bomb) HearLaunch(bomb.From);
-            if (simEvent is CannonEvent { SoldierId: >= 0 } shell) SendBlast(Sounds.Cannon, new Vector3(shell.From.X, shell.From.Y, shell.From.Z));
+            if (simEvent is CannonEvent { SoldierId: >= 0 } shell) SendBlast(shell.IsAutomatic ? Sounds.Autocannon : Sounds.Cannon, new Vector3(shell.From.X, shell.From.Y, shell.From.Z));
         }
         HearHouses(snapshot);
     }
@@ -164,7 +164,14 @@ public partial class BattleSound(IGameSession session, ArmyView army) : Node3D
         _strikes.Add((place.ToSim(), _time));
         var isHeavy = blast.Explosive is Explosive.Shell or Explosive.TankShell or Explosive.TankMine;
         var sound = isHeavy ? Sounds.Shell : Sounds.Grenade;
-        SendBlast(sound, place, blast.Explosive is Explosive.TankShell or Explosive.TankMine ? -5 : 0);
+        SendBlast(sound, place, blast.Explosive switch
+        {
+            Explosive.TankShell or Explosive.TankMine => -5,
+            Explosive.AutocannonShell => -9,
+            _ => 0,
+        });
+        // Those of an automatic gun follow each other too fast for earth to come down after each of them.
+        if (blast.Explosive == Explosive.AutocannonShell) return;
         // Earth and stones take their time to come down again, and not all in the same place.
         for (var i = 0; i < (blast.Explosive == Explosive.Shell ? 4 : isHeavy ? 2 : 1); i++)
         {
@@ -330,6 +337,6 @@ public partial class BattleSound(IGameSession session, ArmyView army) : Node3D
     {
         var distance = _ear.GlobalPosition.DistanceTo(place);
         if (distance > sound.Range) return;
-        _pending.Add(new Pending(voices, sound, place, volume, pitch) { Wait = wait + distance / SpeedOfSound });
+        _pending.Add(new Pending(voices, sound, place, volume, pitch * sound.Pitch) { Wait = wait + distance / SpeedOfSound });
     }
 }

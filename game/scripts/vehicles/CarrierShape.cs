@@ -8,8 +8,8 @@ internal static class CarrierShape
     private const float Radius = 0.59f;
     private const float WheelsAt = 1.2f;
     private const float Roof = 2.2f;
-    private const float Floor = 0.68f;
-    private const float Ceiling = 2.05f;
+    internal const float Floor = 0.68f;
+    internal const float Ceiling = 2.05f;
 
     /// <summary>The benches in the back: how high they are, how far from the middle and where the men sit on them.</summary>
     private const float Bench = Floor + 0.4f;
@@ -29,9 +29,12 @@ internal static class CarrierShape
         Steered = 2,
         Scale = 0.923f,
         Ramp = Ramp(paint),
-        RampAt = new Vector3(-3.93f, Floor - 0.02f, 0),
-        Seats = [.. System.Linq.Enumerable.SelectMany(Places, x => new[] { new Vector3(x, Floor, -BenchAt), new Vector3(x, Floor, BenchAt) })],
+        RampAt = RampAt,
+        Seats = Seats,
     };
+
+    internal static readonly Vector3 RampAt = new(-3.93f, Floor - 0.02f, 0);
+    internal static readonly Vector3[] Seats = [.. System.Linq.Enumerable.SelectMany(Places, x => new[] { new Vector3(x, Floor, -BenchAt), new Vector3(x, Floor, BenchAt) })];
 
     private static ArrayMesh Hull(VehiclePaint paint)
     {
@@ -175,7 +178,7 @@ internal static class CarrierShape
     }
 
     /// <summary>Two benches along the walls, with the light of a grey afternoon falling in from behind.</summary>
-    private static void DrawRoom(MeshSketch hull, VehiclePaint paint)
+    internal static void DrawRoom(MeshSketch hull, VehiclePaint paint)
     {
         var dust = hull.Dust;
         hull.Dust = null;
@@ -196,7 +199,7 @@ internal static class CarrierShape
     }
 
     /// <summary>The ramp in its place. It turns about its lower edge, which is the origin.</summary>
-    private static ArrayMesh Ramp(VehiclePaint paint)
+    internal static ArrayMesh Ramp(VehiclePaint paint)
     {
         var ramp = paint.Sketch(1);
         ramp.Block(new(-0.035f, 0.68f, 0), new(0.07f, 1.36f, 1.5f), 0.02f);
