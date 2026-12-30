@@ -19,7 +19,22 @@ public enum Experience : byte
 }
 
 /// <summary>A certain man to be put into a squad, instead of just anyone. Nobody needs to know the name of an enemy.</summary>
-public sealed record Recruit(string? Name, Experience Experience);
+/// <param name="FightSeconds">Time in fights he brings along towards the next step of experience.</param>
+public sealed record Recruit(string? Name, Experience Experience, float FightSeconds = 0);
+
+public static class Seasoning
+{
+    /// <summary>
+    /// What a squad counts as: the average of the men it still has, rounded. So new people among old
+    /// hands pull it down, and it takes most of them to pull it up. Null without anyone.
+    /// </summary>
+    public static Experience? Of(IEnumerable<Experience> men)
+    {
+        var (sum, count) = (0, 0);
+        foreach (var man in men) (sum, count) = (sum + (int)man, count + 1);
+        return count == 0 ? null : (Experience)((2 * sum + count) / (2 * count));
+    }
+}
 
 public enum Activity : byte
 {
@@ -40,6 +55,7 @@ public sealed class Soldier
         Gear = gear == GearType.None ? null : new Gear(gear);
         Name = recruit?.Name;
         Experience = recruit?.Experience ?? Experience.Settled;
+        FightSeconds = recruit?.FightSeconds ?? 0;
         _world = world;
         Id = world.Soldiers.Count;
         Squad = squad;
@@ -691,6 +707,28 @@ public sealed class Squad
     }
 
     internal void ForgetFight() => IncomingPeak = 0;
+
+    /// <summary>
+    /// Before the match begins: whoever was put at a nest, a trench, sandbags or a low wall stands there already
+    /// as if the squad had been sent there. Elsewhere everyone stays where he is.
+    /// </summary>
+    internal void TakePosts(Vector2 centre, float facing)
+    {
+        if (Vehicle is not null || _world.Map.HouseAt(centre) is not null) return;
+        if (_world.Works.NestAt(centre).Count == 0 && _world.Works.PostsAt(centre, _members.Count, this).Count == 0
+            && _world.Works.BreastworkAt(centre, _members.Count, facing, this).Count == 0) return;
+        Assign([.. _members], centre, facing, Formation);
+        foreach (var man in _members) _world.Places.Release(man);
+        foreach (var man in _members)
+        {
+            var place = man.OrderedPlace!.Value;
+            _world.Places.Deploy(man, place);
+            // Right behind sandbags he stands closer than in the middle of his cell.
+            if (_world.Map.CellOf(man.Position) == _world.Map.CellOf(place) && _world.Map.IsSnug(place)) man.Position = man.Destination = place;
+            man.OrderedPlace = null;
+        }
+        Start = Centre;
+    }
 
     /// <summary>Gives everyone a place. Left men take left ones, so that nobody crosses another.</summary>
     internal void Assign(List<Soldier> men, Vector2 centre, float facing, Formation formation)

@@ -36,6 +36,7 @@ public enum SignContent
     Marksman,
     Carrier,
     Tank,
+    FightingVehicle,
 }
 
 /// <summary>
@@ -95,6 +96,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.Marksman => SignContent.Marksman,
         SquadType.Carrier => SignContent.Carrier,
         SquadType.Tank => SignContent.Tank,
+        SquadType.FightingVehicle => SignContent.FightingVehicle,
         _ => SignContent.Infantry,
     };
 
@@ -184,10 +186,12 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     Lines(MortarLines);
                     canvas.DrawArc(place + new Vector2(0, 24) * scale, 12 * scale, 0, Mathf.Tau, 20, ink, line, true);
                     break;
-                case SignContent.Carrier:
+                case SignContent.Carrier or SignContent.FightingVehicle:
                     // Infantry in armour.
                     Lines(TrackLine);
                     Lines(sign.IsOwn ? [[new(-75, -50), new(75, 50)], [new(-75, 50), new(75, -50)]] : [[new(-36, -36), new(36, 36)], [new(-36, 36), new(36, -36)]]);
+                    // The line on the left stands for the gun.
+                    if (sign.Content == SignContent.FightingVehicle) Lines(sign.IsOwn ? [[new(-58, -50), new(-58, 50)]] : [[new(-50, -22), new(-50, 22)]]);
                     break;
                 case SignContent.Tank:
                     Lines(TrackLine);

@@ -35,7 +35,7 @@ namespace Bounding.Game;
 /// Without "--mode=battle" it is an operation, as in the game, and the squads stay at the base instead. "--build=Barracks,Armoury" has the
 /// engineers build these near the base, "--recruit=Rifle,Rifle" sends for squads as soon as their building stands,
 /// "--place=Armoury" begins to place a building under the mouse, and "--then=20" lets the match go on for that many seconds after the order.
-/// "--aim=Explosive" begins to aim the artillery under the mouse, "--fire=100,80,20" has it fire there and lets 20 seconds go by.
+/// "--aim=Explosive" begins to aim the artillery under the mouse, "--fire=100,80,20" has it fire there and lets 20 seconds go by, "--fire=100,80,30,Flare" does the same with flares.
 /// "--again=3" gives the order again after so many seconds, over and over.
 /// "--later=14,Dismount,30,118" gives the squads one more deed after so many seconds.
 /// "--follow" keeps the camera on the man that the view has found.
@@ -166,7 +166,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             if (script is { Scenario.Mission: not null }) script.Update(new PlayerView(), Simulation.TickSeconds);
         }
         GD.Print($"{until} s of the match took {(Time.GetTicksMsec() - started) / 1000d:0.0} s, {session.Current.Soldiers.Length} soldiers in view, "
-            + $"the first own one at {session.Current.Soldiers.First(soldier => soldier.Player == session.Player).Position}");
+            + $"the first own one at {session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position.ToString()).FirstOrDefault("nowhere")}");
         if (wishes.TryGetValue("--slow", out var slow)) Engine.TimeScale = double.Parse(slow, CultureInfo.InvariantCulture);
         if (wishes.ContainsKey("--measure"))
         {
@@ -206,8 +206,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
         }).CallDeferred();
         if (wishes.TryGetValue("--fire", out var call))
         {
-            var spot = call.Split(',').Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
-            session.Send(new FireSupportCommand(FireKind.Explosive, new SimVector(spot[0], spot[1])));
+            var parts = call.Split(',');
+            var spot = parts.Take(3).Select(number => float.Parse(number, CultureInfo.InvariantCulture)).ToArray();
+            session.Send(new FireSupportCommand(parts.Length > 3 ? Enum.Parse<FireKind>(parts[3]) : FireKind.Explosive, new SimVector(spot[0], spot[1])));
             for (var time = 0f; time < spot[2]; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
         }
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
@@ -349,7 +350,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             model.Fire();
             GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault()?.ShowShot(model.Muzzle.GlobalPosition, model.Muzzle.GlobalPosition + model.Muzzle.GlobalBasis.X.Normalized() * 90);
         }
-        model.IsOpen = kind == VehicleKind.Carrier && _driveTime is > 6 and < 11.5f;
+        if (kind == VehicleKind.FightingVehicle && _driveTime is > 8.2f and < 11.2f && Mathf.PosMod(_driveTime, 1.6f) < 1.2f && Mathf.PosMod(_driveTime, 0.3f) < seconds) model.Fire();
+        model.IsOpen = kind != VehicleKind.Tank && _driveTime is > 6 and < 11.5f;
         if (Passes(11.5f)) model.Damage = 0.8f;
         if (Passes(11.5f) || Passes(14.5f)) GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(model.Position + Vector3.Up, 0);
         if (Passes(14.55f)) model.BurnOut();

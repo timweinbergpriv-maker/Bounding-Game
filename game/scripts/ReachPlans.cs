@@ -85,6 +85,7 @@ public sealed class ReachPlans(IGameSession session, ArmyView army, BattleViews 
         GearType.Mortar => "Mörser",
         GearType.Launcher => "Rakete",
         GearType.Cannon => "Kanone",
+        GearType.Autocannon => "Maschinenkanone",
         _ => arm.Weapon switch
         {
             WeaponType.MachineGun => "Maschinengewehr",

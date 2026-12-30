@@ -337,6 +337,23 @@ public sealed class GameMap
 
     public Scenery Scenery { get; init; }
 
+    /// <summary>True when snow lies on the ground: on a winter map always, elsewhere when it snows.</summary>
+    public bool HasSnow => Scenery == Scenery.Winter || Conditions.Weather == Weather.Snow;
+
+    /// <summary>
+    /// True where a man on foot has to wade through snow. On roads it is trodden down, a frozen lake is swept bare by the wind,
+    /// and in a hole or trench it has been shovelled out.
+    /// </summary>
+    public bool IsSnowy(int x, int z) => HasSnow && Contains(x, z) && this[x, z] is Terrain.Grass or Terrain.Field
+        && _dug[Index(x, z)] == 0 && !IsCovered(Covering.Ice, x + 0.5f, z + 0.5f);
+
+    /// <summary>How fast a man gets on there, as a share of his speed on open grass.</summary>
+    public float SpeedAt(Vector2 p)
+    {
+        int x = Math.Clamp((int)p.X, 0, Width - 1), z = Math.Clamp((int)p.Y, 0, Depth - 1);
+        return Values(this[x, z]).Speed * (IsSnowy(x, z) ? Balance.Default.Movement.SnowSpeed : 1);
+    }
+
     /// <summary>Where cobbles or ice lie on the ground.</summary>
     [field: IfMissing(From = nameof(NoCovers))]
     public CoveredArea[] Covers { get; init; } = [];
@@ -420,6 +437,14 @@ public sealed class GameMap
     {
         if (!Contains(x, z) || _dug[Index(x, z)] >= depth) return;
         _dug[Index(x, z)] = depth;
+        Changed?.Invoke(x, z);
+    }
+
+    /// <summary>The ground is as if nobody had ever dug here.</summary>
+    internal void FillIn(int x, int z)
+    {
+        if (DugAt(x, z) == 0) return;
+        _dug[Index(x, z)] = 0;
         Changed?.Invoke(x, z);
     }
 

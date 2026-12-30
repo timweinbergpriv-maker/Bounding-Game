@@ -13,8 +13,9 @@ public enum ObstacleMaterial : byte
     Earth,
 }
 
+/// <summary>The snow speed is the share of his speed that a man keeps who wades through snow.</summary>
 public sealed record MovementValues(
-    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
+    Dictionary<Approach, float> Speeds, float CrawlSpeed, float TiredSpeed, float StoopedSpeed, float SnowSpeed, float PaceSpread, float Acceleration, float TurnRate, float WatchTurnRate, float PersonalSpace);
 
 public sealed record FormationValues(float LineSpacing, float ColumnSpacing, float SquadGap);
 
@@ -47,11 +48,20 @@ public sealed record VehicleValues(
     float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits, CannonValues? Cannon = null);
 
 /// <summary>
-/// The gun of a tank. Dispersion is in metres at a thousand metres, the clearance is how far own men
+/// The gun of a vehicle. Dispersion is in metres at a thousand metres, the clearance is how far own men
 /// have to be from the target. A place it is told to bombard gets so many shells.
+/// An automatic gun fires so many at one go before it has to pause for the time of reloading, and at single men as well.
+/// Over men in the open a shell goes off by its fuse, with this scatter in metres.
 /// </summary>
 public sealed record CannonValues(
-    float ShortestRange, float Range, float Speed, float Dispersion, float ReloadSeconds, float OwnMenClearance, float MostUncertain, int ShellsOrdered);
+    float ShortestRange, float Range, float Speed, float Dispersion, float ReloadSeconds, float OwnMenClearance, float MostUncertain, int ShellsOrdered, float FuseScatter,
+    GearType Gear = GearType.Cannon, Explosive Shell = Explosive.TankShell, int Burst = 1, float SecondsPerShell = 0)
+{
+    public bool IsAutomatic => Burst > 1;
+
+    /// <summary>The gun of that kind, whichever vehicle it is built into.</summary>
+    public static CannonValues? Of(GearType gear) => Balance.Default.Vehicles.Values.Select(vehicle => vehicle.Cannon).FirstOrDefault(cannon => cannon?.Gear == gear);
+}
 
 /// <summary>Supply is how often a full load can be used, such as the number of rockets. Cost is what one of them takes from the stores.</summary>
 public sealed record GearValues(int Supply, float Cost, float RefillSeconds);
@@ -67,8 +77,17 @@ public sealed record MortarValues(
     float PauseSeconds, int BombsPerMission, int BombsOrdered, float Scatter, float LeastScatter, float Correction, float SpotterRange,
     float OwnMenClearance, float WhistleSeconds, float WhistleRange, float MostUncertain, float FreshSeconds, float GroupRadius, float LeastWorth);
 
-/// <summary>What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.</summary>
-public sealed record FireCallValues(float Cost, int Shells, float Scatter);
+/// <summary>
+/// What one call for fire costs, how many shells come for it, and within how many metres of where the guns are laid they fall.
+/// The guns take the next call after the ready seconds, or after those of all calls when there are none here.
+/// </summary>
+public sealed record FireCallValues(float Cost, int Shells, float Scatter, float? ReadySeconds = null);
+
+/// <summary>
+/// A flare that sinks on its parachute. It lights the ground up to the radius, all of it within the bright radius. Darkness left
+/// is the share of the darkness that stays there, height where it goes off and where it goes out.
+/// </summary>
+public sealed record FlareValues(float Seconds, float Radius, float BrightRadius, float DarknessLeft, float Height, float LowestHeight);
 
 /// <summary>
 /// The guns off the map. The first shell misses by up to the first error; whoever watches brings the error down to
@@ -78,7 +97,7 @@ public sealed record FireCallValues(float Cost, int Shells, float Scatter);
 public sealed record ArtilleryValues(
     Dictionary<FireKind, FireCallValues> Calls, float FirstReadySeconds, float ReadySeconds, float PrepareSeconds, float FlightSeconds,
     float CorrectSeconds, float SecondsBetweenShells, float FirstError, float RangingScatter, float Correction, float GoodEnough, int MostRangingShells,
-    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange);
+    float SpotterRange, float OwnMenClearance, float HoldSeconds, float WhistleSeconds, float WhistleRange, FlareValues Flare);
 
 /// <summary>
 /// The launcher on the shoulder. Dispersion is in metres at a thousand metres, the clearance is

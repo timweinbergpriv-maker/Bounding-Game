@@ -26,12 +26,19 @@ public static class OperationText
         _ => "Aus dem Sanitätszelt kommen Sanitäter. Hier werden Bewusstlose behandelt, und hier stehen Tragen, mit denen zwei Mann einen Verwundeten schnell herbringen.",
     };
 
-    public static string NameOf(FireKind kind) => kind == FireKind.Smoke ? "Rauchgranaten" : "Sprenggranaten";
+    public static string NameOf(FireKind kind) => kind switch
+    {
+        FireKind.Smoke => "Rauchgranaten",
+        FireKind.Flare => "Leuchtgeschosse",
+        _ => "Sprenggranaten",
+    };
 
     public static string HelpOf(FireKind kind)
     {
         var rules = Balance.Default.Artillery;
         var shells = rules.Calls[kind].Shells;
+        if (kind == FireKind.Flare)
+            return Words.Of($"{shells} Leuchtgeschosse sinken am Fallschirm herab und erhellen das Gelände etwa {rules.Flare.Seconds:0} Sekunden lang. Wer in ihrem Licht steht, ist für beide Seiten weit zu sehen. Schieß sie deshalb über den Gegner, nicht über deine eigenen Leute. Bis zum ersten Licht dauert es etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden.");
         return kind == FireKind.Smoke
             ? Words.Of($"{shells} Rauchgranaten nehmen dem Gegner die Sicht, zum Beispiel vor einem Angriff über freies Feld. Bis zum ersten Einschlag dauert es etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden.")
             : Words.Of($"Erst kommen ein bis zwei Granaten zum Einschießen, dann {shells} auf einmal. Bis zum ersten Einschlag dauert es etwa {rules.PrepareSeconds + rules.FlightSeconds:0} Sekunden. Genau trifft die Artillerie nur, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. Deine eigenen Leute müssen mindestens {rules.OwnMenClearance:0} Meter weg sein.");
@@ -51,6 +58,7 @@ public static class OperationText
     {
         FireProblem.OutsideMap => "Das liegt außerhalb der Karte.",
         FireProblem.NotReady => "Die Artillerie ist noch nicht wieder bereit.",
+        FireProblem.Daylight => "Bei Tag bringen Leuchtgeschosse nichts.",
         FireProblem.OwnMen => "Zu nah an deinen eigenen Leuten.",
         _ => "",
     };
@@ -68,6 +76,7 @@ public static class OperationText
         SquadType.Marksman => "Scharfschützen",
         SquadType.Carrier => "Transportpanzer",
         SquadType.Tank => "Kampfpanzer",
+        SquadType.FightingVehicle => "Schützenpanzer",
         _ => type.ToString(),
     };
 
@@ -83,6 +92,7 @@ public static class OperationText
         SquadType.AntiTank => "Schießt Raketen auf Panzer, auf Lastwagen und auf Gegner in Häusern und hinter Deckung.",
         SquadType.Carrier => "Gepanzert, schnell und mit einem Maschinengewehr auf dem Dach. Gewehre können ihm nichts anhaben, Raketen und Sprengdrohnen schon. Am Stützpunkt und in deinen Orten wird er gegen Nachschub repariert.",
         SquadType.Tank => "Schwer gepanzert, mit Kanone und Maschinengewehr. Schießt auf Panzer, Häuser und Gruppen. Von vorn hält er viel aus, von der Seite und von hinten treffen ihn Raketen schwer. Er braucht Trupps, die ihn begleiten.",
+        SquadType.FightingVehicle => "Bringt einen Trupp nach vorn und unterstützt ihn mit seiner Maschinenkanone. Stark gegen Soldaten, Häuser und Transportpanzer. Gegen einen Kampfpanzer richtet er von vorn nichts aus.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",
         _ => "",

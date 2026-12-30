@@ -51,7 +51,7 @@ public class SnapshotCodecTests
             new IncomingEvent(new Vector3(131, 1.5f, 40.25f), 1.5f),
             new BlastEvent(new Vector3(131, 1.5f, 40.25f), Explosive.Shell),
             new ThrownEvent(40, new Vector3(131, 1.5f, 40.25f), new Vector3(133.5f, 1.25f, 40.25f), new Vector3(130, 1.75f, -40.25f), 2.25f),
-            new CannonEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 0.3f),
+            new CannonEvent(3, new Vector3(120.5f, 2.75f, 33.25f), new Vector3(131, 1.5f, 40.25f), 0.3f, IsAutomatic: true),
             new ArmourEvent(new Vector3(131, 1.5f, 40.25f), true),
             new NewsEvent(1, News.RoadCut, new Vector2(88.5f, 140.25f)),
         ])
@@ -89,6 +89,7 @@ public class SnapshotCodecTests
             ],
             [new JammerState(7, new Vector2(60, 199.5f), 60)],
             [new DroneTeamState(1, 2, 6)]),
+        Flares = [new FlareState(new Vector3(60.5f, 44.25f, 71), 0.8f)],
         Planned = [new PlannedWork(40, 41, WorkKind.Trench, 1), new PlannedWork(41, 41, WorkKind.Dugout, 300, IsIdle: true)],
         Vehicles =
         [
@@ -412,7 +413,7 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles", "Planned",
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles", "Planned", "Flares",
             // The practice ground is for one player alone, so this never goes over the net.
             "Sandbox", "Dumps");
         AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");
@@ -453,7 +454,7 @@ public class SnapshotCodecTests
         AssertFields<GrenadeEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<RocketEvent>(hint, "SoldierId", "From", "To", "Seconds");
         AssertFields<MortarEvent>(hint, "SoldierId", "From", "To", "Seconds");
-        AssertFields<CannonEvent>(hint, "SoldierId", "From", "To", "Seconds");
+        AssertFields<CannonEvent>(hint, "SoldierId", "From", "To", "Seconds", "IsAutomatic");
         AssertFields<ArmourEvent>(hint, "Position", "IsThrough");
         AssertFields<IncomingEvent>(hint, "Position", "Seconds");
         AssertFields<ThrownEvent>(hint, "SoldierId", "From", "To", "BlastPosition", "Force");

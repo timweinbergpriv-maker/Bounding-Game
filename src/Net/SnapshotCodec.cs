@@ -11,6 +11,7 @@ internal static class SnapshotCodec
     public const int MostSquads = 1024;
     public const int MostSuspicions = 4096;
     public const int MostSmoke = 1024;
+    public const int MostFlares = 64;
     public const int MostWorks = 8192;
     public const int MostWrecks = 8192;
     public const int MostMissions = 256;
@@ -22,6 +23,7 @@ internal static class SnapshotCodec
     private const byte SameAir = 8;
     private const byte SameVehicles = 16;
     private const byte SamePlanned = 32;
+    private const byte SameFlares = 64;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
     private const int ActivityBits = 3;
@@ -93,8 +95,9 @@ internal static class SnapshotCodec
         var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
         var isSamePlanned = baseline is not null && snapshot.Planned.AsSpan().SequenceEqual(baseline.Planned);
         var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
+        var isSameFlares = baseline is not null && snapshot.Flares.AsSpan().SequenceEqual(baseline.Flares);
         writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
-            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0)));
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0) | (isSameFlares ? SameFlares : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -108,6 +111,17 @@ internal static class SnapshotCodec
             }
         }
 
+        if (!isSameFlares)
+        {
+            writer.UInt(snapshot.Flares.Length);
+            foreach (var flare in snapshot.Flares)
+            {
+                writer.Fixed16((ushort)flare.X);
+                writer.Fixed16((ushort)flare.Y);
+                writer.Fixed16((ushort)flare.Z);
+                writer.Byte(flare.Strength);
+            }
+        }
         if (!isSameWorks)
         {
             writer.UInt(snapshot.Works.Length);
@@ -168,7 +182,7 @@ internal static class SnapshotCodec
                 continue;
             }
             if (simEvent.Kind == WireEventKind.Casualty) continue;
-            if (simEvent.Kind == WireEventKind.Shot) writer.Flag(simEvent.Hit);
+            if (simEvent.Kind is WireEventKind.Shot or WireEventKind.Cannon) writer.Flag(simEvent.Hit);
             writer.Fixed16((ushort)simEvent.FromX);
             writer.Fixed16((ushort)simEvent.FromY);
             writer.Fixed16((ushort)simEvent.FromZ);
@@ -205,7 +219,7 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles | SamePlanned)) throw new WireException("Unknown mark for what stays as before.");
+        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles | SamePlanned | SameFlares)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -216,6 +230,13 @@ internal static class SnapshotCodec
                 smoke[i] = new WireSmoke((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Fixed16(), reader.Byte());
         }
 
+        var flares = baseline?.Flares ?? [];
+        if ((same & SameFlares) == 0)
+        {
+            flares = new WireFlare[reader.UInt(MostFlares)];
+            for (var i = 0; i < flares.Length; i++)
+                flares[i] = new WireFlare((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Byte());
+        }
         var works = baseline?.Works ?? [];
         if ((same & SameWorks) == 0)
         {
@@ -256,11 +277,11 @@ internal static class SnapshotCodec
             var detail = reader.Byte();
             events.Add(kind switch
             {
-                WireEventKind.Shot => new WireEvent(tick - age, kind, soldier, detail, reader.Flag(),
+                WireEventKind.Shot or WireEventKind.Cannon => new WireEvent(tick - age, kind, soldier, detail, reader.Flag(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Casualty => new WireEvent(tick - age, kind, soldier, detail, false, 0, 0, 0, 0, 0, 0),
-                WireEventKind.Grenade or WireEventKind.Rocket or WireEventKind.Mortar or WireEventKind.Cannon => new WireEvent(tick - age, kind, soldier, detail, false,
+                WireEventKind.Grenade or WireEventKind.Rocket or WireEventKind.Mortar => new WireEvent(tick - age, kind, soldier, detail, false,
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(),
                     (short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16()),
                 WireEventKind.Blast or WireEventKind.Armour or WireEventKind.Incoming => new WireEvent(tick - age, kind, soldier, detail, false,
@@ -275,7 +296,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned, Flares = flares };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

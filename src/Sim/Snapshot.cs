@@ -28,7 +28,7 @@ public sealed record RocketEvent(int SoldierId, Vector3 From, Vector3 To, float 
 public sealed record MortarEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
 
 /// <summary>The gun of a tank goes off. Seconds is how long the shell flies.</summary>
-public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds) : SimEvent;
+public sealed record CannonEvent(int SoldierId, Vector3 From, Vector3 To, float Seconds, [field: IfMissing(false)] bool IsAutomatic = false) : SimEvent;
 
 /// <summary>Something struck a vehicle: it went through the armour, or did next to nothing to it.</summary>
 public sealed record ArmourEvent(Vector3 Position, bool IsThrough) : SimEvent;
@@ -110,6 +110,9 @@ public readonly record struct Suspicion(ContactKind Kind, Vector2 Position, floa
 
 public readonly record struct SmokeState(Vector3 Centre, float Radius, float Strength);
 
+/// <summary>A flare in the air, seen by everyone. Strength runs from 0 to 1.</summary>
+public readonly record struct FlareState(Vector3 Position, float Strength);
+
 /// <summary>
 /// What a player gets to see of the match at one tick: all of his own men, but only those
 /// enemies that one of them sees. The view knows nothing else.
@@ -129,6 +132,8 @@ public sealed record Snapshot(
 
     /// <summary>The own vehicles, those of the enemy in view, and wrecks near the own men.</summary>
     public VehicleState[] Vehicles { get; init; } = [];
+
+    public FlareState[] Flares { get; init; } = [];
 
     /// <summary>Crates of ammunition a script has put down for the player. Only in matches on this computer: they are not sent over the net.</summary>
     public AmmunitionDump[] Dumps { get; init; } = [];

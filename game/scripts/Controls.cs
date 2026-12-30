@@ -87,7 +87,7 @@ public static class Controls
         "Klappt die Liste der Trupps auf oder zu, die du anfordern kannst. Nach der Auswahl geht sie wieder zu. Mit Umschalt bleibt sie offen.", Key.T);
     public static readonly Shortcut Build = new("build", "Gebäude bauen",
         "Klappt die Liste der Gebäude auf oder zu. Danach suchst du den Platz auf dem Gelände aus.", Key.C);
-    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Ziehst du gerade eine Stellung, schaut sie danach zur anderen Seite. Im eigenen Gefecht dreht die Taste den angeklickten Trupp.", Key.R);
+    public static readonly Shortcut TurnBuilding = new("turn_building", "Gebäude drehen", "Dreht das Gebäude, für das du gerade einen Platz suchst, um eine Vierteldrehung. Ziehst du gerade eine Stellung, schaut sie danach zur anderen Seite. Im eigenen Gefecht dreht die Taste den angeklickten Trupp oder die angeklickte Stellung.", Key.R);
 
     public static readonly Shortcut Artillery = new("artillery", "Artillerie anfordern",
         "Klappt die Liste der Artillerie auf oder zu. Danach klickst du auf das Ziel.", Key.H);
@@ -106,7 +106,7 @@ public static class Controls
         "Wechselt im eigenen Gefecht und in einer Wiederholung zwischen allen Soldaten beider Seiten und dem, was deine Trupps sehen.", Key.K);
     public static readonly Shortcut Slower = new("slower", "Langsamer", "Lässt das Gefecht im eigenen Gefecht und in einer Wiederholung langsamer laufen.", Key.Comma);
     public static readonly Shortcut Faster = new("faster", "Schneller", "Lässt das Gefecht im eigenen Gefecht und in einer Wiederholung schneller laufen, bis zu viermal so schnell.", Key.Period);
-    public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp wegnehmen", "Nimmt den angeklickten Trupp vom Feld, solange du noch aufstellst.", Key.Delete);
+    public static readonly Shortcut RemoveSquad = new("remove_squad", "Trupp oder Stellung wegnehmen", "Nimmt den angeklickten Trupp, die Stellung oder das Hindernis vom Feld, solange du noch aufstellst.", Key.Delete);
     public static readonly Shortcut UndoSetup = new("undo_setup", "Aufstellen zurücknehmen", "Nimmt die letzte Änderung an der Aufstellung zurück.", Key.Backspace);
 
     public static readonly Shortcut AttackInBounds = Deed("attack_bounds", "Vorarbeiten", "Die Trupps greifen den Gegner an dieser Stelle an und folgen ihm. Wie, entscheiden die Truppführer: sprungweise mit Feuerschutz, um die Seite herum oder noch gar nicht. So greifen sie auch nach einem Rechtsklick auf den Gegner an.", Key.Key4);

@@ -131,7 +131,11 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
         _hasMetVehicles |= snapshot.Vehicles.Any(vehicle => vehicle.Player != player) || snapshot.Suspicions.Any(suspicion => suspicion.Kind == ContactKind.Vehicle);
         var commands = new List<Command>();
-        if (!CallArtillery(snapshot, state, units, commands)) Provide(snapshot, state, own, units, home, commands);
+        if (!CallArtillery(snapshot, state, units, commands))
+        {
+            LightUp(snapshot, state, units, commands);
+            Provide(snapshot, state, own, units, home, commands);
+        }
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
         _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
@@ -208,11 +212,11 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         // Vehicles are dear and need men on foot around them, so a machine gun and a drone team come before them. Which kind comes first differs from match to match.
         SquadType? Vehicle()
         {
-            var vehicles = Count(SquadType.Carrier) + Count(SquadType.Tank);
+            var vehicles = Count(SquadType.Carrier) + Count(SquadType.FightingVehicle) + Count(SquadType.Tank);
             if (Count(SquadType.MachineGun) == 0 || Count(SquadType.Drone) == 0 || snapshot.Tick < _nextVehicle || fighters < FightersForVehicle + vehicles * FightersForSecond) return null;
             // In every other match a mortar, a launcher or marksmen come before the first one.
             if (_taste % 2 == 1 && Count(SquadType.Mortar) + Count(SquadType.AntiTank) + Count(SquadType.Marksman) == 0) return null;
-            return (_taste / 2 + vehicles) % 2 == 0 ? SquadType.Carrier : SquadType.Tank;
+            return ((_taste / 2 + vehicles) % 3) switch { 0 => SquadType.Carrier, 1 => SquadType.FightingVehicle, _ => SquadType.Tank };
         }
 
         // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.

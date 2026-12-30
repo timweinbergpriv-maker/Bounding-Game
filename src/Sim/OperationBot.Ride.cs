@@ -51,7 +51,7 @@ public sealed partial class OperationBot
         }
         foreach (var carrier in snapshot.Vehicles)
         {
-            if (carrier.Player != player || carrier is not { Type: VehicleType.Carrier, IsWreck: false, Aboard: 0 } || carrier.Damage >= NeedsRepair
+            if (carrier.Player != player || Balance.Default.Vehicles[carrier.Type].Seats == 0 || carrier is not { IsWreck: false, Aboard: 0 } || carrier.Damage >= NeedsRepair
                 || IsLifting(carrier.SquadId) || IsThreatened(snapshot, carrier.Position)) continue;
             var seats = Balance.Default.Vehicles[carrier.Type].Seats;
             var squad = units.Where(unit => unit.Type != SquadType.Engineer && unit.Type.Part() != SquadPart.Armour && unit.Fit <= seats && !IsAttacking(unit) && !_lifts.Exists(lift => lift.Riders == unit.Id)

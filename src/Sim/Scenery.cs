@@ -28,7 +28,7 @@ public readonly record struct CoveredArea(Vector2 Centre, float Radius, Covering
     public bool Holds(float x, float z) => Vector2.DistanceSquared(Centre, new Vector2(x, z)) < Radius * Radius;
 }
 
-/// <summary>In what part of the world and in which season a map lies. It decides what the ground, the plants and the houses look like, never how anyone fights.</summary>
+/// <summary>In what part of the world and in which season a map lies. It decides what the ground, the plants and the houses look like. Snow also slows down whoever walks through it.</summary>
 public enum Scenery : byte
 {
     /// <summary>Central Europe in summer.</summary>

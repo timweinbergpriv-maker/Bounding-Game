@@ -42,7 +42,7 @@ public static class FieldOfFire
             Add(new Arm(man.Weapon, GearType.None, 0, rules.Weapons[man.Weapon].Range));
             if (man.Gear == GearType.Mortar) Add(new Arm(null, man.Gear, rules.Mortar.ShortestRange, rules.Mortar.Range));
             if (man.Gear == GearType.Launcher) Add(new Arm(null, man.Gear, rules.Launcher.ShortestRange, rules.Launcher.Range));
-            if (man.Gear == GearType.Cannon && rules.Vehicles.Values.Select(vehicle => vehicle.Cannon).FirstOrDefault(cannon => cannon is not null) is { } gun)
+            if (CannonValues.Of(man.Gear) is { } gun)
                 Add(new Arm(null, man.Gear, gun.ShortestRange, gun.Range));
         }
         return [.. arms.OrderByDescending(arm => arm.Range)];

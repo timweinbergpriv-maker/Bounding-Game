@@ -27,6 +27,9 @@ public enum Explosive : byte
 
     /// <summary>Goes off under a vehicle.</summary>
     TankMine,
+
+    /// <summary>From the automatic gun of a fighting vehicle. It is small, but many of them follow each other.</summary>
+    AutocannonShell,
 }
 
 /// <summary>How a house has come through the fighting so far.</summary>
@@ -138,8 +141,8 @@ internal sealed class Destruction(World world)
         foreach (var cell in broken) Break(cell);
         foreach (var (number, force) in strain)
         {
-            // One rocket is no reason to give up a house: the launcher has few. A tank fires on until nobody is left.
-            if (explosive == Explosive.TankShell) _shelled[number] = world.Tick;
+            // One rocket is no reason to give up a house: the launcher has few. A vehicle fires on until nobody is left.
+            if (explosive is Explosive.TankShell or Explosive.AutocannonShell) _shelled[number] = world.Tick;
             Strain(number, force);
         }
     }

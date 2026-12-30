@@ -49,7 +49,7 @@ public partial class FirePlacement(IGameSession session, BattleViews views, Plan
         Sketch = new FireSketch(kind, target, isAllowed);
         _hint.Say(hint, problem != FireProblem.None ? OperationText.Explain(problem)
             : !isAllowed ? Words.Of($"Dafür fehlt Nachschub. Du brauchst {cost:0}.")
-            : FireRules.IsWatched(session.Map, session.Current, session.Player, target) ? ""
+            : kind == FireKind.Flare || FireRules.IsWatched(session.Map, session.Current, session.Player, target) ? ""
             : "Von deinen Leuten sieht niemand diese Stelle. Das Feuer kann weit danebenliegen.");
     }
 

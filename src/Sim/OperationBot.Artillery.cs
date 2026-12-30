@@ -26,6 +26,12 @@ public sealed partial class OperationBot
     /// <summary>Of men out of sight only those count whose place is known this well.</summary>
     private const float KnownWithin = 12;
 
+    /// <summary>At night so many enemies that are only suspected near each other are worth a flare, if own squads are close enough to make use of it.</summary>
+    private const int WorthLighting = 3;
+    private const float DarkGroupRadius = 40;
+    private const float LightKnownWithin = 25;
+    private const float LightUsefulWithin = 130;
+
     private float Reserve(OperationState state, int fighters) =>
         (fighters >= FightersForReserve || (_gathers && _aim is not null)) && state.Artillery is { Mission: null } guns && guns.ReadyIn <= LongestWaitForGuns ? Balance.Default.Artillery.Calls[FireKind.Explosive].Cost : 0;
 
@@ -58,5 +64,28 @@ public sealed partial class OperationBot
             return true;
         }
         return false;
+    }
+
+    /// <summary>Has flares go off over enemies its men hear or suspect in the dark, but never over its own men.</summary>
+    private void LightUp(Snapshot snapshot, OperationState state, List<Unit> units, List<Command> commands)
+    {
+        var cost = Balance.Default.Artillery.Calls[FireKind.Flare].Cost;
+        if (map.Conditions.Daylight != Daylight.Night || _level == BotLevel.Easy || snapshot.Flares.Length > 0 || state.Supply < 2 * cost) return;
+        var hidden = snapshot.Suspicions.Where(suspicion => suspicion.Uncertainty < LightKnownWithin && map.HouseAt(suspicion.Position) is null)
+            .Select(suspicion => suspicion.Position).ToList();
+        if (hidden.Count < WorthLighting) return;
+        var own = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Dead).Select(man => man.Position).ToList();
+        var fighters = units.Where(unit => unit.Fights).ToList();
+        var groups = hidden.Select(place => hidden.Where(other => Vector2.Distance(other, place) <= DarkGroupRadius).ToList())
+            .Where(group => group.Count >= WorthLighting).OrderByDescending(group => group.Count)
+            .Select(group => group.Aggregate(Vector2.Zero, (sum, place) => sum + place) / group.Count);
+        foreach (var target in groups)
+        {
+            if (own.Exists(man => Vector2.Distance(man, target) < Balance.Default.Artillery.Flare.BrightRadius)) continue;
+            if (!fighters.Exists(unit => Vector2.Distance(unit.Centre, target) < LightUsefulWithin)) continue;
+            if (FireRules.Check(map, snapshot, player, FireKind.Flare, target) != FireProblem.None) return;
+            commands.Add(new FireSupportCommand(FireKind.Flare, target));
+            return;
+        }
     }
 }

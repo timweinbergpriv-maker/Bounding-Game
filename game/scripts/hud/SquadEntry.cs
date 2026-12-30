@@ -20,12 +20,13 @@ public partial class SquadEntry : Control
     private readonly Label _count = MenuStyle.Text("", 13, MenuStyle.Light);
     private readonly Label _state = MenuStyle.Text("", 12, MenuStyle.Alarm);
     private readonly Action<bool> _pick;
-    private (Key Key, int Men, string? Trouble, Drill Drill, bool Selected, string? Stock, bool IsLed)? _shown;
+    private (Key Key, int Men, string? Trouble, Drill Drill, bool Selected, string? Stock, bool IsLed, Experience? Experience)? _shown;
     private Shortcut? _shortcut;
     private int _men;
     private string? _trouble;
     private Drill _drill;
     private bool _isLed = true;
+    private Experience? _experience;
     private bool _selected;
     private bool _isPointedAt;
     private float _share = 1;
@@ -72,12 +73,15 @@ public partial class SquadEntry : Control
     /// <param name="shortcut">The key that selects the squad, if there is one.</param>
     /// <param name="stock">What a drone team has left, said while nothing else is to be told.</param>
     /// <param name="isLed">False for a squad that the other player leads, where two share a side. It shows paler and cannot be selected.</param>
-    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null, bool isLed = true)
+    /// <param name="experience">What its men count as together, or null where that is not known. It shows as chevrons behind the number.</param>
+    public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null, bool isLed = true, Experience? experience = null)
     {
         // Many lines are asked several times a second and most of them stay as they are.
-        var shown = (shortcut?.Key ?? Key.None, men, trouble, drill, selected, stock, isLed);
+        var shown = (shortcut?.Key ?? Key.None, men, trouble, drill, selected, stock, isLed, experience);
         if (_shown == shown) return;
         _shown = shown;
+        if (experience != _experience) QueueRedraw();
+        _experience = experience;
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         var size = Balance.Default.Squads[_type].Size;
         (_shortcut, _men, _trouble, _drill, _isLed) = (shortcut, men, trouble, drill, isLed);
@@ -100,6 +104,7 @@ public partial class SquadEntry : Control
 
     /// <summary>Only composed when somebody wants to read it: with many squads it takes too long to do it for all of them again and again.</summary>
     public override string _GetTooltip(Vector2 atPosition) => Hints.Compose(Words.Of($"{ArmyView.TypeName(_type)}, {_men} von {Balance.Default.Squads[_type].Size} einsatzfähig.")) + "\n\n"
+            + (_experience is { } experience ? $"{Hints.Compose(Words.Of($"Erfahrung: im Schnitt {ManText.ExperienceName(experience)}. Jeder Winkel hinter der Zahl ist eine Stufe."))}\n\n" : "")
             + (_trouble is null ? "" : $"{Hints.Compose(_trouble)}\n\n")
             + (TacticsView.DrillHelp(_drill) is { } doing && _trouble is null ? $"{Hints.Compose(doing)}\n\n" : "")
             + (_isLed ? Hints.Compose("Klicken wählt den Trupp aus. Mit Umschalt kommt er zur Auswahl dazu.", _shortcut)
@@ -120,11 +125,25 @@ public partial class SquadEntry : Control
         if (_selected) DrawRect(new Rect2(0, 0, 3, Size.Y), MenuStyle.Amber);
         (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(28, Size.Y / 2), SignHeight);
         if (!_callSign.Visible) return;
+        DrawChevrons();
         // How many are left of those it should have. A squad at full strength needs no bar.
         if (_share >= 1) return;
         const float width = NameWidth + CountWidth;
         DrawRect(new Rect2(NameAt, Size.Y - 3, width, 2), new Color(1, 1, 1, 0.14f));
         DrawRect(new Rect2(NameAt, Size.Y - 3, width * _share, 2), TacticalSign.Own);
+    }
+
+    /// <summary>One chevron for every step above new, like on a sleeve. They stand in the gap behind the number, so the line gets no wider.</summary>
+    private void DrawChevrons()
+    {
+        const float left = NameAt + NameWidth + CountWidth + 2, width = 4, rise = 2, step = 4;
+        var count = (int)(_experience ?? Experience.New);
+        var top = Mathf.Round((Size.Y - (count - 1) * step - rise) / 2);
+        for (var i = 0; i < count; i++)
+        {
+            var y = top + i * step;
+            DrawPolyline([new(left, y + rise), new(left + width / 2, y), new(left + width, y + rise)], MenuStyle.FaintLight, 1.2f, antialiased: true);
+        }
     }
 
     private void Point(bool isAt)

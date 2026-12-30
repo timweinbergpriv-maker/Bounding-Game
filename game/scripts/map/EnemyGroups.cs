@@ -159,6 +159,7 @@ public sealed class EnemyGroups(IGameSession session)
         group.IsTypeKnown = enemies.Exists(enemy => enemy.Kind != ContactKind.Unknown);
         // The most dangerous one gives the group its sign.
         group.Type = enemies.Exists(enemy => enemy.Gear == GearType.Cannon) ? SquadType.Tank
+            : enemies.Exists(enemy => enemy.Gear == GearType.Autocannon) ? SquadType.FightingVehicle
             : enemies.Exists(enemy => enemy.Kind == ContactKind.Vehicle) ? SquadType.Carrier
             : enemies.Exists(enemy => enemy.Kind == ContactKind.MachineGun) ? SquadType.MachineGun
             : enemies.Exists(enemy => enemy.Gear == GearType.Launcher) ? SquadType.AntiTank

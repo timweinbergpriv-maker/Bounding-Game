@@ -9,6 +9,9 @@ public enum VehicleType : byte
 
     /// <summary>On tracks, with thick armour in front and a large gun in the turret.</summary>
     Tank,
+
+    /// <summary>On tracks, with an automatic gun in its turret and seats for a squad.</summary>
+    FightingVehicle,
 }
 
 /// <summary>
@@ -183,6 +186,7 @@ internal sealed class Vehicles(World world)
 
     /// <summary>A hit that does less than this bounces off.</summary>
     private const float LeastThrough = 0.15f;
+    private const float LeastThroughOfSmall = 0.03f;
     private const float LookAheadMetres = 7;
     private const float RethinkSeconds = 1.5f;
     private const int MostTries = 8;
@@ -249,6 +253,7 @@ internal sealed class Vehicles(World world)
 
     /// <summary>Hit this badly, a crew no longer fights it out.</summary>
     private const float BadlyDamaged = 0.5f;
+    private const float OneBlowSeconds = 2;
 
     private readonly List<Vehicle> _all = [];
 
@@ -267,7 +272,7 @@ internal sealed class Vehicles(World world)
             man.Vehicle = vehicle;
         }
         vehicle.Commander.Weapon = new Weapon(vehicle.Values.Weapon) { SpareMagazines = vehicle.Values.SpareMagazines };
-        if (vehicle.Values.Cannon is not null) vehicle.Commander.Gear = new Gear(GearType.Cannon);
+        if (vehicle.Values.Cannon is { } cannon) vehicle.Commander.Gear = new Gear(cannon.Gear);
         Carry(vehicle);
     }
 
@@ -402,7 +407,7 @@ internal sealed class Vehicles(World world)
                 : CanHit(commander, target, 1) ? null : Reasons.NoLine;
         }
         var values = vehicle.Values.Cannon!;
-        if (commander.Gear is not { Type: GearType.Cannon, Left: > 0 }) return "Keine Granaten mehr";
+        if (commander.Gear is not { Left: > 0 }) return "Keine Granaten mehr";
         if (isMoving) return null;
         if (distance < values.ShortestRange || distance > values.Range) return Reasons.TooFarOrNear(distance, values.ShortestRange, values.Range);
         if (world.Soldiers.Any(man => man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle
@@ -650,7 +655,7 @@ internal sealed class Vehicles(World world)
             if (vehicle.IsWreck || !vehicle.Values.Hits.TryGetValue(explosive, out var hit) || vehicle.DistanceTo(place) > hit.Within) continue;
             var share = Harm(vehicle, place, explosive);
             if (share <= 0) continue;
-            world.Events.Add(new ArmourEvent(new Vector3(place.X, world.Map.HeightAt(vehicle.Position) + vehicle.Values.Height / 2, place.Y), share >= LeastThrough));
+            world.Events.Add(new ArmourEvent(new Vector3(place.X, world.Map.HeightAt(vehicle.Position) + vehicle.Values.Height / 2, place.Y), share >= (explosive == Explosive.AutocannonShell ? LeastThroughOfSmall : LeastThrough)));
             Suffer(vehicle, share * (0.7f + 0.6f * vehicle.Commander.Random.Next()), place);
         }
     }
@@ -1046,12 +1051,16 @@ internal sealed class Vehicles(World world)
         var rule = vehicle.Squad.Order?.FireRule ?? vehicle.Squad.Conduct.FireRule;
         if (rule == FireRule.Hold || (rule == FireRule.ReturnFire && !vehicle.Squad.IsUnderFire(10))) return null;
         return commander.Knowledge.Contacts
-            .Where(contact => (!contact.IsArmoured || commander.Gear is { Type: GearType.Cannon, Left: > 0 }) && Vector2.Distance(contact.Position, vehicle.Position) < commander.Weapon.Values.Range)
+            .Where(contact => (!contact.IsArmoured || CanHarm(vehicle, contact)) && Vector2.Distance(contact.Position, vehicle.Position) < commander.Weapon.Values.Range)
             .Where(contact => contact.IsVisible || (rule != FireRule.OnSight && contact.Uncertainty <= MostUncertain
                 && world.Tick - contact.Tick <= World.Ticks(FreshSeconds) && !IsNearOwnMen(vehicle, contact.Position)))
             .OrderByDescending(contact => contact.Danger * (contact.IsVisible ? 3 : 1) / (20 + Vector2.Distance(contact.Position, vehicle.Position) + 3 * contact.Uncertainty))
             .Take(3).FirstOrDefault(contact => CanHit(commander, contact.Position, contact.Lift + (contact.IsVisible ? contact.Height - 0.12f : 1)));
     }
+
+    /// <summary>Whether its gun does anything to that vehicle from here: small shells bounce off the front of a tank.</summary>
+    private bool CanHarm(Vehicle vehicle, Contact contact) => vehicle.Commander.Gear is { Left: > 0 } && vehicle.Values.Cannon is { } cannon
+        && (world.Soldiers[contact.EnemyId].Vehicle is not { } other || Harm(other, vehicle.Position, cannon.Shell) > 0);
 
     private bool CanHit(Soldier gunner, Vector2 place, float height) => world.Combat.IsLineFree(gunner, place)
         && Trace.Reach(world.Map, gunner.Eyes, new Vector3(place.X, world.Map.HeightAt(place) + height, place.Y), () => true) > 0.97f;
@@ -1080,8 +1089,8 @@ internal sealed class Vehicles(World world)
         if (isOrdered || (vehicle.FirePlace != target && vehicle.Target is { } enemy && IsWorthAShell(commander, enemy)))
         {
             if (FireCannon(vehicle, target, height) && isOrdered && --vehicle.ShellsOrdered == 0) vehicle.FirePlace = null;
-            // It waits for the next shell when bullets are of no use.
-            if (isOrdered || vehicle.Target!.IsArmoured) return;
+            // It waits for the next shell when bullets are of no use, and does not fire both guns at once.
+            if (isOrdered || vehicle.Target!.IsArmoured || commander.Gear is { InBurst: > 0, Left: > 0 }) return;
         }
 
         if (world.Tick < vehicle.NextRound) return;
@@ -1102,22 +1111,27 @@ internal sealed class Vehicles(World world)
         vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.SecondsBetweenBursts);
     }
 
-    /// <summary>Armour, men in a house, a machine gun, whoever has a launcher and small groups are. For a single man the machine gun will do.</summary>
+    /// <summary>
+    /// Armour, men in a house, a machine gun, whoever has a launcher and small groups are. For a single man the machine gun
+    /// will do, unless the shells are small and many.
+    /// </summary>
     private bool IsWorthAShell(Soldier commander, Contact enemy) => commander.Vehicle!.Values.Cannon is { } cannon && enemy.Uncertainty <= cannon.MostUncertain
-        && (enemy.IsArmoured || enemy.Kind == ContactKind.MachineGun || world.Map.HouseAt(enemy.Position) is not null
+        && (enemy.IsArmoured || cannon.IsAutomatic || enemy.Kind == ContactKind.MachineGun || world.Map.HouseAt(enemy.Position) is not null
             || commander.Knowledge.Contacts.Count(other => Vector2.Distance(other.Position, enemy.Position) <= GroupMetres) >= WorthAShell);
 
     /// <summary>Sends a shell on its way, if one is loaded, gets there and hurts none of the own men.</summary>
     private bool FireCannon(Vehicle vehicle, Vector2 target, float height)
     {
         var (commander, values) = (vehicle.Commander, vehicle.Values.Cannon!);
-        if (commander.Gear is not { Type: GearType.Cannon, Left: > 0 } gear || world.Tick < gear.ReadyFrom) return false;
+        if (commander.Gear is not { Left: > 0 } gear || world.Tick < gear.ReadyFrom) return false;
         var distance = Vector2.Distance(vehicle.Position, target);
         if (distance < values.ShortestRange || distance > values.Range || !world.Combat.IsLineFree(commander, target)) return false;
         if (world.Soldiers.Any(man => man.Squad.Player == vehicle.Squad.Player && man.Condition.IsAlive && man.Vehicle != vehicle
             && Vector2.Distance(man.Position, target) < values.OwnMenClearance)) return false;
         if (world.Rockets.AimFrom(commander, target, height) is not { } aim) return false;
-        world.Rockets.Fire(commander, aim, MathF.Abs(vehicle.Speed) > 1 ? vehicle.Values.MovingDispersion : 1);
+        // Nothing stops a shell among men in the open, so its fuse is set to their distance.
+        var isInOpen = world.Map.HouseAt(target) is null && !_all.Exists(other => other != vehicle && other.DistanceTo(target) < 1);
+        world.Rockets.Fire(commander, aim, MathF.Abs(vehicle.Speed) > 1 ? vehicle.Values.MovingDispersion : 1, isInOpen);
         return true;
     }
 
@@ -1279,6 +1293,8 @@ internal sealed class Vehicles(World world)
 
     private void Suffer(Vehicle vehicle, float amount, Vector2 from)
     {
+        // The shells of a burst are one blow: it does not choose a new way after each of them.
+        var isOneBlow = vehicle.Damage >= BadlyDamaged && world.Tick < vehicle.HurtUntil - World.Ticks(FreshSeconds - OneBlowSeconds);
         vehicle.Damage = MathF.Min(1, vehicle.Damage + amount);
         vehicle.Squad.NoteIncoming();
         (vehicle.HurtFrom, vehicle.HurtUntil) = (from, world.Tick + World.Ticks(FreshSeconds));
@@ -1287,7 +1303,7 @@ internal sealed class Vehicles(World world)
             BurnOut(vehicle);
             return;
         }
-        if (vehicle.Damage < BadlyDamaged || vehicle.Squad.Order?.Freedom == Freedom.Tight) return;
+        if (vehicle.Damage < BadlyDamaged || isOneBlow || vehicle.Squad.Order?.Freedom == Freedom.Tight) return;
         Withdraw(vehicle, from);
     }
 
