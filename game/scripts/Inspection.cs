@@ -715,6 +715,11 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "gunreload" => soldier => soldier is { Weapon: WeaponType.MachineGun, Gesture: Gesture.Reloading, Activity: Activity.Idle },
             "pronethrow" => soldier => soldier is { Stance: Stance.Prone, Gesture: Gesture.ThrowingGrenade or Gesture.ThrowingSmoke },
             "refill" => soldier => soldier is { Stance: Stance.Kneeling, Gesture: Gesture.Refilling } && session.Current.Tick - _firedAt.GetValueOrDefault(soldier.Id, -1000) > 8 * Simulation.TicksPerSecond,
+            // Where somebody has laid his weapon on.
+            "rim" => soldier => soldier.Rest == Rest.Rim,
+            "sill" => soldier => soldier.Rest == Rest.Sill,
+            "sacks" => soldier => soldier.Rest == Rest.Sandbags,
+            "atwall" => soldier => soldier.Rest == Rest.Wall,
             "dodging" => soldier => soldier.Details?.Action == ActionKind.Dodge,
             "building" => soldier => soldier.Activity == Activity.Idle && soldier.Player == session.Player
                 && session.Current.Squads.Any(squad => squad.Id == soldier.SquadId && squad.Type == SquadType.Engineer)

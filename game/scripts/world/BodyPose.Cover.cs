@@ -13,7 +13,7 @@ public readonly partial record struct BodyPose
     private const float ForeEnd = 0.03f;
 
     /// <summary>The highest edge that a man can lay his weapon on.</summary>
-    public const float HighestRest = 1.45f;
+    public const float HighestRest = 1.52f;
 
     /// <summary>The weapon laid on an edge of this height, the body behind it as high as it takes.</summary>
     public static BodyPose Rested(float edge)
