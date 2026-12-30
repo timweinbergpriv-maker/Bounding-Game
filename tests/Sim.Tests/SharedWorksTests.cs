@@ -232,4 +232,59 @@ public class SharedWorksTests
         }
         Assert.True(squad.Queue.IsEmpty);
     }
+
+    [Fact]
+    public void Work_that_lies_still_is_told_from_work_that_goes_on()
+    {
+        var (simulation, first, second) = Site();
+        Assert.All(Planned(simulation), work => Assert.False(work.IsIdle));
+        simulation.Submit(0, new MoveCommand([first.Id], new Order(new(20, 40))));
+        Run(simulation, 1);
+        Assert.All(Planned(simulation), work => Assert.True(work.IsIdle));
+
+        // Somebody who comes later is enough.
+        simulation.Submit(0, new MoveCommand([second.Id], new Order(new(20, 50))));
+        simulation.Submit(0, QueueCommand.Of(new FortifyCommand([second.Id], default, Middle, Middle, Joins: true)));
+        Run(simulation, 1);
+        Assert.False(second.Tactics.HasWork);
+        Assert.All(Planned(simulation), work => Assert.False(work.IsIdle));
+
+        // Dead men build nothing.
+        foreach (var man in second.Members) simulation.World.Combat.Strike(man, Wound.Dead);
+        Run(simulation, 1);
+        Assert.All(Planned(simulation), work => Assert.True(work.IsIdle));
+    }
+
+    [Fact]
+    public void One_click_sends_the_chosen_squads_back_to_it_or_else_the_nearest_free_one()
+    {
+        var simulation = new Simulation(new GameMap(200, 80), 2);
+        var builder = simulation.AddSquad(0, SquadType.Rifle, new(48, 36), 0);
+        var medics = simulation.AddSquad(0, SquadType.Medic, new(62, 20), 0);
+        var near = simulation.AddSquad(0, SquadType.Rifle, new(90, 40), 0);
+        var far = simulation.AddSquad(0, SquadType.Rifle, new(150, 40), 0);
+        simulation.Submit(0, new FortifyCommand([builder.Id], WorkKind.Trench, From, To, 0));
+        Run(simulation, 30);
+        simulation.Submit(0, new MoveCommand([builder.Id], new Order(new(10, 40))));
+        Run(simulation, 3);
+        var target = TargetOrders.At(simulation.Map, simulation.TakeSnapshot(0), Middle)!.Value;
+        Assert.Equal(TargetKind.WorkSite, target.Kind);
+        int[] own = [.. simulation.TakeSnapshot(0).Squads.Select(squad => squad.Id)];
+
+        Assert.Equal([far.Id], Meant(far.Id));
+        Assert.Equal([near.Id], Meant());
+        // One that is on its way somewhere is not called off for it while another is free.
+        simulation.Submit(0, new MoveCommand([near.Id], new Order(new(190, 20))));
+        Run(simulation, 1);
+        Assert.Equal([far.Id], Meant());
+        Assert.Empty(TargetOrders.GoOn(simulation.Map, simulation.TakeSnapshot(0), 0, [], [], target));
+
+        simulation.Submit(0, TargetOrders.GoOn(simulation.Map, simulation.TakeSnapshot(0), 0, [], own, target)[0]);
+        Run(simulation, 1);
+        Assert.True(far.Tactics.HasWork);
+        Assert.False(medics.Tactics.HasWork);
+        Assert.All(Planned(simulation), work => Assert.False(work.IsIdle));
+
+        int[] Meant(params int[] chosen) => Assert.IsType<FortifyCommand>(Assert.Single(TargetOrders.GoOn(simulation.Map, simulation.TakeSnapshot(0), 0, chosen, own, target))).SquadIds;
+    }
 }

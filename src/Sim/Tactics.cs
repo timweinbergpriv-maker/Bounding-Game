@@ -70,6 +70,12 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>An enemy last known this close to where own men stand now is taken for gone.</summary>
     private const float TakenMetres = 12;
+
+    /// <summary>So long without a shot at it, a squad that was beaten off again and again tries once more on its own.</summary>
+    private const float SpentSeconds = 180;
+
+    /// <summary>The way leads towards an enemy when it brings the squad this much nearer to him than it is now.</summary>
+    private const float NearerShare = 0.75f;
     /// <summary>So far beside the straight way to where it was sent a squad goes after an enemy on its own.</summary>
     private const float StrayMetres = 60;
 
@@ -878,13 +884,15 @@ internal sealed partial class Tactics(World world, Squad squad)
     private void ContinueWork(List<Soldier> fit, List<Contact> threats)
     {
         _hasWork = true;
-        var able = fit.Where(IsAble).ToList();
+        var able = fit.Where(CanWork).ToList();
         // Shots from before the order do not count: whoever gives it right after a fight means it.
         var isShotAt = squad.IsUnderFire(CoverWorkSeconds) && squad.LastUnderFireTick >= _drillStart;
         var isFoughtOver = isShotAt || threats.Count > 0;
         if (!isFoughtOver)
         {
-            (_ableAtWork, _hasUpperHand) = (0, false);
+            _ableAtWork = 0;
+            // Back at work with bullets still about now and then, the next one does not surprise anybody.
+            _hasUpperHand &= squad.IsUnderFire(CoverWorkSeconds);
             if (_coverers.Count > 0)
             {
                 _coverers = [];
@@ -895,7 +903,7 @@ internal sealed partial class Tactics(World world, Squad squad)
         // An enemy who turns up, or fire the covering half cannot keep off the others, is a fight for the
         // whole squad. The spades are dropped, the order stands: when the squad has the upper hand
         // or it is over, the work goes on.
-        else if (!_hasUpperHand || IsHardPressed(fit, able))
+        else if (!_hasUpperHand || IsHardPressed(able))
         {
             _work.Clear();
             _beside.Clear();
@@ -942,12 +950,12 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // Whoever lost his piece of work to a wound or a fight leaves it to the others.
-        foreach (var id in _work.Keys.Where(id => !IsAble(world.Soldiers[id])).ToList())
+        foreach (var id in _work.Keys.Where(id => !CanWork(world.Soldiers[id])).ToList())
         {
             _work.Remove(id);
             _beside.Remove(id);
         }
-        foreach (var man in fit.Where(m => IsAble(m) && !_coverers.Contains(m.Id) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null))
+        foreach (var man in fit.Where(m => CanWork(m) && !_coverers.Contains(m.Id) && !_work.ContainsKey(m.Id) && m.OrderedPlace is null))
         {
             GiveWork(man);
             if (Drill != Drill.Build) return;
@@ -974,8 +982,8 @@ internal sealed partial class Tactics(World world, Squad squad)
     /// Fire that half of the squad cannot keep off the other half: a man has been hit since the
     /// shooting began, or one of them has the bullets close around him.
     /// </summary>
-    private bool IsHardPressed(List<Soldier> fit, List<Soldier> able) =>
-        able.Count < _ableAtWork || fit.Any(man => man.Condition.Pressure >= Pressure.Pressed);
+    private bool IsHardPressed(List<Soldier> able) =>
+        able.Count < _ableAtWork || able.Exists(man => man.Condition.Pressure >= Pressure.Pressed);
 
     /// <summary>After a fight that drove the squad from its work, it takes up the spades again.</summary>
     private void ResumeWork(List<Soldier> fit, bool hasUpperHand)
@@ -1199,14 +1207,15 @@ internal sealed partial class Tactics(World world, Squad squad)
         }
 
         // The work the player ordered is not forgotten over a fight: once it is quiet again, the squad goes back to it.
-        if (_hasWork && Drill == Drill.March && !_hasGivenUp && fit.Any(IsAble) && !fit.Any(man => man.Condition.Spirit == Spirit.Broken))
+        if (_hasWork && Drill == Drill.March && !_hasGivenUp && fit.Any(CanWork) && fit.Count(CanWork) * 2 >= fit.Count(IsAble))
         {
-            if (fit.Any(man => man.Condition.Pressure > Pressure.Calm)) _calmSince = world.Tick;
+            // A few who have lost their nerve do not keep the others from it. They come after when they have pulled themselves together.
+            if (fit.Any(man => CanWork(man) && man.Condition.Pressure > Pressure.Calm)) _calmSince = world.Tick;
             // With no enemy left that the leader knows of, all go back to work after a while. A squad that
             // was thrown back waits longer, but it needs nobody's help to pick up a spade.
             var isOver = threats.Count == 0 && !squad.IsUnderFire(_isSetBack ? ResumeWorkSeconds * 3 : ResumeWorkSeconds);
-            // With the enemy still there but no longer able to get at the squad, half of it goes back to work under the rifles of the other half.
-            var hasUpperHand = threats.Count > 0 && !_isSetBack && fit.Count(IsAble) > 1 && world.Tick - _calmSince >= World.Ticks(UpperHandSeconds);
+            // With the enemy still there, seen or not, but no longer able to get at the squad, half of it goes back to work under the rifles of the other half.
+            var hasUpperHand = !isOver && !_isSetBack && fit.Count(CanWork) > 1 && world.Tick - _calmSince >= World.Ticks(UpperHandSeconds);
             if (isOver || hasUpperHand)
             {
                 ResumeWork(fit, hasUpperHand);
@@ -1301,8 +1310,11 @@ internal sealed partial class Tactics(World world, Squad squad)
             || own.Exists(place => Vector2.Distance(place, enemy.Place) < TakenMetres && world.Map.HouseAt(place) == world.Map.HouseAt(enemy.Place)));
         var friends = Partners().ToList();
         var strength = Strength(fit) + friends.Sum(friend => Strength(friend.Fit));
-        var isBarred = _barrier.Count > 0 && (isWeak || _barrier.Sum(enemy => enemy.Weight) > strength);
-        var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0;
+        // Only who stands where the way leads bars it: an enemy far off to one side is no nearer at the ordered place than here.
+        var ahead = _barrier.Where(enemy => IsAhead(enemy, fit)).ToList();
+        var isBarred = ahead.Count > 0 && (isWeak || ahead.Sum(enemy => enemy.Weight) > strength);
+        // Beaten off again and again, the squad does not try alone any more, until it has been quiet for a good while.
+        var isSpent = _setbacks >= MostSetbacksAlone && friends.Count == 0 && squad.IsUnderFire(SpentSeconds);
         var isRested = able.Count > 0
             && (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
             && !squad.IsUnderFire(QuietBeforeGoingOn)
@@ -1317,6 +1329,37 @@ internal sealed partial class Tactics(World world, Squad squad)
         Report = "Sammelt sich und nimmt das Ziel dann wieder auf";
         return isRested;
     }
+
+    /// <summary>
+    /// True when the way to the ordered place leads towards this enemy or across ground he
+    /// overlooks, as far as the squad knows where he is. An enemy far off to one side, who sees
+    /// the squad no better on its way than where it lies now, bars nothing.
+    /// </summary>
+    private bool IsAhead(Barrier enemy, List<Soldier> fit)
+    {
+        Contact? known = null;
+        foreach (var man in fit)
+            if (man.Knowledge.About(enemy.EnemyId) is { } contact && (known is null || contact.Tick > known.Tick)) known = contact;
+        var place = known?.Position ?? enemy.Place;
+        var way = squad.OrderCentre - squad.Centre;
+        var length = way.Length();
+        var along = length < 0.1f ? 0 : Math.Clamp(Vector2.Dot(place - squad.Centre, way) / (length * length), 0, 1);
+        var nearest = Vector2.Distance(place, squad.Centre + way * along);
+        if (nearest >= Rules.ContactRange) return false;
+        if (nearest < NearerShare * Vector2.Distance(place, squad.Centre)) return true;
+        // Where the squad lies in his view already, the way is no worse than staying.
+        if (world.Exposure.AtAnyRange(squad.Centre, place) >= InViewShare) return false;
+        // As with a way round: a short stretch in his view is no reason to stay.
+        var step = MathF.Max(SeenStep, length / MostSeenSteps);
+        var seen = 0f;
+        for (var at = step / 2; at < length && seen <= Rules.SeenMetres; at += step)
+            seen += step * world.Exposure.At(squad.Centre + way * (at / length), place);
+        return seen > Rules.SeenMetres;
+    }
+
+    private const float SeenStep = 4;
+    private const int MostSeenSteps = 24;
+    private const float InViewShare = 0.5f;
 
     /// <summary>
     /// Thrown back and steady again, but the straight way is still barred: the leader looks for
@@ -1882,6 +1925,9 @@ internal sealed partial class Tactics(World world, Squad squad)
 
     /// <summary>Whoever is badly wounded stays where he is and is not waited for.</summary>
     private static bool IsAble(Soldier man) => man.Condition.Wound < Wound.Severe;
+
+    /// <summary>Neither his body nor his nerves keep him from digging.</summary>
+    private static bool CanWork(Soldier man) => IsAble(man) && man.Condition.Spirit != Spirit.Broken;
 
     /// <summary>At his place or a few steps from it: the squad no longer advances, it holds.</summary>
     private static bool IsNearlyThere(Soldier man) =>

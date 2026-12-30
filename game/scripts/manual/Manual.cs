@@ -81,12 +81,13 @@ public static class Manual
                 "Lässt du mit Umschalt los, setzt du eine Ecke und ziehst weiter. Die Rücktaste nimmt die letzte Ecke zurück, ein Rechtsklick bricht ab.",
                 "Die kurzen Striche zeigen, wohin die Stellung schaut. Bei der MG-Stellung legt das Ziehen nur die Richtung fest.",
                 "Was noch nicht gebaut ist, bleibt mit Absperrband markiert, auch wenn der Trupp weggeht. Weitere Trupps bauen nach einem Rechtsklick darauf mit, dann geht es schneller. Hindernisse, Netze, Dächer und MG-Stellungen bauen nur Pioniere.",
+                "Arbeitet niemand mehr daran, wird das Band rot-weiß und ein Schild zeigt, was unfertig ist. Ein Klick auf „Weiterbauen“ schickt die ausgewählten Trupps hin, sonst den nächsten freien.",
                 "Halt die rechte Maustaste auf der Baustelle gedrückt, um den Plan aufzugeben. Was schon steht, bleibt.",
                 "Neben der Maus stehen Länge und Dauer, in einer Operation auch die Kosten. Rot ist, wo nicht gebaut werden kann. Sind mehrere Trupps ausgewählt, teilen sie sich die Linie.")
                 { Key = Controls.TurnBuilding, Facts = [new("Länge", Words.Of($"Höchstens {Balance.Default.Works.LongestLine:0} m auf einmal"))], Links = [WorkKind.Trench, WorkKind.GunNest, WorkKind.DroneNet, WorkKind.Wire] },
             new(Topic.WorkUnderFire, "Bauen unter Beschuss",
                 "Ein Bauauftrag geht nicht verloren. Taucht ein Gegner auf oder wird der Trupp beschossen, legt er die Spaten weg und wehrt sich. Beim Trupp steht dann, dass der Stellungsbau unterbrochen ist.",
-                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle.",
+                "Hat der Trupp den Gegner im Griff, gibt die Hälfte Feuerschutz und die anderen bauen weiter. Wer dabei gräbt, tut es liegend und langsamer. Ist das Gefecht vorbei, bauen wieder alle. Wer die Nerven verloren hat, kommt später dazu und hält die anderen nicht auf.",
                 "Erst ein neuer Befehl von dir beendet die Arbeit.") { Links = [Topic.Cover, Topic.Suppression] },
         ]),
         new("Hindernisse", "Was den Gegner aufhält.",
@@ -386,7 +387,8 @@ public static class Manual
         };
         yield return new(Topic.Morale, "Mut",
             "Verluste, ein gefallener Truppführer und Beschuss von der Seite nehmen den Leuten den Mut. Ausgeschaltete Gegner und Ruhe geben ihn zurück. Tote Kameraden wirken bis zum Ende nach.",
-            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.")
+            "Wer den Mut verliert, gerät in Panik und flieht. Hol einen Trupp rechtzeitig zurück, dann fängt er sich wieder. Ein ruhiger Kamerad neben ihm redet ihm zu, auch einer aus einem anderen Trupp, und wer neben anderen liegt, fühlt sich nicht allein. Steht der Gegner schon dicht vor ihm und ist kein standhafter Kamerad mehr in der Nähe, ergibt er sich: Er hebt die Hände, wird nicht mehr beschossen und geht in Gefangenschaft. Für dich ist er verloren. Das gilt auch für den Gegner.",
+            "Weicht ein Trupp von selbst zurück, behält er sein Ziel. Er sammelt sich und geht wieder los, sobald er sich gefangen hat. Steht der Gegner, der ihn zurückgeworfen hat, noch an seinem Weg und ist ihm zu stark, wartet er auf Unterstützung. Das steht dann am Trupp. Ein Gegner weit abseits des Wegs hält ihn nicht auf. Ein neuer Befehl von dir gilt sofort.")
         {
             Links = [Deed.BreakAway, Topic.Suppression],
         };
