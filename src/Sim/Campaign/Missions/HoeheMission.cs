@@ -184,13 +184,14 @@ internal static class HoeheMission
             (_, 0) => "Den Ersten Zug gibt es zurzeit nicht mehr. Nördlich von euch am Wald liegt also niemand. Stellt dort selbst einen Trupp hin.",
             _ => "Vom Ersten Zug sind nur die da, die ihr in Kaltenried herausgeholt habt. Sie liegen nördlich von euch am Wald und können allein keinen Angriff aufhalten.",
         };
-        if (platoon is { FirstPlatoon: > 0, Rescued: > 0 })
-            neighbours += platoon.Rescued == 1
-                ? " Einer der Verwundeten, die ihr in Kaltenried herausgeholt habt, ist wieder dabei."
-                : " Auch die Verwundeten, die ihr in Kaltenried herausgeholt habt, sind wieder dabei.";
+        // On its own, because every paragraph has its own recording.
+        var recovered = platoon is not { FirstPlatoon: > 0, Rescued: > 0 } ? null
+            : platoon.Rescued == 1 ? "Einer der Verwundeten, die ihr in Kaltenried herausgeholt habt, ist wieder dabei."
+            : "Auch die Verwundeten, die ihr in Kaltenried herausgeholt habt, sind wieder dabei.";
         return new Situation(
             [
                 neighbours,
+                .. recovered is null ? [] : new[] { recovered },
                 platoon.HasBlownBridge
                     ? "Die Brücke in Brückmühl liegt im Fluss. Sie müssen mit Booten übersetzen, also kommen sie später und ohne Fahrzeuge."
                     : "Die Brücke in Brückmühl steht noch. Deshalb kommen sie früher und bringen einen Transportpanzer mit. Der muss über die Straße südlich der Kuppe. Eure Pioniere haben Panzerminen.",

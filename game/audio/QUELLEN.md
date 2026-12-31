@@ -123,10 +123,10 @@ sondern mit KI erzeugt. Aufbau: `stimmen/<Sprache>/<Sprecher>/<Zuruf>_<Nummer>.w
 
 | Sprecher | Erzeugt mit | Stimme | Am |
 | --- | --- | --- | --- |
-| `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28. bis 30.12.2026 |
-| `de/2` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Grady | 28. bis 30.12.2026 |
-| `de/3` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Desmond | 28. bis 30.12.2026 |
-| `de/4` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Landon | 28. bis 30.12.2026 |
+| `de/1` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Holden | 28. bis 31.12.2026 |
+| `de/2` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Grady | 28. bis 31.12.2026 |
+| `de/3` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Desmond | 28. bis 31.12.2026 |
+| `de/4` | Eleven v4 (ElevenLabs) über Higgsfield, bezahlter Tarif | Landon | 28. bis 31.12.2026 |
 
 - Verwendung im verkauften Spiel ist erlaubt: [Higgsfield-Bedingungen](https://higgsfield.ai/terms-of-use-agreement),
   Punkt 4.4, Stand 16.12.2026.
@@ -160,7 +160,7 @@ Originale liegen in `tools/audio/intro/`. Es gelten dieselben Bedingungen.
 
 ### Tutorial
 
-Die Texte in `guide/` spricht ebenfalls Holden, erzeugt am 28.12.2026 mit Eleven v4 über Higgsfield. Es gelten dieselben
+Die Texte in `guide/` spricht ebenfalls Holden, erzeugt ab dem 28.12.2026 mit Eleven v4 über Higgsfield. Es gelten dieselben
 Bedingungen. `tools/audio/build_tutorial.py` schneidet sie aus den Originalen in `tools/audio/tutorial/de/`, der
 gesprochene Wortlaut steht daneben in `texte.json`. Angabe für die Stimme vor jedem Text: `[calm] [German accent]`.
 Tasten werden nicht genannt, weil man sie ändern kann.
