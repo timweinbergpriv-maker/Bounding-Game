@@ -96,6 +96,10 @@ public partial class SquadEntry : Control
         QueueRedraw();
     }
 
+    public override void _EnterTree() => GameSettings.Changed += QueueRedraw;
+
+    public override void _ExitTree() => GameSettings.Changed -= QueueRedraw;
+
     public override void _Notification(int what)
     {
         // In another language all of it has to be said anew.
@@ -130,7 +134,7 @@ public partial class SquadEntry : Control
         if (_share >= 1) return;
         const float width = NameWidth + CountWidth;
         DrawRect(new Rect2(NameAt, Size.Y - 3, width, 2), new Color(1, 1, 1, 0.14f));
-        DrawRect(new Rect2(NameAt, Size.Y - 3, width * _share, 2), TacticalSign.Own);
+        DrawRect(new Rect2(NameAt, Size.Y - 3, width * _share, 2), SideColors.Own);
     }
 
     /// <summary>One chevron for every step above new, like on a sleeve. They stand in the gap behind the number, so the line gets no wider.</summary>

@@ -22,7 +22,6 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     private readonly SignStack _stack = new();
     private readonly MapShots _shots = new();
     private readonly WorkMarks _works = new() { Player = session.Player };
-    private PlanPen _pen = null!;
     private Transform2D _view = Transform2D.Identity;
     private float _scale = 1;
     private float _seconds;
@@ -66,7 +65,6 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        _pen = new PlanPen(this, session.Map, point => OnScreen(point), PlanLook.Map);
         session.Ticked += Collect;
     }
 
@@ -99,7 +97,8 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         else Operation.DrawOnMap(this, _view, _stack.Areas);
         Below(this);
         var plans = Plans();
-        _pen.Draw(plans, (Operation?.Areas ?? _stack.Areas).Concat(Taken()), Reach());
+        // Anew each time, because the player can choose another colour.
+        new PlanPen(this, session.Map, point => OnScreen(point), PlanLook.Map).Draw(plans, (Operation?.Areas ?? _stack.Areas).Concat(Taken()), Reach());
         DroneView.DrawOn(this, session, army, OnScreen, _scale, 9);
         DrawOrder();
         _shots.Draw(this, _view, 1.8f);
@@ -108,10 +107,10 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
         {
             var (middle, radius) = (OnScreen(sign.Place), Mathf.Max(4, sign.Uncertainty * _scale));
-            DrawCircle(middle, radius, new Color(MenuStyle.EnemyInk, 0.09f), true, -1, true);
+            DrawCircle(middle, radius, new Color(SideColors.EnemyInk, 0.09f), true, -1, true);
             const int dashes = 20;
             for (var i = 0; i < dashes; i++)
-                DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(MenuStyle.EnemyInk, 0.8f), 1.3f, true);
+                DrawArc(middle, radius, Mathf.Tau * i / dashes, Mathf.Tau * (i + 0.55f) / dashes, 4, new Color(SideColors.EnemyInk, 0.8f), 1.3f, true);
         }
         // A squad that stays where it is has its plan at its sign.
         var staying = plans.Where(plan => plan.Notes.All(note => note.IsBesideSquad)).ToDictionary(plan => plan.SquadId, plan => plan.Notes.FirstOrDefault()?.Text);
@@ -131,7 +130,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
         if (!IsVisibleInTree()) return;
         var own = snapshot.Soldiers.Where(man => man.Player == session.Player).Select(man => man.Id).ToHashSet();
         foreach (var shot in snapshot.Events.OfType<ShotEvent>())
-            _shots.Add(shot, own.Contains(shot.SoldierId) ? MenuStyle.Ink : MenuStyle.EnemyInk);
+            _shots.Add(shot, own.Contains(shot.SoldierId) ? MenuStyle.Ink : SideColors.EnemyInk);
     }
 
     private void DrawGrid()

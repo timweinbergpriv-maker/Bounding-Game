@@ -16,7 +16,6 @@ public partial class Obstacles(IGameSession session) : Node3D
     private const float FlagSize = 1.7f;
 
     private static readonly Color OwnFlag = new("d8cfa8");
-    private static readonly Color EnemyFlag = new("b8402e");
 
     private readonly Dictionary<WorkKind, MultiMesh> _pieces = [];
     private MultiMesh _flags = null!;
@@ -35,10 +34,22 @@ public partial class Obstacles(IGameSession session) : Node3D
         _sacks = Add(Sandbags.Sack());
         _flags = Add(ObstacleModel.Flag());
         session.Ticked += Show;
+        GameSettings.Changed += Recolour;
         Show(session.Current);
     }
 
-    public override void _ExitTree() => session.Ticked -= Show;
+    public override void _ExitTree()
+    {
+        session.Ticked -= Show;
+        GameSettings.Changed -= Recolour;
+    }
+
+    /// <summary>The flags of the enemy's mines have the colour that the player chose for it.</summary>
+    private void Recolour()
+    {
+        _shown = [];
+        Show(session.Current);
+    }
 
     private MultiMesh Add(Mesh mesh)
     {
@@ -82,7 +93,7 @@ public partial class Obstacles(IGameSession session) : Node3D
         Fill(_pieces[WorkKind.GunNest], [.. nests.Where(work => work.Progress >= 1).Select(work => (Roof(work, pits), Colors.White))]);
         Fill(_sacks, [.. nests.Where(work => work.Progress > 0.4f).SelectMany(work => Parapet(work, pits))]);
         Fill(_flags, [.. works.Where(work => work.Kind.IsMine() && work.Progress >= 1)
-            .Select(work => (Standing(work, 0).TranslatedLocal(new Vector3(0.32f, 0, 0)).ScaledLocal(Vector3.One * FlagSize), work.Player == session.Player ? OwnFlag : EnemyFlag))]);
+            .Select(work => (Standing(work, 0).TranslatedLocal(new Vector3(0.32f, 0, 0)).ScaledLocal(Vector3.One * FlagSize), work.Player == session.Player ? OwnFlag : SideColors.EnemyCloth))]);
     }
 
     /// <summary>In the middle of its cell, turned any way, which follows from the place alone.</summary>

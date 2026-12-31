@@ -976,15 +976,23 @@ public sealed class Squad
         var men = Fit.Where(man => man != _leader && man.Condition.Pressure < Pressure.Paralysed).ToList();
         for (var i = 0; i < posts.Count && posts[i].IsFront; i++)
         {
-            if (Holder(i) is not null) continue;
-            // From the back of the list, and whoever has no place at all goes first.
-            var spare = men.FirstOrDefault(man => !posts.Any(post => Holds(man, post.Place, post.Storey)));
+            if (Holder(i) is not null || IsStillTaken(i)) continue;
+            // From the back of the list, and whoever has no place at all goes first: of those the one who is nearest,
+            // so that nobody crosses the house, past its doors, while another stands right beside the window.
+            var spare = men.Where(man => !posts.Any(post => Holds(man, post.Place, post.Storey)))
+                .OrderBy(man => man.Storey == posts[i].Storey ? 0 : 1).ThenBy(man => Vector2.DistanceSquared(man.Position, posts[i].Place)).ThenBy(man => man.Id).FirstOrDefault();
             for (var j = posts.Count - 1; j > i && spare is null; j--) spare = Holder(j);
             if (spare is null) return;
             spare.Receive(posts[i].Place, posts[i].Facing, posts[i].Storey);
         }
 
         Soldier? Holder(int post) => men.FirstOrDefault(man => Holds(man, posts[post].Place, posts[post].Storey));
+
+        // A man whom the fire has frozen at his window, or who sits there wounded, still fills it: nobody gets in
+        // beside him. Sent there all the same, the next one would stand behind him, be sent again and again,
+        // and with every turn somebody else would cross the room for it.
+        bool IsStillTaken(int post) => Members.Any(man => man.Condition.IsConscious && !men.Contains(man) && man != _leader
+            && man.Storey == posts[post].Storey && Vector2.Distance(man.Position, posts[post].Place) < PostReach);
 
         // A place belongs to the man who is on his way there, and to the one who has arrived:
         // on arrival his order is done, so only where he stands tells that the place is his.

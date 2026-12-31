@@ -177,7 +177,7 @@ public sealed class SignStack
         }
         foreach (var (text, isAlarm) in lines)
         {
-            var color = isOnPaper ? isAlarm ? MenuStyle.EnemyInk : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
+            var color = isOnPaper ? isAlarm ? MenuStyle.AlarmInk : MenuStyle.Ink : isAlarm ? MenuStyle.Alarm : MenuStyle.Light;
             if (isOnPaper) canvas.DrawStringOutline(MenuStyle.Bold, place, text, fontSize: size, size: 5, modulate: new Color(MenuStyle.Paper, 0.85f));
             canvas.DrawString(MenuStyle.Bold, place, text, fontSize: size, modulate: color);
             place += Vector2.Down * (size + 2);

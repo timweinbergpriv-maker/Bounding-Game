@@ -16,8 +16,8 @@ public partial class StandingBar : HudPlate
     private readonly IGameSession _session;
     private readonly Control? _beside;
     private readonly Label _time = Figure(MenuStyle.Light, 23);
-    private readonly Label _own = Figure(TacticalSign.Own, 17);
-    private readonly Label _enemy = Figure(TacticalSign.Enemy, 17);
+    private readonly Label _own = Figure(SideColors.Own, 17);
+    private readonly Label _enemy = Figure(SideColors.Enemy, 17);
     private readonly HBoxContainer _ownSide;
     private readonly HBoxContainer _enemySide;
     private readonly HBoxContainer _second = Row(16);
@@ -59,6 +59,8 @@ public partial class StandingBar : HudPlate
     public void Refresh()
     {
         var now = _session.Current;
+        _own.LabelSettings.FontColor = SideColors.Own;
+        _enemy.LabelSettings.FontColor = SideColors.Enemy;
         var seconds = (int)((now.Operation?.Result?.Tick ?? now.Tick) * Simulation.TickSeconds);
         _time.Text = $"{seconds / 60}:{seconds % 60:00}";
         _framesPerSecond.Visible = GameSettings.ShowFrameRate.Pick(true, false);

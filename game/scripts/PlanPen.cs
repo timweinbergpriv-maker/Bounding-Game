@@ -7,11 +7,11 @@ using SimVector = System.Numerics.Vector2;
 
 namespace Bounding.Game;
 
-/// <summary>How plans look: light over the battlefield, dark blue on the paper of the map.</summary>
+/// <summary>How plans look: light over the battlefield, in the dark colour of the own side on the paper of the map.</summary>
 public sealed record PlanLook(Color Line, Color FaintText, Color Attack, Color Edge, float EdgeStrength, int FontSize, float SmallestRing, bool IsMap)
 {
     public static readonly PlanLook Battlefield = new(MenuStyle.Light, MenuStyle.FaintLight, new("ffcf70"), MenuStyle.Night, 0.75f, 16, 0, IsMap: false);
-    public static readonly PlanLook Map = new(new("0b4a7a"), new("0b4a7a"), new("0b4a7a"), MenuStyle.Paper, 0.85f, 14, 6, IsMap: true);
+    public static PlanLook Map => new(SideColors.OwnInk, SideColors.OwnInk, SideColors.OwnInk, MenuStyle.Paper, 0.85f, 14, 6, IsMap: true);
 }
 
 /// <summary>
