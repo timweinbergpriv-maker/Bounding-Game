@@ -45,7 +45,7 @@ public partial class SiteSigns(IGameSession session, BattleViews views, ArmyView
         foreach (var site in wanted.Values) Show(site);
     }
 
-    private readonly record struct Site((bool IsBuilding, int Id) Key, string Title, Vector3 Place, OrderTarget Target);
+    private readonly record struct Site((bool IsBuilding, int Id) Key, string Title, Vector3 Place, OrderTarget Target, bool IsIdle = true);
 
     private IEnumerable<Site> Sites()
     {
@@ -60,6 +60,16 @@ public partial class SiteSigns(IGameSession session, BattleViews views, ArmyView
             var piece = plan.MinBy(work => SimVector.DistanceSquared(MiddleOf(work), centre));
             yield return new Site((false, plan.Key), Words.Of($"Unfertig: {NameOf(piece.Kind)}"), session.Map.ToWorld(MiddleOf(piece)) + Vector3.Up * SignHeight,
                 new OrderTarget(TargetKind.WorkSite, MiddleOf(piece)));
+        }
+        // What goes on at a bridge has no other sign than this, so it stays while they work.
+        foreach (var work in session.Current.Bridges.Where(work => work.Progress > 0))
+        {
+            var bridge = session.Map.Bridges[work.Bridge];
+            if (waiting.Exists(command => command is ActCommand { Deed: Deed.Demolish or Deed.Mend } act && act.Target == bridge.Centre)) continue;
+            var name = work.Deed == Deed.Mend ? "Behelfsbrücke" : "Sprengladungen";
+            var ground = new Vector3(bridge.Centre.X, session.Map.WaterLevel + Bridge.DeckHeight + SignHeight, bridge.Centre.Y);
+            yield return new Site((false, -1 - work.Bridge), work.IsIdle ? Words.Of($"Unfertig: {name} {work.Progress * 100:0} %") : Words.Of($"{name} {work.Progress * 100:0} %"),
+                ground, new OrderTarget(TargetKind.Bridge, bridge.Centre), work.IsIdle);
         }
         foreach (var structure in session.Current.Operation?.Structures ?? [])
         {
@@ -82,6 +92,7 @@ public partial class SiteSigns(IGameSession session, BattleViews views, ArmyView
             AddChild(sign);
         }
         sign.Target = site.Target;
+        sign.Button.Visible = site.IsIdle;
         if (sign.SaysUntil <= _now) sign.Say(site.Title);
         sign.Visible = sign.HiddenUntil <= _now && !views.IsBehind(site.Place);
         if (!sign.Visible) return;
@@ -101,7 +112,7 @@ public partial class SiteSigns(IGameSession session, BattleViews views, ArmyView
         var commands = TargetOrders.GoOn(session.Map, session.Current, session.Player, army.Selected, own, sign.Target);
         if (commands.Length == 0)
         {
-            sign.Say(key.IsBuilding ? "Dafür brauchst du Pioniere" : "Kein Trupp kann hier bauen");
+            sign.Say(key.IsBuilding || sign.Target.Kind == TargetKind.Bridge ? "Dafür brauchst du Pioniere" : "Kein Trupp kann hier bauen");
             sign.SaysUntil = _now + AnswerSeconds;
             return;
         }

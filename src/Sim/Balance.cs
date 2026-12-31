@@ -233,6 +233,12 @@ public sealed record WorkValues(
 public sealed record EngineeringValues(float Line, float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
+/// Seconds a full crew of engineers takes to place the charges on a bridge and to mend one, and what that takes from the stores. They
+/// stand within the work range of its end, and the own men have to be so many metres away before it goes up. A click this close means the bridge.
+/// </summary>
+public sealed record BridgeValues(float ChargeSeconds, float ChargeCost, float MendSeconds, float MendCost, int FullCrew, float WorkRange, float ClearMetres, float CallRange);
+
+/// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
 /// which a hand grenade hits, stuns and suppresses men. Throw is how many metres a man flies who stood right beside it.
 /// </summary>
@@ -376,6 +382,7 @@ public sealed record Balance(
     ArtilleryValues Artillery,
     WorkValues Works,
     DestructionValues Destruction,
+    BridgeValues Bridges,
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,

@@ -42,6 +42,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
         TargetKind.WorkSite => "Mitbauen",
         TargetKind.Vehicle => "Aufsitzen",
         TargetKind.Mission => "Auftrag übernehmen",
+        TargetKind.Bridge => "Brücke reparieren",
         _ => "In Deckung gehen",
     };
 

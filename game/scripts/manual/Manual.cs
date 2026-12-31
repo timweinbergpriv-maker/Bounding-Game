@@ -44,7 +44,7 @@ public static class Manual
     {
         Lorry, HandGrenade, SmokeGrenade, Jammer, RightClick, Card, Conduct, Cover, Suppression, Morale, Stamina, Wounded, Sight, Weather, Houses,
         Alone, Radio, Supply, Sites, Men, Refill, Victory, Waves, SquadSigns, EnemySigns, MarkSigns, Experience,
-        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays, Practice,
+        Online, Together, Pairs, Chat, PointOut, WorkUnderFire, DrawnLine, Queue, AttackWays, Practice, Bridges,
     }
 
     /// <summary>Put together anew each time, because keys and language may have changed.</summary>
@@ -96,6 +96,20 @@ public static class Manual
         [
             .. Enum.GetValues<WorkKind>().Where(kind => kind.IsObstacle()).Select(Page),
             Command(Deed.Clear, Controls.ClearObstacles, SquadType.Engineer),
+            new(Topic.Bridges, "Brücken",
+                "Über einen Fluss kommt man nur auf Brücken. Pioniere können sie sprengen und wieder reparieren. Halt dafür die rechte Maustaste auf der Brücke gedrückt, dann steht beides auf der Befehlskarte.",
+                Words.Of($"Zum Sprengen bringt der Trupp vom Ufer aus Ladungen an und geht dann in Deckung. Die Brücke fliegt in die Luft, sobald alle deine Leute mindestens {Balance.Default.Bridges.ClearMetres:0} m weg sind. Wer dann noch darauf steht, ist verloren, auch Panzer und Lastwagen des Gegners. Den Knall hören beide Seiten."),
+                "Ohne die Brücke suchen sich Trupps und Lastwagen einen anderen Weg. Gibt es keinen, kommt auf der anderen Seite kein Nachschub mehr an.",
+                "Zum Reparieren reicht ein Rechtsklick auf die Trümmer. Die Pioniere legen eine Behelfsbrücke über die Lücke, die alles trägt. Dass eine Brücke wieder steht, weiß der Gegner erst, wenn er sie sieht.",
+                "Unterbrochene Arbeit bleibt liegen, und andere Pioniere können sie fortsetzen. Unter Beschuss arbeitet niemand. In der Verteidigung muss die letzte Brücke stehen bleiben, und in den Missionen der Kampagne geht beides nicht. Der Computergegner repariert Brücken, sprengt aber selbst keine.")
+                {
+                    Facts =
+                    [
+                        new("Sprengen", Words.Of($"{Balance.Default.Bridges.ChargeSeconds:0} Sekunden mit {Balance.Default.Bridges.FullCrew} Pionieren, kostet {Balance.Default.Bridges.ChargeCost:0} Nachschub")),
+                        new("Reparieren", Words.Of($"{Balance.Default.Bridges.MendSeconds:0} Sekunden mit {Balance.Default.Bridges.FullCrew} Pionieren, kostet {Balance.Default.Bridges.MendCost:0} Nachschub")),
+                    ],
+                    Links = [SquadType.Engineer, Topic.Lorry, Topic.Supply, Topic.Card],
+                },
         ]),
         new("Befehle", "Was du deinen Trupps sagen kannst.", [.. Commands()]),
         new("Gefecht", "Wie deine Leute sehen, schießen, Deckung suchen und durchhalten.", [.. Battle()]),
@@ -306,6 +320,7 @@ public static class Manual
                        TargetKind.Mission => "Raute eines Auftrags",
                        TargetKind.Vehicle => "Eigener Transportpanzer",
                        TargetKind.Obstacle => "Hindernis des Gegners",
+                       TargetKind.Bridge => "Zerstörte Brücke",
                        TargetKind.WorkSite => "Geplante oder halbfertige Stellung",
                        _ => "Mauer",
                    }

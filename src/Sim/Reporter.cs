@@ -54,6 +54,7 @@ internal static class Reporter
             Sandbox = world.Sandbox?.Report(),
             Flares = world.Flares.States,
             Planned = world.Works.PlannedBy(player, seesAll),
+            Bridges = world.Crossings.Report(player, seesAll),
             Dumps = [.. world.Ammunition.Dumps.Where(dump => seesAll || dump.Player == player)],
         };
     }
@@ -137,6 +138,7 @@ internal static class Reporter
         // Told to run and walking: the player shall see that it is breath they lack, not will.
         if (squad.Order?.Approach == Approach.Fast && squad.AverageRemaining > OnTheWayMetres && fit.Count(m => m.Condition.IsTired) * 2 >= fit.Count)
             return "Außer Atem, rennt gleich weiter";
+        if (world.Crossings.WordOf(squad) is { } word) return word;
         return world.Operation?.Working.Contains(squad.Id) == true ? "Baut" : null;
     }
 

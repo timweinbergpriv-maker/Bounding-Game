@@ -247,7 +247,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
         if (now.IsAboard) return;
         view.HasStretcher = keepers.Contains(now.Id);
-        view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
+        view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && (IsBuilding(now) || IsAtBridge(now));
         if (isNew) LookCloser(now, view);
         if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
         // How much an enemy has left nobody knows, but his hands are seen.
@@ -420,6 +420,20 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         var nearest = new SimVector(Mathf.Clamp(man.Position.X, structure.X, structure.X + structure.Width), Mathf.Clamp(man.Position.Y, structure.Z, structure.Z + structure.Depth));
         return SimVector.Distance(man.Position, nearest) <= Balance.Default.Operation.WorkRange;
     });
+
+    /// <summary>He stands at the end of a bridge that engineers of his side are blowing up or mending.</summary>
+    private bool IsAtBridge(SoldierState man)
+    {
+        if (man.Player != session.Player) return false;
+        foreach (var work in session.Current.Bridges)
+        {
+            if (work.IsIdle || work.Progress is <= 0 or >= 1) continue;
+            var bridge = session.Map.Bridges[work.Bridge];
+            if (SimVector.Distance(man.Position, bridge.End(false)) <= Balance.Default.Bridges.WorkRange
+                || SimVector.Distance(man.Position, bridge.End(true)) <= Balance.Default.Bridges.WorkRange) return true;
+        }
+        return false;
+    }
 
     /// <summary>Tells his figure what he works at and how far it is: the unfinished piece closest to him, or without a progress an obstacle that he takes away.</summary>
     private void ShowWork(SoldierView view, SimVector position)

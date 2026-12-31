@@ -140,4 +140,7 @@ public sealed record Snapshot(
 
     /// <summary>What the own side has marked out to be built and has not finished, whether somebody works on it or not.</summary>
     public PlannedWork[] Planned { get; init; } = [];
+
+    /// <summary>What the own engineers have begun at bridges, to blow them up or to mend them.</summary>
+    public BridgeWork[] Bridges { get; init; } = [];
 }

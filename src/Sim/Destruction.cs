@@ -54,6 +54,9 @@ public enum WreckKind : byte
 
     /// <summary>A single cell: a hole in a wall, a felled tree, a gap in a hedge.</summary>
     Cell,
+
+    /// <summary>A bridge, named by its first cell. The damage is 1 when it is down and 0 when engineers have mended it.</summary>
+    Bridge,
 }
 
 /// <summary>Something that has been damaged, as a player last saw it.</summary>
@@ -79,6 +82,9 @@ internal sealed class Destruction(World world)
     private readonly SortedDictionary<int, float> _wear = [];
     private readonly SortedDictionary<int, Wreck> _houses = [];
     private readonly SortedDictionary<int, Wreck> _cells = [];
+
+    /// <summary>The bridges that have been down, by their place in the list of the map.</summary>
+    [IfMissing] private readonly SortedDictionary<int, Wreck> _bridges = [];
 
     /// <summary>The tick at which the gun of a tank last hit each house.</summary>
     private readonly SortedDictionary<int, int> _shelled = [];
@@ -173,18 +179,41 @@ internal sealed class Destruction(World world)
             }
             Look(wreck, new Vector3(place.X, world.Map.SurfaceAt(place) + top, place.Y), house);
         }
+        foreach (var (number, wreck) in _bridges)
+        {
+            var middle = world.Map.Bridges[number].Centre;
+            Look(wreck, new Vector3(middle.X, world.Map.WaterLevel + Bridge.DeckHeight + 1, middle.Y), null);
+        }
+    }
+
+    /// <summary>A bridge has fallen or been mended.</summary>
+    /// <param name="player">Who knows of it at once, or -1 for both sides: a blast like that nobody misses.</param>
+    public void NoteBridge(int number, bool isDown, int player)
+    {
+        foreach (var cell in world.Map.CellsOfSpan(world.Map.Bridges[number]))
+        {
+            _wear.Remove(cell);
+            _cells.Remove(cell);
+        }
+        if (!_bridges.TryGetValue(number, out var wreck)) _bridges[number] = wreck = new Wreck();
+        wreck.Damage = isDown ? 1 : 0;
+        for (var side = 0; side < 2; side++) if (player < 0 || player == side) wreck.KnownTo[side] = wreck.Damage;
     }
 
     /// <summary>From now on the side knows the present state of everything that is damaged.</summary>
     public void Reveal(int player)
     {
-        foreach (var wreck in _houses.Values.Concat(_cells.Values)) wreck.KnownTo[player] = wreck.Damage;
+        foreach (var wreck in _houses.Values.Concat(_cells.Values).Concat(_bridges.Values)) wreck.KnownTo[player] = wreck.Damage;
     }
 
     /// <param name="all">Everything as it is now, whoever has seen it.</param>
     public WreckState[] KnownTo(int player, bool all = false)
     {
         var known = new List<WreckState>();
+        // They come first: what has been broken on a mended bridge has to be broken after that.
+        foreach (var (number, wreck) in _bridges)
+            if ((all ? wreck.Damage : wreck.KnownTo.GetValueOrDefault(player, -1)) is var down and >= 0)
+                known.Add(new WreckState(world.Map.Bridges[number].X, world.Map.Bridges[number].Z, WreckKind.Bridge, down));
         foreach (var (number, wreck) in _houses)
             if ((all ? wreck.Damage : wreck.KnownTo.GetValueOrDefault(player, -1)) is var damage and >= 0)
                 known.Add(new WreckState(world.Map.Buildings[number].X, world.Map.Buildings[number].Z, WreckKind.House, damage));

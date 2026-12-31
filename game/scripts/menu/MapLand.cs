@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Bounding.Sim;
 using Godot;
 
@@ -34,6 +35,12 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
     private ImageTexture? _plants;
     private float _pixel = 1;
     private Terrain[] _cover = [];
+
+    /// <summary>The bridges the player knows to lie in the river.</summary>
+    private readonly HashSet<Bridge> _fallen = [];
+
+    /// <summary>The lines of roads and banks, which are traced aside when a bridge falls or stands again.</summary>
+    private Task<(List<Vector2[]> Roads, List<Vector2[]> Banks)>? _tracing;
     private readonly HashSet<(int X, int Z)> _ruins = [];
 
     public override void _Ready()
@@ -55,13 +62,25 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
             Trace(map.VertexHeight, 2, level * interval, level % MainContourEvery == 0 ? mainContours : contours);
         _contours = LineTrace.Join(contours);
         _mainContours = LineTrace.Join(mainContours);
-        _roadEdges = TraceEdges(terrain => terrain == Terrain.Road);
-        _banks = TraceEdges(terrain => terrain is Terrain.Water or Terrain.Shallows);
         _cover = new Terrain[map.Width * map.Depth];
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++) _cover[z * map.Width + x] = map[x, z];
+        (_roadEdges, _banks) = TraceGround([.. _cover]);
+        foreach (var bridge in map.Bridges) if (map.IsDown(bridge)) _fallen.Add(bridge);
         map.Changed += Renew;
     }
+
+    public override void _Process(double delta)
+    {
+        if (_tracing is not { IsCompletedSuccessfully: true }) return;
+        (_roadEdges, _banks) = _tracing.Result;
+        _tracing = null;
+        _water = null;
+        QueueRedraw();
+    }
+
+    private (List<Vector2[]> Roads, List<Vector2[]> Banks) TraceGround(Terrain[] ground) =>
+        (TraceEdges(ground, terrain => terrain == Terrain.Road), TraceEdges(ground, terrain => terrain is Terrain.Water or Terrain.Shallows));
 
     public override void _ExitTree() => map.Changed -= Renew;
 
@@ -78,17 +97,34 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
     /// <summary>Shows the damage a player knows of: ruins as an outline, and no more trees, hedges and walls where they are gone.</summary>
     public void Know(IEnumerable<WreckState> wrecks)
     {
+        var hasNewBridge = false;
         foreach (var wreck in wrecks)
         {
-            if (wreck.Kind == WreckKind.Cell) _cover[wreck.Z * map.Width + wreck.X] = Terrain.Grass;
+            if (wreck.Kind == WreckKind.Bridge)
+            {
+                foreach (var bridge in map.Bridges)
+                {
+                    if (bridge.X != wreck.X || bridge.Z != wreck.Z || !(wreck.Damage >= 1 ? _fallen.Add(bridge) : _fallen.Remove(bridge))) continue;
+                    hasNewBridge = true;
+                    for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+                        for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                            if (GameMap.IsSpan(bridge, x, z)) _cover[z * map.Width + x] = GameMap.SpanAt(bridge, x, z, wreck.Damage >= 1);
+                }
+            }
+            else if (wreck.Kind == WreckKind.Cell) _cover[wreck.Z * map.Width + wreck.X] = Terrain.Grass;
             else if (wreck.Damage >= 1) _ruins.Add((wreck.X, wreck.Z));
         }
         _plants = null;
         QueueRedraw();
+        if (!hasNewBridge) return;
+        Terrain[] ground = [.. _cover];
+        _tracing = Task.Run(() => TraceGround(ground));
     }
 
     private void Renew(int x, int z)
     {
+        // Of bridges the player hears through Know as well.
+        foreach (var bridge in map.Bridges) if (bridge.IsOnSpan(new(x + 0.5f, z + 0.5f))) return;
         // Only explosions take these away, and the player hears of that through Know.
         if (CoverAt(x, z) is Terrain.Tree or Terrain.Hedge or Terrain.LowWall) return;
         _cover[z * map.Width + x] = map[x, z];
@@ -181,7 +217,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
         var image = Image.CreateEmpty(map.Width, map.Depth, false, Image.Format.Rgba8);
         for (var z = 0; z < map.Depth; z++)
             for (var x = 0; x < map.Width; x++)
-                image.SetPixel(x, z, new Color(Ink, map[x, z] switch { Terrain.Water => 0.24f, Terrain.Shallows => 0.1f, _ => 0 }));
+                image.SetPixel(x, z, new Color(Ink, CoverAt(x, z) switch { Terrain.Water => 0.24f, Terrain.Shallows => 0.1f, _ => 0 }));
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -217,7 +253,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
     }
 
     /// <summary>The border around all ground of a kind. Smoothed, or whatever runs aslant would look like a staircase.</summary>
-    private List<Vector2[]> TraceEdges(Predicate<Terrain> isInside)
+    private List<Vector2[]> TraceEdges(Terrain[] ground, Predicate<Terrain> isInside)
     {
         var shares = new float[(map.Width + 1) * (map.Depth + 1)];
         for (var z = 0; z <= map.Depth; z++)
@@ -231,7 +267,7 @@ public partial class MapLand(GameMap map, bool showsFields = false, bool showsHo
                     {
                         // Beyond the map the ground goes on as it is at its border.
                         var cell = new Vector2I(Math.Clamp(x + dx - 2, 0, map.Width - 1), Math.Clamp(z + dz - 2, 0, map.Depth - 1));
-                        if (isInside(map[cell.X, cell.Y])) share += Weights[dx] * Weights[dz];
+                        if (isInside(ground[cell.Y * map.Width + cell.X])) share += Weights[dx] * Weights[dz];
                     }
                 }
                 shares[z * (map.Width + 1) + x] = share;

@@ -243,6 +243,20 @@ public readonly record struct Bridge(int X, int Z, int Width, int Depth)
 
     public Vector2 Centre => new(X + Width / 2f, Z + Depth / 2f);
     public bool RunsAlongX => Depth == DeckWidth + 2;
+
+    /// <summary>The middle of the road where it comes onto the bridge, on the first or the last bank.</summary>
+    public Vector2 End(bool isLast) => RunsAlongX ? new(isLast ? X + Width - 0.5f : X + 0.5f, Centre.Y) : new(Centre.X, isLast ? Z + Depth - 0.5f : Z + 0.5f);
+
+    public float DistanceTo(Vector2 place) => Vector2.Distance(place, Vector2.Clamp(place, new(X, Z), new(X + Width, Z + Depth)));
+
+    /// <summary>Metres to the part between the banks, which falls when the bridge is blown up.</summary>
+    public float DistanceToSpan(Vector2 place)
+    {
+        var bank = RunsAlongX ? new Vector2(EndLength, 0) : new Vector2(0, EndLength);
+        return Vector2.Distance(place, Vector2.Clamp(place, new Vector2(X, Z) + bank, new Vector2(X + Width, Z + Depth) - bank));
+    }
+
+    public bool IsOnSpan(Vector2 place) => DistanceToSpan(place) <= 0;
 }
 
 /// <summary>
@@ -289,9 +303,10 @@ public sealed class GameMap
     public event Action<int, int>? Changed;
 
     /// <summary>Everything about one cell that can change during a match.</summary>
-    internal readonly record struct CellState(Terrain Terrain, float ObstacleHeight, float Top, float Dug, byte Mines, bool HasHouse, (float Bottom, float Top)[]? Gaps);
+    internal readonly record struct CellState(Terrain Terrain, float ObstacleHeight, float Top, float Dug, byte Mines, bool HasHouse, (float Bottom, float Top)[]? Gaps, Vector4 Corners);
 
-    internal CellState Read(int cell) => new(_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _houses[cell] is not null, _gaps[cell]);
+    internal CellState Read(int cell) => new(_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _houses[cell] is not null, _gaps[cell],
+        new(VertexHeight(cell % Width, cell / Width), VertexHeight(cell % Width + 1, cell / Width), VertexHeight(cell % Width, cell / Width + 1), VertexHeight(cell % Width + 1, cell / Width + 1)));
 
     /// <summary>Brings a cell of a copy up to the state of the original. No house comes up during a match, they only go.</summary>
     internal void Write(int cell, CellState state)
@@ -300,6 +315,9 @@ public sealed class GameMap
         (_terrain[cell], _obstacleHeights[cell], _tops[cell], _dug[cell], _mines[cell], _gaps[cell])
             = (state.Terrain, state.ObstacleHeight, state.Top, state.Dug, state.Mines, state.Gaps);
         if (!state.HasHouse) _houses[cell] = null;
+        // Only bridges change them, when they fall and when they are mended.
+        var corner = cell / Width * (Width + 1) + cell % Width;
+        (_heights[corner], _heights[corner + 1], _heights[corner + Width + 1], _heights[corner + Width + 2]) = (state.Corners.X, state.Corners.Y, state.Corners.Z, state.Corners.W);
         Changed?.Invoke(cell % Width, cell / Width);
     }
 
@@ -506,9 +524,48 @@ public sealed class GameMap
         for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
             for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
                 if (IsSpan(bridge, x, z)) Set(x, z, Terrain.Water);
+        Raise(bridge, WaterLevel - BrokenDepth);
+    }
+
+    /// <summary>Closes the gap in a bridge again, with a deck and parapets as before.</summary>
+    public void PutUp(Bridge bridge)
+    {
+        Raise(bridge, WaterLevel + Bridge.DeckHeight);
+        for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+        {
+            for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+            {
+                if (IsSpan(bridge, x, z)) Set(x, z, SpanAt(bridge, x, z, isDown: false));
+            }
+        }
+    }
+
+    /// <summary>What a cell of the span is while the bridge stands or lies in the river: for whoever draws what a player knows of it.</summary>
+    public static Terrain SpanAt(Bridge bridge, int x, int z, bool isDown) => isDown ? Terrain.Water
+        : (bridge.RunsAlongX ? z == bridge.Z || z == bridge.Z + bridge.Depth - 1 : x == bridge.X || x == bridge.X + bridge.Width - 1) ? Terrain.LowWall : Terrain.Road;
+
+    private void Raise(Bridge bridge, float height)
+    {
         for (var z = bridge.Z; z <= bridge.Z + bridge.Depth; z++)
             for (var x = bridge.X; x <= bridge.X + bridge.Width; x++)
-                if (IsSpan(bridge, x, z) && IsSpan(bridge, x - 1, z)) SetVertexHeight(x, z, WaterLevel - BrokenDepth);
+                if (IsSpan(bridge, x, z) && (bridge.RunsAlongX ? IsSpan(bridge, x - 1, z) : IsSpan(bridge, x, z - 1))) SetVertexHeight(x, z, height);
+    }
+
+    public IEnumerable<int> CellsOfSpan(Bridge bridge)
+    {
+        for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+            for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                if (IsSpan(bridge, x, z)) yield return Index(x, z);
+    }
+
+    /// <summary>Whether one would still get from one end of a bridge to the other without it.</summary>
+    public bool HasWayAround(Bridge bridge)
+    {
+        var regions = BuildRegions([bridge]);
+        // The ends themselves are closed in this, so the ground right in front of them counts.
+        var ahead = bridge.RunsAlongX ? Vector2.UnitX : Vector2.UnitY;
+        int first = CellOf(bridge.End(false) - ahead), last = CellOf(bridge.End(true) + ahead);
+        return regions[first] != 0 && regions[first] == regions[last];
     }
 
     private const float BrokenDepth = 1;
@@ -658,6 +715,12 @@ public sealed class GameMap
         {
             if (Contains(wreck.X, wreck.Z) && this[wreck.X, wreck.Z] != Terrain.Breach) Wreck(wreck.X, wreck.Z);
         }
+        else if (wreck.Kind == WreckKind.Bridge)
+        {
+            foreach (var bridge in Bridges.Where(bridge => bridge.X == wreck.X && bridge.Z == wreck.Z))
+                if (wreck.Damage >= 1) BringDown(bridge);
+                else PutUp(bridge);
+        }
         else if (Buildings.Find(house => house.X == wreck.X && house.Z == wreck.Z) is { } house && house.Damage < wreck.Damage)
         {
             if (wreck.Damage >= 1) Collapse(house);
@@ -770,7 +833,7 @@ public sealed class GameMap
     {
         if (!AreConnected(cellA, cellB)) return false;
         if (Bridges.Count == 0) return true;
-        var sides = _sides ??= BuildRegions(withBridges: false);
+        var sides = _sides ??= BuildRegions(Bridges);
         return sides[cellA] == sides[cellB] || sides[cellA] == 0 || sides[cellB] == 0;
     }
 
@@ -793,15 +856,14 @@ public sealed class GameMap
     /// Numbers the parts of the map that belong together. It runs in the middle of a match whenever
     /// a wall falls or a building is begun, so it has to be quick on the largest map as well.
     /// </summary>
-    private int[] BuildRegions(bool withBridges = true)
+    private int[] BuildRegions(IEnumerable<Bridge>? without = null)
     {
         var ground = new Ground[_terrain.Length];
         for (var cell = 0; cell < ground.Length; cell++) ground[cell] = GroundOf(_terrain[cell]);
-        if (!withBridges)
-            foreach (var bridge in Bridges)
-                for (var z = Math.Max(0, bridge.Z); z < Math.Min(Depth, bridge.Z + bridge.Depth); z++)
-                    for (var x = Math.Max(0, bridge.X); x < Math.Min(Width, bridge.X + bridge.Width); x++)
-                        ground[Index(x, z)] = Ground.Closed;
+        foreach (var bridge in without ?? [])
+            for (var z = Math.Max(0, bridge.Z); z < Math.Min(Depth, bridge.Z + bridge.Depth); z++)
+                for (var x = Math.Max(0, bridge.X); x < Math.Min(Width, bridge.X + bridge.Width); x++)
+                    ground[Index(x, z)] = Ground.Closed;
 
         var regions = new int[ground.Length];
         var open = new Stack<int>();

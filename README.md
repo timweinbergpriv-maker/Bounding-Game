@@ -93,6 +93,14 @@ Panzerminen nur unter Fahrzeugen: Ein Transportpanzer ist danach ein Wrack oder 
 Minen und gehen darum herum. Der Gegner kennt sie erst, wenn eine hochgeht oder seine Pioniere auf 8 Meter heran sind. Räumen können
 nur Pioniere; starke Explosionen sprengen Minen in der Nähe mit. In einer Operation kostet jedes Stück Nachschub.
 
+Pioniere sprengen auch Brücken und reparieren sie. Beides steht auf der Befehlskarte, wenn du sie auf einer Brücke öffnest; zum Reparieren
+reicht ein Rechtsklick auf die Trümmer. Vom Ufer aus bringen sie Ladungen an (vier Mann 40 Sekunden, 40 Nachschub) und gehen in Deckung.
+Gesprengt wird, sobald alle eigenen Leute 26 Meter weg sind; wer dann noch auf der Brücke ist, ist verloren. Trupps und Lastwagen suchen
+sich danach einen anderen Weg. Die Behelfsbrücke (90 Sekunden, 80 Nachschub) trägt wieder alles. Den Knall hören beide Seiten, die
+reparierte Brücke muss der Gegner erst sehen. Der Computergegner repariert Brücken, die er braucht, sprengt aber selbst keine. In der
+Verteidigung bleibt die letzte Brücke stehen, in der Kampagne entscheidet nur die Geschichte. Der Code steht in `src/Sim/Crossings.cs`,
+die Werte unter `bridges` in `balance.json`.
+
 Auch Stellungen bauen Pioniere aus. Eine MG-Stellung ist eine Grube mit Sandsäcken und einem Dach aus Baumstämmen für einen Trupp von
 drei Mann: Sie hält viele Kugeln und Splitter ab, und das Maschinengewehr schießt daraus genauer. Schwere Granaten zerstören das Dach,
 die Grube bleibt. Ein Drohnennetz fängt etwa vier von fünf Angriffsdrohnen ab und erschwert Aufklärungsdrohnen die Sicht. Jeder zweite

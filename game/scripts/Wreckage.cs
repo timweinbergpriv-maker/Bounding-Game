@@ -60,7 +60,12 @@ public partial class Wreckage(IGameSession session, BattlefieldView field, Grena
         var broken = new List<(int X, int Z)>();
         foreach (var wreck in _shown)
         {
-            if (wreck.Kind == WreckKind.House) damages[(wreck.X, wreck.Z)] = wreck.Damage;
+            if (wreck.Kind == WreckKind.Bridge)
+            {
+                foreach (var bridge in session.Map.Bridges.Where(bridge => bridge.X == wreck.X && bridge.Z == wreck.Z))
+                    field.ShowBridge(bridge, wreck.Damage >= 1 ? BridgeCondition.Down : BridgeCondition.Mended);
+            }
+            else if (wreck.Kind == WreckKind.House) damages[(wreck.X, wreck.Z)] = wreck.Damage;
             else broken.Add((wreck.X, wreck.Z));
         }
         foreach (var house in field.Houses)

@@ -12,6 +12,7 @@ internal static class SnapshotCodec
     public const int MostSuspicions = 4096;
     public const int MostSmoke = 1024;
     public const int MostFlares = 64;
+    public const int MostBridges = 256;
     public const int MostWorks = 8192;
     public const int MostWrecks = 8192;
     public const int MostMissions = 256;
@@ -24,6 +25,7 @@ internal static class SnapshotCodec
     private const byte SameVehicles = 16;
     private const byte SamePlanned = 32;
     private const byte SameFlares = 64;
+    private const byte SameBridges = 128;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
     private const int ActivityBits = 3;
@@ -96,8 +98,9 @@ internal static class SnapshotCodec
         var isSamePlanned = baseline is not null && snapshot.Planned.AsSpan().SequenceEqual(baseline.Planned);
         var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
         var isSameFlares = baseline is not null && snapshot.Flares.AsSpan().SequenceEqual(baseline.Flares);
+        var isSameBridges = baseline is not null && snapshot.Bridges.AsSpan().SequenceEqual(baseline.Bridges);
         writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
-            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0) | (isSameFlares ? SameFlares : 0)));
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0) | (isSameFlares ? SameFlares : 0) | (isSameBridges ? SameBridges : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -120,6 +123,17 @@ internal static class SnapshotCodec
                 writer.Fixed16((ushort)flare.Y);
                 writer.Fixed16((ushort)flare.Z);
                 writer.Byte(flare.Strength);
+            }
+        }
+        if (!isSameBridges)
+        {
+            writer.UInt(snapshot.Bridges.Length);
+            foreach (var work in snapshot.Bridges)
+            {
+                writer.UInt(work.Bridge);
+                writer.Byte(work.Deed);
+                writer.Byte(work.Progress);
+                writer.Flag(work.IsIdle);
             }
         }
         if (!isSameWorks)
@@ -219,7 +233,6 @@ internal static class SnapshotCodec
             suspicions[i] = new WireSuspicion(reader.Byte(), reader.Fixed16(), reader.Fixed16(), reader.Fixed16());
 
         var same = reader.Byte();
-        if (same > (SameSmoke | SameWorks | SameWrecks | SameAir | SameVehicles | SamePlanned | SameFlares)) throw new WireException("Unknown mark for what stays as before.");
         if (same != 0 && baseline is null) throw new WireException("As before, but there is no before.");
 
         var smoke = baseline?.Smoke ?? [];
@@ -236,6 +249,12 @@ internal static class SnapshotCodec
             flares = new WireFlare[reader.UInt(MostFlares)];
             for (var i = 0; i < flares.Length; i++)
                 flares[i] = new WireFlare((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Byte());
+        }
+        var bridges = baseline?.Bridges ?? [];
+        if ((same & SameBridges) == 0)
+        {
+            bridges = new WireBridge[reader.UInt(MostBridges)];
+            for (var i = 0; i < bridges.Length; i++) bridges[i] = new WireBridge(reader.UInt(MostBridges), reader.Byte(), reader.Byte(), reader.Flag());
         }
         var works = baseline?.Works ?? [];
         if ((same & SameWorks) == 0)
@@ -296,7 +315,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned, Flares = flares };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned, Flares = flares, Bridges = bridges };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

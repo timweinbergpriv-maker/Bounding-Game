@@ -371,6 +371,10 @@ public partial class Main : Node3D
         var sites = new SiteMarks(session, _planning);
         var unfinished = new SiteSigns(session, views, _army, _planning) { Overlay = () => _hud.Areas, IsClickTaken = () => _input.IsClickTaken() };
         _hud.OrderCard.SiteAt = place => TargetOrders.At(session.Map, session.Current, place) is { Kind: TargetKind.WorkSite } site ? site : null;
+        // In the missions of the campaign only the story decides about bridges.
+        if ((session as LocalSession)?.Script?.Scenario.Mission is null)
+            _hud.OrderCard.IsBridgeDown = place => session.Map.Bridges.Where(bridge => bridge.DistanceTo(place) < Balance.Default.Bridges.CallRange)
+                .OrderBy(bridge => bridge.DistanceTo(place)).Select(bridge => (bool?)TargetOrders.IsDown(session.Current, bridge)).FirstOrDefault();
         works.Began = () =>
         {
             missions.Stop();
