@@ -35,13 +35,6 @@ public partial class LearnScreen(Action close) : MenuPage("Lernen", close)
         }
     }
 
-    /// <summary>The list follows the focus by itself, but not before it knows how long it is.</summary>
-    private async void BringIntoView(Control entry)
-    {
-        for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (IsInstanceValid(entry) && entry.IsInsideTree() && entry.HasFocus()) entry.GetParent().GetParent().GetParent<ScrollContainer>().EnsureControlVisible(entry);
-    }
-
     private static void AddHeading(Container rows, string text)
     {
         var heading = MenuStyle.Caption(text);
