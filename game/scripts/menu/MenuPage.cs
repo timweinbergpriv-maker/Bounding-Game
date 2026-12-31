@@ -118,6 +118,13 @@ public abstract partial class MenuPage(string title, Action close) : Control
         return column;
     }
 
+    /// <summary>A column follows the focus by itself, but not before it knows how long it is.</summary>
+    protected async void BringIntoView(Control entry)
+    {
+        for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(entry) && entry.IsInsideTree() && entry.HasFocus()) entry.GetParent().GetParent().GetParent<ScrollContainer>().EnsureControlVisible(entry);
+    }
+
     /// <summary>Goes back to the beginning of a column.</summary>
     protected static void ToTop(VBoxContainer column) => column.GetParent().GetParent<ScrollContainer>().ScrollVertical = 0;
 
