@@ -141,6 +141,16 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         victim.LeaveStairs();
     }
 
+    /// <summary>
+    /// How he holds himself while he pulls the man or works on him: flat when the fire is on him, otherwise on his
+    /// knees. In a house and on its roof he squats lower than that, so that nothing of him shows over the sills or the parapet.
+    /// </summary>
+    private static void Stoop(Soldier soldier, bool isFlat)
+    {
+        if (!isFlat && soldier.IsBelowSills) soldier.Crouch();
+        else (soldier.Stance, soldier.RaisedTo) = (isFlat ? Stance.Prone : Stance.Kneeling, null);
+    }
+
     internal override ActionStatus Step(Soldier soldier)
     {
         if (!victim.Condition.IsAlive) return ActionStatus.Failed;
@@ -166,7 +176,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         {
             // Pinned down he stays flat and pulls the man along, which is slow.
             var isPinned = soldier.Condition.Pressure >= Pressure.Pinned;
-            soldier.Stance = isPinned ? Stance.Prone : Stance.Kneeling;
+            Stoop(soldier, isPinned);
             if (!_retreat.Step((kind == RescueKind.Haul ? Balance.Default.Medical.HaulSpeed : Rules.DragSpeed) * (isPinned ? CrawlShare : 1)))
             {
                 // The victim is pulled along behind the rescuer.
@@ -179,7 +189,7 @@ internal sealed class RescueAction(World world, Soldier victim, Vector2 safePlac
         }
 
         soldier.WantedVelocity = Vector2.Zero;
-        soldier.Stance = soldier.Condition.Pressure > Pressure.Calm ? Stance.Prone : Stance.Kneeling;
+        Stoop(soldier, soldier.Condition.Pressure > Pressure.Calm);
         // The last metre: the wounded man has to end up in the safe place, not his helper.
         var rest = safePlace - victim.Position;
         if (_treatedTicks == 0 && rest.Length() > 0.3f && !_retreat.IsImpossible)
