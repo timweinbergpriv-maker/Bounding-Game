@@ -18,6 +18,9 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      # So that umlauts in what the tools print arrive whole in the log.
+      PYTHONUTF8: 1
     defaults:
       run:
         shell: bash

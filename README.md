@@ -726,6 +726,9 @@ python3 tools/release/pack.py --note "mit Flugabwehr"
 die Startdateien zum Ausprobieren auf einem Rechner (`tools/release/windows`). `smoke.py` geht auch mit dem Editor statt der fertigen
 Fassung: `python3 tools/release/smoke.py godot --path game`.
 
+Eine fertige Fassung nimmt auf der Befehlszeile keine Szene an. Dafür versteht der Start (`game/scripts/Boot.gd`) `-- --check` für die
+Bildprüfung und geht mit `--mode=`, `--load=` oder `--replay=` wie mit `--host` und `--join` ohne Intro ins Gefecht.
+
 Auf GitHub baut `.github/workflows/windows.yml` dieselbe Fassung auf einem Windows-Rechner, prüft Name, Version und Symbol der Datei,
 startet sie dort dreimal ohne Fenster (Bildprüfung, Weg ins Hauptmenü, Beginn einer Operation) und packt sie. Der Lauf startet von Hand
 („Actions“, „Windows-Fassung“, „Run workflow“), für eine Markierung wie `v0.9.0` und für Pull Requests, die am Bau etwas ändern. Er
