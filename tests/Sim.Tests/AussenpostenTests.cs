@@ -159,6 +159,21 @@ public class AussenpostenTests
     }
 
     [Fact]
+    public void Drones_look_for_whoever_is_out_there_and_strike()
+    {
+        var commander = new Commander(1, With(village: 3), [], commands: false);
+        commander.Play(10);
+        commander.Session.Send(new MoveCommand([commander.Stage["Alfa"].Id], new Order(new(150, 200), 0, FireRule: null)));
+        var kinds = new HashSet<DroneKind>();
+        commander.Play(400, () =>
+        {
+            foreach (var drone in commander.Session.Simulation.World.Drones.Flying.Where(drone => drone.Player != commander.Stage.Player)) kinds.Add(drone.Kind);
+            return kinds.Count == 2;
+        });
+        Assert.Equal(2, kinds.Count);
+    }
+
+    [Fact]
     public void Too_many_out_in_the_open_are_heard()
     {
         var commander = new Commander(1, With(village: 3), [], commands: false);

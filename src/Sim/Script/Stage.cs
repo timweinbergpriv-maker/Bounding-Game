@@ -138,6 +138,11 @@ public sealed class Stage
         return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible && men.Contains(contact.EnemyId)));
     }
 
+    /// <summary>Where a squad has known enemies to be within the last seconds, the latest first.</summary>
+    public IEnumerable<Vector2> KnownTo(string squad, float seconds) => this[squad].Fit.SelectMany(man => man.Knowledge.Contacts)
+        .Where(contact => contact.Tick >= _simulation.Tick - seconds * Simulation.TicksPerSecond && contact.Kind != ContactKind.Unknown)
+        .OrderByDescending(contact => contact.Tick).ThenBy(contact => contact.EnemyId).Select(contact => contact.Position);
+
     /// <summary>
     /// Whether an enemy who can and wants to shoot has one of these places in view. Smoke hides them, and whoever
     /// is pinned down does not count.
