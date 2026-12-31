@@ -158,6 +158,24 @@ public class GoalTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void After_heavy_losses_a_squad_still_takes_up_its_goal_once_it_has_been_quiet_for_long()
+    {
+        var goal = new Vector2(220, 100);
+        var simulation = new Simulation(new GameMap(300, 300), 7);
+        var squad = simulation.AddSquad(0, SquadType.Rifle, new(100, 100), 0);
+        simulation.Submit(0, new MoveCommand([squad.Id], new Order(goal, 0, Formation.Line)));
+        Run(simulation, 1);
+        // With so many dead nobody's morale gets back to where it has to be otherwise.
+        foreach (var man in squad.Members.Where(man => man != squad.Leader).Take(5).ToList()) simulation.World.Combat.Strike(man, Wound.Dead);
+        squad.LastUnderFireTick = simulation.World.Tick;
+        squad.Tactics.BreakAway("Zieht sich zurück, der Druck ist zu groß");
+        Run(simulation, 150);
+        Assert.Equal("Sammelt sich und nimmt das Ziel dann wieder auf", squad.Tactics.Report);
+        Run(simulation, 240);
+        Assert.True(Vector2.Distance(squad.Centre, goal) < 15, $"The squad is {Vector2.Distance(squad.Centre, goal):0} m from where it was sent.");
+    }
+
+    [Fact]
     public void Beaten_off_three_times_a_squad_tries_again_once_it_has_been_quiet_for_long()
     {
         var goal = new Vector2(220, 100);
