@@ -700,6 +700,38 @@ tools/natlab/lab.sh
 `tools/natlab/lab.sh world cone cone` baut nur die beiden Heimnetze und lässt sie stehen, um darin das
 echte Spiel zu starten. Wie, steht oben in der Datei.
 
+## Fassung bauen
+
+Die Versionsnummer steht an genau einer Stelle: `config/version` in `game/project.godot`. Von dort nehmen sie das Programm (Einstellungen,
+Seite „Über“, und jeder Fehlerbericht, jeweils mit den ersten Zeichen des Standes, aus dem gebaut wurde) und die Windows-Datei
+(Rechtsklick, „Eigenschaften“, „Details“). Für eine neue Fassung also nur diese eine Zeile ändern. Sie hat nichts mit der Fassung des
+Mehrspielers zu tun (`Protocol.Version`), die sagt, wer mit wem spielen kann.
+
+Das Programmsymbol zeichnet `python3 tools/icon/make.py` aus der Schrift des Spiels nach `game/icon.png` und `game/icon.ico`.
+`python3 tools/icon/make.py drafts Ordner` legt alle Entwürfe nebeneinander. Name, Version und Symbol der Windows-Datei setzt der Export
+selbst (`game/export_presets.cfg`, Abschnitt „Windows“); Firma und Urheberzeile sind dort noch leer.
+
+Von Hand, auch unter Linux, mit Godot 4.8 .NET und dessen Exportvorlagen:
+
+```
+cd game
+godot --headless --import
+godot --headless --export-release "Windows" ../build/Bounding-Windows/Bounding.exe
+cd ..
+python3 tools/release/smoke.py build/Bounding-Windows/Bounding.exe    # nur unter Windows: startet die Fassung dreimal ohne Fenster
+python3 tools/release/pack.py --note "mit Flugabwehr"
+```
+
+`pack.py` legt nach `build/` einen Ordner und eine Zip-Datei wie `Bounding-0.9.0-4dd58e8-Windows.zip`: das Spiel, „LIES MICH.txt“ und
+die Startdateien zum Ausprobieren auf einem Rechner (`tools/release/windows`). `smoke.py` geht auch mit dem Editor statt der fertigen
+Fassung: `python3 tools/release/smoke.py godot --path game`.
+
+Auf GitHub baut `.github/workflows/windows.yml` dieselbe Fassung auf einem Windows-Rechner, prüft Name, Version und Symbol der Datei,
+startet sie dort dreimal ohne Fenster (Bildprüfung, Weg ins Hauptmenü, Beginn einer Operation) und packt sie. Der Lauf startet von Hand
+(„Actions“, „Windows-Fassung“, „Run workflow“), für eine Markierung wie `v0.9.0` und für Pull Requests, die am Bau etwas ändern. Er
+veröffentlicht nichts. Die gepackte Fassung hebt er 14 Tage zum Herunterladen für Mitarbeiter auf, aber nur, wenn das Repository privat
+ist: In einem öffentlichen könnte sie jeder mit GitHub-Konto holen.
+
 ## Anzeige
 
 | Zeichen | Bedeutung |
