@@ -7,6 +7,7 @@ using Bounding.Texts;
 namespace Bounding.Sim.Tests;
 
 /// <summary>Every text of the game can be translated. What the rules are stands in the README under "Texte und Sprachen".</summary>
+[Collection("Words")]
 public sealed partial class TextTests : IDisposable
 {
     private static readonly string Root = FindRoot();

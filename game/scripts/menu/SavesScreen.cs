@@ -124,7 +124,8 @@ public partial class SavesScreen : MenuPage
     internal static string When(DateTime time) =>
         time.Date == DateTime.Today ? Words.Of($"heute, {time:HH:mm}")
         : time.Date == DateTime.Today.AddDays(-1) ? Words.Of($"gestern, {time:HH:mm}")
-        : $"{time:dd.MM.yyyy, HH:mm}";
+        : Words.IsGerman ? $"{time:dd.MM.yyyy, HH:mm}"
+        : time.ToString("d MMM yyyy, HH:mm", Words.Culture);
 
     private string FreeName()
     {

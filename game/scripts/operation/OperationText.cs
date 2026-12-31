@@ -117,7 +117,7 @@ public static class OperationText
     };
 
     /// <summary>With the article that "zum" and "zur" bring along.</summary>
-    private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : Words.Of($"zum {NameOf(kind)}");
+    private static string WayTo(SiteKind kind) => kind == SiteKind.Town ? "zur Stadt" : kind == SiteKind.Village ? "zum Dorf" : "zum Hof";
 
     private static string A(SiteKind kind) => kind == SiteKind.Town ? "eine Stadt" : kind == SiteKind.Village ? "ein Dorf" : "einen Hof";
 

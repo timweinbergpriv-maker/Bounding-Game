@@ -430,8 +430,8 @@ public static class Manual
         {
             Facts =
             [
-                new("Leicht", "Verbindet er selbst oder ein Kamerad. Danach kämpft er normal weiter."),
-                new("Schwer", Words.Of($"Kann nicht gehen und verblutet nach {Minutes(Balance.Default.Wounds.SevereDeathSeconds)} Minuten. Kameraden stillen die Blutung, ein Sanitäter bringt ihn wieder auf die Beine.")),
+                new("Leicht verwundet", "Verbindet er selbst oder ein Kamerad. Danach kämpft er normal weiter."),
+                new("Schwer verwundet", Words.Of($"Kann nicht gehen und verblutet nach {Minutes(Balance.Default.Wounds.SevereDeathSeconds)} Minuten. Kameraden stillen die Blutung, ein Sanitäter bringt ihn wieder auf die Beine.")),
                 new("Bewusstlos", Words.Of($"Verblutet schon nach {Minutes(Balance.Default.Wounds.CriticalDeathSeconds)} Minuten. Auch mit Verband kommt er nur im Sanitätszelt wieder zu sich.")),
             ],
             Links = [SquadType.Medic, StructureKind.AidStation, Deed.Recover, Topic.MarkSigns],
@@ -468,7 +468,7 @@ public static class Manual
             Facts = ManualFacts.OfRefills(), Links = [StructureKind.Outpost, Topic.Supply],
         };
         yield return new(Topic.Victory, "Sieg und Niederlage",
-            "Wodurch eine Operation endet, stellst du vorher unter „Sieg durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
+            "Wodurch eine Operation endet, stellst du vorher unter „Du gewinnst durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
             "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen oben in der Mitte neben der Uhr.",
             Words.Of($"Mit „Letzter Mann“ schneidet der Fall des Stützpunkts eine Seite nur vom Nachschub ab. Verloren hat sie, wenn höchstens {rules.LastMen} Soldaten noch kämpfen können. Holt sie den Stützpunkt zurück, geht es weiter."),
             "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du trotzdem weiterspielen. Im Mehrspieler geht es weiter, sobald alle Spieler „Weiterspielen“ gewählt haben. Danach entscheidet nichts mehr.")

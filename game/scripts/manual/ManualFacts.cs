@@ -112,7 +112,7 @@ public static class ManualFacts
         new("Wurfweite", Metres(Rules.Smoke.ThrowRange)),
         new("Vorrat", Words.Of($"{Rules.Smoke.GrenadesPerMan} je Soldat")),
         new("Wolke", Words.Of($"etwa {Rules.Smoke.Radius * 2:0} m breit")),
-        new("Hält", Seconds(Rules.Smoke.Seconds)),
+        new("Hält an", Seconds(Rules.Smoke.Seconds)),
     ];
 
     public static IEnumerable<ManualFact> Of(DroneKind kind)
