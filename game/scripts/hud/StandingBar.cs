@@ -6,8 +6,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// The clock in the middle of the upper edge, with what each side holds beside it. The line below says how to win
-/// and folds away.
+/// The clock in the middle of the upper edge, with what each side holds beside it. The lines below say how to win
+/// and how far one sees, and fold away.
 /// </summary>
 public partial class StandingBar : HudPlate
 {
@@ -23,6 +23,9 @@ public partial class StandingBar : HudPlate
     private readonly HBoxContainer _second = Row(16);
     private readonly Label _goal = MenuStyle.Text("", 13, MenuStyle.FaintLight);
     private readonly Label _left = MenuStyle.Text("", 13, MenuStyle.Light);
+    private readonly HBoxContainer _third = Row(16);
+    private readonly Label _conditions = MenuStyle.Text("", 13, MenuStyle.Light);
+    private readonly Label _forecast = MenuStyle.Text("", 13, MenuStyle.Amber);
     private readonly Label _framesPerSecond = MenuStyle.Text("", 12, MenuStyle.FaintLight);
     private readonly FoldButton _fold;
 
@@ -50,6 +53,9 @@ public partial class StandingBar : HudPlate
         _second.AddChild(_left);
         if (beside is not null) _second.AddChild(beside);
         _second.AddChild(_framesPerSecond);
+        lines.AddChild(_third);
+        _third.AddChild(_conditions);
+        _third.AddChild(_forecast);
         TooltipText = session.Current.Operation is not { } operation ? ""
             : operation.Defence is not null ? Hints.Compose("So viele Angriffe musst du abwehren. Eine Welle ist abgewehrt, wenn die meisten Angreifer ausgefallen sind. Wer übrig bleibt, kommt mit der nächsten wieder.")
             : operation.Victory.Goal == VictoryGoal.BaseOrSupport ? Hints.Compose("Links dein Rückhalt, rechts der des Gegners. Wer weniger Orte hält, verliert Rückhalt, wer mehr hält, gewinnt ihn zurück. Fällt er auf null, bricht die Führung die Operation ab.")
@@ -85,6 +91,12 @@ public partial class StandingBar : HudPlate
         // The time that is left matters as much as the clock.
         _left.Visible = _left.Text.Length > 0;
         _fold.Visible = _goal.Text.Length > 0;
+        // Night and weather fold away as well, but not that they are about to change.
+        (_conditions.Text, _forecast.Text) = (ConditionText.Of(_session.Map) ?? "", ConditionText.Forecast(_session.Map) ?? "");
+        _conditions.Visible = _conditions.Text.Length > 0 && !isShut;
+        _forecast.Visible = _forecast.Text.Length > 0;
+        _third.Visible = _conditions.Visible || _forecast.Visible;
+        _fold.Visible |= _conditions.Text.Length > 0;
         _second.Visible = _goal.Visible || _left.Visible || _beside is { Visible: true } || _framesPerSecond.Visible;
     }
 

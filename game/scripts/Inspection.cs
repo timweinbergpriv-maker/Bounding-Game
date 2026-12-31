@@ -211,6 +211,9 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             session.Send(new FireSupportCommand(parts.Length > 3 ? Enum.Parse<FireKind>(parts[3]) : FireKind.Explosive, new SimVector(spot[0], spot[1])));
             for (var time = 0f; time < spot[2]; time += Simulation.TickSeconds) session.Advance(Simulation.TickSeconds);
         }
+        // "--sky=Clear,Rain,0.5" shows the weather half way from one to the other.
+        if (wishes.TryGetValue("--sky", out var sky) && sky.Split(',') is [var now, var next, var turned])
+            session.Map.Show(new WeatherState(Enum.Parse<Weather>(now), Enum.Parse<Weather>(next), Number(turned)));
         if (wishes.ContainsKey("--open") && GetParent().GetChildren().OfType<OpenHouses>().FirstOrDefault() is { } houses) houses.OpensAll = true;
         if (wishes.TryGetValue("--poses", out var moment)) ShowPoses(focus, moment);
         if (wishes.TryGetValue("--vehicles", out var vehicles)) ShowVehicles(focus, Enum.Parse<VehicleKind>(vehicles));

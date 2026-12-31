@@ -86,6 +86,10 @@ internal readonly record struct WireMission(int Id, byte Kind, WireRoute Points,
 internal readonly record struct WireSuspicion(byte Kind, ushort X, ushort Y, ushort Uncertainty);
 
 internal readonly record struct WireFlare(short X, short Y, short Z, byte Strength);
+
+/// <summary>The weather just now, the next one, and how far it has turned from 0 to 255.</summary>
+internal readonly record struct WireWeather(byte Now, byte Next, byte Share);
+
 internal readonly record struct WireSmoke(short X, short Y, short Z, ushort Radius, byte Strength);
 
 /// <summary>A hole, a piece of trench, of sandbags or of an obstacle, by its cell. Kind holds the owner in its upper four bits. Progress runs from 0 to 255.</summary>
@@ -135,6 +139,7 @@ internal sealed record WireSnapshot(
     public WireVehicle[] Vehicles { get; init; } = [];
     public WirePlanned[] Planned { get; init; } = [];
     public WireFlare[] Flares { get; init; } = [];
+    public WireWeather Weather { get; init; }
     public WireBridge[] Bridges { get; init; } = [];
 }
 
@@ -256,6 +261,7 @@ internal static class WireForm
         {
             Air = WireAir.ToWire(snapshot.Air),
             Vehicles = [.. snapshot.Vehicles.Select(WireVehicles.ToWire)],
+            Weather = new WireWeather((byte)snapshot.Weather.Now, (byte)snapshot.Weather.Next, Small(snapshot.Weather.Share * StrengthSteps)),
             Flares = [.. snapshot.Flares.Select(flare => new WireFlare(Shot(flare.Position.X), Shot(flare.Position.Y), Shot(flare.Position.Z), Small(flare.Strength * StrengthSteps)))],
             Bridges = [.. snapshot.Bridges.Select(work => new WireBridge(work.Bridge, (byte)work.Deed, work.Progress < 1 ? Math.Min((byte)(StrengthSteps - 1), Small(work.Progress * StrengthSteps)) : (byte)StrengthSteps, work.IsIdle))],
             Planned = [.. snapshot.Planned.Select(work => new WirePlanned((ushort)work.X, (ushort)work.Z, (byte)work.Kind, work.Plan, work.IsIdle))],
@@ -390,6 +396,7 @@ internal static class WireForm
             Air = wire.Air.ToState(),
             Vehicles = [.. wire.Vehicles.Select(WireVehicles.ToState)],
             Bridges = [.. wire.Bridges.Select(work => new BridgeWork(work.Bridge, Known<Deed>(work.Deed), work.Progress / StrengthSteps, work.IsIdle))],
+            Weather = new WeatherState(Known<Weather>(wire.Weather.Now), Known<Weather>(wire.Weather.Next), wire.Weather.Share / StrengthSteps),
             Flares = [.. wire.Flares.Select(flare => new FlareState(new Vector3(flare.X, flare.Y, flare.Z) / ShotSteps, flare.Strength / StrengthSteps))],
             Planned = [.. wire.Planned.Select(work => new PlannedWork(work.X, work.Z, Known<WorkKind>(work.Kind), work.Plan, work.IsIdle))],
         };

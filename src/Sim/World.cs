@@ -21,11 +21,9 @@ internal sealed class World
     public World(GameMap map)
     {
         Map = map;
-        _airVeil = 3 / map.Sight;
         _darkness = 3 / map.Conditions.LightSight;
         _thermalDarkness = 3 / map.Conditions.ThermalSight;
-        Hearing = map.Conditions.Hearing;
-        ShotError = map.Conditions.ShotError;
+        FeelWeather();
         Cover = new CoverMap(map);
         Places = new Places(map);
         Navigation = new Navigation(map);
@@ -115,17 +113,29 @@ internal sealed class World
     private int _urgentTick = -1;
     private int _urgentTurns;
 
-    [NotSaved] private readonly float _airVeil;
+    [NotSaved] private WeatherState? _felt;
+    [NotSaved] private float _airVeil;
     [NotSaved] private readonly float _darkness;
     [NotSaved] private readonly float _thermalDarkness;
 
     /// <summary>Multiplies the distance at which steps, engines and drones are heard.</summary>
     [field: NotSaved]
-    public float Hearing { get; }
+    public float Hearing { get; private set; }
 
     /// <summary>Multiplies the error with which a man places a shot he hears.</summary>
     [field: NotSaved]
-    public float ShotError { get; }
+    public float ShotError { get; private set; }
+
+    /// <summary>Works out anew what the weather does, if it has changed.</summary>
+    public void FeelWeather()
+    {
+        if (_felt == Map.Weather) return;
+        var weather = Map.Weather;
+        _felt = weather;
+        _airVeil = 3 / Map.Sight;
+        Hearing = Map.Conditions.Hearing * weather.Hearing;
+        ShotError = weather.ShotError;
+    }
 
     /// <summary>1 for a free view, 0 for none, with everything that stands or drifts in between, the weather and the darkness.</summary>
     public float Visibility(Vector3 from, Vector3 to, Light light = Light.Natural)

@@ -229,7 +229,7 @@ public static class ManualFacts
         foreach (var (weather, values) in Rules.Conditions.Weather)
         {
             if (values.Sight is not { } sight) continue;
-            var name = weather switch { Weather.Rain => "Regen", Weather.Snow => "Schnee", _ => "Nebel" };
+            var name = weather switch { Weather.Rain => "Regen", Weather.Snow => "Schnee", Weather.Sandstorm => "Sandsturm", _ => "Nebel" };
             yield return new(name, values.Hearing < 1 ? Words.Of($"Sicht {sight:0} m, schluckt Geräusche") : Words.Of($"Sicht {sight:0} m"));
         }
         yield return new("Gehen im Schnee", Words.Of($"{(1 - Rules.Movement.SnowSpeed) * 100:0} % langsamer, außer auf Straßen und Eis"));
