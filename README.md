@@ -155,6 +155,10 @@ mit Text, Zielen und Markierungen (`Scenario.cs`), abgefragt wird das Gefecht ü
   `won.ogg` oder `lost.ogg`. Fehlt sie, steht der Text nur da. Was gesprochen wird, steht in `tools/audio/tutorial/texte.json`;
   `tools/audio/build_tutorial.py` schneidet die Aufnahmen und meldet Texte, die seitdem geändert wurden.
 
+Taucht in einer Partie eine Truppenart zum ersten Mal auf, nennt eine kleine Tafel unter der Uhr die passende Übung (`LessonHint.cs`), und
+„Lernen“ zeigt diese als „Empfohlen“. Beim Gegner gilt das nur für Fahrzeuge und Drohnen. Neue Truppenarten brauchen dafür eine Zeile in
+`Encounters.cs`. Was schon gezeigt wurde, steht in `progress.cfg` im Benutzerordner.
+
 Zum Ausprobieren startet `--lesson=tutorial_contact --step=smoke` nach `--` direkt an einer Stelle.
 
 ## Nachschlagewerk
