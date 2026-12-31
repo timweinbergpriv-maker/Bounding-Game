@@ -61,6 +61,9 @@ public sealed class CapturedMatch
     public SaveInfo Info { get; }
 
     public void Write(Stream file) => SavedMatch.Write(file, Info, _state);
+
+    /// <summary>Takes much longer and makes the file smaller, for those that are kept with the tests.</summary>
+    internal void WriteSmall(Stream file) => SavedMatch.Write(file, Info, _state, System.IO.Compression.CompressionLevel.SmallestSize);
 }
 
 /// <summary>Runs the simulation on this computer, for single player and later for the host.</summary>
@@ -71,6 +74,9 @@ public sealed class LocalSession : IGameSession, IRecordable
     /// <summary>For tests, which watch what a player does not get to know.</summary>
     internal Simulation Simulation => _simulation;
     private readonly IBot[] _bots;
+
+    /// <summary>For tests as well.</summary>
+    internal IReadOnlyList<IBot> Bots => _bots;
     private readonly SimulationLoop _loop;
 
     /// <summary>Continues a saved match. Throws a <see cref="SaveException"/> when the file does not allow it.</summary>

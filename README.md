@@ -315,7 +315,10 @@ ihn danach und übernehmen alles, was sie dem Namen nach noch kennen. Wer etwas 
 
 `OldSaveTests` lädt die Spielstände früherer Versionen aus `tests/Sim.Tests/Saves` und nennt jede Stelle, an der etwas davon fehlt.
 Diese Dateien nie neu schreiben, um einen Test grün zu bekommen. Für jede Version, die Spieler bekommen, kommen neue dazu:
-`BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves`
+`BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves --logger "console;verbosity=detailed"`
+Das schreibt Spielstände aller Spielarten und Missionen, einen Fortschritt der Kampagne und eine Wiederholung (rund 12 MB). Was darin
+vorkommt, steht in `SaveSamples.cs`. Kommt Neues ins Spiel, gehört es dort hinein. Am Ende nennt der Lauf alle Klassen, von denen kein
+Spielstand etwas enthält.
 
 ## Fehler melden
 
