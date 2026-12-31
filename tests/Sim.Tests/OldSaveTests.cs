@@ -7,9 +7,13 @@ namespace Bounding.Tests
     /// Matches from earlier versions of the game have to go on in this one. The folder Saves holds some, each written by the
     /// version it is named after. If a test here fails after a change to src/Sim, the message says which field needs what.
     /// </summary>
-    public class OldSaveTests
+    public class OldSaveTests(Xunit.Abstractions.ITestOutputHelper output)
     {
-        public static TheoryData<string> Files => [.. Directory.GetFiles(Folder(), "*.bounding").Select(file => Path.GetFileName(file)).Order()];
+        public static TheoryData<string> Files => FilesLike("*.bounding");
+        public static TheoryData<string> Campaigns => FilesLike("*.json");
+        public static TheoryData<string> Recordings => FilesLike("*.replay");
+
+        private static TheoryData<string> FilesLike(string pattern) => [.. Directory.GetFiles(Folder(), pattern).Select(file => Path.GetFileName(file)).Order()];
 
         private static string Folder([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "Saves");
 
@@ -29,7 +33,11 @@ namespace Bounding.Tests
             Assert.Equal(info.Tick, session.Current.Tick);
             Assert.Equal(info.Men, session.Current.Soldiers.Count(soldier => soldier.Player == session.Player));
 
-            for (var tick = 0; tick < 40 * Simulation.TicksPerSecond; tick++) session.Advance(Simulation.TickSeconds);
+            for (var tick = 0; tick < 40 * Simulation.TicksPerSecond; tick++)
+            {
+                session.Advance(Simulation.TickSeconds);
+                session.Script?.Update(new PlayerView(), Simulation.TickSeconds);
+            }
             Assert.Equal(info.Tick + 40 * Simulation.TicksPerSecond, session.Current.Tick);
 
             // What came into the game later can be used in it.
@@ -44,65 +52,56 @@ namespace Bounding.Tests
             Assert.False(LocalSession.Load(again).Info.IsFromOtherVersion);
         }
 
+        /// <summary>How far somebody has come in the campaign, which lies in a file of its own.</summary>
+        [Theory, MemberData(nameof(Campaigns))]
+        public void A_campaign_from_an_earlier_version_goes_on(string name)
+        {
+            var campaign = Campaign.FromJson(File.ReadAllText(Path.Combine(Folder(), name)));
+            Assert.NotNull(campaign);
+            Assert.Equal(Campaign.FromJson(campaign.ToJson())!.ToJson(), campaign.ToJson());
+            for (var mission = 0; mission < campaign.Next; mission++)
+            {
+                var session = ScenarioRun.Start(Campaign.Missions[mission], 1, platoon: campaign.Stations[mission]);
+                Assert.Contains(session.Current.Soldiers, man => man.Player == session.Player);
+            }
+        }
+
+        /// <summary>A recording may end early when the rules have changed since, but it always opens.</summary>
+        [Theory, MemberData(nameof(Recordings))]
+        public void A_recording_from_an_earlier_version_opens(string name)
+        {
+            using var file = File.OpenRead(Path.Combine(Folder(), name));
+            var recording = MatchRecording.Read(file);
+            Assert.NotEmpty(recording.Commands);
+            using var reel = new ReplayReel(recording);
+            Assert.True(SpinWait.SpinUntil(() => reel.HasParted || reel.Reached == recording.Info.LastTick, TimeSpan.FromMinutes(2)));
+            var replay = reel.Open(reel.FirstTick);
+            Assert.NotEmpty(replay.Current.Soldiers);
+            for (var tick = 0; tick < 5 * Simulation.TicksPerSecond; tick++) replay.Advance(Simulation.TickSeconds);
+            Assert.Equal(Math.Min(reel.LastTick, reel.FirstTick + 5 * Simulation.TicksPerSecond), replay.Current.Tick);
+        }
+
         /// <summary>
         /// Writes the files for this version: BOUNDING_WRITE_SAVES=2027-01-15 dotnet test tests/Sim.Tests -c Release --filter Write_saves.
-        /// To be done for every version that is given to players. Files of earlier versions stay.
+        /// To be done for every version that is given to players. Files of earlier versions stay. What the files contain is up to
+        /// <see cref="SaveSamples"/>; with --logger "console;verbosity=detailed" the test names the classes that none of them has an object of.
         /// </summary>
         [Fact]
         public void Write_saves()
         {
             if (Environment.GetEnvironmentVariable("BOUNDING_WRITE_SAVES") is not { Length: > 0 } version) return;
-            Write("operation", Operation());
-            Write("gefecht", Battle());
-            Write("mission", ScenarioRun.Start(ScenarioCatalog.All.First(scenario => scenario.Mission is not null), 3), 60);
-
-            void Write(string name, LocalSession session, int seconds = 0)
+            var missing = StateSchema.Match.Types.Where(type => type is { IsClass: true, IsAbstract: false, IsArray: false } && !type.IsAssignableTo(typeof(SimEvent)) && !type.IsAssignableTo(typeof(Command)) && type.Assembly == typeof(Simulation).Assembly).ToHashSet();
+            foreach (var (name, play) in SaveSamples.All)
             {
-                for (var tick = 0; tick < seconds * Simulation.TicksPerSecond; tick++) session.Advance(Simulation.TickSeconds);
+                var session = play();
+                var captured = SaveSamples.BestMoment(session, name, missing);
                 using var file = File.Create(Path.Combine(Folder(), $"{version}-{name}.bounding"));
-                session.Save(file, name, DateTime.Now, "");
+                captured.WriteSmall(file);
+                output.WriteLine($"{name}: Tick {captured.Info.Tick}, {captured.Info.Fit} von {captured.Info.Men} einsatzfähig {session.Script?.Outcome} {session.Script?.Step.Id}");
             }
-        }
-
-        /// <summary>Two bases, supply, and squads of every kind in contact with each other.</summary>
-        private static LocalSession Operation()
-        {
-            var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Villages = 1, Farms = 1, Rivers = 0, Woods = 2, Seed = 4 });
-            var simulation = new Simulation(map, seed: 4);
-            simulation.BeginOperation();
-            Populate(simulation);
-            return Fight(simulation, new OperationBot(1, map));
-        }
-
-        private static LocalSession Battle()
-        {
-            var map = MapGenerator.Create(MapSettings.Default with { Size = MapSize.Small, Villages = 1, Farms = 2, Rivers = 1, Woods = 4, Seed = 4 });
-            var simulation = new Simulation(map, seed: 5);
-            Armies.Deploy(simulation);
-            return Fight(simulation, new GarrisonBot(1, map));
-        }
-
-        private static void Populate(Simulation simulation)
-        {
-            var middle = simulation.Map.Depth / 2f;
-            foreach (var player in new[] { 0, 1 })
-            {
-                var start = simulation.Squads.First(squad => squad.Player == player).Centre;
-                foreach (var (index, type) in Enum.GetValues<SquadType>().Index())
-                    simulation.AddSquad(player, type, new(start.X, middle + (index - 5) * 9), player == 0 ? 0 : MathF.PI);
-            }
-        }
-
-        private static LocalSession Fight(Simulation simulation, IBot bot)
-        {
-            var session = new LocalSession(simulation, 0, bot);
-            var enemy = simulation.Squads.First(squad => squad.Player == 1).Centre;
-            int[] own = [.. simulation.Squads.Where(squad => squad.Player == 0).Select(squad => squad.Id)];
-            var half = System.Numerics.Vector2.Lerp(simulation.Squads[0].Centre, enemy, 0.5f);
-            session.Send(new MoveCommand([.. own.Take(own.Length / 2)], new Order(half, 0, Formation.Line, Approach.Fast)));
-            session.Send(new FortifyCommand([own[^1]], WorkKind.Trench, half + new System.Numerics.Vector2(-30, 0), half + new System.Numerics.Vector2(-30, 12)));
-            for (var tick = 0; tick < 75 * Simulation.TicksPerSecond; tick++) session.Advance(Simulation.TickSeconds);
-            return session;
+            using (var replay = File.Create(Path.Combine(Folder(), $"{version}-kurz.replay"))) SaveSamples.Recording().Write(replay);
+            File.WriteAllText(Path.Combine(Folder(), $"{version}-kampagne.json"), SaveSamples.Campaign().ToJson());
+            output.WriteLine("In keinem der Spielstände vorhanden: " + string.Join(", ", missing.Select(type => type.Name).Order()));
         }
 
         [Fact]

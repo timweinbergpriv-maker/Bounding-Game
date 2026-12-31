@@ -94,6 +94,14 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     [field: IfMissing(false)]
     public bool HoldsOutpost { get; init; }
 
+    /// <summary>Whether the drone team on the other bank of the Lauve was put out of action in January.</summary>
+    [field: IfMissing(false)]
+    public bool SilencedDrones { get; init; }
+
+    /// <summary>How many of the scouts of the Third Platoon were brought back over the ice.</summary>
+    [field: IfMissing(0)]
+    public int ScoutsHome { get; init; }
+
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
 

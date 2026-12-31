@@ -9,7 +9,7 @@ public class JuliTests
     private static readonly Scenario Juli = Campaign.Missions[4];
 
     /// <summary>Goes behind the hill while the bombs fall, throws the enemy out of the trench and answers his offer.</summary>
-    private sealed class Commander(uint seed, Platoon platoon, bool accepts = true, bool commands = true)
+    internal sealed class Commander(uint seed, Platoon platoon, bool accepts = true, bool commands = true)
     {
         public LocalSession Session { get; } = ScenarioRun.Start(Juli, seed, platoon: platoon);
         public ScenarioRun Run => Session.Script!;
@@ -84,7 +84,7 @@ public class JuliTests
         }
     }
 
-    private static Platoon With(bool holdsHill) => Platoon.Create().Join(1, Cast.Harms, 5) with { HoldsHill = holdsHill };
+    internal static Platoon With(bool holdsHill) => Platoon.Create().Join(1, Cast.Harms, 5) with { HoldsHill = holdsHill };
 
     private static List<Commander> PlayMany(int runs, Func<uint, Commander> create)
     {

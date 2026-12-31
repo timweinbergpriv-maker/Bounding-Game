@@ -46,10 +46,10 @@ internal static class SavedMatch
     private static readonly byte[] Magic = "BOUNDING"u8.ToArray();
 
     /// <summary>Packs a state and writes it with its head. This may happen on any thread.</summary>
-    public static void Write(Stream stream, SaveInfo info, byte[] state)
+    public static void Write(Stream stream, SaveInfo info, byte[] state, CompressionLevel level = CompressionLevel.Fastest)
     {
         using var packed = new MemoryStream();
-        using (var packer = new DeflateStream(packed, CompressionLevel.Fastest, leaveOpen: true)) packer.Write(state);
+        using (var packer = new DeflateStream(packed, level, leaveOpen: true)) packer.Write(state);
 
         using var output = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         output.Write(Magic);
