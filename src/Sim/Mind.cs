@@ -400,6 +400,64 @@ internal sealed partial class Mind(World world, Soldier self)
     private int ProtectionAt(Vector2 position, Contact threat) =>
         world.Cover.Protection(world.Map.CellOf(position), threat.Position - position, Stance.Kneeling);
 
+    /// <summary>
+    /// Whether an enemy outside sees the floor of the house he is in at this place: through an open door or a
+    /// hole in the wall. No sill covers a man there, lying or not, however solid the wall beside the gap is.
+    /// For a man out in the open such a place is still better than none, so this counts only inside.
+    /// </summary>
+    private bool IsLaidBare(Vector2 place, List<Contact> onlookers)
+    {
+        if (Floor > 0 || world.Map.HouseAt(place) is not { } house || world.Map.HouseAt(self.Position) != house) return false;
+        var lying = new Vector3(place.X, world.Map.HeightAt(place) + Balance.Default.Postures.EyeHeights[0], place.Y);
+        foreach (var enemy in onlookers)
+        {
+            if (world.Map.HouseAt(enemy.Position) == house) continue;
+            var eyes = new Vector3(enemy.Position.X, world.Map.HeightAt(enemy.Position) + enemy.Lift + 1, enemy.Position.Y);
+            if (Trace.Reach(world.Map, lying, eyes, () => true) > 0.97f) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// In a house: a place the enemy does not see into, and one he reaches without crossing the enemy's view
+    /// through a door. Who is in that view himself takes any way out of it.
+    /// </summary>
+    private bool IsOutOfView(Vector2 place, List<Contact> onlookers, bool isBare) =>
+        !IsLaidBare(place, onlookers) && (isBare || !CrossesBareFloor(place, onlookers));
+
+    /// <summary>Whether the straight way to a place leads through the enemy's view into the house.</summary>
+    private bool CrossesBareFloor(Vector2 place, List<Contact> onlookers)
+    {
+        var way = place - self.Position;
+        var length = way.Length();
+        for (var step = 1f; step < length - 0.5f; step++)
+            if (IsLaidBare(self.Position + way * (step / length), onlookers)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The enemies whose view decides what lies open in a house: the one he deals with and, of those he is
+    /// sure of, the outermost to either side. What none of the three sees, hardly one between them does.
+    /// </summary>
+    private List<Contact> Onlookers(Contact main)
+    {
+        var onlookers = new List<Contact> { main };
+        if (Floor > 0 || world.Map.HouseAt(self.Position) is null) return onlookers;
+        var ahead = main.Position - self.Position;
+        (Contact? Left, float LeftMost, Contact? Right, float RightMost) = (null, 0f, null, 0f);
+        foreach (var contact in self.Knowledge.Contacts)
+        {
+            if (contact == main || contact.Uncertainty > UncertainContactLimit) continue;
+            var to = contact.Position - self.Position;
+            var turn = MathF.Atan2(ahead.X * to.Y - ahead.Y * to.X, Vector2.Dot(ahead, to));
+            if (turn < LeftMost) (Left, LeftMost) = (contact, turn);
+            if (turn > RightMost) (Right, RightMost) = (contact, turn);
+        }
+        if (Left is not null) onlookers.Add(Left);
+        if (Right is not null) onlookers.Add(Right);
+        return onlookers;
+    }
+
     /// <summary>The floor on which he looks for places nearby.</summary>
     private int Floor => self.Climbed is null ? self.Storey : 0;
 
@@ -435,9 +493,12 @@ internal sealed partial class Mind(World world, Soldier self)
         }
 
         var threats = self.Knowledge.Contacts.Where(c => c.Uncertainty <= UncertainContactLimit).ToList();
+        // In a house no place in the enemy's view through a door is cover, and none he reaches only across that view.
+        var onlookers = Onlookers(threat);
+        var isBare = IsLaidBare(self.Position, onlookers);
         var best = Rate(self.Position, 0, radius, threat, threats) + Rules.CoverAdvantage;
         var rated = new List<(float Points, Vector2 Place)>();
-        foreach (var (distance, cell) in candidates.Order().Take(CoverCandidates))
+        foreach (var (distance, cell) in candidates.Order().Where(candidate => IsOutOfView(world.Map.Centre(candidate.Cell), onlookers, isBare)).Take(CoverCandidates))
         {
             var place = world.Map.Centre(cell);
             var points = Rate(place, distance, radius, threat, threats);

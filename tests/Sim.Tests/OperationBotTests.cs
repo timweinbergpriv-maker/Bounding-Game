@@ -442,8 +442,11 @@ public class OperationBotTests
         simulation.AddSquad(1, SquadType.Rifle, front, 0);
         // The last man of the enemy sits in a vehicle in his base.
         simulation.AddSquad(0, SquadType.AntiAir, operation.Sides[0].Base.Centre + new Vector2(0, 14), 0);
-        var seen = simulation.AddSquad(0, SquadType.Carrier, front + new Vector2(20, 0), 0).Vehicle!;
+        var wreck = simulation.AddSquad(0, SquadType.Carrier, front + new Vector2(20, 0), 0);
+        var seen = wreck.Vehicle!;
         (seen.Damage, seen.IsWreck) = (1, true);
+        // Nobody is left in the wreck: with its crew alive beside the rockets, a fight at twenty metres would decide the test.
+        foreach (var man in wreck.Members) simulation.World.Combat.Strike(man, Wound.Dead);
         Play(simulation, 60, [new OperationBot(1, simulation.Map)]);
         Assert.InRange(Vector2.Distance(crew.OrderCentre, operation.Sides[0].Base.Centre), 0, 15);
     }

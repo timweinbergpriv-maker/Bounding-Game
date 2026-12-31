@@ -197,7 +197,10 @@ public class CrossingTests
         Play(simulation, 240, bots);
         for (var number = 0; number < map.Bridges.Count; number++) simulation.World.Crossings.Blow(number, 0);
         var lost = operation.Trucks.Count(truck => truck.IsWreck);
-        var beyond = operation.Sites.Where(site => !map.AreConnected(map.CellOf(operation.Sides[0].Base.Centre + new Vector2(0, 8)), map.CellOf(site.Position))).ToList();
+        // Measured from open ground beside the base: in four minutes the bot may have built on any one cell there.
+        var beside = operation.Sides[0].Base.Centre + new Vector2(0, 8);
+        var home = Enumerable.Range(0, map.Width * map.Depth).Where(cell => map.AreConnected(cell, cell)).MinBy(cell => Vector2.DistanceSquared(map.Centre(cell), beside));
+        var beyond = operation.Sites.Where(site => !map.AreConnected(home, map.CellOf(site.Position))).ToList();
         Assert.NotEmpty(beyond);
         for (var i = 0; i < 60 * Simulation.TicksPerSecond; i++)
         {
