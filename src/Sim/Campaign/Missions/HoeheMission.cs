@@ -1,4 +1,5 @@
 using System.Numerics;
+using static Bounding.Sim.Fighting;
 using static Bounding.Sim.Telling;
 
 namespace Bounding.Sim;
@@ -60,7 +61,6 @@ internal static class HoeheMission
     private const int ShellsFrom = 600;
     private const int ShellsUntil = 690;
     private const int SecondsBetweenShells = 1;
-    private const float ShellScatter = 10;
 
     private const int MenToTake = 4;
     private const int SecondsToTake = 45;
@@ -73,6 +73,9 @@ internal static class HoeheMission
     private const string Lost = "Kuppe verloren";
     private const string Held = "Kuppe gehalten";
     private const int SecondsAfterwards = 30;
+
+    /// <summary>Besides the one with a name, as far as there is room for them.</summary>
+    private const int Newcomers = 5;
 
     private const int GroupMen = 7;
     private const int LeastOfGroup = 3;
@@ -111,7 +114,7 @@ internal static class HoeheMission
     private static readonly Assault[] ByBridgeAroundTheSouth = [.. ByBridge.Select(assault => AroundTheSouth.GetValueOrDefault(assault.Name, assault))];
     private static readonly Assault[] ByBoatAroundTheSouth = Later(ByBridgeAroundTheSouth);
 
-    public static Scenario Create() => new("mission_hoehe_mai", "Höhe 214", "Auf dem Berg über dem Tal eingraben und den ersten Angriff abwehren.", HoeheGround.Create, Deploy,
+    public static Scenario Create() => new("mission_hoehe_mai", "Höhe 214", "Auf dem Berg über dem Tal eingraben und den ersten Angriff abwehren.", () => HoeheGround.Create(), Deploy,
     [
         new Step("dig", "Grabt auf der Kuppe einen Graben und baut dort eine MG-Stellung, beides mit Blick nach Osten. Haltet dafür die rechte Maustaste auf dem Boden gedrückt und wählt aus, was gebaut wird. "
                 + "Graben kann jeder Trupp, die MG-Stellung bauen nur die Pioniere, Trupp Golf.",
@@ -281,12 +284,7 @@ internal static class HoeheMission
     {
         var time = (int)Time(stage);
         if (time < ShellsFrom || time >= ShellsUntil || time % SecondsBetweenShells != 0) return;
-        var random = new RandomStream((uint)(second * 31 + stage.Squads.Sum(squad => squad.Id)), Enemy);
-        var men = stage.Squads.SelectMany(squad => squad.Fit).Where(man => man.Position.X > BehindTop && Vector2.Distance(man.Position, HoeheGround.Top) < AlongRidge).ToList();
-        var target = men.Count > 0 && time % (3 * SecondsBetweenShells) != 0
-            ? men[(int)(random.Next() * men.Count)].Position
-            : HoeheGround.Top + new Vector2(8, (random.Next() - 0.5f) * 80);
-        stage.Shell(Enemy, target + Formations.Direction(random.Next() * MathF.Tau) * ShellScatter * MathF.Sqrt(random.Next()));
+        Mortars(stage, second, place => place.X > BehindTop && Vector2.Distance(place, HoeheGround.Top) < AlongRidge, HoeheGround.Top + new Vector2(8, 0), byMap: time % (3 * SecondsBetweenShells) == 0);
     }
 
     private static void WatchTop(Stage stage, int second)
@@ -315,10 +313,7 @@ internal static class HoeheMission
         foreach (var enemy in Enemies(stage).Where(enemy => enemy.HasCome(stage))) enemy.Withdraw(stage);
     }
 
-    private static int FitMen(Stage stage) => stage.Squads.Sum(squad => squad.Fit.Count());
-
-    private static int OnTop(IEnumerable<Squad> squads) =>
-        squads.SelectMany(squad => squad.Fit).Count(man => man.Condition.Spirit != Spirit.Broken && Vector2.Distance(man.Position, HoeheGround.Top) < TakenReach);
+    private static int OnTop(IEnumerable<Squad> squads) => MenAt(squads, HoeheGround.Top, TakenReach);
 
     private static void Talk(Stage stage, int clock)
     {
@@ -402,7 +397,7 @@ internal static class HoeheMission
         var groups = Enumerable.Range(0, stage.Platoon.FirstPlatoon).Count(i => stage[GroupOf(i)].Fit.Count() >= LeastOfGroup);
         var seed = (uint)(307 + men.Sum(man => man.Id * (int)man.Condition.Wound) + groups);
         return new MissionEnding(isHeld ? Success.Full : Success.Partial, "Höhe 214, 11. Mai, abends", text,
-            after.Replenish(seed) with { FirstPlatoon = groups, HoldsHill = isHeld, HillWorks = stage.WorksOf(Player) }, Scene(men, after, isHeld));
+            after.Replenish(seed).Join(seed, Cast.Harms, Newcomers) with { FirstPlatoon = groups, HoldsHill = isHeld, HillWorks = stage.WorksOf(Player) }, Scene(men, after, isHeld));
     }
 
     private static List<SceneLine> Scene(List<Soldier> men, Platoon after, bool isHeld)

@@ -47,9 +47,10 @@ internal static class HoeheGround
 
     private static readonly Vector2[] Track = [new(74, 240), new(70, 220), new(98, 206), new(140, 208), new(164, 206)];
 
-    public static GameMap Create()
+    /// <param name="sight">How far one can see through the haze.</param>
+    public static GameMap Create(float sight = Sight)
     {
-        var map = new GameMap(Size, Size) { Sight = Sight };
+        var map = new GameMap(Size, Size) { Sight = sight };
         for (var z = 0; z <= Size; z++)
             for (var x = 0; x <= Size; x++)
                 map.SetVertexHeight(x, z, Height(new Vector2(x, z)));

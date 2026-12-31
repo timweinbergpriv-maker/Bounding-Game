@@ -82,6 +82,10 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
 
     private WorkState[] NoWorks() => [];
 
+    /// <summary>Whether the platoon let the arms rest when the enemy offered it on Höhe 214, and kept to it.</summary>
+    [field: IfMissing(false)]
+    public bool KeptTruce { get; init; }
+
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
 
@@ -140,11 +144,28 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
         var names = new Names(seed, Members.Select(member => member.Name));
         for (var strength = Strength; strength < Least; strength++)
         {
-            var weakest = squads.MinBy(squad => (float)squad.Ready.Count() / Balance.Default.Squads[squad.Type].Size)!;
+            var weakest = squads.MinBy(Share)!;
             squads[squads.IndexOf(weakest)] = weakest with { Members = weakest.Members.Append(new Fighter(names.Next(), Fights: 0)).ToArray() };
         }
         return this with { Squads = squads };
     }
+
+    /// <summary>Someone of the story joins the platoon, and with him others who are new, as long as a squad lacks somebody.</summary>
+    public Platoon Join(uint seed, string name, int others)
+    {
+        if (Members.Any(member => member.Name == name)) return this;
+        var squads = Squads.ToList();
+        var names = new Names(seed + 1, Members.Select(member => member.Name).Append(name));
+        for (var i = 0; i <= others; i++)
+        {
+            var weakest = squads.Where(squad => squad.Type != SquadType.Medic).MinBy(Share)!;
+            if (i > 0 && Share(weakest) >= 1) break;
+            squads[squads.IndexOf(weakest)] = weakest with { Members = weakest.Members.Append(new Fighter(i == 0 ? name : names.Next(), Fights: 0)).ToArray() };
+        }
+        return this with { Squads = squads };
+    }
+
+    private static float Share(SquadRoll squad) => (float)squad.Ready.Count() / Balance.Default.Squads[squad.Type].Size;
 
     /// <summary>The platoon in the morning of the first day. Always the same people.</summary>
     public static Platoon Create()
@@ -178,6 +199,7 @@ public static class Cast
     public const string Ahlers = "Lorenz Ahlers";
     public const string Kolb = "Birgit Kolb";
     public const string Thaler = "Ruben Thaler";
+    public const string Harms = "Enno Harms";
     public const string Soltau = "Grit Soltau";
     public const string Dahlke = "Henrike Dahlke";
     public const string Reinders = "Leutnant Reinders";
