@@ -230,6 +230,9 @@ public sealed class Stage
     /// <summary>Has a squad do something at a place, in the name of whoever it belongs to.</summary>
     public void Do(string squad, Deed deed, Vector2 place) => _simulation.Submit(this[squad].Player, new ActCommand([_names[squad]], deed, place));
 
+    /// <summary>A man lays down his arms because the script knows that he has nowhere left to go.</summary>
+    public void GiveUp(Soldier man, int captor) => Captives.GiveUp(_simulation.World, man, captor);
+
     /// <summary>Takes a man out of action, as if he had been hit.</summary>
     public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
 
@@ -253,6 +256,15 @@ public sealed class Stage
 
     /// <summary>Has a mortar somewhere off the map fire a bomb that comes down at this place.</summary>
     public void Shell(int player, Vector2 place) => _simulation.World.Mortars.Drop(player, place, seconds: 1.5f);
+
+    /// <summary>The same with the shell of a big gun, which also brings down houses.</summary>
+    public void ShellHeavily(int player, Vector2 place) => _simulation.World.Mortars.Drop(player, place, seconds: 1.5f, Explosive.Shell);
+
+    /// <summary>Has a smoke shell come down at this place.</summary>
+    public void Smoke(Vector2 place) => _simulation.World.Smoke.Add(place);
+
+    /// <summary>Lets a house look as if it had been fired at long ago, which both sides know. From a damage of 1 on it is a heap of rubble.</summary>
+    public void Ruin(Building house, float damage) => _simulation.World.Destruction.Ruin(house, damage);
 
     /// <summary>Has a wounded man carried off the map.</summary>
     public void Evacuate(Soldier man) => man.Evacuate();

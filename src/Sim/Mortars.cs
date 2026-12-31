@@ -12,6 +12,9 @@ internal sealed class Mortars(World world)
     private sealed record Bomb(Vector2 Place, int HitTick, int Player)
     {
         public bool IsHeard { get; set; }
+
+        [field: IfMissing(Explosive.MortarBomb)]
+        public Explosive Charge { get; init; } = Explosive.MortarBomb;
     }
 
     public static bool IsInRange(Vector2 from, Vector2 target) =>
@@ -47,9 +50,10 @@ internal sealed class Mortars(World world)
     }
 
     /// <summary>A bomb from a tube that stands somewhere off the map.</summary>
-    public void Drop(int player, Vector2 place, float seconds)
+    /// <param name="charge">The shell of a gun does far more to a house.</param>
+    public void Drop(int player, Vector2 place, float seconds, Explosive charge = Explosive.MortarBomb)
     {
-        _live.Add(new Bomb(place, world.Tick + World.Ticks(seconds), player));
+        _live.Add(new Bomb(place, world.Tick + World.Ticks(seconds), player) { Charge = charge });
         world.Events.Add(new IncomingEvent(new Vector3(place.X, world.Map.HeightAt(place), place.Y), seconds));
     }
 
@@ -61,7 +65,7 @@ internal sealed class Mortars(World world)
             if (!bomb.IsHeard && world.Tick >= bomb.HitTick - World.Ticks(Rules.WhistleSeconds)) Alarm(bomb);
             if (world.Tick < bomb.HitTick) continue;
             _live.RemoveAt(i);
-            world.Grenades.Burst(bomb.Place, Explosive.MortarBomb, bomb.Player);
+            world.Grenades.Burst(bomb.Place, bomb.Charge, bomb.Player);
         }
     }
 

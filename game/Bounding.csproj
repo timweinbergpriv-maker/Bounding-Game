@@ -6,6 +6,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <!-- Also when started from the editor: without it a step of a large battle takes twice as long. -->
     <Optimize>true</Optimize>
+    <!-- The version stands in one place, project.godot. The export takes it from there for the Windows file as well. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/project.godot')), 'config/version="([^"]+)"').Groups[1].Value)</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="text/en.json" LogicalName="text.en.json" />

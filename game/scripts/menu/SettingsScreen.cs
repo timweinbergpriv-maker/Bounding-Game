@@ -43,9 +43,9 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
             ("Hinweise und Intro", [GameSettings.LessonHints, GameSettings.ShowIntro]),
             ("Womit neue Trupps anfangen", GameSettings.Orders));
         AddTab("Bild", "Anzeige, Farben der Seiten und Bildqualität.",
-            ("Anzeige", [GameSettings.Display, GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),
+            ("Anzeige", [GameSettings.Display, .. DisplayServer.GetScreenCount() > 1 ? new[] { GameSettings.Screen } : [], GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),
             ("Farben der Seiten", [GameSettings.OwnColor, GameSettings.EnemyColor]),
-            ("Qualität", [GameSettings.Resolution, GameSettings.Smoothing, GameSettings.Shadows]));
+            ("Qualität", [GameSettings.Quality, GameSettings.Resolution, GameSettings.Smoothing, GameSettings.Shadows, GameSettings.CornerShade]));
         AddTab("Ton", "Alle Lautstärken und der Funk.", ("Lautstärke", GameSettings.Sound), ("Funk", GameSettings.Radio));
         Bar.AddTab("Steuerung", "Kamera und alle Tasten.", ShowControls);
         Bar.AddTab("Über", isInMatch ? "Lizenzen und Fassung des Spiels." : "Lizenzen, Fassung des Spiels und Fehler melden.", ShowAbout);
@@ -88,7 +88,7 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         AddRow("Lizenzen", "Wessen Klänge, Schrift und Programme im Spiel stecken.", close => new LicenceScreen(close));
         if (!isInMatch) AddRow("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", close => new ReportScreen(close));
         _wide.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        _wide.AddChild(MenuStyle.Text(Words.Of($"Fassung {ErrorReport.Version.Split('+')[0]}"), 16, MenuStyle.FaintLight));
+        _wide.AddChild(MenuStyle.Text(Words.Of($"Fassung {ErrorReport.ShownVersion}"), 16, MenuStyle.FaintLight));
 
         void AddRow(string title, string summary, Func<Action, MenuPage> create)
         {
@@ -119,6 +119,8 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         void Change(int choice)
         {
             GameSettings.Change(GetWindow(), setting, choice);
+            // One choice can stand for several others.
+            foreach (var refresh in _refresh) refresh();
             _help.Show(setting);
         }
     }

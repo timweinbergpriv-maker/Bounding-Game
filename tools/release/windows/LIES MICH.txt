@@ -1,0 +1,133 @@
+{TITEL}
+{STRICH}
+
+Starten: Bounding.exe doppelt anklicken. Der Ordner muss vorher ganz
+entpackt sein. Warnt Windows vor einer unbekannten App: "Weitere
+Informationen", dann "Trotzdem ausführen".
+
+Zu zweit spielen
+----------------
+Ihr braucht beide genau diese Fassung. Am Router müsst ihr meistens
+nichts einstellen.
+
+Wer das Spiel eröffnet:
+  1. Hauptmenü, "Mehrspieler", "Spiel eröffnen".
+  2. Karte aussuchen, unten "Spiel eröffnen".
+  3. Das Spiel wartet. "Einladung kopieren" anklicken und die
+     Einladung dem Mitspieler schicken, zum Beispiel im Chat.
+     Sie sieht etwa so aus: 52M1-GH3H-CGM2
+     Das Spiel zeigt sie auch an, falls du sie lieber ansagst.
+     In ihr steckt die Adresse deines Internetanschlusses. Darum
+     bleibt sie gleich, solange dein Anschluss dieselbe Adresse hat.
+     Gib sie nur Leuten, mit denen du spielen willst.
+
+Wer beitritt:
+  1. Hauptmenü, "Mehrspieler".
+  2. Einladung kopieren, im Spiel "Einfügen", dann "Beitreten".
+
+Kommt der Mitspieler nicht von allein herein:
+  3. Sein Spiel zeigt nach ein paar Sekunden "Antwort kopieren".
+     Die Antwort schickt er zurück.
+  4. Wer eröffnet hat, kopiert die Antwort und klickt in seinem
+     Spiel auf "Antwort einfügen". Kurz darauf beginnt die Partie.
+
+Fragt Windows beim ersten Mal, ob das Spiel ins Netzwerk darf: erlauben.
+
+Zusammen gegen den Computer
+---------------------------
+Wer eröffnet, wählt ganz oben bei "Gegner" den Eintrag "Computer
+(gemeinsam)" und darunter die Spielart: Operation oder Verteidigung.
+Wer beitritt, muss nichts wählen.
+
+Ihr führt dann zusammen eine Seite. Die Trupps sind zwischen euch
+aufgeteilt: Jeder führt seine eigenen und kann nur ihnen Befehle
+geben. Die Trupps des Mitspielers erkennst du am Zeichen: Es ist
+dunkel mit hellem Rahmen, deine eigenen sind hell. In der Truppliste
+stehen sie blasser, und ihre Soldaten haben einen farbigen Ring statt
+eines weißen.
+
+"Übergeben" (Taste O) gibt die ausgewählten Trupps an den Mitspieler
+ab. Bauen, Trupps anfordern und Artillerie rufen können beide. Ein
+neuer Trupp gehört dem, der ihn angefordert hat. Wer allein spielt,
+führt alle Trupps.
+
+Wer eröffnet hat, muss nicht warten: "Allein beginnen" startet die
+Partie sofort, der Mitspieler kommt mit der Einladung später dazu.
+Geht er wieder, hält die Partie an, und "Allein weiterspielen" lässt
+sie laufen. Oben neben der Uhr steht dann "Mitspieler einladen".
+
+Zwei gegen zwei
+---------------
+Wer eröffnet, wählt bei "Gegner" den Eintrag "2 gegen 2". Bis zu drei
+Mitspieler treten mit derselben Einladung bei. Jede Seite hat zwei
+Plätze.
+
+Wer beitritt, kommt auf die Seite mit weniger Spielern, bei
+Gleichstand zu dem, der eröffnet hat. Vor dem Beginn zeigt das Spiel
+jedem Mitspieler "Seite wechseln". So stellt ihr die Paare zusammen.
+
+Die Partie beginnt, wenn der, der eröffnet hat, "Jetzt beginnen"
+wählt. Plätze dürfen frei bleiben: Wer allein auf seiner Seite ist,
+führt sie allein, eine Seite ohne Spieler führt der Computer. Zwei
+auf einer Seite teilen sich die Trupps wie oben beschrieben.
+
+Nach dem Ende weiterspielen
+---------------------------
+Ist eine Operation entschieden, zeigt der Schlussbildschirm
+"Weiterspielen". Haben es alle Spieler gewählt, läuft die Partie ohne
+Ende weiter, bis ihr sie verlasst.
+
+Namen, Nachrichten und Stellen zeigen
+-------------------------------------
+Unter "Mehrspieler" steht oben das Feld "Dein Name". Was du dort
+einträgst, sehen deine Mitspieler. Ohne Eintrag heißt du "Host" oder
+"Spieler 2".
+
+Die Eingabetaste öffnet unten rechts eine Zeile für Nachrichten.
+Eingabetaste schickt ab, Esc bricht ab. Zwei gegen zwei geht die
+Nachricht zuerst nur an die eigene Seite, Tab wechselt zu "An alle".
+
+Taste P zeigt deinem Mitspieler auf deiner Seite die Stelle unter der
+Maus. Bei ihm leuchtet sie kurz auf, im Gelände und auf der Karte.
+
+Zum Ausprobieren auf einem Rechner: "Test 2 gegen 2.bat" startet drei
+Fenster.
+
+Wenn es trotzdem nicht klappt
+-----------------------------
+1. Andersherum versuchen: Der andere eröffnet das Spiel.
+2. Im Router von dem, der eröffnet, eine Portfreigabe einrichten:
+   UDP-Port 24680 an den Rechner, auf dem das Spiel läuft. Bei einer
+   Fritz!Box: "Internet", "Freigaben", "Portfreigaben". Dort kann man
+   dem Rechner auch "Selbstständige Portfreigaben" erlauben, dann
+   braucht es künftig keine Antwort mehr.
+
+Manche Anschlüsse machen es schwer, vor allem Mobilfunk und manche
+Firmennetze. Das Spiel sagt das beim Warten dazu.
+
+Menü und Pause
+--------------
+Mit anderen gibt es keine Pause. Öffnest du mit Esc das Menü, läuft das
+Gefecht dahinter für alle weiter, und du siehst es auch weiterlaufen.
+Deine Tasten gelten erst wieder, wenn du das Menü schließt.
+
+Wenn die Verbindung mitten in der Partie abbricht
+-------------------------------------------------
+Die Partie hält an, und beide Spiele versuchen zwei Minuten lang von
+allein, wieder zusammenzukommen. Einfach warten. Klappt es nicht, tritt
+der Mitspieler mit derselben Einladung neu bei. Das Spiel von dem, der
+eröffnet hat, muss dafür offen bleiben.
+
+Was das Spiel im Internet tut
+-----------------------------
+Beim Eröffnen und beim Beitreten fragt es zwei öffentliche Dienste
+(Cloudflare und Google), unter welcher Adresse es von außen zu sehen
+ist. Mehr erfahren die nicht. Die Partie läuft direkt zwischen euren
+beiden Rechnern.
+
+Zum Ausprobieren allein
+-----------------------
+"Test auf einem Rechner.bat" startet das Spiel zweimal auf diesem
+Rechner, einmal als Eröffner und einmal als Mitspieler.
+"Test gemeinsam gegen den Computer.bat" tut dasselbe für eine Partie
+zusammen gegen den Computer.

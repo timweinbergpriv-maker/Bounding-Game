@@ -11,8 +11,10 @@ config_version=5
 [application]
 
 config/name="Bounding"
+config/version="0.9.0"
 run/main_scene="res://scenes/Boot.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+config/icon="res://icon.png"
 
 [display]
 

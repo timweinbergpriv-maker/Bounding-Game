@@ -24,6 +24,9 @@ public static class ErrorReport
     /// <summary>The version of the game with the change it was built from.</summary>
     public static string Version => typeof(ErrorReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
+    /// <summary>The version as the player reads it, with the first letters of the change in brackets: "0.9.0 (4dd58e8)".</summary>
+    public static string ShownVersion => Version.Split('+') is [var number, var change, ..] && change.Length >= 7 ? $"{number} ({change[..7]})" : Version.Split('+')[0];
+
     /// <summary>The report as text. The player sees exactly this before it is written.</summary>
     /// <param name="match">The running match, if there is one.</param>
     public static string Compose(string words, IGameSession? match)
