@@ -219,6 +219,12 @@ public sealed class Stage
     /// <summary>Gives an order in the name of whoever the squad belongs to.</summary>
     public void Order(string squad, Order order) => _simulation.Submit(this[squad].Player, new MoveCommand([_names[squad]], order));
 
+    /// <summary>The same for a squad that needs no name.</summary>
+    public void Send(Squad squad, Order order) => _simulation.Submit(squad.Player, new MoveCommand([squad.Id], order));
+
+    /// <summary>Allows or forbids a squad to shoot, without sending it anywhere.</summary>
+    public void SetFireRule(Squad squad, FireRule rule) => _simulation.Submit(squad.Player, new ConductCommand([squad.Id], FireRule: rule));
+
     /// <summary>Has a squad do something at a place, in the name of whoever it belongs to.</summary>
     public void Do(string squad, Deed deed, Vector2 place) => _simulation.Submit(this[squad].Player, new ActCommand([_names[squad]], deed, place));
 
@@ -226,7 +232,13 @@ public sealed class Stage
     public void Wound(Soldier man, Wound wound) => _simulation.World.Combat.Strike(man, wound);
 
     /// <summary>Bandages a wounded man so far that he can walk again, slowly.</summary>
-    public void Treat(Soldier man) => man.Condition.Treat();
+    public void Treat(Soldier man)
+    {
+        var wasConscious = man.Condition.IsConscious;
+        man.Condition.Treat();
+        // A squad of which nobody was awake has no leader and hears no order until it is there again.
+        if (!wasConscious && man.Condition.IsConscious) man.Squad.Regain(man);
+    }
 
     /// <summary>Gives every man of a squad so many smoke grenades.</summary>
     public void GiveSmoke(string squad, int grenades)
