@@ -89,19 +89,21 @@ internal sealed class Lorries(World world)
         (float Aside, float Free, Vehicle? Blocker, bool IsHeadOn) Choose(List<Soldier> lying)
         {
             (float Aside, float Free, Vehicle? Blocker, bool IsHeadOn) best = (0, -1, null, false);
+            // A way round that ends at a wall or beside a bridge leads nowhere. It only counts when there is no other.
+            var isBestOpen = false;
             Vehicle? nearest = null;
             foreach (var aside in Asides)
             {
-                var (free, blocker, isHeadOn) = Look(aside, lying);
+                var (free, blocker, isHeadOn, isOpen) = Look(aside, lying);
                 nearest ??= blocker;
-                if (free > best.Free + 0.1f) best = (aside, free, blocker, isHeadOn);
+                if (isOpen == isBestOpen ? free > best.Free + 0.1f : isOpen) (best, isBestOpen) = ((aside, free, blocker, isHeadOn), isOpen);
                 if (free >= LookMetres) break;
             }
             // Where a wall ends the way round a vehicle, it is still the vehicle that has to go.
             return best with { Blocker = best.Blocker ?? nearest };
         }
 
-        (float Free, Vehicle? Blocker, bool IsHeadOn) Look(float aside, List<Soldier> lying)
+        (float Free, Vehicle? Blocker, bool IsHeadOn, bool IsOpen) Look(float aside, List<Soldier> lying)
         {
             for (var i = 0; i < ahead.Count; i++)
             {
@@ -111,9 +113,9 @@ internal sealed class Lorries(World world)
                 // While it swings out its rear and its front reach farther to the sides.
                 var lean = MathF.Abs(aside - side) < 0.05f ? 0 : MathF.Atan(Slant) * MathF.Sign(aside - side);
                 var hull = new Hulls.Hull(middle + Formations.Right(facing) * side, Half, Formations.Direction(facing + lean));
-                if (MathF.Abs(side) > 0.3f && i > 0 && !HasGround(hull)) return (metres, null, false);
+                if (MathF.Abs(side) > 0.3f && i > 0 && !HasGround(hull)) return (metres, null, false, false);
                 foreach (var vehicle in vehicles)
-                    if ((IsAhead(vehicle.Position) || !Hulls.HullOf(vehicle).Touches(own)) && Hulls.HullOf(vehicle).Touches(hull)) return (metres, vehicle, false);
+                    if ((IsAhead(vehicle.Position) || !Hulls.HullOf(vehicle).Touches(own)) && Hulls.HullOf(vehicle).Touches(hull)) return (metres, vehicle, false, true);
                 foreach (var other in lorries)
                 {
                     if (!IsAhead(other.Position)) continue;
@@ -121,12 +123,12 @@ internal sealed class Lorries(World world)
                     // Nobody overtakes on a road like this.
                     var isFollowed = !other.IsWreck && Vector2.Dot(their, Formations.Direction(facing)) > 0.5f;
                     if (new Hulls.Hull(other.Position, isFollowed ? Half + new Vector2(GapMetres, 3) : Half with { Y = PassingHalf }, their).Touches(isFollowed ? hull : hull with { Half = Half with { Y = PassingHalf } })
-                        && (i > 0 || isFollowed)) return (metres, null, !isFollowed);
+                        && (i > 0 || isFollowed)) return (metres, null, !isFollowed, true);
                 }
                 foreach (var man in lying)
-                    if (IsAhead(man.Position) && new Hulls.Hull(man.Position, new Vector2(ManMetres), hull.Ahead).Touches(hull)) return (metres, null, false);
+                    if (IsAhead(man.Position) && new Hulls.Hull(man.Position, new Vector2(ManMetres), hull.Ahead).Touches(hull)) return (metres, null, false, true);
             }
-            return (LookMetres, null, false);
+            return (LookMetres, null, false, true);
         }
 
         // What it already touches beside or behind it cannot hold it up.

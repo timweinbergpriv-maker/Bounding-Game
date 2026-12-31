@@ -808,7 +808,12 @@ public sealed class GameMap
         _heights[z * (Width + 1) + x] = height;
         for (var cz = z - 1; cz <= z; cz++)
             for (var cx = x - 1; cx <= x; cx++)
-                if (Contains(cx, cz)) MeasureTop(cx, cz);
+                if (Contains(cx, cz))
+                {
+                    MeasureTop(cx, cz);
+                    // The cells beside a bridge that falls or is mended change as well, although the ground on them stays what it is.
+                    Changed?.Invoke(cx, cz);
+                }
     }
 
     private void MeasureTop(int x, int z) => _tops[Index(x, z)] = MathF.Max(_obstacleHeights[Index(x, z)], _houses[Index(x, z)]?.Height ?? 0)

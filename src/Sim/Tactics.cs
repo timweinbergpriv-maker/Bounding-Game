@@ -1448,7 +1448,9 @@ internal sealed partial class Tactics(World world, Squad squad)
         var isRested = able.Count > 0
             && (world.Tick - _setBackAt) * Simulation.TickSeconds >= SecondsAfterSetback * Math.Min(_setbacks, LongestSetbackWait)
             && !squad.IsUnderFire(QuietBeforeGoingOn)
-            && able.Average(m => m.Condition.Morale) >= Rules.BreakAwayMorale + SteadierBy;
+            // After heavy losses it never gets that far again. Then it is enough that it has been quiet for a good while.
+            && (able.Average(m => m.Condition.Morale) >= Rules.BreakAwayMorale + SteadierBy
+                || able.TrueForAll(m => m.Condition.IsAsSteadyAsCanBe) && !squad.IsUnderFire(SpentSeconds));
         // Fit to walk, though not to fight its way through: enough for a way the enemy does not see.
         _isSteady = isRested && !isWeak;
         if (able.Count == 0 || isBarred || isSpent)
