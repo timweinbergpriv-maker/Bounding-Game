@@ -86,6 +86,10 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     [field: IfMissing(false)]
     public bool KeptTruce { get; init; }
 
+    /// <summary>How many of the three parts of Kaltenried were taken back in September. The front runs behind them in winter.</summary>
+    [field: IfMissing(0)]
+    public int VillageTaken { get; init; }
+
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
 

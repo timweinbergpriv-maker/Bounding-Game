@@ -40,9 +40,14 @@ internal static class KaltenriedGround
     /// <summary>A knoll beside the road, from where one looks down the whole village.</summary>
     public static readonly Vector2 Knoll = new(396, 226);
 
-    public static GameMap Create()
+    public static GameMap Create() => Create(new GameMap(Size, Size) { Conditions = new Conditions(Weather: Weather.Rain), WaterLevel = WaterLevel });
+
+    /// <summary>On a dry morning in September, with mist over the fields.</summary>
+    /// <param name="sight">How far one can see through it.</param>
+    public static GameMap CreateMisty(float sight) => Create(new GameMap(Size, Size) { Sight = sight, WaterLevel = WaterLevel });
+
+    private static GameMap Create(GameMap map)
     {
-        var map = new GameMap(Size, Size) { Conditions = new Conditions(Weather: Weather.Rain), WaterLevel = WaterLevel };
         for (var z = 0; z <= Size; z++)
             for (var x = 0; x <= Size; x++)
                 map.SetVertexHeight(x, z, Height(new Vector2(x, z)));
