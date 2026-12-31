@@ -40,6 +40,7 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         AddTab("Spiel", "Sprache, Schrift, Speichern und womit neue Trupps anfangen.",
             ("Allgemein", [GameSettings.Language, GameSettings.TextSize]),
             ("Speichern und Pause", [GameSettings.AutoSave, GameSettings.PauseInBackground]),
+            ("Hinweise und Intro", [GameSettings.LessonHints, GameSettings.ShowIntro]),
             ("Womit neue Trupps anfangen", GameSettings.Orders));
         AddTab("Bild", "Anzeige und Bildqualität.",
             ("Anzeige", [GameSettings.Display, GameSettings.VSync, GameSettings.FrameLimit, GameSettings.ShowFrameRate]),

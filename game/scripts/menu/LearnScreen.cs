@@ -14,7 +14,7 @@ public partial class LearnScreen(Action close) : MenuPage("Lernen", close)
 
         // The way in is suggested first, then whatever has not been looked at yet.
         var next = LessonProgress.NextOnPath
-            ?? (LessonProgress.HasPlayedOperation ? Tutorial.Details.FirstOrDefault(lesson => !LessonProgress.IsDone(lesson)) ?? Tutorial.Path[0] : null);
+            ?? (LessonProgress.HasPlayedOperation ? Tutorial.Details.FirstOrDefault(LessonProgress.IsDue) ?? Tutorial.Details.FirstOrDefault(lesson => !LessonProgress.IsDone(lesson)) ?? Tutorial.Path[0] : null);
         AddHeading(rows, "Einstieg");
         foreach (var lesson in Tutorial.Path) AddLesson(lesson);
         var first = AddRow(rows, FirstOperation.Title, FirstOperation.Summary, "Startet deine erste Operation. Deine eigenen Einstellungen bleiben, wie sie sind.",
@@ -28,9 +28,18 @@ public partial class LearnScreen(Action close) : MenuPage("Lernen", close)
 
         void AddLesson(Scenario lesson)
         {
-            var entry = AddRow(rows, lesson.Title, lesson.Summary, "Startet diesen Abschnitt.", LessonProgress.IsDone(lesson) ? "Geschafft" : "", () => Play(this, lesson));
-            if (lesson == next) entry.GrabFocus();
+            var entry = AddRow(rows, lesson.Title, lesson.Summary, "Startet diesen Abschnitt.", LessonProgress.IsDone(lesson) ? "Geschafft" : LessonProgress.IsDue(lesson) ? "Empfohlen" : "", () => Play(this, lesson));
+            if (lesson != next) return;
+            entry.GrabFocus();
+            BringIntoView(entry);
         }
+    }
+
+    /// <summary>The list follows the focus by itself, but not before it knows how long it is.</summary>
+    private async void BringIntoView(Control entry)
+    {
+        for (var frame = 0; frame < 2; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (IsInstanceValid(entry) && entry.IsInsideTree() && entry.HasFocus()) entry.GetParent().GetParent().GetParent<ScrollContainer>().EnsureControlVisible(entry);
     }
 
     private static void AddHeading(Container rows, string text)
@@ -43,7 +52,7 @@ public partial class LearnScreen(Action close) : MenuPage("Lernen", close)
 
     private static RowEntry AddRow(Container rows, string title, string summary, string help, string state, Action play)
     {
-        var row = new RowEntry(title, play, titleWidth: 340).With(summary).With(state, color: MenuStyle.Amber, width: 70).Explain(help);
+        var row = new RowEntry(title, play, titleWidth: 340).With(summary).With(state, color: MenuStyle.Amber, width: 84).Explain(help);
         rows.AddChild(row);
         return row;
     }
