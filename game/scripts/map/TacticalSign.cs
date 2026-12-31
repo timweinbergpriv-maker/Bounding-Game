@@ -44,7 +44,12 @@ public enum SignContent
 /// red diamond, single men in a hexagon. Shapes and proportions follow the standard, where 100 units
 /// are the height of a rectangle. The bar below tells how much of the unit can still fight.
 /// </summary>
-public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignContent Content, SignSize Size = SignSize.None, float? Strength = null)
+/// <param name="IsLed">
+/// False for a unit of the own side that somebody else leads: the other player on that side, or an ally in a mission.
+/// It is drawn the other way round, a dark body with frame and content in the colour of the side. Light and dark tell
+/// the two apart, whatever colours the sides have and however well someone sees colours.
+/// </param>
+public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignContent Content, SignSize Size = SignSize.None, float? Strength = null, bool IsLed = true)
 {
     public static readonly Color Own = Color.Color8(128, 224, 255);
     public static readonly Color Enemy = Color.Color8(255, 128, 128);
@@ -117,13 +122,16 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         // Functions inside of a struct cannot reach it by themselves.
         var sign = this;
         var scale = height / 100;
-        var ink = new Color(MenuStyle.Ink, alpha);
+        var dark = new Color(MenuStyle.Ink, alpha);
+        // What somebody else leads has its colours the other way round.
+        var isHollow = IsOwn && !IsLed;
+        var ink = isHollow ? new Color(Own, alpha) : dark;
         float frameLine = Mathf.Max(1.3f, 4 * scale), line = Mathf.Max(1.1f, 3.4f * scale);
         var outline = Move(Outline);
         Vector2[] closed = [.. outline, outline[0]];
 
         if (halo is { } edge) canvas.DrawPolyline([.. closed, outline[1]], new Color(edge, edge.A * alpha), frameLine + 5, true);
-        canvas.DrawColoredPolygon(outline, new Color(IsOwn ? Own : Enemy, alpha * (Frame == SignFrame.Suspected ? 0.55f : 1)));
+        canvas.DrawColoredPolygon(outline, isHollow ? new Color(MenuStyle.Ink.Lerp(Own, 0.22f), alpha * 0.92f) : new Color(IsOwn ? Own : Enemy, alpha * (Frame == SignFrame.Suspected ? 0.55f : 1)));
         if (Frame == SignFrame.Suspected)
         {
             for (var i = 0; i < outline.Length; i++) canvas.DrawDashedLine(closed[i], closed[i + 1], ink, frameLine, Mathf.Max(2.5f, 12 * scale), true, true);
@@ -213,12 +221,12 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
             {
                 var dot = Mathf.Max(2.2f, 7.5f * scale);
                 canvas.DrawCircle(middle, dot + 1.2f, light, true, -1, true);
-                canvas.DrawCircle(middle, dot, ink, true, -1, true);
+                canvas.DrawCircle(middle, dot, dark, true, -1, true);
                 return;
             }
             var radius = Mathf.Max(3, 14 * scale);
             var slash = new Vector2(radius * 1.35f, -radius * 0.68f);
-            foreach (var (color, width) in new[] { (light, line + 2), (ink, line) })
+            foreach (var (color, width) in new[] { (light, line + 2), (dark, line) })
             {
                 canvas.DrawArc(middle, radius, 0, Mathf.Tau, 20, color, width, true);
                 canvas.DrawLine(middle - slash, middle + slash, color, width, true);
@@ -229,7 +237,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         {
             var bar = new Rect2(outline[0].X, outline.Max(point => point.Y) + 5 * scale, outline[1].X - outline[0].X, Mathf.Max(3, 18 * scale));
             var color = share > 0.75f ? new Color("3fc15a") : share > 0.4f ? new Color("ffd83d") : new Color("ff3b30");
-            canvas.DrawRect(bar, ink);
+            canvas.DrawRect(bar, dark);
             canvas.DrawRect(bar.Grow(-1), new Color(color, alpha));
         }
     }

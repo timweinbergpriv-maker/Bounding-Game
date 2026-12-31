@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 55;
+    public const int Version = 56;
 
     public const int DefaultPort = 24680;
 }
@@ -35,6 +35,9 @@ internal enum MessageType : byte
 
     /// <summary>What the player calls himself, sent once he has a place in the match.</summary>
     Name = 9,
+
+    /// <summary>One byte: 1 if this player wants to go on with the decided match, 0 if he takes that back.</summary>
+    PlayOn = 10,
 
     // Host to client
     Welcome = 16,
@@ -71,6 +74,9 @@ internal enum MessageType : byte
 
     /// <summary>A place someone of the own side pointed out: his side, his seat, his name, x and y in centimetres.</summary>
     Pointed = 26,
+
+    /// <summary>One byte: whether someone else in the match wants to go on with it although it is decided.</summary>
+    PlayOnWish = 27,
 }
 
 public enum Refusal : byte
