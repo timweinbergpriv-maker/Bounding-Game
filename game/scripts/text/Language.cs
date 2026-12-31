@@ -21,6 +21,9 @@ public static class Language
 
     private static string? TrialFile => OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith(FileArgument, StringComparison.Ordinal))?[FileArgument.Length..];
 
+    /// <summary>The choice of <see cref="GameSettings.Language"/> that fits the computer: German if it speaks German, otherwise English.</summary>
+    public static int OfSystem => OS.GetLocaleLanguage() == "de" ? 0 : 1;
+
     /// <param name="choice">The choice of <see cref="GameSettings.Language"/>.</param>
     public static void Apply(Window window, int choice)
     {

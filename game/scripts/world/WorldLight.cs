@@ -150,7 +150,7 @@ public partial class WorldLight(GameMap map) : Node3D
         var height = camera.GlobalPosition.Y;
         _sun.DirectionalShadowMaxDistance = Mathf.Max(Mathf.Clamp(height * 2.4f, 70, 240), height * 1.5f);
         _air.SsaoIntensity = CornerShade * (1 - Mathf.SmoothStep(ShadeFadesFrom, ShadeFadesUntil, height));
-        _air.SsaoEnabled = height < ShadeFadesUntil;
+        _air.SsaoEnabled = height < ShadeFadesUntil && GameSettings.CornerShade.Pick(true, false);
         _air.FogDensity = Between(DensityOf(_now, height), DensityOf(_next, height));
     }
 }

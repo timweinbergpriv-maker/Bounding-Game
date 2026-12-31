@@ -8,7 +8,8 @@ public partial class RowEntry : Button
 {
     private const float Side = 18;
 
-    private readonly HBoxContainer _content = new() { MouseFilter = MouseFilterEnum.Ignore };
+    // Translated even when the title is a name that must stay as it is.
+    private readonly HBoxContainer _content = new() { MouseFilter = MouseFilterEnum.Ignore, AutoTranslateMode = AutoTranslateModeEnum.Always };
 
     /// <param name="pressed">Null for a row that is only there to be seen.</param>
     /// <param name="titleWidth">How far to the right the rest of the row begins.</param>

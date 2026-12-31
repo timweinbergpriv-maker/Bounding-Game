@@ -48,7 +48,7 @@ public static class ManText
         {
             GearType.Launcher => Left(details.GearLeft, "Rakete", "Raketen"),
             GearType.Cannon => Left(details.GearLeft, "Panzergranate", "Panzergranaten"),
-            GearType.Autocannon or GearType.AirGun => Left(details.GearLeft, "Sprenggranate", "Sprenggranaten"),
+            GearType.Autocannon or GearType.AirGun => Words.Of($", {details.GearLeft} Sprenggranaten"),
             GearType.Mortar => Left(details.GearLeft, "Mörsergranate", "Mörsergranaten"),
             _ => "",
         };

@@ -17,6 +17,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private const float TextWidth = 340;
     private const float SubtitleWidth = 640;
     private const int SubtitleTop = 118;
+    private const int SubtitleInset = 20;
 
     private const double LeastSeconds = 3.5;
     private const double SecondsPerSign = 0.065;
@@ -71,13 +72,12 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _status.CustomMinimumSize = _text.CustomMinimumSize = _doubt.CustomMinimumSize = new Vector2(TextWidth, 0);
         foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _doubt, _actions }) _content.AddChild(part);
 
-        var plate = HudPlate.Under(_subtitle, 20, 10);
+        var plate = HudPlate.Under(_subtitle, SubtitleInset, 10);
         // The plate goes when nobody speaks.
         _subtitle.VisibilityChanged += () => plate.Visible = _subtitle.Visible;
         plate.MouseFilter = Control.MouseFilterEnum.Ignore;
         overlay.AddChild(plate);
         _subtitle.AddThemeConstantOverride("separation", 0);
-        _line.CustomMinimumSize = new Vector2(SubtitleWidth, 0);
         plate.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
         plate.GrowHorizontal = Control.GrowDirection.Both;
         plate.OffsetTop = plate.OffsetBottom = SubtitleTop;
@@ -97,6 +97,9 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     public override void _Process(double delta)
     {
         run.Update(new PlayerView(), (float)delta);
+        // Beside the text of the mission, also in a small window or with large letters.
+        var free = _plate.GetViewportRect().Size.X - 2 * (Margin + TextWidth + 2 * Inset + Margin) - 2 * SubtitleInset;
+        _line.CustomMinimumSize = new Vector2(Mathf.Min(SubtitleWidth, free), 0);
         _status.Text = run.Status;
         for (var i = 0; i < _goals.GetChildCount(); i++) _goals.GetChild<GoalLine>(i).State = run.Goals[i];
         if (_canLeave != run.CanLeave || _offered != run.Actions.Count) ShowActions();

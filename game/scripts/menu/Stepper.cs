@@ -40,7 +40,9 @@ public partial class Stepper : Control
         if (step == 0) return;
         AcceptEvent();
         // Beyond the last one it begins anew, so that every alternative can be reached with one arrow.
-        _pick(Mathf.PosMod(_setting.Choice + step, _setting.Options.Count));
+        // From a state that cannot be picked itself both arrows lead back to one that can.
+        var from = _setting.Choice < _setting.Offered ? _setting.Choice : step > 0 ? -1 : _setting.Offered;
+        _pick(Mathf.PosMod(from + step, _setting.Offered));
         QueueRedraw();
     }
 
@@ -54,7 +56,7 @@ public partial class Stepper : Control
 
         var text = Words.Of(_setting.Options[_setting.Choice]);
         DrawString(MenuStyle.Bold, new Vector2(ArrowSpace, middle + TextSize * 0.18f), text, HorizontalAlignment.Center, Size.X - 2 * ArrowSpace, TextSize, MenuStyle.Light);
-        var count = _setting.Options.Count;
+        var count = _setting.Offered;
         var left = (Size.X - count * (DashWidth + DashGap) + DashGap) / 2;
         for (var i = 0; i < count; i++)
             DrawRect(new Rect2(left + i * (DashWidth + DashGap), middle + 9, DashWidth, 2.5f), i == _setting.Choice ? MenuStyle.Amber : new Color(MenuStyle.Light, 0.26f));

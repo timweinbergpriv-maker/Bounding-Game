@@ -230,5 +230,7 @@ public partial class SquadPlate : HudPlate
             if (figure.Visible) figure.Show(men[i], i == chosen);
         }
         _about.Text = VehicleView.Describe(_session.Current, men) ?? ManText.Describe(men[chosen]);
+        // A third line only when it is needed, otherwise the plate stays low.
+        _about.CustomMinimumSize = new Vector2(0, _about.GetLineCount() > 2 ? 3 * _about.GetLineHeight() : 0);
     }
 }
