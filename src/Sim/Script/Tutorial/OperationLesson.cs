@@ -79,6 +79,10 @@ internal static class OperationLesson
                 PointsAt = ScreenPart.Operation,
             },
 
+            new Step("op_bridge", "Über Flüsse führen nur Brücken, und Pioniere können sie sprengen. Halt dafür die rechte Maustaste auf einer Brücke gedrückt und nimm „Sprengen“. "
+                + "Die Lastwagen beider Seiten müssen dann einen anderen Weg fahren. "
+                + "Mit einem Rechtsklick auf die Trümmer legen deine Pioniere eine Behelfsbrücke, wenn du den Weg selbst wieder brauchst."),
+
             new Step("op_artillery", "Weit hinter der Front steht Artillerie, die du mit {key:artillery} rufst. Wähl Sprenggranaten oder Rauch und klick auf das Ziel. "
                 + "Es dauert, bis die ersten Granaten einschlagen, und sie treffen nur genau, wenn einer deiner Trupps oder eine Drohne das Ziel sieht. "
                 + "Halte deine eigenen Leute weit weg. Hörst du selbst Granaten kommen, bring deine Trupps in ein Haus oder in einen Graben.")

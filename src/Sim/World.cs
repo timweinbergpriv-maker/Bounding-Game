@@ -48,6 +48,7 @@ internal sealed class World
         Lorries = new Lorries(this);
         Ammunition = new Ammunition(this);
         Flares = new Flares(this);
+        Crossings = new Crossings(this);
     }
 
     public GameMap Map { get; }
@@ -86,6 +87,11 @@ internal sealed class World
     public Flares Flares { get; }
 
     private Flares NoFlares() => new(this);
+
+    [field: IfMissing(From = nameof(NoCrossings))]
+    public Crossings Crossings { get; }
+
+    private Crossings NoCrossings() => new(this);
 
     /// <summary>The rules of an operation, or null in a plain battle.</summary>
     public Operation? Operation { get; set; }

@@ -89,6 +89,7 @@ public class SnapshotCodecTests
             ],
             [new JammerState(7, new Vector2(60, 199.5f), 60)],
             [new DroneTeamState(1, 2, 6)]),
+        Bridges = [new BridgeWork(1, Deed.Demolish, 0.6f, IsIdle: false), new BridgeWork(2, Deed.Mend, 1, IsIdle: true)],
         Flares = [new FlareState(new Vector3(60.5f, 44.25f, 71), 0.8f)],
         Planned = [new PlannedWork(40, 41, WorkKind.Trench, 1), new PlannedWork(41, 41, WorkKind.Dugout, 300, IsIdle: true)],
         Vehicles =
@@ -147,6 +148,7 @@ public class SnapshotCodecTests
         Assert.Equal(original.Smoke, arrived.Smoke);
         Assert.Equal(original.Works, arrived.Works);
         Assert.Equal(original.Wrecks, arrived.Wrecks);
+        Assert.Equal(original.Bridges, arrived.Bridges);
         Table.AssertSameMissions(original.Missions, arrived.Missions);
         Assert.Equal(original.Events, arrived.Events);
         AssertSame(original.Operation!, arrived.Operation!);
@@ -413,7 +415,7 @@ public class SnapshotCodecTests
     {
         var hint = " has changed. Carry the change through src/Net/SnapshotWire.cs and SnapshotCodec.cs, "
             + "raise Protocol.Version, add the field to Colourful() in this file and then to this list.";
-        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles", "Planned", "Flares",
+        AssertFields<Snapshot>(hint, "Tick", "Soldiers", "Squads", "Suspicions", "Smoke", "Works", "Wrecks", "Missions", "Events", "Operation", "Air", "Vehicles", "Planned", "Flares", "Bridges",
             // The practice ground is for one player alone, so this never goes over the net.
             "Sandbox", "Dumps");
         AssertFields<VehicleState>(hint, "Id", "SquadId", "Player", "Type", "Position", "Facing", "TurretFacing", "Speed", "Damage", "IsWreck", "Aboard", "IsOpen");

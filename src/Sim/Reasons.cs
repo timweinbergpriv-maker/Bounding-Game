@@ -68,7 +68,7 @@ internal sealed class Reasons(World world, Squad squad)
         return deed switch
         {
             Deed.Dismount => "Sitzt in keinem Fahrzeug",
-            Deed.Clear or Deed.Entrench when squad.Type != SquadType.Engineer => OnlyEngineers,
+            Deed.Clear or Deed.Entrench or Deed.Demolish or Deed.Mend when squad.Type != SquadType.Engineer => OnlyEngineers,
             Deed.Scout or Deed.DroneStrike when world.Drones.TeamOf(squad) is null => "Hat keine Drohnen",
             Deed.Bombard when !squad.Members.Any(man => man.Gear?.Type is GearType.Mortar or GearType.Launcher) => "Hat keine schwere Waffe",
             _ => null,

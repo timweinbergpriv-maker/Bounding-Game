@@ -24,6 +24,8 @@ public sealed class Stage
         Platoon = platoon;
         _simulation = simulation;
         Player = player;
+        // In the campaign the script decides about bridges.
+        simulation.World.Crossings.IsClosed = platoon is not null;
         _allies = NoAllies();
     }
 
@@ -247,16 +249,7 @@ public sealed class Stage
     }
 
     /// <summary>Blows up a bridge with charges on its piers, and whoever is on it.</summary>
-    public void Blow(Bridge bridge)
-    {
-        foreach (var man in _simulation.World.Soldiers.Where(man => man.Condition.IsAlive && GameMap.IsSpan(bridge, (int)man.Position.X, (int)man.Position.Y)
-            && man.Position.X >= bridge.X && man.Position.Y >= bridge.Z && man.Position.X < bridge.X + bridge.Width && man.Position.Y < bridge.Z + bridge.Depth).ToList())
-            Wound(man, Sim.Wound.Dead);
-        const int charges = 3;
-        var (start, along) = bridge.RunsAlongX ? (new Vector2(bridge.X, bridge.Centre.Y), new Vector2(bridge.Width, 0)) : (new Vector2(bridge.Centre.X, bridge.Z), new Vector2(0, bridge.Depth));
-        for (var i = 1; i <= charges; i++) _simulation.World.Grenades.Burst(start + along * i / (charges + 1), Explosive.Shell, Player);
-        Map.BringDown(bridge);
-    }
+    public void Blow(Bridge bridge) => _simulation.World.Crossings.Blow(Map.Bridges.IndexOf(bridge), Player);
 
     /// <summary>Has a mortar somewhere off the map fire a bomb that comes down at this place.</summary>
     public void Shell(int player, Vector2 place) => _simulation.World.Mortars.Drop(player, place, seconds: 1.5f);

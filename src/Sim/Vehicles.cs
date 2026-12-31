@@ -663,6 +663,18 @@ internal sealed partial class Vehicles(World world)
         }
     }
 
+    /// <summary>The bridge under them is gone. Nobody gets out.</summary>
+    public void Sink(Bridge bridge)
+    {
+        foreach (var vehicle in _all.Where(vehicle => !vehicle.IsWreck && bridge.IsOnSpan(vehicle.Position)).ToList())
+        {
+            foreach (var man in vehicle.Squad.Members.Concat(vehicle.Riders?.Members ?? []).Where(man => man.Vehicle == vehicle && man.Condition.IsAlive).ToList())
+                world.Combat.Strike(man, Wound.Dead);
+            vehicle.Damage = 1;
+            BurnOut(vehicle);
+        }
+    }
+
     /// <summary>The share of the vehicle an explosion of this kind takes that strikes it from the place: front, side and rear differ.</summary>
     internal float Harm(Vehicle vehicle, Vector2 place, Explosive explosive)
     {

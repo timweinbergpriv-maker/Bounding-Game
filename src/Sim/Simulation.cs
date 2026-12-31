@@ -189,6 +189,7 @@ public sealed partial class Simulation
         _world.Rockets.Update();
         _world.Mortars.Update();
         _world.Works.Update();
+        _world.Crossings.Update();
         _world.Destruction.Update();
         _world.Detours.Update();
         _world.Net.Update();
@@ -505,7 +506,7 @@ public sealed partial class Simulation
     private void Act(Squad squad, ActCommand command)
     {
         var target = Vector2.Clamp(command.Target, Vector2.One, new Vector2(Map.Width - 1, Map.Depth - 1));
-        if (command.Deed is Deed.Storm or Deed.BreakAway or Deed.Board or Deed.Clear or Deed.Entrench) squad.LeaveSites();
+        if (command.Deed is Deed.Storm or Deed.BreakAway or Deed.Board or Deed.Clear or Deed.Entrench or Deed.Demolish or Deed.Mend) squad.LeaveSites();
         if (squad.Vehicle is { } vehicle)
         {
             if (command.Deed is Deed.Storm or Deed.BreakAway) _world.Missions.Release(squad);
@@ -559,6 +560,16 @@ public sealed partial class Simulation
             case Deed.Entrench when squad.Type == SquadType.Engineer:
                 _world.Missions.Release(squad);
                 squad.Tactics.Entrench(target);
+                break;
+            case Deed.Demolish or Deed.Mend when squad.Type == SquadType.Engineer:
+                if (_world.Crossings.WhyNot(squad, command.Deed, target) is { } obstacle)
+                {
+                    squad.Reasons.Refuse(obstacle);
+                    break;
+                }
+                _world.Missions.Release(squad);
+                _world.Crossings.Send(squad, command.Deed, target);
+                _world.Acknowledge(squad, "Verstanden. Rücken vor.");
                 break;
             case Deed.Bombard:
                 squad.Tactics.Bombard(target);

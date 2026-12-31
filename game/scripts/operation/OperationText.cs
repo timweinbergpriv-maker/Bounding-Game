@@ -226,6 +226,8 @@ public static class OperationText
             News.CaptiveLost => "Der Gegner hat einen Gefangenen befreit, den niemand bewacht hat.",
             News.LeftBehind => "Der Transportpanzer ist ohne alle Männer losgefahren. Die Zurückgebliebenen kommen zu Fuß nach.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
+            News.BridgeBlown => "Eine Brücke ist gesprengt. Trupps und Lastwagen müssen einen anderen Weg nehmen.",
+            News.BridgeMended => "Die Brücke ist repariert und trägt wieder alles.",
             News.ArtilleryReady => "Die Artillerie ist bereit.",
             News.ArtilleryBlind => "Niemand sieht, wo die Granaten einschlagen. Die Artillerie schießt nach Karte und trifft schlechter.",
             News.ArtilleryHeld => "Die Artillerie wartet. Deine eigenen Leute sind zu nah am Ziel.",
@@ -242,7 +244,7 @@ public static class OperationText
         or News.OutpostLost or News.OutpostEmpty or News.GaveUp or News.CaptiveLost or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes or News.LeftBehind;
 
     /// <summary>What the player has to do something about soon. It stays longer, goes into the radio log as well and shows the place when it is clicked.</summary>
-    public static bool IsUrgent(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked or News.OutpostLost or News.StructureLost or News.LeftBehind;
+    public static bool IsUrgent(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked or News.OutpostLost or News.StructureLost or News.LeftBehind or News.BridgeBlown;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

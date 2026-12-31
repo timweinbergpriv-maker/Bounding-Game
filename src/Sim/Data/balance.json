@@ -249,6 +249,7 @@
       "Dugout": { "line": 7, "spacing": 1, "seconds": 75, "clearSeconds": 30, "cost": 6 }
     }
   },
+  "bridges": { "chargeSeconds": 40, "chargeCost": 40, "mendSeconds": 90, "mendCost": 80, "fullCrew": 4, "workRange": 7, "clearMetres": 26, "callRange": 8 },
   "destruction": {
     "toughness": {
       "LowWall": 6, "Hedge": 8, "Tree": 12, "Sandbags": 8, "Wire": 12, "TankTrap": 45,

@@ -142,6 +142,12 @@ public enum News : byte
 
     /// <summary>The enemy has got a prisoner of the player back whom nobody watched.</summary>
     CaptiveLost,
+
+    /// <summary>A bridge has been blown up, by whichever side.</summary>
+    BridgeBlown,
+
+    /// <summary>The player's engineers have mended a bridge.</summary>
+    BridgeMended,
 }
 
 /// <summary>Only the player it concerns gets it.</summary>

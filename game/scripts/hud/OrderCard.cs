@@ -111,6 +111,9 @@ public partial class OrderCard : PanelContainer
     /// <summary>The place of the planned piece that is meant by a point on the ground, or null where nothing is planned.</summary>
     public Func<System.Numerics.Vector2, OrderTarget?> SiteAt { get; set; } = _ => null;
 
+    /// <summary>Whether the bridge at a point on the ground has been blown up, or null where there is none.</summary>
+    public Func<System.Numerics.Vector2, bool?> IsBridgeDown { get; set; } = _ => null;
+
     /// <summary>Metres from the selected squads to a place.</summary>
     public Func<int[], System.Numerics.Vector2, float> DistanceTo { get; set; } = (_, _) => 0;
 
@@ -123,6 +126,8 @@ public partial class OrderCard : PanelContainer
         Deed.Entrench => Controls.Entrench.Label,
         // A right click on the vehicle, so it is not on the card.
         Deed.Board => TargetHint.NameOf(new OrderTarget(TargetKind.Vehicle, default), 0),
+        Deed.Demolish => "Brücke sprengen",
+        Deed.Mend => "Brücke reparieren",
         _ when SquadPlate.ShortcutOf(deed) is { } shortcut => shortcut.Label,
         _ => Deeds.Concat(Flights).First(entry => entry.Deed == deed).Shortcut.Label,
     };
@@ -245,6 +250,15 @@ public partial class OrderCard : PanelContainer
                     .Explain("Hier wird nicht weitergebaut, und die Markierung verschwindet. Was schon steht, bleibt."),
             ]);
         }
+        if (_engineers.Length > 0 && _target is { } bridge && IsBridgeDown(bridge) is { } isDown)
+        {
+            var rules = Balance.Default.Bridges;
+            AddGrid("Brücke",
+            [
+                isDown ? BridgeEntry(Deed.Mend, "Reparieren", Words.Of($"Die Pioniere legen eine Behelfsbrücke über die Lücke. Vier Mann brauchen dafür {rules.MendSeconds:0} Sekunden. Kostet in einer Operation {rules.MendCost:0} Nachschub. Ein Rechtsklick auf die Trümmer geht auch."))
+                    : BridgeEntry(Deed.Demolish, "Sprengen", Words.Of($"Die Pioniere bringen Ladungen an und gehen in Deckung. Dann fliegt die Brücke in die Luft, sobald alle deine Leute mindestens {rules.ClearMetres:0} m weg sind. Vier Mann brauchen dafür {rules.ChargeSeconds:0} Sekunden. Kostet in einer Operation {rules.ChargeCost:0} Nachschub.")),
+            ]);
+        }
         // Where these go is drawn afterwards.
         AddGrid(_engineers.Length > 0 ? "Stellung bauen" : "Eingraben", [.. Works.Select(entry => Entry(entry.Shortcut, () => Build(_squads, entry.Kind))),
             .. Shelters.Where(_ => _engineers.Length > 0).Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))),
@@ -252,6 +266,9 @@ public partial class OrderCard : PanelContainer
         if (_engineers.Length > 0)
             AddGrid("Hindernisse", [.. Obstacles.Select(entry => Entry(entry.Shortcut, () => Build(_engineers, entry.Kind))), Entry(Controls.ClearObstacles, Clear)]);
     }
+
+    private Control BridgeEntry(Deed deed, string label, string help) =>
+        new KeyButton(NoKey, [label]) { Air = 5, IsFramed = true }.Pressing(() => Send(new ActCommand(_engineers, deed, _target ?? default))).Explain(help);
 
     /// <summary>What can be done, two side by side, or three with all that engineers can do.</summary>
     private void AddGrid(string title, IReadOnlyList<Control> entries)
