@@ -17,7 +17,8 @@ public class EncounterTests
         {
             if (Encounters.LessonFor(type) is not { } lesson) continue;
             // The infantry fighting vehicle is led like the two others, which the lesson on armour has.
-            var shown = type == SquadType.FightingVehicle ? SquadType.Carrier : type;
+            // The one against drones is only told about, beside the jammer.
+            var shown = type switch { SquadType.FightingVehicle => SquadType.Carrier, SquadType.AntiAir => SquadType.Jammer, _ => type };
             Assert.True(ScenarioRun.Start(lesson, 1).Script!.Stage.Squads.Any(squad => squad.Type == shown), $"{lesson.Title} zeigt nichts zu {type}");
         }
     }

@@ -102,14 +102,37 @@ internal sealed class Rockets(World world)
     public void Fire(Soldier commander, Vector3 aim, float extraDispersion, bool isFused)
     {
         var values = commander.Vehicle!.Values.Cannon!;
-        var gear = commander.Gear!;
-        gear.Left--;
-        gear.InBurst = (gear.InBurst + 1) % values.Burst;
-        gear.ReadyFrom = world.Tick + World.Ticks(gear.InBurst > 0 ? values.SecondsPerShell : values.ReloadSeconds);
+        Spend(commander.Gear!, values, values.ReloadSeconds);
         var from = commander.Eyes;
         var range = isFused ? MathF.Max(1, Vector3.Distance(from, aim) + values.FuseScatter * extraDispersion * Combat.Normal(commander.Random)) : values.Range * 1.5f;
         var (hit, seconds) = Fly(commander, from, aim, values.Dispersion * extraDispersion, range, values.Speed, values.Shell, isFused);
         world.Events.Add(new CannonEvent(commander.Id, from, hit, seconds, values.IsAutomatic));
+    }
+
+    /// <summary>
+    /// The same at a drone. The shell goes off beside it and brings it down when that is near enough. So small a charge
+    /// up there does nothing to those below.
+    /// </summary>
+    public void FireAt(Soldier commander, Drone drone, float extraDispersion)
+    {
+        var (values, rules) = (commander.Vehicle!.Values.Cannon!, commander.Vehicle.Values.AirDefence!);
+        Spend(commander.Gear!, values, rules.PauseSeconds);
+        commander.LastShotTick = world.Tick;
+        var from = commander.Eyes;
+        var distance = Vector3.Distance(from, drone.Position);
+        var spread = rules.Dispersion / 1000 * distance * extraDispersion * commander.Condition.Dispersion;
+        var burst = drone.Position + spread * new Vector3(Combat.Normal(commander.Random), Combat.Normal(commander.Random), Combat.Normal(commander.Random));
+        world.Perception.HearShot(commander);
+        world.Events.Add(new CannonEvent(commander.Id, from, burst, distance / values.Speed, values.IsAutomatic));
+        world.Events.Add(new BlastEvent(burst, values.Shell));
+        if (Vector3.Distance(burst, drone.Position) <= rules.BurstRadius) world.Drones.ShootDown(drone, commander);
+    }
+
+    private void Spend(Gear gear, CannonValues values, float pause)
+    {
+        gear.Left--;
+        gear.InBurst = (gear.InBurst + 1) % values.Burst;
+        gear.ReadyFrom = world.Tick + World.Ticks(gear.InBurst > 0 ? values.SecondsPerShell : pause);
     }
 
     private (Vector3 Hit, float Seconds) Fly(Soldier gunner, Vector3 from, Vector3 aim, float dispersion, float range, float speed, Explosive explosive, bool isFused = false)

@@ -13,6 +13,11 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     private const float MostSteering = 0.5f;
     private const float RampRange = 9;
 
+    /// <summary>For so long the gun stays raised as it was for the last shot, and so fast it moves.</summary>
+    private const float HoldsAimSeconds = 2.5f;
+    private const float RiseSpeed = 8;
+    private const float Lowest = -0.14f, Highest = 0.35f, HighestAtDrones = 1.4f;
+
     /// <summary>Metres between the axles that steer and those that do not.</summary>
     private const float Wheelbase = 3.4f;
 
@@ -25,6 +30,11 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         public float Facing { get; set; }
         public float Aim { get; set; }
         public float Steering { get; set; }
+
+        /// <summary>How far the gun is raised, in radians, how far it was for the last shot, and how long ago that was.</summary>
+        public float Rise { get; set; }
+        public float ShotRise { get; set; }
+        public float SinceShot { get; set; } = 100;
     }
 
     private readonly Dictionary<int, Shown> _vehicles = [];
@@ -45,7 +55,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         var rounds = crew[0].Details is { } gunner ? Words.Of($" {gunner.Rounds} Schuss geladen, {gunner.SpareMagazines} Gurte in Reserve{crew[0].Gear switch
         {
             GearType.Cannon => Words.Of($", {gunner.GearLeft} Panzergranaten"),
-            GearType.Autocannon => Words.Of($", {gunner.GearLeft} Sprenggranaten"),
+            GearType.Autocannon or GearType.AirGun => Words.Of($", {gunner.GearLeft} Sprenggranaten"),
             _ => "",
         }}.") : "";
         return Words.Of($"{ArmyView.TypeName(SquadOf(vehicle.Type))}, {crew.Count} Mann Besatzung{riders}. {doing}, {state}.{rounds}");
@@ -55,6 +65,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
     {
         VehicleType.Tank => SquadType.Tank,
         VehicleType.FightingVehicle => SquadType.FightingVehicle,
+        VehicleType.AntiAir => SquadType.AntiAir,
         _ => SquadType.Carrier,
     };
 
@@ -94,7 +105,11 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         {
             // The machine gun of a tank sits beside the cannon and does not shake it.
             if (simEvent is ShotEvent shot && ManOf(shot.SoldierId) is { Type: VehicleType.Carrier } carrier) carrier.Model.Fire();
-            if (simEvent is CannonEvent shell) ManOf(shell.SoldierId)?.Model.Fire();
+            if (simEvent is not CannonEvent shell || ManOf(shell.SoldierId) is not { } shooter) continue;
+            shooter.Model.Fire();
+            var way = shell.To - shell.From;
+            var rise = MathF.Atan2(way.Y, MathF.Sqrt(way.X * way.X + way.Z * way.Z));
+            (shooter.ShotRise, shooter.SinceShot) = (Mathf.Clamp(rise, Lowest, shooter.Type == VehicleType.AntiAir ? HighestAtDrones : Highest), 0);
         }
     }
 
@@ -131,7 +146,9 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         Lay(shown, vehicle, position, facing, delta);
         // Seen from above the simulation counts angles to the right, the model to the left.
         var aim = facing - Mathf.LerpAngle(last.TurretFacing, vehicle.TurretFacing, session.Blend);
-        shown.Model.Aim(aim, 0);
+        shown.SinceShot += delta;
+        shown.Rise = Mathf.Lerp(shown.Rise, shown.SinceShot < HoldsAimSeconds ? shown.ShotRise : 0, 1 - Mathf.Exp(-RiseSpeed * delta));
+        shown.Model.Aim(aim, shown.Rise);
         if (delta > 0 && shown.Sound is { } sound) sound.TurretSpeed = Mathf.Abs(Mathf.AngleDifference(shown.Aim, aim)) / delta;
         shown.Aim = aim;
         shown.Model.Damage = vehicle.Damage;
@@ -170,6 +187,7 @@ public partial class VehicleView(IGameSession session, ArmyView army) : Node3D
         VehicleType.Carrier => VehicleKind.Carrier,
         VehicleType.Tank => VehicleKind.Tank,
         VehicleType.FightingVehicle => VehicleKind.FightingVehicle,
+        VehicleType.AntiAir => VehicleKind.AntiAir,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No model for this vehicle."),
     };
 

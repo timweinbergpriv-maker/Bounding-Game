@@ -7,7 +7,7 @@ internal static class CarrierShape
 {
     private const float Radius = 0.59f;
     private const float WheelsAt = 1.2f;
-    private const float Roof = 2.2f;
+    internal const float Roof = 2.2f;
     internal const float Floor = 0.68f;
     internal const float Ceiling = 2.05f;
 

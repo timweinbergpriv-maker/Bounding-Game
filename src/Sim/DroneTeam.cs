@@ -14,6 +14,7 @@ internal sealed class DroneTeam(World world, Squad squad)
     private const float LeastStrikeDistance = 25;
     private const float OwnMenClearance = 14;
     private const float SecondsToAvoidJammer = 60;
+    private const float SecondsToAvoidGun = 60;
     private const float QuietSeconds = 6;
 
     /// <summary>Where to look when nothing is known: straight ahead first, then to the sides.</summary>
@@ -22,6 +23,9 @@ internal sealed class DroneTeam(World world, Squad squad)
     private static readonly DroneRules Rules = Balance.Default.Drones;
 
     private readonly List<(Vector2 Place, int Until)> _jammed = [];
+
+    /// <summary>Where drones were shot down by a gun with a radar. Nobody sends the next one there unless he is told to.</summary>
+    private readonly List<(Vector2 Place, int Until)> _losses = [];
     private Vector2? _area;
     private Vector2? _strikeAt;
 
@@ -88,6 +92,8 @@ internal sealed class DroneTeam(World world, Squad squad)
 
     public void NoteJammed(Vector2 place) => _jammed.Add((place, world.Tick + World.Ticks(SecondsToAvoidJammer)));
 
+    public void NoteLoss(Vector2 place) => _losses.Add((place, world.Tick + World.Ticks(SecondsToAvoidGun)));
+
     public bool Take(DroneKind kind)
     {
         if ((kind == DroneKind.Scout ? Scouts : Strikes) == 0) return false;
@@ -110,6 +116,7 @@ internal sealed class DroneTeam(World world, Squad squad)
         Refill();
         Obstacle = null;
         _jammed.RemoveAll(zone => world.Tick >= zone.Until);
+        _losses.RemoveAll(zone => world.Tick >= zone.Until);
 
         // Nobody flies on the march or while bullets come in.
         if (squad.Tactics.Drill == Drill.BreakAway || squad.Fit.Any(man => man.OrderedPlace is not null) || squad.IsUnderFire(QuietSeconds)) return;
@@ -164,7 +171,7 @@ internal sealed class DroneTeam(World world, Squad squad)
         return IsAvoided(place) ? null : place;
     }
 
-    private bool IsAvoided(Vector2 place) => _jammed.Any(zone => Vector2.Distance(zone.Place, place) < Rules.JammerRadius);
+    private bool IsAvoided(Vector2 place) => _jammed.Concat(_losses).Any(zone => Vector2.Distance(zone.Place, place) < Rules.JammerRadius);
 
     private Freedom Freedom => squad.Order?.Freedom ?? squad.Conduct.Freedom;
 

@@ -50,6 +50,11 @@ public static class ManualFacts
         yield return new("Besatzung", Words.Of($"{squad.Size} Soldaten"));
         if (values.Seats > 0) yield return new("Platz für", Words.Of($"{values.Seats} Soldaten"));
         yield return new("Waffen", values.Cannon is not { } cannon ? NameOf(values.Weapon) : Words.Of($"{NameOf(cannon.Gear)} und {NameOf(values.Weapon)}"));
+        if (values.AirDefence is { } guard)
+        {
+            yield return new("Radar", Words.Of($"findet Drohnen bis {guard.RadarRange:0} m"));
+            yield return new("Gegen Drohnen", Words.Of($"schießt bis {guard.FireRange:0} m weit"));
+        }
         yield return new("Geschwindigkeit", Words.Of($"{Kilometres(values.Speed)} km/h auf der Straße, {Kilometres(values.Speed * values.OffRoad)} km/h im Gelände"));
         yield return new("Zu hören", Words.Of($"bis {values.HeardFrom:0} m, im Stand halb so weit"));
         yield return new("Reparatur", Words.Of($"bis zu {values.RepairCost:0} Nachschub und {values.RepairSeconds:0} Sekunden"));
@@ -211,7 +216,7 @@ public static class ManualFacts
     {
         var rules = Rules.Operation;
         yield return new("Magazin", Words.Of($"{rules.MagazineCost:0.#} Nachschub"));
-        foreach (var gear in new[] { GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon })
+        foreach (var gear in new[] { GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon, GearType.AirGun })
             yield return new(NameOf(gear), Words.Of($"{Rules.Gear[gear].Cost:0.#} Nachschub je Schuss"));
         foreach (var (kind, drone) in Rules.Drones.Kinds) yield return new(NameOf(kind), Supply(drone.Cost));
         yield return new("Ersatz für einen Soldaten", Words.Of($"{rules.Squads[SquadType.Rifle].Replacement:0.#} Nachschub für einen Schützen, mehr für Trupps mit schweren Waffen"));
@@ -244,6 +249,7 @@ public static class ManualFacts
         GearType.Mortar => "Mörser",
         GearType.Cannon => "Kanone",
         GearType.Autocannon => "Maschinenkanone",
+        GearType.AirGun => "Flugabwehrkanone",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 

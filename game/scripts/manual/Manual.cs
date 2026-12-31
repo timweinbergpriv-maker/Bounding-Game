@@ -183,6 +183,9 @@ public static class Manual
             SquadType.FightingVehicle => ["Ein Trupp zu Fuß kann mitfahren: Rechtsklick auf den Panzer. Nach dem Absitzen bleibt der Panzer am besten hinter dem Trupp und gibt ihm Feuerschutz.",
                 "Vor Kampfpanzern und Panzerabwehr braucht er Abstand oder Deckung. Seine Granaten durchschlagen einen Kampfpanzer nur von der Seite und von hinten, und auch dort braucht er viele Treffer.",
                 "Durch Häuser kommt er nicht. Niedrige Mauern, Hecken und Bäume drückt er nieder, das bremst ihn."],
+            SquadType.AntiAir => ["Was das Radar findet, sehen alle deine Trupps, auch nachts und bei Nebel. Hinter Häuser und Hügel schaut es nicht, also stell ihn frei hin, ein Stück hinter die Leute, die er schützen soll.",
+                "Angriffsdrohnen gehen vor. Auf Aufklärungsdrohnen schießt die Besatzung nur, solange sie keinen Gegner am Boden sieht und feuern darf. Kommen viele Drohnen auf einmal, schafft er nicht alle.",
+                Words.Of($"Er schießt auch auf Soldaten, aber schwächer als ein Schützenpanzer. Die letzten {Balance.Default.Vehicles[VehicleType.AntiAir].AirDefence!.Reserve} Granaten hebt er für Drohnen auf, außer du befiehlst es anders.")],
             _ => [],
         };
         var values = Balance.Default.Squads[type];
@@ -195,7 +198,8 @@ public static class Manual
             SquadType.Engineer => [.. links, WorkKind.GunNest, WorkKind.Wire, WorkKind.TankMine],
             SquadType.Medic => [Topic.Wounded, .. links],
             SquadType.Drone => [DroneKind.Scout, DroneKind.Strike, .. links],
-            SquadType.Jammer => [Topic.Jammer, .. links],
+            SquadType.Jammer => [Topic.Jammer, SquadType.AntiAir, .. links],
+            SquadType.AntiAir => [DroneKind.Strike, DroneKind.Scout, SquadType.Jammer, .. links],
             SquadType.Carrier or SquadType.FightingVehicle => [Deed.Dismount, .. links],
             _ => links,
         };
@@ -225,21 +229,22 @@ public static class Manual
         GearType.Launcher => ["Für Panzer, Häuser und Stellungen. Eine Rakete geht durch die Außenwand und im Raum dahinter hoch. Der Schütze muss das Ziel sehen.", "Fällt er, nimmt ein anderer das Rohr."],
         GearType.Mortar => ["Schießt in hohem Bogen über alles hinweg und braucht jemanden, der das Ziel sieht oder gemeldet hat. Wer das Pfeifen hört, wirft sich hin."],
         GearType.Autocannon => ["Die Waffe des Schützenpanzers. Sie schießt kurze Feuerstöße aus kleinen Sprenggranaten, von selbst auf jeden Gegner, den die Besatzung sieht. Über Soldaten im Freien zündet jede Granate in der Luft.", "Durch Hauswände geht sie hindurch, an der Front eines Kampfpanzers prallt sie ab."],
+        GearType.AirGun => ["Die Waffe des Flugabwehrpanzers, zwei schnelle Rohre links und rechts am Turm. Ihre Granaten zünden neben der Drohne in der Luft und schaden niemandem darunter."],
         _ => ["Die Kanone des Kampfpanzers. Von selbst schießt sie auf Panzer, Maschinengewehre, Gegner in Häusern und Gruppen, auf Befehl auch auf eine Stelle im Gelände."],
     })
     {
         Facts = ManualFacts.Of(type),
-        Links = [type switch { GearType.Launcher => SquadType.AntiTank, GearType.Mortar => SquadType.Mortar, GearType.Autocannon => SquadType.FightingVehicle, _ => SquadType.Tank }, Deed.Bombard, Topic.Refill],
+        Links = [type switch { GearType.Launcher => SquadType.AntiTank, GearType.Mortar => SquadType.Mortar, GearType.Autocannon => SquadType.FightingVehicle, GearType.AirGun => SquadType.AntiAir, _ => SquadType.Tank }, Deed.Bombard, Topic.Refill],
     };
 
     private static ManualPage Page(DroneKind kind) => new(kind, ManualFacts.NameOf(kind), kind switch
     {
         DroneKind.Scout => ["Schwebt über einer Stelle und zeigt allen deinen Trupps, wer dort ist. Unter Bäumen und Dächern sieht sie niemanden. Ist der Akku leer, kommt sie zurück."],
-        _ => ["Trägt eine Sprengladung und stürzt sich auf ihr Ziel. Viele gehen daneben oder zünden nicht.", "Dagegen helfen Störsender, Drohnennetze, Bäume und Dächer. Soldaten hören sie kommen, laufen in Deckung und schießen darauf."],
+        _ => ["Trägt eine Sprengladung und stürzt sich auf ihr Ziel. Viele gehen daneben oder zünden nicht.", "Dagegen helfen Störsender, Flugabwehrpanzer, Drohnennetze, Bäume und Dächer. Soldaten hören sie kommen, laufen in Deckung und schießen darauf."],
     })
     {
         Facts = ManualFacts.Of(kind),
-        Links = [SquadType.Drone, Topic.Jammer, WorkKind.DroneNet, kind == DroneKind.Scout ? Deed.Scout : Deed.DroneStrike],
+        Links = [SquadType.Drone, Topic.Jammer, SquadType.AntiAir, WorkKind.DroneNet, kind == DroneKind.Scout ? Deed.Scout : Deed.DroneStrike],
     };
 
     private static ManualPage Page(FireKind kind) => new(kind, kind switch { FireKind.Smoke => "Artillerie: Rauch", FireKind.Flare => "Artillerie: Leuchtgeschosse", _ => "Artillerie: Sprenggranaten" },
@@ -283,7 +288,7 @@ public static class Manual
                 WorkKind.GunNest => [SquadType.MachineGun, SquadType.Engineer],
                 WorkKind.Dugout => [WorkKind.Trench, FireKind.Explosive, SquadType.Engineer],
                 WorkKind.DroneNet => [DroneKind.Strike, SquadType.Engineer],
-                WorkKind.TankMine or WorkKind.TankTrap => [SquadType.Tank, SquadType.FightingVehicle, SquadType.Carrier, SquadType.Engineer, Deed.Clear],
+                WorkKind.TankMine or WorkKind.TankTrap => [SquadType.Tank, SquadType.FightingVehicle, SquadType.Carrier, SquadType.AntiAir, SquadType.Engineer, Deed.Clear],
                 _ => [SquadType.Engineer, Deed.Clear],
             },
         };
@@ -362,7 +367,7 @@ public static class Manual
         yield return Command(Deed.Recover, Controls.Recover, Topic.Wounded, SquadType.Medic);
         yield return Command(Deed.BreakAway, Controls.BreakAway, Topic.Morale);
         yield return Command(Deed.Grenade, Controls.Grenade, Topic.HandGrenade) with { Title = "Handgranate werfen" };
-        yield return Command(Deed.Bombard, Controls.Bombard, GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon);
+        yield return Command(Deed.Bombard, Controls.Bombard, GearType.Launcher, GearType.Mortar, GearType.Cannon, GearType.Autocannon, GearType.AirGun);
         yield return Command(Deed.Dismount, Controls.Dismount, SquadType.Carrier, SquadType.FightingVehicle);
         yield return Command(Deed.Scout, Controls.Scout, DroneKind.Scout, SquadType.Drone);
         yield return Command(Deed.DroneStrike, Controls.DroneStrike, DroneKind.Strike, SquadType.Drone) with { Title = "Angriffsdrohne losschicken" };

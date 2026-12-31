@@ -75,7 +75,10 @@ internal static class DroneLesson
 
         new Step("cover", "Ein Störsender trifft auch deine eigenen Drohnen, also flieg nicht mitten hindurch. Und wer sendet, den kann der Gegner anpeilen. "
             + "Ohne Störsender laufen deine Leute unter Bäume oder in ein Haus und schießen auf die Drohne. In einer Operation kommen beide Trupps aus der Waffenkammer. "
-            + "Neue Drohnen bekommt der Trupp gegen Nachschub am Stützpunkt und in deinen Orten."));
+            + "Neue Drohnen bekommt der Trupp gegen Nachschub am Stützpunkt und in deinen Orten."),
+
+        new Step("gun", "Hast du genug Nachschub, hol dir in einer Operation einen Flugabwehrpanzer. Sein Radar findet Drohnen lange, bevor jemand sie hört, und er schießt sie ab. "
+            + "Deine eigenen Drohnen stört er nicht. Stell ihn frei hin, ein Stück hinter deine Leute, denn seine Panzerung ist dünn."));
 
     /// <summary>Whether someone of the player knows closely where one of the hidden men is.</summary>
     private static bool HasFound(Stage stage)

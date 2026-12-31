@@ -37,6 +37,7 @@ public enum SignContent
     Carrier,
     Tank,
     FightingVehicle,
+    AntiAir,
 }
 
 /// <summary>
@@ -73,6 +74,10 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         var turn = i * Mathf.Tau / 24;
         return new Vector2(Mathf.Cos(turn) * 20 + (Mathf.Cos(turn) >= 0 ? 22 : -22), Mathf.Sin(turn) * 20);
     }), new(42, 0)];
+    /// <summary>A flat arch so wide to either side, from its foot up.</summary>
+    private static Vector2[] DomeOf(float wide, float foot, float high) =>
+        [.. Enumerable.Range(0, 17).Select(i => new Vector2(-Mathf.Cos(i * Mathf.Pi / 16) * wide, foot - Mathf.Sin(i * Mathf.Pi / 16) * high))];
+
     private static readonly Vector2[] BandageShape =
         [new(-7, -17), new(7, -17), new(7, -7), new(17, -7), new(17, 7), new(7, 7), new(7, 17), new(-7, 17), new(-7, 7), new(-17, 7), new(-17, -7), new(-7, -7)];
 
@@ -99,6 +104,7 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         SquadType.Carrier => SignContent.Carrier,
         SquadType.Tank => SignContent.Tank,
         SquadType.FightingVehicle => SignContent.FightingVehicle,
+        SquadType.AntiAir => SignContent.AntiAir,
         _ => SignContent.Infantry,
     };
 
@@ -200,6 +206,11 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
                     break;
                 case SignContent.Tank:
                     Lines(TrackLine);
+                    break;
+                case SignContent.AntiAir:
+                    // The dome over whatever it guards, with the box for armour above it.
+                    Lines([.. TrackLine.Select(point => point * 0.8f + new Vector2(0, -12))]);
+                    Lines([DomeOf(sign.IsOwn ? 75 : 40, sign.IsOwn ? 50 : 32, sign.IsOwn ? 34 : 20)]);
                     break;
                 case SignContent.Bandage:
                     canvas.DrawColoredPolygon(Move(BandageShape), ink);

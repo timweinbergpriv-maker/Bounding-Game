@@ -24,7 +24,8 @@
     "Marksman": { "size": 2, "fireteams": 1, "part": "Support", "weapon": "Marksman", "sight": 1.6, "thermal": true },
     "Carrier": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Carrier" },
     "Tank": { "size": 4, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "Tank" },
-    "FightingVehicle": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "FightingVehicle" }
+    "FightingVehicle": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "FightingVehicle" },
+    "AntiAir": { "size": 3, "fireteams": 1, "part": "Armour", "sight": 1.6, "vehicle": "AntiAir" }
   },
   "vehicles": {
     "Carrier": {
@@ -78,13 +79,34 @@
         "gear": "Autocannon", "shell": "AutocannonShell", "burst": 4, "secondsPerShell": 0.3,
         "shortestRange": 5, "range": 400, "speed": 1000, "dispersion": 2.5, "reloadSeconds": 2.5, "ownMenClearance": 8, "mostUncertain": 4, "shellsOrdered": 16, "fuseScatter": 2.5
       }
+    },
+    "AntiAir": {
+      "seats": 0, "length": 7.2, "width": 2.8, "height": 2.9, "speed": 12, "reverseSpeed": 4, "offRoad": 0.65, "acceleration": 2.5, "turnDegrees": 40, "turretDegrees": 100,
+      "heardFrom": 120, "weapon": "MachineGun", "spareMagazines": 20, "movingDispersion": 2, "escapeChance": 0.5,
+      "magazineCost": 0.5, "magazineSeconds": 3, "repairCost": 165, "repairSeconds": 90,
+      "hits": {
+        "HandGrenade": { "front": 0, "side": 0.03, "rear": 0.03, "within": 0.5 },
+        "Shell": { "front": 0.9, "side": 1, "rear": 1, "within": 4 },
+        "Rocket": { "front": 0.95, "side": 1.2, "rear": 1.4, "within": 1 },
+        "DroneCharge": { "front": 0.45, "side": 0.5, "rear": 0.6, "within": 1 },
+        "MortarBomb": { "front": 0.2, "side": 0.25, "rear": 0.25, "within": 1 },
+        "TankShell": { "front": 1.2, "side": 1.5, "rear": 1.5, "within": 1 },
+        "TankMine": { "front": 1, "side": 1, "rear": 1, "within": 1 },
+        "AutocannonShell": { "front": 0.08, "side": 0.11, "rear": 0.13, "within": 0.6 }
+      },
+      "cannon": {
+        "gear": "AirGun", "shell": "AutocannonShell", "burst": 5, "secondsPerShell": 0.15,
+        "shortestRange": 5, "range": 250, "speed": 1000, "dispersion": 4, "reloadSeconds": 5, "ownMenClearance": 10, "mostUncertain": 3, "shellsOrdered": 15, "fuseScatter": 3.5
+      },
+      "airDefence": { "radarRange": 260, "fireRange": 180, "dispersion": 14, "burstRadius": 0.9, "pauseSeconds": 1.2, "reserve": 120 }
     }
   },
   "gear": {
     "Launcher": { "supply": 4, "cost": 8, "refillSeconds": 6 },
     "Mortar": { "supply": 24, "cost": 2, "refillSeconds": 2 },
     "Cannon": { "supply": 30, "cost": 5, "refillSeconds": 4 },
-    "Autocannon": { "supply": 160, "cost": 0.5, "refillSeconds": 0.6 }
+    "Autocannon": { "supply": 160, "cost": 0.5, "refillSeconds": 0.6 },
+    "AirGun": { "supply": 240, "cost": 0.4, "refillSeconds": 0.4 }
   },
   "postures": {
     "eyeHeights": [0.3, 0.95, 1.25, 1.55],
@@ -293,6 +315,7 @@
       "Carrier": { "cost": 300, "seconds": 60, "from": "Armoury" },
       "Tank": { "cost": 600, "seconds": 90, "from": "Armoury" },
       "FightingVehicle": { "cost": 450, "seconds": 75, "from": "Armoury" },
+      "AntiAir": { "cost": 350, "seconds": 65, "from": "Armoury" },
       "Engineer": { "cost": 90, "seconds": 25, "from": "Base", "replacement": 18 },
       "Medic": { "cost": 50, "seconds": 20, "from": "AidStation", "replacement": 20 },
       "Drone": { "cost": 130, "seconds": 35, "from": "Armoury", "riflesPer": 1, "replacement": 18 },
@@ -325,7 +348,8 @@
       "Drone": { "from": 4, "worth": 6, "share": 0.7, "most": 2 },
       "Carrier": { "from": 5, "worth": 14, "share": 0.7, "most": 2 },
       "Tank": { "from": 7, "worth": 24, "share": 0.6, "most": 2 },
-      "FightingVehicle": { "from": 6, "worth": 19, "share": 0.5, "most": 2 }
+      "FightingVehicle": { "from": 6, "worth": 19, "share": 0.5, "most": 2 },
+      "AntiAir": { "from": 7, "worth": 12, "share": 0.3, "most": 1 }
     }
   },
   "terrain": {
