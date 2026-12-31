@@ -401,12 +401,13 @@ internal sealed partial class Mind(World world, Soldier self)
         world.Cover.Protection(world.Map.CellOf(position), threat.Position - position, Stance.Kneeling);
 
     /// <summary>
-    /// Whether an enemy outside sees the floor of a house at this place: through an open door or a hole in
-    /// the wall. No sill covers a man there, lying or not, however solid the wall beside the gap is.
+    /// Whether an enemy outside sees the floor of the house he is in at this place: through an open door or a
+    /// hole in the wall. No sill covers a man there, lying or not, however solid the wall beside the gap is.
+    /// For a man out in the open such a place is still better than none, so this counts only inside.
     /// </summary>
     private bool IsLaidBare(Vector2 place, List<Contact> onlookers)
     {
-        if (Floor > 0 || world.Map.HouseAt(place) is not { } house) return false;
+        if (Floor > 0 || world.Map.HouseAt(place) is not { } house || world.Map.HouseAt(self.Position) != house) return false;
         var lying = new Vector3(place.X, world.Map.HeightAt(place) + Balance.Default.Postures.EyeHeights[0], place.Y);
         foreach (var enemy in onlookers)
         {
