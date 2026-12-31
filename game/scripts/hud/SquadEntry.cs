@@ -72,7 +72,7 @@ public partial class SquadEntry : Control
 
     /// <param name="shortcut">The key that selects the squad, if there is one.</param>
     /// <param name="stock">What a drone team has left, said while nothing else is to be told.</param>
-    /// <param name="isLed">False for a squad that the other player leads, where two share a side. It shows paler and cannot be selected.</param>
+    /// <param name="isLed">False for a squad that the other player leads, where two share a side. It shows paler, with its sign the other way round, and cannot be selected.</param>
     /// <param name="experience">What its men count as together, or null where that is not known. It shows as chevrons behind the number.</param>
     public void Show(Shortcut? shortcut, int men, string? trouble, Drill drill, bool selected, string? stock = null, bool isLed = true, Experience? experience = null)
     {
@@ -80,7 +80,7 @@ public partial class SquadEntry : Control
         var shown = (shortcut?.Key ?? Key.None, men, trouble, drill, selected, stock, isLed, experience);
         if (_shown == shown) return;
         _shown = shown;
-        if (experience != _experience) QueueRedraw();
+        if (experience != _experience || isLed != _isLed) QueueRedraw();
         _experience = experience;
         _key.Text = shortcut is null || shortcut.Key == Key.None ? "" : shortcut.KeyName;
         var size = Balance.Default.Squads[_type].Size;
@@ -123,7 +123,7 @@ public partial class SquadEntry : Control
         if (_selected) DrawRect(new Rect2(Vector2.Zero, Size), new Color(MenuStyle.Amber, 0.18f));
         else if (_isPointedAt) DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.08f));
         if (_selected) DrawRect(new Rect2(0, 0, 3, Size.Y), MenuStyle.Amber);
-        (TacticalSign.OfSquad(_type) with { Size = SignSize.None }).Draw(this, new Vector2(28, Size.Y / 2), SignHeight);
+        (TacticalSign.OfSquad(_type) with { Size = SignSize.None, IsLed = _isLed }).Draw(this, new Vector2(28, Size.Y / 2), SignHeight);
         if (!_callSign.Visible) return;
         DrawChevrons();
         // How many are left of those it should have. A squad at full strength needs no bar.

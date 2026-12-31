@@ -6,8 +6,8 @@ using Godot;
 namespace Bounding.Game;
 
 /// <summary>
-/// Appears when the operation is decided: who has won, why, and a few numbers about it. Between two
-/// players it also arranges a rematch, which begins as soon as both have asked for it.
+/// Appears when the operation is decided: who has won, why, and a few numbers about it. Between
+/// players it also arranges a rematch, and going on with this match, each as soon as all have asked for it.
 /// </summary>
 /// <param name="hud">It makes room as long as this screen is open.</param>
 /// <param name="watch">Leaves the match and shows it again from the beginning, if it was recorded.</param>
@@ -19,7 +19,9 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
     private readonly Label _call = MenuStyle.BattleText("", 18, MenuStyle.Light);
     private readonly VBoxContainer _corner = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly IRematch? _rematch = session as IRematch;
+    private readonly IPlayOn? _playOn = session as IPlayOn;
     private MenuEntry? _again;
+    private MenuEntry? _goOn;
     private bool _wasShown;
 
     public override void _Ready()
@@ -32,13 +34,15 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
     {
         if (_wasShown)
         {
-            ShowRematch();
+            // Over the line it goes on once everyone has asked, which may be the moment somebody else does.
+            if (_playOn is not null && session.Current.Operation is not { Winner: >= 0 }) GoOn();
+            else ShowWishes();
             return;
         }
         if (session.Current.Operation is not { Winner: >= 0 } operation) return;
         _wasShown = true;
         Show(operation);
-        ShowRematch();
+        ShowWishes();
     }
 
     private void Show(OperationState operation)
@@ -81,12 +85,17 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
                 : Table(sides[session.Player], sides[1 - session.Player]));
         }
 
-        lines.AddChild(new Control { CustomMinimumSize = new Vector2(0, _rematch is null ? 26 : 10) });
-        if (_rematch is not null) lines.AddChild(_said);
+        lines.AddChild(new Control { CustomMinimumSize = new Vector2(0, _rematch is null && _playOn is null ? 26 : 10) });
+        if (_rematch is not null || _playOn is not null) lines.AddChild(_said);
         var menu = new MenuList { CustomMinimumSize = new Vector2(420, 0), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
         lines.AddChild(menu);
         if (session is LocalSession && operation.Defence is null)
             menu.AddChild(Entry("Weiterspielen", "Setzt diese Partie ohne Ende fort. Danach entscheidet nichts mehr, sie läuft, bis du sie verlässt.", PlayOn));
+        if (_playOn is not null && operation.Defence is null)
+        {
+            _goOn = Entry("Weiterspielen", "Setzt diese Partie ohne Ende fort, sobald alle Spieler das wollen. Danach entscheidet nichts mehr, sie läuft, bis ihr sie verlasst.", TogglePlayOn);
+            menu.AddChild(_goOn);
+        }
         if (canRestart)
             menu.AddChild(Entry(operation.Defence is null ? "Neue Operation" : "Noch einmal verteidigen", "Beginnt auf derselben Karte noch einmal von vorn.", () => GetTree().ReloadCurrentScene(), isMain: true));
         if (_rematch is not null)
@@ -132,29 +141,58 @@ public partial class EndScreen(IGameSession session, Hud hud, bool canRestart, S
     private void PlayOn()
     {
         session.Send(new PlayOnCommand());
+        GoOn();
+    }
+
+    private void GoOn()
+    {
         _sheet.Visible = _corner.Visible = false;
         hud.Visible = true;
+        if (_playOn is not null) hud.Tell("Die Partie geht weiter. Ab jetzt entscheidet nichts mehr, sie läuft, bis ihr sie verlasst.");
         // Nothing is decided any more, so there is nothing left to show.
         QueueFree();
+    }
+
+    private void TogglePlayOn()
+    {
+        if (_playOn!.WantsToPlayOn) _playOn.TakeBackPlayOn();
+        else _playOn.AskToPlayOn();
+        ShowWishes();
     }
 
     private void ToggleRematch()
     {
         if (_rematch!.WantsRematch) _rematch.TakeBackRematch();
         else _rematch.AskForRematch();
-        ShowRematch();
+        ShowWishes();
     }
 
-    private void ShowRematch()
+    /// <summary>What the players have asked for so far: another match, or going on with this one.</summary>
+    private void ShowWishes()
     {
-        if (_rematch is null || _again is null) return;
-        _again.Disabled = !_rematch.CanRematch;
-        _again.Text = _rematch.WantsRematch ? "Revanche zurücknehmen" : "Revanche";
-        _said.Text = !_rematch.CanRematch ? "Dein Mitspieler ist nicht mehr da."
-            : _rematch.OtherWantsRematch ? "Dein Mitspieler möchte eine Revanche."
-            : _rematch.WantsRematch ? "Warte auf die Antwort deines Mitspielers …"
+        if (_again is not null && _rematch is not null)
+        {
+            _again.Disabled = !_rematch.CanRematch;
+            _again.Text = _rematch.WantsRematch ? "Revanche zurücknehmen" : "Revanche";
+        }
+        if (_goOn is not null && _playOn is not null)
+        {
+            _goOn.Disabled = !_playOn.CanPlayOn;
+            _goOn.Text = _playOn.WantsToPlayOn ? "Weiterspielen zurücknehmen" : "Weiterspielen";
+        }
+        var isThere = _rematch is not { CanRematch: false };
+        // What the other player wants is also told above the battlefield, where this overview is closed.
+        string[] asked =
+        [
+            .. isThere && _rematch is { OtherWantsRematch: true } ? ["Dein Mitspieler möchte eine Revanche."] : System.Array.Empty<string>(),
+            .. isThere && _goOn is not null && _playOn is { OthersWantToPlayOn: true, WantsToPlayOn: false } ? ["Dein Mitspieler möchte weiterspielen."] : System.Array.Empty<string>(),
+        ];
+        var waits = isThere && (_rematch is { WantsRematch: true, OtherWantsRematch: false } || _playOn is { WantsToPlayOn: true });
+        _said.Text = !isThere ? "Dein Mitspieler ist nicht mehr da."
+            : asked.Length > 0 ? string.Join("\n", asked)
+            : waits ? "Warte auf die Antwort deines Mitspielers …"
             : "";
-        _call.Text = _rematch is { CanRematch: true, OtherWantsRematch: true } ? _said.Text : "";
+        _call.Text = string.Join("\n", asked);
         _call.Visible = _call.Text.Length > 0;
     }
 

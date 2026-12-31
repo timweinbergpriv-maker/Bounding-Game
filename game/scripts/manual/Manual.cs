@@ -118,7 +118,7 @@ public static class Manual
         };
         yield return new(Topic.Together, "Zusammen gegen den Computer",
             "Zwei führen eine Seite zusammen, in der Operation oder in der Verteidigung. Die Trupps sind zwischen ihnen aufgeteilt: Jeder führt seine eigenen, und nur ihnen kann er Befehle geben.",
-            "Die Trupps deines Mitspielers stehen in der Truppliste blasser, ihre Soldaten haben einen hellblauen Ring. Bauen, Trupps anfordern und Artillerie rufen können beide, der Nachschub gehört euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.",
+            "Die Trupps deines Mitspielers erkennst du am Zeichen: Es ist dunkel mit hellem Rand statt hell mit dunklem Rand, im Gelände, auf der Lagekarte und in der Truppliste. Dort stehen sie außerdem blasser, und ihre Soldaten haben einen blasseren Ring. Bauen, Trupps anfordern und Artillerie rufen können beide, der Nachschub gehört euch gemeinsam. Ein neuer Trupp gehört dem, der ihn angefordert hat.",
             "„Übergeben“ gibt die ausgewählten Trupps an deinen Mitspieler ab. Wer allein spielt, führt alle Trupps.")
         {
             Key = Controls.HandOver, Links = [Topic.Online, Topic.Pairs, Topic.PointOut],
@@ -471,7 +471,7 @@ public static class Manual
             "Wodurch eine Operation endet, stellst du vorher unter „Sieg durch“ ein. Üblich ist der Stützpunkt: Es gewinnt, wer lange genug allein am Hauptstützpunkt des Gegners steht.",
             "Mit „Rückhalt“ verliert außerdem, wer zu lange weniger verbundene Orte hält als der andere. Wer mehr hält, gewinnt Rückhalt zurück. Beide Werte stehen oben in der Mitte neben der Uhr.",
             Words.Of($"Mit „Letzter Mann“ schneidet der Fall des Stützpunkts eine Seite nur vom Nachschub ab. Verloren hat sie, wenn höchstens {rules.LastMen} Soldaten noch kämpfen können. Holt sie den Stützpunkt zurück, geht es weiter."),
-            "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du gegen den Computer trotzdem weiterspielen.")
+            "Mit einem Zeitlimit gewinnt am Ende, wer mehr Orte hält. Ist die Partie entschieden, kannst du trotzdem weiterspielen. Im Mehrspieler geht es weiter, sobald alle Spieler „Weiterspielen“ gewählt haben. Danach entscheidet nichts mehr.")
         {
             Links = [Topic.Sites, StructureKind.Base],
         };
@@ -496,9 +496,14 @@ public static class Manual
     private static IEnumerable<ManualPage> Signs()
     {
         yield return new(Topic.SquadSigns, "Eigene Trupps", "Ein blaues Rechteck ist ein eigener Trupp, das Zeichen darin seine Art. Ein Punkt darüber steht für einen großen Trupp, ein durchgestrichener Kreis für einen kleinen.",
-            "Hat der Trupp Ausfälle, zeigt ein Balken darunter, wie viele noch kämpfen können: grün, gelb, rot.")
+            "Hat der Trupp Ausfälle, zeigt ein Balken darunter, wie viele noch kämpfen können: grün, gelb, rot.",
+            "Ein dunkles Rechteck mit hellem Rand gehört zu deiner Seite, aber jemand anders führt den Trupp: dein Mitspieler oder ein Verbündeter. Ihm kannst du keine Befehle geben.")
         {
-            Signs = [.. Enum.GetValues<SquadType>().Select(type => new ManualSign(TacticalSign.OfSquad(type), OperationText.NameOf(type), ""))],
+            Signs =
+            [
+                .. Enum.GetValues<SquadType>().Select(type => new ManualSign(TacticalSign.OfSquad(type), OperationText.NameOf(type), "")),
+                new(TacticalSign.OfSquad(SquadType.Rifle) with { IsLed = false }, "Trupp des Mitspielers", "Gehört zu deiner Seite, folgt aber jemand anderem."),
+            ],
         };
         yield return new(Topic.EnemySigns, "Gegner", "Rote Rauten sind Gegner. Stehen mehrere nah beieinander, haben sie ein gemeinsames Zeichen. Die Zeichen darin sind dieselben wie bei deinen Trupps.")
         {
@@ -510,7 +515,7 @@ public static class Manual
             ],
             Links = [Topic.Sight],
         };
-        yield return new(Topic.MarkSigns, "Einzelne Soldaten", "Über einzelnen Soldaten stehen Zeichen, wenn etwas nicht stimmt. Ein weißer Ring am Boden ist ein eigener Soldat, ein roter ein Gegner in Sicht.")
+        yield return new(Topic.MarkSigns, "Einzelne Soldaten", "Über einzelnen Soldaten stehen Zeichen, wenn etwas nicht stimmt. Ein weißer Ring am Boden ist ein eigener Soldat, ein roter ein Gegner in Sicht. Ein blasser, bläulicher Ring gehört zu einem Trupp deiner Seite, den jemand anders führt.")
         {
             Facts =
             [

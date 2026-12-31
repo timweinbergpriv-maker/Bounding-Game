@@ -39,7 +39,7 @@ public sealed class Situation(IGameSession session, ArmyView army)
             if (!fit.TryGetValue(squad.Id, out var men) || inside.Contains(squad.Id)) continue;
             var strength = (float)men / Balance.Default.Squads[squad.Type].Size;
             var drill = TacticsView.DrillName(squad.Drill);
-            signs.Add(new PlacedSign(squad.Id, TacticalSign.OfSquad(squad.Type, strength < 1 ? strength : null), session.Map.ToWorld(army.PlaceOf(squad.Id)),
+            signs.Add(new PlacedSign(squad.Id, TacticalSign.OfSquad(squad.Type, strength < 1 ? strength : null) with { IsLed = army.Leads(squad.Id) }, session.Map.ToWorld(army.PlaceOf(squad.Id)),
                 Name: names[squad.Id], Note: string.Join("\n", new[] { squad.Trouble, drill }.OfType<string>()),
                 ShortNote: squad.Trouble is { } trouble ? ShortReasons.Of(trouble) : drill ?? "", IsTrouble: squad.Trouble is not null));
         }

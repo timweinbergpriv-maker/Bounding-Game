@@ -14,11 +14,11 @@ internal sealed class Table : IDisposable
     private int _lines;
 
     public Table(LineQuality? line = null, HostOptions? options = null, int packetSize = 1200, uint seed = 3, string map = MatchSetup.Village,
-        GameMode mode = GameMode.Battle, Conditions conditions = default, bool together = false, Func<Simulation, IBot[]>? opponents = null, bool pairs = false, int enemySupply = 100)
+        GameMode mode = GameMode.Battle, Conditions conditions = default, bool together = false, Func<Simulation, IBot[]>? opponents = null, bool pairs = false, int enemySupply = 100, VictoryRules? victory = null)
     {
         _line = line ?? new LineQuality();
         _network = new MemoryNetwork(packetSize);
-        Host = new HostSession(new MatchSetup(map, seed, mode, Conditions: conditions, Together: together, Pairs: pairs, EnemySupply: enemySupply), Line(_network.Host), options: options, opponents: opponents);
+        Host = new HostSession(new MatchSetup(map, seed, mode, Conditions: conditions, Together: together, Pairs: pairs, Victory: victory, EnemySupply: enemySupply), Line(_network.Host), options: options, opponents: opponents);
     }
 
     public double Now { get; private set; }

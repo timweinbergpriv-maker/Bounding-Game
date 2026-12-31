@@ -621,6 +621,7 @@ public partial class Main : Node3D
 
         if (isRunning) _runningFor += delta;
         if (_launch.RematchAfter > 0 && _runningFor > _launch.RematchAfter && _session is IRematch { WantsRematch: false } again) again.AskForRematch();
+        if (_launch.PlaysOn && _session is IPlayOn { CanPlayOn: true, WantsToPlayOn: false } on) on.AskToPlayOn();
 
         _untilLog -= delta;
         if (!_launch.IsLogged || _untilLog > 0) return;
