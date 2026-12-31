@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Bounding.Game;
@@ -5,19 +6,26 @@ using Bounding.Game;
 namespace Bounding.Sim.Tests;
 
 /// <summary>What a squad says about itself has to fit into the narrow list of squads.</summary>
-public partial class ShortReasonsTests
+[Collection("Words")]
+public partial class ShortReasonsTests : IDisposable
 {
     private static readonly string[] Sources = [.. Directory.EnumerateFiles(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "src", "Sim"), "*.cs").Select(File.ReadAllText)];
 
-    [Fact]
-    public void Every_reason_has_a_form_that_fits_into_the_list()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Every_reason_has_a_form_that_fits_into_the_list(bool isEnglish)
     {
         var reasons = Sources.SelectMany(source => Said().Matches(source)).SelectMany(said => Quoted().Matches(said.Value))
             .Select(text => text.Groups[1].Value).Where(text => !text.EndsWith('.')).Distinct().ToList();
+        if (isEnglish) Words.Use(Words.Read(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "game", "text", "en.json"))), CultureInfo.GetCultureInfo("en-GB"));
 
         Assert.True(reasons.Count > 40, $"Only {reasons.Count} reasons found.");
-        Assert.All(reasons, reason => Assert.True(ShortReasons.Of(reason).Length <= ShortReasons.MostLetters, $"„{ShortReasons.Of(reason)}“ is too long for the list. Add a short form to ShortReasons."));
+        // A text that nobody has translated yet stays German and is not measured in English.
+        Assert.All(reasons.Where(reason => !isEnglish || Words.Find(reason) is not null), reason => Assert.True(ShortReasons.Of(reason).Length <= ShortReasons.MostLetters, $"„{ShortReasons.Of(reason)}“ is too long for the list. Add a short form to ShortReasons."));
     }
+
+    public void Dispose() => Words.UseGerman();
 
     [Fact]
     public void Every_reason_with_a_short_form_is_still_said()
