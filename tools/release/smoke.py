@@ -20,9 +20,9 @@ BAD = ("SCRIPT ERROR", "Exception", "handle_crash", "FEHLER:")
 BAD_IN_CHECK = ("handle_crash", "FEHLER:")
 
 STARTS = [
-    ("Bildprüfung", ["res://scenes/PictureCheck.tscn"], 600, BAD_IN_CHECK),
+    ("Bildprüfung", ["--", "--check"], 600, BAD_IN_CHECK),
     ("Weg ins Hauptmenü", ["--quit-after", "600"], 300, BAD),
-    ("Operation gegen den Computer", ["--quit-after", "900", "res://scenes/Main.tscn", "--", "--mode=operation", "--demo"], 400, BAD),
+    ("Operation gegen den Computer", ["--quit-after", "900", "--", "--mode=operation", "--demo"], 400, BAD),
 ]
 
 
