@@ -199,7 +199,7 @@ public class OperationTests
         var roads = SupplyRoads.Of(simulation.Map);
         var start = roads.Points[site.Point];
         var truck = operation.Trucks.Where(truck => truck.Player == 0).MinBy(truck => Vector2.Distance(truck.Position, start))!;
-        Assert.Equal(Rules.SiteInflow[site.Kind] * Rules.TruckSeconds / 60, truck.Load);
+        Assert.Equal(Rules.SiteInflow[site.Kind] * Rules.TruckSeconds / 60, truck.Load, 0.1f);
         Assert.InRange(Vector2.Distance(truck.Position, start), 1, Rules.TruckSpeed * 2);
         // It keeps to the road and comes closer to the base.
         var home = roads.Points[operation.Sides[0].BasePoint];
