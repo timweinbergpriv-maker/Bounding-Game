@@ -85,6 +85,9 @@ internal static class Reporter
         return isFree && !soldier.IsDazed && soldier.World.Tick < soldier.RefillsUntil ? Gesture.Refilling : gesture;
     }
 
+    /// <summary>What is said of a squad that has work to do and goes to it once a fight is over.</summary>
+    internal const string WorkWaits = "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";
+
     private const float OnTheWayMetres = 10;
 
     /// <summary>How long after the last shot at it a squad still counts as under fire for what is said about it.</summary>
@@ -128,7 +131,7 @@ internal static class Reporter
         if (fit.All(m => m.Weapon.Total == 0)) return "Keine Munition";
         if (squad.IsLeaderless) return "Truppführer ausgefallen";
         if (squad.Tactics.Report is { } report) return report;
-        if (squad.Tactics.HasWorkWaiting) return "Stellungsbau unterbrochen, geht nach dem Gefecht weiter";
+        if (squad.Tactics.HasWorkWaiting) return WorkWaits;
         if (squad.Reasons.IsCutOff && squad.HasDestination) return "Findet keinen Weg zum Ziel";
         if (world.Drones.TeamOf(squad)?.Obstacle is { } obstacle) return obstacle;
         if (LeftBehind((squad.Vehicle?.Riders ?? squad).Members) is { } left) return left;

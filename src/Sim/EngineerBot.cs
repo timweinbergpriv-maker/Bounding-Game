@@ -32,7 +32,7 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <summary>So long after the order at the latest the squad has to be at work. If it is not, fire or something else has stopped it.</summary>
     private const int TicksUntilAtWork = 4 * Simulation.TicksPerSecond;
 
-    /// <summary>Work that was begun goes on by itself after a fight. They are given so long for that.</summary>
+    /// <summary>Work goes on by itself after a fight, also when the order for it came during one. They are given so long for that.</summary>
     private const int TicksToGoOn = 45 * Simulation.TicksPerSecond;
 
     /// <summary>Whoever broke off comes away first, before he gets another job. New orders under fire would lead nowhere.</summary>
@@ -73,7 +73,7 @@ internal sealed class EngineerBot(int player, GameMap map)
     private static readonly WorkValues Rules = Balance.Default.Works;
 
     /// <summary>One piece of work: a line to build, or a place to clear.</summary>
-    private readonly record struct Job(bool Clears, WorkKind Kind, Vector2 From, Vector2 To, [field: IfMissing(false)] bool IsPosition = false, [field: IfMissing(false)] bool IsBridge = false)
+    private readonly record struct Job(bool Clears, WorkKind Kind, Vector2 From, Vector2 To, [field: IfMissing(false)] bool IsPosition = false, [field: IfMissing(false)] bool IsBridge = false, [field: IfMissing(false)] bool Demolishes = false)
     {
         public Vector2 Middle => (From + To) / 2;
     }
@@ -100,7 +100,7 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <param name="commands">What the side does otherwise. Orders to machine guns in it are bent towards a nest close by.</param>
     public void Think(Snapshot snapshot, OperationState state, bool builds, bool hasMetVehicles, bool hasMetDrones, List<Command> commands, bool buildsPositions = false, Func<int, bool>? isLodged = null)
     {
-        var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
+        var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Severe).ToLookup(man => man.SquadId);
         var squads = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any()).ToList();
         Man(snapshot, squads, men, commands, isLodged);
 
@@ -124,15 +124,16 @@ internal sealed class EngineerBot(int player, GameMap map)
         _avoided.RemoveAll(avoided => snapshot.Tick - avoided.Tick > TicksAvoided);
         if (_job is { } job)
         {
-            if (crew.Drill == Drill.Build || job.IsBridge && snapshot.Bridges.Any(work => work is { Deed: Deed.Mend, IsIdle: false })) _atWork = snapshot.Tick;
+            if (crew.Drill == Drill.Build || job.IsBridge && snapshot.Bridges.Any(work => !work.IsIdle && work.Deed == (job.Demolishes ? Deed.Demolish : Deed.Mend))) _atWork = snapshot.Tick;
             var hasBegun = _atWork >= _orderedAt;
-            var isStopped = snapshot.Tick - Math.Max(_atWork, _orderedAt) >= (hasBegun ? TicksToGoOn : TicksUntilAtWork);
+            var isStopped = snapshot.Tick - Math.Max(_atWork, _orderedAt) >= (hasBegun || crew.Trouble == Reporter.WorkWaits ? TicksToGoOn : TicksUntilAtWork);
             if (IsDone(snapshot, job))
             {
                 _job = null;
-                _next = snapshot.Tick + (job.Clears || job.IsBridge ? 0 : TicksBetweenJobs);
+                _next = snapshot.Tick + (job.Clears || job.IsBridge || Cost(job.Kind) == 0 ? 0 : TicksBetweenJobs);
             }
-            else if (IsDangerous(snapshot, job.Middle, job.IsBridge ? CloseToBridge : 1) || IsDangerous(snapshot, here, job.IsBridge ? CloseToBridge : 1) || isStopped)
+            // On the long way to a bridge much can change there, so they only look at it once they are near.
+            else if ((IsDangerous(snapshot, job.Middle, job.IsBridge ? CloseToBridge : 1) && !(job.Demolishes && Vector2.Distance(here, job.Middle) > Danger)) || IsDangerous(snapshot, here, job.IsBridge ? CloseToBridge : 1) || isStopped)
             {
                 // They come back to it once it is quiet there.
                 _avoided.Add((job.Middle, snapshot.Tick));
@@ -148,6 +149,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         var enemyHome = state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
             .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
         var next = mend ?? (snapshot.Tick >= _next ? Clearing(snapshot, state, home, here) : null);
+        if (next is null && buildsPositions && snapshot.Tick >= _next) next = Demolishing(snapshot, state, home, enemyHome, here);
         // Walls and squads come before wire: only a side that has all its buildings spends anything on that.
         if (next is null && builds && snapshot.Tick >= _next && own.Exists(structure => structure is { Kind: StructureKind.AidStation, Built: >= 1 }))
             next = (buildsPositions ? Position(snapshot, state, enemyHome) : null) ?? Building(snapshot, state, home, enemyHome, hasMetVehicles, hasMetDrones);
@@ -164,10 +166,10 @@ internal sealed class EngineerBot(int player, GameMap map)
     private void Order(Snapshot snapshot, int crew, Job job, List<Command> commands)
     {
         _orderedAt = snapshot.Tick;
-        commands.Add(job.IsBridge ? new ActCommand([crew], Deed.Mend, job.From) : job.IsPosition ? new ActCommand([crew], Deed.Entrench, job.To) : job.Clears ? new ActCommand([crew], Deed.Clear, job.From) : new FortifyCommand([crew], job.Kind, job.From, job.To));
+        commands.Add(job.IsBridge ? new ActCommand([crew], job.Demolishes ? Deed.Demolish : Deed.Mend, job.From) : job.IsPosition ? new ActCommand([crew], Deed.Entrench, job.To) : job.Clears ? new ActCommand([crew], Deed.Clear, job.From) : new FortifyCommand([crew], job.Kind, job.From, job.To));
     }
 
-    private bool IsDone(Snapshot snapshot, Job job) => job.IsBridge ? !Fallen(snapshot).Any(bridge => bridge.Centre == job.From) : job.Clears
+    private bool IsDone(Snapshot snapshot, Job job) => job.IsBridge ? Fallen(snapshot).Any(bridge => bridge.Centre == job.From) == job.Demolishes : job.Clears
         ? !snapshot.Works.Any(work => IsHostile(work) && Vector2.Distance(Place(work), job.From) <= Rules.ClearRadius)
         : job.IsPosition ? Roofs(snapshot, player, job.From) >= RoofsOfPosition : IsBuilt(snapshot, job);
 
@@ -238,6 +240,36 @@ internal sealed class EngineerBot(int player, GameMap map)
         return null;
     }
 
+    /// <summary>
+    /// A side that holds fewer places than the enemy blows up the bridge on his way to its foremost one. He then has to come round
+    /// by another one, and his lorries as well. Never a bridge its own lorries use, and never the last one, or neither side could end the match.
+    /// </summary>
+    private Job? Demolishing(Snapshot snapshot, OperationState state, Vector2 home, Vector2 enemyHome, Vector2 here)
+    {
+        if (map.Bridges.Count == 0 || state.Supply < Balance.Default.Bridges.ChargeCost
+            || !state.Sites.Any(site => site.Owner == player) || state.Sites.Count(site => site.Owner == player) > state.Sites.Count(site => site.Owner == 1 - player)) return null;
+        _roads ??= SupplyRoads.Of(map);
+        var fallen = Fallen(snapshot).ToList();
+        var closed = new bool[_roads.Points.Count];
+        for (var point = 0; point < closed.Length; point++) closed[point] = fallen.Exists(bridge => bridge.IsOnSpan(_roads.Points[point]));
+        var front = state.Sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home).MinBy(place => Vector2.Distance(place, enemyHome));
+        var (start, end) = (_roads.NearestTo(front), _roads.NearestTo(enemyHome));
+        if (start < 0 || end < 0) return null;
+        var ways = _roads.WaysFrom(end, closed);
+        var way = new HashSet<int>();
+        for (var point = start; ways[point] >= 0 && way.Add(point); point = ways[point]) { }
+        // The one on the direct way first. While there is fighting at it, the others: each that is gone is one place less to watch.
+        foreach (var bridge in map.Bridges.Where(bridge => !fallen.Contains(bridge))
+            .OrderBy(bridge => way.Any(point => bridge.IsOnSpan(_roads.Points[point])) ? 0 : 1).ThenBy(bridge => Vector2.Distance(bridge.Centre, front)))
+        {
+            if (IsAvoided(bridge.Centre) || IsDangerous(snapshot, bridge.Centre)) continue;
+            if (state.Roads.Length == _roads.Points.Count && Enumerable.Range(0, state.Roads.Length).Any(point => state.Roads[point] > 0 && bridge.IsOnSpan(_roads.Points[point]))) continue;
+            if (!map.AreConnected(map.CellOf(here), map.CellOf(bridge.End(false))) && !map.AreConnected(map.CellOf(here), map.CellOf(bridge.End(true)))) continue;
+            if (map.HasWayAround(bridge)) return new(Clears: false, default, bridge.Centre, bridge.Centre, IsBridge: true, Demolishes: true);
+        }
+        return null;
+    }
+
     /// <summary>The nearest obstacle of the enemy on a road the side uses, at one of its places or at the next one it wants.</summary>
     private Job? Clearing(Snapshot snapshot, OperationState state, Vector2 home, Vector2 here)
     {
@@ -268,6 +300,7 @@ internal sealed class EngineerBot(int player, GameMap map)
             .OrderBy(site => Vector2.Distance(site.Position, enemyHome)).Take(Strongholds)
             .Append(new SiteState(home, BaseRadius, SiteKind.Farm, player, -1, 0, IsLinked: true));
         var foremost = true;
+        var isSaving = false;
         foreach (var site in strongholds)
         {
             var isBase = site.Position == home;
@@ -278,9 +311,10 @@ internal sealed class EngineerBot(int player, GameMap map)
             foreach (var job in Plans(site, ahead, home, nests, nests.Count < guns, hasDugout ? isBase ? DugoutAtBase : -DugoutBehind : null, hasMetVehicles, hasMetDrones))
             {
                 if (IsBuilt(snapshot, job) || IsAvoided(job.Middle) || IsDangerous(snapshot, job.Middle)) continue;
-                // Saving up for the first thing it lacks is better than doing whatever is cheap.
+                // Saving up for the first thing it lacks is better than doing whatever is cheap. A trench costs nothing, so they dig one while they wait.
                 var cost = Pieces(job.Kind, Vector2.Distance(job.From, job.To)) * Cost(job.Kind);
-                return cost == 0 || state.Supply >= cost + Reserve ? job : null;
+                if (cost == 0 || (!isSaving && state.Supply >= cost + Reserve)) return job;
+                isSaving = true;
             }
         }
         return null;

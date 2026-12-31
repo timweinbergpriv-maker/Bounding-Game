@@ -12,7 +12,7 @@ public class OperationBotTests
 
     private static Simulation Operation(string code, uint seed)
     {
-        var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
+        var map = code == "village" ? VillageMatch.CreateMap() : MapCatalog.Find(code) is { } known ? known.Create() : MapGenerator.Create(MapSettings.FromCode(code)!);
         var simulation = new Simulation(map, seed);
         simulation.BeginOperation();
         return simulation;
@@ -388,6 +388,21 @@ public class OperationBotTests
         // They look towards the enemy, and hold the place from in there.
         Assert.All(houses, order => Assert.True(Vector2.Dot(Formations.Direction(order.Facing!.Value), simulation.World.Operation!.Sides[0].Base.Centre - order.Target) > 0));
         Assert.All(houses, order => Assert.Contains(simulation.World.Operation!.Sites, site => Vector2.Distance(site.Position, order.Target) <= 20));
+    }
+
+    /// <summary>What is left of a squad waits at the base for replacements, and does so in a house if one stands close enough.</summary>
+    [Fact]
+    public void Whoever_stays_at_the_base_does_so_in_a_house_there()
+    {
+        var simulation = Operation("winter-1", 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        var squad = simulation.AddSquad(1, SquadType.Rifle, home + new Vector2(0, 14), 0);
+        foreach (var man in squad.Members.Skip(2).ToList()) simulation.World.Combat.Strike(man, Wound.Dead);
+        simulation.World.Operation.Sides[1].Supply = 0;
+        Play(simulation, 5, [new OperationBot(1, simulation.Map)]);
+        Assert.NotNull(simulation.Map.HouseAt(squad.OrderCentre));
+        Assert.InRange(Vector2.Distance(squad.OrderCentre, home), 0, Balance.Default.Operation.BaseRadius + 4);
     }
 
     /// <summary>Once it knows of vehicles, a crew with rockets goes behind cover from where it has the road in view.</summary>
