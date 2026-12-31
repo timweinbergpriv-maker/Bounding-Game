@@ -186,6 +186,14 @@ internal sealed class Destruction(World world)
         }
     }
 
+    /// <summary>Damages a house before the match begins, so that both sides know it no other way.</summary>
+    public void Ruin(Building house, float damage)
+    {
+        var number = world.Map.Buildings.IndexOf(house);
+        Strain(number, damage * Rules.HouseStrength * 2 * (house.Width + house.Depth));
+        for (var player = 0; player < 2; player++) _houses[number].KnownTo[player] = house.Damage;
+    }
+
     /// <summary>A bridge has fallen or been mended.</summary>
     /// <param name="player">Who knows of it at once, or -1 for both sides: a blast like that nobody misses.</param>
     public void NoteBridge(int number, bool isDown, int player)
