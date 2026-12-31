@@ -64,7 +64,7 @@ internal static class JuliMission
 
     /// <summary>In front of the attack on the trench the company's own mortars fire at it.</summary>
     private const int OwnShellsFrom = 45;
-    private const int OwnShellsUntil = 105;
+    private const int OwnShellsUntil = 65;
     private const float SafeFromOwnShells = 28;
     private const int RetakeEnds = 660;
     private const int MenToRetake = 4;
@@ -83,10 +83,10 @@ internal static class JuliMission
     /// <summary>What lies in the two trenches when the top was lost in May.</summary>
     private static readonly (string Name, SquadType Type, int Men, Vector2 Place)[] Garrison =
     [
-        ("Graben 1", SquadType.Rifle, 5, new(191, 194)),
-        ("Graben 2", SquadType.Rifle, 5, new(191, 218)),
+        ("Graben 1", SquadType.Rifle, 8, new(191, 194)),
+        ("Graben 2", SquadType.Rifle, 8, new(191, 218)),
         ("Graben MG", SquadType.MachineGun, 3, new(191, 206)),
-        ("Posten", SquadType.Rifle, 6, new(EnemyTrench.X, 196)),
+        ("Posten", SquadType.Rifle, 8, new(EnemyTrench.X, 196)),
         ("Posten MG", SquadType.MachineGun, 3, new(EnemyTrench.X, 212)),
     ];
 
@@ -133,6 +133,9 @@ internal static class JuliMission
         new("Norden 2", SquadType.Rifle, 7, 45, new(374, 140), [new(316, 140), new(258, 144), new(216, 156), new(191, 186)]),
         new(Fresh, SquadType.Rifle, 7, 90, new(374, 196), [new(316, 192), new(266, 188), new(226, 190), new(191, 196)]),
     ];
+
+    /// <summary>Whoever has lost the trench that morning wants it back, and sends stronger squads for it.</summary>
+    private const int MenAfterRetaking = 9;
 
     /// <summary>With fewer men than this nobody can hold the trench through the night.</summary>
     private const int LeastToHold = 10;
@@ -250,7 +253,7 @@ internal static class JuliMission
             :
             [
                 "Die Kuppe haben sie seit Mai. Ihr liegt am Hang dahinter, und ein Laufgraben führt von euch bis zu ihnen hinauf.",
-                "Heute Morgen nehmt ihr den Graben zurück. Dort sitzen zwei Gruppen und ein MG. Unsere Mörser schießen eine Minute lang auf sie, dann stürmt ihr. Seid ihr oben, werden sie von Osten kommen und ihn wiederhaben wollen.",
+                "Heute Morgen nehmt ihr den Graben zurück. Dort sitzen zwei Gruppen und ein MG. Unsere Mörser schießen kurz auf sie, dann stürmt ihr. Seid ihr oben, werden sie von Osten kommen und ihn wiederhaben wollen.",
             ];
         briefing.Add("Vor dem Graben liegen drei Verwundete vom Dritten Zug, seit heute Nacht. Holt sie, wenn es geht. Aber nicht um jeden Preis.");
         if (IsReady(platoon, Cast.Harms)) briefing.Add("Bei euch sind seit gestern neue Leute, einer davon heißt Harms. Sie waren noch nie im Gefecht. Lasst sie nicht allein, stellt immer jemand Erfahrenen daneben.");
@@ -454,7 +457,7 @@ internal static class JuliMission
         var seconds = second - since;
         // If the enemy has the top anyway, he sends only one squad to those who are there.
         var coming = Last.Where(enemy => enemy.Name == Fresh ? stage.Note(Answer) == Accepted : isHeld || enemy.Name == "Mitte 2").ToList();
-        foreach (var enemy in coming) (enemy with { At = enemy.At + since }).Update(stage);
+        foreach (var enemy in coming) (enemy with { At = enemy.At + since, Men = HeldInMay(stage) ? enemy.Men : MenAfterRetaking }).Update(stage);
         if (isHeld && seconds is >= LastShellsFrom and < LastShellsUntil) ShellTop(stage, second);
 
         var isBeaten = isHeld && seconds > LeastSecondsOfLast && InTrench(stage.Enemies) == 0
