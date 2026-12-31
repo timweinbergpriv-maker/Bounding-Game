@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Bounding.Sim;
 
 /// <summary>
@@ -21,7 +23,8 @@ public readonly record struct WeatherState(Weather Now, Weather Next, float Shar
     /// <summary>How much there is of one kind of weather, from 0 to 1.</summary>
     public float Of(Weather weather) => (Now == weather ? 1 - Share : 0) + (Next == weather ? Share : 0);
 
-    /// <summary>How far one sees through the air. While it turns the veil grows evenly, not the distance.</summary>
+    /// <summary>How far one sees through the air. While it turns the veil grows evenly, not the distance. Endless in clear air, which JSON cannot write.</summary>
+    [JsonIgnore]
     public float Sight
     {
         get
