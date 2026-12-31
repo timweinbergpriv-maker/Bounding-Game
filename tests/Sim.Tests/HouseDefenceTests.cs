@@ -235,7 +235,8 @@ public class HouseDefenceTests
     public void In_a_room_under_fire_nobody_shows_his_head_above_the_sill_unless_he_fires_or_moves()
     {
         int watched = 0, shown = 0;
-        Parallel.For(1, 9, seed =>
+        // Few men stand about in the room any more, so it takes more fights to see enough of them.
+        Parallel.For(1, 21, seed =>
         {
             var (simulation, defenders, _, _) = Held((uint)seed, enemyFires: true);
             var map = simulation.Map;

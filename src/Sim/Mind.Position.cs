@@ -94,12 +94,15 @@ internal sealed partial class Mind
         // Behind a house most covered places are as blind as his own: only those with a line count.
         var candidates = new List<(float Distance, int Cell)>();
         var promised = Floor == 0 ? PromisedToComrades() : [];
+        var onlookers = Onlookers(target);
+        var isBare = IsLaidBare(self.Position, onlookers);
         covered.Sort();
         foreach (var (distance, cell) in covered.Take(MostCoveredPlacesTried))
         {
             if (candidates.Count >= CoverCandidates) break;
             if (promised.Contains(cell) || IsBehindTheLine(cell % world.Map.Width, cell / world.Map.Width, target.Position - world.Map.Centre(cell))) continue;
-            if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target)) candidates.Add((distance, cell));
+            // In a house he fires over a sill: through the open door the enemy would see all of him, also on his way.
+            if (IsOpenTo(cell, here) && CanFireFrom(world.Map.Centre(cell), target) && IsOutOfView(world.Map.Centre(cell), onlookers, isBare)) candidates.Add((distance, cell));
         }
 
         // Without fire on him he may also step into the open: a few places around him stand for all of them.
