@@ -605,6 +605,41 @@
   "spoken": "Deine Trupps sind ausgefallen. Das passiert, versuch es einfach noch einmal."
  },
  {
+  "name": "tutorial_armour/between",
+  "shown": "Zwischen den beiden steht der Schützenpanzer. Er nimmt wie der Transportpanzer einen Trupp mit und schießt mit seiner Maschinenkanone auf Soldaten, Häuser und leichte Panzer. Gegen die dicke Front eines Kampfpanzers richtet er nichts aus. Lass ihn deshalb hinter seinem Trupp stehen und ihm Feuerschutz geben.",
+  "spoken": "Zwischen den beiden steht der Schützenpanzer. Er nimmt wie der Transportpanzer einen Trupp mit und schießt mit seiner Maschinenkanone auf Soldaten, Häuser und leichte Panzer. Gegen die dicke Front eines Kampfpanzers richtet er nichts aus. Lass ihn deshalb hinter seinem Trupp stehen und ihm Feuerschutz geben."
+ },
+ {
+  "name": "tutorial_drones/gun",
+  "shown": "Hast du genug Nachschub, hol dir in einer Operation einen Flugabwehrpanzer. Sein Radar findet Drohnen lange, bevor jemand sie hört, und er schießt sie ab. Deine eigenen Drohnen stört er nicht. Stell ihn frei hin, ein Stück hinter deine Leute, denn seine Panzerung ist dünn.",
+  "spoken": "Hast du genug Nachschub, hol dir in einer Operation einen Flugabwehrpanzer. Sein Radar findet Drohnen lange, bevor jemand sie hört, und er schießt sie ab. Deine eigenen Drohnen stört er nicht. Stell ihn frei hin, ein Stück hinter deine Leute, denn seine Panzerung ist dünn."
+ },
+ {
+  "name": "tutorial_night/changing_weather",
+  "shown": "Du kannst das Wetter auch auf „Wechselhaft“ stellen. Dann schlägt es während der Partie um, und etwa eine Minute vorher steht oben im Bild, was kommt. Nutz Regen, Nebel oder einen Sandsturm in der Wüste, um ungesehen vorzurücken. Im Sandsturm fliegt keine Drohne.",
+  "spoken": "Du kannst das Wetter auch auf „Wechselhaft“ stellen. Dann schlägt es während der Partie um, und etwa eine Minute vorher steht oben im Bild, was kommt. Nutz Regen, Nebel oder einen Sandsturm in der Wüste, um ungesehen vorzurücken. Im Sandsturm fliegt keine Drohne."
+ },
+ {
+  "name": "tutorial_night/night_flares",
+  "shown": "In einer Operation kann die Artillerie nachts Leuchtgeschosse schießen. Sie erhellen eine Stelle für gut eine Minute, und wer darin steht, ist für alle weit zu sehen. Lass sie über dem Gegner aufgehen, nicht über deinen eigenen Leuten.",
+  "spoken": "In einer Operation kann die Artillerie nachts Leuchtgeschosse schießen. Sie erhellen eine Stelle für gut eine Minute, und wer darin steht, ist für alle weit zu sehen. Lass sie über dem Gegner aufgehen, nicht über deinen eigenen Leuten."
+ },
+ {
+  "name": "tutorial_night/snow",
+  "shown": "Liegt Schnee, kommen deine Leute abseits der Straßen langsamer voran. Plan dafür mehr Zeit ein, vor allem auf freiem Feld. Auf Straßen und auf zugefrorenen Seen geht es so schnell wie sonst, aber dort gibt es kaum Deckung.",
+  "spoken": "Liegt Schnee, kommen deine Leute abseits der Straßen langsamer voran. Plan dafür mehr Zeit ein, vor allem auf freiem Feld. Auf Straßen und auf zugefrorenen Seen geht es so schnell wie sonst, aber dort gibt es kaum Deckung."
+ },
+ {
+  "name": "tutorial_operation/op_bridge",
+  "shown": "Über Flüsse führen nur Brücken, und Pioniere können sie sprengen. Halt dafür die rechte Maustaste auf einer Brücke gedrückt und nimm „Sprengen“. Die Lastwagen beider Seiten müssen dann einen anderen Weg fahren. Mit einem Rechtsklick auf die Trümmer legen deine Pioniere eine Behelfsbrücke, wenn du den Weg selbst wieder brauchst.",
+  "spoken": "Über Flüsse führen nur Brücken, und Pioniere können sie sprengen. Halt dafür die rechte Maustaste auf einer Brücke gedrückt und nimm „Sprengen“. Die Lastwagen beider Seiten müssen dann einen anderen Weg fahren. Mit einem Rechtsklick auf die Trümmer legen deine Pioniere eine Behelfsbrücke, wenn du den Weg selbst wieder brauchst."
+ },
+ {
+  "name": "tutorial_positions/resume",
+  "shown": "Baut niemand mehr an einer Stellung, wird das Absperrband rot-weiß und ein Schild sagt, was unfertig ist. Ein Klick auf „Weiterbauen“ genügt: Die ausgewählten Trupps machen weiter, sonst der nächste freie. Nach einem Beschuss brauchst du das nicht. Da nimmt der Trupp die Spaten von selbst wieder auf, solange du ihm nichts anderes befiehlst.",
+  "spoken": "Baut niemand mehr an einer Stellung, wird das Absperrband rot-weiß und ein Schild sagt, was unfertig ist. Ein Klick auf „Weiterbauen“ genügt: Die ausgewählten Trupps machen weiter, sonst der nächste freie. Nach einem Beschuss brauchst du das nicht. Da nimmt der Trupp die Spaten von selbst wieder auf, solange du ihm nichts anderes befiehlst."
+ },
+ {
   "name": "tutorial_first_steps/pan",
   "same_as": "tutorial_camera/pan"
  },
