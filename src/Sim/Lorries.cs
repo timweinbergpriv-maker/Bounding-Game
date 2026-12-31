@@ -122,6 +122,8 @@ internal sealed class Lorries(World world)
                     var their = Formations.Direction(other.Facing);
                     // Nobody overtakes on a road like this.
                     var isFollowed = !other.IsWreck && Vector2.Dot(their, Formations.Direction(facing)) > 0.5f;
+                    // Where two roads meet each can have the other one in front. The one that set off first goes first, or both would wait.
+                    if (isFollowed && truck.Id < other.Id && Vector2.Dot(truck.Position - other.Position, their) > 0) continue;
                     if (new Hulls.Hull(other.Position, isFollowed ? Half + new Vector2(GapMetres, 3) : Half with { Y = PassingHalf }, their).Touches(isFollowed ? hull : hull with { Half = Half with { Y = PassingHalf } })
                         && (i > 0 || isFollowed)) return (metres, null, !isFollowed, true);
                 }

@@ -34,7 +34,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>With this many squads beyond those the sites need, the attack on the enemy base begins.</summary>
     private const int SpareForAttack = 3;
 
-    /// <summary>Once it holds all sites, even an easy one sends for so many squads more, or it would never take the enemy base and the operation would not end.</summary>
+    /// <summary>Once it holds nearly all sites, even an easy one sends for so many squads more, or it would never take the enemy base and the operation would not end.</summary>
     private const int MoreToFinish = 3;
 
     /// <summary>How far crews with equipment stay behind the foremost place.</summary>
@@ -106,7 +106,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
 
     private readonly record struct Unit(int Id, int Number, SquadType Type, Vector2 Centre, List<SoldierState> Men)
     {
-        public int Fit => Men.Count;
+        public int Fit => Men.Count(man => man.Wound < Wound.Severe);
         public bool Fights => Type.IsFighting() && Type != SquadType.Engineer;
 
         /// <summary>How far the man who is farthest from the building stands from its walls.</summary>
@@ -125,7 +125,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
         foreach (var squad in snapshot.Squads)
             if (squad.Player == player) _numbers.TryAdd(squad.Id, _numbers.Count);
-        var units = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any())
+        // Where nobody is left who can walk, a squad waits for the medics. It must not count, or no other one would be sent for in its place.
+        var units = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any(man => man.Wound < Wound.Severe))
             .Select(squad => new Unit(squad.Id, _numbers[squad.Id], squad.Type, Centre(men[squad.Id]), [.. men[squad.Id]])).ToList();
 
         _hasMetDrones |= snapshot.Air.Drones.Any(drone => drone.Player != player);
@@ -157,7 +158,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         int Count(SquadType type) => units.Count(unit => unit.Type == type) + Queued(own, type);
         var fighters = Enum.GetValues<SquadType>().Where(type => type.IsFighting() && type != SquadType.Engineer).Sum(Count);
         // In a larger operation the same level has as much larger an army.
-        var most = (Skill.MostFighters + (state.Sites.All(site => site.Owner == player) ? MoreToFinish : 0)) * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
+        var most = (Skill.MostFighters + (IsFinishing(state) ? MoreToFinish : 0)) * Rules.Forces[state.Force].StartMen / Rules.Forces[ForceSize.Small].StartMen;
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
@@ -278,7 +279,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
         var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
             .MinBy(place => Vector2.Distance(place, enemyHome));
-        if (state.BaseFall <= 0) LieInWait(snapshot, free, front, enemyHome, commands);
+        // With hardly anything left to take but the enemy base, the crews with rockets are needed there: a single vehicle can hold it against everybody else.
+        var isFinishing = IsFinishing(state);
+        if (state.BaseFall <= 0 && !isFinishing) LieInWait(snapshot, free, front, enemyHome, commands);
         if (state.BaseFall > 0) targets.Add(new(home, free.Count));
         else if (isNear) targets.Add(new(home, 2));
         // Right in front of a place the enemy holds one squad alone does not open it. The road is free again once that place has been taken.
@@ -326,7 +329,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             var damage = snapshot.Vehicles.Where(vehicle => vehicle.SquadId == crew.Id).Select(vehicle => vehicle.Damage).FirstOrDefault();
             var isAtHome = Vector2.Distance(crew.Centre, home) < Rules.RefillRange;
             var goal = damage > (isAtHome ? 0 : NeedsRepair) ? home : _attacks && !CanStorm ? enemyHome : foremost ?? front;
-            var place = goal == home || Vector2.Distance(goal, home) <= VehicleMetres ? home : goal + Vector2.Normalize(home - goal) * VehicleMetres;
+            var place = goal == home || Vector2.Distance(goal, home) <= VehicleMetres ? home
+                : goal == enemyHome && isFinishing ? goal : goal + Vector2.Normalize(home - goal) * VehicleMetres;
             Send(snapshot, crew, new Order(Place(crew, place)), commands);
         }
 
@@ -337,6 +341,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         Target NeededAt(SiteState site) => new(site.Position, site.Owner < 0 && _held[site.Position] == 0 ? 1 : 2);
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
+
+    /// <summary>Hardly anything is left to take but the enemy base: all sites are its own, or on a map with many of them all but a fifth.</summary>
+    private bool IsFinishing(OperationState state) => state.Sites.Count(site => site.Owner != player) * 5 <= state.Sites.Length;
 
     private Vector2 EnemyHome(OperationState state, Vector2 home) => state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
         .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();

@@ -329,7 +329,7 @@
     "siteRadius": { "Farm": 30, "Village": 30, "Town": 40 }, "villageHouses": 4, "townHouses": 12, "houseRange": 45,
     "captureSeconds": 20, "fullCaptureCrew": 8, "fadeSeconds": 40, "knowRange": 60,
     "blockRange": 20, "blockSeconds": 20,
-    "truckSeconds": 30, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
+    "truckSeconds": 30, "truckSites": 3, "truckSpeed": 8, "ambushRange": 15, "ambushSeconds": 5,
     "baseLeft": 0.25, "baseBurns": 0.5, "hitNewsSeconds": 10, "unloadSeconds": 4,
     "outpost": { "roadRange": 18, "spacing": 60, "most": 3, "stock": 120, "load": 40, "reserve": 60, "range": 30, "fallRange": 12, "fallSeconds": 20 },
     "magazineCost": 0.5, "magazineSeconds": 4,

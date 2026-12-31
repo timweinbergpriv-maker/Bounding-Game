@@ -416,6 +416,42 @@ public class OperationBotTests
     }
 
     [Fact]
+    public void Crews_with_rockets_leave_their_ambush_for_the_attack_that_ends_the_operation()
+    {
+        var simulation = Operation(Generated, 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var operation = simulation.World.Operation!;
+        foreach (var site in operation.Sites) site.Owner = site.KnownOwner[0] = site.KnownOwner[1] = 1;
+        var front = operation.Sites.MinBy(site => Vector2.Distance(site.Position, operation.Sides[0].Base.Centre))!.Position;
+        var crew = simulation.AddSquad(1, SquadType.AntiTank, front, 0);
+        simulation.AddSquad(1, SquadType.Rifle, front, 0);
+        // The last man of the enemy sits in a vehicle in his base.
+        simulation.AddSquad(0, SquadType.AntiAir, operation.Sides[0].Base.Centre + new Vector2(0, 14), 0);
+        var seen = simulation.AddSquad(0, SquadType.Carrier, front + new Vector2(20, 0), 0).Vehicle!;
+        (seen.Damage, seen.IsWreck) = (1, true);
+        Play(simulation, 60, [new OperationBot(1, simulation.Map)]);
+        Assert.InRange(Vector2.Distance(crew.OrderCentre, operation.Sides[0].Base.Centre), 0, 15);
+    }
+
+    [Fact]
+    public void For_a_squad_of_nobody_but_badly_wounded_men_it_sends_for_another_one()
+    {
+        var simulation = Operation(Generated, 3);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) man.Condition.Evacuate();
+        var side = simulation.World.Operation!.Sides[1];
+        side.Supply = 2000;
+        // As many as an easy one wants, and none of them can walk.
+        for (var i = 0; i < Balance.Default.Opponents[BotLevel.Easy].MostFighters; i++)
+        {
+            var squad = simulation.AddSquad(1, SquadType.Rifle, simulation.World.Operation.Sites[0].Position + new Vector2(6 * i, 0), 0);
+            foreach (var man in squad.Members.ToList()) simulation.World.Combat.Strike(man, man == squad.Members[1] ? Wound.Severe : Wound.Dead);
+        }
+        var before = simulation.Squads.Count(squad => squad is { Player: 1, Type: SquadType.Rifle });
+        Play(simulation, 420, [new OperationBot(1, simulation.Map, BotLevel.Easy)]);
+        Assert.True(simulation.Squads.Count(squad => squad is { Player: 1, Type: SquadType.Rifle }) > before);
+    }
+
+    [Fact]
     public void A_saved_operation_keeps_how_well_the_computer_plays()
     {
         var simulation = Operation("village", 1);
