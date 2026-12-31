@@ -34,6 +34,9 @@ public sealed class Stage
     public int Player { get; }
     public GameMap Map => _simulation.Map;
 
+    /// <summary>What chance goes by in this match. The same match always has the same one.</summary>
+    public uint Seed => _simulation.Seed;
+
     /// <summary>Who went into this mission of the campaign.</summary>
     public Platoon? Platoon { get; }
 
@@ -136,6 +139,14 @@ public sealed class Stage
         if (!Has(enemy)) return false;
         var men = this[enemy].Members.Select(man => man.Id).ToHashSet();
         return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact => contact.IsVisible && men.Contains(contact.EnemyId)));
+    }
+
+    /// <summary>Whether somebody of the player has known within the last seconds where a man of this enemy squad is, also from a drone.</summary>
+    public bool IsKnown(string enemy, float seconds)
+    {
+        var men = this[enemy].Members.Select(man => man.Id).ToHashSet();
+        return Squads.SelectMany(squad => squad.Fit).Any(man => man.Knowledge.Contacts.Any(contact =>
+            men.Contains(contact.EnemyId) && contact.Kind != ContactKind.Unknown && contact.Tick >= _simulation.Tick - seconds * Simulation.TicksPerSecond));
     }
 
     /// <summary>Where a squad has known enemies to be within the last seconds, the latest first.</summary>
@@ -267,6 +278,9 @@ public sealed class Stage
 
     /// <summary>Has a smoke shell come down at this place.</summary>
     public void Smoke(Vector2 place) => _simulation.World.Smoke.Add(place);
+
+    /// <summary>Has a flare burn over this place. It lights up both sides.</summary>
+    public void Flare(Vector2 place) => _simulation.World.Flares.Add(place);
 
     /// <summary>Lets a house look as if it had been fired at long ago, which both sides know. From a damage of 1 on it is a heap of rubble.</summary>
     public void Ruin(Building house, float damage) => _simulation.World.Destruction.Ruin(house, damage);
