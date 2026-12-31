@@ -47,11 +47,12 @@ public partial class EndingScreen(Scenario mission, Platoon before, MissionEndin
             list.AddChild(Paragraph(title, 18, MenuStyle.Light, isBold: true));
             list.AddChild(Rule());
             foreach (var member in members)
-                list.AddChild(Paragraph(title == "Verwundet" ? Words.Of($"{member.Name}, {(member.Away == 1 ? "fehlt einen Einsatz" : Words.Of($"fehlt {member.Away} Einsätze"))}") : member.Name, 17, MenuStyle.Light));
+                list.AddChild(Paragraph(title == "Verwundet" && !platoon.IsHome ? Words.Of($"{member.Name}, {(member.Away == 1 ? "fehlt einen Einsatz" : Words.Of($"fehlt {member.Away} Einsätze"))}") : member.Name, 17, MenuStyle.Light));
             list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 18) });
         }
 
-        AddMain("Weiter", "Zur Übersicht der Einsätze.", Close);
+        if (platoon.IsHome) AddMain("Weiter", "Zeigt das Tal nach dem Krieg.", () => Open(_ => new ValleyScreen(platoon, Close)));
+        else AddMain("Weiter", "Zur Übersicht der Einsätze.", Close);
         AddAction("Zugliste", "Zeigt den ganzen Zug, wie er jetzt ist.", () => Open(back => new RosterScreen(platoon, back)));
     }
 }
