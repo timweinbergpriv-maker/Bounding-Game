@@ -18,6 +18,7 @@ internal static class AntiAirShape
         TurretAt = new Vector3(-0.35f, CarrierShape.Roof, 0),
         GunAt = new Vector3(0.1f, 0.5f, 0),
         Muzzle = 2.55f,
+        MuzzleSide = GunsAt,
         Recoil = 0.09f,
         Radar = Radar(paint),
         RadarAt = new Vector3(-0.72f, 0.86f, 0),

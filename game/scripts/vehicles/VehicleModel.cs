@@ -130,6 +130,7 @@ public partial class VehicleModel : Node3D
     public void Fire()
     {
         _sinceShot = 0;
+        Muzzle.Position = Muzzle.Position with { Z = -Muzzle.Position.Z };
         if (_kind == VehicleKind.Tank) _smoke.Blow(Muzzle.GlobalPosition, Muzzle.GlobalBasis.X.Normalized());
     }
 
@@ -234,7 +235,7 @@ public partial class VehicleModel : Node3D
         _body.Scale = Vector3.One * _shape.Scale;
         (_hullMesh.Mesh, _turretMesh.Mesh, _mantlet.Mesh, _tube.Mesh, _ramp.Mesh, _radar.Mesh) = (_shape.Hull, _shape.Turret, _shape.Mantlet, _shape.Tube, _shape.Ramp, _shape.Radar);
         (_turret.Position, _gun.Position, _ramp.Position, _radar.Position) = (_shape.TurretAt, _shape.GunAt, _shape.RampAt, _shape.RadarAt);
-        Muzzle.Position = new Vector3(_shape.Muzzle, 0, 0);
+        Muzzle.Position = new Vector3(_shape.Muzzle, 0, _shape.MuzzleSide);
         foreach (var wheel in _wheels) wheel.Mesh = _shape.Wheel;
         foreach (var track in _tracks) if (track is not null) track.Mesh = _shape.Link;
     }
