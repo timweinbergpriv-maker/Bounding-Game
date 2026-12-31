@@ -49,7 +49,7 @@ internal static class Captives
                 continue;
             }
             if (soldier.Condition is not { IsConscious: true, Spirit: Spirit.Broken } || soldier.Vehicle is not null || soldier.IsCarried) continue;
-            if (CaptorOf(world, soldier) is { } captor) GiveUp(world, soldier, captor);
+            if (CaptorOf(world, soldier) is { } captor) GiveUp(world, soldier, captor.Squad.Player);
         }
     }
 
@@ -110,10 +110,11 @@ internal static class Captives
     private static bool IsSteady(Soldier man) =>
         man.Condition is { IsConscious: true, Spirit: not Spirit.Broken, Wound: < Wound.Severe, Pressure: < Pressure.Paralysed } && !man.IsCarried;
 
-    private static void GiveUp(World world, Soldier soldier, Soldier captor)
+    /// <summary>He puts his hands up and is from now on in the hands of that player.</summary>
+    public static void GiveUp(World world, Soldier soldier, int captor)
     {
         var wasLeader = soldier == soldier.Squad.Leader;
-        soldier.GiveUp(captor.Squad.Player);
+        soldier.GiveUp(captor);
         world.Places.Release(soldier);
         // His own take it as they take a man wounded, and whoever sees it from the other side takes heart.
         foreach (var other in world.Soldiers)
@@ -131,7 +132,7 @@ internal static class Captives
         soldier.Squad.LosesLeader(soldier);
         soldier.Squad.Tactics.Reconsider();
         world.Events.Add(new NewsEvent(soldier.Squad.Player, News.GaveUp, soldier.Position));
-        world.Events.Add(new NewsEvent(captor.Squad.Player, News.Captured, soldier.Position));
+        world.Events.Add(new NewsEvent(captor, News.Captured, soldier.Position));
     }
 
     /// <summary>
