@@ -15,8 +15,12 @@ public sealed class Setting(string key, string label, string[] options, int stan
     public string Label => label;
     public string Help => help;
     public IReadOnlyList<string> Options => options;
-    public int Standard { get; } = standard;
+    /// <summary>What holds until the player chooses, and again after a reset. The computer that the game runs on can suggest another one.</summary>
+    public int Standard { get; set; } = standard;
     public int Choice { get; set; } = standard;
+
+    /// <summary>How many of the alternatives can be picked. Those after them only name a state that comes about by itself.</summary>
+    public int Offered { get; init; } = options.Length;
 
     public string HelpFor(int option) => optionHelp?[option] ?? help;
 
@@ -24,7 +28,7 @@ public sealed class Setting(string key, string label, string[] options, int stan
     public T Pick<T>(params T[] values) => values[Choice];
 
     /// <summary>The same alternatives with a choice of its own.</summary>
-    public Setting Copy() => new(key, label, options, Standard, help, optionHelp) { Choice = Choice };
+    public Setting Copy() => new(key, label, options, Standard, help, optionHelp) { Choice = Choice, Offered = Offered };
 }
 
 /// <summary>The player's settings: stored in the user folder and applied to the window and the sound.</summary>
@@ -75,8 +79,18 @@ public static class GameSettings
     ]);
 
     public static readonly Setting Display = new("display", "Anzeige", ["Fenster", "Vollbild"], 0, "Zeigt das Spiel in einem Fenster oder auf dem ganzen Bildschirm.");
+    /// <summary>The screens in the order of the engine, after the choice to leave it to the system.</summary>
+    public static readonly Setting Screen = new("screen", "Bildschirm", ["Automatisch", .. Enumerable.Range(0, DisplayServer.GetScreenCount()).Select(NameOfScreen)], 0,
+        "Auf welchem Bildschirm das Spiel erscheint. Bei „Automatisch“ bleibt es dort, wo es gestartet ist oder wohin du es geschoben hast.");
     public static readonly Setting VSync = new("vsync", "VSync", ["An", "Aus"], 0, "Verhindert, dass das Bild bei Bewegung zerreißt. Ausgeschaltet reagiert die Maus etwas schneller.");
     public static readonly Setting FrameLimit = new("frame_limit", "Bilder pro Sekunde", ["60", "120", "Unbegrenzt"], 2, "Begrenzt die Bildrate. Weniger Bilder halten den Rechner kühler und leiser.");
+    public static readonly Setting Quality = new("quality", "Grafik", ["Niedrig", "Mittel", "Hoch", "Eigene Wahl"], 2, "Stellt die Einzelheiten darunter alle auf einmal ein.",
+    [
+        "Für Rechner ohne eigene Grafikkarte. Das Gelände wirkt unscharf, dafür läuft das Spiel so flüssig wie möglich.",
+        "Etwas weniger scharf, dafür flüssiger.",
+        "Alles in voller Schärfe. Braucht eine eigene Grafikkarte.",
+        "Du hast die Einzelheiten selbst eingestellt.",
+    ]) { Offered = 3 };
     public static readonly Setting Resolution = new("resolution", "Auflösung der 3D-Ansicht", ["67 %", "80 %", "100 %"], 2, "Ein kleinerer Wert macht das Gefecht flüssiger, aber unschärfer. Texte bleiben scharf.");
     public static readonly Setting Smoothing = new("smoothing", "Kantenglättung", ["Aus", "Niedrig", "Hoch"], 2, "Glättet treppenförmige Kanten. Kostet etwas Leistung.");
     public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2, "Bestimmt, wie fein die Schatten sind. Niedrig läuft flüssiger.");
@@ -90,6 +104,8 @@ public static class GameSettings
     ]);
     /// <summary>In the order of <see cref="SidePalette"/>.</summary>
     public static readonly Setting EnemyColor = new("enemy_color", "Gegner", ["Rot", "Orange", "Gelb"], 0, "In welcher Farbe du die Zeichen des Gegners siehst. Gilt nur auf deinem Bildschirm. Warnungen bleiben rot, und das Tutorial spricht weiter von Blau und Rot.");
+
+    public static readonly Setting CornerShade = new("corner_shade", "Schatten in Ecken", ["An", "Aus"], 0, "Dunkelt Ecken und Ritzen leicht ab, wenn du nah am Boden bist. Kostet einiges an Leistung.");
 
     public static readonly Setting ShowFrameRate = new("show_frame_rate", "Bildrate anzeigen", ["An", "Aus"], 1, "Zeigt im Gefecht oben neben der Uhr, wie viele Bilder pro Sekunde dein Rechner schafft.");
 
@@ -105,7 +121,7 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground, LessonHints, ShowIntro];
     public static readonly IReadOnlyList<Setting> Camera = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule, OrderFormation];
-    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate, OwnColor, EnemyColor];
+    public static readonly IReadOnlyList<Setting> Graphics = [Display, Screen, VSync, FrameLimit, Quality, Resolution, Smoothing, Shadows, CornerShade, ShowFrameRate, OwnColor, EnemyColor];
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioVolume];
 
@@ -279,7 +295,11 @@ public static class GameSettings
 
     public static void Load(Window window)
     {
+        PictureQuality.SetStandards();
         var file = new ConfigFile();
+        var isFirstStart = !FileAccess.FileExists(Path);
+        // Whoever has played before the game knew other languages has it in German.
+        Language.Standard = 0;
         if (file.Load(Path) == Error.Ok)
         {
             foreach (var setting in Stored)
@@ -291,11 +311,20 @@ public static class GameSettings
             HostAddress = file.GetValue(Section, HostAddressKey, "").AsString();
             PlayerName = Bounding.Net.Member.Clean(file.GetValue(Section, PlayerNameKey, "").AsString());
         }
+        else if (isFirstStart)
+        {
+            Language.Choice = Game.Language.OfSystem;
+            Reset(Graphics);
+        }
+        Language.Standard = Game.Language.OfSystem;
+        PictureQuality.Gather();
         Map = _wish = Map.Fitted();
         Controls.Load(file);
         Fold.Load(file);
         Hints.Style();
         Apply(window);
+        // The language of the first start stays, even if that of the computer changes.
+        if (isFirstStart) Save();
     }
 
     public static void ChangeHostAddress(string address)
@@ -367,6 +396,8 @@ public static class GameSettings
     public static void Change(Window window, Setting setting, int choice)
     {
         setting.Choice = choice;
+        if (setting == Quality) PictureQuality.Spread();
+        PictureQuality.Gather();
         Apply(window);
         Save();
         Changed?.Invoke();
@@ -381,10 +412,30 @@ public static class GameSettings
 
     public static void Reset(Window window, IEnumerable<Setting> settings)
     {
-        foreach (var setting in settings) setting.Choice = setting.Standard;
+        Reset(settings);
+        PictureQuality.Gather();
         Apply(window);
         Save();
         Changed?.Invoke();
+    }
+
+    private static void Reset(IEnumerable<Setting> settings)
+    {
+        foreach (var setting in settings) setting.Choice = setting.Standard;
+    }
+
+    private static string NameOfScreen(int screen)
+    {
+        var size = DisplayServer.ScreenGetSize(screen);
+        return $"{screen + 1} ({size.X} × {size.Y})";
+    }
+
+    /// <summary>Only when the choice is new, so that a window which the player has moved stays where it is.</summary>
+    private static void ApplyScreen(Window window)
+    {
+        if (Screen.Choice == _screen) return;
+        _screen = Screen.Choice;
+        if (_screen > 0 && window.CurrentScreen != _screen - 1) window.CurrentScreen = _screen - 1;
     }
 
     private static void Save()
@@ -400,9 +451,12 @@ public static class GameSettings
         if (error != Error.Ok) GD.PushWarning($"Einstellungen nicht gespeichert: {error}");
     }
 
+    private static int _screen;
+
     private static void Apply(Window window)
     {
         Game.Language.Apply(window, Language.Choice);
+        ApplyScreen(window);
 
         // Setting the mode again would undo a window that the player has maximised.
         var fullscreen = Display.Pick(false, true);

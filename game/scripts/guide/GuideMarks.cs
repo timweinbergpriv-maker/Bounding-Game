@@ -18,6 +18,7 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
     private static readonly Vector4 Covered = new(90, 120, 470, 100);
 
     private IReadOnlyList<Mark> _marks = [];
+    private readonly List<Rect2> _names = [];
     private double _time;
 
     // On the paper of the map white would not be seen.
@@ -34,6 +35,7 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
 
     public override void _Draw()
     {
+        _names.Clear();
         foreach (var mark in _marks) DrawMark(mark);
     }
 
@@ -88,11 +90,15 @@ public partial class GuideMarks(GameMap map, CameraRig camera, BattleViews views
         return new Vector2(way.X, way.Z);
     }
 
+    /// <summary>Below the names already there, when two places lie in the same direction.</summary>
     private void DrawName(string name, Vector2 top)
     {
         name = Words.Of(name);
         var width = MenuStyle.Bold.GetStringSize(name, HorizontalAlignment.Left, -1, FontSize).X;
-        var place = new Vector2(top.X - width / 2, top.Y + MenuStyle.Bold.GetAscent(FontSize));
+        var area = new Rect2(top.X - width / 2, top.Y, width, FontSize + 4);
+        while (_names.Exists(name => name.Intersects(area))) area.Position += Vector2.Down * area.Size.Y;
+        _names.Add(area);
+        var place = new Vector2(area.Position.X, area.Position.Y + MenuStyle.Bold.GetAscent(FontSize));
         DrawStringOutline(MenuStyle.Bold, place, name, HorizontalAlignment.Left, -1, FontSize, 7, Edge);
         DrawString(MenuStyle.Bold, place, name, HorizontalAlignment.Left, -1, FontSize, Line);
     }

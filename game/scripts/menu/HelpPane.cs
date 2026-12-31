@@ -21,6 +21,7 @@ public partial class HelpPane : VBoxContainer
         (_setting, _choice) = (setting, setting.Choice);
         Show(setting.Label, setting.Help);
         if (setting == GameSettings.OwnColor || setting == GameSettings.EnemyColor) AddChild(new SideSample());
+        if (setting == GameSettings.Quality) AddChild(Paragraph(Words.Of($"Vorschlag für diesen Rechner: {setting.Options[PictureQuality.Suggested]}"), MenuStyle.FaintLight));
         // Where the alternatives explain themselves there is nothing more to say.
         if (Enumerable.Range(0, setting.Options.Count).All(option => setting.HelpFor(option) == setting.Help)) return;
         AddChild(MenuStyle.Rule());

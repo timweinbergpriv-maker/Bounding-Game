@@ -56,7 +56,7 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     public OperationMarks? Operation { get; set; }
 
     /// <summary>As in <see cref="SignStack.Overlay"/>.</summary>
-    public Func<IReadOnlyList<Rect2>> Overlay { set => _stack.Overlay = value; }
+    public Func<IReadOnlyList<Rect2>> Overlay { get => _stack.Overlay; set => _stack.Overlay = value; }
 
     public int? SquadAt(Vector2 screen) => _stack.SquadAt(screen);
 
@@ -193,7 +193,10 @@ public partial class MapMarks(IGameSession session, ArmyView army, Situation sit
     {
         var metres = new[] { 100, 50, 20, 10 }.FirstOrDefault(metres => metres * _scale < 220, 5);
         var length = metres * _scale;
-        var right = new Vector2(Size.X - 24, Size.Y - 114);
+        var right = new Vector2(Size.X - 24, Size.Y - 24);
+        // Above whatever of the overlay lies in the corner.
+        var corner = new Rect2(right.X - length, Size.Y - 60, length, 60);
+        foreach (var part in Overlay().Where(part => part.Intersects(corner))) right.Y = Mathf.Min(right.Y, part.Position.Y - 14);
         var left = right + Vector2.Left * length;
         var color = Written(left);
         DrawPolyline([left + Vector2.Up * 6, left, right, right + Vector2.Up * 6], color, 1.6f, true);
