@@ -64,7 +64,7 @@ public partial class TargetHint(IGameSession session, BattleViews views) : Canva
         {
             if (hint.Target is not { } target) return;
             var isEnemy = target.Kind == TargetKind.Enemy;
-            var color = IsMap ? isEnemy ? MenuStyle.EnemyInk : MenuStyle.Ink : isEnemy ? MenuStyle.Alarm : MenuStyle.Light;
+            var color = IsMap ? isEnemy ? SideColors.EnemyInk : MenuStyle.Ink : isEnemy ? SideColors.Enemy : MenuStyle.Light;
             var edge = IsMap ? new Color(MenuStyle.Paper, 0.85f) : new Color(MenuStyle.Night, 0.7f);
             if (hint.FrameOf(target) is { } corners) Line([.. corners, corners[0]], color, edge);
             else if (hint.Project(target.Place) is { } middle)
