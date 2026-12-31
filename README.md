@@ -439,7 +439,7 @@ Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel me
   hält; wer mehr hält, gewinnt Rückhalt zurück. „Letzter Mann“: Der gefallene Stützpunkt bekommt nur keinen Nachschub
   mehr, verloren ist erst, wenn höchstens vier Mann noch kämpfen können. „Ohne Ende“: Nichts entscheidet. Dazu kommt auf
   Wunsch ein Zeitlimit, nach dem die Zahl der Orte zählt. Startparameter: `--victory=base`, `baseOrSupport`, `lastMan`
-  oder `endless`, dazu `--limit=30` in Minuten. Nach dem Ende geht es gegen den Computer mit „Weiterspielen“ weiter.
+  oder `endless`, dazu `--limit=30` in Minuten. Nach dem Ende geht es mit „Weiterspielen“ weiter, im Mehrspieler, sobald alle Spieler das gewählt haben.
 
 Wie gut der Computergegner spielt, stellst du vor der Operation ein: „Leicht“, „Normal“ oder „Schwer“ (Startparameter
 `--level=easy`, `normal`, `hard`; Zahlen in `balance.json` unter `opponents`). Mehr Sicht als ein Spieler hat er nie.
@@ -528,8 +528,11 @@ Wer eröffnet, wählt bei „Gegner“ statt „Mitspieler“ den Eintrag „Com
 Spielart: Operation oder Verteidigung. Wer beitritt, muss nichts wählen.
 
 - Ihr führt zusammen eine Seite und seht dasselbe. Die Trupps sind zwischen euch aufgeteilt: Jeder führt
-  seine eigenen, und nur ihnen kann er Befehle geben. Die Trupps deines Mitspielers stehen in der Truppliste
-  blasser, und ihre Soldaten haben im Gelände einen hellblauen Ring statt eines weißen.
+  seine eigenen, und nur ihnen kann er Befehle geben. Die Trupps deines Mitspielers erkennst du am
+  Zeichen: dunkel mit hellem Rand statt hell mit dunklem Rand, im Gelände, auf der Lagekarte, auf der kleinen
+  Karte und in der Truppliste. Dort stehen sie außerdem blasser, und ihre Soldaten haben im Gelände einen
+  blasseren, bläulichen Ring statt eines weißen. Hell und dunkel unterscheiden sich auch dann, wenn die Farben
+  der Seiten später wählbar sind oder jemand Farben schlecht unterscheidet.
 - Beim Start teilt das Spiel die Trupps so auf, dass beide etwa gleich viele Soldaten führen. Unter der Uhr
   steht, welche du führst.
 - „Übergeben“ (Taste O) gibt die ausgewählten Trupps an deinen Mitspieler ab. So könnt ihr die Aufteilung
@@ -638,6 +641,10 @@ sein Spiel, ist die Partie zu Ende.
 Am Ende einer Operation gibt es den Knopf „Revanche“. Wollen beide, beginnt über dieselbe Verbindung eine neue
 Partie auf derselben Karte, ohne neue Einladung.
 
+Daneben steht „Weiterspielen“. Haben es alle Spieler gewählt, läuft dieselbe Partie ohne Ende weiter, gegeneinander
+wie zusammen gegen den Computer. Danach entscheidet nichts mehr, sie läuft, bis ihr sie verlasst. Wer allein
+weiterspielt, weil der Mitspieler gegangen ist, braucht niemanden zu fragen. Eine Verteidigung geht nicht weiter.
+
 ### Zum Testen auf einem Rechner
 
 Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter:
@@ -653,6 +660,7 @@ Zwei Programme auf demselben Rechner gehen auch ohne Menü, über Startparameter
 | `--lag=75` | Leitung verschlechtern: 75 ms Verzögerung je Richtung und 2 % Verlust. Bei beiden Programmen angeben. |
 | `--demo` | Schickt alle eigenen Trupps sofort ins Dorf, zum Testen ohne Klicks. |
 | `--netlog` | Schreibt jede Sekunde eine Zeile über die Verbindung in die Ausgabe. |
+| `--playon` | Wählt nach dem Ende einer Operation von allein „Weiterspielen“. Die Partie geht weiter, sobald alle Spieler es gewählt haben. |
 | `--rematch=20` | Wünscht sich nach 20 Sekunden jeder Partie eine Revanche. Bei beiden Programmen angegeben, beginnt alle 20 Sekunden eine neue Partie über dieselbe Verbindung. |
 | `--stun=203.0.113.1:3478` | Fragt diese Adresse statt der öffentlichen Dienste, wo das Spiel von außen zu sehen ist. Mehrere mit Komma. Für das Router-Labor unten. |
 
@@ -778,7 +786,8 @@ Hilfe braucht.
   eintippt, `RouterPort.cs` bittet den Router über UPnP oder NAT-PMP um die Freigabe (Mono.Nat). `Invite.cs` ist die Einladung als
   kurzer Text, `Stun.cs` fragt, wo das Spiel von außen zu sehen ist, und `UdpTransport.Knock` klopft beim Mitspieler an, damit der eigene
   Router dessen Antwort durchlässt. `Rejoin` ruft den Host nach einem Abbruch wieder an. `IRematch`
-  (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie.
+  (`Rematch.cs`) ist die Revanche: Wunsch setzen, Wunsch des anderen lesen, `Restarted` meldet die neue Partie. `IPlayOn`
+  (`PlayOn.cs`) ist das Weiterspielen nach dem Ende: Haben alle den Wunsch gesetzt, schickt der Host den `PlayOnCommand` in die Simulation.
 - `game/scripts/world`: Boden, Licht, Häuser, Pflanzen und Körperhaltungen. Die Herkunft der Modelle steht in `game/models/QUELLEN.md`.
 - `game/licenses`: Lizenztexte, die das Spiel in den Einstellungen unter „Über“ zeigt (`LicenceScreen.cs`). Eine neue Bibliothek braucht
   hier `<Paketname>.txt` und einen Platz in `ShowLibraries`, eine neue Tonaufnahme eine Zeile in `game/audio/QUELLEN.md`.

@@ -41,7 +41,7 @@ public sealed record ClientOptions(int DelayTicks = 0, string Name = "");
 /// A client's side of a network match. It has no simulation: it shows what the host reports
 /// and sends the player's commands there.
 /// </summary>
-public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTalk, IDisposable
+public sealed class ClientSession : IGameSession, IRematch, IPlayOn, ISharedLead, ITeamTalk, IDisposable
 {
     private readonly ITransport _transport;
     private readonly ClientOptions _options;
@@ -96,6 +96,10 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
     public bool WantsRematch { get; private set; }
     public bool OtherWantsRematch { get; private set; }
     public bool CanRematch => State == ClientState.Joined;
+
+    public bool WantsToPlayOn { get; private set; }
+    public bool OthersWantToPlayOn { get; private set; }
+    public bool CanPlayOn => State == ClientState.Joined && _playback?.Current?.Operation is { Winner: >= 0, Defence: null };
 
     public bool IsShared => _led is not null;
 
@@ -186,6 +190,8 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
         Sent.Pass(seconds);
         Received.Pass(seconds);
         _playback?.Advance(seconds, Ticked);
+        // The host forgets the wishes as soon as the match goes on. What the others want he tells himself.
+        if (!CanPlayOn) WantsToPlayOn = false;
         ShowWrecks();
         _transport.Flush();
     }
@@ -194,7 +200,21 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
 
     public void TakeBackRematch() => Wish(false);
 
+    public void AskToPlayOn() => WishToPlayOn(true);
+
+    public void TakeBackPlayOn() => WishToPlayOn(false);
+
     public void Dispose() => _transport.Dispose();
+
+    private void WishToPlayOn(bool wants)
+    {
+        if (!CanPlayOn || WantsToPlayOn == wants) return;
+        WantsToPlayOn = wants;
+        _writer.Clear();
+        _writer.Byte((byte)MessageType.PlayOn);
+        _writer.Byte((byte)(wants ? 1 : 0));
+        Transmit(_writer.Written, Delivery.Reliable);
+    }
 
     private void Wish(bool wants)
     {
@@ -237,6 +257,7 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
             case ClientState.Joined when cause == DisconnectCause.TimedOut && _transport.Rejoin():
                 State = ClientState.Rejoining;
                 (WantsRematch, OtherWantsRematch) = (false, false);
+                (WantsToPlayOn, OthersWantToPlayOn) = (false, false);
                 break;
             case ClientState.Joined:
                 Lose(cause == DisconnectCause.TimedOut ? ClientProblem.ConnectionLost : ClientProblem.HostLeft);
@@ -273,6 +294,9 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
                     break;
                 case MessageType.RematchWish when delivery == Delivery.Reliable:
                     OtherWantsRematch = reader.Byte() != 0;
+                    break;
+                case MessageType.PlayOnWish when delivery == Delivery.Reliable:
+                    OthersWantToPlayOn = reader.Byte() != 0;
                     break;
                 case MessageType.Places when delivery == Delivery.Reliable:
                     Places = Places.Read(ref reader);
@@ -330,6 +354,7 @@ public sealed class ClientSession : IGameSession, IRematch, ISharedLead, ITeamTa
         (_texts, _pieces) = (new TextTable(), new PieceCollector());
         _kept.Clear();
         (WantsRematch, OtherWantsRematch) = (false, false);
+        (WantsToPlayOn, OthersWantToPlayOn) = (false, false);
         // The host says anew which squads are led from here, if he shares them out at all.
         _led = null;
         State = ClientState.Joined;

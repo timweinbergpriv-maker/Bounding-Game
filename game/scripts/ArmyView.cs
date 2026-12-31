@@ -29,7 +29,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     private static readonly Color OwnColor = Colors.White;
     private static readonly Color EnemyColor = new("b5483c");
-    private static readonly Color PartnerColor = new("7fc4e8");
+    /// <summary>The colour of the own side's signs, so that it follows when the sides get other colours.</summary>
+    private static Color PartnerColor => TacticalSign.Own;
 
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly List<MeshInstance3D> _suspicions = [];

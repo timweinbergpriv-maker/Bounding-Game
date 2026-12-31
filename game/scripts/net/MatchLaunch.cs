@@ -49,6 +49,7 @@ public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? 
 /// <param name="IsDemo">Sends all own squads to the village at once, so that a test needs no clicks.</param>
 /// <param name="IsLogged">Writes a line about the connection to the output every second.</param>
 /// <param name="RematchAfter">Asks for another match after this many seconds of every match, so that a test needs no clicks: <c>--rematch=20</c>.</param>
+/// <param name="PlaysOn">Asks to go on as soon as an operation is decided, so that a test needs no clicks: <c>--playon</c>.</param>
 /// <param name="Scenario">The scripted match to play instead of one on <paramref name="Map"/>, such as a lesson of the tutorial.</param>
 /// <param name="Platoon">Who goes into it, if that is a mission of the campaign.</param>
 /// <param name="Replay">A recorded match to watch instead of playing one. <c>--replay=file</c> takes one from anywhere.</param>
@@ -62,6 +63,7 @@ public sealed record MatchLaunch(
     SandboxLaunch? Sandbox = null,
     IPEndPoint[]? AddressServers = null,
     int RematchAfter = 0,
+    bool PlaysOn = false,
     Conditions Conditions = default,
     ReplayLaunch? Replay = null,
     bool IsTogether = false,
@@ -107,6 +109,7 @@ public sealed record MatchLaunch(
                 "--name" => launch with { Name = value },
                 "--netlog" => launch with { IsLogged = true },
                 "--rematch" => launch with { RematchAfter = Math.Clamp(Number(value, 20), 1, 3600) },
+                "--playon" => launch with { PlaysOn = true },
                 "--stun" => launch with { AddressServers = [.. value.Split(',').Select(server => IPEndPoint.TryParse(server, out var parsed) ? parsed : null).OfType<IPEndPoint>()] },
                 _ => launch,
             };
