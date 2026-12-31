@@ -88,6 +88,91 @@ public class HouseDefenceTests
     }
 
     [Fact]
+    public void Whoever_pulls_a_wounded_man_through_a_room_or_works_on_him_there_stays_below_the_sills()
+    {
+        var map = new GameMap(140, 70);
+        var house = House();
+        map.AddBuilding(house);
+        var simulation = new Simulation(map, 1);
+        var squad = simulation.AddSquad(1, SquadType.Rifle, new(110, 50), MathF.PI);
+        var (helper, victim) = (squad.Members[1], squad.Members[2]);
+        var room = Enumerable.Range(house.X, house.Width).SelectMany(x => Enumerable.Range(house.Z, house.Depth).Select(z => (X: x, Z: z)))
+            .First(cell => map[cell.X, cell.Z] == Terrain.Floor && map[cell.X + 1, cell.Z] == Terrain.Floor && map[cell.X + 2, cell.Z] == Terrain.Floor);
+        victim.Position = new(room.X + 0.5f, room.Z + 0.5f);
+        helper.Position = victim.Position + new Vector2(0.6f, 0);
+        simulation.World.Combat.Strike(victim, Wound.Critical);
+        var postures = Balance.Default.Postures;
+
+        // He stands still in this test, because nothing but the action runs: what counts is how he holds himself.
+        var action = new RescueAction(simulation.World, victim, victim.Position + new Vector2(2, 0), RescueKind.Bandage);
+        action.Start(helper);
+        action.Step(helper);
+        Assert.Equal(Gesture.Dragging, action.Gesture);
+        Assert.True(helper.TopHeight < Building.WindowSill, $"Beim Ziehen ragt er bis {helper.TopHeight} m auf.");
+
+        // Fire on him: flat on the floor, and no higher than a man who lies.
+        helper.Condition.Suppress(100, fromFlank: false);
+        action.Step(helper);
+        Assert.Equal((Stance.Prone, postures.StanceEyeHeights[Stance.Prone]), (helper.Stance, helper.EyeHeight));
+
+        // The fire lets up: on his knees again, but still squatting below the sill, not kneeling upright.
+        while (helper.Condition.Pressure > Pressure.Calm) helper.Condition.Pass(1, 0, isCrawling: false, isAlone: false, squadFiresBack: false);
+        action.Step(helper);
+        Assert.Equal((Stance.Kneeling, postures.CrouchEyeHeight), (helper.Stance, helper.EyeHeight));
+
+        // Out in the open the same man kneels as he always did.
+        (helper.Position, victim.Position) = (new(40.6f, 20), new(40, 20));
+        var outside = new RescueAction(simulation.World, victim, new(43, 20), RescueKind.Bandage);
+        outside.Start(helper);
+        outside.Step(helper);
+        outside.Step(helper);
+        Assert.Equal(postures.StanceEyeHeights[Stance.Kneeling], helper.EyeHeight);
+    }
+
+    [Fact]
+    public void A_man_frozen_at_his_window_keeps_it_and_nobody_is_sent_to_squeeze_in_beside_him()
+    {
+        var (simulation, defenders, _, house) = Held(1, enemyFires: false);
+        var frozen = defenders.Fit.First(man => man != defenders.Leader && simulation.Map.IsPost((int)man.Position.X, (int)man.Position.Y)
+            && house.Outward((int)man.Position.X, (int)man.Position.Y).X < 0);
+        var window = new Vector2(MathF.Floor(frozen.Position.X) + 0.5f, MathF.Floor(frozen.Position.Y) + 0.5f);
+        var sent = 0;
+        Run(simulation, 20, () =>
+        {
+            frozen.Condition.Suppress(100, fromFlank: false);
+            sent += defenders.Fit.Count(man => man != frozen && man.OrderedPlace is { } place && Vector2.Distance(place, window) < 0.6f);
+        });
+
+        Assert.Equal(Pressure.Paralysed, frozen.Condition.Pressure);
+        Assert.True(Vector2.Distance(frozen.Position, window) < 0.6f, "Er sitzt noch an seinem Fenster.");
+        Assert.Equal(0, sent);
+    }
+
+    [Fact]
+    public void An_empty_window_goes_to_the_nearest_man_without_a_place_not_to_one_across_the_house()
+    {
+        var (simulation, defenders, _, house) = Held(1, enemyFires: false);
+        var map = simulation.Map;
+        bool IsAt(Soldier man, int outX) => map.IsPost((int)man.Position.X, (int)man.Position.Y) && house.Outward((int)man.Position.X, (int)man.Position.Y).X == outX;
+        var fallen = defenders.Fit.First(man => man != defenders.Leader && IsAt(man, -1));
+        var window = new Vector2(MathF.Floor(fallen.Position.X) + 0.5f, MathF.Floor(fallen.Position.Y) + 0.5f);
+        // Two men who watch other sides have left their windows: one stands two steps behind the empty one, one at the far wall.
+        var others = defenders.Fit.Where(man => man != defenders.Leader && man != fallen && !IsAt(man, -1) && map.IsPost((int)man.Position.X, (int)man.Position.Y)).OrderBy(man => man.Id).ToList();
+        Assert.True(others.Count >= 2, "Zwei Männer an anderen Fenstern.");
+        var (far, near) = (others[0], others[^1]);
+        near.Position = window + new Vector2(2, 0);
+        far.Position = new(house.X + house.Width - 2.5f, far.Position.Y < window.Y ? house.Z + house.Depth - 2.5f : house.Z + 1.5f);
+        Assert.Equal(Terrain.Floor, map.TerrainAt(near.Position));
+        Assert.Equal(Terrain.Floor, map.TerrainAt(far.Position));
+        simulation.World.Combat.Strike(fallen, Wound.Critical);
+
+        defenders.Reman();
+
+        Assert.Equal(window, near.OrderedPlace);
+        Assert.NotEqual(window, far.OrderedPlace);
+    }
+
+    [Fact]
     public void Upstairs_a_calm_man_who_fires_from_the_room_goes_down_between_bursts_once_fire_comes_back()
     {
         var map = new GameMap(140, 70);

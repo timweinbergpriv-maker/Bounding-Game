@@ -41,8 +41,8 @@ public enum SignContent
 }
 
 /// <summary>
-/// A military map symbol after the NATO standard APP-6: own troops in a blue rectangle, enemies in a
-/// red diamond, single men in a hexagon. Shapes and proportions follow the standard, where 100 units
+/// A military map symbol after the NATO standard APP-6: own troops in a rectangle, enemies in a
+/// diamond, single men in a hexagon, in the colours that the player chose for the sides. Shapes and proportions follow the standard, where 100 units
 /// are the height of a rectangle. The bar below tells how much of the unit can still fight.
 /// </summary>
 /// <param name="IsLed">
@@ -52,9 +52,6 @@ public enum SignContent
 /// </param>
 public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignContent Content, SignSize Size = SignSize.None, float? Strength = null, bool IsLed = true)
 {
-    public static readonly Color Own = Color.Color8(128, 224, 255);
-    public static readonly Color Enemy = Color.Color8(255, 128, 128);
-
     private static readonly Vector2[] Rectangle = [new(-75, -50), new(75, -50), new(75, 50), new(-75, 50)];
     private static readonly Vector2[] Diamond = [new(0, -72), new(72, 0), new(0, 72), new(-72, 0)];
     private static readonly Vector2[] Hexagon = [new(0, -55), new(55, -30), new(55, 30), new(0, 55), new(-55, 30), new(-55, -30)];
@@ -131,13 +128,13 @@ public readonly record struct TacticalSign(bool IsOwn, SignFrame Frame, SignCont
         var dark = new Color(MenuStyle.Ink, alpha);
         // What somebody else leads has its colours the other way round.
         var isHollow = IsOwn && !IsLed;
-        var ink = isHollow ? new Color(Own, alpha) : dark;
+        var ink = isHollow ? new Color(SideColors.Own, alpha) : dark;
         float frameLine = Mathf.Max(1.3f, 4 * scale), line = Mathf.Max(1.1f, 3.4f * scale);
         var outline = Move(Outline);
         Vector2[] closed = [.. outline, outline[0]];
 
         if (halo is { } edge) canvas.DrawPolyline([.. closed, outline[1]], new Color(edge, edge.A * alpha), frameLine + 5, true);
-        canvas.DrawColoredPolygon(outline, isHollow ? new Color(MenuStyle.Ink.Lerp(Own, 0.22f), alpha * 0.92f) : new Color(IsOwn ? Own : Enemy, alpha * (Frame == SignFrame.Suspected ? 0.55f : 1)));
+        canvas.DrawColoredPolygon(outline, isHollow ? new Color(MenuStyle.Ink.Lerp(SideColors.Own, 0.22f), alpha * 0.92f) : new Color(IsOwn ? SideColors.Own : SideColors.Enemy, alpha * (Frame == SignFrame.Suspected ? 0.55f : 1)));
         if (Frame == SignFrame.Suspected)
         {
             for (var i = 0; i < outline.Length; i++) canvas.DrawDashedLine(closed[i], closed[i + 1], ink, frameLine, Mathf.Max(2.5f, 12 * scale), true, true);

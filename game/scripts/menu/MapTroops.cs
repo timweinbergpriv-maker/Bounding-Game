@@ -10,8 +10,6 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
     private const double LongestFrame = 0.1;
     private const float LineWidth = 1.8f;
 
-    public static readonly Color Enemy = new("a5342c");
-
     private readonly MapShots _shots = new();
     private Vector2[] _before = [];
     private double _elapsed;
@@ -74,7 +72,7 @@ public partial class MapTroops(Skirmish skirmish) : Node2D
         DrawCircle(place, (man.Stance == Stance.Prone ? 0.36f : 0.5f) * _scale, color, true, -1, true);
     }
 
-    private static Color ColorOf(bool isEnemy) => isEnemy ? Enemy : MenuStyle.Ink;
+    private static Color ColorOf(bool isEnemy) => isEnemy ? SideColors.EnemyInk : MenuStyle.Ink;
 
     private Vector2[] Positions() =>
         [.. skirmish.Simulation.Soldiers.Select(soldier => new Vector2(soldier.Position.X, soldier.Position.Y))];

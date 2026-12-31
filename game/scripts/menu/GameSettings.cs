@@ -81,6 +81,16 @@ public static class GameSettings
     public static readonly Setting Smoothing = new("smoothing", "Kantenglättung", ["Aus", "Niedrig", "Hoch"], 2, "Glättet treppenförmige Kanten. Kostet etwas Leistung.");
     public static readonly Setting Shadows = new("shadows", "Schatten", ["Niedrig", "Mittel", "Hoch"], 2, "Bestimmt, wie fein die Schatten sind. Niedrig läuft flüssiger.");
 
+    /// <summary>In the order of <see cref="SidePalette"/>.</summary>
+    public static readonly Setting OwnColor = new("own_color", "Deine Seite", ["Blau", "Violett", "Grün"], 0, "In welcher Farbe du die Zeichen deiner Seite siehst. Gilt nur auf deinem Bildschirm. Das Tutorial spricht weiter von Blau und Rot.",
+    [
+        "Gut zu unterscheiden, auch bei einer Farbsehschwäche.",
+        "Gut zu unterscheiden, auch bei einer Farbsehschwäche.",
+        "Bei einer Rot-Grün-Schwäche schwer von den Farben des Gegners zu unterscheiden.",
+    ]);
+    /// <summary>In the order of <see cref="SidePalette"/>.</summary>
+    public static readonly Setting EnemyColor = new("enemy_color", "Gegner", ["Rot", "Orange", "Gelb"], 0, "In welcher Farbe du die Zeichen des Gegners siehst. Gilt nur auf deinem Bildschirm. Warnungen bleiben rot, und das Tutorial spricht weiter von Blau und Rot.");
+
     public static readonly Setting ShowFrameRate = new("show_frame_rate", "Bildrate anzeigen", ["An", "Aus"], 1, "Zeigt im Gefecht oben neben der Uhr, wie viele Bilder pro Sekunde dein Rechner schafft.");
 
     public static readonly Setting MasterVolume = Volume("master_volume", "Gesamtlautstärke", "Macht alles zusammen leiser oder lauter.");
@@ -95,7 +105,7 @@ public static class GameSettings
     public static readonly IReadOnlyList<Setting> Play = [Language, TextSize, AutoSave, PauseInBackground, LessonHints, ShowIntro];
     public static readonly IReadOnlyList<Setting> Camera = [CameraSpeed, TurnSpeed, ZoomSpeed, EdgeScroll];
     public static readonly IReadOnlyList<Setting> Orders = [OrderApproach, OrderFreedom, OrderFireRule, OrderFormation];
-    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate];
+    public static readonly IReadOnlyList<Setting> Graphics = [Display, VSync, FrameLimit, Resolution, Smoothing, Shadows, ShowFrameRate, OwnColor, EnemyColor];
     public static readonly IReadOnlyList<Setting> Sound = [MasterVolume, BattleVolume, GuideVolume, AmbienceVolume, InterfaceVolume];
     public static readonly IReadOnlyList<Setting> Radio = [RadioSound, RadioVolume];
 

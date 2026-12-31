@@ -21,7 +21,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
     private readonly Dictionary<int, Flier> _fliers = [];
     private readonly List<MeshInstance3D> _rings = [];
     private readonly StandardMaterial3D _watched = WorldSpace.Marker(new Color(MenuStyle.Light, 0.8f));
-    private readonly StandardMaterial3D _jammed = WorldSpace.Marker(new Color(MenuStyle.Alarm, 0.85f));
+    private readonly StandardMaterial3D _jammed = WorldSpace.Marker(SideColors.Enemy);
 
     private sealed record Flier(DroneModel Model, Label3D Sign, DroneSound Sound);
 
@@ -57,6 +57,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
             _fliers[id].Sign.QueueFree();
             _fliers.Remove(id);
         }
+        _jammed.AlbedoColor = new Color(SideColors.Enemy, 0.85f);
         ShowRings();
     }
 
@@ -90,7 +91,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         flier.Sign.Position = place + Vector3.Up * 1.2f;
         flier.Sign.Text = !isOwn ? now.Kind == DroneKind.Strike ? "Angriffsdrohne!" : "Feindliche Drohne"
             : now.Kind == DroneKind.Strike ? "Angriffsdrohne" : Words.Of($"Aufklärungsdrohne, Akku {now.Battery * 100:0} %");
-        flier.Sign.Modulate = WorldSpace.Bright(isOwn ? MenuStyle.Light : MenuStyle.Alarm);
+        flier.Sign.Modulate = WorldSpace.Bright(isOwn ? MenuStyle.Light : SideColors.Enemy);
         if (GetViewport().GetCamera3D() is { } eye)
             flier.Sign.PixelSize = WorldSpace.SignPixel * SignLayer.Share(eye.GlobalPosition.DistanceTo(place));
     }
@@ -160,7 +161,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
     {
         foreach (var (place, radius, isJammer) in Fields(session, army))
         {
-            var color = isJammer ? MenuStyle.EnemyInk : MenuStyle.Ink;
+            var color = isJammer ? SideColors.EnemyInk : MenuStyle.Ink;
             Vector2[] edge = [.. Enumerable.Range(0, 128).Select(i => onScreen(place) + Vector2.FromAngle(Mathf.Tau * i / 128) * radius * scale)];
             canvas.DrawColoredPolygon(edge, new Color(color, 0.08f));
             canvas.DrawPolyline([.. edge, edge[0]], new Color(color, 0.7f), 1.3f, true);
@@ -169,7 +170,7 @@ public partial class DroneView(IGameSession session, ArmyView army) : Node3D
         {
             if (drone.Phase == DronePhase.Falling) continue;
             var middle = onScreen(new(drone.Position.X, drone.Position.Z));
-            var color = drone.Player == session.Player ? TacticalSign.Own : TacticalSign.Enemy;
+            var color = drone.Player == session.Player ? SideColors.Own : SideColors.Enemy;
             Vector2[] wing = [.. WingShape.Select(point => middle + point * size)];
             canvas.DrawPolyline([.. wing, wing[0]], MenuStyle.Ink, 3, true);
             canvas.DrawColoredPolygon(wing, color);

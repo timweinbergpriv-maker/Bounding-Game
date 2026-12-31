@@ -28,9 +28,6 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private const float CrouchedHeight = 1.1f;
 
     private static readonly Color OwnColor = Colors.White;
-    private static readonly Color EnemyColor = new("b5483c");
-    /// <summary>The colour of the own side's signs, so that it follows when the sides get other colours.</summary>
-    private static Color PartnerColor => TacticalSign.Own;
 
     private readonly Dictionary<int, SoldierView> _soldiers = [];
     private readonly List<MeshInstance3D> _suspicions = [];
@@ -38,10 +35,10 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
     private readonly Dictionary<int, Gathering> _gatherings = [];
     private readonly Material _ownRing = WorldSpace.Marker(WorldSpace.Bright(new Color(OwnColor, 0.6f)));
     private readonly Material _selectedRing = WorldSpace.OutlinedMarker(OwnColor);
-    /// <summary>For the men of the other player on the own side: paler, and blue like the signs of the side.</summary>
-    private readonly Material _partnerRing = WorldSpace.Marker(WorldSpace.Bright(new Color(PartnerColor, 0.4f)));
-    private readonly Material _enemyRing = WorldSpace.Marker(new Color(EnemyColor, 0.85f));
-    private readonly Material _suspectedArea = WorldSpace.Marker(new Color(EnemyColor, 0.13f));
+    /// <summary>For the men of the other player on the own side: paler, and in the colour of the side's signs.</summary>
+    private readonly StandardMaterial3D _partnerRing = WorldSpace.Marker(SideColors.Own);
+    private readonly StandardMaterial3D _enemyRing = WorldSpace.Marker(SideColors.EnemyCloth);
+    private readonly StandardMaterial3D _suspectedArea = WorldSpace.Marker(SideColors.EnemyCloth);
     private readonly Material[] _uniforms = [WorldMaterials.Uniform(new Color("54553f")), WorldMaterials.Uniform(new Color("5f5142"))];
     private const float AtTheEnd = 0.9f;
     private const float AtTheRamp = 1.6f;
@@ -98,6 +95,8 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     public override void _Ready()
     {
+        Recolour();
+        GameSettings.Changed += Recolour;
         AddChild(_dolls = new Ragdolls(session.Map, earthworks, _edges));
         // The first picture already needs the places.
         Gather(0);
@@ -110,7 +109,18 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         session.Ticked += NoticeShots;
     }
 
-    public override void _ExitTree() => session.Ticked -= NoticeShots;
+    public override void _ExitTree()
+    {
+        session.Ticked -= NoticeShots;
+        GameSettings.Changed -= Recolour;
+    }
+
+    private void Recolour()
+    {
+        _partnerRing.AlbedoColor = WorldSpace.Bright(new Color(SideColors.Own, 0.4f));
+        _enemyRing.AlbedoColor = new Color(SideColors.EnemyCloth, 0.85f);
+        _suspectedArea.AlbedoColor = new Color(SideColors.EnemyCloth, 0.13f);
+    }
 
     /// <summary>What there is to know about a man for one step of the simulation. Worked out once for all the pictures until the next.</summary>
     private readonly record struct Shown(

@@ -20,6 +20,7 @@ public partial class HelpPane : VBoxContainer
         if (_setting == setting && _choice == setting.Choice) return;
         (_setting, _choice) = (setting, setting.Choice);
         Show(setting.Label, setting.Help);
+        if (setting == GameSettings.OwnColor || setting == GameSettings.EnemyColor) AddChild(new SideSample());
         // Where the alternatives explain themselves there is nothing more to say.
         if (Enumerable.Range(0, setting.Options.Count).All(option => setting.HelpFor(option) == setting.Help)) return;
         AddChild(MenuStyle.Rule());
