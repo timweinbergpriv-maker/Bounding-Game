@@ -15,7 +15,7 @@ namespace Bounding.Game;
 /// x, z, distance and yaw. The view "fight,40,0" looks at the last shots. With enemy,
 /// climbing, crawling, fallen, throwing, dragging, treating, flanking, smoke, blast, indoors, scout or strike instead of fight the match goes on until there is one.
 /// Carrying lets shells fall beside riflemen until two men carry one of them on a stretcher, which needs an aid station; medics looks at medics, tent at the aid station, launcher at an own man with rockets, mortar and marksman likewise.
-/// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation.
+/// Piloting looks after the order for an own man with a drone, jamming for one whose jammer is on, gesture for an enemy who does something with his hands, dodging for somebody running from a grenade, building for engineers at work in an operation, airgun for a vehicle that fires at a drone.
 /// "--vehicles=Tank" shows one kind of vehicle from several sides and as a wreck, with "--drive" on the move, with "--board" men get in and out, "--poses=reload" six moments of one movement side by side, with "--slow=0.02" also of a shot: "--poses=fire";
 /// "--runs" lets the match go on while pictures are taken;
 /// "--slow=0.1" lets everything that moves move that much slower, to catch a short moment;
@@ -351,7 +351,8 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             GetParent().GetChildren().OfType<FireEffects>().FirstOrDefault()?.ShowShot(model.Muzzle.GlobalPosition, model.Muzzle.GlobalPosition + model.Muzzle.GlobalBasis.X.Normalized() * 90);
         }
         if (kind == VehicleKind.FightingVehicle && _driveTime is > 8.2f and < 11.2f && Mathf.PosMod(_driveTime, 1.6f) < 1.2f && Mathf.PosMod(_driveTime, 0.3f) < seconds) model.Fire();
-        model.IsOpen = kind != VehicleKind.Tank && _driveTime is > 6 and < 11.5f;
+        if (kind == VehicleKind.AntiAir) model.Aim(0.9f * Mathf.SmoothStep(5.5f, 7.5f, _driveTime), 0.6f * Mathf.SmoothStep(7, 7.8f, _driveTime));
+        model.IsOpen = model.HasRamp && _driveTime is > 6 and < 11.5f;
         if (Passes(11.5f)) model.Damage = 0.8f;
         if (Passes(11.5f) || Passes(14.5f)) GetParent().GetChildren().OfType<GrenadeEffects>().FirstOrDefault()?.ShowAt(model.Position + Vector3.Up, 0);
         if (Passes(14.55f)) model.BurnOut();
@@ -828,7 +829,7 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             "strike" => drone => drone is { Kind: DroneKind.Strike, Phase: not DronePhase.Falling } && (drone.Player != session.Player || drone.Battery < 0.96f),
             _ => null,
         };
-        if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors")) return null;
+        if (isMeant is null && isMeantDrone is null && kind is not ("smoke" or "blast" or "indoors" or "airgun")) return null;
         for (var time = 0d; time < 180; time += Simulation.TickSeconds)
         {
             if (isMeantDrone is not null)
@@ -838,6 +839,10 @@ public partial class Inspection(IGameSession session, CameraRig camera, BattleVi
             else if (kind == "blast")
             {
                 if (session.Current.Events.OfType<BlastEvent>().FirstOrDefault() is { } blast) return new SimVector(blast.Position.X, blast.Position.Z);
+            }
+            else if (kind == "airgun")
+            {
+                if (session.Current.Events.OfType<CannonEvent>().FirstOrDefault(shell => shell.To.Y > shell.From.Y + 5) is { } raised) return new SimVector(raised.From.X, raised.From.Z);
             }
             else if (kind == "indoors")
             {

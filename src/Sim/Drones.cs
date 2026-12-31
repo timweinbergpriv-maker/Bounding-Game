@@ -147,6 +147,7 @@ internal sealed class Drones(World world)
             }
             if ((world.Tick + drone.Id) % LookInterval != 0) continue;
             BeNoticed(drone);
+            BeTracked(drone);
             if (drone.IsFlown && IsLinked(drone)) Look(drone);
         }
     }
@@ -198,6 +199,24 @@ internal sealed class Drones(World world)
     public Drone? TargetFor(Soldier soldier) => _flying
         .Where(drone => drone.IsFlown && Knows(soldier, drone) && CanFireAt(soldier, drone))
         .OrderByDescending(drone => drone.Kind).ThenBy(drone => Vector3.Distance(drone.Position, soldier.Top)).FirstOrDefault();
+
+    /// <summary>The hostile drone a vehicle with a radar fires at, those that attack first.</summary>
+    /// <param name="mindsScouts">Whether one that only watches is worth it as well.</param>
+    public Drone? TargetFor(Vehicle vehicle, float range, bool mindsScouts) => _flying
+        .Where(drone => drone.IsFlown && drone.Player != vehicle.Squad.Player && (mindsScouts || drone.Kind == DroneKind.Strike) && Knows(vehicle.Commander, drone)
+            && IsInReach(vehicle, drone, range))
+        .OrderByDescending(drone => drone.Kind).ThenBy(drone => Vector3.Distance(drone.Position, vehicle.Commander.Eyes)).FirstOrDefault();
+
+    private bool IsInReach(Vehicle vehicle, Drone drone, float range) => Vector3.Distance(drone.Position, vehicle.Commander.Eyes) <= range
+        && Trace.Reach(world.Map, vehicle.Commander.Eyes, drone.Position, () => false) > 0.99f;
+
+    /// <summary>A shell has gone off right beside it. Its team keeps others away from there for a while.</summary>
+    public void ShootDown(Drone drone, Soldier shooter)
+    {
+        Drop(drone);
+        world.Say(shooter, "Drohne ist unten!");
+        TeamOf(drone.Pilot.Squad)?.NoteLoss(drone.Place);
+    }
 
     public bool CanFireAt(Soldier soldier, Drone drone) =>
         drone.IsFlown && Vector3.Distance(drone.Position, soldier.Eyes) <= Rules.FireRange
@@ -477,6 +496,15 @@ internal sealed class Drones(World world)
     private bool IsKnownTo(int player, Drone drone) => drone.KnownTo.Any(known =>
         world.Soldiers[known.Key] is { Condition.IsConscious: true } soldier && soldier.Squad.Player == player
         && world.Tick - known.Value <= World.Ticks(KnownSeconds));
+
+    /// <summary>A radar finds it from far away, at night and in fog as well, but not behind houses and hills. The whole side hears of it.</summary>
+    private void BeTracked(Drone drone)
+    {
+        if (!drone.IsFlown) return;
+        foreach (var vehicle in world.Vehicles.All)
+            if (!vehicle.IsWreck && vehicle.Squad.Player != drone.Player && vehicle.Values.AirDefence is { } rules && vehicle.Commander.Condition.IsConscious
+                && IsInReach(vehicle, drone, rules.RadarRange)) drone.KnownTo[vehicle.Commander.Id] = world.Tick;
+    }
 
     /// <summary>A drone is heard before it is seen. Whoever knows of it tells the men next to him.</summary>
     private void BeNoticed(Drone drone)

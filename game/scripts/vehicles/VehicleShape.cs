@@ -12,6 +12,8 @@ public enum VehicleKind : byte
     Tank,
     /// <summary>Tracks, an automatic gun and room for a squad.</summary>
     FightingVehicle,
+    /// <summary>Eight wheels, a radar and two fast guns against drones.</summary>
+    AntiAir,
 }
 
 /// <summary>The colours of a vehicle.</summary>
@@ -41,6 +43,10 @@ public sealed record VehicleShape(Mesh Hull, Mesh Turret, Mesh Mantlet, Mesh Tub
 
     /// <summary>How far in front of the axis of the gun its muzzle is.</summary>
     public required float Muzzle { get; init; }
+
+    /// <summary>What turns on top of the turret all the time, about the origin of its mesh, or null.</summary>
+    public Mesh? Radar { get; init; }
+    public Vector3 RadarAt { get; init; }
 
     /// <summary>How far the tube comes back when it fires.</summary>
     public required float Recoil { get; init; }
@@ -76,6 +82,7 @@ public sealed record VehicleShape(Mesh Hull, Mesh Turret, Mesh Mantlet, Mesh Tub
         {
             VehicleKind.Tank => TankShape.Create(paint),
             VehicleKind.FightingVehicle => FightingVehicleShape.Create(paint),
+            VehicleKind.AntiAir => AntiAirShape.Create(paint),
             _ => CarrierShape.Create(paint),
         };
     }

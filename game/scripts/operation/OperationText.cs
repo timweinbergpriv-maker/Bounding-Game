@@ -77,6 +77,7 @@ public static class OperationText
         SquadType.Carrier => "Transportpanzer",
         SquadType.Tank => "Kampfpanzer",
         SquadType.FightingVehicle => "Schützenpanzer",
+        SquadType.AntiAir => "Flugabwehrpanzer",
         _ => type.ToString(),
     };
 
@@ -93,6 +94,7 @@ public static class OperationText
         SquadType.Carrier => "Gepanzert, schnell und mit einem Maschinengewehr auf dem Dach. Gewehre können ihm nichts anhaben, Raketen und Sprengdrohnen schon. Am Stützpunkt und in deinen Orten wird er gegen Nachschub repariert.",
         SquadType.Tank => "Schwer gepanzert, mit Kanone und Maschinengewehr. Schießt auf Panzer, Häuser und Gruppen. Von vorn hält er viel aus, von der Seite und von hinten treffen ihn Raketen schwer. Er braucht Trupps, die ihn begleiten.",
         SquadType.FightingVehicle => "Bringt einen Trupp nach vorn und unterstützt ihn mit seiner Maschinenkanone. Stark gegen Soldaten, Häuser und Transportpanzer. Gegen einen Kampfpanzer richtet er von vorn nichts aus.",
+        SquadType.AntiAir => "Findet Drohnen mit seinem Radar und schießt sie ab, bevor sie deine Leute erreichen. Deine eigenen Drohnen fliegen ungestört weiter. Seine Panzerung ist dünn, vor Raketen und Kampfpanzern musst du ihn schützen.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",
         _ => "",
