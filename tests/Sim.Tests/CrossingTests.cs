@@ -176,7 +176,7 @@ public class CrossingTests
         {
             for (var z = 0; z < map.Depth; z++)
                 for (var x = 0; x < map.Width; x++)
-                    Assert.Equal((map[x, z], map.SurfaceAt(new(x + 0.5f, z + 0.5f))), (mirror.Copy[x, z], mirror.Copy.SurfaceAt(new(x + 0.5f, z + 0.5f))));
+                    Assert.Equal((map[x, z], map.SurfaceAt(new(x + 0.5f, z + 0.5f)), map.TopOf(x, z)), (mirror.Copy[x, z], mirror.Copy.SurfaceAt(new(x + 0.5f, z + 0.5f)), mirror.Copy.TopOf(x, z)));
         }
     }
 

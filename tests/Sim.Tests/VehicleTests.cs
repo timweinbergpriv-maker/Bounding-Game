@@ -663,6 +663,29 @@ public class VehicleTests
     }
 
     [Fact]
+    public void A_lorry_does_not_swing_out_into_a_wall_to_get_past_what_stands_in_its_way()
+    {
+        // A road between open fields at first, then between houses. A tank stands in the road where they begin.
+        var map = new GameMap(160, 80);
+        map.Fill(66, 24, 60, 14, Terrain.Building);
+        map.Fill(66, 43, 60, 14, Terrain.Building);
+        var simulation = new Simulation(map, 3);
+        simulation.BeginLesson();
+        var tank = simulation.AddSquad(0, SquadType.Tank, new(64, 40.5f), 0).Vehicle!;
+        var lorry = new Truck(99, 0, 0, new(30, 40.5f), 10);
+        simulation.World.Operation!.Trucks.Add(lorry);
+        for (var tick = 0; tick < 6 * Simulation.TicksPerSecond; tick++)
+        {
+            var middle = lorry.Position - lorry.Offset;
+            var ahead = Enumerable.Range(0, 11).Select(i => (middle + new Vector2(i * Lorries.LookStep, 0), 0f)).ToList();
+            middle.X += simulation.World.Lorries.Steer(lorry, ahead) * Simulation.TickSeconds;
+            lorry.Position = middle + lorry.Offset;
+        }
+        Assert.InRange(lorry.Position.X, 45, tank.Position.X);
+        Assert.InRange(MathF.Abs(lorry.Offset.Y), 0, 2.7f);
+    }
+
+    [Fact]
     public void Nobody_drives_off_the_map()
     {
         var simulation = new Simulation(new GameMap(120, 80), 1);

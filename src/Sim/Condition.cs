@@ -63,6 +63,9 @@ public sealed class Condition
 
     public float Suppression { get; private set; }
     public float Morale { get; private set; } = MoraleRules.Start;
+
+    /// <summary>True when his morale is as good as it can still get after those the squad has lost.</summary>
+    internal bool IsAsSteadyAsCanBe => Morale >= _moraleCap;
     public float Stamina { get; private set; } = 100;
     public Spirit Spirit { get; private set; }
     public Wound Wound { get; private set; }
