@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Bounding.Sim;
 using Godot;
@@ -9,6 +10,7 @@ public static class LessonProgress
 {
     private const string Path = "user://progress.cfg";
     private const string Section = "done";
+    private const string MetSection = "met";
 
     private static readonly ConfigFile File = Load();
 
@@ -30,10 +32,18 @@ public static class LessonProgress
 
     public static void NotePlayedOperation() => Note(FirstOperationKey);
 
-    private static void Note(string key)
+    /// <summary>True once the player has been told in a match which lesson is about this kind of troops.</summary>
+    public static bool HasMet(SquadType type) => File.GetValue(MetSection, type.ToString(), false).AsBool();
+
+    public static void NoteMet(SquadType type) => Note(type.ToString(), MetSection);
+
+    /// <summary>True for a lesson that a match has pointed the player to and that he has not done yet.</summary>
+    public static bool IsDue(Scenario lesson) => !IsDone(lesson) && Enum.GetValues<SquadType>().Any(type => HasMet(type) && Encounters.LessonFor(type) == lesson);
+
+    private static void Note(string key, string section = Section)
     {
-        if (File.GetValue(Section, key, false).AsBool()) return;
-        File.SetValue(Section, key, true);
+        if (File.GetValue(section, key, false).AsBool()) return;
+        File.SetValue(section, key, true);
         var error = File.Save(Path);
         if (error != Error.Ok) GD.PushWarning($"Fortschritt nicht gespeichert: {error}");
     }
