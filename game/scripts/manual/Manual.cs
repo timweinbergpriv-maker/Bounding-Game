@@ -451,7 +451,8 @@ public static class Manual
             Facts = ManualFacts.OfSupply(), Links = [Topic.Sites, Topic.Lorry, Topic.Refill],
         };
         yield return new(Topic.Sites, "Orte", "Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub und erlaubt dir mehr Soldaten, solange die Straße zu deinem Stützpunkt frei ist.",
-            "In verbundenen Orten bekommen deine Trupps auch Munition, und Fahrzeuge werden repariert.")
+            "In verbundenen Orten bekommen deine Trupps auch Munition, und Fahrzeuge werden repariert.",
+            "Der Computer sitzt an seinen Orten gern in den Häusern nahe der Mitte, auf „Leicht“ nicht. Kommst du mit Fahrzeugen, rechne mit Panzerabwehr neben der Straße. Schau dich erst mit Leuten zu Fuß oder einer Drohne um.")
         {
             Facts = ManualFacts.OfSites(), Links = [Topic.Supply, Topic.Men, Topic.Victory],
         };

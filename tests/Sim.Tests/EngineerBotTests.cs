@@ -31,6 +31,7 @@ public class EngineerBotTests
         public bool Builds { get; init; } = true;
         public bool HasMetVehicles { get; init; }
         public bool HasMetDrones { get; init; }
+        public bool HasPositions { get; init; }
         public List<Command> Given { get; } = [];
 
         public WorkState[] Works => Simulation.TakeSnapshot(0).Works;
@@ -58,7 +59,7 @@ public class EngineerBotTests
                 Structures = [.. state.Structures, home with { Id = 99, Kind = StructureKind.AidStation }],
             };
             var commands = new List<Command>();
-            _bot.Think(snapshot, state, Builds, HasMetVehicles, HasMetDrones, commands);
+            _bot.Think(snapshot, state, Builds, HasMetVehicles, HasMetDrones, commands, HasPositions);
             Given.AddRange(commands);
             foreach (var command in commands) Simulation.Submit(0, command);
         }
@@ -178,6 +179,23 @@ public class EngineerBotTests
         Assert.Contains(yard.Given.SkipWhile(command => command != (Command)work), command => command is MoveCommand move && move.Order.Target == yard.Home);
         Assert.NotNull(enemy);
         Assert.NotNull(spotter);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void In_front_of_an_outpost_they_dig_a_position_with_a_covered_way(bool hasPositions)
+    {
+        var yard = new Yard { HasPositions = hasPositions };
+        var place = OutpostTests.Rooms(yard.Simulation, 0).First();
+        yard.Simulation.Submit(0, new BuildCommand([yard.Engineers.Id], StructureKind.Outpost, place));
+        for (var i = 0; i < 240 * Simulation.TicksPerSecond && !yard.Simulation.World.Operation!.Structures.Exists(structure => structure is { Kind: StructureKind.Outpost, Built: >= 1 }); i++) yard.Simulation.Step();
+        yard.Play(420);
+
+        var before = yard.Works.Where(work => work.Progress >= 1 && Vector2.Distance(new(work.X, work.Z), place) < 20).ToLookup(work => work.Kind);
+        Assert.Equal(hasPositions, before[WorkKind.Trench].Count() >= 10 && before[WorkKind.Dugout].Count() >= 6);
+        // It is done with one order, and nobody comes back to it.
+        Assert.Equal(hasPositions ? 1 : 0, yard.Given.OfType<ActCommand>().Count(command => command.Deed == Deed.Entrench));
     }
 
     [Fact]

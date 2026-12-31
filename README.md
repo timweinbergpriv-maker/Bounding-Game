@@ -465,12 +465,18 @@ schickt er in den laufenden Angriff nach, und verliert er unterwegs einen eigene
 Leute nicht zum Sammeln, behandelt er den Ort wie jeden anderen. Auf Karten unter 300 Metern lässt er das Sammeln, dort kostet das Warten mehr, als es bringt. Ab „Normal“ holen seine Transportpanzer Trupps mit weitem Weg ab
 und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`OperationBot.Ride.cs`).
 
+Ab „Normal“ nutzt er das Gelände (`OperationBot.Ground.cs`, Schalter `usesGround` in `balance.json`). Trupps, die einen freien Ort nehmen oder
+einen eigenen halten, ziehen in ein Haus bis 20 Meter vom Ortskern, dessen Fenster oder Dach zum Gegner schauen. Weiter weg geht er in keins, denn von
+dort hält ein Trupp den Ort nicht. Hat er Fahrzeuge gesehen, legt sich die Panzerabwehr am vordersten Ort neben die Straße, auf der sie kommen
+müssen: hinter Deckung, mit Schuss in die Seite und möglichst ungesehen. Vor seinen Vorposten graben die Pioniere eine Grabenstellung mit
+gedecktem Weg, und hat er Trupps übrig, besetzt einer davon sie.
+
 Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude im Bau ist. Auf jeder Stufe räumen sie
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
 Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Dazu kommt ein Graben, in den der
 nächste Schützentrupp einzieht, am vordersten Ort und am Stützpunkt auch ein Unterstand. Panzerminen auf der Straße mit Panzersperren daneben und Netze baut er erst,
 wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
-die Pioniere ab.
+die Pioniere ab. Werden sie nur beschossen, warten sie eine Dreiviertelminute, ob es weitergehen kann.
 
 ## Verteidigung
 

@@ -32,6 +32,12 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <summary>So long after the order at the latest the squad has to be at work. If it is not, fire or something else has stopped it.</summary>
     private const int TicksUntilAtWork = 4 * Simulation.TicksPerSecond;
 
+    /// <summary>Work that was begun goes on by itself after a fight. They are given so long for that.</summary>
+    private const int TicksToGoOn = 45 * Simulation.TicksPerSecond;
+
+    /// <summary>Whoever broke off comes away first, before he gets another job. New orders under fire would lead nowhere.</summary>
+    private const int TicksToComeAway = 20 * Simulation.TicksPerSecond;
+
     /// <summary>Where it became too dangerous they do nothing within this range for so long, and look for work elsewhere.</summary>
     private const float AvoidedMetres = 45;
     private const int TicksAvoided = 90 * Simulation.TicksPerSecond;
@@ -56,10 +62,15 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// <summary>This much of a line has to stand for the job to count as done.</summary>
     private const float Enough = 0.7f;
 
+    /// <summary>A position in front of an outpost is finished with so many cells of roof this close to it. An order this far from the middle names the side it goes on.</summary>
+    private const int RoofsOfPosition = 6;
+    private const float PositionReach = 15;
+    private const float NamesTheSide = 10;
+
     private static readonly WorkValues Rules = Balance.Default.Works;
 
     /// <summary>One piece of work: a line to build, or a place to clear.</summary>
-    private readonly record struct Job(bool Clears, WorkKind Kind, Vector2 From, Vector2 To)
+    private readonly record struct Job(bool Clears, WorkKind Kind, Vector2 From, Vector2 To, [field: IfMissing(false)] bool IsPosition = false)
     {
         public Vector2 Middle => (From + To) / 2;
     }
@@ -69,19 +80,26 @@ internal sealed class EngineerBot(int player, GameMap map)
 
     /// <summary>Places where a job was broken off, and when.</summary>
     private readonly List<(Vector2 Place, int Tick)> _avoided = [];
+    /// <summary>Outposts in front of which there is no room for a position.</summary>
+    [IfMissing] private readonly HashSet<Vector2> _noRoom = [];
     private Job? _job;
     private int _orderedAt;
+
+    /// <summary>When they were last seen at work or on their way to it.</summary>
+    [IfMissing] private int _atWork;
     private int _next;
     [NotSaved] private SupplyRoads? _roads;
 
     /// <summary>The engineers that nobody else needs right now get something to do. Machine guns are given their nests.</summary>
     /// <param name="builds">False for an opponent that only clears.</param>
+    /// <param name="buildsPositions">True if it digs a position in front of every outpost.</param>
+    /// <param name="isLodged">Tells of a squad that it holds a house. Riflemen are not called out of it into a trench.</param>
     /// <param name="commands">What the side does otherwise. Orders to machine guns in it are bent towards a nest close by.</param>
-    public void Think(Snapshot snapshot, OperationState state, bool builds, bool hasMetVehicles, bool hasMetDrones, List<Command> commands)
+    public void Think(Snapshot snapshot, OperationState state, bool builds, bool hasMetVehicles, bool hasMetDrones, List<Command> commands, bool buildsPositions = false, Func<int, bool>? isLodged = null)
     {
         var men = snapshot.Soldiers.Where(man => man.Player == player && man.Wound < Wound.Critical).ToLookup(man => man.SquadId);
         var squads = snapshot.Squads.Where(squad => squad.Player == player && men[squad.Id].Any()).ToList();
-        Man(snapshot, squads, men, commands);
+        Man(snapshot, squads, men, commands, isLodged);
 
         var own = state.Structures.Where(structure => structure.Player == player).ToList();
         var engineers = squads.Where(squad => squad.Type == SquadType.Engineer).ToList();
@@ -99,16 +117,20 @@ internal sealed class EngineerBot(int player, GameMap map)
         _avoided.RemoveAll(avoided => snapshot.Tick - avoided.Tick > TicksAvoided);
         if (_job is { } job)
         {
+            if (crew.Drill == Drill.Build) _atWork = snapshot.Tick;
+            var hasBegun = _atWork >= _orderedAt;
+            var isStopped = snapshot.Tick - Math.Max(_atWork, _orderedAt) >= (hasBegun ? TicksToGoOn : TicksUntilAtWork);
             if (IsDone(snapshot, job))
             {
                 _job = null;
                 _next = snapshot.Tick + (job.Clears ? 0 : TicksBetweenJobs);
             }
-            else if (IsDangerous(snapshot, job.Middle) || IsDangerous(snapshot, here) || (crew.Drill != Drill.Build && snapshot.Tick - _orderedAt >= TicksUntilAtWork))
+            else if (IsDangerous(snapshot, job.Middle) || IsDangerous(snapshot, here) || isStopped)
             {
                 // They come back to it once it is quiet there.
                 _avoided.Add((job.Middle, snapshot.Tick));
-                _job = null;
+                if (job.IsPosition && !hasBegun && !IsDangerous(snapshot, job.Middle) && !IsDangerous(snapshot, here)) _noRoom.Add(job.From);
+                (_job, _next) = (null, Math.Max(_next, snapshot.Tick + TicksToComeAway));
                 commands.Add(new MoveCommand([crew.Id], new Order(home)));
                 return;
             }
@@ -121,7 +143,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         var next = snapshot.Tick >= _next ? Clearing(snapshot, state, home, here) : null;
         // Walls and squads come before wire: only a side that has all its buildings spends anything on that.
         if (next is null && builds && snapshot.Tick >= _next && own.Exists(structure => structure is { Kind: StructureKind.AidStation, Built: >= 1 }))
-            next = Building(snapshot, state, home, enemyHome, hasMetVehicles, hasMetDrones);
+            next = (buildsPositions ? Position(snapshot, state, enemyHome) : null) ?? Building(snapshot, state, home, enemyHome, hasMetVehicles, hasMetDrones);
         if (next is { } found)
         {
             _job = found;
@@ -135,12 +157,34 @@ internal sealed class EngineerBot(int player, GameMap map)
     private void Order(Snapshot snapshot, int crew, Job job, List<Command> commands)
     {
         _orderedAt = snapshot.Tick;
-        commands.Add(job.Clears ? new ActCommand([crew], Deed.Clear, job.From) : new FortifyCommand([crew], job.Kind, job.From, job.To));
+        commands.Add(job.IsPosition ? new ActCommand([crew], Deed.Entrench, job.To) : job.Clears ? new ActCommand([crew], Deed.Clear, job.From) : new FortifyCommand([crew], job.Kind, job.From, job.To));
     }
 
     private bool IsDone(Snapshot snapshot, Job job) => job.Clears
         ? !snapshot.Works.Any(work => IsHostile(work) && Vector2.Distance(Place(work), job.From) <= Rules.ClearRadius)
-        : IsBuilt(snapshot, job);
+        : job.IsPosition ? Roofs(snapshot, player, job.From) >= RoofsOfPosition : IsBuilt(snapshot, job);
+
+    /// <summary>How many cells of roof stand at an outpost: the last thing that is built of the position in front of it.</summary>
+    internal static int Roofs(Snapshot snapshot, int player, Vector2 outpost) => snapshot.Works.Count(work => work.Player == player && work is { Kind: WorkKind.Dugout, Progress: >= 1 }
+        && Vector2.Distance(Place(work), outpost) < PositionReach);
+
+    /// <summary>A trench and a covered way in front of a finished outpost that has none yet.</summary>
+    private Job? Position(Snapshot snapshot, OperationState state, Vector2 enemyHome)
+    {
+        foreach (var outpost in state.Structures.Where(structure => structure.Player == player && structure is { Kind: StructureKind.Outpost, Built: >= 1 }).Select(Middle).OrderBy(place => Vector2.Distance(place, enemyHome)))
+        {
+            if (_noRoom.Contains(outpost) || IsAvoided(outpost) || IsDangerous(snapshot, outpost) || Roofs(snapshot, player, outpost) >= RoofsOfPosition) continue;
+            if (state.Supply < Rules.Engineering[WorkKind.Dugout].Cost * (Rules.Engineering[WorkKind.Dugout].Line + 1) + Reserve) return null;
+            return new(false, WorkKind.Dugout, outpost, outpost + Vector2.Normalize(enemyHome - outpost) * NamesTheSide, IsPosition: true);
+        }
+        return null;
+    }
+
+    /// <summary>True while they build a position. The next outpost waits for that, or they would leave it half done.</summary>
+    public bool IsAtPosition => _job is { IsPosition: true };
+
+    /// <summary>True for a squad that has a nest or a trench to itself.</summary>
+    public bool HasPost(int squad) => _gunners.ContainsKey(squad);
 
     private bool IsHostile(WorkState work) => work.Player != player && work.Kind.IsObstacle() && work.Progress >= 1;
 
@@ -357,7 +401,7 @@ internal sealed class EngineerBot(int player, GameMap map)
     /// A machine gun near a finished nest goes into it, and a rifle squad into a trench, and stays as long as its side
     /// wants it thereabouts. An order that leads elsewhere sets it free again.
     /// </summary>
-    private void Man(Snapshot snapshot, List<SquadState> squads, ILookup<int, SoldierState> men, List<Command> commands)
+    private void Man(Snapshot snapshot, List<SquadState> squads, ILookup<int, SoldierState> men, List<Command> commands, Func<int, bool>? isLodged)
     {
         var nests = Nests(snapshot);
         var trenches = Trenches(snapshot);
@@ -365,7 +409,7 @@ internal sealed class EngineerBot(int player, GameMap map)
         foreach (var id in _gunners.Keys.ToList())
             if (!squads.Exists(squad => squad.Id == id) || !nests.Concat(trenches).Any(post => post.Middle == _gunners[id])) _gunners.Remove(id);
 
-        foreach (var squad in squads.Where(squad => squad.Type is SquadType.MachineGun or SquadType.Rifle))
+        foreach (var squad in squads.Where(squad => squad.Type == SquadType.MachineGun || (squad.Type == SquadType.Rifle && isLodged?.Invoke(squad.Id) != true)))
         {
             var (posts, calls, room) = squad.Type == SquadType.MachineGun ? (nests, NestCalls, 2) : (trenches, TrenchCalls, 7);
             if (posts.Count == 0) continue;

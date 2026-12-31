@@ -138,7 +138,8 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         }
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
-        _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands);
+        _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands, Skill.UsesGround, _lodgers.ContainsKey);
+        if (Skill.UsesGround) Lodge(snapshot, state, units, EnemyHome(state, home), commands);
         return commands;
     }
 
@@ -160,7 +161,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         bool Has(StructureKind kind) => own.Exists(structure => structure.Kind == kind);
         bool Stands(StructureKind kind) => own.Exists(structure => structure.Kind == kind && structure.Built >= 1);
 
-        var outpost = fighters >= FightersForOutpost - 1 ? OutpostPlace(snapshot, state, own, home) : null;
+        var outpost = fighters >= FightersForOutpost - 1 && !_engineers.IsAtPosition ? OutpostPlace(snapshot, state, own, home) : null;
         (StructureKind? Kind, SquadType? Type)[] wishes =
         [
             (null, Count(SquadType.Engineer) == 0 ? SquadType.Engineer : null),
@@ -256,8 +257,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             free.Remove(worn);
         }
 
-        var enemyHome = state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
-            .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
+        var enemyHome = EnemyHome(state, home);
         var known = CanStorm ? Enemies(snapshot) : [];
         _held.Clear();
         foreach (var site in state.Sites) _held[site.Position] = Held(known, site.Position);
@@ -272,13 +272,16 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             attackers = [.. free.Where(IsAttacking)];
             free.RemoveAll(IsAttacking);
         }
+        // An own site that is being taken comes first, then the others from the nearest outwards.
+        var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
+        var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
+            .MinBy(place => Vector2.Distance(place, enemyHome));
+        if (state.BaseFall <= 0) LieInWait(snapshot, free, front, enemyHome, commands);
         if (state.BaseFall > 0) targets.Add(new(home, free.Count));
         else if (isNear) targets.Add(new(home, 2));
         // Right in front of a place the enemy holds one squad alone does not open it. The road is free again once that place has been taken.
         if (ClosedRoad(state, home) is { } closed && !state.Sites.Any(site => IsStormed(site) && Vector2.Distance(site.Position, closed) < OwnMenAway)) targets.Add(new(closed, 1));
 
-        // An own site that is being taken comes first, then the others from the nearest outwards.
-        var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
         targets.AddRange(sites.Where(site => site.Owner == player && site.Taker >= 0 && site.Taker != player).Select(site => new Target(site.Position, 2)));
         // Without enough men left to gather for an attack, a place that is held is one like the others.
         var others = sites.Where(site => site.Owner != player && !IsStormed(site)).Select(NeededAt).ToList();
@@ -304,13 +307,15 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var foremost = targets.Count > 0 ? targets[0].Place : (Vector2?)null;
 
         // The rest attacks, or waits at the own site that lies nearest to the enemy.
-        var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
-            .MinBy(place => Vector2.Distance(place, enemyHome));
         if (CanStorm)
         {
             foremost = Attack(snapshot, state, sites, attackers, free, [.. units.Where(unit => unit.Type == SquadType.Mortar && !empty.Contains(unit))], front, enemyHome, commands) ?? foremost ?? front;
         }
-        else foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
+        else
+        {
+            if (!_attacks && HoldPosition(snapshot, state, free, enemyHome, commands) is { } holder) free.Remove(holder);
+            foreach (var squad in free) Send(snapshot, squad, new Order(Place(squad, _attacks ? enemyHome : front)), commands);
+        }
 
         // Vehicles go where the squads on foot do, a little behind them. Damaged ones have themselves mended first.
         foreach (var crew in units.Where(unit => unit.Type.Part() == SquadPart.Armour && !empty.Contains(unit) && !IsLifting(unit.Id)))
@@ -329,6 +334,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         Target NeededAt(SiteState site) => new(site.Position, site.Owner < 0 && _held[site.Position] == 0 ? 1 : 2);
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
+
+    private Vector2 EnemyHome(OperationState state, Vector2 home) => state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
+            .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
 
     /// <summary>A place of the enemy with enough men known at it is attacked with gathered force, any other simply taken.</summary>
     private bool IsStormed(SiteState site) => CanStorm && site.Owner == 1 - player && (site.Position == _aim || _held.GetValueOrDefault(site.Position) >= FewestHeld);

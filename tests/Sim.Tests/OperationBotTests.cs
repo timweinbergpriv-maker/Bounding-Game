@@ -362,6 +362,59 @@ public class OperationBotTests
         }
     }
 
+    /// <summary>In a village a squad is worth more behind windows than in the open. The easy one leaves that to the player.</summary>
+    [Theory]
+    [InlineData(BotLevel.Easy, false)]
+    [InlineData(BotLevel.Normal, true)]
+    [InlineData(BotLevel.Hard, true)]
+    public void Squads_that_are_to_take_a_place_hold_it_from_a_house(BotLevel level, bool isExpected)
+    {
+        var simulation = Operation("village", 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var bot = new OperationBot(1, simulation.Map, level);
+        var orders = new List<MoveCommand>();
+        for (var i = 0; i < 150 * Simulation.TicksPerSecond; i++)
+        {
+            foreach (var command in bot.Think(simulation.TakeSnapshot(1)))
+            {
+                if (command is MoveCommand move) orders.Add(move);
+                simulation.Submit(1, command);
+            }
+            simulation.Step();
+        }
+        Assert.Contains(StateOf(simulation, 1).Sites, site => site.Owner == 1);
+        var houses = orders.Where(order => simulation.Map.HouseAt(order.Order.Target) is not null).Select(order => order.Order).ToList();
+        Assert.Equal(isExpected, houses.Count > 0);
+        // They look towards the enemy, and hold the place from in there.
+        Assert.All(houses, order => Assert.True(Vector2.Dot(Formations.Direction(order.Facing!.Value), simulation.World.Operation!.Sides[0].Base.Centre - order.Target) > 0));
+        Assert.All(houses, order => Assert.Contains(simulation.World.Operation!.Sites, site => Vector2.Distance(site.Position, order.Target) <= 20));
+    }
+
+    /// <summary>Once it knows of vehicles, a crew with rockets goes behind cover from where it has the road in view.</summary>
+    [Theory]
+    [InlineData(BotLevel.Easy, false)]
+    [InlineData(BotLevel.Normal, true)]
+    public void Against_vehicles_a_crew_with_rockets_lies_in_wait_at_the_road(BotLevel level, bool isExpected)
+    {
+        var simulation = Operation(Generated, 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        var site = simulation.World.Operation.Sites.MinBy(site => Vector2.Distance(site.Position, home))!;
+        site.Owner = 1;
+        var crew = simulation.AddSquad(1, SquadType.AntiTank, site.Position, 0);
+        // A wreck of the enemy beside the crew tells it that there are vehicles.
+        var seen = simulation.AddSquad(0, SquadType.Carrier, site.Position + new Vector2(20, 0), 0).Vehicle!;
+        (seen.Damage, seen.IsWreck) = (1, true);
+        Play(simulation, 90, [new OperationBot(1, simulation.Map, level)]);
+
+        var order = crew.OrderCentre;
+        var roads = SupplyRoads.Of(simulation.Map);
+        var isInWait = crew.HasDestination && Enumerable.Range(0, roads.Points.Count).Any(point => Vector2.Distance(roads.Points[point], order) is > 30 and < 115
+            && MathF.Abs(MathF.IEEERemainder(Formations.Facing(roads.Points[point] - order) - crew.OrderFacing, MathF.Tau)) < 0.02f
+            && simulation.World.Cover.Protection(simulation.Map.CellOf(order), roads.Points[point] - order, Stance.Kneeling) >= 30);
+        Assert.Equal(isExpected, isInWait);
+    }
+
     [Fact]
     public void A_saved_operation_keeps_how_well_the_computer_plays()
     {

@@ -175,6 +175,7 @@ public sealed partial class OperationBot
             }
             Bombard(snapshot, mortars, enemies, commands);
         }
+        if (HoldPosition(snapshot, state, ready, enemyHome, commands) is { } holder) ready.Remove(holder);
         foreach (var unit in ready) Send(snapshot, unit, new Order(Place(unit, front)), commands);
         return _isUnderWay ? _aim : null;
     }
