@@ -414,7 +414,7 @@ internal static class KaltenriedMission
             3 => "Alle drei Gruppen des Ersten Zugs sind durch.",
             2 => "Zwei Gruppen des Ersten Zugs sind durch. Die dritte fehlt.",
             _ => "Nur eine Gruppe des Ersten Zugs ist durch.",
-        }) + (saved switch { 0 => "", 1 => " Einer der Verwundeten von der Kapelle lebt.", WoundedMen => " Alle vier Verwundeten von der Kapelle leben.", _ => $" Von den Verwundeten an der Kapelle leben {InWords(saved)}." });
+        }) + (saved switch { 0 => "", 1 => " Einer der Verwundeten von der Kapelle lebt.", WoundedMen => " Alle vier Verwundeten von der Kapelle leben.", 2 => " Von den Verwundeten an der Kapelle leben zwei.", _ => " Von den Verwundeten an der Kapelle leben drei." });
         return new MissionEnding(through == Groups.Length ? Success.Full : Success.Partial, "Turnhalle in Brückmühl, 15. März, abends", text,
             after.Replenish(seed) with { FirstPlatoon = through, Rescued = saved }, Scene(men, after));
     }

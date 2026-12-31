@@ -64,7 +64,7 @@ public partial class TitleScreen : Control
         AddChild(_bar);
         AddTab("Start", "Zurück zum Anfang.", null);
         AddTab("Neues Spiel", "Spielart, Karte und Gegner aussuchen und losspielen.", close => new MatchScreen(close) { IsTab = true });
-        AddTab("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Der erste Einsatz ist spielbar.", close => new CampaignScreen(close, () => Open(Tab.Campaign)) { IsTab = true });
+        AddTab("Kampagne", "Führe einen Zug durch ein Jahr Krieg. Wer fällt, fehlt bis zum Ende.", close => new CampaignScreen(close, () => Open(Tab.Campaign)) { IsTab = true });
         AddTab("Mehrspieler", "Spiele gegen andere, zwei gegen zwei oder gemeinsam gegen den Computer, über das Internet oder im selben Netzwerk.", close => new MultiplayerScreen(close) { IsTab = true });
         AddTab("Lernen", "Der Einstieg für Neue, Übungen zu allen Themen und das Nachschlagewerk.", close => new LearnScreen(close) { IsTab = true });
         AddTab("Spielstände", "Gespeicherte Spiele fortsetzen und frühere Partien noch einmal ansehen.", close => SavesScreen.ForTitle(close));
