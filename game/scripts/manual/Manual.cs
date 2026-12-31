@@ -101,7 +101,7 @@ public static class Manual
                 Words.Of($"Zum Sprengen bringt der Trupp vom Ufer aus Ladungen an und geht dann in Deckung. Die Brücke fliegt in die Luft, sobald alle deine Leute mindestens {Balance.Default.Bridges.ClearMetres:0} m weg sind. Wer dann noch darauf steht, ist verloren, auch Panzer und Lastwagen des Gegners. Den Knall hören beide Seiten."),
                 "Ohne die Brücke suchen sich Trupps und Lastwagen einen anderen Weg. Gibt es keinen, kommt auf der anderen Seite kein Nachschub mehr an.",
                 "Zum Reparieren reicht ein Rechtsklick auf die Trümmer. Die Pioniere legen eine Behelfsbrücke über die Lücke, die alles trägt. Dass eine Brücke wieder steht, weiß der Gegner erst, wenn er sie sieht.",
-                "Unterbrochene Arbeit bleibt liegen, und andere Pioniere können sie fortsetzen. Unter Beschuss arbeitet niemand. In der Verteidigung muss die letzte Brücke stehen bleiben, und in den Missionen der Kampagne geht beides nicht. Der Computergegner repariert Brücken, sprengt aber selbst keine.")
+                "Unterbrochene Arbeit bleibt liegen, und andere Pioniere können sie fortsetzen. Unter Beschuss arbeitet niemand. In der Verteidigung muss die letzte Brücke stehen bleiben, und in den Missionen der Kampagne geht beides nicht. Der Computergegner repariert Brücken und sprengt auch welche, auf „Leicht“ nicht. Einen Weg hinüber lässt er immer stehen.")
                 {
                     Facts =
                     [

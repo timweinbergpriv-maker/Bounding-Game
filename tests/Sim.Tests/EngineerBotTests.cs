@@ -14,9 +14,14 @@ public class EngineerBotTests
     {
         private readonly EngineerBot _bot;
 
-        public Yard()
+        public Yard(string? code = null)
         {
-            Simulation = OperationTests.Quiet();
+            if (code is null) Simulation = OperationTests.Quiet();
+            else
+            {
+                Simulation = new(MapCatalog.Find(code)!.Create(), 1);
+                Simulation.BeginOperation();
+            }
             foreach (var man in Simulation.Soldiers.Where(man => man.Squad.Player == 1)) Simulation.World.Combat.Strike(man, Wound.Dead);
             Home = Simulation.World.Operation!.Sides[0].Base.Centre;
             Site = Simulation.World.Operation.Sites.MinBy(site => Vector2.Distance(site.Position, Home))!.Position;
@@ -32,6 +37,10 @@ public class EngineerBotTests
         public bool HasMetVehicles { get; init; }
         public bool HasMetDrones { get; init; }
         public bool HasPositions { get; init; }
+        public float Supply { get; init; } = 1000;
+
+        /// <summary>So many of the places farthest from the base belong to the enemy.</summary>
+        public int EnemySites { get; init; }
         public List<Command> Given { get; } = [];
 
         public WorkState[] Works => Simulation.TakeSnapshot(0).Works;
@@ -49,13 +58,14 @@ public class EngineerBotTests
 
         private void Think()
         {
-            Simulation.World.Operation!.Sides[0].Supply = 1000;
+            Simulation.World.Operation!.Sides[0].Supply = Supply;
             var snapshot = Simulation.TakeSnapshot(0);
             var state = snapshot.Operation!;
             var home = state.Structures.First(structure => structure is { Player: 0, Kind: StructureKind.Base });
+            var hostile = state.Sites.Select(site => site.Position).OrderByDescending(place => Vector2.Distance(place, Home)).Take(EnemySites).ToList();
             state = state with
             {
-                Sites = [.. state.Sites.Select(site => site with { Owner = site.Position == Site ? 0 : -1, IsLinked = site.Position == Site, Taker = -1 })],
+                Sites = [.. state.Sites.Select(site => site with { Owner = site.Position == Site ? 0 : hostile.Contains(site.Position) ? 1 : -1, IsLinked = site.Position == Site, Taker = -1 })],
                 Structures = [.. state.Structures, home with { Id = 99, Kind = StructureKind.AidStation }],
             };
             var commands = new List<Command>();
@@ -121,6 +131,34 @@ public class EngineerBotTests
         Assert.True(yard.Count(WorkKind.Trench) >= 10, $"Trench: {yard.Count(WorkKind.Trench)}");
         var dug = riflemen.Members.Count(man => yard.Simulation.Map.DugAt((int)man.Position.X, (int)man.Position.Y) > 1);
         Assert.True(dug >= riflemen.Members.Count / 2, $"In the trench: {dug}");
+    }
+
+    /// <summary>A trench costs nothing. It is dug while the supply for the nest that comes first is still missing.</summary>
+    [Fact]
+    public void Without_supply_they_dig_a_trench_and_nothing_else()
+    {
+        var yard = new Yard { Supply = 0 };
+        yard.Simulation.AddSquad(0, SquadType.MachineGun, yard.Site, 0);
+        yard.Simulation.AddSquad(0, SquadType.Rifle, yard.Site + new Vector2(6, 0), 0);
+        yard.Play(420);
+        Assert.True(yard.Count(WorkKind.Trench) >= 10, $"Trench: {yard.Count(WorkKind.Trench)}");
+        Assert.All(yard.Given.OfType<FortifyCommand>(), command => Assert.Equal(WorkKind.Trench, command.Kind));
+    }
+
+    /// <summary>The side that is behind blows up bridges, but always leaves a way across.</summary>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(0, false)]
+    public void They_blow_up_a_bridge_when_the_enemy_holds_more_places(int enemySites, bool isExpected)
+    {
+        var yard = new Yard("river-town-3") { EnemySites = enemySites, Builds = false, HasPositions = true };
+        var map = yard.Simulation.Map;
+        yard.Play(isExpected ? 420 : 60);
+        Assert.Equal(isExpected, map.Bridges.Any(map.IsDown));
+        Assert.Contains(map.Bridges, bridge => !map.IsDown(bridge));
+        Assert.Equal(isExpected, yard.Given.OfType<ActCommand>().Any(command => command.Deed == Deed.Demolish));
+        Assert.DoesNotContain(yard.Given.OfType<ActCommand>(), command => command.Deed == Deed.Mend);
+        Assert.All(yard.Engineers.Members, man => Assert.Equal(Wound.None, man.Condition.Wound));
     }
 
     [Fact]

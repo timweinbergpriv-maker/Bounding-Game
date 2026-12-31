@@ -52,6 +52,7 @@ MESSAGES = {
                         "vorposten_repariert"],
     "hilfe": ["eigener_auftrag_geht_vor", "versorgen_noch_verwundete", "verlegen_feuer", "stellen_feuerschutz_ein", "von"],
     "bauen": ["bauen_danach_weiter", "bauen_unter_feuerschutz_weiter"],
+    "kamerad_verluste": ["trupp_aufgerieben", "schliesse_mich_an", "eigenen_mann_befreit"],
 }
 # The three groups in one, for the moods in which their first takes had come out far too calm.
 MESSAGES["absprachen"] = MESSAGES["bitte"] + MESSAGES["absage"] + MESSAGES["hilfe"]

@@ -218,7 +218,9 @@ public class CrossingTests
         IBot[] bots = [new OperationBot(0, simulation.Map), new OperationBot(1, simulation.Map)];
         Play(simulation, 240, bots);
         for (var number = 0; number < simulation.Map.Bridges.Count; number++) simulation.World.Crossings.Blow(number, 0);
-        Play(simulation, 600, bots, () => simulation.Map.Bridges.Exists(bridge => !simulation.Map.IsDown(bridge)));
+        // While there is fighting at the bridges nobody mends them. So the other side is gone from here on.
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 1)) simulation.World.Combat.Strike(man, Wound.Dead);
+        Play(simulation, 600, [bots[0]], () => simulation.Map.Bridges.Exists(bridge => !simulation.Map.IsDown(bridge)));
         Assert.Contains(simulation.Map.Bridges, bridge => !simulation.Map.IsDown(bridge));
     }
 

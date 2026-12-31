@@ -15,6 +15,9 @@ public sealed partial class OperationBot
     /// </summary>
     private const float HouseFromPlace = 20;
 
+    /// <summary>What counts at the base is the distance to its walls, not to its middle.</summary>
+    private const float HalfBase = 4;
+
     /// <summary>A squad that nobody has sent anywhere moves into a house only when no enemy is known this close.</summary>
     private const float QuietMetres = 90;
 
@@ -56,16 +59,18 @@ public sealed partial class OperationBot
     [NotSaved] private Dictionary<Building, float>? _views;
 
     /// <summary>Squads that are to be at a place of their own take a house there instead of a spot in the open.</summary>
-    private void Lodge(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 enemyHome, List<Command> commands)
+    private void Lodge(Snapshot snapshot, OperationState state, List<Unit> units, Vector2 home, Vector2 enemyHome, List<Command> commands)
     {
         foreach (var id in _lodgers.Keys.Where(id => !units.Exists(unit => unit.Id == id)).ToList()) _lodgers.Remove(id);
         var enemies = Enemies(snapshot);
+        // Whoever guards the base does it from a house as well. From farther away he would not hold it.
+        var places = state.Sites.Append(new SiteState(home, Rules.BaseRadius, SiteKind.Farm, player, -1, 0, IsLinked: true)).ToArray();
         // The gun has the first choice.
         foreach (var unit in units.Where(unit => unit.Type is SquadType.MachineGun or SquadType.Rifle or SquadType.Marksman)
             .OrderBy(unit => unit.Type == SquadType.MachineGun ? 0 : 1).ThenBy(unit => unit.Number))
         {
             var site = IsAttacking(unit) || _engineers.HasPost(unit.Id) || !_goals.TryGetValue(unit.Id, out var goal) ? null
-                : state.Sites.Where(site => Vector2.Distance(site.Position, goal) <= Spread + SameGoal
+                : places.Where(site => Vector2.Distance(site.Position, goal) <= Spread + SameGoal
                     && (site.Owner == player || IsLodgedAt(unit, site) || (site.Owner < 0 && Held(enemies, site.Position) == 0))).Select(site => (SiteState?)site).FirstOrDefault();
             if (site is not { } held)
             {
@@ -75,7 +80,7 @@ public sealed partial class OperationBot
             var index = commands.FindIndex(command => command is MoveCommand && command.SquadIds is [var id] && id == unit.Id);
             if (_lodgers.TryGetValue(unit.Id, out var lodging))
             {
-                if (map.HouseAt(lodging) is { IsEnterable: true } && Vector2.Distance(lodging, held.Position) <= held.Radius)
+                if (map.HouseAt(lodging) is { IsEnterable: true } && Vector2.Distance(lodging, held.Position) <= held.Radius + HalfBase)
                 {
                     if (index < 0) continue;
                     // The order is repeated because the house is not where the squad was sent.
@@ -93,7 +98,7 @@ public sealed partial class OperationBot
             }
             var ahead = Vector2.Normalize(enemyHome - held.Position);
             var house = map.Buildings
-                .Where(house => house.IsEnterable && Vector2.Distance(Middle(house), held.Position) <= HouseFromPlace
+                .Where(house => house.IsEnterable && Vector2.Distance(Middle(house), held.Position) <= (held.Position == home ? held.Radius + HalfBase : HouseFromPlace)
                     && !_lodgers.ContainsValue(Middle(house)) && !enemies.Exists(enemy => house.Contains(enemy.Place)))
                 .Select(house => (House: house, View: ViewFrom(house, ahead)))
                 .Where(pair => pair.View >= LeastView)
