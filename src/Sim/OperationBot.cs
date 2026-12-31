@@ -213,11 +213,14 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         // Vehicles are dear and need men on foot around them, so a machine gun and a drone team come before them. Which kind comes first differs from match to match.
         SquadType? Vehicle()
         {
-            var vehicles = Count(SquadType.Carrier) + Count(SquadType.FightingVehicle) + Count(SquadType.Tank);
+            var guns = Count(SquadType.AntiAir);
+            var vehicles = Count(SquadType.Carrier) + Count(SquadType.FightingVehicle) + Count(SquadType.Tank) + guns;
             if (Count(SquadType.MachineGun) == 0 || Count(SquadType.Drone) == 0 || snapshot.Tick < _nextVehicle || fighters < FightersForVehicle + vehicles * FightersForSecond) return null;
             // In every other match a mortar, a launcher or marksmen come before the first one.
             if (_taste % 2 == 1 && Count(SquadType.Mortar) + Count(SquadType.AntiTank) + Count(SquadType.Marksman) == 0) return null;
-            return ((_taste / 2 + vehicles) % 3) switch { 0 => SquadType.Carrier, 1 => SquadType.FightingVehicle, _ => SquadType.Tank };
+            // Once drones have been met, the first one is against them. Measured in large operations, that holds more sites than waiting for another vehicle.
+            if (_hasMetDrones && guns == 0) return SquadType.AntiAir;
+            return ((_taste / 2 + vehicles - guns) % 3) switch { 0 => SquadType.Carrier, 1 => SquadType.FightingVehicle, _ => SquadType.Tank };
         }
 
         // A machine gun and a drone team come first. What follows differs from match to match, and riflemen stay about half of them all.

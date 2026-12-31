@@ -8,6 +8,7 @@ public partial class VehicleModel : Node3D
 {
     /// <summary>How long the tube takes to come back after a shot.</summary>
     private const float RecoilSeconds = 0.7f;
+    private const float RadarTurnsPerSecond = 0.8f;
     private const float RampSeconds = 1.6f;
     private const float RampOpen = 117;
 
@@ -24,7 +25,7 @@ public partial class VehicleModel : Node3D
     private readonly Node3D _body = new();
     private readonly Node3D _turret = new();
     private readonly Node3D _gun = new();
-    private readonly MeshInstance3D _hullMesh = new(), _turretMesh = new(), _mantlet = new(), _tube = new(), _ramp = new();
+    private readonly MeshInstance3D _hullMesh = new(), _turretMesh = new(), _mantlet = new(), _tube = new(), _ramp = new(), _radar = new();
     private readonly VehicleSmoke _smoke = new();
     private readonly List<SoldierRig> _riders = [];
     private readonly List<MeshInstance3D> _wheels = [];
@@ -49,6 +50,7 @@ public partial class VehicleModel : Node3D
         _turret.AddChild(_turretMesh);
         _turret.AddChild(_gun);
         _gun.AddChild(_mantlet);
+        if (_shape.Radar is not null) _turret.AddChild(_radar);
         _gun.AddChild(_tube);
         _tube.AddChild(Muzzle);
         if (_shape.Ramp is not null) _body.AddChild(_ramp);
@@ -77,7 +79,7 @@ public partial class VehicleModel : Node3D
     /// <summary>Whether the ramp at the back is down, or on its way there.</summary>
     public bool IsOpen { get; set; }
 
-    public bool HasRamp => _shape.Ramp is not null;
+    public bool HasRamp => _shape.Ramp is not null && _shape.Seats.Length > 0;
 
     /// <summary>The ramp lies on the ground, so that one can walk over it.</summary>
     public bool IsRampDown => _open > 0.9f;
@@ -128,6 +130,7 @@ public partial class VehicleModel : Node3D
     public void Fire()
     {
         _sinceShot = 0;
+        Muzzle.Position = Muzzle.Position with { Z = -Muzzle.Position.Z };
         if (_kind == VehicleKind.Tank) _smoke.Blow(Muzzle.GlobalPosition, Muzzle.GlobalBasis.X.Normalized());
     }
 
@@ -141,7 +144,7 @@ public partial class VehicleModel : Node3D
         _shape = VehicleShape.Of(_kind, VehiclePaint.Burnt);
         Dress();
         var turn = _turret.Rotation.Y;
-        if (_kind != VehicleKind.Carrier)
+        if (_kind is VehicleKind.Tank or VehicleKind.FightingVehicle)
         {
             _turret.Position += new Vector3(-0.25f, 0.16f, 0.3f);
             _turret.Rotation = new Vector3(Mathf.DegToRad(9), turn + 0.5f, Mathf.DegToRad(-5));
@@ -164,6 +167,7 @@ public partial class VehicleModel : Node3D
         FillTheAir((float)delta);
         var back = _sinceShot < RecoilSeconds ? Mathf.SmoothStep(0, 0.05f, _sinceShot) * (1 - Mathf.SmoothStep(0.08f, RecoilSeconds, _sinceShot)) : 0;
         _tube.Position = new Vector3(-_shape.Recoil * back, 0, 0);
+        if (!IsWreck && _shape.Radar is not null) _radar.RotateY(Mathf.Tau * RadarTurnsPerSecond * (float)delta);
         if (!IsWreck && _kind == VehicleKind.Tank)
         {
             // The whole hull gives way to a shot of the large gun and swings back.
@@ -229,9 +233,9 @@ public partial class VehicleModel : Node3D
     private void Dress()
     {
         _body.Scale = Vector3.One * _shape.Scale;
-        (_hullMesh.Mesh, _turretMesh.Mesh, _mantlet.Mesh, _tube.Mesh, _ramp.Mesh) = (_shape.Hull, _shape.Turret, _shape.Mantlet, _shape.Tube, _shape.Ramp);
-        (_turret.Position, _gun.Position, _ramp.Position) = (_shape.TurretAt, _shape.GunAt, _shape.RampAt);
-        Muzzle.Position = new Vector3(_shape.Muzzle, 0, 0);
+        (_hullMesh.Mesh, _turretMesh.Mesh, _mantlet.Mesh, _tube.Mesh, _ramp.Mesh, _radar.Mesh) = (_shape.Hull, _shape.Turret, _shape.Mantlet, _shape.Tube, _shape.Ramp, _shape.Radar);
+        (_turret.Position, _gun.Position, _ramp.Position, _radar.Position) = (_shape.TurretAt, _shape.GunAt, _shape.RampAt, _shape.RadarAt);
+        Muzzle.Position = new Vector3(_shape.Muzzle, 0, _shape.MuzzleSide);
         foreach (var wheel in _wheels) wheel.Mesh = _shape.Wheel;
         foreach (var track in _tracks) if (track is not null) track.Mesh = _shape.Link;
     }

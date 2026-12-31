@@ -354,7 +354,7 @@ public partial class Main : Node3D
         var blasts = new GrenadeEffects(session);
         var debris = new Debris(session.Map);
         var radio = new Radio(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, debris, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session, _army), blasts, debris, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         _hud.Send = _planning.Send;

@@ -68,6 +68,7 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         SquadType.Carrier => "Transportpanzer",
         SquadType.Tank => "Kampfpanzer",
         SquadType.FightingVehicle => "Schützenpanzer",
+        SquadType.AntiAir => "Flugabwehrpanzer",
         _ => "Sanitäter",
     };
 
