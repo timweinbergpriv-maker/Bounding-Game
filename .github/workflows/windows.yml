@@ -30,12 +30,9 @@ jobs:
         run: |
           from=https://github.com/godotengine/godot/releases/download/4.8-stable
           curl -sSfL -o godot.zip "$from/Godot_v4.8-stable_mono_win64.zip"
-          unzip -q godot.zip -d "$RUNNER_TEMP"
           curl -sSfL -o templates.zip "$from/Godot_v4.8-stable_mono_export_templates.tpz"
-          mkdir -p "$APPDATA/Godot/export_templates/4.8.stable.mono"
-          unzip -q -j templates.zip "templates/windows_*_x86_64*.exe" templates/version.txt -d "$APPDATA/Godot/export_templates/4.8.stable.mono"
+          python tools/release/unpack_godot.py godot.zip templates.zip
           rm godot.zip templates.zip
-          echo "GODOT=$RUNNER_TEMP/Godot_v4.8-stable_mono_win64/Godot_v4.8-stable_mono_win64_console.exe" >> "$GITHUB_ENV"
       - run: dotnet build game/Bounding.csproj
       - name: Export
         run: |
