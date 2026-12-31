@@ -97,7 +97,7 @@ Pioniere sprengen auch Brücken und reparieren sie. Beides steht auf der Befehls
 reicht ein Rechtsklick auf die Trümmer. Vom Ufer aus bringen sie Ladungen an (vier Mann 40 Sekunden, 40 Nachschub) und gehen in Deckung.
 Gesprengt wird, sobald alle eigenen Leute 26 Meter weg sind; wer dann noch auf der Brücke ist, ist verloren. Trupps und Lastwagen suchen
 sich danach einen anderen Weg. Die Behelfsbrücke (90 Sekunden, 80 Nachschub) trägt wieder alles. Den Knall hören beide Seiten, die
-reparierte Brücke muss der Gegner erst sehen. Der Computergegner repariert Brücken, die er braucht, sprengt aber selbst keine. In der
+reparierte Brücke muss der Gegner erst sehen. Der Computergegner repariert Brücken, die er braucht. Ab „Normal“ sprengt er auch welche, solange er nicht mehr Orte hält als du. In der
 Verteidigung bleibt die letzte Brücke stehen, in der Kampagne entscheidet nur die Geschichte. Der Code steht in `src/Sim/Crossings.cs`,
 die Werte unter `bridges` in `balance.json`.
 
@@ -482,7 +482,7 @@ und setzen sie kurz vor dem Ziel ab, oder früher, wenn Gegner nahe sind (`Opera
 
 Ab „Normal“ nutzt er das Gelände (`OperationBot.Ground.cs`, Schalter `usesGround` in `balance.json`). Trupps, die einen freien Ort nehmen oder
 einen eigenen halten, ziehen in ein Haus bis 20 Meter vom Ortskern, dessen Fenster oder Dach zum Gegner schauen. Weiter weg geht er in keins, denn von
-dort hält ein Trupp den Ort nicht. Hat er Fahrzeuge gesehen, legt sich die Panzerabwehr am vordersten Ort neben die Straße, auf der sie kommen
+dort hält ein Trupp den Ort nicht. Auch wer am Stützpunkt bleibt, zieht dort in ein Haus, wenn eins nahe genug steht. Hat er Fahrzeuge gesehen, legt sich die Panzerabwehr am vordersten Ort neben die Straße, auf der sie kommen
 müssen: hinter Deckung, mit Schuss in die Seite und möglichst ungesehen. Vor seinen Vorposten graben die Pioniere eine Grabenstellung mit
 gedecktem Weg, und hat er Trupps übrig, besetzt einer davon sie.
 
@@ -490,8 +490,10 @@ Um seine Pioniere kümmert sich `src/Sim/EngineerBot.cs`, solange kein Gebäude 
 feindliche Hindernisse an seinen Orten, am nächsten Ziel und auf seinen Straßen, soweit er sie kennt. Ab „Normal“ befestigen sie die beiden vordersten
 Orte und den Stützpunkt: eine Stellung für das MG, davor Draht, daneben Minen. Dazu kommt ein Graben, in den der
 nächste Schützentrupp einzieht, am vordersten Ort und am Stützpunkt auch ein Unterstand. Panzerminen auf der Straße mit Panzersperren daneben und Netze baut er erst,
-wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist, und wo Gegner nahe sind, brechen
-die Pioniere ab. Werden sie nur beschossen, warten sie eine Dreiviertelminute, ob es weitergehen kann.
+wenn er Fahrzeuge oder Drohnen gesehen hat. Dafür gibt er nur aus, was nach dem Bau aller Gebäude übrig ist. Reicht es noch nicht, graben die Pioniere
+so lange Gräben, denn die kosten nichts. Hält er nicht mehr Orte als der Gegner, sprengen sie Brücken, zuerst die auf dessen Weg zum vordersten
+eigenen Ort, aber nie eine auf den eigenen Straßen und nie den letzten Übergang. Wo Gegner nahe sind, brechen die Pioniere ab. Werden sie nur
+beschossen, warten sie eine Dreiviertelminute, ob es weitergehen kann.
 
 ## Verteidigung
 

@@ -12,7 +12,7 @@ public class OperationBotTests
 
     private static Simulation Operation(string code, uint seed)
     {
-        var map = code == "village" ? VillageMatch.CreateMap() : MapGenerator.Create(MapSettings.FromCode(code)!);
+        var map = code == "village" ? VillageMatch.CreateMap() : MapCatalog.Find(code) is { } known ? known.Create() : MapGenerator.Create(MapSettings.FromCode(code)!);
         var simulation = new Simulation(map, seed);
         simulation.BeginOperation();
         return simulation;
@@ -390,6 +390,21 @@ public class OperationBotTests
         Assert.All(houses, order => Assert.Contains(simulation.World.Operation!.Sites, site => Vector2.Distance(site.Position, order.Target) <= 20));
     }
 
+    /// <summary>What is left of a squad waits at the base for replacements, and does so in a house if one stands close enough.</summary>
+    [Fact]
+    public void Whoever_stays_at_the_base_does_so_in_a_house_there()
+    {
+        var simulation = Operation("winter-1", 1);
+        foreach (var man in simulation.Soldiers.Where(man => man.Squad.Player == 0)) simulation.World.Combat.Strike(man, Wound.Dead);
+        var home = simulation.World.Operation!.Sides[1].Base.Centre;
+        var squad = simulation.AddSquad(1, SquadType.Rifle, home + new Vector2(0, 14), 0);
+        foreach (var man in squad.Members.Skip(2).ToList()) simulation.World.Combat.Strike(man, Wound.Dead);
+        simulation.World.Operation.Sides[1].Supply = 0;
+        Play(simulation, 5, [new OperationBot(1, simulation.Map)]);
+        Assert.NotNull(simulation.Map.HouseAt(squad.OrderCentre));
+        Assert.InRange(Vector2.Distance(squad.OrderCentre, home), 0, Balance.Default.Operation.BaseRadius + 4);
+    }
+
     /// <summary>Once it knows of vehicles, a crew with rockets goes behind cover from where it has the road in view.</summary>
     [Theory]
     [InlineData(BotLevel.Easy, false)]
@@ -501,7 +516,8 @@ public class OperationBotTests
         {
             var state = StateOf(simulation, player);
             if (state.Winner >= 0) continue;
-            Assert.Contains(state.Structures, structure => structure.Player == player && structure is { Kind: StructureKind.Barracks, Built: 1 });
+            // By then the other side may have shot at it, so a damaged one counts as well.
+            Assert.Contains(state.Structures, structure => structure.Player == player && structure is { Kind: StructureKind.Barracks } and ({ Built: 1 } or { IsDamaged: true }));
         }
         Assert.Contains(StateOf(simulation, 0).Sites.Concat(StateOf(simulation, 1).Sites), site => site.Owner >= 0);
     }

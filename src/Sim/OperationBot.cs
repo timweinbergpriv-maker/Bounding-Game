@@ -56,6 +56,10 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>How far a vehicle stays behind the place that the squads on foot go for.</summary>
     private const float VehicleMetres = 25;
 
+    /// <summary>So far from the middle of the enemy base it looks for whoever still holds it, and goes on to another side after so long.</summary>
+    private const float RoundMetres = 16;
+    private const int TicksPerSide = 25 * Simulation.TicksPerSecond;
+
     /// <summary>Damaged like this it goes home and stays there until it is mended.</summary>
     private const float NeedsRepair = 0.35f;
 
@@ -84,6 +88,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// <summary>Its squads by their ids, counted from 0 in the order in which they came.</summary>
     [IfMissing] private readonly Dictionary<int, int> _numbers = [];
     [IfMissing(From = nameof(NewEngineers))] private readonly EngineerBot _engineers = new(player, map);
+
+    /// <summary>The squads that are fetching new ammunition.</summary>
+    [IfMissing] private readonly HashSet<int> _refilling = [];
     private int _buildings;
     private bool _attacks;
     private bool _hasMetDrones;
@@ -140,7 +147,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         Drive(snapshot, units, commands);
         Lead(snapshot, state, units, home, commands);
         _engineers.Think(snapshot, state, Skill.Fortifies, _hasMetVehicles, _hasMetDrones, commands, Skill.UsesGround, _lodgers.ContainsKey);
-        if (Skill.UsesGround) Lodge(snapshot, state, units, EnemyHome(state, home), commands);
+        if (Skill.UsesGround) Lodge(snapshot, state, units, home, EnemyHome(state, home), commands);
         return commands;
     }
 
@@ -249,8 +256,10 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         var free = units.Where(unit => unit.Fights).ToList();
         // Whoever has fired his last rocket, bomb or magazine fetches new ones, and stays until he has them.
         var empty = units.Where(unit => NeedsRefill(unit, state, home)).ToList();
+        _refilling.Clear();
         foreach (var crew in empty)
         {
+            _refilling.Add(crew.Id);
             Send(snapshot, crew, new Order(Place(crew, Depot(state, crew.Centre, home))), commands);
             free.Remove(crew);
         }
@@ -330,7 +339,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             var isAtHome = Vector2.Distance(crew.Centre, home) < Rules.RefillRange;
             var goal = damage > (isAtHome ? 0 : NeedsRepair) ? home : _attacks && !CanStorm ? enemyHome : foremost ?? front;
             var place = goal == home || Vector2.Distance(goal, home) <= VehicleMetres ? home
-                : goal == enemyHome && isFinishing ? goal : goal + Vector2.Normalize(home - goal) * VehicleMetres;
+                : goal == enemyHome && isFinishing ? Round(crew) : goal + Vector2.Normalize(home - goal) * VehicleMetres;
             Send(snapshot, crew, new Order(Place(crew, place)), commands);
         }
 
@@ -339,6 +348,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             Send(snapshot, crew, new Order(Place(crew, Behind(crew.Type == SquadType.Jammer ? JammerMetres : RearMetres))), commands);
 
         Target NeededAt(SiteState site) => new(site.Position, site.Owner < 0 && _held[site.Position] == 0 ? 1 : 2);
+        // Behind the buildings of the base two vehicles can stand close together without ever seeing each other. So it drives round it until the base falls.
+        Vector2 Round(Unit crew) => state.EnemyBaseFall > 0 && _goals.TryGetValue(crew.Id, out var there) && Vector2.Distance(there, enemyHome) < RoundMetres + Spread + 1 ? there - (Place(crew, default) - default(Vector2))
+            : enemyHome + Formations.Direction(crew.Number + snapshot.Tick / TicksPerSide * 2.4f) * RoundMetres;
         Vector2 Behind(float metres) => Vector2.Distance(front, home) <= metres ? home : front + Vector2.Normalize(home - front) * metres;
     }
 
@@ -449,7 +461,9 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     /// </summary>
     private bool NeedsRefill(Unit unit, OperationState state, Vector2 home)
     {
-        var isThere = Vector2.Distance(unit.Centre, Depot(state, unit.Centre, home)) < Rules.RefillRange;
+        var depot = Depot(state, unit.Centre, home);
+        // The stock of an outpost comes and goes. Whoever only stands near one is not called back every time a lorry has been there.
+        var isThere = Vector2.Distance(unit.Centre, depot) < Rules.RefillRange && (depot == home || _refilling.Contains(unit.Id));
         if (unit.Men.Exists(man => man.Details is { } details && man.Gear != GearType.None
             && (details.GearLeft == 0 || (isThere && details.GearLeft < Balance.Default.Gear[man.Gear].Supply)))) return true;
         if (!unit.Fights || unit.Type.Part() == SquadPart.Armour) return false;
