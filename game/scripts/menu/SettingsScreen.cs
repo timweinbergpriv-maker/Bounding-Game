@@ -88,7 +88,7 @@ public partial class SettingsScreen(Action close, bool isInMatch = false) : Menu
         AddRow("Lizenzen", "Wessen Klänge, Schrift und Programme im Spiel stecken.", close => new LicenceScreen(close));
         if (!isInMatch) AddRow("Fehler melden", "Erstellt eine Datei mit allem, was beim Suchen eines Fehlers hilft. Verschickt wird nichts.", close => new ReportScreen(close));
         _wide.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14) });
-        _wide.AddChild(MenuStyle.Text(Words.Of($"Fassung {ErrorReport.Version.Split('+')[0]}"), 16, MenuStyle.FaintLight));
+        _wide.AddChild(MenuStyle.Text(Words.Of($"Fassung {ErrorReport.ShownVersion}"), 16, MenuStyle.FaintLight));
 
         void AddRow(string title, string summary, Func<Action, MenuPage> create)
         {
