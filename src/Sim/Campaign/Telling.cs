@@ -48,32 +48,24 @@ internal static class Telling
             ? "Niemand fehlt. Schreib ich trotzdem auf."
             : string.Join(" ", new[]
             {
-                present switch { 0 => "Keiner ist da.", 1 => "Einer ist da.", _ => $"{Capital(InWords(present))} sind da." },
-                wounded > 0 ? $"{Capital(InWords(wounded))} verwundet." : "",
-                fallen > 0 ? $"{Capital(InWords(fallen))} gefallen." : "",
-                missing > 0 ? $"{Capital(InWords(missing))} vermisst." : "",
+                present switch { 0 => "Keiner ist da.", 1 => "Einer ist da.", _ => $"{InWords(present)} sind da." },
+                wounded > 0 ? $"{InWords(wounded)} verwundet." : "",
+                fallen > 0 ? $"{InWords(fallen)} gefallen." : "",
+                missing > 0 ? $"{InWords(missing)} vermisst." : "",
             }.Where(part => part.Length > 0));
     }
 
     private static string Surname(string name) => name[(name.LastIndexOf(' ') + 1)..];
 
-    private static string Capital(string word) => char.ToUpper(word[0]) + word[1..];
+    /// <summary>Written out one by one, so that every word can be translated.</summary>
+    private static readonly string[] Numbers =
+    [
+        "Keiner", "Einer", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun",
+        "Zehn", "Elf", "Zwölf", "Dreizehn", "Vierzehn", "Fünfzehn", "Sechzehn", "Siebzehn", "Achtzehn", "Neunzehn",
+        "Zwanzig", "Einundzwanzig", "Zweiundzwanzig", "Dreiundzwanzig", "Vierundzwanzig", "Fünfundzwanzig", "Sechsundzwanzig", "Siebenundzwanzig", "Achtundzwanzig", "Neunundzwanzig",
+        "Dreißig", "Einunddreißig", "Zweiunddreißig", "Dreiunddreißig", "Vierunddreißig", "Fünfunddreißig", "Sechsunddreißig", "Siebenunddreißig", "Achtunddreißig", "Neununddreißig",
+        "Vierzig",
+    ];
 
-    private static readonly string[] Ones = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
-    private static readonly string[] Tens = ["", "", "zwanzig", "dreißig", "vierzig", "fünfzig"];
-
-    public static string InWords(int number) => number switch
-    {
-        0 => "keiner",
-        1 => "einer",
-        10 => "zehn",
-        11 => "elf",
-        12 => "zwölf",
-        16 => "sechzehn",
-        17 => "siebzehn",
-        < 10 => Ones[number],
-        < 20 => $"{Ones[number - 10]}zehn",
-        < 60 => number % 10 == 0 ? Tens[number / 10] : $"{Ones[number % 10]}und{Tens[number / 10]}",
-        _ => number.ToString(),
-    };
+    private static string InWords(int number) => number < Numbers.Length ? Numbers[number] : number.ToString();
 }

@@ -281,7 +281,10 @@ internal static class OberlauveMission
             6 => "Alle sechs Wagen sind durch. Rauch und Verbandszeug reichen für die nächsten Tage.",
             5 => "Fünf Wagen sind durch. Vom Rauch gibt es mehr als erwartet.",
             4 => "Vier Wagen sind durch. Es reicht.",
-            _ => $"Nur {InWords(trucks)} Wagen sind durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
+            3 => "Nur drei Wagen sind durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
+            2 => "Nur zwei Wagen sind durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
+            1 => "Nur ein Wagen ist durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
+            _ => "Kein Wagen ist durch. Rauch und Verbandszeug sind für die nächsten Tage knapp.",
         };
         return new MissionEnding(trucks < Wanted ? Success.Partial : Success.Full, "Sägewerk, 14. März, mittags", text,
             after.Replenish(seed) with { Supplies = supplies }, Scene(men, after));

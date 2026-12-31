@@ -21,11 +21,11 @@ public sealed partial class SourceTexts
         "game/scripts/Inspection.cs", "game/scripts/checks/", "game/scripts/report/ErrorReport.cs", "game/scripts/report/RunLog.cs", "game/scripts/text/Words.cs", "game/scripts/text/Language.cs", "game/scripts/sound/",
         "game/scripts/world/", "game/scripts/vehicles/TankShape.cs", "game/scripts/vehicles/CarrierShape.cs", "game/scripts/vehicles/FightingVehicleShape.cs", "game/scripts/vehicles/VehicleModel.cs",
         "game/scripts/operation/StructureModel.cs", "game/scripts/DroneModel.cs", "src/Sim/StateSchema.cs", "src/Sim/StateLayout.cs", "src/Sim/StateStream.cs", "src/Sim/Balance.cs",
-        "src/Sim/Trace.cs", "src/Net/",
+        "src/Sim/Trace.cs", "src/Net/", "src/Sim/Campaign/Names.cs",
     ];
 
     /// <summary>What is called the same in every language.</summary>
-    private static readonly string[] Names = ["Deutsch", "English", "Bounding", "BOUNDING"];
+    private static readonly string[] Names = ["Deutsch", "English", "Bounding", "BOUNDING", "Guide"];
 
     /// <summary>Calls whose words are for the engine or for whoever writes the game.</summary>
     private static readonly string[] SilentCalls =
@@ -60,7 +60,7 @@ public sealed partial class SourceTexts
         {
             if (node is not (LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } or InterpolatedStringExpressionSyntax)) continue;
             var expression = (ExpressionSyntax)node;
-            if (IsSilent(expression)) continue;
+            if (IsSilent(expression) || IsMark(expression, root)) continue;
             // Texts broken over several lines are one text for the compiler and one for the translator.
             if (Whole(expression) is not { } whole) continue;
             var key = whole.Key.Trim();
@@ -148,12 +148,25 @@ public sealed partial class SourceTexts
                 case IsPatternExpressionSyntax or ConstantPatternSyntax:
                     return true;
                 case InvocationExpressionSyntax call when SilentCalls.Contains(NameOf(call)):
+                // The missions remember by such words what has happened.
+                case InvocationExpressionSyntax note when note.Expression.ToString() == "stage.Note":
                     return true;
                 case StatementSyntax or MemberDeclarationSyntax:
                     return false;
             }
         }
         return false;
+    }
+
+    /// <summary>A constant that is only handed to silent calls, or the name of an attack in a mission. The player reads neither.</summary>
+    private static bool IsMark(ExpressionSyntax text, SyntaxNode root)
+    {
+        if (text.Ancestors().OfType<VariableDeclarationSyntax>().FirstOrDefault() is not { Parent: FieldDeclarationSyntax field } declaration) return false;
+        if (declaration.Type.ToString() == "Assault[]") return true;
+        if (!field.Modifiers.Any(SyntaxKind.ConstKeyword) || !field.Modifiers.Any(SyntaxKind.PrivateKeyword)) return false;
+        var name = text.Ancestors().OfType<VariableDeclaratorSyntax>().First().Identifier.Text;
+        var uses = root.DescendantNodes().OfType<IdentifierNameSyntax>().Where(use => use.Identifier.Text == name).ToList();
+        return uses.Count > 0 && uses.All(IsSilent);
     }
 
     /// <summary>Identifiers are written small or without spaces, texts are not.</summary>
