@@ -26,6 +26,7 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     private readonly SquadNames _names = new(session);
     private OperationPanel? _operation;
     private NewsLines? _news;
+    private LessonHint? _lessonHint;
     private readonly VBoxContainer _middle = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private StandingBar _standing = null!;
     private SquadPlate _plate = null!;
@@ -128,6 +129,12 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
         _paused.AddChild(_pausedHint);
         _middle.AddChild(_paused);
         if (session.Current.Operation is not null) AddOperation();
+        if (LessonHint.IsWantedIn(session))
+        {
+            _lessonHint = new LessonHint(session);
+            _middle.AddChild(_lessonHint);
+            _top.Add(_lessonHint);
+        }
         if (Corner is not null)
         {
             var corner = HudPlate.Under(Corner, 12, 12);
@@ -268,8 +275,9 @@ public partial class Hud(IGameSession session, ArmyView army, Situation situatio
     public void ShowPaused(bool paused)
     {
         _paused.Visible = paused;
-        // Both stand below the clock.
+        // All of them stand below the clock.
         if (_news is not null) _news.Visible = !paused;
+        if (_lessonHint is not null) _lessonHint.IsHeld = paused;
     }
 
     /// <summary>Marks the kind of mission that is being drawn.</summary>
