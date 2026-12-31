@@ -191,27 +191,27 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         {
             if (action == _doubted)
             {
-                AddAction(Words.Of($"Trotzdem {action.Text.ToLowerInvariant()}"), action.Help, () => Do(action));
+                AddAction(Words.Of($"Trotzdem: {action.Text}"), action.Help, () => Do(action));
                 AddAction("Noch warten", "Es bleibt alles, wie es ist.", () => Ask(null));
             }
             else AddAction(action.Text, action.Help, () =>
             {
                 if (run.DoubtAbout(action) is null) Do(action);
                 else Ask(action);
-            });
+            }, isMain: run.Actions.Count == 1 && !_canLeave);
         }
-        if (_canLeave) AddAction("Abrücken", "Beendet den Einsatz. Wer dann noch nicht am Ziel ist, bleibt zurück und gilt als vermisst.", run.GoOn);
+        if (_canLeave) AddAction("Abrücken", "Beendet den Einsatz. Wer dann noch nicht am Ziel ist, bleibt zurück und gilt als vermisst.", run.GoOn, isMain: true);
         if (run.Outcome == Outcome.Open) return;
         if (run.Outcome == Outcome.Won && run.Ending!.Platoon is not null)
         {
-            AddAction("Weiter", "Zeigt, wie der Tag endet.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene));
+            AddAction("Weiter", "Zeigt, wie der Tag endet.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene), isMain: true);
             return;
         }
         AddAction("Noch einmal", "Beginnt den Einsatz von vorn, mit demselben Zug.", () =>
         {
             MatchLaunch.Next = MatchLaunch.Next with { Scenario = run.Scenario, Platoon = run.Platoon, Loaded = null };
             GetTree().ChangeSceneToFile(Main.Scene);
-        });
+        }, isMain: true);
         AddAction("Hauptmenü", "Beendet den Einsatz.", () => GetTree().ChangeSceneToFile(TitleScreen.Scene));
     }
 
@@ -228,11 +228,12 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         ShowActions();
     }
 
-    private void AddAction(string text, string help, Action pressed) => _actions.AddChild(
+    /// <param name="isMain">The one thing to do now. Where there is a choice, none of the ways stands out.</param>
+    private void AddAction(string text, string help, Action pressed, bool isMain = false) => _actions.AddChild(
         new ChoiceEntry(text, 20, pressed)
         {
             // The keys belong to the match.
             FocusMode = Control.FocusModeEnum.None,
-            Chosen = true,
+            Chosen = isMain,
         }.Explain(help));
 }
