@@ -33,7 +33,7 @@ public sealed record HostOptions(int TicksPerSnapshot = 1, int MostCommandsPerSe
 /// The host's side of a network match. It runs the one and only simulation, takes the commands
 /// of the clients and sends each of them what his own men see, and nothing else.
 /// </summary>
-public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLead, ITeamTalk, IDisposable
+public sealed class HostSession : IGameSession, IRematch, IPlayOn, IRecordable, ISharedLead, ITeamTalk, IDisposable
 {
     /// <summary>How far back a snapshot may lie to still serve as a baseline, on both sides.</summary>
     internal const int HistoryTicks = 64;
@@ -176,6 +176,13 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     public bool OtherWantsRematch => Players.Any(guest => guest.WantsRematch);
     public bool CanRematch => State == HostState.Running && HasGuest;
 
+    public bool WantsToPlayOn { get; private set; }
+    public bool OthersWantToPlayOn => Players.Any(guest => guest.WantsToPlayOn);
+    public bool CanPlayOn => State == HostState.Running && IsDecided;
+
+    /// <summary>True for an operation that has a winner and could still go on.</summary>
+    private bool IsDecided => Current.Operation is { Winner: >= 0, Defence: null };
+
     public Traffic Sent { get; } = new();
     public Traffic Received { get; } = new();
 
@@ -193,7 +200,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     /// <summary>Passes a command on to the simulation, as far as its sender leads the squads it is for.</summary>
     private void Submit(int side, int seat, Command command)
     {
-        // One player alone must not take the end of a match away from the others.
+        // One player alone must not take the end of a match away from the others. They agree on it with their wishes.
         if (command is PlayOnCommand) return;
         // Who is alone on his side leads all of it. The book still notes who ordered what.
         var allowed = _books[side]?.Allow(seat, command);
@@ -215,6 +222,10 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
     public void AskForRematch() => Wish(true);
 
     public void TakeBackRematch() => Wish(false);
+
+    public void AskToPlayOn() => WantsToPlayOn = CanPlayOn;
+
+    public void TakeBackPlayOn() => WantsToPlayOn = false;
 
     public void Advance(double seconds)
     {
@@ -246,6 +257,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
             _transport.Flush();
             return;
         }
+        AgreeOnPlayingOn();
 
         _loop.Advance(seconds, () =>
         {
@@ -350,6 +362,11 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
                     break;
                 case MessageType.Rematch when guest.Player >= 0 && delivery == Delivery.Reliable:
                     guest.WantsRematch = reader.Byte() != 0;
+                    reader.End();
+                    break;
+                case MessageType.PlayOn when guest.Player >= 0 && delivery == Delivery.Reliable:
+                    // Asked for after the match went on already, it is too late to count.
+                    guest.WantsToPlayOn = reader.Byte() != 0 && CanPlayOn;
                     reader.End();
                     break;
                 case MessageType.Received when guest.Player >= 0:
@@ -459,6 +476,34 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
             (places with { Seat = guest.Seat }).Write(_writer);
             Transmit(guest, _writer.Written, Delivery.Reliable);
         }
+    }
+
+    /// <summary>Lets the decided match go on once everyone in it has asked for that, and tells each what the others want.</summary>
+    private void AgreeOnPlayingOn()
+    {
+        // A wish only counts for the end it was made at.
+        if (!IsDecided) ForgetPlayingOn();
+        else if (WantsToPlayOn && Players.All(guest => guest.WantsToPlayOn))
+        {
+            _loop.Submit(Player, new PlayOnCommand());
+            ForgetPlayingOn();
+        }
+        foreach (var guest in Players)
+        {
+            var others = WantsToPlayOn || Players.Any(other => other != guest && other.WantsToPlayOn);
+            if (guest.KnowsOfPlayingOn == others) continue;
+            guest.KnowsOfPlayingOn = others;
+            _writer.Clear();
+            _writer.Byte((byte)MessageType.PlayOnWish);
+            _writer.Byte((byte)(others ? 1 : 0));
+            Transmit(guest, _writer.Written, Delivery.Reliable);
+        }
+    }
+
+    private void ForgetPlayingOn()
+    {
+        WantsToPlayOn = false;
+        foreach (var guest in Players) guest.WantsToPlayOn = false;
     }
 
     private void Wish(bool wants)
@@ -608,6 +653,10 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
 
         public int ConfirmableFrom { get; set; }
         public bool WantsRematch { get; set; }
+        public bool WantsToPlayOn { get; set; }
+
+        /// <summary>What he was last told about the others wanting to go on with the decided match.</summary>
+        public bool KnowsOfPlayingOn { get; set; }
 
         /// <summary>True until he has been told which squads he leads, on this line and in this match.</summary>
         public bool NeedsLead { get; set; } = true;
@@ -620,6 +669,7 @@ public sealed class HostSession : IGameSession, IRematch, IRecordable, ISharedLe
         public void BeginAnew()
         {
             (IsNew, Confirmed, ConfirmableFrom, WantsRematch, NeedsLead) = (true, -1, 0, false, true);
+            (WantsToPlayOn, KnowsOfPlayingOn) = (false, false);
             Sent.Clear();
             Events.Clear();
             Texts = new TextTable();
