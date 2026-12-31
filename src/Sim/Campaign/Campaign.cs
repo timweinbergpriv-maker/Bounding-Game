@@ -9,7 +9,7 @@ namespace Bounding.Sim;
 public sealed record Campaign(IReadOnlyList<Platoon> Stations)
 {
     /// <summary>In the order in which they are played.</summary>
-    public static IReadOnlyList<Scenario> Missions { get; } = [OberlauveMission.Create(), KaltenriedMission.Create(), BrueckmuehlMission.Create(), HoeheMission.Create(), JuliMission.Create(), SeptemberMission.Create(), AussenpostenMission.Create()];
+    public static IReadOnlyList<Scenario> Missions { get; } = [OberlauveMission.Create(), KaltenriedMission.Create(), BrueckmuehlMission.Create(), HoeheMission.Create(), JuliMission.Create(), SeptemberMission.Create(), AussenpostenMission.Create(), LauveuferMission.Create()];
 
     public static Campaign Begin() => new(new List<Platoon> { Platoon.Create() });
 
