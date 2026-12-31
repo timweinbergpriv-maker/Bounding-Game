@@ -61,12 +61,23 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
                 if (session.Map.Buildings.Any(house => house.Contains(wreck.X, wreck.Z))) continue;
                 Paint(wreck.X, wreck.Z, 1, 1);
             }
+            else if (wreck.Kind == WreckKind.Bridge)
+            {
+                foreach (var bridge in session.Map.Bridges.Where(bridge => bridge.X == wreck.X && bridge.Z == wreck.Z)) PaintSpan(bridge, wreck.Damage >= 1);
+            }
             else if (wreck.Damage >= 1 && session.Map.Buildings.Find(house => (house.X, house.Z) == (wreck.X, wreck.Z)) is { } ruin)
             {
                 Paint(ruin.X, ruin.Z, ruin.Width, ruin.Depth);
             }
         }
         _ground.Update(_picture);
+
+        void PaintSpan(Bridge bridge, bool isDown)
+        {
+            for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
+                for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+                    if (GameMap.IsSpan(bridge, x, z)) _picture.SetPixel(x, z, new Color(1, 1, 1, Brightness(GameMap.SpanAt(bridge, x, z, isDown))));
+        }
 
         void Paint(int x, int z, int width, int depth) =>
             _picture.FillRect(new Rect2I(x, z, width, depth), new Color(1, 1, 1, Brightness(Terrain.Rubble)));

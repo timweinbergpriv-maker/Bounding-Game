@@ -24,7 +24,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
 
     // What lies about is made of a few shapes only, and its materials are shared.
     private readonly Dictionary<int, ArrayMesh> _fallenTrees = [];
-    private readonly List<(Bridge Bridge, Node3D Model, bool IsDown)> _bridges = [];
+    private readonly Dictionary<Bridge, (Node3D Model, BridgeCondition Condition)> _bridges = [];
     private Material? _stone;
     private Material? _wood;
 
@@ -51,7 +51,7 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         AddTrees();
         AddChild(new Undergrowth(map));
         if (WaterModel.Create(map) is { } water) AddChild(water);
-        foreach (var bridge in map.Bridges) AddBridge(bridge);
+        foreach (var bridge in map.Bridges) ShowBridge(bridge, BridgeCondition.Whole);
         if (!hasFlags) return;
         foreach (var point in map.CapturePoints)
         {
@@ -61,27 +61,21 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         }
     }
 
-    private void ShowBrokenBridges()
+    /// <summary>Shows a bridge the way the player knows it. The parapets that fall with it do not come back: a mended one has frames of steel.</summary>
+    public void ShowBridge(Bridge bridge, BridgeCondition condition)
     {
-        for (var i = 0; i < _bridges.Count; i++)
+        if (_bridges.TryGetValue(bridge, out var shown))
         {
-            var (bridge, model, isDown) = _bridges[i];
-            if (isDown || !map.IsDown(bridge)) continue;
-            model.QueueFree();
-            _bridges.RemoveAt(i);
+            if (shown.Condition == condition) return;
+            shown.Model.QueueFree();
+        }
+        if (condition != BridgeCondition.Whole)
             for (var z = bridge.Z; z < bridge.Z + bridge.Depth; z++)
                 for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
                     if (GameMap.IsSpan(bridge, x, z)) _standingWalls.Remove(x, z);
-            AddBridge(bridge);
-            return;
-        }
-    }
-
-    private void AddBridge(Bridge bridge)
-    {
-        var model = BridgeModel.Create(map, bridge);
+        var model = BridgeModel.Create(map, bridge, condition);
         AddChild(model);
-        _bridges.Add((bridge, model, map.IsDown(bridge)));
+        _bridges[bridge] = (model, condition);
     }
 
     private void AddBuilding(Building building, int number)
@@ -248,7 +242,6 @@ public partial class BattlefieldView(GameMap map, bool hasFlags = true) : Node3D
         PutNext();
         for (var i = _toppling.Count - 1; i >= 0; i--)
             if (!_toppling[i].Step((float)delta)) _toppling.RemoveAt(i);
-        ShowBrokenBridges();
     }
 
     /// <summary>The trunk lies beside its splintered stump.</summary>

@@ -18,6 +18,8 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
     private const float CloudSeconds = 6;
     private const float ShellSize = 3;
     private const float MiddleSize = 1.5f;
+    /// <summary>What goes off so far above the ground throws up no earth.</summary>
+    private const float InAir = 2.5f;
     private const float SmallSize = 0.45f;
 
     // Every blast keeps its own places in the lists of what is drawn. If they moved, each puff
@@ -226,21 +228,22 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             }
             if (simEvent is not BlastEvent blast) continue;
             var place = new Vector3(blast.Position.X, blast.Position.Y, blast.Position.Z);
-            Start(place, SizeOf(blast.Explosive), flashes: true);
+            Start(place, SizeOf(blast.Explosive), flashes: true, isInAir: place.Y > session.Map.SurfaceAt(new(place.X, place.Z)) + InAir);
             // The one that lay there is gone.
             var nearest = _grenades.FindIndex(grenade => grenade.To.DistanceTo(place) < 1.5f);
             if (nearest >= 0) _grenades.RemoveAt(nearest);
         }
     }
 
-    private Blast Start(Vector3 place, float size, bool flashes)
+    private Blast Start(Vector3 place, float size, bool flashes, bool isInAir = false)
     {
         var slot = Array.FindIndex(_blasts, blast => blast is null);
         // When there is no room, the oldest cloud makes way.
         if (slot < 0) slot = Array.IndexOf(_blasts, Array.Find(_blasts, blast => blast!.Age == Oldest()));
 
         var puffs = new Piece[Puffs];
-        for (var i = 0; i < Puffs; i++)
+        // Pieces without a size are not seen.
+        for (var i = isInAir ? Jets + Skirts : 0; i < Puffs; i++)
         {
             var around = i * 2.4f + Some(-0.3f, 0.3f);
             var flat = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around));
@@ -252,13 +255,13 @@ public partial class GrenadeEffects(IGameSession session) : Node3D
             };
         }
         var lumps = new Piece[Lumps];
-        for (var i = 0; i < Lumps; i++)
+        for (var i = 0; i < Lumps && !isInAir; i++)
         {
             var around = Some(0, Mathf.Tau);
             var way = new Vector3(Mathf.Cos(around), 0, Mathf.Sin(around)) * Some(0.8f, 4.5f) + Vector3.Up * Some(2.5f, 7);
             lumps[i] = new Piece(way * Mathf.Sqrt(size), new Vector3(Some(0, 6), Some(0, 6), Some(0, 6)), Some(0.03f, 0.1f) * Mathf.Sqrt(size));
         }
-        if (flashes) LeaveMark(place, size);
+        if (flashes && !isInAir) LeaveMark(place, size);
         return _blasts[slot] = new Blast(place, size, flashes, puffs, lumps);
 
         float Oldest()

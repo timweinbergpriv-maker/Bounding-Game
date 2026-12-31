@@ -89,6 +89,7 @@ public class ObstacleTests
     [InlineData(VehicleType.Carrier, SquadType.Carrier)]
     [InlineData(VehicleType.Tank, SquadType.Tank)]
     [InlineData(VehicleType.FightingVehicle, SquadType.FightingVehicle)]
+    [InlineData(VehicleType.AntiAir, SquadType.AntiAir)]
     public void No_vehicle_gets_past_tank_traps_but_men_do(VehicleType _, SquadType type)
     {
         var simulation = Barred(WorkKind.TankTrap);

@@ -678,7 +678,11 @@ public sealed class Squad
     internal void TakeSite(int structure) => (IsBuilding, Site) = (true, structure);
 
     /// <summary>The squad has been told to do something else, or nothing is left to be put up.</summary>
-    internal void LeaveSites() => (IsBuilding, Site) = (false, -1);
+    internal void LeaveSites()
+    {
+        (IsBuilding, Site) = (false, -1);
+        _world.Crossings.Leave(this);
+    }
 
     /// <summary>Sets where the squad is to end up, without telling anyone to go yet.</summary>
     internal void Head(Vector2 centre, float facing)

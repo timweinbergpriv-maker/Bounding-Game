@@ -354,7 +354,7 @@ public partial class Main : Node3D
         var blasts = new GrenadeEffects(session);
         var debris = new Debris(session.Map);
         var radio = new Radio(session);
-        Node[] action = [new FireEffects(session, _army), new RocketEffects(session), blasts, debris, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
+        Node[] action = [new FireEffects(session, _army), new RocketEffects(session, _army), blasts, debris, new BattleSound(session, _army), radio, new TacticsView(session), new DroneView(session, _army)];
         // A match with others in it does not stop for one of them.
         _planning = new Planning(session, _hud, canHold: !_launch.IsNetwork, startsHeld: _launch.Loaded is not null || _launch.Replay is { IsHeld: true }) { Held = action };
         _hud.Send = _planning.Send;
@@ -371,6 +371,10 @@ public partial class Main : Node3D
         var sites = new SiteMarks(session, _planning);
         var unfinished = new SiteSigns(session, views, _army, _planning) { Overlay = () => _hud.Areas, IsClickTaken = () => _input.IsClickTaken() };
         _hud.OrderCard.SiteAt = place => TargetOrders.At(session.Map, session.Current, place) is { Kind: TargetKind.WorkSite } site ? site : null;
+        // In the missions of the campaign only the story decides about bridges.
+        if ((session as LocalSession)?.Script?.Scenario.Mission is null)
+            _hud.OrderCard.IsBridgeDown = place => session.Map.Bridges.Where(bridge => bridge.DistanceTo(place) < Balance.Default.Bridges.CallRange)
+                .OrderBy(bridge => bridge.DistanceTo(place)).Select(bridge => (bool?)TargetOrders.IsDown(session.Current, bridge)).FirstOrDefault();
         works.Began = () =>
         {
             missions.Stop();

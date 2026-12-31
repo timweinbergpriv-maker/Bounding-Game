@@ -77,6 +77,7 @@ public static class OperationText
         SquadType.Carrier => "Transportpanzer",
         SquadType.Tank => "Kampfpanzer",
         SquadType.FightingVehicle => "Schützenpanzer",
+        SquadType.AntiAir => "Flugabwehrpanzer",
         _ => type.ToString(),
     };
 
@@ -93,6 +94,7 @@ public static class OperationText
         SquadType.Carrier => "Gepanzert, schnell und mit einem Maschinengewehr auf dem Dach. Gewehre können ihm nichts anhaben, Raketen und Sprengdrohnen schon. Am Stützpunkt und in deinen Orten wird er gegen Nachschub repariert.",
         SquadType.Tank => "Schwer gepanzert, mit Kanone und Maschinengewehr. Schießt auf Panzer, Häuser und Gruppen. Von vorn hält er viel aus, von der Seite und von hinten treffen ihn Raketen schwer. Er braucht Trupps, die ihn begleiten.",
         SquadType.FightingVehicle => "Bringt einen Trupp nach vorn und unterstützt ihn mit seiner Maschinenkanone. Stark gegen Soldaten, Häuser und Transportpanzer. Gegen einen Kampfpanzer richtet er von vorn nichts aus.",
+        SquadType.AntiAir => "Findet Drohnen mit seinem Radar und schießt sie ab, bevor sie deine Leute erreichen. Deine eigenen Drohnen fliegen ungestört weiter. Seine Panzerung ist dünn, vor Raketen und Kampfpanzern musst du ihn schützen.",
         SquadType.Drone => "Klären aus der Luft auf und greifen mit Sprengdrohnen an. Am Stützpunkt und in deinen Orten bekommen sie gegen Nachschub neue Drohnen.",
         SquadType.Jammer => "Trägt einen Störsender. In seinem Umkreis fallen Drohnen aus, auch deine eigenen.",
         _ => "",
@@ -224,6 +226,8 @@ public static class OperationText
             News.CaptiveLost => "Der Gegner hat einen Gefangenen befreit, den niemand bewacht hat.",
             News.LeftBehind => "Der Transportpanzer ist ohne alle Männer losgefahren. Die Zurückgebliebenen kommen zu Fuß nach.",
             News.Repaired => Words.Of($"{NameOf(structure ?? StructureKind.Barracks)} ist repariert."),
+            News.BridgeBlown => "Eine Brücke ist gesprengt. Trupps und Lastwagen müssen einen anderen Weg nehmen.",
+            News.BridgeMended => "Die Brücke ist repariert und trägt wieder alles.",
             News.ArtilleryReady => "Die Artillerie ist bereit.",
             News.ArtilleryBlind => "Niemand sieht, wo die Granaten einschlagen. Die Artillerie schießt nach Karte und trifft schlechter.",
             News.ArtilleryHeld => "Die Artillerie wartet. Deine eigenen Leute sind zu nah am Ziel.",
@@ -240,7 +244,7 @@ public static class OperationText
         or News.OutpostLost or News.OutpostEmpty or News.GaveUp or News.CaptiveLost or News.ArtilleryHeld or News.ArtilleryBlind or News.WaveComes or News.LeftBehind;
 
     /// <summary>What the player has to do something about soon. It stays longer, goes into the radio log as well and shows the place when it is clicked.</summary>
-    public static bool IsUrgent(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked or News.OutpostLost or News.StructureLost or News.LeftBehind;
+    public static bool IsUrgent(News news) => news is News.SiteLost or News.RoadCut or News.BaseAttacked or News.OutpostLost or News.StructureLost or News.LeftBehind or News.BridgeBlown;
 
     private static SiteKind? SiteAt(OperationState operation, SimVector place)
     {

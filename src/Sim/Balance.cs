@@ -45,7 +45,13 @@ public sealed record ArmourValues(float Front, float Side, float Rear, float Wit
 public sealed record VehicleValues(
     int Seats, float Length, float Width, float Height, float Speed, float ReverseSpeed, float OffRoad, float Acceleration, float TurnDegrees, float TurretDegrees,
     float HeardFrom, WeaponType Weapon, int SpareMagazines, float MovingDispersion, float EscapeChance,
-    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits, CannonValues? Cannon = null);
+    float MagazineCost, float MagazineSeconds, float RepairCost, float RepairSeconds, Dictionary<Explosive, ArmourValues> Hits, CannonValues? Cannon = null, AirDefenceValues? AirDefence = null);
+
+/// <summary>
+/// What a gun with a radar does against drones. Ranges in metres, the dispersion in metres at a thousand metres. A shell that goes off
+/// within the burst radius brings one down. The last shells, as many as the reserve, are not fired at the ground without an order.
+/// </summary>
+public sealed record AirDefenceValues(float RadarRange, float FireRange, float Dispersion, float BurstRadius, float PauseSeconds, int Reserve);
 
 /// <summary>
 /// The gun of a vehicle. Dispersion is in metres at a thousand metres, the clearance is how far own men
@@ -233,6 +239,12 @@ public sealed record WorkValues(
 public sealed record EngineeringValues(float Line, float Spacing, float Seconds, float ClearSeconds, float Cost);
 
 /// <summary>
+/// Seconds a full crew of engineers takes to place the charges on a bridge and to mend one, and what that takes from the stores. They
+/// stand within the work range of its end, and the own men have to be so many metres away before it goes up. A click this close means the bridge.
+/// </summary>
+public sealed record BridgeValues(float ChargeSeconds, float ChargeCost, float MendSeconds, float MendCost, int FullCrew, float WorkRange, float ClearMetres, float CallRange);
+
+/// <summary>
 /// The power at the burst falls to nothing at the radius. Reach multiplies the distances at
 /// which a hand grenade hits, stuns and suppresses men. Throw is how many metres a man flies who stood right beside it.
 /// </summary>
@@ -376,6 +388,7 @@ public sealed record Balance(
     ArtilleryValues Artillery,
     WorkValues Works,
     DestructionValues Destruction,
+    BridgeValues Bridges,
     TacticsValues Tactics,
     DroneRules Drones,
     OperationValues Operation,

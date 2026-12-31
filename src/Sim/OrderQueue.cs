@@ -109,6 +109,7 @@ internal sealed class OrderQueue(World world, Squad squad)
 
     private bool IsDone()
     {
+        if (world.Crossings.IsAtWork(squad) && !squad.Reasons.IsCutOff) return false;
         if (world.Operation is { } operation && (operation.IsAtWork(squad) && !squad.Reasons.IsCutOff || operation.IsTaking(squad))) return false;
         if (squad.Vehicle is { } vehicle) return IsDone(vehicle);
         // Aboard there is nothing more to do but to get out again.
@@ -151,7 +152,7 @@ public static class QueuedSteps
     extension(QueuedStep step)
     {
         /// <summary>True when the squad goes to the place, false when it only fires, throws or flies there.</summary>
-        public bool MovesSquad => step.Place is not null && (step.Kind != StepKind.Act || (Deed)step.Detail is Deed.Storm or Deed.Recover or Deed.Board or Deed.Clear or Deed.Entrench);
+        public bool MovesSquad => step.Place is not null && (step.Kind != StepKind.Act || (Deed)step.Detail is Deed.Storm or Deed.Recover or Deed.Board or Deed.Clear or Deed.Entrench or Deed.Demolish or Deed.Mend);
     }
 
     /// <summary>Where each of several squads goes that are told together, and which way it looks there.</summary>

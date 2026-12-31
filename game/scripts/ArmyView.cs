@@ -257,7 +257,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
             bearing.Bearing == SoldierView.Bearing.LiesOn ? StretcherModel.CanvasHeight + bearing.Lift : 0));
         if (now.IsAboard) return;
         view.HasStretcher = keepers.Contains(now.Id);
-        view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && IsBuilding(now);
+        view.Builds = type == SquadType.Engineer && now.Activity == Activity.Idle && (IsBuilding(now) || IsAtBridge(now));
         if (isNew) LookCloser(now, view);
         if (now.Gesture == Gesture.Digging) ShowWork(view, now.Position);
         // How much an enemy has left nobody knows, but his hands are seen.
@@ -431,6 +431,20 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
         return SimVector.Distance(man.Position, nearest) <= Balance.Default.Operation.WorkRange;
     });
 
+    /// <summary>He stands at the end of a bridge that engineers of his side are blowing up or mending.</summary>
+    private bool IsAtBridge(SoldierState man)
+    {
+        if (man.Player != session.Player) return false;
+        foreach (var work in session.Current.Bridges)
+        {
+            if (work.IsIdle || work.Progress is <= 0 or >= 1) continue;
+            var bridge = session.Map.Bridges[work.Bridge];
+            if (SimVector.Distance(man.Position, bridge.End(false)) <= Balance.Default.Bridges.WorkRange
+                || SimVector.Distance(man.Position, bridge.End(true)) <= Balance.Default.Bridges.WorkRange) return true;
+        }
+        return false;
+    }
+
     /// <summary>Tells his figure what he works at and how far it is: the unfinished piece closest to him, or without a progress an obstacle that he takes away.</summary>
     private void ShowWork(SoldierView view, SimVector position)
     {
@@ -500,7 +514,7 @@ public partial class ArmyView(IGameSession session, Earthworks earthworks) : Nod
 
     /// <summary>True when a man of the selected squads carries something to bombard a place with.</summary>
     public bool HasHeavyWeapon => session.Current.Soldiers.Any(man =>
-        _selected.Contains(man.SquadId) && man is { IsFit: true, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon or GearType.Autocannon });
+        _selected.Contains(man.SquadId) && man is { IsFit: true, Gear: GearType.Launcher or GearType.Mortar or GearType.Cannon or GearType.Autocannon or GearType.AirGun });
 
     /// <summary>Where the man is shown just now, between two ticks.</summary>
     public Vector3 PlaceOf(in SoldierState man) =>

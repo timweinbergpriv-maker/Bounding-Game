@@ -957,6 +957,7 @@ internal sealed class Operation
         {
             var closed = new bool[count];
             for (var point = 0; point < count; point++) closed[point] = side.ClosedUntil[point] > _world.Tick;
+            foreach (var bridge in _world.Map.Bridges.Where(_world.Map.IsDown)) CloseSpan(bridge, point => closed[point] = true);
             foreach (var place in _world.Works.ClosedToLorries(side.Player)) roads.Near(place, LorryClearance, point => closed[point] = true);
             foreach (var site in Sites)
                 if (site.Owner == 1 - side.Player) roads.Near(site.Position, site.Radius, point => closed[point] = true);
@@ -987,6 +988,35 @@ internal sealed class Operation
             // The same picture stays the same object, so that nothing has to be sent again.
             if (!use.AsSpan().SequenceEqual(side.Roads)) side.Roads = use;
         }
+    }
+
+    /// <summary>Calls back with every point of the road that lies on the bridge between its banks, or right before the gap.</summary>
+    private void CloseSpan(Bridge bridge, Action<int> close) =>
+        Roads.Near(bridge.Centre, MathF.Max(bridge.Width, bridge.Depth) / 2f, point => { if (bridge.DistanceToSpan(Roads.Points[point]) < Lorries.Half.X) close(point); });
+
+    /// <summary>A bridge goes up. The lorries on it are lost, and those that were about to drive onto it look for another way.</summary>
+    public void LoseBridge(Bridge bridge)
+    {
+        var gone = new HashSet<int>();
+        CloseSpan(bridge, point => gone.Add(point));
+        foreach (var truck in Trucks.Where(truck => !truck.IsWreck))
+        {
+            if (bridge.DistanceToSpan(truck.Position) < Lorries.Half.X / 2)
+            {
+                truck.Wreck(0);
+                Sides[truck.Player].LorriesLost++;
+                Tell(truck.Player, News.TruckWrecked, truck.Position);
+            }
+            else if (gone.Contains(truck.Next) && !gone.Contains(truck.Point)) truck.Next = -1;
+        }
+        foreach (var side in Sides) Tell(side.Player, News.BridgeBlown, bridge.Centre);
+        _roadsAreDue = true;
+    }
+
+    public void WinBridge(Bridge bridge, int player)
+    {
+        Tell(player, News.BridgeMended, bridge.Centre);
+        _roadsAreDue = true;
     }
 
     /// <summary>

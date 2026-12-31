@@ -36,6 +36,9 @@ public enum TargetKind : byte
 
     /// <summary>A trench, an obstacle or another work of one's own that is planned or half done.</summary>
     WorkSite,
+
+    /// <summary>A bridge that has been blown up, or one at which the own engineers have begun something.</summary>
+    Bridge,
 }
 
 /// <summary>What can be done for a wounded man.</summary>
@@ -93,10 +96,16 @@ public static class TargetOrders
                 if (Vector2.Distance(point, place) <= FlagMetres) return new OrderTarget(TargetKind.Site, point);
         }
         if (map.HouseAt(place) is { } house) return new OrderTarget(TargetKind.House, Middle(house));
+        foreach (var bridge in map.Bridges)
+            if (IsDown(snapshot, bridge) && bridge.DistanceToSpan(place) <= FlagMetres) return new OrderTarget(TargetKind.Bridge, bridge.Centre);
         var planned = snapshot.Planned.Where(work => Vector2.Distance(Middle(work), place) <= (work.Kind == WorkKind.DroneNet ? NetMetres : WorksMetres))
             .OrderBy(work => Vector2.Distance(Middle(work), place)).ToList();
         return planned.Count > 0 ? new OrderTarget(TargetKind.WorkSite, Middle(planned[0])) : Finished(map, snapshot, place);
     }
+
+    /// <summary>Whether a bridge lies in the river, as far as the player knows.</summary>
+    public static bool IsDown(Snapshot snapshot, Bridge bridge) =>
+        Array.Exists(snapshot.Wrecks, wreck => wreck.Kind == WreckKind.Bridge && wreck.Damage >= 1 && wreck.X == bridge.X && wreck.Z == bridge.Z);
 
     /// <summary>The finished works and the walls at a place.</summary>
     private static OrderTarget? Finished(GameMap map, Snapshot snapshot, Vector2 place)
@@ -131,7 +140,12 @@ public static class TargetOrders
             .Select(squad => Work([squad.Id])).FirstOrDefault(work => work.Length > 0) ?? [];
 
         // Only what means work there. Whoever cannot do it would merely go there.
-        Command[] Work(int[] squads) => [.. For(map, snapshot, player, squads, target, order).Where(command => target.Kind == TargetKind.WorkSite ? command is FortifyCommand : command is MoveCommand)];
+        Command[] Work(int[] squads) => [.. For(map, snapshot, player, squads, target, order).Where(command => target.Kind switch
+        {
+            TargetKind.WorkSite => command is FortifyCommand,
+            TargetKind.Bridge => command is ActCommand,
+            _ => command is MoveCommand,
+        })];
 
         // Medics and the crews of heavy weapons dig only when nobody else is free.
         static int Burden(SquadState squad) => (squad.Type is SquadType.Rifle or SquadType.Engineer ? 0 : 2) + (squad.Drill is Drill.Build or Drill.Assault or Drill.Clear or Drill.Flank or Drill.BreakAway ? 2
@@ -186,6 +200,13 @@ public static class TargetOrders
             case TargetKind.Obstacle:
                 int[] clearers = [.. squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Place.Id)];
                 return target.Owner != player && clearers.Length > 0 ? [new ActCommand(clearers, Deed.Clear, target.Place)] : [];
+
+            case TargetKind.Bridge:
+                int[] menders = [.. squads.Where(squad => squad.Type == SquadType.Engineer).Select(squad => squad.Place.Id)];
+                var number = map.Bridges.FindIndex(bridge => bridge.Centre == target.Place);
+                if (menders.Length == 0 || number < 0) return [];
+                if (IsDown(snapshot, map.Bridges[number])) return [new ActCommand(menders, Deed.Mend, target.Place)];
+                return Array.Exists(snapshot.Bridges, work => work.Bridge == number && work.Deed == Deed.Demolish) ? [new ActCommand(menders, Deed.Demolish, target.Place)] : [];
 
             case TargetKind.Base or TargetKind.Site:
                 return [new MoveCommand(all, there)];

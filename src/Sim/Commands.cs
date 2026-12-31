@@ -186,6 +186,12 @@ public enum Deed : byte
 
     /// <summary>Has engineers build a whole position at the place: a trench and a roofed way behind it. Next to an own outpost it goes in front of the outpost.</summary>
     Entrench,
+
+    /// <summary>Has engineers put charges on the bridge at the place and blow it up once the own men are clear of it.</summary>
+    Demolish,
+
+    /// <summary>Has engineers lay a new deck across the gap of the blown up bridge at the place.</summary>
+    Mend,
 }
 
 /// <summary>Orders a deed. For recovering the target may name one man by his place, else the squad takes the nearest.</summary>

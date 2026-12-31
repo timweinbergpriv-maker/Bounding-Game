@@ -17,7 +17,7 @@ public static class Encounters
         SquadType.Medic => "tutorial_wounded",
         SquadType.AntiTank or SquadType.Mortar or SquadType.Marksman => "tutorial_heavy",
         SquadType.Carrier or SquadType.Tank or SquadType.FightingVehicle => "tutorial_armour",
-        SquadType.Drone or SquadType.Jammer => "tutorial_drones",
+        SquadType.Drone or SquadType.Jammer or SquadType.AntiAir => "tutorial_drones",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "No lesson is named for this kind of troops."),
     };
 
@@ -39,6 +39,7 @@ public static class Encounters
         VehicleType.Carrier => SquadType.Carrier,
         VehicleType.Tank => SquadType.Tank,
         VehicleType.FightingVehicle => SquadType.FightingVehicle,
+        VehicleType.AntiAir => SquadType.AntiAir,
         _ => throw new ArgumentOutOfRangeException(nameof(vehicle), vehicle, "No crew is named for this vehicle."),
     };
 }

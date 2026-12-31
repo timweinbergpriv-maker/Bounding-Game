@@ -12,6 +12,9 @@ public enum VehicleType : byte
 
     /// <summary>On tracks, with an automatic gun in its turret and seats for a squad.</summary>
     FightingVehicle,
+
+    /// <summary>On eight wheels, with a radar and a fast gun that brings down drones.</summary>
+    AntiAir,
 }
 
 /// <summary>
@@ -163,7 +166,7 @@ internal enum Riding : byte
 }
 
 /// <summary>Everything that drives and is armoured: how it moves, what it fires at and what a hit does to it.</summary>
-internal sealed class Vehicles(World world)
+internal sealed partial class Vehicles(World world)
 {
     /// <summary>How far the middle of a man stays away from the side of a vehicle.</summary>
     private const float ManClearance = 0.4f;
@@ -660,6 +663,18 @@ internal sealed class Vehicles(World world)
         }
     }
 
+    /// <summary>The bridge under them is gone. Nobody gets out.</summary>
+    public void Sink(Bridge bridge)
+    {
+        foreach (var vehicle in _all.Where(vehicle => !vehicle.IsWreck && bridge.IsOnSpan(vehicle.Position)).ToList())
+        {
+            foreach (var man in vehicle.Squad.Members.Concat(vehicle.Riders?.Members ?? []).Where(man => man.Vehicle == vehicle && man.Condition.IsAlive).ToList())
+                world.Combat.Strike(man, Wound.Dead);
+            vehicle.Damage = 1;
+            BurnOut(vehicle);
+        }
+    }
+
     /// <summary>The share of the vehicle an explosion of this kind takes that strikes it from the place: front, side and rear differ.</summary>
     internal float Harm(Vehicle vehicle, Vector2 place, Explosive explosive)
     {
@@ -1071,6 +1086,7 @@ internal sealed class Vehicles(World world)
     private void Aim(Vehicle vehicle)
     {
         var commander = vehicle.Commander;
+        if (AimAtDrone(vehicle)) return;
         // Driving over the place it was told to fire at, it has no direction to fire in.
         if (vehicle.FirePlace is { } spot && (world.Tick >= vehicle.FirePlaceUntil || Vector2.Distance(spot, vehicle.Position) < NoDirectionMetres)) vehicle.FirePlace = null;
         // What stands right in front of him counts more than a place he was told to fire at.
@@ -1081,10 +1097,8 @@ internal sealed class Vehicles(World world)
         var wanted = place is { } at ? Formations.Facing(at - vehicle.Position)
             : Mind.MostUrgent(commander.Knowledge.Contacts, vehicle.Position) is { } known ? Formations.Facing(known.Position - vehicle.Position)
             : vehicle.Facing;
-        var limit = float.DegreesToRadians(vehicle.Values.TurretDegrees) * Simulation.TickSeconds;
-        vehicle.TurretFacing = MathF.IEEERemainder(vehicle.TurretFacing + Math.Clamp(Turn(vehicle.TurretFacing, wanted), -limit, limit), MathF.Tau);
-        if (place is not { } target) return;
-        if (MathF.Abs(Turn(vehicle.TurretFacing, wanted)) > float.DegreesToRadians(AlignedDegrees)) return;
+        var isAligned = TurnTurret(vehicle, wanted);
+        if (place is not { } target || !isAligned) return;
         var isOrdered = !isSeen && vehicle.FirePlace is not null && vehicle.ShellsOrdered > 0;
         if (isOrdered || (vehicle.FirePlace != target && vehicle.Target is { } enemy && IsWorthAShell(commander, enemy)))
         {
@@ -1111,11 +1125,19 @@ internal sealed class Vehicles(World world)
         vehicle.NextRound = world.Tick + World.Ticks(weapon.Values.SecondsBetweenBursts);
     }
 
+    /// <summary>Turns the turret on. True when it points where it should.</summary>
+    private static bool TurnTurret(Vehicle vehicle, float wanted)
+    {
+        var limit = float.DegreesToRadians(vehicle.Values.TurretDegrees) * Simulation.TickSeconds;
+        vehicle.TurretFacing = MathF.IEEERemainder(vehicle.TurretFacing + Math.Clamp(Turn(vehicle.TurretFacing, wanted), -limit, limit), MathF.Tau);
+        return MathF.Abs(Turn(vehicle.TurretFacing, wanted)) <= float.DegreesToRadians(AlignedDegrees);
+    }
+
     /// <summary>
     /// Armour, men in a house, a machine gun, whoever has a launcher and small groups are. For a single man the machine gun
     /// will do, unless the shells are small and many.
     /// </summary>
-    private bool IsWorthAShell(Soldier commander, Contact enemy) => commander.Vehicle!.Values.Cannon is { } cannon && enemy.Uncertainty <= cannon.MostUncertain
+    private bool IsWorthAShell(Soldier commander, Contact enemy) => commander.Vehicle!.Values.Cannon is { } cannon && !IsSavedForDrones(commander.Vehicle) && enemy.Uncertainty <= cannon.MostUncertain
         && (enemy.IsArmoured || cannon.IsAutomatic || enemy.Kind == ContactKind.MachineGun || world.Map.HouseAt(enemy.Position) is not null
             || commander.Knowledge.Contacts.Count(other => Vector2.Distance(other.Position, enemy.Position) <= GroupMetres) >= WorthAShell);
 
