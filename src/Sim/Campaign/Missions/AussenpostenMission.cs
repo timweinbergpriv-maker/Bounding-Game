@@ -92,8 +92,16 @@ internal static class AussenpostenMission
     private const int AmbushMen = 6;
     private const int SecondAmbushMen = 4;
 
+    /// <summary>Whoever takes the same way night after night finds more of them there each time.</summary>
+    private const string SameWay = "Nächte auf demselben Weg";
+    private const int MorePerNight = 3;
+
     private static readonly Vector2 Pilots = new(430, 120);
     private const int DronesFrom = 60;
+    private const int SecondsPerWatch = 105;
+    private const int SecondsPerStrike = 20;
+    private const int SecondsFresh = 8;
+    private static readonly Vector2[] Watched = [new(180, 202), new(214, 302), new(196, 100)];
 
     private const int AttackAt = 330;
     private const int AttackMen = 5;
@@ -222,7 +230,7 @@ internal static class AussenpostenMission
         }
 
         var before = stage.Note(WayBefore) - 1;
-        LieInWait(AmbushOf(night, 1), before, AmbushMen);
+        LieInWait(AmbushOf(night, 1), before, AmbushMen + stage.Note(SameWay) * MorePerNight);
         // From the second night on he knows for certain that somebody comes there.
         if (night > 1)
         {
@@ -341,14 +349,27 @@ internal static class AussenpostenMission
             stage.Add(PilotsOf(night), Enemy, SquadType.Drone, Pilots, West, Somebody(3));
             stage.Order(PilotsOf(night), new Order(Pilots, West, Freedom: Freedom.Tight, FireRule: FireRule.Hold));
         }
+        if (stage.Has(PilotsOf(night))) LeadDrones(stage, PilotsOf(night));
         if (AttackBegins(stage) is { } at) Attack(night, at).Update(stage);
+    }
+
+    /// <summary>
+    /// They look at one way after the other and strike at whoever they see out there. Under the trees nobody is seen from above.
+    /// The outpost has nets and is left alone.
+    /// </summary>
+    private static void LeadDrones(Stage stage, string pilots)
+    {
+        var seconds = Seconds(stage) - DronesFrom - 1;
+        if (seconds < 0 || !stage[pilots].Fit.Any()) return;
+        if (seconds % SecondsPerWatch == 0) stage.Do(pilots, Deed.Scout, Watched[seconds / SecondsPerWatch % Watched.Length]);
+        if (seconds % SecondsPerStrike == 0 && stage.KnownTo(pilots, SecondsFresh).Where(IsOutside).Cast<Vector2?>().FirstOrDefault() is { } target) stage.Do(pilots, Deed.DroneStrike, target);
     }
 
     /// <summary>In the last night he waits until the new men are there.</summary>
     private static int? AttackBegins(Stage stage) => stage.Note(Night) != LastNight ? stage.Note(NightSince) + AttackAt
         : stage.Note(Relief) != 0 ? stage.Note(Relief) + AfterRelief : null;
 
-    private static Assault Attack(int night, int at) => new(AttackOf(night), SquadType.Rifle, AttackMen, at, new(432, 214), [new(372, 208), new(338, 202), new(312, 200)]);
+    private static Assault Attack(int night, int at) => new(AttackOf(night), SquadType.Rifle, night == 1 ? AttackMen - 1 : AttackMen, at, new(432, 214), [new(372, 208), new(338, 202), new(312, 200)]);
 
     private static Squad? ReliefSquad(Stage stage) => stage.Squads.Where(squad => squad.Fit.Count() >= LeastRelief && Vector2.Distance(squad.Centre, AussenpostenGround.Outpost) < OutpostReach + 6)
         .MaxBy(squad => squad.Fit.Count());
@@ -434,7 +455,11 @@ internal static class AussenpostenMission
             }
             if (stage[name].Fit.Any()) stage.Order(name, new Order(place, East));
         }
-        if (stage.Note(WayNow) != 0) stage.Note(WayBefore, stage.Note(WayNow));
+        if (stage.Note(WayNow) != 0)
+        {
+            stage.Note(SameWay, stage.Note(WayNow) == stage.Note(WayBefore) ? stage.Note(SameWay) + 1 : 0);
+            stage.Note(WayBefore, stage.Note(WayNow));
+        }
         BeginNight(stage, night + 1, second);
     }
 
