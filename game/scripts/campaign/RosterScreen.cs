@@ -46,7 +46,7 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
             var label = MenuStyle.Text(member.Name, 17, isGone ? MenuStyle.FaintLight : MenuStyle.Light);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(label);
-            row.AddChild(MenuStyle.Text(StateOf(member), 15, member.IsReady ? MenuStyle.FaintLight : MenuStyle.Alarm));
+            row.AddChild(MenuStyle.Text(StateOf(member, platoon.IsHome), 15, member.IsReady ? MenuStyle.FaintLight : MenuStyle.Alarm));
             column.AddChild(row);
         }
         var plate = new PanelContainer { SizeFlagsVertical = SizeFlags.Fill };
@@ -72,10 +72,11 @@ public partial class RosterScreen(Platoon platoon, Action close, int deployed = 
         _ => "Sanitäter",
     };
 
-    public static string StateOf(Fighter member) => member switch
+    public static string StateOf(Fighter member, bool isOver) => member switch
     {
         { Fate: Fate.Fallen } => Words.Of($"gefallen, {member.LastPlace}"),
         { Fate: Fate.Missing } => Words.Of($"vermisst, {member.LastPlace}"),
+        { Away: > 0 } when isOver => "verwundet",
         { Away: 1 } => "verwundet, fehlt einen Einsatz",
         { Away: > 1 } => Words.Of($"verwundet, fehlt {member.Away} Einsätze"),
         _ => member.Experience switch

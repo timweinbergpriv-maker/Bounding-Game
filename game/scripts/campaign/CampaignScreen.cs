@@ -8,12 +8,6 @@ namespace Bounding.Game;
 /// <param name="reopen">Shows the page anew, after the campaign has begun again.</param>
 public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zwölf Kilometer", close)
 {
-    /// <summary>They follow in the story but cannot be played yet.</summary>
-    private static readonly (string Title, string Summary)[] Coming =
-    [
-        ("Zwölf Uhr, März", "Der letzte Tag vor dem Waffenstillstand. Kommt später."),
-    ];
-
     protected override void Fill()
     {
         var name = MenuStyle.Text("Zwölf Kilometer", 32, MenuStyle.Light);
@@ -31,8 +25,9 @@ public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zw�
                 isReached ? () => Open(back => new BriefingScreen(mission, CampaignFile.Before(number), back)) : null);
             if (i == Math.Min(next, Campaign.Missions.Count - 1)) entry.GrabFocus();
         }
-        for (var i = 0; i < Coming.Length; i++) AddRow(rows, Campaign.Missions.Count + i + 1, Coming[i].Title, Coming[i].Summary, "", null);
 
+        if (CampaignFile.Current?.Stations[^1] is { IsHome: true } platoon)
+            AddAction("Das Tal danach", "Zeigt, wo deine Leute geblieben sind und wie es weiterging.", () => Open(back => new ValleyScreen(platoon, back)));
         AddAction("Zugliste", "Zeigt, wer zu deinem Zug gehört und wie es allen geht.", () => Open(back => new RosterScreen((CampaignFile.Current ?? Campaign.Begin()).Stations[^1], back)));
         if (CampaignFile.Current is null) return;
         MenuEntry restart = null!;

@@ -8,6 +8,21 @@ public enum Fate : byte
     Missing,
 }
 
+/// <summary>How the front ran at noon on the last day.</summary>
+public enum LastDay : byte
+{
+    Ahead,
+
+    /// <summary>Where it had been in the morning.</summary>
+    Unchanged,
+
+    /// <summary>The platoon stood on Höhe 231.</summary>
+    HillTaken,
+
+    /// <summary>The enemy stood in the platoon's own position.</summary>
+    LineLost,
+}
+
 /// <summary>One of the men and women of the campaign, with all that has become of them so far.</summary>
 /// <param name="Fights">Missions gone through, from which experience grows.</param>
 /// <param name="Away">Missions still to be missed because of a wound.</param>
@@ -101,6 +116,13 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     /// <summary>How many of the scouts of the Third Platoon were brought back over the ice.</summary>
     [field: IfMissing(0)]
     public int ScoutsHome { get; init; }
+
+    /// <summary>Whose the ground at Höhe 231 was when the armistice began. Until then the campaign goes on.</summary>
+    [field: IfMissing(Sim.LastDay.Ahead)]
+    public LastDay LastDay { get; init; }
+
+    /// <summary>The last mission is over, nobody has to go anywhere any more.</summary>
+    public bool IsHome => LastDay != LastDay.Ahead;
 
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
