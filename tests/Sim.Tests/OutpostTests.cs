@@ -36,7 +36,7 @@ public class OutpostTests
     }
 
     /// <summary>Free places for an outpost of the player along his roads, the one closest to his base first.</summary>
-    private static IEnumerable<Vector2> Rooms(Simulation simulation, int player)
+    internal static IEnumerable<Vector2> Rooms(Simulation simulation, int player)
     {
         var home = simulation.World.Operation!.Sides[player].Base.Centre;
         foreach (var point in SupplyRoads.Of(simulation.Map).Points.OrderBy(point => Vector2.Distance(point, home)))

@@ -300,9 +300,9 @@ public sealed record ForceValues(int StartMen, int MenPerSite, int StartRifles, 
 /// Fortifies: its engineers put up nests, wire and mines at the places it holds. On every level they clear those of the enemy.
 /// It never has more than MostFighters squads that fight, and vehicles only once it has enough others.
 /// Storms: it goes for a defended site with gathered force instead of squad by squad, and sends for a mortar early for that.
-/// Rides: its carriers bring squads to the front.
+/// Rides: its carriers bring squads to the front. UsesGround: its squads hold places from houses, its engineers dig in front of its outposts, and its crews with rockets lie in wait beside the road.
 /// </summary>
-public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides, bool Fortifies = true);
+public sealed record OpponentValues(float StartSeconds, float ThinkSeconds, float SecondsBetweenSquads, int FirstRifles, bool Hurries, int MostFighters, bool Storms, bool Rides, bool Fortifies = true, bool UsesGround = false);
 
 /// <summary>
 /// The rules of an operation. No side has more than MostMen, however many sites it holds. Supply comes in per minute; a site counts by the houses around it;

@@ -263,9 +263,9 @@
     "deputySeconds": 5, "pinnedDeputySeconds": 15, "nextManSeconds": 20, "followingTeamGap": 15
   },
   "opponents": {
-    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2, "fortifies": false, "storms": false, "rides": false },
-    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99, "fortifies": true, "storms": false, "rides": true },
-    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99, "fortifies": true, "storms": true, "rides": true }
+    "Easy": { "startSeconds": 45, "thinkSeconds": 6, "secondsBetweenSquads": 90, "firstRifles": 2, "hurries": false, "mostFighters": 2, "fortifies": false, "storms": false, "rides": false, "usesGround": false },
+    "Normal": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 2, "hurries": false, "mostFighters": 99, "fortifies": true, "storms": false, "rides": true, "usesGround": true },
+    "Hard": { "startSeconds": 0, "thinkSeconds": 2, "secondsBetweenSquads": 0, "firstRifles": 4, "hurries": true, "mostFighters": 99, "fortifies": true, "storms": true, "rides": true, "usesGround": true }
   },
   "operation": {
     "startSupply": 400, "baseInflow": 55, "siteInflow": { "Farm": 15, "Village": 30, "Town": 60 },
