@@ -24,7 +24,8 @@ public static class MenuStyle
     public static readonly Color Ink = new("171a16");
     public static readonly Color FaintInk = new("4d5049");
     public static readonly Color Paper = new("eee9de");
-    public static readonly Color EnemyInk = new("a5342c");
+    /// <summary>For warnings on paper. The enemy has a colour of its own in <see cref="SideColors"/>.</summary>
+    public static readonly Color AlarmInk = new("a5342c");
 
     private static readonly FontFile _fallback = GD.Load<FontFile>("res://ui/fonts/SofiaSans.ttf");
     public static readonly Font Regular = Barlow("Medium");

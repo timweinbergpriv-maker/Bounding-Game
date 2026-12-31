@@ -54,7 +54,7 @@ public partial class ManFigure : Control
 
         var stamina = _man.Details is { } details && _man.IsFit ? details.Stamina / 100 : 0;
         DrawRect(new Rect2(3, 36, 29, 3), new Color(MenuStyle.Light, 0.25f));
-        DrawRect(new Rect2(3, 36, 29 * Mathf.Clamp(stamina, 0, 1), 3), color == MenuStyle.Light ? TacticalSign.Own : color);
+        DrawRect(new Rect2(3, 36, 29 * Mathf.Clamp(stamina, 0, 1), 3), color == MenuStyle.Light ? SideColors.Own : color);
         // The one that the text beside is about.
         if (_chosen) DrawRect(new Rect2(0, 0, Size.X, Size.Y), new Color(1, 1, 1, 0.1f));
     }

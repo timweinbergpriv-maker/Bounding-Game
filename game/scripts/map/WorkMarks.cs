@@ -104,7 +104,7 @@ public sealed class WorkMarks
 
     private void Obstacle(CanvasItem canvas, Vector2 place, WorkState work, float scale)
     {
-        var ink = IsDone(work) && work.Player != Player ? MenuStyle.EnemyInk : InkFor(IsDone(work));
+        var ink = IsDone(work) && work.Player != Player ? SideColors.EnemyInk : InkFor(IsDone(work));
         var size = Mathf.Max(2.2f, scale * (work.Kind == WorkKind.Wire ? 0.45f : 0.7f));
         var width = Mathf.Max(1.2f, scale * 0.12f);
         switch (work.Kind)
