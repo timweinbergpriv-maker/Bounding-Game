@@ -29,7 +29,9 @@ public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zw√
             var isReached = i <= next;
             var entry = AddRow(rows, i + 1, mission.Title, mission.Summary, i < next ? "Gespielt" : "",
                 isReached ? () => Open(back => new BriefingScreen(mission, CampaignFile.Before(number), back)) : null);
-            if (i == Math.Min(next, Campaign.Missions.Count - 1)) entry.GrabFocus();
+            if (i != Math.Min(next, Campaign.Missions.Count - 1)) continue;
+            entry.GrabFocus();
+            BringIntoView(entry);
         }
         for (var i = 0; i < Coming.Length; i++) AddRow(rows, Campaign.Missions.Count + i + 1, Coming[i].Title, Coming[i].Summary, "", null);
 
