@@ -11,7 +11,7 @@ public partial class CampaignScreen(Action close, Action reopen) : MenuPage("Zw�
     /// <summary>They follow in the story but cannot be played yet.</summary>
     private static readonly (string Title, string Summary)[] Coming =
     [
-        ("Außenposten, November", "Einen abgeschnittenen Posten drei Nächte lang mit Munition und Essen versorgen. Kommt später."),
+        ("Lauveufer, Januar", "Ein Drohnenteam am anderen Ufer finden und eigene Leute über das Eis zurückholen. Kommt später."),
     ];
 
     protected override void Fill()

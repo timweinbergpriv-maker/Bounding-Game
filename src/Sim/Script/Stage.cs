@@ -272,6 +272,7 @@ public sealed class Stage
     /// <summary>Moves a man to another place at once. For scenes that are set up instead of played.</summary>
     public void Place(Soldier man, Vector2 place)
     {
+        man.ComeDown();
         man.Position = place;
         man.Receive(place, man.Facing);
     }
@@ -291,6 +292,9 @@ public sealed class Stage
 
     /// <summary>Has the leader say something over the radio.</summary>
     public void Report(string squad, string text) => _simulation.Announce(this[squad], text);
+
+    /// <summary>The same for a squad that needs no name.</summary>
+    public void Announce(Squad squad, string text) => _simulation.Announce(squad, text);
 
     /// <summary>Has someone say something over the radio who need not be on the map. Each line is said only once.</summary>
     public void Say(string id, string speaker, string text, Squad? squad = null, string? role = null)

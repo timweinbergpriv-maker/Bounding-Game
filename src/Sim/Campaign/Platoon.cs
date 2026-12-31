@@ -90,6 +90,10 @@ public sealed record Platoon(IReadOnlyList<SquadRoll> Squads, Supplies Supplies)
     [field: IfMissing(0)]
     public int VillageTaken { get; init; }
 
+    /// <summary>Whether the outpost in front of the line was still held after the third night in November.</summary>
+    [field: IfMissing(false)]
+    public bool HoldsOutpost { get; init; }
+
     /// <summary>With this many dressings a light wound is healed until the next mission, without any it takes one longer.</summary>
     private const int PlentyOfDressings = 2;
 
