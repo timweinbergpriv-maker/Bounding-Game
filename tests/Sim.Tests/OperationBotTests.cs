@@ -516,7 +516,8 @@ public class OperationBotTests
         {
             var state = StateOf(simulation, player);
             if (state.Winner >= 0) continue;
-            Assert.Contains(state.Structures, structure => structure.Player == player && structure is { Kind: StructureKind.Barracks, Built: 1 });
+            // By then the other side may have shot at it, so a damaged one counts as well.
+            Assert.Contains(state.Structures, structure => structure.Player == player && structure is { Kind: StructureKind.Barracks } and ({ Built: 1 } or { IsDamaged: true }));
         }
         Assert.Contains(StateOf(simulation, 0).Sites.Concat(StateOf(simulation, 1).Sites), site => site.Owner >= 0);
     }

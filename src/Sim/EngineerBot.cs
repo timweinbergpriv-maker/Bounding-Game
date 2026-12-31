@@ -110,7 +110,10 @@ internal sealed class EngineerBot(int player, GameMap map)
         var home = Middle(centre);
         var crew = engineers[0];
         var here = Centre(men[crew.Id]);
-        var mend = _job is null && snapshot.Tick >= _next ? Mending(snapshot, state, home, men[crew.Id].ToList()) : null;
+        // Digging can take minutes under fire. A bridge it needs does not wait for that.
+        var mend = _job is null ? snapshot.Tick >= _next ? Mending(snapshot, state, home, men[crew.Id].ToList()) : null
+            : _job is { IsBridge: false, Clears: false } ? Mending(snapshot, state, home, men[crew.Id].ToList()) : null;
+        if (mend is not null) _job = null;
         // Buildings come first, and the order for them has been given already. An outpost may lie beyond the river, so the bridge comes before it.
         var isForBridge = mend is not null || _job is { IsBridge: true };
         if (isForBridge && !own.Exists(structure => structure.Built < 1 && structure.Kind != StructureKind.Outpost))
