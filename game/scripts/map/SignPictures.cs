@@ -39,6 +39,7 @@ public partial class SignPicture : Node2D
 {
     private readonly NotePicture _note = new();
     private SignLook? _look;
+    private (Color, Color) _colours;
 
     public override void _Ready() => AddChild(_note);
 
@@ -48,7 +49,9 @@ public partial class SignPicture : Node2D
         // Letters are only sharp on whole pixels.
         _note.Position = (place + look.NoteAt).Round() - place;
         if (!Visible) Show();
-        if (_look == look) return;
+        var colours = (SideColors.Own, SideColors.Enemy);
+        if (_look == look && _colours == colours) return;
+        _colours = colours;
         var isSameNote = _look is { } last && (last.Name, last.Note, last.IsTrouble, last.NoteSize) == (look.Name, look.Note, look.IsTrouble, look.NoteSize);
         _look = look;
         QueueRedraw();

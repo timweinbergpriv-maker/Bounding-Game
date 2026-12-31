@@ -133,7 +133,7 @@ public static class Manual
         yield return new(Topic.Chat, "Nachrichten schreiben",
             "Im Mehrspieler öffnet die Taste eine Zeile unten rechts. Schreib deine Nachricht und schick sie mit der Eingabetaste ab. Esc bricht ab. Die Partie läuft dabei weiter.",
             "Spielt ihr zwei gegen zwei und hast du einen Mitspieler auf deiner Seite, geht die Nachricht zuerst nur an deine Seite. Mit Tab wechselst du zu „An alle“. Sonst lesen sie immer alle.",
-            "Neue Nachrichten stehen ein paar Sekunden über den Knöpfen unten rechts: deine eigenen weiß, die deiner Seite hellblau, die der Gegner rötlich. Hinter dem Namen steht „(Seite)“, wenn nur die eigene Seite mitliest. Während du schreibst, siehst du die letzten Nachrichten noch einmal.",
+            "Neue Nachrichten stehen ein paar Sekunden über den Knöpfen unten rechts: deine eigenen weiß, die deiner Mitspieler und die der Gegner in der Farbe ihrer Seite. Hinter dem Namen steht „(Seite)“, wenn nur die eigene Seite mitliest. Während du schreibst, siehst du die letzten Nachrichten noch einmal.",
             "Dort steht auch, wer dazugekommen oder gegangen ist.")
         {
             Key = Controls.Chat, Links = [Topic.PointOut, Topic.Online],
@@ -496,9 +496,10 @@ public static class Manual
 
     private static IEnumerable<ManualPage> Signs()
     {
-        yield return new(Topic.SquadSigns, "Eigene Trupps", "Ein blaues Rechteck ist ein eigener Trupp, das Zeichen darin seine Art. Ein Punkt darüber steht für einen großen Trupp, ein durchgestrichener Kreis für einen kleinen.",
+        yield return new(Topic.SquadSigns, "Eigene Trupps", "Ein Rechteck ist ein eigener Trupp, das Zeichen darin seine Art. Ein Punkt darüber steht für einen großen Trupp, ein durchgestrichener Kreis für einen kleinen.",
             "Hat der Trupp Ausfälle, zeigt ein Balken darunter, wie viele noch kämpfen können: grün, gelb, rot.",
-            "Ein dunkles Rechteck mit hellem Rand gehört zu deiner Seite, aber jemand anders führt den Trupp: dein Mitspieler oder ein Verbündeter. Ihm kannst du keine Befehle geben.")
+            "Ein dunkles Rechteck mit hellem Rand gehört zu deiner Seite, aber jemand anders führt den Trupp: dein Mitspieler oder ein Verbündeter. Ihm kannst du keine Befehle geben.",
+            "In welchen Farben du deine Seite und den Gegner siehst, wählst du in den Einstellungen unter „Bild“.")
         {
             Signs =
             [
@@ -506,7 +507,7 @@ public static class Manual
                 new(TacticalSign.OfSquad(SquadType.Rifle) with { IsLed = false }, "Trupp des Mitspielers", "Gehört zu deiner Seite, folgt aber jemand anderem."),
             ],
         };
-        yield return new(Topic.EnemySigns, "Gegner", "Rote Rauten sind Gegner. Stehen mehrere nah beieinander, haben sie ein gemeinsames Zeichen. Die Zeichen darin sind dieselben wie bei deinen Trupps.")
+        yield return new(Topic.EnemySigns, "Gegner", "Rauten sind Gegner. Stehen mehrere nah beieinander, haben sie ein gemeinsames Zeichen. Die Zeichen darin sind dieselben wie bei deinen Trupps.")
         {
             Signs =
             [
@@ -516,7 +517,7 @@ public static class Manual
             ],
             Links = [Topic.Sight],
         };
-        yield return new(Topic.MarkSigns, "Einzelne Soldaten", "Über einzelnen Soldaten stehen Zeichen, wenn etwas nicht stimmt. Ein weißer Ring am Boden ist ein eigener Soldat, ein roter ein Gegner in Sicht. Ein blasser, bläulicher Ring gehört zu einem Trupp deiner Seite, den jemand anders führt.")
+        yield return new(Topic.MarkSigns, "Einzelne Soldaten", "Über einzelnen Soldaten stehen Zeichen, wenn etwas nicht stimmt. Ein weißer Ring am Boden ist ein eigener Soldat, einer in der Farbe des Gegners ein Gegner in Sicht. Ein blasser Ring in der Farbe deiner Seite gehört zu einem Trupp deiner Seite, den jemand anders führt.")
         {
             Facts =
             [

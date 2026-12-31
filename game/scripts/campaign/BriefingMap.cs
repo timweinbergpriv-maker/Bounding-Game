@@ -68,5 +68,5 @@ public partial class BriefingMap(GameMap map, IReadOnlyList<MapNote> notes) : Co
 
     private Vector2 Screen(System.Numerics.Vector2 place) => new Vector2(place.X, place.Y) * PerMetre;
 
-    private static Color ColorOf(MapNoteKind kind) => kind == MapNoteKind.Enemy ? MenuStyle.Alarm : MenuStyle.Light;
+    private static Color ColorOf(MapNoteKind kind) => kind == MapNoteKind.Enemy ? SideColors.Enemy : MenuStyle.Light;
 }

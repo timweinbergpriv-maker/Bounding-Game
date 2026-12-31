@@ -90,14 +90,14 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         {
             foreach (var structure in operation.Structures)
                 DrawRect(new Rect2(Place(OperationText.Middle(structure)) - Vector2.One * 2.5f, Vector2.One * 5),
-                    structure.Player == session.Player ? MenuStyle.Light : TacticalSign.Enemy);
+                    structure.Player == session.Player ? MenuStyle.Light : SideColors.Enemy);
             foreach (var truck in operation.Trucks.Where(truck => !truck.IsWreck))
                 OperationMarks.DrawLorry(this, Place(truck.Position), truck.Facing, 7,
-                    truck.Player == session.Player ? truck.IsHeld ? MenuStyle.Alarm : MenuStyle.Light : TacticalSign.Enemy, new Color(MenuStyle.Night, 0.7f));
+                    truck.Player == session.Player ? truck.IsHeld ? MenuStyle.Alarm : MenuStyle.Light : SideColors.Enemy, new Color(MenuStyle.Night, 0.7f));
             foreach (var site in operation.Sites)
             {
                 var foot = Place(site.Position);
-                var cloth = site.Owner < 0 ? new Color(MenuStyle.FaintLight, 0.75f) : site.Owner == session.Player ? MenuStyle.Light : TacticalSign.Enemy;
+                var cloth = site.Owner < 0 ? new Color(MenuStyle.FaintLight, 0.75f) : site.Owner == session.Player ? MenuStyle.Light : SideColors.Enemy;
                 DrawLine(foot, foot + Vector2.Up * 9, cloth, 1, true);
                 DrawColoredPolygon([foot + Vector2.Up * 9, foot + new Vector2(6, -6.5f), foot + Vector2.Up * 4], cloth);
             }
@@ -108,7 +108,7 @@ public partial class MiniMap(IGameSession session, ArmyView army, Situation situ
         _pictures.Begin();
         var signs = situation.Signs();
         foreach (var sign in signs.Where(sign => sign.Uncertainty > 0))
-            DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(TacticalSign.Enemy, 0.7f), 1, true);
+            DrawArc(Place(sign.Place.ToSim()), Mathf.Max(3, sign.Uncertainty / session.Map.Width * Size.X), 0, Mathf.Tau, 20, new Color(SideColors.Enemy, 0.7f), 1, true);
         // Selected squads come last, so that they lie on top.
         foreach (var sign in signs.OrderBy(sign => sign.SquadId is { } squad && army.Selected.Contains(squad)))
         {
