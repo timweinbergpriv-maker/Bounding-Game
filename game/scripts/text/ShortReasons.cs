@@ -32,6 +32,7 @@ public static class ShortReasons
         ["Keine Aufklärungsdrohne mehr"] = "Keine Drohne mehr",
         ["Keine Angriffsdrohnen mehr"] = "Keine Drohnen mehr",
         ["Ein Störsender hält die Drohne ab"] = "Drohne gestört",
+        ["Im Sandsturm kann keine Drohne fliegen"] = "Kein Flug im Sturm",
         ["Hat keine schwere Waffe"] = "Keine schwere Waffe",
         ["Niemand da für die schwere Waffe"] = "Schütze fehlt",
         ["Sitzt in keinem Fahrzeug"] = "In keinem Fahrzeug",

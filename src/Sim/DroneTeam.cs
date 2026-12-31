@@ -118,6 +118,14 @@ internal sealed class DroneTeam(World world, Squad squad)
         _jammed.RemoveAll(zone => world.Tick >= zone.Until);
         _losses.RemoveAll(zone => world.Tick >= zone.Until);
 
+        // What is in the air comes home before the storm takes it.
+        if (world.Map.Weather.GroundsDrones)
+        {
+            foreach (var drone in Own(DroneKind.Scout).Where(drone => drone.Phase is DronePhase.Outbound or DronePhase.OnStation)) drone.Phase = DronePhase.Returning;
+            Obstacle = _area is null && _strikeAt is null ? null : "Im Sandsturm kann keine Drohne fliegen";
+            return;
+        }
+
         // Nobody flies on the march or while bullets come in.
         if (squad.Tactics.Drill == Drill.BreakAway || squad.Fit.Any(man => man.OrderedPlace is not null) || squad.IsUnderFire(QuietSeconds)) return;
         // The leader keeps watch as long as there is somebody else to fly.
@@ -240,6 +248,7 @@ internal sealed class FlyDroneAction(World world, DroneKind kind, Vector2 target
         soldier.WantedFacing = Formations.Facing(target - soldier.Position);
         if (--_ticksLeft > 0) return ActionStatus.Running;
 
+        if (world.Map.Weather.GroundsDrones && world.Drones.Flying.All(drone => drone.Pilot != soldier)) return ActionStatus.Failed;
         // One that is still in the air after its pilot was hit or had to take cover is taken over.
         Drone = world.Drones.Flying.FirstOrDefault(drone => drone.Kind == kind && drone.Pilot.Squad == soldier.Squad && drone.IsFlown
             && (drone.Pilot == soldier || !drone.Pilot.Condition.IsConscious));

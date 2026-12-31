@@ -158,10 +158,16 @@ public sealed record TrackingValues(float SettledGrowth, float LookingAtHisPlace
 /// </summary>
 public sealed record DaylightValues(float Hearing, float? Sight = null, float? ThermalSight = null);
 
-/// <summary>What rain, fog or snow in the air do. This sight also holds for thermal sights and muzzle flashes.</summary>
-public sealed record WeatherValues(float Hearing, float ShotError, float? Sight = null);
+/// <summary>What rain, fog, snow or sand in the air do. This sight also holds for thermal sights and muzzle flashes.</summary>
+public sealed record WeatherValues(float Hearing, float ShotError, float? Sight = null, bool GroundsDrones = false);
 
-public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather);
+/// <summary>
+/// How the weather changes, all in seconds: the least and the longest time until the first change, that clear weather lasts and that bad
+/// weather lasts, how long before it is seen to come, and how long it takes to turn. ClearsUp is how often bad weather is followed by clear.
+/// </summary>
+public sealed record WeatherCourseValues(float[] FirstAfter, float[] ClearSeconds, float[] BadSeconds, float ForecastSeconds, float TurnSeconds, float ClearsUp);
+
+public sealed record ConditionRules(Dictionary<Daylight, DaylightValues> Daylight, Dictionary<Weather, WeatherValues> Weather, WeatherCourseValues Course);
 
 public sealed record SuppressionValues(
     float Exponent, float BehindCover, float BehindWalls, float AtOpening, float Alone, float NearLeader,

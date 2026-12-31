@@ -45,6 +45,8 @@ public class MapCatalogTests
         Assert.Equal(Weather.Clear, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Weather);
         Assert.Equal(Daylight.Dusk, Scenery.Desert.Fit(new Conditions(Daylight.Dusk, Weather.Snow)).Daylight);
         Assert.Equal(Weather.Snow, Scenery.Winter.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
+        Assert.Equal(Weather.Clear, Scenery.Temperate.Fit(new Conditions(Daylight.Day, Weather.Sandstorm)).Weather);
+        Assert.Equal(Weather.Sandstorm, Scenery.Desert.Fit(new Conditions(Daylight.Day, Weather.Sandstorm)).Weather);
         Assert.Equal(Weather.Rain, Scenery.Temperate.Fit(new Conditions(Daylight.Day, Weather.Rain)).Weather);
     }
 

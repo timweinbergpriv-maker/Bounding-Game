@@ -24,7 +24,9 @@ internal static class SnapshotCodec
     private const byte SameAir = 8;
     private const byte SameVehicles = 16;
     private const byte SamePlanned = 32;
-    private const byte SameFlares = 64;
+
+    /// <summary>The weather and the flares: both change rarely, and there is no bit left for each.</summary>
+    private const byte SameSky = 64;
     private const byte SameBridges = 128;
 
     /// <summary>Room for eight ways of moving, the rest of the byte is the gesture: up to 32.</summary>
@@ -97,10 +99,10 @@ internal static class SnapshotCodec
         var isSameAir = baseline is not null && snapshot.Air.Equals(baseline.Air);
         var isSamePlanned = baseline is not null && snapshot.Planned.AsSpan().SequenceEqual(baseline.Planned);
         var isSameVehicles = baseline is not null && snapshot.Vehicles.AsSpan().SequenceEqual(baseline.Vehicles);
-        var isSameFlares = baseline is not null && snapshot.Flares.AsSpan().SequenceEqual(baseline.Flares);
+        var isSameSky = baseline is not null && snapshot.Flares.AsSpan().SequenceEqual(baseline.Flares) && snapshot.Weather == baseline.Weather;
         var isSameBridges = baseline is not null && snapshot.Bridges.AsSpan().SequenceEqual(baseline.Bridges);
         writer.Byte((byte)((isSameSmoke ? SameSmoke : 0) | (isSameWorks ? SameWorks : 0) | (isSameWrecks ? SameWrecks : 0)
-            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0) | (isSameFlares ? SameFlares : 0) | (isSameBridges ? SameBridges : 0)));
+            | (isSameAir ? SameAir : 0) | (isSameVehicles ? SameVehicles : 0) | (isSamePlanned ? SamePlanned : 0) | (isSameSky ? SameSky : 0) | (isSameBridges ? SameBridges : 0)));
         if (!isSameSmoke)
         {
             writer.UInt(snapshot.Smoke.Length);
@@ -114,8 +116,11 @@ internal static class SnapshotCodec
             }
         }
 
-        if (!isSameFlares)
+        if (!isSameSky)
         {
+            writer.Byte(snapshot.Weather.Now);
+            writer.Byte(snapshot.Weather.Next);
+            writer.Byte(snapshot.Weather.Share);
             writer.UInt(snapshot.Flares.Length);
             foreach (var flare in snapshot.Flares)
             {
@@ -243,9 +248,10 @@ internal static class SnapshotCodec
                 smoke[i] = new WireSmoke((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Fixed16(), reader.Byte());
         }
 
-        var flares = baseline?.Flares ?? [];
-        if ((same & SameFlares) == 0)
+        var (flares, weather) = (baseline?.Flares ?? [], baseline?.Weather ?? default);
+        if ((same & SameSky) == 0)
         {
+            weather = new WireWeather(reader.Byte(), reader.Byte(), reader.Byte());
             flares = new WireFlare[reader.UInt(MostFlares)];
             for (var i = 0; i < flares.Length; i++)
                 flares[i] = new WireFlare((short)reader.Fixed16(), (short)reader.Fixed16(), (short)reader.Fixed16(), reader.Byte());
@@ -315,7 +321,7 @@ internal static class SnapshotCodec
             });
         }
         reader.End();
-        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned, Flares = flares, Bridges = bridges };
+        return new WireSnapshot(tick, soldiers, squads, suspicions, smoke, works, wrecks, missions, operation) { Air = air, Vehicles = vehicles, Planned = planned, Flares = flares, Weather = weather, Bridges = bridges };
     }
 
     private static (int Tick, int Baseline) Head(ref ByteReader reader)

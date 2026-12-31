@@ -398,11 +398,13 @@ public static class Manual
         {
             Links = [Topic.Weather, Topic.EnemySigns, SquadType.Marksman, DroneKind.Scout],
         };
-        yield return new(Topic.Weather, "Nacht und Wetter", "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest. Sie gelten für beide Seiten bis zum Ende. Oben im Bild steht, wie weit deine Leute gerade sehen.",
+        yield return new(Topic.Weather, "Nacht und Wetter", "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest. Sie gelten für beide Seiten. Oben im Bild steht, wie weit deine Leute gerade sehen.",
             "Wärmebildgeräte sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer ist auch nachts weit zu sehen. Mit Leuchtgeschossen der Artillerie machst du die Nacht für eine Weile hell.",
+            "Ist das Wetter wechselhaft, schlägt es alle paar Minuten um. Etwa eine Minute vorher steht oben im Bild, was kommt. Regen, Nebel und Sandstürme sind eine gute Gelegenheit, ungesehen näher heranzugehen.",
+            "Sandstürme gibt es nur in der Wüste. Man sieht darin kaum etwas, auch nicht mit Wärmebild. Drohnen kehren um und bleiben am Boden, bis der Sturm vorbei ist.",
             "Liegt Schnee, kommen Soldaten abseits der Straßen langsamer voran. Auf Straßen und auf dem Eis gehen sie so schnell wie sonst, stehen dort aber ohne Deckung.")
         {
-            Facts = ManualFacts.OfConditions(), Links = [Topic.Sight, SquadType.Marksman, FireKind.Flare],
+            Facts = ManualFacts.OfConditions(), Links = [Topic.Sight, SquadType.Marksman, FireKind.Flare, DroneKind.Scout],
         };
         yield return new(Topic.Cover, "Deckung",
             "Mauern, Häuser, Sandsäcke und Gräben halten Kugeln ab. Hecken und Büsche verstecken nur, hindurchgeschossen wird trotzdem.",

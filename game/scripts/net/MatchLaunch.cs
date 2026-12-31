@@ -41,7 +41,7 @@ public sealed record SandboxLaunch(SandboxPlan Plan, bool IsSetup, CameraPlace? 
 /// <param name="Level">How well the computer plays in an operation. <c>--level=hard</c> sets it.</param>
 /// <param name="Defence">How many waves come if the mode is a defence. <c>--waves=5</c> sets it, 0 goes on without an end.</param>
 /// <param name="Sandbox">How the practice ground is set up if that is the mode. Without it the player sets it up first, <c>--mode=sandbox</c>.</param>
-/// <param name="Conditions">Time of day and weather: <c>--time=night</c> and <c>--weather=snow</c>.</param>
+/// <param name="Conditions">Time of day and weather: <c>--time=night</c> and <c>--weather=snow</c>, or <c>--weather=changing</c>.</param>
 /// <param name="IsTogether">Who hosts and who joins lead one side together against the computer: <c>--together</c> beside <c>--host</c>.</param>
 /// <param name="IsPairs">Two against two, with two places on each side: <c>--pairs</c> beside <c>--host</c>.</param>
 /// <param name="Name">What this player calls himself towards the others, instead of the name from the settings: <c>--name=Ada</c>.</param>
@@ -94,6 +94,7 @@ public sealed record MatchLaunch(
                 "--map" when MatchSetup.Knows(value) => launch with { Map = value },
                 "--mode" when Enum.TryParse<GameMode>(value, ignoreCase: true, out var mode) => launch with { Mode = mode },
                 "--time" when Enum.TryParse<Daylight>(value, ignoreCase: true, out var daylight) => launch with { Conditions = launch.Conditions with { Daylight = daylight } },
+                "--weather" when value == "changing" => launch with { Conditions = launch.Conditions with { IsChanging = true } },
                 "--weather" when Enum.TryParse<Weather>(value, ignoreCase: true, out var weather) => launch with { Conditions = launch.Conditions with { Weather = weather } },
                 "--force" when Enum.TryParse<ForceSize>(value, ignoreCase: true, out var force) => launch with { Force = force },
                 "--victory" when Enum.TryParse<VictoryGoal>(value, ignoreCase: true, out var goal) => launch with { Victory = (launch.Victory ?? new()) with { Goal = goal } },

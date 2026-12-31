@@ -232,15 +232,21 @@ public static class GameSettings
         "Man sieht nicht mehr ganz so weit wie am Tag. Schritte und Motoren sind etwas weiter zu hören.",
         "Ohne Wärmebild erkennt man niemanden, der weiter als 100 Meter weg ist. Wer schießt, verrät sich durch das Mündungsfeuer. Fahrzeuge, Drohnen und Scharfschützen sehen auch im Dunkeln.",
     ]);
-    public static readonly Setting Weather = new("weather", "Wetter", ["Klar", "Regen", "Nebel", "Schnee"], 0, "Das Wetter bleibt die ganze Partie über gleich.",
+    public static readonly Setting Weather = new("weather", "Wetter", ["Klar", "Regen", "Nebel", "Schnee", "Sandsturm", "Wechselhaft"], 0, "Bei „Wechselhaft“ ändert sich das Wetter während der Partie, sonst bleibt es gleich.",
     [
         "Freie Sicht.",
         "Regen nimmt etwas Sicht. Vor allem übertönt er Schritte und Motoren, so kommt man näher heran.",
         "Man sieht kaum 100 Meter weit. Auch Wärmebild hilft nicht.",
         "Schneefall halbiert die Sicht und schluckt Geräusche.",
+        "Man sieht nicht einmal 100 Meter weit, auch mit Wärmebild nicht, und Drohnen können nicht fliegen. Gibt es nur auf Wüstenkarten, sonst ist es klar.",
+        "Beginnt klar. Alle paar Minuten schlägt das Wetter um: Regen und Nebel, im Winter Schneefall, in der Wüste Sandstürme. Etwa eine Minute vorher siehst du oben im Bild, was kommt.",
     ]);
 
-    public static Conditions Conditions => new((Daylight)TimeOfDay.Choice, (Bounding.Sim.Weather)Weather.Choice);
+    /// <summary>The last choice of all: not a weather, but that it changes.</summary>
+    private static readonly int ChangingWeather = Enum.GetValues<Bounding.Sim.Weather>().Length;
+
+    public static Conditions Conditions => Weather.Choice == ChangingWeather
+        ? new((Daylight)TimeOfDay.Choice, IsChanging: true) : new((Daylight)TimeOfDay.Choice, (Bounding.Sim.Weather)Weather.Choice);
 
     /// <summary>What a generated map is made of. These belong to a match, so a reset of the settings leaves them.</summary>
     public static readonly IReadOnlyList<Setting> Landscape =

@@ -53,6 +53,7 @@ internal static class Reporter
             Vehicles = world.Vehicles.Report(player, seen, seesAll),
             Sandbox = world.Sandbox?.Report(),
             Flares = world.Flares.States,
+            Weather = world.Map.Weather,
             Planned = world.Works.PlannedBy(player, seesAll),
             Bridges = world.Crossings.Report(player, seesAll),
             Dumps = [.. world.Ammunition.Dumps.Where(dump => seesAll || dump.Player == player)],

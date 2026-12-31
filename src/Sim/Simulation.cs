@@ -18,6 +18,7 @@ public sealed partial class Simulation
     private readonly Queue<(int Player, Command Command)> _pending = new();
     private readonly Queue<(Squad Squad, string Text)> _announced = new();
     private readonly uint _seed;
+    [IfMissing(From = nameof(NewCourse))] private readonly WeatherCourse _weather;
     [NotSaved] private CommandFeed? _feed;
     [NotSaved] private Recorder? _recorder;
     [NotSaved] private bool? _showsAll;
@@ -26,7 +27,10 @@ public sealed partial class Simulation
     {
         _world = new World(map);
         _seed = seed;
+        _weather = NewCourse();
     }
+
+    private WeatherCourse NewCourse() => new(_world.Map, _seed);
 
     public GameMap Map => _world.Map;
     internal World World => _world;
@@ -179,6 +183,8 @@ public sealed partial class Simulation
             _recorder?.Note(Tick, pending.Player, pending.Command);
             Execute(pending.Player, pending.Command);
         }
+        _weather.Update(Tick);
+        _world.FeelWeather();
         foreach (var squad in _world.Squads) GoOn(squad);
         while (_announced.TryDequeue(out var announced)) _world.Report(announced.Squad, announced.Text);
         _world.Navigation.Update(_world.Soldiers);

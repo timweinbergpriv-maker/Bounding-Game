@@ -22,7 +22,7 @@ public class GeneratedMapTests
     [Fact]
     public void The_guest_plays_at_the_same_time_of_day_and_in_the_same_weather()
     {
-        var conditions = new Conditions(Daylight.Night, Weather.Snow);
+        var conditions = new Conditions(Daylight.Night, Weather.Snow, IsChanging: true);
         using var table = new Table(conditions: conditions);
         var client = table.Join();
         table.Run(2);
@@ -30,6 +30,19 @@ public class GeneratedMapTests
         Assert.True(client.IsReady, $"{client.State}, {client.Problem}");
         Assert.Equal(conditions, table.Host.Map.Conditions);
         Assert.Equal(conditions, client.Map.Conditions);
+    }
+
+    [Fact]
+    public void The_guest_sees_the_weather_turn()
+    {
+        using var table = new Table();
+        var client = table.Join();
+        table.Run(1);
+        Assert.Equal(new WeatherState(Weather.Clear), client.Map.Weather);
+        table.Host.Map.Show(new WeatherState(Weather.Clear, Weather.Fog, 0.4f));
+        table.Run(2);
+        Assert.Equal(new WeatherState(Weather.Clear, Weather.Fog, 0.4f), client.Map.Weather);
+        Assert.Equal(table.Host.Map.Sight, client.Map.Sight);
     }
 
     [Fact]

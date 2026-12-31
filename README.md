@@ -356,15 +356,17 @@ sehen könnten. Es fällt also kein Schuss von einem Stützpunkt zum anderen, be
 
 ## Tageszeit und Wetter
 
-`Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit oder neblig ist. Beides bleibt eine Partie lang gleich. Die Werte stehen in `balance.json` unter `conditions`:
+`Conditions` an der Karte (`src/Sim/Conditions.cs`) sagt, ob es Tag, Dämmerung oder Nacht ist und ob es regnet, schneit, neblig ist oder ein Sandsturm weht. Die Tageszeit bleibt eine Partie lang gleich, das Wetter auch, außer mit `IsChanging` („Wechselhaft“). Was gerade gilt, steht deshalb immer in `GameMap.Weather`, nie in `Conditions.Weather`. Die Werte stehen in `balance.json` unter `conditions`:
 
 - **Sicht:** die Entfernung, ab der ein Mann nicht mehr zu erkennen ist. Dunkelheit und Wetter wirken zusammen. Wärmebildgeräte (Fahrzeuge, Drohnen und Scharfschützen, die stillhalten) sehen durch die Dunkelheit, aber nicht durch Nebel. Mündungsfeuer verrät den Schützen auch nachts auf volle Entfernung. Im Licht eines Leuchtgeschosses (`src/Sim/Flares.cs`) zählt die Dunkelheit nur noch zu einem Viertel, und zwar für beide Seiten und nur an der Stelle, auf die jemand schaut.
 - **Gehör:** Nachts tragen Schritte, Motoren und Drohnen weiter, Regen und Schnee schlucken sie. Bei Regen und Schnee ist auch schwerer zu hören, woher ein Schuss kam.
+- **Wechselhaftes Wetter:** `WeatherCourse` würfelt aus der Startzahl der Partie, wann das Wetter umschlägt, also in jeder Wiederholung gleich. Es ist eine Minute vorher angekündigt und braucht dann 50 Sekunden, in denen Sicht und Gehör gleichmäßig von einem zum anderen übergehen. Im Sommer kommen Regen und Nebel, bei Schnee am Boden Schneefall und Nebel, in der Wüste Sandstürme. Die Zeiten stehen unter `course`.
+- **Sandsturm:** nur in der Wüste. Sicht 70 Meter, auch mit Wärmebild, und Drohnen kehren um und bleiben am Boden.
 - **Schnee am Boden:** Auf Winterkarten und bei Schneefall gehen Soldaten auf Wiesen und Feldern ein Viertel langsamer (`snowSpeed`), auf Straßen, Eis und in Gräben nicht. `GameMap.SpeedAt` sagt, wie schnell es an einer Stelle geht, und die Wegsuche rechnet damit. Fahrzeuge betrifft es nicht.
 
 In der Anzeige richtet sich `WorldLight` danach, Regen und Schnee fallen in `Precipitation`. Damit auf etwas Neuem im Freien Schnee liegen bleibt, bekommt sein Material `openToSky`. Was ohne Licht gezeichnet wird, etwa Staub, nimmt `WorldMaterials.Brightness`, sonst leuchtet es nachts. `Ambience` spielt bei Regen das Prasseln und ab der Dämmerung Grillen statt Vögel.
 
-Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
+Wer in `src/Sim` fragt, ob jemand etwas sieht, nimmt `World.Visibility` und sagt mit `Light`, womit er schaut. `Trace.Visibility` kennt nur Gelände und Hindernisse. Zum Ausprobieren: `--time=night --weather=snow` oder `--weather=changing`, für ein Bild mitten im Wechsel `--sky=Clear,Rain,0.5`. Vergleichsgefechte: `BOUNDING_LAB=1 dotnet test tests/Sim.Tests -c Release --filter Measure_conditions --logger "console;verbosity=detailed"`.
 
 ## Operation
 

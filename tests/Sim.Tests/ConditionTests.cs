@@ -73,6 +73,82 @@ public class ConditionTests
         }
     }
 
+    /// <summary>All weathers a match goes through on a map in which nobody moves, with the tick each was first there.</summary>
+    private static List<(WeatherState State, int Tick)> Course(Scenery scenery, uint seed, float minutes, bool isChanging = true)
+    {
+        var simulation = new Simulation(new GameMap(60, 60) { Scenery = scenery, Conditions = new(IsChanging: isChanging) }, seed);
+        List<(WeatherState, int)> seen = [(simulation.Map.Weather, 0)];
+        for (var i = 0; i < minutes * 60 * Simulation.TicksPerSecond; i++)
+        {
+            simulation.Step();
+            if (simulation.Map.Weather != seen[^1].Item1) seen.Add((simulation.Map.Weather, simulation.Tick));
+        }
+        return seen;
+    }
+
+    [Theory]
+    [InlineData(Scenery.Temperate, new[] { Weather.Clear, Weather.Rain, Weather.Fog })]
+    [InlineData(Scenery.Winter, new[] { Weather.Clear, Weather.Snow, Weather.Fog })]
+    [InlineData(Scenery.Desert, new[] { Weather.Clear, Weather.Sandstorm })]
+    public void The_weather_changes_as_it_can_there_and_the_same_way_every_time(Scenery scenery, Weather[] possible)
+    {
+        var course = Course(scenery, 7, 60);
+        Assert.Equal(course, Course(scenery, 7, 60));
+        Assert.NotEqual(course, Course(scenery, 8, 60));
+        Assert.Equal(possible.Order(), Enumerable.Range(1, 6).SelectMany(seed => Course(scenery, (uint)seed, 60)).Select(seen => seen.State.Now).Distinct().Order());
+        Assert.All(course, seen => Assert.True(seen.State.IsKnown));
+    }
+
+    [Fact]
+    public void Weather_is_seen_to_come_and_turns_slowly()
+    {
+        var rules = Balance.Default.Conditions.Course;
+        var course = Course(Scenery.Desert, 3, 30);
+        var forecast = course[1];
+        Assert.Equal(new WeatherState(Weather.Clear, Weather.Sandstorm), forecast.State);
+        var turns = course.First(seen => seen.State.Share > 0);
+        Assert.InRange((turns.Tick - forecast.Tick) * Simulation.TickSeconds, rules.ForecastSeconds - 1, rules.ForecastSeconds + 3);
+        var arrives = course.First(seen => seen.State.Now == Weather.Sandstorm);
+        Assert.InRange((arrives.Tick - turns.Tick) * Simulation.TickSeconds, rules.TurnSeconds - 3, rules.TurnSeconds + 1);
+        var sights = course.TakeWhile(seen => seen.Tick <= arrives.Tick).Select(seen => new GameMap(10, 10) { Weather = seen.State }.Sight).ToList();
+        Assert.Equal(sights.OrderDescending(), sights);
+        Assert.Equal(Balance.Default.Conditions.Weather[Weather.Sandstorm].Sight!.Value, sights[^1], 0.1f);
+    }
+
+    [Fact]
+    public void Without_being_asked_to_the_weather_stays() => Assert.Single(Course(Scenery.Temperate, 1, 30, isChanging: false));
+
+    [Fact]
+    public void Who_was_in_sight_is_lost_when_the_storm_comes()
+    {
+        var simulation = new Simulation(new GameMap(320, 40), 1);
+        var watcher = simulation.AddSquad(0, SquadType.Rifle, new(20, 20), 0).Leader!;
+        var enemy = simulation.AddSquad(1, SquadType.Rifle, new(170, 20), MathF.PI).Leader!;
+        float Rate() => simulation.World.Perception.NoticeRate(watcher, enemy, Vector2.Distance(watcher.Position, enemy.Position));
+        Assert.True(Rate() > 0);
+        simulation.Map.Weather = new(Weather.Sandstorm);
+        simulation.World.FeelWeather();
+        Assert.Equal(0, Rate());
+    }
+
+    [Fact]
+    public void A_match_saved_while_the_weather_turns_goes_on_the_same_way()
+    {
+        var simulation = new Simulation(new GameMap(60, 60) { Conditions = new(IsChanging: true) }, 5);
+        while (simulation.Map.Weather.Share < 0.4f) simulation.Step();
+        var file = new MemoryStream();
+        new LocalSession(simulation, 0).Save(file, "Wetter", DateTime.UnixEpoch);
+        file.Position = 0;
+        var loaded = LocalSession.Load(file).Session.Simulation;
+        for (var i = 0; i < 20 * 60 * Simulation.TicksPerSecond; i++)
+        {
+            simulation.Step();
+            loaded.Step();
+            Assert.Equal(simulation.Map.Weather, loaded.Map.Weather);
+        }
+        Assert.Equal(simulation.World.Hearing, loaded.World.Hearing);
+    }
+
     [Fact]
     public void Fog_swallows_even_a_muzzle_flash() => Assert.Equal(0, Notice(new(Weather: Weather.Fog), 150, hasFired: true));
 
