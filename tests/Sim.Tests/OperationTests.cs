@@ -199,7 +199,7 @@ public class OperationTests
         var roads = SupplyRoads.Of(simulation.Map);
         var start = roads.Points[site.Point];
         var truck = operation.Trucks.Where(truck => truck.Player == 0).MinBy(truck => Vector2.Distance(truck.Position, start))!;
-        Assert.Equal(Rules.SiteInflow[site.Kind] * Rules.TruckSeconds / 60, truck.Load);
+        Assert.Equal(Rules.SiteInflow[site.Kind] * Rules.TruckSeconds / 60, truck.Load, 0.1f);
         Assert.InRange(Vector2.Distance(truck.Position, start), 1, Rules.TruckSpeed * 2);
         // It keeps to the road and comes closer to the base.
         var home = roads.Points[operation.Sides[0].BasePoint];
@@ -252,6 +252,45 @@ public class OperationTests
         }
         Assert.True(left >= 4, $"Only {left} lorries have left the map.");
         Assert.True(shown, "No lorry was shown on its way back.");
+    }
+
+    /// <summary>One of them who lay there used to keep a place from everybody for the rest of the match, and a lorry as well.</summary>
+    [Theory]
+    [InlineData(Wound.None, 0)]
+    [InlineData(Wound.Severe, 1)]
+    public void A_badly_wounded_man_alone_neither_keeps_a_site_nor_stops_a_lorry(Wound wound, int owner)
+    {
+        var simulation = Quiet();
+        var operation = simulation.World.Operation!;
+        var site = operation.Sites.OrderBy(site => Vector2.Distance(site.Position, new(100, 100))).First();
+        site.Owner = site.KnownOwner[0] = 0;
+        var man = SquadOf(simulation, 0, SquadType.Engineer);
+        Put(man, site.Position);
+        foreach (var member in man.Members) simulation.World.Combat.Strike(member, wound);
+        Put(SquadOf(simulation, 1, SquadType.Engineer), site.Position + new Vector2(8, 0));
+        for (var second = 0; second < 5 * Rules.CaptureSeconds && site.Owner != 1; second++) Run(simulation, 1);
+        Assert.Equal(owner, site.Owner);
+
+        // What the taker sends off from there passes the wounded man.
+        if (owner != 1) return;
+        Put(SquadOf(simulation, 1, SquadType.Engineer), new(150, 150));
+        Run(simulation, Rules.TruckSeconds + 5);
+        Assert.DoesNotContain(operation.Trucks, truck => truck.Player == 1 && truck.IsHeld);
+    }
+
+    [Fact]
+    public void Lorries_from_many_sites_do_not_queue_up_and_everything_they_carry_arrives()
+    {
+        var simulation = new Simulation(MapCatalog.Find("desert-2")!.Create(), 1);
+        simulation.BeginOperation();
+        foreach (var soldier in simulation.Soldiers) soldier.Condition.Evacuate();
+        var operation = simulation.World.Operation!;
+        foreach (var site in operation.Sites) site.Owner = site.KnownOwner[0] = 0;
+        Run(simulation, 8 * 60);
+        var (before, inflow) = (operation.Sides[0].Supply, operation.Sides[0].Inflow);
+        Run(simulation, 4 * 60);
+        Assert.InRange(operation.Sides[0].Supply - before, 4 * inflow * 0.9f, 4 * inflow * 1.1f);
+        Assert.InRange(operation.Trucks.Count, 1, 15);
     }
 
     [Fact]

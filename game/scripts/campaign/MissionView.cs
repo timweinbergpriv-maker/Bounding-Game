@@ -29,7 +29,7 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
     private readonly Label _text = MenuStyle.BattleText("", 17, MenuStyle.FaintLight);
     private readonly VBoxContainer _goals = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _doubt = MenuStyle.BattleText("", 17, MenuStyle.Amber);
-    private readonly HBoxContainer _actions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly HFlowContainer _actions = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly VBoxContainer _subtitle = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Label _speaker = MenuStyle.Caption("", 14, MenuStyle.Amber);
     private readonly Label _line = MenuStyle.Text("", 20, MenuStyle.Light);
@@ -67,7 +67,9 @@ public partial class MissionView(ScenarioRun run, IGameSession session, CameraRi
         _plate.OffsetRight = -Margin;
         _plate.OffsetTop = Margin;
         _goals.AddThemeConstantOverride("separation", 8);
-        _actions.AddThemeConstantOverride("separation", 8);
+        // One below the other when there are too many for one row.
+        _actions.AddThemeConstantOverride("h_separation", 8);
+        _actions.AddThemeConstantOverride("v_separation", 8);
         _status.AutowrapMode = _text.AutowrapMode = _doubt.AutowrapMode = _line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _status.CustomMinimumSize = _text.CustomMinimumSize = _doubt.CustomMinimumSize = new Vector2(TextWidth, 0);
         foreach (var part in new Control[] { MenuStyle.Caption(run.Scenario.Title, 14), _status, _text, _goals, _doubt, _actions }) _content.AddChild(part);
