@@ -548,13 +548,12 @@ internal static class ZwoelfUhrMission
     {
         if (stage.Note(Ended) != 0) return "12:00 Uhr";
         var minute = Begin + (int)stage.Clock / 60;
-        var time = $"{minute / 60}:{minute % 60:00} Uhr";
         if (stage.Note(Choice) == Pretends && NextLook(stage) is var look && look < Noon)
         {
             var left = Math.Max(0, look - (int)stage.Clock);
-            return $"{time}, an der Feldmauer: {MenAtWall(stage)}, die Brigade sieht nach in {left / 60}:{left % 60:00}";
+            return $"{minute / 60}:{minute % 60:00} Uhr, an der Feldmauer: {MenAtWall(stage)}, die Brigade sieht nach in {left / 60}:{left % 60:00}";
         }
-        return $"{time}, einsatzfähig: {FitMen(stage)} von {stage.Squads.Sum(squad => squad.Members.Count)}";
+        return $"{minute / 60}:{minute % 60:00} Uhr, einsatzfähig: {FitMen(stage)} von {stage.Squads.Sum(squad => squad.Members.Count)}";
     }
 
     private static bool IsAnyoneLeft(Stage stage) => stage.Squads.Any(squad => squad.Fit.Any());
