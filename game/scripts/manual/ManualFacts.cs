@@ -209,7 +209,7 @@ public static class ManualFacts
     public static IEnumerable<ManualFact> OfSupply() =>
     [
         new("Vom Kartenrand", PerMinute(Rules.Operation.BaseInflow)),
-        new("Lastwagen", Words.Of($"alle {Rules.Operation.TruckSeconds:0} Sekunden einer")),
+        new("Lastwagen", Words.Of($"alle {Rules.Operation.TruckSeconds:0} Sekunden einer, ab {Rules.Operation.TruckSites + 1} Orten seltener und voller")),
     ];
 
     public static IEnumerable<ManualFact> OfRefills()

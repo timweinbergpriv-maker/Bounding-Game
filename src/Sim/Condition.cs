@@ -98,6 +98,9 @@ public sealed class Condition
 
     /// <summary>True for a man who takes part in the fight: not out of action, not carried off, not a prisoner.</summary>
     public bool IsConscious => Wound < Wound.Critical && !IsEvacuated && !IsCaptive;
+
+    /// <summary>True for a man who holds the ground he stands on. A badly wounded one cannot go anywhere: alone he neither keeps a place, a road or a base from the enemy nor takes one.</summary>
+    public bool HoldsGround => Wound < Wound.Severe && IsConscious;
     public bool IsAlive => Wound < Wound.Dead;
     /// <summary>
     /// True for a man out of breath. He stays so until he has got his wind back: otherwise he would
