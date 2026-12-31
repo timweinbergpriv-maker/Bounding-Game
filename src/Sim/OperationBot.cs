@@ -272,7 +272,6 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
             attackers = [.. free.Where(IsAttacking)];
             free.RemoveAll(IsAttacking);
         }
-        // An own site that is being taken comes first, then the others from the nearest outwards.
         var sites = state.Sites.OrderBy(site => Vector2.Distance(site.Position, home)).ToList();
         var front = sites.Where(site => site.Owner == player).Select(site => site.Position).DefaultIfEmpty(home)
             .MinBy(place => Vector2.Distance(place, enemyHome));
@@ -282,6 +281,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
         // Right in front of a place the enemy holds one squad alone does not open it. The road is free again once that place has been taken.
         if (ClosedRoad(state, home) is { } closed && !state.Sites.Any(site => IsStormed(site) && Vector2.Distance(site.Position, closed) < OwnMenAway)) targets.Add(new(closed, 1));
 
+        // An own site that is being taken comes first, then the others from the nearest outwards.
         targets.AddRange(sites.Where(site => site.Owner == player && site.Taker >= 0 && site.Taker != player).Select(site => new Target(site.Position, 2)));
         // Without enough men left to gather for an attack, a place that is held is one like the others.
         var others = sites.Where(site => site.Owner != player && !IsStormed(site)).Select(NeededAt).ToList();
@@ -336,7 +336,7 @@ public sealed partial class OperationBot(int player, GameMap map, BotLevel level
     }
 
     private Vector2 EnemyHome(OperationState state, Vector2 home) => state.Structures.Where(structure => structure.Player != player && structure.Kind == StructureKind.Base)
-            .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
+        .Select(Middle).DefaultIfEmpty(new Vector2(map.Width, map.Depth) - home).First();
 
     /// <summary>A place of the enemy with enough men known at it is attacked with gathered force, any other simply taken.</summary>
     private bool IsStormed(SiteState site) => CanStorm && site.Owner == 1 - player && (site.Position == _aim || _held.GetValueOrDefault(site.Position) >= FewestHeld);
