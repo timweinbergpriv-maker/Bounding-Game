@@ -324,7 +324,7 @@ public sealed class GameMap
     /// <summary>A map of its own in the same state, with its own houses.</summary>
     internal GameMap Copy()
     {
-        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Sight = Sight, WaterLevel = WaterLevel, Scenery = Scenery, Covers = Covers, _roads = _roads };
+        var copy = new GameMap(Width, Depth) { Conditions = Conditions, Weather = Weather, Sight = Sight, WaterLevel = WaterLevel, Scenery = Scenery, Covers = Covers, _roads = _roads };
         var houses = new Dictionary<Building, Building>(ReferenceEqualityComparer.Instance);
         foreach (var house in Buildings) copy.Buildings.Add(houses[house] = house with { });
         copy.Bridges.AddRange(Bridges);
@@ -348,15 +348,28 @@ public sealed class GameMap
     public List<Vector2> CapturePoints { get; } = [];
 
     /// <summary>In fog or rain, the distance in metres at which a man can no longer be made out. Without end in clear air.</summary>
-    public float Sight { get => MathF.Min(field, Conditions.AirSight); init; } = float.PositiveInfinity;
+    public float Sight { get => MathF.Min(field, Weather.Sight); init; } = float.PositiveInfinity;
 
     /// <summary>Time of day and weather. To be set before a match begins on the map.</summary>
-    public Conditions Conditions { get; set; }
+    public Conditions Conditions
+    {
+        get;
+        set => (field, Weather) = (value, new WeatherState(value.Weather));
+    }
+
+    /// <summary>The weather just now. It only differs from that of the conditions when these are changing.</summary>
+    [field: IfMissing(From = nameof(SteadyWeather))]
+    public WeatherState Weather { get; internal set; }
+
+    /// <summary>For a map beside the one the match runs on: what the weather there has become.</summary>
+    public void Show(WeatherState weather) => Weather = weather;
+
+    private WeatherState SteadyWeather() => new(Conditions.Weather);
 
     public Scenery Scenery { get; init; }
 
     /// <summary>True when snow lies on the ground: on a winter map always, elsewhere when it snows.</summary>
-    public bool HasSnow => Scenery == Scenery.Winter || Conditions.Weather == Weather.Snow;
+    public bool HasSnow => Scenery == Scenery.Winter || Conditions.Weather == Bounding.Sim.Weather.Snow;
 
     /// <summary>
     /// True where a man on foot has to wade through snow. On roads it is trodden down, a frozen lake is swept bare by the wind,

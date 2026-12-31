@@ -192,7 +192,7 @@ public sealed class ClientSession : IGameSession, IRematch, IPlayOn, ISharedLead
         _playback?.Advance(seconds, Ticked);
         // The host forgets the wishes as soon as the match goes on. What the others want he tells himself.
         if (!CanPlayOn) WantsToPlayOn = false;
-        ShowWrecks();
+        ShowMap();
         _transport.Flush();
     }
 
@@ -226,10 +226,12 @@ public sealed class ClientSession : IGameSession, IRematch, IPlayOn, ISharedLead
         Transmit(_writer.Written, Delivery.Reliable);
     }
 
-    /// <summary>Ruins and holes in walls have to be in the map here as well, for lines of sight, ways and heights.</summary>
-    private void ShowWrecks()
+    /// <summary>The weather, ruins and holes in walls have to be in the map here as well, for lines of sight, ways and heights.</summary>
+    private void ShowMap()
     {
-        if (_map is null || _playback?.Current is not { } current || current.Wrecks == _wrecks) return;
+        if (_map is null || _playback?.Current is not { } current) return;
+        if (_map.Weather != current.Weather) _map.Show(current.Weather);
+        if (current.Wrecks == _wrecks) return;
         foreach (var wreck in current.Wrecks.Except(_wrecks)) _map.Show(wreck);
         _wrecks = current.Wrecks;
     }

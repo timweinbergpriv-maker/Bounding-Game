@@ -135,6 +135,9 @@ public sealed record Snapshot(
 
     public FlareState[] Flares { get; init; } = [];
 
+    /// <summary>The weather just now and the one that comes, known to everyone.</summary>
+    public WeatherState Weather { get; init; }
+
     /// <summary>Crates of ammunition a script has put down for the player. Only in matches on this computer: they are not sent over the net.</summary>
     public AmmunitionDump[] Dumps { get; init; } = [];
 

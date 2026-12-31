@@ -1,7 +1,7 @@
 namespace Bounding.Sim;
 
 /// <summary>What has become of the map in one step: whole cells and houses, not what was done to them.</summary>
-internal sealed record MapChanges((int Cell, GameMap.CellState State)[] Cells, (int House, float Damage, Opening[] Openings)[] Houses)
+internal sealed record MapChanges((int Cell, GameMap.CellState State)[] Cells, (int House, float Damage, Opening[] Openings)[] Houses, WeatherState? Weather = null)
 {
     public static MapChanges None { get; } = new([], []);
 }
@@ -15,11 +15,13 @@ internal sealed class MapMirror
     private readonly GameMap _original;
     private readonly HashSet<int> _changed = [];
     private readonly List<(float Damage, Opening[] Openings)> _houses;
+    private WeatherState _weather;
 
     public MapMirror(GameMap original)
     {
         _original = original;
         Copy = original.Copy();
+        _weather = original.Weather;
         _houses = [.. original.Buildings.Select(house => (house.Damage, house.Openings))];
         original.Changed += (x, z) => _changed.Add(original.Index(x, z));
     }
@@ -37,14 +39,16 @@ internal sealed class MapMirror
             _houses[i] = (house.Damage, house.Openings);
             (houses ??= []).Add((i, house.Damage, house.Openings));
         }
-        if (_changed.Count == 0 && houses is null) return MapChanges.None;
-        var changes = new MapChanges([.. _changed.Select(cell => (cell, _original.Read(cell)))], [.. houses ?? []]);
+        WeatherState? weather = _original.Weather == _weather ? null : _weather = _original.Weather;
+        if (_changed.Count == 0 && houses is null && weather is null) return MapChanges.None;
+        var changes = new MapChanges([.. _changed.Select(cell => (cell, _original.Read(cell)))], [.. houses ?? []], weather);
         _changed.Clear();
         return changes;
     }
 
     public void Apply(MapChanges changes)
     {
+        if (changes.Weather is { } weather) Copy.Weather = weather;
         foreach (var (number, damage, openings) in changes.Houses)
             (Copy.Buildings[number].Damage, Copy.Buildings[number].Openings) = (damage, openings);
         foreach (var (cell, state) in changes.Cells) Copy.Write(cell, state);

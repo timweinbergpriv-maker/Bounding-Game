@@ -65,6 +65,24 @@ public class DroneTests
     }
 
     [Fact]
+    public void In_a_sandstorm_drones_come_home_and_stay_there()
+    {
+        var simulation = new Simulation(new GameMap(200, 80) { Scenery = Scenery.Desert }, 1);
+        var team = Team(simulation, 0, new(40, 40));
+        simulation.Submit(0, new ActCommand([team.Id], Deed.Scout, new(150, 40)));
+        Run(simulation, 30);
+        Assert.Single(simulation.TakeSnapshot(0).Air.Drones);
+        simulation.Map.Weather = new(Weather.Sandstorm);
+        Run(simulation, 40);
+        Assert.Empty(simulation.TakeSnapshot(0).Air.Drones);
+        Assert.Equal("Im Sandsturm kann keine Drohne fliegen", simulation.TakeSnapshot(0).Squads.Single(squad => squad.Id == team.Id).Trouble);
+
+        simulation.Map.Weather = new(Weather.Clear);
+        Run(simulation, 60);
+        Assert.Single(simulation.TakeSnapshot(0).Air.Drones);
+    }
+
+    [Fact]
     public void An_enemy_who_sees_the_pilot_sees_him_steer()
     {
         var simulation = new Simulation(new GameMap(160, 80), 1);

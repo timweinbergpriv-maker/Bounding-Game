@@ -54,6 +54,9 @@ internal static class NightLesson
                 + "Regen und Schnee nehmen Sicht, schlucken Geräusche und machen Schüsse ungenauer. So kommst du leichter unbemerkt heran. "
                 + "Tageszeit und Wetter stellst du ein, wenn du eine Partie einrichtest."),
 
+            new Step("changing_weather", "Du kannst das Wetter auch auf „Wechselhaft“ stellen. Dann schlägt es während der Partie um, und etwa eine Minute vorher steht oben im Bild, was kommt. "
+                + "Nutz Regen, Nebel oder einen Sandsturm in der Wüste, um ungesehen vorzurücken. Im Sandsturm fliegt keine Drohne."),
+
             new Step("snow", "Liegt Schnee, kommen deine Leute abseits der Straßen langsamer voran. Plan dafür mehr Zeit ein, vor allem auf freiem Feld. "
                 + "Auf Straßen und auf zugefrorenen Seen geht es so schnell wie sonst, aber dort gibt es kaum Deckung."),
         ])

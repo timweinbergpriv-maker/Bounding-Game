@@ -6,7 +6,7 @@ namespace Bounding.Net;
 public static class Protocol
 {
     /// <summary>Rises with every change to the messages. Host and client must have the same.</summary>
-    public const int Version = 58;
+    public const int Version = 59;
 
     public const int DefaultPort = 24680;
 }
@@ -208,6 +208,7 @@ internal sealed record Welcome(int Player, string Map, Conditions Conditions, in
         writer.Text(Map);
         writer.Byte((byte)Conditions.Daylight);
         writer.Byte((byte)Conditions.Weather);
+        writer.Flag(Conditions.IsChanging);
         writer.Byte((byte)TicksPerSecond);
         writer.Byte((byte)TicksPerSnapshot);
         writer.UInt(Match);
@@ -215,7 +216,7 @@ internal sealed record Welcome(int Player, string Map, Conditions Conditions, in
 
     public static Welcome Read(ref ByteReader reader)
     {
-        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), new Conditions((Daylight)reader.Byte(), (Weather)reader.Byte()), reader.Byte(), reader.Byte(), reader.UInt(int.MaxValue));
+        var welcome = new Welcome(reader.Byte(), reader.Text(LongestName), new Conditions((Daylight)reader.Byte(), (Weather)reader.Byte(), reader.Flag()), reader.Byte(), reader.Byte(), reader.UInt(int.MaxValue));
         reader.End();
         if (welcome.TicksPerSecond == 0 || welcome.TicksPerSnapshot == 0) throw new WireException("Welcome without a rate.");
         return welcome;

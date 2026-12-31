@@ -154,7 +154,12 @@
       "Clear": { "hearing": 1, "shotError": 1 },
       "Rain": { "sight": 400, "hearing": 0.5, "shotError": 1.3 },
       "Fog": { "sight": 120, "hearing": 1, "shotError": 1 },
-      "Snow": { "sight": 200, "hearing": 0.6, "shotError": 1.2 }
+      "Snow": { "sight": 200, "hearing": 0.6, "shotError": 1.2 },
+      "Sandstorm": { "sight": 70, "hearing": 0.4, "shotError": 1.5, "groundsDrones": true }
+    },
+    "course": {
+      "firstAfter": [180, 420], "clearSeconds": [300, 600], "badSeconds": [150, 330],
+      "forecastSeconds": 60, "turnSeconds": 50, "clearsUp": 0.7
     }
   },
   "tracking": { "settledGrowth": 0.3, "lookingAtHisPlace": 4, "shotConfirmsWithin": 5 },
