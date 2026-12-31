@@ -392,10 +392,12 @@ Jede Tafel im Gefecht lässt sich mit dem kleinen Pfeil einklappen, das Spiel me
   Stützpunkt und in verbundenen Orten.
 - Gegen Drohnen: Soldaten hören sie kommen, laufen in Deckung und schießen darauf. Ein Störtrupp schaltet seinen Sender ein,
   sobald eine Drohne gemeldet ist, und nimmt allen Drohnen im Umkreis den Funk, auch den eigenen. Wer sendet, wird angepeilt.
-- Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Jeder Ort bringt Nachschub je Minute und hebt die
+- Orte: Höfe, Dörfer und Städte nimmt ein, wer allein dort steht. Wer schwer verwundet dort liegt, hält den Ort nicht, und er
+  sperrt auch keine Straße und hält keinen Lastwagen auf. Jeder Ort bringt Nachschub je Minute und hebt die
   Mannstärke, aber nur, solange die Straße zum Stützpunkt frei ist. Steht der Gegner an der Straße, ist sie gesperrt.
 - Lastwagen: Der Nachschub kommt nicht von selbst an. Alle 30 Sekunden fährt ein Lastwagen vom Kartenrand und von
-  jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Vor einer gesperrten Straße wartet er.
+  jedem verbundenen Ort zum Hauptstützpunkt, und erst dort zählt seine Ladung. Ab vier Orten fährt je Ort seltener einer und
+  hat dafür mehr geladen (`truckSites` in `balance.json`), sonst stauen sie sich vor dem Stützpunkt. Vor einer gesperrten Straße wartet er.
   Steht der Gegner am Lastwagen, bleibt er stehen. Ist dann 5 Sekunden lang kein eigener Soldat in der Nähe, gehört
   die Ladung dem Gegner. Das gilt auch umgekehrt: Lastwagen des Gegners lassen sich abfangen. Am Stützpunkt steht
   der Lastwagen 4 Sekunden zum Abladen, dann fährt er leer zurück zum Kartenrand und verlässt dort die Karte. Kein

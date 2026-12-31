@@ -346,7 +346,7 @@ public sealed record OperationValues(
     Dictionary<StructureKind, StructureValues> Structures, Dictionary<SquadType, RecruitValues> Squads,
     Dictionary<SiteKind, float> SiteRadius, int VillageHouses, int TownHouses, float HouseRange,
     float CaptureSeconds, int FullCaptureCrew, float FadeSeconds, float KnowRange,
-    float BlockRange, float BlockSeconds, float TruckSeconds, float TruckSpeed, float AmbushRange, float AmbushSeconds,
+    float BlockRange, float BlockSeconds, float TruckSeconds, int TruckSites, float TruckSpeed, float AmbushRange, float AmbushSeconds,
     float BaseLeft, float BaseBurns, float HitNewsSeconds, float UnloadSeconds,
     OutpostValues Outpost, float MagazineCost, float MagazineSeconds, ReplacementValues Replacements,
     float RefillRange, float BaseRadius, float Support, float SupportRegain, int LastMen);

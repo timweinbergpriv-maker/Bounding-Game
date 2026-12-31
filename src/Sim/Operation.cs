@@ -882,7 +882,7 @@ internal sealed class Operation
             var distance = Vector2.Distance(soldier.Position, site.Position);
             if (distance > Rules.KnowRange) continue;
             site.IsWatched[soldier.Squad.Player] = true;
-            if (distance > site.Radius) continue;
+            if (distance > site.Radius || !soldier.Condition.HoldsGround) continue;
             men[soldier.Squad.Player]++;
             if (soldier.Vehicle is null || site.Owner == soldier.Squad.Player) onFoot[soldier.Squad.Player]++;
         }
@@ -947,7 +947,7 @@ internal sealed class Operation
         {
             if (!soldier.Condition.IsConscious) continue;
             var closes = Sides[1 - soldier.Squad.Player].ClosedUntil;
-            roads.Near(soldier.Position, Rules.BlockRange, point => closes[point] = until);
+            if (soldier.Condition.HoldsGround) roads.Near(soldier.Position, Rules.BlockRange, point => closes[point] = until);
             foreach (var structure in Structures)
                 if (structure.Player != soldier.Squad.Player && structure.DistanceTo(soldier.Position) <= Rules.KnowRange)
                     structure.IsKnownTo[soldier.Squad.Player] = true;
@@ -1139,26 +1139,31 @@ internal sealed class Operation
                 // Where the road comes in at the base itself, there is no way to drive.
                 if (!Send(side, side.Entry, Rules.BaseInflow)) Reinforce(simulation, side, side.Base, MenPerLorry);
             }
+            // The base unloads one lorry at a time. With many sites each sends one less often and with more on it, or they would queue up on the roads.
+            var pause = Rules.TruckSeconds * MathF.Max(1, (float)Sites.Count(site => site.Owner == side.Player && site.IsLinked) / Rules.TruckSites);
             foreach (var site in Sites)
             {
                 if (site.Owner != side.Player) continue;
                 site.Loading = site.IsLinked ? site.Loading + Step : 0;
-                if (site.Loading < Rules.TruckSeconds) continue;
-                site.Loading -= Rules.TruckSeconds;
-                Send(side, site.Point, Rules.SiteInflow[site.Kind]);
+                if (site.Loading < pause || IsTaken(site.Point)) continue;
+                Send(side, site.Point, Rules.SiteInflow[site.Kind], site.Loading);
+                site.Loading = 0;
             }
         }
         foreach (var truck in Trucks.Where(truck => !truck.IsWreck).ToArray()) Drive(simulation, truck, roads);
+
+        // Two lorries on one spot hold each other up.
+        bool IsTaken(int point) => point >= 0 && Trucks.Exists(truck => !truck.IsWreck && Vector2.Distance(truck.Position, roads.Points[point]) < 3 * Lorries.Half.X);
     }
 
     /// <summary>
-    /// A lorry with what came in at the usual rate per minute since the last one, the more for a larger force. One from the
+    /// A lorry with what came in at the usual rate per minute since the last one, or in so many seconds, the more for a larger force. One from the
     /// edge of the map has room for new men as well. False when there is no way to drive, so
     /// that the load is simply there.
     /// </summary>
-    private bool Send(Side side, int from, float perMinute)
+    private bool Send(Side side, int from, float perMinute, float? seconds = null)
     {
-        var load = perMinute * Force.Supply * side.Share * Rules.TruckSeconds / 60;
+        var load = perMinute * Force.Supply * side.Share * (seconds ?? Rules.TruckSeconds) / 60;
         if (from < 0 || from == side.BasePoint)
         {
             side.Supply += load;
@@ -1174,7 +1179,7 @@ internal sealed class Operation
         int foes = 0, guards = 0;
         foreach (var soldier in _world.Soldiers)
         {
-            if (!soldier.Condition.IsConscious || Vector2.Distance(soldier.Position, truck.Position) > Rules.AmbushRange) continue;
+            if (!soldier.Condition.HoldsGround || Vector2.Distance(soldier.Position, truck.Position) > Rules.AmbushRange) continue;
             if (soldier.Squad.Player == truck.Player) guards++;
             else foes++;
         }
@@ -1538,8 +1543,7 @@ internal sealed class Operation
             int attackers = 0, defenders = 0;
             foreach (var soldier in _world.Soldiers)
             {
-                // A badly wounded man alone neither holds a base nor takes one.
-                if (soldier.Condition is not { IsConscious: true, Wound: < Wound.Severe } || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
+                if (!soldier.Condition.HoldsGround || side.Base.DistanceTo(soldier.Position) > Rules.BaseRadius) continue;
                 if (soldier.Squad.Player == side.Player) defenders++;
                 else if (soldier.Vehicle is null) attackers++;
             }
@@ -1564,7 +1568,7 @@ internal sealed class Operation
         if (Winner >= 0 || Defence is not null) return;
 
         foreach (var side in Sides)
-            if (side.IsCutOff && _world.Soldiers.Count(man => man.Squad.Player == side.Player && man.Condition is { IsConscious: true, Wound: < Wound.Severe }) <= Rules.LastMen)
+            if (side.IsCutOff && _world.Soldiers.Count(man => man.Squad.Player == side.Player && man.Condition.HoldsGround) <= Rules.LastMen)
                 End(1 - side.Player, Ending.WipedOut);
 
         var lead = Count(0) - Count(1);
