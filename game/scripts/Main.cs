@@ -314,7 +314,7 @@ public partial class Main : Node3D
         (session as HostSession)?.RunInBackground();
         replay?.RunInBackground();
         if (session is IRematch rematch) rematch.Restarted += BeginAnew;
-        var own = session.Current.Soldiers.Where(soldier => soldier.Player == session.Player).Select(soldier => soldier.Position).ToList();
+        var own = Allies.OwnMen(session).Select(soldier => soldier.Position).ToList();
         var middle = new SimVector(session.Map.Width, session.Map.Depth) / 2;
         var centre = own.Count == 0 ? middle : own.Aggregate(SimVector.Zero, (sum, place) => sum + place) / own.Count;
         var home = session.Current.Operation?.Structures.Where(structure => structure.Player == session.Player && structure.Kind == StructureKind.Base).ToArray() ?? [];
